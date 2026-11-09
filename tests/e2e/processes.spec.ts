@@ -1332,6 +1332,34 @@ test('A task opens in the card on the right, from My tasks, a folder and a proce
   expect(errors).toEqual([]);
 });
 
+// 09/11 : un processus arrêté à la main ferme les tâches de ses étapes en cours.
+test('A process stopped by hand closes the tasks of its steps under way', async ({ page, baseURL }) => {
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Arrêt ${Date.now()}`;
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'brief', type: 'task', label: 'Relire le brief', config: { who: launcher }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'brief' }, { from: 'brief', to: 'end' }],
+  });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const run = (await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id })).run
+    ?? (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
+  const mine = async () => JSON.stringify((await (await page.request.get('/api/work-folder-tasks/mine')).json()).data ?? []);
+  expect(await mine()).toContain(name);
+
+  await api(page, baseURL, 'post', `/api/processes/runs/${run.id}/cancel`, { node: '' });
+
+  expect(await mine()).not.toContain(name);
+  await page.goto(`/app/work-folders/${client.id}`);
+  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await expect(page.getByText('Arrêtée avec le processus')).toBeVisible({ timeout: 30000 });
+});
+
 test('Portia proposes from the folders a process ran on', async ({ page, baseURL }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));

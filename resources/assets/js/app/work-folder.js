@@ -176,6 +176,14 @@ export function panelFromAddress(fallback, search = typeof window === 'undefined
   return FOLDER_PANELS.includes(panel) ? panel : fallback;
 }
 
+/**
+ * A run stopped by hand stops its steps under way (09/11). A run stopped before
+ * that left them « active »: they read as stopped too.
+ */
+export function stoppedWithRun(run, step) {
+  return run?.status === 'cancelled' && ['active', 'blocked'].includes(step?.status) ? { ...step, status: 'stopped' } : step;
+}
+
 const blankTask = () => ({
   title: '',
   description: '',
@@ -530,7 +538,7 @@ export function workFolderView() {
       const heading = (node) => node?.item || node?.config?.phase || '';
       return grouped.map((node, index, nodes) => ({
         node,
-        step: run.steps[node.id] || null,
+        step: stoppedWithRun(run, run.steps[node.id] || null),
         asked: (run.asked || []).includes(node.id),
         phase: heading(node) !== heading(nodes[index - 1]) ? heading(node) : '',
       }));
@@ -607,6 +615,8 @@ export function workFolderView() {
       if (!step) return p__('process', 'Not reached');
       if (step.not_asked) return p__('process', 'Not asked for: left out');
       if (step.skipped) return __('Skipped by :name', { ':name': step.skipped.by });
+      // Stopped by hand (09/11): the step stops with the run, its task closed.
+      if (step.status === 'stopped') return p__('process', 'Stopped with the process');
       if (step.status === 'blocked') return this.reason(step.reason);
       // Another block of a « first to come » ended first (06/11).
       if (step.status === 'skipped') return p__('process', 'No longer needed');

@@ -564,10 +564,22 @@ class ProcessRuns
         }
     }
 
+    /**
+     * Stops the run. Its steps under way stop with it and their tasks close (09/11): they no
+     * longer wait in « My tasks » for a process that will not go on.
+     */
     public function cancel(array $run): array
     {
         if (in_array($run['status'], ['active', 'blocked'], true)) {
             $run['status'] = 'cancelled';
+            foreach ($run['payload']['steps'] ?? [] as $nodeId => $step) {
+                if (!in_array($step['status'] ?? '', ['active', 'blocked'], true)) {
+                    continue;
+                }
+                $run['payload']['steps'][$nodeId]['status'] = 'stopped';
+                $run['payload']['steps'][$nodeId]['ended_at'] = time();
+                $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])));
+            }
             $run = $this->store->save($run);
         }
 
