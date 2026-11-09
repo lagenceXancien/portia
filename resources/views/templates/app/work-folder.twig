@@ -58,8 +58,6 @@
 					<span x-text="stage?.stage"></span>
 				</span>
 			</div>
-
-			<p class="text-sm text-content-dimmed line-clamp-2" x-text="folderContextText()"></p>
 		</div>
 
 	</div>
@@ -104,88 +102,72 @@
 		</section>
 	</template>
 
-	{# What the folder holds comes first, as in a file explorer: its projects or
-	   subfolders open from here, above the tabs, whatever tab is showing. #}
-	<section class="flex flex-col gap-3 min-w-0" x-show="children.length > 0 || folder.type === 'client'" x-cloak>
-		<div class="flex gap-4 justify-between items-center">
-			<h2 class="text-sm font-semibold">
-				<span x-text="folder.type === 'client' ? `{{ p__('heading', 'Projects') }}` : `{{ p__('heading', 'Subfolders') }}`">{{ p__('heading', 'Projects') }}</span>
-				<span class="ms-1 font-normal text-content-dimmed" x-show="children.length > 0" x-text="children.length"></span>
-			</h2>
-
-			<button type="button" class="button button-sm button-outline pe-3 shrink-0" @click="openCreateChildProject()">
-				<i class="ti ti-plus"></i>
-				<span x-text="folder.type === 'client' ? `{{ p__('button', 'Project') }}` : `{{ p__('button', 'Subfolder') }}`">{{ p__('button', 'Project') }}</span>
-			</button>
+	{# Lot 3 of the redesign (09/11): four tabs instead of eight. Contents and Activity
+	   hold several panels, picked in a second row; consumption is in the Details pane. #}
+	<div class="flex flex-col gap-3">
+		<div class="overflow-x-auto scrollbar-hairline">
+			<div class="tabs w-max">
+				<button type="button" :class="{ 'active': folderTab() === 'overview' }" @click="openFolderTab('overview')">
+					{{ p__('folder-tab', 'Overview') }}
+				</button>
+				<template x-if="folder.type === 'project'">
+					<button type="button" :class="{ 'active': folderTab() === 'tasks' }" @click="openFolderTab('tasks')">
+						{{ p__('button', 'Tasks') }}
+						<span class="ms-1 text-xs opacity-75" x-show="openTasksCount() > 0" x-text="openTasksCount()"></span>
+					</button>
+				</template>
+				<button type="button" :class="{ 'active': folderTab() === 'contents' }" @click="openFolderTab('contents')">
+					{{ p__('button', 'Contents') }}
+					<span class="ms-1 text-xs opacity-75" x-show="contentsCount() > 0" x-text="contentsCount()"></span>
+				</button>
+				<button type="button" :class="{ 'active': folderTab() === 'activity' }" @click="openFolderTab('activity')">
+					{{ p__('button', 'Activity') }}
+				</button>
+			</div>
 		</div>
 
-		<p class="text-sm text-content-dimmed" x-show="!loading.children && children.length === 0">{{ __('Create a project when real work needs to get done for this client.') }}</p>
+		<template x-if="folderTab() === 'contents'">
+			<div class="overflow-x-auto scrollbar-hairline">
+				<div class="tabs tabs-sm w-max">
+					<button type="button" :class="{ 'active': activePanel === 'documents' }" @click="activePanel = 'documents'">
+						{{ p__('button', 'Documents') }}
+						<span class="ms-1 opacity-75" x-show="folderDocuments().length > 0" x-text="folderDocuments().length"></span>
+					</button>
+					<template x-if="folder.type === 'project'">
+						<button type="button" :class="{ 'active': activePanel === 'canvas' }" @click="activePanel = 'canvas'">
+							{{ p__('button', 'Canvas') }}
+							<span class="ms-1 opacity-75" x-show="visualStudioProjects.length > 0" x-text="visualStudioProjects.length"></span>
+						</button>
+					</template>
+					<template x-if="folder.type === 'project'">
+						<button type="button" :class="{ 'active': activePanel === 'memory' }" @click="activePanel = 'memory'">
+							{{ p__('button', 'Memory') }}
+							<span class="ms-1 opacity-75" x-show="items.length > 0" x-text="items.length"></span>
+						</button>
+					</template>
+					<button type="button" :class="{ 'active': activePanel === 'links' }" @click="activePanel = 'links'">
+						{{ p__('button', 'Linked items') }}
+						<span class="ms-1 opacity-75" x-show="links.length > 0" x-text="links.length"></span>
+					</button>
+				</div>
+			</div>
+		</template>
 
-		<ul class="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
-			<template x-for="child in visibleChildren()" :key="child.id">
-				<li class="flex relative gap-3 items-center p-3 min-w-0 box hover:border-line" :class="{ 'border-dashed': isGeneralChild(child) }">
-					<a :href="child.href" class="absolute top-0 left-0 w-full h-full" :aria-label="child.name"></a>
-					<x-avatar :icon="isGeneralChild(child) ? 'inbox' : 'folder'"></x-avatar>
-					<div class="min-w-0">
-						<div class="line-clamp-1" x-text="child.name"></div>
-						<div class="mt-0.5 text-xs text-content-dimmed line-clamp-1" x-text="childMeta(child)"></div>
-					</div>
-				</li>
-			</template>
-		</ul>
-
-		<button type="button" class="self-start text-xs font-semibold hover:underline" x-show="children.length > childrenLimit" @click="showAllChildren = !showAllChildren" x-text="showAllChildren ? `{{ p__('button', 'Show fewer') }}` : `{{ __('Show all :count')|e('js') }}`.replace(':count', children.length)"></button>
-	</section>
-
-	{# Sections, as V5 tabs. A client holds projects; a project holds work. #}
-	<div class="overflow-x-auto scrollbar-hairline">
-		<div class="tabs w-max">
-			{# Trou n°10: a team's or a client's tasks and credits, every folder below it. #}
-			<template x-if="folder.type !== 'project'">
-				<button type="button" :class="{ 'active': activePanel === 'tracking' }" @click="activePanel = 'tracking'">
-					{{ p__('button', 'Tracking') }}
-				</button>
-			</template>
-			<template x-if="folder.type === 'project'">
-				<button type="button" :class="{ 'active': activePanel === 'tasks' }" @click="activePanel = 'tasks'">
-					{{ p__('button', 'Tasks') }}
-					<span class="ms-1 text-xs opacity-75" x-show="openTasksCount() > 0" x-text="openTasksCount()"></span>
-				</button>
-			</template>
-			{# Trou n°13: the processes launched on the folder. #}
-			<button type="button" :class="{ 'active': activePanel === 'processes' }" @click="activePanel = 'processes'">
-				{{ p__('button', 'Processes') }}
-			</button>
-			<button type="button" :class="{ 'active': activePanel === 'documents' }" @click="activePanel = 'documents'">
-				{{ p__('button', 'Documents') }}
-				<span class="ms-1 text-xs opacity-75" x-show="folderDocuments().length > 0" x-text="folderDocuments().length"></span>
-			</button>
-			<template x-if="folder.type === 'project'">
-				<button type="button" :class="{ 'active': activePanel === 'canvas' }" @click="activePanel = 'canvas'">
-					{{ p__('button', 'Canvas') }}
-					<span class="ms-1 text-xs opacity-75" x-show="visualStudioProjects.length > 0" x-text="visualStudioProjects.length"></span>
-				</button>
-			</template>
-			<template x-if="folder.type === 'project'">
-				<button type="button" :class="{ 'active': activePanel === 'memory' }" @click="activePanel = 'memory'">
-					{{ p__('button', 'Memory') }}
-					<span class="ms-1 text-xs opacity-75" x-show="items.length > 0" x-text="items.length"></span>
-				</button>
-			</template>
-			<button type="button" :class="{ 'active': activePanel === 'links' }" @click="activePanel = 'links'">
-				{{ p__('button', 'Linked items') }}
-				<span class="ms-1 text-xs opacity-75" x-show="links.length > 0" x-text="links.length"></span>
-			</button>
-			<button type="button" :class="{ 'active': activePanel === 'consumption' }" @click="activePanel = 'consumption'">
-				{{ p__('button', 'Consumption') }}
-			</button>
-			{% if watch_enabled|default(false) %}
-				<button type="button" :class="{ 'active': activePanel === 'watches' }" @click="activePanel = 'watches'">
-					{{ p__('button', 'Watch') }}
-					<span class="ms-1 text-xs opacity-75" x-show="watches.length > 0" x-text="watches.length"></span>
-				</button>
-			{% endif %}
-		</div>
+		<template x-if="folderTab() === 'activity'">
+			<div class="overflow-x-auto scrollbar-hairline">
+				<div class="tabs tabs-sm w-max">
+					<button type="button" :class="{ 'active': activePanel === 'processes' }" @click="activePanel = 'processes'">
+						{{ p__('button', 'Processes') }}
+					</button>
+					{% if watch_enabled|default(false) %}
+						<button type="button" :class="{ 'active': activePanel === 'watches' }" @click="activePanel = 'watches'">
+							{{ p__('button', 'Watch') }}
+							<span class="ms-1 opacity-75" x-show="watches.length > 0" x-text="watches.length"></span>
+						</button>
+					{% endif %}
+				</div>
+			</div>
+		</template>
 	</div>
 
 	{# Until the overview lands: the rows' skeleton, as in the library. #}
@@ -202,6 +184,154 @@
 	</div>
 
 	<div class="flex flex-col gap-8 min-w-0" data-work-folder-content x-show="!(loading.tasks && loading.items)" x-cloak>
+
+		{# Lot 3 (09/11): the overview. The processes under way at a glance; for a project, what is
+		   left to do and the latest contents; for a client or a team, its folders and their tracking. #}
+		<template x-if="activePanel === 'overview'">
+			<section class="flex flex-col gap-8 min-w-0" data-testid="folder-overview">
+				<div class="flex flex-col gap-3" x-data="folderProcesses(folder.id)" x-show="currentRuns().length > 0">
+					<template x-for="entry in currentRuns().map((run) => ({ run, state: progress(run) }))" :key="entry.run.id">
+						<div class="flex flex-col gap-4 p-4 box" data-testid="folder-overview-run">
+							<div class="flex flex-wrap gap-2 items-center">
+								<i class="text-lg ti ti-sitemap text-content-dimmed"></i>
+								<span class="font-medium" x-text="entry.run.name"></span>
+								<span class="badge" x-text="`{{ __('Step :current of :total')|e('js') }}`.replace(':current', Math.min(entry.state.done + 1, entry.state.total)).replace(':total', entry.state.total)"></span>
+								<span class="badge badge-failure" x-show="entry.run.status === 'blocked'" x-text="runLabel(entry.run)"></span>
+								<button type="button" class="text-sm ms-auto text-content-dimmed hover:text-content" @click="activePanel = 'processes'">{{ p__('button', 'See the detail') }}</button>
+							</div>
+
+							<ol class="flex items-start" x-show="entry.state.total > 1 && entry.state.total <= 8">
+								<template x-for="(item, index) in entry.state.items" :key="item.node.id">
+									<li class="flex flex-col flex-1 gap-1.5 min-w-0">
+										<div class="flex items-center">
+											<span class="grid place-items-center rounded-full border size-5 shrink-0"
+												:class="['done', 'skipped'].includes(item.step?.status) ? 'bg-success border-success text-white' : (item === entry.state.current ? 'border-content ring-3 ring-line-dimmed bg-main' : 'border-line bg-main')">
+												<i class="text-xs ti ti-check" x-show="['done', 'skipped'].includes(item.step?.status)"></i>
+											</span>
+											<span class="h-px grow ms-1.5" x-show="index < entry.state.items.length - 1" :class="['done', 'skipped'].includes(item.step?.status) ? 'bg-success/50' : 'bg-line'"></span>
+										</div>
+										<span class="text-xs leading-snug line-clamp-2 pe-2"
+											:class="item === entry.state.current ? 'font-semibold' : (['done', 'skipped'].includes(item.step?.status) ? '' : 'text-content-dimmed')"
+											x-text="title(item.node)"></span>
+									</li>
+								</template>
+							</ol>
+							<div class="h-1.5 rounded-full bg-line-dimmed" x-show="entry.state.total > 8">
+								<span class="block h-full rounded-full bg-content" :style="`width: ${Math.round(100 * entry.state.done / Math.max(1, entry.state.total))}%`"></span>
+							</div>
+
+							<template x-if="entry.state.current">
+								<p class="text-sm">
+									<span class="font-medium" x-text="title(entry.state.current.node)"></span>
+									<span class="text-content-dimmed" x-text="' · ' + stateLabel(entry.state.current)"></span>
+								</p>
+							</template>
+						</div>
+					</template>
+				</div>
+
+				<template x-if="folder.type === 'project'">
+					<div class="grid gap-6 md:grid-cols-2">
+						<section class="flex flex-col gap-2 min-w-0">
+							<div class="flex gap-4 justify-between items-center">
+								<h2 class="text-sm font-semibold">
+									{{ p__('heading', 'To do') }}
+									<span class="font-normal ms-1 text-content-dimmed" x-show="openTasksCount() > 0" x-text="openTasksCount()"></span>
+								</h2>
+								<button type="button" class="text-xs font-semibold hover:underline" x-show="openTasksCount() > 0" @click="openFolderTab('tasks')">{{ p__('button', 'See all') }}</button>
+							</div>
+							<template x-for="task in overviewTasks()" :key="task.id">
+								<div class="flex gap-3 items-center px-3 py-2.5 text-sm box hover:border-line" :class="openTaskId === task.id ? 'box-selected border-line' : ''">
+									<button type="button" class="text-2xl shrink-0" aria-label="{{ p__('button', 'Complete') }}" @click="toggleTaskDone(task)">
+										<i class="ti ti-square-rounded text-content-dimmed hover:text-content"></i>
+									</button>
+									<button type="button" class="flex flex-col gap-0.5 min-w-0 text-start grow" @click="openTask(task)">
+										<span class="truncate" x-text="task.title"></span>
+										<span class="text-xs" :class="taskLate(task) ? 'text-failure' : 'text-content-dimmed'" x-show="task.due_at" x-text="task.due_at ? formatDate(task.due_at) : ''"></span>
+									</button>
+									<template x-if="task.assignee">
+										<x-avatar class="avatar-xs" :title="task.assignee.name"></x-avatar>
+									</template>
+								</div>
+							</template>
+							<p class="py-2 text-sm text-content-dimmed" x-show="!loading.tasks && openTasksCount() === 0">{{ __('Nothing left to do on this project.') }}</p>
+							<button type="button" class="flex gap-2 items-center self-start px-3 py-2 text-sm text-content-dimmed hover:text-content" @click="openFolderTab('tasks'); openTaskComposer()">
+								<i class="text-lg ti ti-plus"></i>{{ p__('button', 'Add a task') }}
+							</button>
+						</section>
+
+						<section class="flex flex-col gap-2 min-w-0">
+							<div class="flex gap-4 justify-between items-center">
+								<h2 class="text-sm font-semibold">{{ p__('heading', 'Latest contents') }}</h2>
+								<button type="button" class="text-xs font-semibold hover:underline" x-show="contentsCount() > 0" @click="openFolderTab('contents')">{{ p__('button', 'See all') }}</button>
+							</div>
+							<template x-for="page in folderDocuments().slice(0, 4)" :key="page.id">
+								<a :href="page.href" class="flex gap-3 items-center px-3 py-2.5 text-sm box hover:border-line">
+									<i class="text-lg ti ti-file-text text-content-dimmed"></i>
+									<span class="truncate grow" x-text="page.title"></span>
+									<span class="text-xs text-content-dimmed shrink-0" x-text="page.updated_at ? formatDate(page.updated_at) : ''"></span>
+								</a>
+							</template>
+							<p class="py-2 text-sm text-content-dimmed" x-show="!loading.documents && folderDocuments().length === 0">{{ __('No document yet.') }}</p>
+						</section>
+					</div>
+				</template>
+
+				<template x-if="folder.type === 'project'">
+					{# A project's subfolders, as in a file explorer. #}
+					<section class="flex flex-col gap-3 min-w-0" x-show="children.length > 0">
+						<div class="flex gap-4 justify-between items-center">
+							<h2 class="text-sm font-semibold">
+								<span x-text="folder.type === 'client' ? `{{ p__('heading', 'Projects') }}` : `{{ p__('heading', 'Subfolders') }}`">{{ p__('heading', 'Projects') }}</span>
+								<span class="ms-1 font-normal text-content-dimmed" x-show="children.length > 0" x-text="children.length"></span>
+							</h2>
+
+							<button type="button" class="button button-sm button-outline pe-3 shrink-0" @click="openCreateChildProject()">
+								<i class="ti ti-plus"></i>
+								<span x-text="folder.type === 'client' ? `{{ p__('button', 'Project') }}` : `{{ p__('button', 'Subfolder') }}`">{{ p__('button', 'Project') }}</span>
+							</button>
+						</div>
+
+						<p class="text-sm text-content-dimmed" x-show="!loading.children && children.length === 0">{{ __('Create a project when real work needs to get done for this client.') }}</p>
+
+						<ul class="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+							<template x-for="child in visibleChildren()" :key="child.id">
+								<li class="flex relative gap-3 items-center p-3 min-w-0 box hover:border-line" :class="{ 'border-dashed': isGeneralChild(child) }">
+									<a :href="child.href" class="absolute top-0 left-0 w-full h-full" :aria-label="child.name"></a>
+									<x-avatar :icon="isGeneralChild(child) ? 'inbox' : 'folder'"></x-avatar>
+									<div class="min-w-0">
+										<div class="line-clamp-1" x-text="child.name"></div>
+										<div class="mt-0.5 text-xs text-content-dimmed line-clamp-1" x-text="childMeta(child)"></div>
+									</div>
+								</li>
+							</template>
+						</ul>
+
+						<button type="button" class="self-start text-xs font-semibold hover:underline" x-show="children.length > childrenLimit" @click="showAllChildren = !showAllChildren" x-text="showAllChildren ? `{{ p__('button', 'Show fewer') }}` : `{{ __('Show all :count')|e('js') }}`.replace(':count', children.length)"></button>
+					</section>
+				</template>
+
+				<template x-if="folder.type !== 'project'">
+					<section class="flex flex-col gap-4 min-w-0">
+						<div class="flex gap-4 justify-between items-center">
+							<h2 class="text-sm font-semibold">
+								<span x-text="folder.type === 'client' ? `{{ p__('heading', 'Projects') }}` : `{{ p__('heading', 'Clients') }}`"></span>
+								<span class="font-normal ms-1 text-content-dimmed" x-show="children.length > 0" x-text="children.length"></span>
+							</h2>
+							<button type="button" class="button button-sm button-outline pe-3 shrink-0" @click="openCreateChildProject()">
+								<i class="ti ti-plus"></i>
+								<span x-text="folder.type === 'client' ? `{{ p__('button', 'Project') }}` : `{{ p__('button', 'Subfolder') }}`">{{ p__('button', 'Project') }}</span>
+							</button>
+						</div>
+						<p class="text-sm text-content-dimmed" x-show="!loading.children && children.length === 0">{{ __('Create a project when real work needs to get done for this client.') }}</p>
+						{% include "/snippets/tracking.twig" with {
+							url: '`/work-folders/${folder.id}/tracking`',
+							children: "''",
+						} only %}
+					</section>
+				</template>
+			</section>
+		</template>
 
 		{# The folder's pages (e19): those it holds and those linked to it, the latest worked on first. #}
 		<section class="flex flex-col gap-4 min-w-0" x-show="activePanel === 'documents'">
@@ -548,25 +678,9 @@
 		{% endif %}
 
 		{# Linked objects, by kind — laid out like the library index #}
-		{# What this folder and its sub-folders cost (t29), read when the tab opens. #}
-		<template x-if="activePanel === 'tracking' && folder.type !== 'project'">
-			<section class="flex flex-col gap-4 min-w-0">
-				{% include "/snippets/tracking.twig" with {
-					url: '`/work-folders/${folder.id}/tracking`',
-					children: "folder.type === 'client' ? '" ~ p__('heading', 'Projects')|e('js') ~ "' : '" ~ p__('heading', 'Clients')|e('js') ~ "'",
-				} only %}
-			</section>
-		</template>
-
 		<template x-if="activePanel === 'processes'">
 			<section class="flex flex-col gap-4 min-w-0" x-data="folderProcesses(folder.id)">
 				{% include "/snippets/processes.twig" %}
-			</section>
-		</template>
-
-		<template x-if="activePanel === 'consumption'">
-			<section class="flex flex-col gap-4 min-w-0">
-				{% include "/snippets/consumption.twig" with {url: '`/work-folders/${folder.id}/consumption`'} %}
 			</section>
 		</template>
 

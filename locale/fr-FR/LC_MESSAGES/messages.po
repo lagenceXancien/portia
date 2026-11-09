@@ -49535,3 +49535,51 @@ msgstr "Tâche ajoutée."
 msgctxt "heading"
 msgid "Personal"
 msgstr "Personnel"
+
+msgctxt "button"
+msgid "Contents"
+msgstr "Contenus"
+
+msgctxt "button"
+msgid "Activity"
+msgstr "Activité"
+
+msgctxt "button"
+msgid "See the detail"
+msgstr "Voir le détail"
+
+msgctxt "button"
+msgid "Add a task"
+msgstr "Ajouter une tâche"
+
+msgctxt "button"
+msgid "Launch a process"
+msgstr "Lancer un processus"
+
+msgctxt "heading"
+msgid "To do"
+msgstr "À faire"
+
+msgctxt "heading"
+msgid "Latest contents"
+msgstr "Derniers contenus"
+
+msgctxt "heading"
+msgid "Done and stopped"
+msgstr "Terminés et arrêtés"
+
+msgid "Step :current of :total"
+msgstr "Étape :current sur :total"
+
+msgid "Nothing left to do on this project."
+msgstr "Plus rien à faire sur ce projet."
+
+msgid "No document yet."
+msgstr "Pas encore de document."
+
+msgid "No process under way on this folder."
+msgstr "Aucun processus en cours sur ce dossier."
+
+msgctxt "folder-tab"
+msgid "Overview"
+msgstr "Vue d’ensemble"
