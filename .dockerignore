@@ -18,3 +18,6 @@ public/uploads/*
 tests
 coverage
 .phpunit.cache
+# Runtime copies of packages/*/*: Composer recreates them in the image. A
+# local copy older than packages/ would otherwise win over the sources.
+extra/extensions/*/*

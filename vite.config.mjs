@@ -112,6 +112,10 @@ export default defineConfig(({ mode }) => {
             cors: true,
             strictPort: true,
             port: devServerPort,
+            // The page is served by PHP (:8000), not Vite: without an origin,
+            // dev asset URLs (`?url` imports, e.g. the locale catalogs) are
+            // root-relative and resolve against the PHP server, which 404s.
+            origin: `http://${devServerHost}:${devServerPort}`,
             hmr: {
                 host: devServerHost,
                 clientPort: devServerPort,
