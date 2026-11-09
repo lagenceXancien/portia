@@ -109,6 +109,13 @@ final class InMemoryWorkFolderTaskRepository implements WorkFolderTaskRepository
         );
     }
 
+    public function filterByCreator(Id $userId): static
+    {
+        return $this->withFilter(
+            fn(WorkFolderTaskEntity $task): bool => $task->getUser()?->getId()->equals($userId) === true
+        );
+    }
+
     public function createdBetween(?DateTimeInterface $start, ?DateTimeInterface $end): static
     {
         return $this->withFilter(
