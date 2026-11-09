@@ -433,9 +433,15 @@ export function imagineView() {
             this.selectModel(key);
         },
 
-        /** What the shared template code counts against a requirement. */
+        /**
+         * What the shared template code counts against a requirement: the
+         * images this model is sent, not the ones kept for another (09/11).
+         * The source image leaves by id whatever the model, so it counts.
+         */
         inputCount() {
-            return this.imageInputCount();
+            const sent = this.referencePlan().images?.sent || [];
+
+            return sent.length + (this.sourceImageUsesImages() && !sent.some(item => item.isSource) ? 1 : 0);
         },
 
         selectWorkflow(key) {

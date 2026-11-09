@@ -116,6 +116,20 @@ describe('a video model switch keeps the frames', () => {
         expect(studio.referenceNotice()).toBe('');
     });
 
+    it('does not count frames kept for another model as given to this one', () => {
+        const studio = videoStudio(adapter('video/two', { frames: { limit: 2 } }));
+        studio.frameItems = [frame('a.png'), frame('b.png')];
+        expect(studio.inputCount()).toBe(2);
+        expect(studio.hasAnyReferenceInput()).toBe(true);
+
+        studio.adapter = adapter('video/media-only', { media_inputs: [{ key: 'reference', mime: ['image/png'] }] });
+        expect(studio.inputCount()).toBe(0);
+        expect(studio.hasAnyReferenceInput()).toBe(false);
+
+        studio.adapter = adapter('video/one', { frames: { limit: 1 } });
+        expect(studio.inputCount()).toBe(1);
+    });
+
     it('keeps the source video through a switch, sent only where it fits', () => {
         const edit = adapter('video/edit', { media_inputs: [{ key: 'video', mime: ['video/mp4'] }] });
         const studio = videoStudio(edit);

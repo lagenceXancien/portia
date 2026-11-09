@@ -384,9 +384,12 @@ export function videoView() {
             }
         },
 
-        /** What the shared template code counts against a requirement. */
+        /**
+         * What the shared template code counts against a requirement: the
+         * frames this model is sent, not the ones kept for another (09/11).
+         */
         inputCount() {
-            return this.frameCount();
+            return this.referencePlan().frames?.sent.length || 0;
         },
 
         /**
@@ -1212,7 +1215,10 @@ export function videoView() {
         },
 
         hasAnyReferenceInput() {
-            if (this.frameCount() > 0 || this.mediaTotalCount() > 0) {
+            // What leaves with the request: a reference kept for another
+            // model does not satisfy this one (recette 09/11).
+            const sent = Object.values(this.referencePlan()).reduce((total, zone) => total + zone.sent.length, 0);
+            if (sent > 0 || this.sourceVideoInUse() || this.sourceAudioInUse()) {
                 return true;
             }
 
