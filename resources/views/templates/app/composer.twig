@@ -123,6 +123,11 @@
 
 			<template x-if="preview && !isProcessing">
 				<div class="flex flex-col gap-4">
+					{# Above the track, visible without scrolling (recette 09/11). #}
+					<div class="flex flex-wrap gap-2 justify-end items-center px-4">
+						{% include "/snippets/remix-button.twig" with {remix_tooltip: __('Reuse this prompt, model and settings')} %}
+					</div>
+
 					{# The cover between ‹ ›, or the arrows alone over an empty band. #}
 					<div class="relative group/creation" :class="preview.cover_image ? null : 'h-12'">
 						<template x-if="preview.cover_image">
@@ -160,6 +165,7 @@
 
 						{% include "/snippets/generation-actions.twig" with {
 							align: 'start',
+							remix: false,
 							new_tooltip: __('Compose a new track'),
 							remix_tooltip: __('Reuse this prompt, model and settings')
 						} %}
