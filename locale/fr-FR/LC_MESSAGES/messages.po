@@ -49412,3 +49412,27 @@ msgstr "Chez :name : réunion prévue :when"
 msgctxt "button"
 msgid "Create the tasks decided"
 msgstr "Créer les tâches décidées"
+
+msgctxt "heading"
+msgid "Task"
+msgstr "Tâche"
+
+msgctxt "button"
+msgid "Open the folder"
+msgstr "Ouvrir le dossier"
+
+msgid "Waiting for your answer"
+msgstr "On attend votre réponse"
+
+msgctxt "label"
+msgid "Reason"
+msgstr "Motif"
+
+msgid "This task could not be opened. It may have been deleted."
+msgstr "Cette tâche n’a pas pu être ouverte. Elle a peut-être été supprimée."
+
+msgid "Created on :date by :name"
+msgstr "Créée le :date par :name"
+
+msgid "Created on :date"
+msgstr "Créée le :date"

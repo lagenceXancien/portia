@@ -1,0 +1,316 @@
+'use strict';
+
+/**
+ * The task card (lot 1 of the redesign, 09/11/2026).
+ *
+ * One card for a task wherever it is opened — « My tasks », a folder's tasks,
+ * a process step — in a pane of the V5 right panel, so the list stays in view.
+ *
+ *   open:    window event `task-open`    { id, task? }  (task: shown at once, then read again)
+ *   changed: window event `task-changed` { task }       (lists replace or reload it)
+ *
+ * Properties are saved as soon as they change; the title and the text when
+ * they lose the focus. A process's step (approval, choice, designation) is
+ * answered here, with the same calls as « My tasks ».
+ */
+
+import Alpine from 'alpinejs';
+import api from './api';
+import { toast } from '../base/toast';
+import { __ } from '../base/translate';
+import { taskOrigin, withTaskOrigin } from './meeting-report.js';
+import { blockTitle } from './process-blocks.js';
+
+/** The kinds of process step a person answers rather than ticks. */
+export const DECISIONS = ['approval', 'choice', 'designate'];
+
+/** The process step a task stands for, or '' when it is a plain task. */
+export function processKind(task) {
+    return task?.metadata?.process_run ? String(task.metadata.process_kind || '') : '';
+}
+
+export function isDecision(task) {
+    return DECISIONS.includes(processKind(task));
+}
+
+/** A timestamp (seconds) as the date pickers hold it: a string of seconds, or ''. */
+export function pickerValue(value) {
+    return value ? String(Math.trunc(Number(value))) : '';
+}
+
+/** The fields the card edits, read from a task. */
+export function modelOf(task) {
+    const origin = taskOrigin(task?.description);
+
+    return {
+        title: task?.title || '',
+        description: origin.text,
+        status: task?.status || 'todo',
+        priority: task?.priority || 'normal',
+        due_at: pickerValue(task?.due_at),
+        remind_at: pickerValue(task?.remind_at),
+        assignee_id: task?.assignee?.id || '',
+    };
+}
+
+/** What is sent to save the card: the same body the folder's task window sent. */
+export function payloadOf(model, origin) {
+    return {
+        title: String(model.title || '').trim(),
+        description: withTaskOrigin(origin, model.description),
+        status: model.status || 'todo',
+        priority: model.priority || 'normal',
+        due_at: model.due_at || '',
+        remind_at: model.remind_at || '',
+        assignee_id: model.assignee_id || null,
+    };
+}
+
+export function isLate(task, now = new Date()) {
+    return Boolean(task?.due_at) && task.status !== 'done' && task.due_at * 1000 < new Date(now).setHours(0, 0, 0, 0);
+}
+
+/**
+ * Opens a task in the card. The card is loaded on demand: a request made
+ * before it is ready waits here, and the card takes it when it starts.
+ */
+let pending = null;
+
+export function openTaskCard(detail) {
+    pending = detail;
+    window.dispatchEvent(new CustomEvent('task-open', { detail }));
+}
+
+const FAILED = () => __('The request didn’t go through. Your input has been kept: you can try again.');
+
+/**
+ * Answers a process step from its task: `approve` / `refuse` (with a reason),
+ * `choose` (option index) or `designate` (person id). Resolves true once the
+ * process has the answer; shows why it did not otherwise.
+ */
+export async function answerStep(task, action, extra = {}) {
+    if (action === 'refuse' && !String(extra.reason || '').trim()) {
+        toast.error(__('Say why you refuse: the person who redoes the step will read it.'));
+        return false;
+    }
+
+    try {
+        await api.post(
+            `/processes/runs/${task.metadata.process_run}/${action}`,
+            { node: task.metadata.process_node, ...extra },
+            { errorHandler: false },
+        );
+    } catch (error) {
+        toast.error(error?.response?.data?.message || FAILED());
+        return false;
+    }
+
+    toast.success({
+        approve: __('Approved.'),
+        refuse: __('Refused. The process follows the refusal arrow.'),
+        choose: __('Answered. The process follows this answer.'),
+        designate: __('Done. The blocks of this role go to the person you chose.'),
+    }[action] || __('Done'));
+
+    return true;
+}
+
+export function taskPaneView() {
+    Alpine.data('taskPane', () => ({
+        task: null,
+        model: modelOf(null),
+        origin: null,
+        assignees: [],
+        assigneesFolder: null,
+        loading: false,
+        busy: false,
+        reason: '',
+        taskMenu: null,
+        menuOpen: false,
+        saved: '',
+        request: 0,
+
+        init() {
+            window.addEventListener('task-open', (event) => this.open(event.detail || {}));
+            if (pending) {
+                this.open(pending);
+            } else if (window.sidebar?.isOpen('task')) {
+                // A pane remembered from another visit has no task to show here.
+                window.sidebar.close();
+            }
+            ['status', 'priority', 'due_at', 'remind_at', 'assignee_id'].forEach((field) => {
+                this.$watch(`model.${field}`, () => this.save());
+            });
+        },
+
+        async open({ id, task }) {
+            const taskId = id || task?.id;
+            if (!taskId) {
+                return;
+            }
+
+            pending = null;
+            const request = ++this.request;
+            this.taskMenu = null;
+            this.menuOpen = false;
+            this.reason = '';
+            if (task) {
+                this.fill(task);
+            } else if (this.task?.id !== taskId) {
+                this.task = null;
+            }
+            window.sidebar?.open('task');
+
+            this.loading = true;
+            try {
+                const response = await api.get(`/work-folder-tasks/${taskId}`, {}, { errorHandler: false });
+                if (request === this.request) {
+                    this.fill(response.data);
+                }
+            } catch {
+                if (request === this.request && !this.task) {
+                    toast.error(__('This task could not be opened. It may have been deleted.'));
+                    this.close();
+                }
+            } finally {
+                if (request === this.request) {
+                    this.loading = false;
+                }
+            }
+        },
+
+        fill(task) {
+            const model = modelOf(task);
+            const origin = taskOrigin(task.description).link;
+            // Known as saved before the fields change, so their watchers find nothing to send.
+            this.saved = JSON.stringify(payloadOf(model, origin));
+            this.task = task;
+            this.origin = origin;
+            this.model = model;
+            this.loadAssignees(task.folder_id);
+        },
+
+        close() {
+            window.sidebar?.close();
+        },
+
+        // Who the task can go to: the members who see its folder, read once per folder.
+        loadAssignees(folderId) {
+            if (!folderId || this.assigneesFolder === folderId) {
+                return;
+            }
+            this.assigneesFolder = folderId;
+            api.get(`/work-folders/${folderId}/tasks/assignees`, {}, { errorHandler: false })
+                .then((response) => {
+                    this.assignees = response.data.data || [];
+                })
+                .catch(() => {
+                    this.assigneesFolder = null;
+                });
+        },
+
+        assigneeName() {
+            const person = this.assignees.find((candidate) => candidate.id === this.model.assignee_id)
+                || (this.task?.assignee?.id === this.model.assignee_id ? this.task.assignee : null);
+
+            return person ? person.name || person.email || '' : '';
+        },
+
+        async save() {
+            if (!this.task) {
+                return;
+            }
+            const payload = payloadOf(this.model, this.origin);
+            if (!payload.title) {
+                toast.error(__('The task title is required.'));
+                this.model.title = this.task.title;
+                return;
+            }
+            const body = JSON.stringify(payload);
+            if (body === this.saved) {
+                return;
+            }
+            this.saved = body;
+
+            try {
+                const response = await api.patch(`/work-folder-tasks/${this.task.id}`, payload);
+                if (response.data?.id === this.task?.id) {
+                    this.task = response.data;
+                }
+                this.changed(response.data);
+            } catch {
+                this.saved = '';
+            }
+        },
+
+        toggleDone() {
+            this.model.status = this.model.status === 'done' ? 'todo' : 'done';
+        },
+
+        changed(task) {
+            window.dispatchEvent(new CustomEvent('task-changed', { detail: { task } }));
+        },
+
+        kind() {
+            return processKind(this.task);
+        },
+
+        decision() {
+            return isDecision(this.task);
+        },
+
+        processLabel() {
+            const kind = this.kind();
+
+            return [this.task?.metadata?.process_name, kind ? blockTitle(kind) : ''].filter(Boolean).join(' · ');
+        },
+
+        // The process behind the task, in its folder's « Processes » tab: switched to when the folder is the page.
+        showProcess() {
+            const folder = this.task?.folder_id;
+            if (!folder) {
+                return;
+            }
+            if (window.location.pathname === `/app/work-folders/${folder}`) {
+                window.dispatchEvent(new CustomEvent('folder-panel', { detail: { panel: 'processes' } }));
+                return;
+            }
+            window.location.href = `/app/work-folders/${folder}?panel=processes`;
+        },
+
+        async answer(action, extra = {}) {
+            if (this.busy || !this.task) {
+                return;
+            }
+            this.busy = true;
+            const task = this.task;
+            const done = await answerStep(task, action, action === 'approve' || action === 'refuse'
+                ? { reason: this.reason.trim() }
+                : extra);
+            this.busy = false;
+            if (!done) {
+                return;
+            }
+            this.reason = '';
+            this.changed({ ...task, status: 'done' });
+            this.open({ id: task.id });
+        },
+
+        late() {
+            return isLate(this.task);
+        },
+
+        createdLine() {
+            if (!this.task?.created_at) {
+                return '';
+            }
+            const date = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: 'medium' })
+                .format(new Date(this.task.created_at * 1000));
+            const by = this.task.user?.name || '';
+
+            return by
+                ? __('Created on :date by :name').replace(':date', date).replace(':name', by)
+                : __('Created on :date').replace(':date', date);
+        },
+    }));
+}
