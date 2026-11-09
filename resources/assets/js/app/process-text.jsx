@@ -56,6 +56,7 @@ export function words() {
         optional: p__('process-tag', 'optional'),
         onDemand: p__('process-tag', 'on demand'),
         when: p__('process-tag', 'when'),
+        meetIn: (days, hour) => p__('process-tag', 'in :days days at :hour h').replace(':days', days).replace(':hour', hour),
         yesWord: p__('process-tag', 'yes'),
         team: p__('process-tag', 'put in'),
         silentWays: { yes: p__('process-tag', 'approved'), no: p__('process-tag', 'changes asked') },
@@ -349,6 +350,7 @@ export function toText(process, choices, agents) {
             if (config.prompt) parts.push(`${w.instruction} : ${quote(config.prompt)}`);
         }
         if (node.type === 'notify' && config.message) parts.push(`${w.message} : ${quote(config.message)}`);
+        if (node.type === 'meeting' && config.meet) parts.push(`${w.when} : ${w.meetIn(config.meet.days, config.meet.hour ?? 10)}`);
         if (node.type === 'document' && config.template) {
             const model = (choices.templates || []).find((template) => template.key === config.template);
             parts.push(`${w.template} : ${model?.title || config.template}`);

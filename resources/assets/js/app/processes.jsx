@@ -41,7 +41,7 @@ function summary(node, choices, agents) {
     switch (node.type) {
     case 'start': return __('Launched on a folder');
     case 'ask': return [who, (config.questions || []).map((question) => question.label).filter(Boolean).join(', ')].filter(Boolean).join(' · ');
-    case 'task': case 'meeting': case 'document': case 'present': return [who && who + others, due, node.type === 'document' && config.template && __('from a model')].filter(Boolean).join(' · ');
+    case 'task': case 'meeting': case 'document': case 'present': return [who && who + others, node.type === 'meeting' && config.meet ? __('in :days days at :hour h', { ':days': config.meet.days, ':hour': config.meet.hour ?? 10 }) : due, node.type === 'document' && config.template && __('from a model')].filter(Boolean).join(' · ');
     case 'notify': return who ? who + others : '';
     case 'approval': return [who && who + others, config.mode && config.mode !== 'one' ? approvalModes()[config.mode][0] : null, due].filter(Boolean).join(' · ');
     case 'choice': return (config.options || []).filter((option) => option.trim()).join(' · ');
@@ -580,6 +580,12 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                         <option value="">{__('At once, when reached')}</option>
                         {waitEvents().map(([value, text]) => <option key={value} value={value}>{text}</option>)}
                     </select>
+                </div>
+            )}
+            {kind === 'meeting' && (
+                <div className="grid grid-cols-2 gap-2">
+                    <NumberField label={__('Planned in (days, empty = no date)')} value={config.meet?.days} max={60} onChange={(value) => set({ meet: value === null || value === undefined ? undefined : { days: value, hour: config.meet?.hour ?? 10 } })} />
+                    {config.meet && <NumberField label={__('At (hour)')} value={config.meet.hour ?? 10} max={23} onChange={(value) => set({ meet: { ...config.meet, hour: value ?? 10 } })} />}
                 </div>
             )}
             {kind === 'document' && (

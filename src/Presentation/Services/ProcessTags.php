@@ -289,6 +289,21 @@ final class ProcessTags
         }
     }
 
+    /** « dans 2 jours à 16 h », « demain 9 h » (08/11): a meeting's date from the block's start. */
+    private static function meetingDate(string $value): ?array
+    {
+        $plain = self::plain($value);
+        $days = match (true) {
+            (bool) preg_match('/(?:dans|in)\s+(\d{1,2})\s*(?:jours?|days?)/u', $plain, $count) => (int) $count[1],
+            (bool) preg_match('/\b(?:demain|tomorrow)\b/u', $plain) => 1,
+            (bool) preg_match("/\\b(?:aujourd'hui|le jour meme|today)\\b/u", $plain) => 0,
+            default => null,
+        };
+        $hour = preg_match('/(\d{1,2})\s*h\b|(\d{1,2})\s*(?:am|pm)/u', $plain, $clock) === 1 ? (int) ($clock[1] ?: $clock[2]) : 10;
+
+        return $days === null ? null : ['days' => min(60, $days), 'hour' => min(23, $hour)];
+    }
+
     /** Where the tag opened at $start closes, nested tags and « quoted text » aside. */
     private static function closing(array $chars, int $start): ?int
     {
@@ -584,6 +599,10 @@ final class ProcessTags
                 $step[$key] = !preg_match('/^(non|no)\b/u', self::plain($value));
                 break;
             case 'when':
+                if (($step['type'] ?? '') === 'meeting' && self::meetingDate($value) !== null) {
+                    $step['meet'] = self::meetingDate($value);
+                    break;
+                }
                 // « quand : document ajouté » (08/11): an event of the folder opens the step.
                 $step['when'] = null;
                 foreach (self::EVENTS as $word => $event) {

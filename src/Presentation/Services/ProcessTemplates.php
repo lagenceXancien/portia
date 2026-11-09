@@ -444,6 +444,13 @@ class ProcessTemplates
             // Several people (07/11): a task for each of them.
             'task', 'meeting', 'document', 'present' => ['who' => self::who($config['who'] ?? null, $label)]
                 + ['due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0)))]
+                // « Meeting » on a date (08/11): so many days after the block starts, at an hour.
+                + ($type === 'meeting' && isset($config['meet']['days'])
+                    ? ['meet' => [
+                        'days' => max(0, min(60, (int) $config['meet']['days'])),
+                        'hour' => max(0, min(23, (int) ($config['meet']['hour'] ?? 10))),
+                    ]]
+                    : [])
                 // « Document » from an Editor model (08/11): its key, or its title as written in a tag.
                 + ($type === 'document' && trim((string) ($config['template'] ?? '')) !== ''
                     ? ['template' => mb_substr(trim((string) $config['template']), 0, 80)]
