@@ -119,6 +119,17 @@ final class FalAiPayloadBuilderTest extends TestCase
                     if (array_key_exists('rank', $product)) {
                         self::assertIsNumeric($product['rank'], sprintf('%s product.rank must be numeric.', $key));
                     }
+
+                    // Version and release month are optional: left out rather than guessed.
+                    if (array_key_exists('version', $product)) {
+                        self::assertIsString($product['version'], sprintf('%s product.version must be a string.', $key));
+                        self::assertNotSame('', trim($product['version']), sprintf('%s product.version must not be empty.', $key));
+                    }
+
+                    if (array_key_exists('released', $product)) {
+                        self::assertIsString($product['released'], sprintf('%s product.released must be a string.', $key));
+                        self::assertMatchesRegularExpression('/^\d{4}-(0[1-9]|1[0-2])$/', $product['released'], sprintf('%s product.released must be YYYY-MM.', $key));
+                    }
                 }
             }
 

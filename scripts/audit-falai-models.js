@@ -262,6 +262,15 @@ function validateProductizedModel(file, model, testSource) {
     }
   }
 
+  // Version and release month are optional: left out rather than guessed.
+  if ('version' in product && (typeof product.version !== 'string' || !product.version.trim())) {
+    errors.push(`${key} config.product.version must be a non-empty string`);
+  }
+
+  if ('released' in product && (typeof product.released !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(product.released))) {
+    errors.push(`${key} config.product.released must be YYYY-MM`);
+  }
+
   for (const required of product.required_inputs || []) {
     if (!inputs.has(required)) {
       missingRequired.push(required);

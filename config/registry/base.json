@@ -13,6 +13,10 @@
                     "type": "image",
                     "key": "gpt-image-2.5-sunburst",
                     "name": "GPT Image 2.5 Sunburst",
+                    "provider": {
+                        "name": "OpenAI",
+                        "icon": "/assets/icons/monochrome/openai.svg"
+                    },
                     "description": "OpenAI's most capable image model, with the highest quality settings for detailed, precise images",
                     "multiplier": 6250,
                     "modalities": {
@@ -132,6 +136,10 @@
                     "type": "image",
                     "key": "gpt-image-2.5-flare",
                     "name": "GPT Image 2.5 Flare",
+                    "provider": {
+                        "name": "OpenAI",
+                        "icon": "/assets/icons/monochrome/openai.svg"
+                    },
                     "description": "OpenAI's GPT Image 2.5 model tuned for fast, expressive image generation and editing",
                     "multiplier": 6250,
                     "modalities": {
@@ -251,6 +259,10 @@
                     "type": "image",
                     "key": "gpt-image-2",
                     "name": "GPT Image 2",
+                    "provider": {
+                        "name": "OpenAI",
+                        "icon": "/assets/icons/monochrome/openai.svg"
+                    },
                     "description": "State-of-the-art image generation model",
                     "multiplier": 6250,
                     "modalities": {
@@ -561,6 +573,10 @@
                     "type": "image",
                     "key": "grok-imagine-image-2.0",
                     "name": "Grok Image 2.0",
+                    "provider": {
+                        "name": "xAI",
+                        "icon": "/assets/icons/monochrome/xai.svg"
+                    },
                     "description": "xAI's latest image model with sharper detail, better text rendering and multi-image editing.",
                     "modalities": {
                         "input": [
@@ -694,6 +710,10 @@
                     "type": "image",
                     "key": "grok-imagine-image",
                     "name": "Grok Image",
+                    "provider": {
+                        "name": "xAI",
+                        "icon": "/assets/icons/monochrome/xai.svg"
+                    },
                     "description": "Mod?le image xAI pour cr?er rapidement des visuels depuis une description.",
                     "modalities": {
                         "input": [
@@ -831,6 +851,10 @@
                     "type": "video",
                     "key": "grok-imagine-video-1.5",
                     "name": "Grok Video 1.5",
+                    "provider": {
+                        "name": "xAI",
+                        "icon": "/assets/icons/monochrome/xai.svg"
+                    },
                     "description": "xAI's latest video model: generate up to 15-second videos from text or images, in up to 1080p.",
                     "rates": [
                         {
@@ -1011,6 +1035,10 @@
                     "type": "video",
                     "key": "grok-imagine-video-1.5-lite",
                     "name": "Grok Video 1.5 Lite",
+                    "provider": {
+                        "name": "xAI",
+                        "icon": "/assets/icons/monochrome/xai.svg"
+                    },
                     "description": "A faster, lower-cost version of xAI's Grok Video 1.5 for quick iterations.",
                     "rates": [
                         {
@@ -1170,6 +1198,10 @@
                     "type": "video",
                     "key": "grok-imagine-video",
                     "name": "Grok Video",
+                    "provider": {
+                        "name": "xAI",
+                        "icon": "/assets/icons/monochrome/xai.svg"
+                    },
                     "description": "Mod?le xAI pour g?n?rer des vid?os, animer des images ou transformer une vid?o existante.",
                     "multiplier": 15,
                     "rates": [
@@ -1578,7 +1610,32 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "family": "Nano Banana 2.1",
+                            "version": "2.1",
+                            "variant_label": "",
+                            "studios": [
+                                "image",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "image.create",
+                                "image.edit"
+                            ],
+                            "features": [
+                                "text-to-image",
+                                "image-edit"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "image"
+                            ],
+                            "badges": [],
+                            "rank": 100
+                        }
                     }
                 },
                 {
@@ -1709,7 +1766,33 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "family": "Nano Banana 2",
+                            "version": "2",
+                            "released": "2026-02",
+                            "variant_label": "",
+                            "studios": [
+                                "image",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "image.create",
+                                "image.edit"
+                            ],
+                            "features": [
+                                "text-to-image",
+                                "image-edit"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "image"
+                            ],
+                            "badges": [],
+                            "rank": 100
+                        }
                     }
                 },
                 {
@@ -1823,6 +1906,7 @@
                         ],
                         "product": {
                             "family": "Nano Banana Pro",
+                            "released": "2025-11",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -1932,6 +2016,7 @@
                         ],
                         "product": {
                             "family": "Nano Banana",
+                            "released": "2025-08",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -2167,6 +2252,8 @@
                         ],
                         "product": {
                             "family": "FLUX.2 [pro]",
+                            "version": "2 [pro]",
+                            "released": "2025-11",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -2256,6 +2343,8 @@
                         ],
                         "product": {
                             "family": "FLUX.2 [flex]",
+                            "version": "2 [flex]",
+                            "released": "2025-11",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -2363,6 +2452,8 @@
                         ],
                         "product": {
                             "family": "FLUX.2 [dev]",
+                            "version": "2 [dev]",
+                            "released": "2025-11",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -2460,6 +2551,7 @@
                         ],
                         "product": {
                             "family": "FLUX.2 [dev]",
+                            "version": "2 [dev]",
                             "variant_label": "LoRA",
                             "studios": [
                                 "image",
@@ -2569,6 +2661,8 @@
                         ],
                         "product": {
                             "family": "FLUX.1 Kontext [max]",
+                            "version": "1 Kontext [max]",
+                            "released": "2025-05",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -2670,6 +2764,8 @@
                         ],
                         "product": {
                             "family": "FLUX.1 Kontext [pro]",
+                            "version": "1 Kontext [pro]",
+                            "released": "2025-05",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -2758,6 +2854,8 @@
                         ],
                         "product": {
                             "family": "FLUX 1.1 [pro]",
+                            "version": "1.1 [pro]",
+                            "released": "2024-10",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -2873,6 +2971,8 @@
                         ],
                         "product": {
                             "family": "FLUX 1.1 [pro/ultra]",
+                            "version": "1.1 [pro/ultra]",
+                            "released": "2024-11",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -2961,6 +3061,8 @@
                         ],
                         "product": {
                             "family": "FLUX.1 [pro]",
+                            "version": "1 [pro]",
+                            "released": "2024-08",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -3040,6 +3142,8 @@
                         ],
                         "product": {
                             "family": "FLUX.1 [dev]",
+                            "version": "1 [dev]",
+                            "released": "2024-08",
                             "variant_label": "Dev",
                             "studios": [
                                 "image",
@@ -3116,6 +3220,8 @@
                         ],
                         "product": {
                             "family": "FLUX.1 [schnell]",
+                            "version": "1 [schnell]",
+                            "released": "2024-08",
                             "variant_label": "Schnell",
                             "studios": [
                                 "image",
@@ -3417,6 +3523,8 @@
                         ],
                         "product": {
                             "family": "Seedance 1.0",
+                            "version": "1.0 Pro",
+                            "released": "2025-06",
                             "studios": [
                                 "video",
                                 "visual"
@@ -3937,6 +4045,8 @@
                         ],
                         "product": {
                             "family": "Seedance 2.0",
+                            "version": "2.0",
+                            "released": "2026-02",
                             "studios": [
                                 "video",
                                 "visual"
@@ -4174,6 +4284,8 @@
                         },
                         "product": {
                             "family": "Seedance 2.0",
+                            "version": "2.0",
+                            "released": "2026-02",
                             "studios": [
                                 "video",
                                 "visual"
@@ -4381,6 +4493,8 @@
                         },
                         "product": {
                             "family": "Seedance 2.0",
+                            "version": "2.0",
+                            "released": "2026-02",
                             "studios": [
                                 "video",
                                 "visual"
@@ -4564,6 +4678,7 @@
                         ],
                         "product": {
                             "family": "Seedance 2.0",
+                            "version": "2.0 Fast",
                             "studios": [
                                 "video",
                                 "visual"
@@ -4783,6 +4898,7 @@
                         },
                         "product": {
                             "family": "Seedance 2.0",
+                            "version": "2.0 Fast",
                             "studios": [
                                 "video",
                                 "visual"
@@ -4979,6 +5095,7 @@
                         },
                         "product": {
                             "family": "Seedance 2.0",
+                            "version": "2.0 Fast",
                             "studios": [
                                 "video",
                                 "visual"
@@ -5256,6 +5373,8 @@
                         ],
                         "product": {
                             "family": "GPT Image 2",
+                            "version": "2",
+                            "released": "2026-04",
                             "studios": [
                                 "image",
                                 "visual"
@@ -5592,6 +5711,8 @@
                         ],
                         "product": {
                             "family": "GPT Image 2",
+                            "version": "2",
+                            "released": "2026-04",
                             "studios": [
                                 "image",
                                 "visual"
@@ -5946,6 +6067,8 @@
                         ],
                         "product": {
                             "family": "Ideogram 4",
+                            "version": "4",
+                            "released": "2026-06",
                             "studios": [
                                 "image",
                                 "visual"
@@ -6194,6 +6317,8 @@
                         ],
                         "product": {
                             "family": "Ideogram 4",
+                            "version": "4",
+                            "released": "2026-06",
                             "studios": [
                                 "image",
                                 "visual"
@@ -6414,6 +6539,7 @@
                         ],
                         "product": {
                             "family": "Ideogram 4",
+                            "version": "4",
                             "studios": [
                                 "image",
                                 "visual"
@@ -6650,6 +6776,7 @@
                         ],
                         "product": {
                             "family": "Ideogram 4",
+                            "version": "4",
                             "studios": [
                                 "image",
                                 "visual"
@@ -6895,6 +7022,7 @@
                         ],
                         "product": {
                             "family": "Ideogram 4",
+                            "version": "4",
                             "studios": [
                                 "image",
                                 "visual"
@@ -7148,6 +7276,7 @@
                         ],
                         "product": {
                             "family": "Ideogram 4",
+                            "version": "4",
                             "studios": [
                                 "image",
                                 "visual"
@@ -7319,6 +7448,8 @@
                         ],
                         "product": {
                             "family": "Krea 2",
+                            "version": "2 Large",
+                            "released": "2026-05",
                             "studios": [
                                 "image",
                                 "visual"
@@ -7483,6 +7614,7 @@
                         ],
                         "product": {
                             "family": "Krea 2",
+                            "version": "2 Medium",
                             "studios": [
                                 "image",
                                 "visual"
@@ -7650,6 +7782,7 @@
                         ],
                         "product": {
                             "family": "Krea 2",
+                            "version": "2 Medium Turbo",
                             "studios": [
                                 "image",
                                 "visual"
@@ -7776,6 +7909,8 @@
                         ],
                         "product": {
                             "family": "Seedream 5",
+                            "version": "5 Lite",
+                            "released": "2026-02",
                             "studios": [
                                 "image",
                                 "visual"
@@ -7935,6 +8070,8 @@
                         ],
                         "product": {
                             "family": "Seedream 5",
+                            "version": "5 Lite",
+                            "released": "2026-02",
                             "studios": [
                                 "image",
                                 "visual"
@@ -8048,6 +8185,8 @@
                         ],
                         "product": {
                             "family": "Kling Image 3",
+                            "version": "3",
+                            "released": "2026-02",
                             "studios": [
                                 "image",
                                 "visual"
@@ -8180,6 +8319,8 @@
                         ],
                         "product": {
                             "family": "Kling Image 3",
+                            "version": "3",
+                            "released": "2026-02",
                             "studios": [
                                 "image",
                                 "visual"
@@ -8359,6 +8500,8 @@
                         ],
                         "product": {
                             "family": "Kling O1",
+                            "version": "O1",
+                            "released": "2025-12",
                             "studios": [
                                 "image",
                                 "visual"
@@ -8539,6 +8682,7 @@
                         ],
                         "product": {
                             "family": "Seedream 4.5",
+                            "version": "4.5",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -8640,6 +8784,8 @@
                         ],
                         "product": {
                             "family": "Seedream 4",
+                            "version": "4",
+                            "released": "2025-09",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -8757,6 +8903,8 @@
                         ],
                         "product": {
                             "family": "Recraft 4.1",
+                            "version": "4.1 Pro",
+                            "released": "2026-05",
                             "studios": [
                                 "image",
                                 "visual"
@@ -8879,6 +9027,8 @@
                         ],
                         "product": {
                             "family": "Recraft 4.1",
+                            "version": "4.1 Pro",
+                            "released": "2026-05",
                             "studios": [
                                 "image",
                                 "visual"
@@ -9002,6 +9152,8 @@
                         ],
                         "product": {
                             "family": "Recraft 4.1",
+                            "version": "4.1",
+                            "released": "2026-05",
                             "studios": [
                                 "image",
                                 "visual"
@@ -9121,6 +9273,8 @@
                         ],
                         "product": {
                             "family": "Recraft 4.1",
+                            "version": "4.1",
+                            "released": "2026-05",
                             "studios": [
                                 "image",
                                 "visual"
@@ -9246,6 +9400,7 @@
                         ],
                         "product": {
                             "family": "Recraft 4.1",
+                            "version": "4.1 Pro",
                             "studios": [
                                 "image",
                                 "visual"
@@ -9366,6 +9521,7 @@
                         ],
                         "product": {
                             "family": "Recraft 4.1",
+                            "version": "4.1",
                             "studios": [
                                 "image",
                                 "visual"
@@ -10031,6 +10187,7 @@
                         },
                         "product": {
                             "family": "Bria",
+                            "version": "3",
                             "studios": [
                                 "video"
                             ],
@@ -10372,6 +10529,8 @@
                         ],
                         "product": {
                             "family": "Veo 3.1",
+                            "version": "3.1",
+                            "released": "2025-10",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -10479,6 +10638,8 @@
                         ],
                         "product": {
                             "family": "Veo 3.1",
+                            "version": "3.1 Fast",
+                            "released": "2025-10",
                             "variant_label": "Fast",
                             "studios": [
                                 "video",
@@ -11511,6 +11672,8 @@
                         ],
                         "product": {
                             "family": "Kling 4.0",
+                            "version": "4.0",
+                            "released": "2026-10",
                             "studios": [
                                 "video",
                                 "visual"
@@ -11639,6 +11802,7 @@
                         ],
                         "product": {
                             "family": "Kling 4.0",
+                            "version": "4.0",
                             "studios": [
                                 "video",
                                 "visual"
@@ -11794,6 +11958,8 @@
                         },
                         "product": {
                             "family": "Kling 3.0",
+                            "version": "3.0 Standard",
+                            "released": "2026-02",
                             "studios": [
                                 "video",
                                 "visual"
@@ -11948,6 +12114,8 @@
                         },
                         "product": {
                             "family": "Kling 3.0",
+                            "version": "3.0 Pro",
+                            "released": "2026-02",
                             "studios": [
                                 "video",
                                 "visual"
@@ -12105,6 +12273,7 @@
                         },
                         "product": {
                             "family": "Kling 3.0",
+                            "version": "3.0 4K",
                             "studios": [
                                 "video",
                                 "visual"
@@ -12269,6 +12438,7 @@
                         ],
                         "product": {
                             "family": "Kling 3.0",
+                            "version": "3.0 Pro",
                             "studios": [
                                 "video",
                                 "visual"
@@ -12449,6 +12619,8 @@
                         ],
                         "product": {
                             "family": "Kling O3",
+                            "version": "O3 Standard",
+                            "released": "2026-02",
                             "studios": [
                                 "video",
                                 "visual"
@@ -12631,6 +12803,8 @@
                         ],
                         "product": {
                             "family": "Kling O3",
+                            "version": "O3 Pro",
+                            "released": "2026-02",
                             "studios": [
                                 "video",
                                 "visual"
@@ -12793,6 +12967,7 @@
                         },
                         "product": {
                             "family": "Kling O3",
+                            "version": "O3 4K",
                             "studios": [
                                 "video",
                                 "visual"
@@ -12932,6 +13107,8 @@
                         },
                         "product": {
                             "family": "Kling O1",
+                            "version": "O1 Pro",
+                            "released": "2025-12",
                             "studios": [
                                 "video",
                                 "visual"
@@ -13153,6 +13330,8 @@
                         },
                         "product": {
                             "family": "Kling O1",
+                            "version": "O1 Standard",
+                            "released": "2025-12",
                             "studios": [
                                 "video",
                                 "visual"
@@ -13380,6 +13559,8 @@
                         ],
                         "product": {
                             "family": "Kling O1",
+                            "version": "O1 Pro",
+                            "released": "2025-12",
                             "studios": [
                                 "video",
                                 "visual"
@@ -13526,6 +13707,8 @@
                         ],
                         "product": {
                             "family": "Kling O1",
+                            "version": "O1 Standard",
+                            "released": "2025-12",
                             "studios": [
                                 "video",
                                 "visual"
@@ -13638,6 +13821,8 @@
                         ],
                         "product": {
                             "family": "Kling O1",
+                            "version": "O1 Pro",
+                            "released": "2025-12",
                             "studios": [
                                 "video",
                                 "visual"
@@ -13754,6 +13939,8 @@
                         ],
                         "product": {
                             "family": "Kling O1",
+                            "version": "O1 Standard",
+                            "released": "2025-12",
                             "studios": [
                                 "video",
                                 "visual"
@@ -13930,6 +14117,8 @@
                         ],
                         "product": {
                             "family": "Kling O1",
+                            "version": "O1 Pro",
+                            "released": "2025-12",
                             "studios": [
                                 "video",
                                 "visual"
@@ -14106,6 +14295,8 @@
                         ],
                         "product": {
                             "family": "Kling O1",
+                            "version": "O1 Standard",
+                            "released": "2025-12",
                             "studios": [
                                 "video",
                                 "visual"
@@ -14215,6 +14406,8 @@
                         ],
                         "product": {
                             "family": "Kling 2.6 Pro",
+                            "version": "2.6 Pro",
+                            "released": "2025-12",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -14320,6 +14513,8 @@
                         ],
                         "product": {
                             "family": "Kling 2.5 Pro",
+                            "version": "2.5 Turbo Pro",
+                            "released": "2025-09",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -14419,6 +14614,8 @@
                         ],
                         "product": {
                             "family": "Kling 2.1 Master",
+                            "version": "2.1 Master",
+                            "released": "2025-05",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -14517,6 +14714,8 @@
                         ],
                         "product": {
                             "family": "Kling 2 Master",
+                            "version": "2.0 Master",
+                            "released": "2025-04",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -14619,6 +14818,8 @@
                         ],
                         "product": {
                             "family": "Kling 1.6 Pro",
+                            "version": "1.6 Pro",
+                            "released": "2024-12",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -14734,6 +14935,8 @@
                         ],
                         "product": {
                             "family": "Kling 1.6",
+                            "version": "1.6 Standard",
+                            "released": "2024-12",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -14862,6 +15065,8 @@
                         ],
                         "product": {
                             "family": "Pika 2.2",
+                            "version": "2.2",
+                            "released": "2025-02",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -15278,6 +15483,8 @@
                         ],
                         "product": {
                             "family": "Ray 3.2",
+                            "version": "3.2",
+                            "released": "2026-06",
                             "studios": [
                                 "video",
                                 "visual"
@@ -15410,6 +15617,8 @@
                         },
                         "product": {
                             "family": "Ray 3.2",
+                            "version": "3.2",
+                            "released": "2026-06",
                             "studios": [
                                 "video",
                                 "visual"
@@ -15493,6 +15702,7 @@
                         ],
                         "product": {
                             "family": "Marey",
+                            "released": "2025-07",
                             "studios": [
                                 "video",
                                 "visual"
@@ -15594,6 +15804,7 @@
                         },
                         "product": {
                             "family": "Marey",
+                            "released": "2025-07",
                             "studios": [
                                 "video",
                                 "visual"
@@ -15652,6 +15863,8 @@
                         "params": [],
                         "product": {
                             "family": "Minimax",
+                            "version": "01",
+                            "released": "2024-08",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -15716,6 +15929,7 @@
                         "params": [],
                         "product": {
                             "family": "Minimax Director",
+                            "version": "01 Director",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -15780,6 +15994,7 @@
                         "params": [],
                         "product": {
                             "family": "Minimax Live",
+                            "version": "01 Live",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -16321,6 +16536,8 @@
                         "params": [],
                         "product": {
                             "family": "Wan 2.2",
+                            "version": "2.2 5B",
+                            "released": "2025-07",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -16385,6 +16602,7 @@
                         "params": [],
                         "product": {
                             "family": "Wan 2.1 Pro",
+                            "version": "2.1 Pro",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -16542,6 +16760,8 @@
                         ],
                         "product": {
                             "family": "Wan 2.1",
+                            "version": "2.1",
+                            "released": "2025-02",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -16620,6 +16840,7 @@
                         ],
                         "product": {
                             "family": "Hunyuan Video",
+                            "released": "2024-12",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -17683,6 +17904,7 @@
                         ],
                         "product": {
                             "family": "Lip Sync",
+                            "version": "2.0",
                             "variant_label": "Sync 2.0",
                             "studios": [
                                 "video",
@@ -17839,6 +18061,7 @@
                         "prompt": false,
                         "product": {
                             "family": "Sync Lipsync",
+                            "version": "3",
                             "variant_label": "3",
                             "studios": [
                                 "video",
@@ -18964,6 +19187,8 @@
                         "prompt": false,
                         "product": {
                             "family": "Virtual Try-On",
+                            "version": "1.5",
+                            "released": "2025-03",
                             "variant_label": "FASHN 1.5",
                             "studios": [
                                 "image",
@@ -19416,6 +19641,10 @@
                     "type": "image",
                     "key": "sd-ultra",
                     "name": "SD Ultra",
+                    "provider": {
+                        "name": "Stability AI",
+                        "icon": "/assets/icons/monochrome/stabilityai.svg"
+                    },
                     "rates": [
                         {
                             "key": "sd-ultra",
@@ -19464,6 +19693,10 @@
                     "type": "image",
                     "key": "sd-core",
                     "name": "SD Core",
+                    "provider": {
+                        "name": "Stability AI",
+                        "icon": "/assets/icons/monochrome/stabilityai.svg"
+                    },
                     "rates": [
                         {
                             "key": "sd-core",
@@ -19586,6 +19819,10 @@
                     "type": "image",
                     "key": "stable-diffusion-xl-1024-v1-0",
                     "name": "SDXL 1.0",
+                    "provider": {
+                        "name": "Stability AI",
+                        "icon": "/assets/icons/monochrome/stabilityai.svg"
+                    },
                     "rates": [
                         {
                             "key": "stable-diffusion-xl-1024-v1-0",
@@ -19814,6 +20051,10 @@
                     "type": "image",
                     "key": "clipdrop",
                     "name": "ClipDrop",
+                    "provider": {
+                        "name": "ClipDrop",
+                        "icon": "/assets/icons/monochrome/clipdrop.svg"
+                    },
                     "config": {
                         "prompt_length": 100,
                         "negative_prompt": false,
@@ -19842,6 +20083,10 @@
                     "type": "image",
                     "key": "luma/photon-1",
                     "name": "Photon 1",
+                    "provider": {
+                        "name": "Luma AI",
+                        "icon": "/assets/icons/monochrome/luma.svg"
+                    },
                     "description": "Mod?le image Luma orient? cr?ativit?, personnalisation et rendu haute qualit?.",
                     "rates": [
                         {
@@ -19904,6 +20149,10 @@
                     "type": "image",
                     "key": "luma/photon-flash-1",
                     "name": "Photon Flash 1",
+                    "provider": {
+                        "name": "Luma AI",
+                        "icon": "/assets/icons/monochrome/luma.svg"
+                    },
                     "description": "Version rapide de Photon pour explorer des id?es visuelles avec un bon rendu et moins d?attente.",
                     "rates": [
                         {
