@@ -1053,6 +1053,7 @@ export function videoView() {
             return (!requiresPrompt || !!this.prompt || !!this.params.multi_prompt)
                 && !!this.adapter?.model?.granted
                 && !this.hasMissingRequiredInputs()
+                && this.referenceConflicts().length === 0
                 && this.inputsMissing(this.inputCount()) === 0;
         },
 
@@ -1103,6 +1104,30 @@ export function videoView() {
         },
 
         /**
+         * What the references endpoint would refuse (09/11, MiniMax H3): more
+         * files than it takes in all, or key frames next to references.
+         * VideoService says the same if a request gets past this.
+         */
+        referenceConflicts() {
+            const config = this.activeModelConfig() || {};
+            const conflicts = [];
+            const mediaCount = (config.media_inputs || []).reduce((total, input) => total
+                + this.mediaInputFiles(input).length
+                + (this.sourceVideoMatchesInput(input) ? 1 : 0)
+                + (this.sourceAudioMatchesInput(input) ? 1 : 0), 0);
+
+            if (config.media_inputs_limit && mediaCount > config.media_inputs_limit) {
+                conflicts.push(__('Keep :count references at most', { ':count': config.media_inputs_limit }));
+            }
+
+            if (config.frames?.excludes_media_inputs && mediaCount > 0 && this.frameCount() > 0) {
+                conflicts.push(__('Use key frames or references, not both'));
+            }
+
+            return conflicts;
+        },
+
+        /**
          * Why the generation cannot start yet, in the user's words.
          *
          * Same conditions `canSubmit()` applies — one source, so the button and
@@ -1119,6 +1144,8 @@ export function videoView() {
             for (const label of this.missingRequiredInputs()) {
                 blockers.push(__('Add: :label', { ':label': label }));
             }
+
+            blockers.push(...this.referenceConflicts());
 
             const templateHint = this.templateInputsHint(this.inputsMissing(this.inputCount()));
             if (templateHint) {

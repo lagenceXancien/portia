@@ -35985,6 +35985,12 @@ msgstr "Écrivez une invite"
 msgid "Add: :label"
 msgstr "Ajoutez : :label"
 
+msgid "Keep :count references at most"
+msgstr "Gardez :count références au plus"
+
+msgid "Use key frames or references, not both"
+msgstr "Utilisez les images clés ou les références, pas les deux"
+
 msgid "Backdrop"
 msgstr "Fond"
 
