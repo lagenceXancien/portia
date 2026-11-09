@@ -3718,6 +3718,8 @@ export function workFolderView() {
       api.patch(`/work-folder-tasks/${task.id}`, { status })
         .then((response) => {
           this.tasks = this.tasks.map((current) => current.id === task.id ? response.data : current);
+          // A process's step that closes can open the next one in this folder (09/11): read the list again.
+          if (task.metadata?.process_run) this.fetchTasks();
         });
     },
 
