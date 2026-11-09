@@ -1241,6 +1241,8 @@ test('A step is added to a running folder only, before a step not reached yet', 
   await expect(run).toContainText('Écrire la reco', { timeout: 30000 });
   await run.getByRole('button', { name: 'Ajouter une étape avant' }).first().click();
   await run.getByPlaceholder('Ce qu’il faut faire').fill('Appeler le client');
+  // 09/11: the days field is named on screen.
+  await run.getByLabel('Échéance').fill('3');
   await run.screenshot({ path: 'test-results/processes/52-ajout-etape.png' });
   await run.getByRole('button', { name: 'Ajouter', exact: true }).click();
   await expect(run).toContainText('Appeler le client', { timeout: 30000 });
@@ -1248,6 +1250,12 @@ test('A step is added to a running folder only, before a step not reached yet', 
   await run.screenshot({ path: 'test-results/processes/53-ajout-etape-fait.png' });
   const model = await (await page.request.get('/api/processes')).json();
   expect(model.data.find((item: { id: string }) => item.id === process.id).nodes).toHaveLength(4);
+  // 09/11: ticked in the folder's tasks, the step opens the added one, shown without reloading.
+  await page.getByRole('link', { name, exact: true }).click();
+  await page.getByRole('button', { name: /^Tâches/ }).click();
+  const brief = page.locator('li', { hasText: 'Lire le brief' });
+  await brief.getByRole('button', { name: 'Terminer' }).click();
+  await expect(page.locator('li', { hasText: 'Appeler le client' })).toBeVisible({ timeout: 30000 });
   expect(errors).toEqual([]);
 });
 

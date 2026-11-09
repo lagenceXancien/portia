@@ -138,7 +138,12 @@
 										<option value="me">{{ __('Me') }}</option>
 										<option value="launcher">{{ __('Whoever launched') }}</option>
 									</select>
-									<input type="number" class="input w-24" min="0" max="365" x-model="adding.due_days" title="{{ __('Due in (days, 0 = no date)') }}">
+									{# Named on screen (09/11): the bare « 0 » read as nothing. #}
+									<label class="flex items-center gap-2 text-sm text-content-dimmed">
+										{{ p__('label', 'Due date') }}
+										<input type="number" class="input w-20" min="0" max="365" x-model="adding.due_days" title="{{ __('Due in (days, 0 = no date)') }}">
+										{{ __('days') }}
+									</label>
 									<button type="button" class="button button-sm" :disabled="busy || !adding.label.trim()" @click="addStep(run)">{{ p__('button', 'Add') }}</button>
 									<button type="button" class="button button-sm button-outline" @click="adding = null">{{ p__('button', 'Cancel') }}</button>
 								</div>
