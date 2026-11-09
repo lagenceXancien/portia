@@ -49622,3 +49622,188 @@ msgstr "Équipe"
 
 msgid ":count late"
 msgstr ":count en retard"
+
+msgid "People do"
+msgstr "Des personnes font"
+
+msgid "Someone decides"
+msgstr "Quelqu’un décide"
+
+msgid "Portia does"
+msgstr "Portia fait"
+
+msgid "Chain"
+msgstr "Enchaîner"
+
+msgid "Organise"
+msgstr "Organiser"
+
+msgid "A person does something"
+msgstr "Une personne fait quelque chose"
+
+msgid "Meet, with a date"
+msgstr "Se réunir, avec une date"
+
+msgid "Write or attach a document"
+msgstr "Écrire ou déposer un document"
+
+msgid "Send a presentation to the client"
+msgstr "Envoyer une présentation au client"
+
+msgid "Ask questions on the way"
+msgstr "Poser des questions en route"
+
+msgid "Yes or no, before going on"
+msgstr "Oui ou non, avant d’aller plus loin"
+
+msgid "Pick one of several ways on"
+msgstr "Choisir entre plusieurs suites"
+
+msgid "Pick who does what follows"
+msgstr "Choisir qui fera la suite"
+
+msgid "The client answers"
+msgstr "Le client répond"
+
+msgid "An Agent does the work"
+msgstr "Un Agent fait le travail"
+
+msgid "Send a message"
+msgstr "Envoyer un message"
+
+msgid "Make subfolders, file the folder"
+msgstr "Créer les sous-dossiers, ranger le dossier"
+
+msgid "A way on set by an answer"
+msgstr "Une suite selon une réponse"
+
+msgid "Repeat for each item of a list"
+msgstr "Répéter pour chaque élément d’une liste"
+
+msgid "Several blocks at once"
+msgstr "Plusieurs blocs en parallèle"
+
+msgid "Goes on with the first to end"
+msgstr "La suite part du premier qui finit"
+
+msgid "A length of time or an event"
+msgstr "Une durée ou un événement"
+
+msgid "Mark a step reached"
+msgstr "Marquer un cap franchi"
+
+msgid "The process ends here"
+msgstr "Le processus s’arrête ici"
+
+msgid "Add a block…"
+msgstr "Ajouter un bloc…"
+
+msgid "No block by that name."
+msgstr "Aucun bloc de ce nom."
+
+msgid "A role"
+msgstr "Un rôle"
+
+msgid "1 week"
+msgstr "1 semaine"
+
+msgctxt "unit"
+msgid "days"
+msgstr "jours"
+
+msgid "May be skipped in the folder"
+msgstr "Peut être passée dans le dossier"
+
+msgid "Left out unless asked for in the folder"
+msgstr "Laissée de côté sauf si on la demande dans le dossier"
+
+msgid "Tells :who"
+msgstr "Prévient :who"
+
+msgid "Reminder every :days"
+msgstr "Relance tous les :days"
+
+msgctxt "label"
+msgid "Due in"
+msgstr "À rendre"
+
+msgctxt "label"
+msgid "Answer awaited within"
+msgstr "Réponse attendue sous"
+
+msgid "If it drags"
+msgstr "Si ça traîne"
+
+msgid "Nothing"
+msgstr "Rien"
+
+msgctxt "label"
+msgid "Remind every"
+msgstr "Relancer tous les"
+
+msgid "Never"
+msgstr "Jamais"
+
+msgid "Sized by Portia"
+msgstr "Calculée par Portia"
+
+msgid "Deadline of the whole phase"
+msgstr "Délai de toute la phase"
+
+msgid "Folder stage"
+msgstr "Étape du dossier"
+
+msgctxt "heading"
+msgid "Process settings"
+msgstr "Réglages du processus"
+
+msgctxt "label"
+msgid "What it is for"
+msgstr "À quoi il sert"
+
+msgid "On an event"
+msgstr "Sur un événement"
+
+msgid "On a date"
+msgstr "À une date"
+
+msgctxt "process-view"
+msgid "Drawing"
+msgstr "Dessin"
+
+msgctxt "process-view"
+msgid "Text"
+msgstr "Texte"
+
+msgid "Draft not saved"
+msgstr "Brouillon non enregistré"
+
+msgid "Draft saved, not published yet"
+msgstr "Brouillon enregistré, pas encore publié"
+
+msgid "Draft saved"
+msgstr "Brouillon enregistré"
+
+msgid "Publishing…"
+msgstr "Publication…"
+
+msgid "The process is published."
+msgstr "Le processus est publié."
+
+msgid "Changes not published"
+msgstr "Modifications non publiées"
+
+msgid "The process is too large: :count blocks at most."
+msgstr "Le processus est trop grand : :count blocs au plus."
+
+msgctxt "label"
+msgid "Phase"
+msgstr "Phase"
+
+msgctxt "process-switch"
+msgid "Optional"
+msgstr "Facultative"
+
+msgctxt "process-switch"
+msgid "On demand"
+msgstr "À la demande"

@@ -51,9 +51,12 @@ final class ListProcessesRequestHandler extends ProcessesApi implements RequestH
         }
         sort($teams);
 
+        // Their drafts (lot 5, 09/11) only for whoever draws them.
+        $canManage = $this->access->canManageWorkspace($user, $workspace);
+
         return new JsonResponse([
-            'data' => $this->templates->all((string) $workspace->getId()),
-            'can_manage' => $this->access->canManageWorkspace($user, $workspace),
+            'data' => $this->templates->all((string) $workspace->getId(), $canManage),
+            'can_manage' => $canManage,
             'positions' => $this->audience->settings($workspace)['positions'] ?? [],
             'people' => array_values($people),
             'teams' => array_values(array_unique($teams)),
