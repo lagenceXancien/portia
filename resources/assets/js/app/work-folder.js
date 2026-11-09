@@ -1678,7 +1678,8 @@ export function workFolderView() {
         return '';
       }
 
-      return [`${Math.min(run.done + 1, run.total)}/${run.total}`, run.current].filter(Boolean).join(' · ');
+      // The steps done, as the bar beside it (09/11: « 2/2 » by a half bar read as finished).
+      return [`${run.done}/${run.total}`, run.current].filter(Boolean).join(' · ');
     },
 
     lateCount(folder) {

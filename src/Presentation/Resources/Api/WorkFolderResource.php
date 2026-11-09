@@ -105,6 +105,7 @@ class WorkFolderResource implements JsonSerializable
                 $data['stats'] += [
                     'stage' => $this->stats['stage'] ?? null,
                     'run' => $this->stats['run'] ?? null,
+                    'tasks_count' => (int) ($this->stats['tasks_count'] ?? 0),
                     'late_tasks_count' => (int) ($this->stats['late_tasks_count'] ?? 0),
                     'people' => $this->stats['people'] ?? [],
                 ];

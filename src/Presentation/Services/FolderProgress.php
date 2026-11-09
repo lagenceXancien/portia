@@ -13,11 +13,12 @@ use WorkFolder\Domain\Entities\WorkFolderEntity;
 
 /**
  * Where each folder of a list page stands (lot 4 of the redesign, 09/11/2026): its stage, the
- * process under way and how far it has gone, its late tasks, the people its open tasks are with.
- * One grouped query per figure, whatever the number of folders on the page.
+ * process under way and how far it has gone, its open and late tasks, the people they are with.
  *
- * The tasks counted are the folder's own (as its open tasks already are): a client's projects
- * may be hidden from whoever reads the list, so nothing is summed from below.
+ * The tasks counted are the folder's own and those of its processes under way: a process launched
+ * on a client puts its tasks in a project of its own (seen on screen, 09/11, a client row with a
+ * process and no task). The client's other projects may be hidden from whoever reads the list, so
+ * nothing else is summed from below.
  */
 final class FolderProgress
 {
@@ -36,7 +37,7 @@ final class FolderProgress
 
     /**
      * @param list<WorkFolderEntity> $folders
-     * @return array<string, array{stage: ?string, run: ?array, late_tasks_count: int, people: list<array{id: string, name: string}>}>
+     * @return array<string, array{stage: ?string, run: ?array, tasks_count: int, late_tasks_count: int, people: list<array{id: string, name: string}>}>
      */
     public function forFolders(array $folders, string $workspaceId): array
     {
@@ -46,20 +47,24 @@ final class FolderProgress
         $ids = array_map(static fn (WorkFolderEntity $folder): string => (string) $folder->getId(), $folders);
         $stages = $this->runs->board($workspaceId)['folders'];
         $under = [];
+        $runTasks = [];
         foreach ($this->store->underWay(ProcessRuns::KIND, $workspaceId, $ids) as $run) {
             // The latest started first: the one shown.
             $under[(string) $run['parent_id']] ??= self::progress($run);
+            foreach (self::taskIds($run) as $taskId) {
+                $runTasks[$taskId] = (string) $run['parent_id'];
+            }
         }
-        $late = $this->lateCounts($ids);
-        $people = $this->people($ids);
+        $tasks = $this->openTasks($ids, $runTasks);
 
         $out = [];
         foreach ($ids as $id) {
             $out[$id] = [
                 'stage' => isset($stages[$id]['stage']) && $stages[$id]['stage'] !== '' ? (string) $stages[$id]['stage'] : null,
                 'run' => $under[$id] ?? null,
-                'late_tasks_count' => $late[$id] ?? 0,
-                'people' => $people[$id] ?? [],
+                'tasks_count' => $tasks[$id]['open'] ?? 0,
+                'late_tasks_count' => $tasks[$id]['late'] ?? 0,
+                'people' => self::busiest($tasks[$id]['people'] ?? []),
             ];
         }
 
@@ -106,56 +111,83 @@ final class FolderProgress
     }
 
     /**
-     * @param list<string> $ids
-     * @return array<string, int>
+     * The tasks a run's steps opened.
+     *
+     * @return list<string>
      */
-    private function lateCounts(array $ids): array
+    public static function taskIds(array $run): array
     {
-        $rows = $this->connection->executeQuery(
-            'SELECT folder_id, COUNT(*) AS total FROM work_folder_task'
-            . " WHERE folder_id IN (:ids) AND status NOT IN ('done', 'cancelled')"
-            . ' AND due_at IS NOT NULL AND due_at < :today GROUP BY folder_id',
-            ['ids' => self::bytes($ids), 'today' => date('Y-m-d 00:00:00')],
-            ['ids' => ArrayParameterType::BINARY],
-        )->fetchAllAssociative();
-
-        $late = [];
-        foreach ($rows as $row) {
-            $late[Uuid::fromBytes($row['folder_id'])->toString()] = (int) $row['total'];
+        $ids = [];
+        foreach ((array) ($run['payload']['steps'] ?? []) as $step) {
+            $ids = [...$ids, ...(array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null]))];
         }
 
-        return $late;
+        return array_values(array_unique(array_filter(array_map('strval', $ids), [Uuid::class, 'isValid'])));
     }
 
     /**
-     * The people the folder's open tasks are with, the busiest first, three at most.
+     * The open tasks of each folder and of its processes under way: how many, how many late, who holds them.
      *
      * @param list<string> $ids
-     * @return array<string, list<array{id: string, name: string}>>
+     * @param array<string, string> $runTasks a run's task => the folder the run is on
+     * @return array<string, array{open: int, late: int, people: array<string, array{id: string, name: string, total: int}>}>
      */
-    private function people(array $ids): array
+    private function openTasks(array $ids, array $runTasks): array
     {
         $rows = $this->connection->executeQuery(
-            'SELECT t.folder_id, u.id, u.first_name, u.last_name, COUNT(*) AS total'
-            . ' FROM work_folder_task t JOIN user u ON u.id = t.assignee_id'
-            . " WHERE t.folder_id IN (:ids) AND t.status NOT IN ('done', 'cancelled')"
-            . ' GROUP BY t.folder_id, u.id, u.first_name, u.last_name ORDER BY total DESC',
-            ['ids' => self::bytes($ids)],
-            ['ids' => ArrayParameterType::BINARY],
+            'SELECT t.id, t.folder_id, t.due_at, u.id AS user_id, u.first_name, u.last_name'
+            . ' FROM work_folder_task t LEFT JOIN user u ON u.id = t.assignee_id'
+            . " WHERE (t.folder_id IN (:ids) OR t.id IN (:tasks)) AND t.status NOT IN ('done', 'cancelled')",
+            ['ids' => self::bytes($ids), 'tasks' => self::bytes(array_keys($runTasks))],
+            ['ids' => ArrayParameterType::BINARY, 'tasks' => ArrayParameterType::BINARY],
         )->fetchAllAssociative();
 
-        $people = [];
+        $today = date('Y-m-d 00:00:00');
+        $figures = [];
         foreach ($rows as $row) {
             $folder = Uuid::fromBytes($row['folder_id'])->toString();
-            if (count($people[$folder] ?? []) < 3) {
-                $people[$folder][] = [
-                    'id' => Uuid::fromBytes($row['id'])->toString(),
-                    'name' => trim($row['first_name'] . ' ' . $row['last_name']),
-                ];
+            $owners = array_unique(array_filter([
+                in_array($folder, $ids, true) ? $folder : null,
+                $runTasks[Uuid::fromBytes($row['id'])->toString()] ?? null,
+            ]));
+            foreach ($owners as $owner) {
+                $figures[$owner] = self::count($figures[$owner] ?? ['open' => 0, 'late' => 0, 'people' => []], $row, $today);
             }
         }
 
-        return $people;
+        return $figures;
+    }
+
+    /** One more open task in a folder's figures. */
+    private static function count(array $figures, array $row, string $today): array
+    {
+        $figures['open']++;
+        if ($row['due_at'] !== null && (string) $row['due_at'] < $today) {
+            $figures['late']++;
+        }
+        if ($row['user_id'] !== null) {
+            $user = Uuid::fromBytes($row['user_id'])->toString();
+            $figures['people'][$user] ??= ['id' => $user, 'name' => trim($row['first_name'] . ' ' . $row['last_name']), 'total' => 0];
+            $figures['people'][$user]['total']++;
+        }
+
+        return $figures;
+    }
+
+    /**
+     * The people holding the most open tasks, three at most.
+     *
+     * @param array<string, array{id: string, name: string, total: int}> $people
+     * @return list<array{id: string, name: string}>
+     */
+    private static function busiest(array $people): array
+    {
+        usort($people, static fn (array $one, array $other): int => $other['total'] <=> $one['total']);
+
+        return array_map(
+            static fn (array $person): array => ['id' => $person['id'], 'name' => $person['name']],
+            array_slice($people, 0, 3),
+        );
     }
 
     /**

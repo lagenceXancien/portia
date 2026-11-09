@@ -48,6 +48,22 @@ class FolderProgressTest extends TestCase
         );
     }
 
+    public function testARunsTasksAreThoseItsStepsOpened(): void
+    {
+        $one = '0195f0a0-0000-7000-8000-000000000001';
+        $two = '0195f0a0-0000-7000-8000-000000000002';
+        $three = '0195f0a0-0000-7000-8000-000000000003';
+        $run = ['payload' => ['steps' => [
+            'start' => ['status' => 'done'],
+            'brief' => ['status' => 'done', 'task_id' => $one],
+            'review' => ['status' => 'active', 'task_ids' => [$two, $three, $two]],
+            'broken' => ['status' => 'active', 'task_id' => 'not-an-id'],
+        ]]];
+
+        self::assertSame([$one, $two, $three], FolderProgress::taskIds($run));
+        self::assertSame([], FolderProgress::taskIds(['payload' => []]));
+    }
+
     public function testTheRunsUnderWayOfManyFoldersComeInOneQuery(): void
     {
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
