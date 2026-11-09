@@ -49583,3 +49583,42 @@ msgstr "Aucun processus en cours sur ce dossier."
 msgctxt "folder-tab"
 msgid "Overview"
 msgstr "Vue d’ensemble"
+
+msgctxt "tab"
+msgid "List"
+msgstr "Liste"
+
+msgctxt "tab"
+msgid "By stage"
+msgstr "Par étape"
+
+msgctxt "label"
+msgid "Show"
+msgstr "Afficher"
+
+msgctxt "folder-type"
+msgid "Clients"
+msgstr "Clients"
+
+msgctxt "folder-type"
+msgid "Projects"
+msgstr "Projets"
+
+msgctxt "folder-type"
+msgid "Teams"
+msgstr "Équipes"
+
+msgctxt "label"
+msgid "Stage"
+msgstr "Étape"
+
+msgctxt "label"
+msgid "Tasks"
+msgstr "Tâches"
+
+msgctxt "label"
+msgid "Team"
+msgstr "Équipe"
+
+msgid ":count late"
+msgstr ":count en retard"

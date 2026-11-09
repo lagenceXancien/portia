@@ -869,6 +869,8 @@ export function workFolderView() {
 
   Alpine.data('workFolders', () => ({
     ...folderMover(),
+    // Lot 4 (09/11): a type kept from the filter bar (clients, projects, teams), the list flat while set.
+    typeFilter: '',
     folders: [],
     rootFolders: [],
     canCreateTeam: false,
@@ -912,10 +914,18 @@ export function workFolderView() {
 
     init() {
       const params = new URLSearchParams(window.location.search);
-      const requestedView = params.get('view') || this.viewFromLegacyType(params.get('type')) || this.view;
+      // Lot 4 (09/11): the address speaks the filter bar's words (layout, show, type), read by both;
+      // ?view= still opens the view it named.
+      const type = params.get('type');
+      if (['client', 'project', 'team'].includes(type)) {
+        this.typeFilter = type;
+      }
+      const requestedView = params.get('layout') === 'stages'
+        ? 'stages'
+        : (params.get('show') || params.get('view') || this.viewFromLegacyType(type) || this.view);
       this.view = this.normalizeView(requestedView);
       this.query = params.get('query') || '';
-      if (requestedView !== this.view || params.has('type')) {
+      if (requestedView !== this.view || params.has('view')) {
         this.replaceUrl();
       }
       this.fetch({ reset: true });
@@ -1018,9 +1028,31 @@ export function workFolderView() {
       return this.rootFolders.find((folder) => folder.id === this.model.parent_id) || null;
     },
 
-    /** The tree shows the top level and opens on demand; a search lists matches with their path. */
+    /** The tree shows the top level and opens on demand; a search or a type lists matches with their path. */
     isTree() {
-      return this.view === 'tree' && !this.query.trim();
+      return this.view === 'tree' && !this.query.trim() && !this.typeFilter;
+    },
+
+    /** The filter bar changed (lot 4, 09/11): the five views became a layout and two filters. */
+    onFilters(detail = {}) {
+      const query = detail.query || '';
+      const type = detail.type || '';
+      const view = detail.layout === 'stages' ? 'stages' : (detail.show || 'tree');
+      const typeChanged = type !== this.typeFilter;
+      this.typeFilter = type;
+      if (view !== this.view) {
+        this.query = query;
+        this.setView(view);
+        return;
+      }
+      if (query !== this.query) {
+        // The query watcher fetches.
+        this.query = query;
+        return;
+      }
+      if (typeChanged) {
+        this.fetch({ reset: true });
+      }
     },
 
     params({ reset = true } = {}) {
@@ -1034,9 +1066,13 @@ export function workFolderView() {
       if (this.view === 'tree') {
         params.view = 'all';
         params.sort = 'name:asc';
-        if (!this.query.trim()) {
+        if (!this.query.trim() && !this.typeFilter) {
           params.root = 1;
         }
+      }
+
+      if (this.typeFilter) {
+        params.type = this.typeFilter;
       }
 
       if (this.query.trim()) {
@@ -1239,12 +1275,20 @@ export function workFolderView() {
 
     replaceUrl() {
       const params = new URLSearchParams(window.location.search);
+      // The filter bar's words (lot 4, 09/11); « view » is left for the trash.
+      params.delete('view');
+      params.delete('layout');
+      params.delete('show');
       params.delete('type');
-
-      if (this.view && this.view !== 'tree') {
-        params.set('view', this.view);
-      } else {
-        params.delete('view');
+      if (this.view === 'trash') {
+        params.set('view', 'trash');
+      } else if (this.view === 'stages') {
+        params.set('layout', 'stages');
+      } else if (this.view && this.view !== 'tree') {
+        params.set('show', this.view);
+      }
+      if (this.typeFilter) {
+        params.set('type', this.typeFilter);
       }
 
       if (this.query.trim()) {
@@ -1608,8 +1652,6 @@ export function workFolderView() {
         folder.type_label || folder.type,
         // In the tree the indentation already says where a folder sits.
         this.isTree() ? null : ((folder.ancestors || []).map((ancestor) => ancestor.name).join(' / ') || null),
-        this.stat(folder, 'open_tasks_count') > 0 ? this.statLabel(folder, 'open_tasks_count', __('task'), __('tasks')) : null,
-        this.stat(folder, 'links_count') > 0 ? this.statLabel(folder, 'links_count', __('item'), __('items')) : null,
         this.stat(folder, 'children_count') > 0
           ? ({
             client: () => this.statLabel(folder, 'children_count', __('project'), __('projects')),
@@ -1619,9 +1661,37 @@ export function workFolderView() {
       ].filter(Boolean).join(' · ');
     },
 
+    // The list's columns (lot 4, 09/11): the process under way and how far.
+    runOf(folder) {
+      return folder.stats?.run || null;
+    },
+
+    runShare(folder) {
+      const run = this.runOf(folder);
+
+      return run ? Math.round(100 * run.done / Math.max(1, run.total)) : 0;
+    },
+
+    runText(folder) {
+      const run = this.runOf(folder);
+      if (!run) {
+        return '';
+      }
+
+      return [`${Math.min(run.done + 1, run.total)}/${run.total}`, run.current].filter(Boolean).join(' · ');
+    },
+
+    lateCount(folder) {
+      return Number(folder.stats?.late_tasks_count || 0);
+    },
+
+    people(folder) {
+      return folder.stats?.people || [];
+    },
+
     /** sections/empty.twig offers "reset filters" when this is true. */
     get isFiltered() {
-      return this.query.trim() !== '';
+      return this.query.trim() !== '' || this.typeFilter !== '';
     },
 
     create() {

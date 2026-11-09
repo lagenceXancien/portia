@@ -942,13 +942,14 @@ test('The board by stage lines up the folders where their processes left them', 
   const run = await api(page, baseURL, 'post', `/api/work-folders/${second.id}/processes`, { process_id: process.id });
   await api(page, baseURL, 'patch', `/api/work-folder-tasks/${run.steps.qualify.task_id}`, { status: 'done' });
 
-  await page.goto('/app/work-folders?view=stages');
+  await page.goto('/app/work-folders?layout=stages');
   const leads = page.locator(`section[aria-label="${lead}"]`);
   const quotes = page.locator(`section[aria-label="${quote}"]`);
   await expect(leads).toContainText(`Orange ${stamp}`, { timeout: 30000 });
   await expect(quotes).toContainText(`Wave ${stamp}`);
   await expect(leads).not.toContainText(`Wave ${stamp}`);
-  await expect(page.getByRole('button', { name: 'Par étape' })).toHaveAttribute('aria-pressed', 'true');
+  // Lot 4 (09/11): « By stage » is the layout of the V5 filter bar.
+  await expect(page.getByRole('button', { name: 'Par étape' })).toHaveClass(/active/);
   await leads.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/processes/37-tableau-etapes.png' });
 
@@ -1427,6 +1428,55 @@ test('My tasks reads by moment, searches, adds to the personal folder and lists 
   await page.getByRole('tab', { name: /J’attends les autres/ }).click();
   await expect(page.getByRole('tab', { name: /J’attends les autres/ })).toHaveAttribute('aria-selected', 'true');
   await page.screenshot({ path: 'test-results/processes/81-mes-taches-attente.png', fullPage: true });
+  expect(errors).toEqual([]);
+});
+
+// Lot 4 de la refonte (09/11) : la liste des dossiers dit l'étape, le processus en cours, les tâches et qui y travaille.
+test('The folder list shows each folder\'s stage, process, tasks and people, and filters by type', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const stamp = Date.now();
+  const name = `Colonnes ${stamp}`;
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    stage: `Prospect ${stamp}`,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'brief', type: 'task', label: 'Relire le brief', config: { who: launcher }, x: 0, y: 0 },
+      { id: 'quote', type: 'task', label: 'Chiffrer', config: { who: launcher }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'brief' }, { from: 'brief', to: 'quote' }, { from: 'quote', to: 'end' }],
+  });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
+  const run = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
+  const me = await (await page.request.get('/api/account')).json();
+  const late = new Date();
+  late.setDate(late.getDate() - 3);
+  await api(page, baseURL, 'post', `/api/work-folders/${run.task_folder_id}/tasks`, {
+    title: 'Relancer le client', assignee_id: me.id,
+    due_at: `${late.getFullYear()}-${String(late.getMonth() + 1).padStart(2, '0')}-${String(late.getDate()).padStart(2, '0')}`,
+  });
+
+  await page.goto('/app/work-folders');
+  // The filter bar loads after the page: typed before, the search would be wiped.
+  await expect(page.getByRole('button', { name: 'Liste', exact: true })).toHaveClass(/active/, { timeout: 30000 });
+  await page.getByPlaceholder('Rechercher...').fill(name);
+  const clientRow = page.locator('li', { has: page.getByText(`Client ${name}`, { exact: true }) });
+  await expect(clientRow).toContainText(`Prospect ${stamp}`, { timeout: 30000 });
+  await expect(clientRow).toContainText('1/2 · Relire le brief');
+  const projectRow = page.locator('li', { has: page.getByText(name, { exact: true }) });
+  await expect(projectRow).toContainText('1 en retard');
+  await page.screenshot({ path: 'test-results/processes/95-liste-dossiers.png' });
+
+  // The type, from the filter bar: the client leaves the list.
+  await page.getByRole('button', { name: /Type$/ }).click();
+  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await expect(clientRow).toHaveCount(0, { timeout: 30000 });
+  await expect(projectRow).toBeVisible();
   expect(errors).toEqual([]);
 });
 
