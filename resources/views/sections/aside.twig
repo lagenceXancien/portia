@@ -32,7 +32,7 @@
 					{{ p__('button', 'View app') }}
 					{% include "/snippets/kbd.twig" with { id: 'switch_area' } only %}
 				</a>
-			{% elseif workspace.owner.id == user.id and (workspace.subscription == null or workspace.subscription.plan.price <= 0) %}
+			{% elseif workspace.owner_id == user.id and (workspace.subscription == null or workspace.subscription.plan.price <= 0) %}
 				<a href="app/billing/plans" data-prefetch class="button button-sm">
 					<i class="ti ti-click"></i>
 					{{ p__('button', 'Upgrade plan') }}
