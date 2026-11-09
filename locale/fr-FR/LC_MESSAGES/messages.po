@@ -49436,3 +49436,7 @@ msgstr "Créée le :date par :name"
 
 msgid "Created on :date"
 msgstr "Créée le :date"
+
+msgctxt "process"
+msgid "Stopped with the process"
+msgstr "Arrêtée avec le processus"
