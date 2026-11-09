@@ -76,3 +76,14 @@ describe('folder tab from the address (09/11)', async () => {
         expect(panelFromAddress('tracking', '')).toBe('tracking');
     });
 });
+
+describe('a run stopped by hand (09/11)', async () => {
+    const { stoppedWithRun } = await import('../../resources/assets/js/app/work-folder.js');
+
+    it('reads its steps under way as stopped, the others as they are', () => {
+        expect(stoppedWithRun({ status: 'cancelled' }, { status: 'active', task_id: 't' })).toEqual({ status: 'stopped', task_id: 't' });
+        expect(stoppedWithRun({ status: 'cancelled' }, { status: 'done' })).toEqual({ status: 'done' });
+        expect(stoppedWithRun({ status: 'active' }, { status: 'active' })).toEqual({ status: 'active' });
+        expect(stoppedWithRun({ status: 'cancelled' }, null)).toBeNull();
+    });
+});

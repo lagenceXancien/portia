@@ -56,6 +56,39 @@ final class ProcessesTest extends TestCase
         );
     }
 
+    /** 09/11: a run stopped by hand stops its steps under way and closes their tasks, not the done ones. */
+    public function testStoppingARunClosesTheTasksOfItsStepsUnderWay(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('outcome')->willReturnCallback(static fn (array $node): ?string => $node['type'] === 'start' ? 'next' : null);
+        $steps->method('start')->willReturnCallback(static fn (array $run, array $node): array => $node['type'] === 'task' ? ['task_id' => '00000000-0000-0000-0000-0000000000aa'] : []);
+        $closed = [];
+        $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
+        $tasks->method('ofId')->willReturnCallback(function (Id $taskId) use (&$closed) {
+            $task = $this->createMock(\WorkFolder\Domain\Entities\WorkFolderTaskEntity::class);
+            $task->method('getStatus')->willReturn(WorkFolderTaskStatus::TODO);
+            $task->method('setStatus')->willReturnCallback(static function (WorkFolderTaskStatus $status) use (&$closed, $taskId, $task) {
+                $closed[(string) $taskId] = $status;
+
+                return $task;
+            });
+
+            return $task;
+        });
+        (new \ReflectionProperty($runs, 'tasks'))->setValue($runs, $tasks);
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), self::drawing());
+        $run = $runs->launch($process['id'], $folder, $owner);
+        self::assertSame('active', $run['payload']['steps']['brief']['status']);
+
+        $run = $runs->cancel($run);
+
+        self::assertSame('cancelled', $run['status']);
+        self::assertSame('stopped', $run['payload']['steps']['brief']['status']);
+        self::assertSame('done', $run['payload']['steps']['start']['status']);
+        self::assertSame([], array_diff(array_keys($closed), ['00000000-0000-0000-0000-0000000000aa']));
+        self::assertSame(WorkFolderTaskStatus::CANCELLED, $closed['00000000-0000-0000-0000-0000000000aa'] ?? null);
+    }
+
     public function testAStepNoOneCanTakeStopsTheRunAndTellsTheLauncher(): void
     {
         [$runs, $templates, $folder, $owner, $steps] = $this->engine();
