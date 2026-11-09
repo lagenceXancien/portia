@@ -858,6 +858,29 @@ final class ProcessesTest extends TestCase
         $this->assertSame('done', $store->get($event['id'])['status']);
     }
 
+    /** 08/11: a meeting planned so many days ahead; the meeting that came is kept, for its decided tasks. */
+    public function testAMeetingIsPlannedAndKeptOnceItCame(): void
+    {
+        self::assertSame((int) strtotime('today +2 days 16:00'), ProcessSteps::meetAt(['days' => 2, 'hour' => 16]));
+        $checked = ProcessTemplates::checked(['name' => 'R', 'nodes' => [
+            self::node('start', 'start'), self::node('m', 'meeting', ['who' => ['type' => 'launcher'], 'meet' => ['days' => 99, 'hour' => 30]]),
+            self::node('end', 'end'),
+        ], 'edges' => [['from' => 'start', 'to' => 'm'], ['from' => 'm', 'to' => 'end']]]);
+        self::assertSame(['days' => 60, 'hour' => 23], $checked['nodes'][1]['config']['meet']);
+
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('start')->willReturn([]);
+        $steps->method('outcome')->willReturnCallback(static fn (array $node): ?string => match ($node['type']) {
+            'meeting' => ProcessSteps::HELD_PORT . 'meeting-42',
+            'end' => 'end',
+            default => 'next',
+        });
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), $checked);
+        $run = $runs->launch($process['id'], $folder, $owner);
+        self::assertSame('meeting-42', $run['payload']['steps']['m']['meeting_id']);
+        self::assertSame('done', $run['payload']['steps']['m']['status']);
+    }
+
     /** 08/11: a « Document » from an Editor model: made in the folder at the start; its task done ends it. */
     public function testADocumentIsMadeFromAModel(): void
     {

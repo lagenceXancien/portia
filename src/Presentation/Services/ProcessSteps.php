@@ -53,6 +53,8 @@ class ProcessSteps
     public const SILENT = '~silent:';
     /** The event an « opens when » step waited for came (08/11): its work starts now. */
     public const OPEN = '~open';
+    /** A meeting came (08/11): the port says which, for the tasks decided in it. */
+    public const HELD_PORT = '~held:';
 
     /** @SuppressWarnings(PHPMD.ExcessiveParameterList) */
     public function __construct(
@@ -104,7 +106,9 @@ class ProcessSteps
             'document' => isset($node['config']['template'])
                 ? $this->task($run, $node, $folder, $launcher) + $this->drafted($node, $folder, $launcher)
                 : $this->task($run, $node, $folder, $launcher),
-            'task', 'choice', 'designate', 'meeting', 'present', 'ask' => $this->task($run, $node, $folder, $launcher),
+            'meeting' => $this->task($run, $node, $folder, $launcher)
+                + (isset($node['config']['meet']) ? ['meet_at' => self::meetAt($node['config']['meet'])] : []),
+            'task', 'choice', 'designate', 'present', 'ask' => $this->task($run, $node, $folder, $launcher),
             'agent' => ['mission_id' => $this->mission($run, $node, $folder, $launcher)],
             'notify' => $this->notify($run, $node, $folder, $launcher),
             'folder' => $this->folderWork?->apply($node['config'], $folder, $launcher)
@@ -492,6 +496,12 @@ class ProcessSteps
         return [];
     }
 
+    /** When a meeting is planned (08/11): so many days from today, at its hour. */
+    public static function meetAt(array $meet): int
+    {
+        return (int) strtotime('today +' . (int) $meet['days'] . ' days ' . (int) $meet['hour'] . ':00');
+    }
+
     /** A phase late (08/11): its « late_who » told, once. */
     public function phaseLate(array $run, array $phase, WorkFolderEntity $folder, UserEntity $launcher): void
     {
@@ -552,7 +562,10 @@ class ProcessSteps
             'process_run' => $run['id'], 'process_node' => $node['id'], 'process_kind' => $node['type'],
             'process_name' => $run['payload']['name'],
         ] + $kind);
-        if ($node['config']['due_days'] > 0) {
+        if (isset($node['config']['meet'])) {
+            // The meeting's date is the task's (08/11).
+            $task->setDueAt((new DateTime())->setTimestamp(self::meetAt($node['config']['meet'])));
+        } elseif ($node['config']['due_days'] > 0) {
             $task->setDueAt(new DateTime('+' . $node['config']['due_days'] . ' days'));
         }
         $document->setExternalId(new ExternalId('work-folder-task:' . (string) $task->getId() . ':document'));
@@ -761,6 +774,12 @@ class ProcessSteps
      */
     private function eventOutcome(string $type, array $folders, int $since): ?string
     {
+        return $this->eventFound($type, $folders, $since) === null ? null : 'next';
+    }
+
+    /** The source of the event of this type come to the folder since then (a meeting, a document…). */
+    private function eventFound(string $type, array $folders, int $since): ?string
+    {
         $ids = array_map(static fn (WorkFolderEntity $folder): string => (string) $folder->getId(), $folders);
         $workspace = (string) $folders[0]->getWorkspace()->getId();
         foreach ($this->store->list('trigger_event', $workspace, null, 200) as $event) {
@@ -773,7 +792,7 @@ class ProcessSteps
                 continue;
             }
             if (($payload['type'] ?? '') === $type && array_intersect($ids, $payload['folders'] ?? []) !== []) {
-                return 'next';
+                return (string) ($payload['source']['id'] ?? '');
             }
         }
 
@@ -786,6 +805,7 @@ class ProcessSteps
      * and the process goes on; a document never came and the process stops.
      *
      * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+     * @SuppressWarnings(PHPMD.NPathComplexity)
      */
     private function heldOutcome(string $type, array $step, array $folders): ?string
     {
@@ -795,10 +815,10 @@ class ProcessSteps
             return $this->eachOutcome('task', $taskIds);
         }
         // « Client presentation » (08/11): over once a presentation of the folder is sent for the client's review.
-        $arrived = $type === 'present'
-            ? $this->presentationSent($folders, (int) $step['started_at'])
-            : $this->eventOutcome(ProcessTemplates::HELD[$type], $folders, (int) $step['started_at']) === 'next';
-        if ($arrived) {
+        $found = $type === 'present'
+            ? ($this->presentationSent($folders, (int) $step['started_at']) ? '' : null)
+            : $this->eventFound(ProcessTemplates::HELD[$type], $folders, (int) $step['started_at']);
+        if ($found !== null) {
             foreach ($taskIds as $taskId) {
                 try {
                     $task = $this->tasks->ofId(new Id((string) $taskId));
@@ -811,7 +831,8 @@ class ProcessSteps
             }
             $this->tasks->flush();
 
-            return 'next';
+            // The meeting that came (08/11): kept, for the tasks decided in it.
+            return $type === 'meeting' && $found !== '' ? self::HELD_PORT . $found : 'next';
         }
         $closed = $this->eachOutcome('task', $taskIds);
         if ($closed === 'next' && $type !== 'meeting') {

@@ -784,6 +784,10 @@ class ProcessRuns
         if (str_starts_with($port, '!')) {
             return $this->block($run, $nodeId, substr($port, 1), $taskFolder, $launcher);
         }
+        if (str_starts_with($port, ProcessSteps::HELD_PORT)) {
+            $run['payload']['steps'][$nodeId]['meeting_id'] = substr($port, strlen(ProcessSteps::HELD_PORT));
+            $port = 'next';
+        }
         if ($port === ProcessSteps::OPEN) {
             $run['payload']['steps'][$nodeId]['opened'] = time();
             $run['payload']['steps'][$nodeId]['started_at'] = time();

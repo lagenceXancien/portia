@@ -1475,3 +1475,34 @@ test('A Document block made from an Editor model opens it from the folder', asyn
   await expect(page).toHaveURL(/\/app\/editor\//, { timeout: 30000 });
   expect(errors).toEqual([]);
 });
+
+test('A meeting is planned a few days after its block starts, written and shown in the folder', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Réunion prévue ${Date.now()}`;
+  const process = await api(page, baseURL, 'post', '/api/processes', {
+    name,
+    nodes: [
+      { id: 'start', type: 'start', x: 0, y: 0 },
+      { id: 'kick', type: 'meeting', label: 'Lancement', config: { who: launcher, meet: { days: 2, hour: 16 } }, x: 0, y: 0 },
+      { id: 'end', type: 'end', x: 0, y: 0 },
+    ],
+    edges: [{ from: 'start', to: 'kick' }, { from: 'kick', to: 'end' }],
+  });
+  await page.goto('/app/processes');
+  await page.getByText(name, { exact: true }).click({ timeout: 30000 });
+  await expect(page.getByTestId('rf__node-kick')).toContainText('dans 2 jours à 16 h', { timeout: 30000 });
+  await page.getByRole('button', { name: 'Voir en texte' }).click();
+  await expect(page.locator('textarea')).toHaveValue(/\[Réunion : Lancement ; qui : @lanceur ; quand : dans 2 jours à 16 h\]/);
+
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
+  await page.goto(`/app/work-folders/${client.id}`);
+  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  const run = page.locator('section', { hasText: 'Lancé le' }).first();
+  await expect(run).toContainText('réunion prévue', { timeout: 30000 });
+  await run.screenshot({ path: 'test-results/processes/64-reunion-prevue.png' });
+  expect(errors).toEqual([]);
+});

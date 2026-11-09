@@ -595,6 +595,10 @@ export function workFolderView() {
         // « At the same time » (07/11): its blocks are under way.
         if (item.node.type === 'together') return p__('process', 'Waiting for all its blocks');
         // 08/11: what the folder must get for the block to end.
+        if (item.node.type === 'meeting' && step.meet_at) {
+          const when = new Date(step.meet_at * 1000).toLocaleString(document.documentElement.lang || undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+          return __('With :name: meeting planned :when', { ':name': step.assignee_name || '', ':when': when });
+        }
         if (item.node.type === 'meeting') return __('With :name: waiting for the meeting’s transcript', { ':name': step.assignee_name || '' });
         if (item.node.type === 'document') return __('With :name: waiting for the document', { ':name': step.assignee_name || '' });
         if (item.node.type === 'ask') return __('With :name: waiting for the answers', { ':name': step.assignee_name || '' });
