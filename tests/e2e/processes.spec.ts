@@ -1360,6 +1360,54 @@ test('A process stopped by hand closes the tasks of its steps under way', async 
   await expect(page.getByText('Arrêtée avec le processus')).toBeVisible({ timeout: 30000 });
 });
 
+// Lot 2 de la refonte (09/11) : Mes tâches par moment, la recherche, l'ajout rapide dans « Personnel », les faites.
+test('My tasks reads by moment, searches, adds to the personal folder and lists what is done', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const stamp = Date.now();
+  const day = (offset: number) => { const date = new Date(); date.setDate(date.getDate() + offset); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; };
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client Moments ${stamp}`, type: 'client' });
+  const project = await api(page, baseURL, 'post', '/api/work-folders', { name: `Projet ${stamp}`, type: 'project', parent_id: client.id });
+  const me = await (await page.request.get('/api/account')).json();
+  const add = (title: string, extra: object) => api(page, baseURL, 'post', `/api/work-folders/${project.id}/tasks`, { title, assignee_id: me.id, ...extra });
+  await add(`Retard ${stamp}`, { due_at: day(-3) });
+  await add(`Jour ${stamp}`, { due_at: day(0) });
+  await add(`Loin ${stamp}`, { due_at: day(30) });
+  await add(`Fait ${stamp}`, { status: 'done' });
+
+  await page.goto('/app/tasks');
+  const group = (key: string) => page.locator(`section[data-group="${key}"]`);
+  await expect(group('late').getByText(`Retard ${stamp}`)).toBeVisible({ timeout: 30000 });
+  await expect(group('today').getByText(`Jour ${stamp}`)).toBeVisible();
+  await expect(group('later').getByText(`Loin ${stamp}`)).toBeVisible();
+  await expect(group('late').locator('li', { hasText: `Retard ${stamp}` })).toContainText(`Client Moments ${stamp} › Projet ${stamp}`);
+  await page.screenshot({ path: 'test-results/processes/80-mes-taches-moments.png', fullPage: true });
+
+  // The search keeps what it names.
+  await page.getByPlaceholder('Rechercher...').fill(`Jour ${stamp}`);
+  await expect(page.getByText(`Retard ${stamp}`)).toHaveCount(0);
+  await expect(page.getByText(`Jour ${stamp}`)).toBeVisible();
+  await page.getByPlaceholder('Rechercher...').fill('');
+
+  // Added for today, in the person's own folder.
+  await group('today').getByRole('button', { name: 'Ajouter pour aujourd’hui' }).click();
+  await page.locator('#my-tasks-add-today').fill(`Rapide ${stamp}`);
+  await page.locator('#my-tasks-add-today').press('Enter');
+  const quick = group('today').locator('li', { hasText: `Rapide ${stamp}` });
+  await expect(quick).toBeVisible({ timeout: 30000 });
+  await expect(quick).toContainText('Personnel');
+
+  // Done: the latest first.
+  await page.getByRole('tab', { name: 'Faites' }).click();
+  await expect(page.getByText(`Fait ${stamp}`)).toBeVisible({ timeout: 30000 });
+  await page.getByRole('tab', { name: /J’attends les autres/ }).click();
+  await expect(page.getByRole('tab', { name: /J’attends les autres/ })).toHaveAttribute('aria-selected', 'true');
+  await page.screenshot({ path: 'test-results/processes/81-mes-taches-attente.png', fullPage: true });
+  expect(errors).toEqual([]);
+});
+
 test('Portia proposes from the folders a process ran on', async ({ page, baseURL }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));

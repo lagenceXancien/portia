@@ -49440,3 +49440,98 @@ msgstr "Créée le :date"
 msgctxt "process"
 msgid "Stopped with the process"
 msgstr "Arrêtée avec le processus"
+
+msgctxt "task-group"
+msgid "Late"
+msgstr "En retard"
+
+msgctxt "task-group"
+msgid "Today"
+msgstr "Aujourd’hui"
+
+msgctxt "task-group"
+msgid "This week"
+msgstr "Cette semaine"
+
+msgctxt "task-group"
+msgid "Later"
+msgstr "Plus tard"
+
+msgctxt "task-group"
+msgid "No date"
+msgstr "Sans date"
+
+msgctxt "task-group"
+msgid "To decide"
+msgstr "À décider"
+
+msgctxt "tab"
+msgid "To do"
+msgstr "À faire"
+
+msgctxt "tab"
+msgid "Waiting on others"
+msgstr "J’attends les autres"
+
+msgctxt "tab"
+msgid "Done"
+msgstr "Faites"
+
+msgctxt "button"
+msgid "New task"
+msgstr "Nouvelle tâche"
+
+msgctxt "label"
+msgid "Search"
+msgstr "Rechercher"
+
+msgctxt "label"
+msgid "New task"
+msgstr "Nouvelle tâche"
+
+msgid "What needs doing? Enter to add"
+msgstr "Que faut-il faire ? Entrée pour ajouter"
+
+msgid "No task matches these filters."
+msgstr "Aucune tâche ne correspond à ces filtres."
+
+msgctxt "button"
+msgid "Clear the filters"
+msgstr "Effacer les filtres"
+
+msgctxt "heading"
+msgid "Nothing to do"
+msgstr "Rien à faire"
+
+msgid "When someone gives you a task, or a process waits for you, it shows up here."
+msgstr "Quand on vous confie une tâche, ou qu’un processus vous attend, elle s’affiche ici."
+
+msgctxt "heading"
+msgid "Nobody to wait for"
+msgstr "Personne à attendre"
+
+msgid "The tasks you give someone else show up here until they are done."
+msgstr "Les tâches que vous confiez à quelqu’un d’autre s’affichent ici jusqu’à ce qu’elles soient faites."
+
+msgctxt "heading"
+msgid "Nothing done yet"
+msgstr "Rien de fait pour l’instant"
+
+msgid "The tasks you complete show up here."
+msgstr "Les tâches que vous terminez s’affichent ici."
+
+msgid "The process waits for your answer to go on."
+msgstr "Le processus attend votre réponse pour continuer."
+
+msgid "Add for today"
+msgstr "Ajouter pour aujourd’hui"
+
+msgid "The tasks could not be read. Reload the page to try again."
+msgstr "Les tâches n’ont pas pu être lues. Rechargez la page pour réessayer."
+
+msgid "Task added."
+msgstr "Tâche ajoutée."
+
+msgctxt "heading"
+msgid "Personal"
+msgstr "Personnel"
