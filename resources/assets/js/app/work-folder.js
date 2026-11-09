@@ -9,7 +9,7 @@ import {
   watchOperationalLabel,
 } from './watch-labels.js';
 import { createIdempotencyKey } from './chat-utils.js';
-import { openTaskCard } from './task-pane.js';
+import { isLate, openTaskCard } from './task-pane.js';
 import { BLOCKS, blockTitle, waitEvents } from './process-blocks.js';
 
 const blankFolder = () => ({
@@ -168,12 +168,43 @@ const blankItem = () => ({
 const memoryItemTypes = ['note', 'artifact'];
 
 // `?panel=processes` opens a folder's tab directly (the task card's process badge, 09/11).
-const FOLDER_PANELS = ['tasks', 'tracking', 'processes', 'documents', 'canvas', 'memory', 'links', 'consumption', 'watches'];
+const FOLDER_PANELS = ['overview', 'tasks', 'processes', 'documents', 'canvas', 'memory', 'links', 'watches'];
+
+/**
+ * A folder's four tabs (lot 3 of the redesign, 09/11): what each panel belongs to.
+ * Contents and Activity hold several panels, picked under the tab.
+ */
+export const FOLDER_TABS = {
+  overview: ['overview'],
+  tasks: ['tasks'],
+  contents: ['documents', 'canvas', 'memory', 'links'],
+  activity: ['processes', 'watches'],
+};
+
+export function folderTabOf(panel) {
+  return Object.keys(FOLDER_TABS).find((tab) => FOLDER_TABS[tab].includes(panel)) || 'overview';
+}
 
 export function panelFromAddress(fallback, search = typeof window === 'undefined' ? '' : window.location?.search) {
-  const panel = new URLSearchParams(search || '').get('panel');
+  // Tracking and consumption had tabs until 09/11: the overview and the Details pane hold them now.
+  const panel = { tracking: 'overview', consumption: 'overview' }[new URLSearchParams(search || '').get('panel')]
+    ?? new URLSearchParams(search || '').get('panel');
 
   return FOLDER_PANELS.includes(panel) ? panel : fallback;
+}
+
+/** A run's progress: its steps done, the one under way, how many in all. */
+export function runProgress(items) {
+  const counted = items.filter((item) => !['milestone'].includes(item.node.type));
+  const done = counted.filter((item) => ['done', 'skipped'].includes(item.step?.status) || item.step?.not_asked).length;
+  const current = counted.find((item) => ['active', 'blocked'].includes(item.step?.status)) || null;
+
+  return { items: counted, done, total: counted.length, current };
+}
+
+/** Still under way: shown first. Done, stopped: set apart, unfolded on demand. */
+export function isPastRun(run) {
+  return !['active', 'blocked'].includes(run?.status);
 }
 
 /**
@@ -364,6 +395,9 @@ export function workFolderView() {
     answers: {},
     busy: false,
     reasons: {},
+    // Lot 3 (09/11): the launch form opens on demand; done and stopped runs are set apart.
+    launching: false,
+    showPast: false,
 
     init() {
       this.load();
@@ -371,6 +405,27 @@ export function workFolderView() {
       window.addEventListener('task-changed', (event) => {
         if (event.detail?.task?.metadata?.process_run) this.load();
       });
+    },
+
+    // The launch form: open on demand, and at once where nothing ran yet.
+    formOpen() {
+      return this.launching || this.runs.length === 0;
+    },
+
+    currentRuns() {
+      return this.runs.filter((run) => !isPastRun(run));
+    },
+
+    pastRuns() {
+      return this.runs.filter(isPastRun);
+    },
+
+    isPast(run) {
+      return isPastRun(run);
+    },
+
+    progress(run) {
+      return runProgress(this.steps(run));
     },
 
     // The task behind a step, opened in the card on the right (lot 1, 09/11).
@@ -414,6 +469,7 @@ export function workFolderView() {
         await api.post(`/work-folders/${folderId}/processes`, { process_id: this.choice, answers: this.answers }, { errorHandler: false });
         toast.success(__('The process is launched.'));
         this.answers = {};
+        this.launching = false;
         await this.load();
       } catch (error) {
         toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
@@ -1967,7 +2023,10 @@ export function workFolderView() {
     taskAssignees: [],
     taskAssigneesRequest: null,
     // Projects and subfolders show above the tabs; the tabs hold the work.
-    activePanel: panelFromAddress(initialFolder?.type === 'project' ? 'tasks' : 'tracking'),
+    // The overview first (lot 3, 09/11), whatever the folder.
+    activePanel: panelFromAddress('overview'),
+    // The panel last open under each tab, found again when the tab is.
+    lastPanels: {},
     isProcessing: false,
     deletingId: null,
     pendingTaskDelete: null,
@@ -3348,6 +3407,34 @@ export function workFolderView() {
       };
 
       return this.payload(payload);
+    },
+
+    folderTab() {
+      return folderTabOf(this.activePanel);
+    },
+
+    // A tab opens on the panel last seen under it, else its first one.
+    openFolderTab(tab) {
+      this.lastPanels = { ...this.lastPanels, [this.folderTab()]: this.activePanel };
+      this.activePanel = this.lastPanels[tab] || FOLDER_TABS[tab][0];
+    },
+
+    // The overview's « To do »: the open tasks, the earliest due first, five at most.
+    overviewTasks() {
+      return this.tasks
+        .filter((task) => !['done', 'cancelled'].includes(task.status))
+        .sort((left, right) => (left.due_at || Infinity) - (right.due_at || Infinity))
+        .slice(0, 5);
+    },
+
+    taskLate(task) {
+      return isLate(task);
+    },
+
+    // What « Contents » holds, as its tab says.
+    contentsCount() {
+      return this.folderDocuments().length + this.links.length
+        + (this.folder.type === 'project' ? this.items.length + this.visualStudioProjects.length : 0);
     },
 
     // What the task card says (lot 1, 09/11): a task saved, the card closed, a tab to show.

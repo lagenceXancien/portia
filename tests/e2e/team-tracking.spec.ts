@@ -30,9 +30,9 @@ test('A team opens on its tracking: its clients, the late and this week’s task
   expect(report.rows.map((r: { name: string }) => r.name)).toEqual(expect.arrayContaining([`Acme ${stamp}`, `Beta ${stamp}`]));
   expect(report.totals).toMatchObject({ open: 3, late: 1, week: 1 });
 
-  // The team opens on « Suivi », its first tab.
+  // The team opens on its overview (« Suivi » until 09/11), its first tab.
   await page.goto(`/app/work-folders/${team.id}`);
-  await expect(page.getByRole('button', { name: 'Suivi', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Vue d’ensemble', exact: true })).toBeVisible();
   const acmeRow = page.locator('li', { hasText: `Acme ${stamp}` }).filter({ hasText: 'Ouvertes :' });
   // The bench is slow: the folder's overview, then its tracking, can take a while.
   await expect(acmeRow.getByText('Ouvertes : 2')).toBeVisible({ timeout: 30000 });

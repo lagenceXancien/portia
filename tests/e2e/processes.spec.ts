@@ -9,6 +9,12 @@ const api = async (page: Page, baseURL: string | undefined, method: 'post' | 'pu
 
 const launcher = { type: 'launcher' };
 
+// Lot 3 (09/11): a folder's processes are under « Activité », first of its panels.
+const openProcesses = async (page: Page) => {
+  await page.getByRole('button', { name: 'Activité', exact: true }).click();
+  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+};
+
 // Trou n°13 : un processus dessiné, lancé sur un client, qui avance avec ses tâches et sa validation.
 test('A process drawn by the owner runs on a client: a task, a refusal that loops back, an approval, the end', async ({ page, baseURL }) => {
   const errors: string[] = [];
@@ -66,7 +72,7 @@ test('A process drawn by the owner runs on a client: a task, a refusal that loop
   // Launched on a client: its tasks go in a project made for it.
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Prospect ${stamp}`, type: 'client' });
   await page.goto(`/app/work-folders/${client.id}`);
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   // Other scenarios save processes at the same time: pick this one by its name.
   await page.locator('select[aria-label="Processus"]').evaluate((select: HTMLSelectElement, wanted) => {
     select.value = [...select.options].find((option) => option.text === wanted)?.value ?? '';
@@ -84,7 +90,7 @@ test('A process drawn by the owner runs on a client: a task, a refusal that loop
 
   // The approval: a refusal needs a reason and loops back to the task.
   await page.reload();
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   await expect(run.getByRole('button', { name: 'Refuser' })).toBeVisible({ timeout: 30000 });
   await page.screenshot({ path: 'test-results/processes/4-validation.png', fullPage: true });
   await run.getByPlaceholder('Raison (obligatoire pour refuser)').fill('Le budget manque');
@@ -107,7 +113,7 @@ test('A process drawn by the owner runs on a client: a task, a refusal that loop
   await expect(approval).toHaveCount(0);
 
   await page.goto(`/app/work-folders/${client.id}`);
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   await expect(run.getByText('Terminé')).toBeVisible({ timeout: 30000 });
   await page.screenshot({ path: 'test-results/processes/5-termine.png', fullPage: true });
 
@@ -360,7 +366,7 @@ test('A choice is answered with one button per answer, and the process follows t
 
   // Answered from the folder's tab: « Pas de suite » goes straight to the end.
   await page.goto(`/app/work-folders/${client.id}`);
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   const run = page.locator('section', { hasText: 'Lancé le' }).first();
   await expect(run.getByRole('button', { name: 'Corporate' })).toBeVisible({ timeout: 30000 });
   await page.screenshot({ path: 'test-results/processes/12-choix-dossier.png', fullPage: true });
@@ -517,7 +523,7 @@ test('The first to come goes on with the block that ends first and closes the ot
   // The signed promise comes first: the run goes on, the week no longer counts.
   await api(page, baseURL, 'patch', `/api/work-folder-tasks/${started.steps.signed.task_id}`, { status: 'done' });
   await page.goto(`/app/work-folders/${client.id}`);
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   const run = page.locator('section', { hasText: 'Lancé le' }).first();
   await expect(run.getByText('Terminé')).toBeVisible({ timeout: 30000 });
   await expect(run).toContainText('Plus utile');
@@ -574,14 +580,14 @@ test('At the same time starts its blocks together and goes on once they are all 
   // One block done: the run still waits for the other.
   await api(page, baseURL, 'patch', `/api/work-folder-tasks/${started.steps.media.task_id}`, { status: 'done' });
   await page.goto(`/app/work-folders/${client.id}`);
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   const run = page.locator('section', { hasText: 'Lancé le' }).first();
   await expect(run).toContainText('Attend la fin de tous ses blocs', { timeout: 30000 });
   await page.screenshot({ path: 'test-results/processes/20-en-meme-temps-dossier.png', fullPage: true });
 
   await api(page, baseURL, 'patch', `/api/work-folder-tasks/${started.steps.visuals.task_id}`, { status: 'done' });
   await page.reload();
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   await expect(page.locator('section', { hasText: 'Lancé le' }).first().getByText('Terminé')).toBeVisible({ timeout: 30000 });
   const state = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
   expect(state.history.at(-2)).toMatchObject({ node: 'both', port: 'after' });
@@ -621,7 +627,7 @@ test('A block forbidden to whoever launches is never given to them, and its remi
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   const run = page.locator('section', { hasText: 'Lancé le' }).first();
   await expect(run).toContainText('Toutes les personnes qui pourraient prendre cette étape en sont exclues.', { timeout: 30000 });
   await page.screenshot({ path: 'test-results/processes/19-interdit-arrete.png', fullPage: true });
@@ -659,7 +665,7 @@ test('The form at launch is filled in the folder, and its answers fill the block
   // In the folder: the form, then the launch; the task is named from the answer.
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   await page.goto(`/app/work-folders/${client.id}`);
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   await page.locator('select[aria-label="Processus"]').evaluate((select: HTMLSelectElement, wanted) => {
     select.value = [...select.options].find((option) => option.text === wanted)?.value ?? '';
     select.dispatchEvent(new Event('change', { bubbles: true }));
@@ -720,7 +726,7 @@ test('If decides from the form at launch, and only its way runs', async ({ page,
   // In the folder: « Oui » takes the digital way only.
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   await page.goto(`/app/work-folders/${client.id}`);
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   await page.locator('select[aria-label="Processus"]').evaluate((select: HTMLSelectElement, wanted) => {
     select.value = [...select.options].find((option) => option.text === wanted)?.value ?? '';
     select.dispatchEvent(new Event('change', { bubbles: true }));
@@ -805,7 +811,7 @@ test('The folder stage is set by the process and shown on the folder', async ({ 
   // Launched on a folder: its stage shows under its name.
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   await page.goto(`/app/work-folders/${client.id}`);
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   await page.locator('select[aria-label="Processus"]').evaluate((select: HTMLSelectElement, wanted) => {
     select.value = [...select.options].find((option) => option.text === wanted)?.value ?? '';
     select.dispatchEvent(new Event('change', { bubbles: true }));
@@ -848,7 +854,7 @@ test('A phase groups its blocks under its name', async ({ page, baseURL }) => {
 
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   await page.goto(`/app/work-folders/${client.id}`);
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   await page.locator('select[aria-label="Processus"]').evaluate((select: HTMLSelectElement, wanted) => {
     select.value = [...select.options].find((option) => option.text === wanted)?.value ?? '';
     select.dispatchEvent(new Event('change', { bubbles: true }));
@@ -896,7 +902,7 @@ test('For each repeats its blocks for each item of the list', async ({ page, bas
 
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   await page.goto(`/app/work-folders/${client.id}`);
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   await page.locator('select[aria-label="Processus"]').evaluate((select: HTMLSelectElement, wanted) => {
     select.value = [...select.options].find((option) => option.text === wanted)?.value ?? '';
     select.dispatchEvent(new Event('change', { bubbles: true }));
@@ -995,14 +1001,14 @@ test('Meeting and Document wait for the folder, a meeting held elsewhere is clos
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   const run = await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   const shown = page.locator('section', { hasText: 'Lancé le' }).first();
   await expect(shown).toContainText('en attente de la transcription de la réunion', { timeout: 30000 });
 
   // Held outside Portia: its task closed by hand, the document is awaited next.
   await api(page, baseURL, 'patch', `/api/work-folder-tasks/${run.steps.meet.task_id}`, { status: 'done' });
   await page.reload();
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   await expect(page.locator('section', { hasText: 'Lancé le' }).first()).toContainText('en attente du document', { timeout: 30000 });
   await page.locator('section', { hasText: 'Lancé le' }).first().screenshot({ path: 'test-results/processes/41-reunion-document-dossier.png' });
   expect(errors).toEqual([]);
@@ -1032,7 +1038,7 @@ test('The client answer received outside Portia is noted in the folder', async (
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
 
   await page.goto(`/app/work-folders/${client.id}`);
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   const run = page.locator('section', { hasText: 'Lancé le' }).first();
   await expect(run).toContainText('Le client a répondu en dehors de Portia ?', { timeout: 30000 });
   await run.getByPlaceholder('Ce que le client a dit (facultatif)').fill('Trop cher, au téléphone');
@@ -1106,7 +1112,7 @@ test('The Folder block makes the subfolders and puts the client in a team', asyn
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   const run = page.locator('section', { hasText: 'Lancé le' }).first();
   await expect(run).toContainText('Sous-dossiers créés : Brief, Budget', { timeout: 30000 });
   await expect(run).toContainText(`Rangé dans Équipe ${name}`);
@@ -1135,7 +1141,7 @@ test('The Client presentation block waits for a presentation sent, prepared from
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
 
   await page.goto(`/app/work-folders/${client.id}`);
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   const run = page.locator('section', { hasText: 'Lancé le' }).first();
   await expect(run).toContainText('en attente de l’envoi de la présentation', { timeout: 30000 });
   await run.screenshot({ path: 'test-results/processes/47-presentation-client.png' });
@@ -1173,7 +1179,7 @@ test('An optional step is skipped and an on-demand one asked for in the folder; 
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   const run = page.locator('section', { hasText: 'Lancé le' }).first();
   await expect(run).toContainText('À la demande : pas demandée', { timeout: 30000 });
   await run.getByRole('button', { name: 'Demander cette étape' }).click();
@@ -1210,7 +1216,7 @@ test('A step that opens when an event comes waits for it in the folder', async (
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   const run = page.locator('section', { hasText: 'Lancé le' }).first();
   await expect(run).toContainText('S’ouvre quand : un document ajouté au dossier', { timeout: 30000 });
   await run.screenshot({ path: 'test-results/processes/51-ouvre-quand.png' });
@@ -1236,7 +1242,7 @@ test('A step is added to a running folder only, before a step not reached yet', 
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   const run = page.locator('section', { hasText: 'Lancé le' }).first();
   await expect(run).toContainText('Écrire la reco', { timeout: 30000 });
   await run.getByRole('button', { name: 'Ajouter une étape avant' }).first().click();
@@ -1251,6 +1257,8 @@ test('A step is added to a running folder only, before a step not reached yet', 
   const model = await (await page.request.get('/api/processes')).json();
   expect(model.data.find((item: { id: string }) => item.id === process.id).nodes).toHaveLength(4);
   // 09/11: ticked in the folder's tasks, the step opens the added one, shown without reloading.
+  // A client's projects are on its overview since 09/11.
+  await page.getByRole('button', { name: 'Vue d’ensemble', exact: true }).click();
   await page.getByRole('link', { name, exact: true }).click();
   await page.getByRole('button', { name: /^Tâches/ }).click();
   const brief = page.locator('li', { hasText: 'Lire le brief' });
@@ -1306,11 +1314,13 @@ test('A task opens in the card on the right, from My tasks, a folder and a proce
 
   // From a process step, in the folder's « Processes » tab.
   await page.goto(`/app/work-folders/${client.id}`);
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   await page.getByTestId('process-step-task').filter({ hasText: 'Préparer le devis' }).first().click();
   await expect(card.locator('#task-pane-title')).toHaveValue('Préparer le devis', { timeout: 30000 });
 
   // From the project's tasks: the card, and the folder still on screen.
+  // A client's projects are on its overview since 09/11.
+  await page.getByRole('button', { name: 'Vue d’ensemble', exact: true }).click();
   await page.getByRole('link', { name, exact: true }).click();
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible({ timeout: 30000 });
   const folderUrl = page.url();
@@ -1352,12 +1362,24 @@ test('A process stopped by hand closes the tasks of its steps under way', async 
   const mine = async () => JSON.stringify((await (await page.request.get('/api/work-folder-tasks/mine')).json()).data ?? []);
   expect(await mine()).toContain(name);
 
+  // Lot 3 (09/11): the folder opens on its overview, the run under way read at a glance.
+  await page.goto(`/app/work-folders/${client.id}`);
+  const strip = page.getByTestId('folder-overview-run');
+  await expect(strip).toContainText(name, { timeout: 30000 });
+  await expect(strip).toContainText('Étape 1 sur 1');
+  await expect(strip).toContainText('Relire le brief');
+  await page.screenshot({ path: 'test-results/processes/90-dossier-vue-ensemble.png', fullPage: true });
+
   await api(page, baseURL, 'post', `/api/processes/runs/${run.id}/cancel`, { node: '' });
 
   expect(await mine()).not.toContain(name);
   await page.goto(`/app/work-folders/${client.id}`);
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await expect(page.getByTestId('folder-overview-run')).toHaveCount(0, { timeout: 30000 });
+  await openProcesses(page);
   await expect(page.getByText('Arrêtée avec le processus')).toBeVisible({ timeout: 30000 });
+  // Something ran here: launching is a button now.
+  await expect(page.getByRole('button', { name: 'Lancer un processus' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/processes/91-dossier-activite.png', fullPage: true });
 });
 
 // Lot 2 de la refonte (09/11) : Mes tâches par moment, la recherche, l'ajout rapide dans « Personnel », les faites.
@@ -1516,7 +1538,7 @@ test('An Ask step is answered in the folder and its answers go on', async ({ pag
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   const run = page.locator('section', { hasText: 'Lancé le' }).first();
   await expect(run).toContainText('en attente des réponses', { timeout: 30000 });
   await run.locator('label', { hasText: /^Budget$/ }).locator('xpath=following-sibling::input').fill('20 000 €');
@@ -1641,7 +1663,7 @@ test('A Document block made from an Editor model opens it from the folder', asyn
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   const run = page.locator('section', { hasText: 'Lancé le' }).first();
   const open = run.getByRole('link', { name: 'Ouvrir le document' });
   await expect(open).toBeVisible({ timeout: 30000 });
@@ -1675,7 +1697,7 @@ test('A meeting is planned a few days after its block starts, written and shown 
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  await openProcesses(page);
   const run = page.locator('section', { hasText: 'Lancé le' }).first();
   await expect(run).toContainText('réunion prévue', { timeout: 30000 });
   await run.screenshot({ path: 'test-results/processes/64-reunion-prevue.png' });
