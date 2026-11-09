@@ -73,14 +73,14 @@
 						<ul class="flex flex-col gap-1 text-sm">
 							<template x-for="task in report[group.key]" :key="task.id">
 								<li>
-									<a class="flex flex-col gap-1 p-3 box hover:border-line" :href="`/app/work-folders/${task.folder_id}`">
+									<button type="button" class="flex flex-col gap-1 p-3 w-full box text-start hover:border-line" @click="openTask({ id: task.id })">
 										<span class="break-words" x-text="task.title"></span>
 										<span class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-content-dimmed">
 											<span :class="group.key === 'late' && 'text-failure'"><i class="ti ti-calendar"></i> <span x-text="date(task.due_at)"></span></span>
 											<span><i class="ti ti-folder"></i> <span x-text="task.folder_name"></span></span>
 											<span x-show="task.assignee"><i class="ti ti-user"></i> <span x-text="task.assignee"></span></span>
 										</span>
-									</a>
+									</button>
 								</li>
 							</template>
 						</ul>

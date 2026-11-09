@@ -37,10 +37,14 @@ test('A team opens on its tracking: its clients, the late and this week’s task
   // The bench is slow: the folder's overview, then its tracking, can take a while.
   await expect(acmeRow.getByText('Ouvertes : 2')).toBeVisible({ timeout: 30000 });
   await expect(acmeRow.getByText('En retard : 1')).toBeVisible();
-  await expect(page.locator('a', { hasText: 'Maquette en retard' })).toBeVisible();
-  await expect(page.locator('a', { hasText: 'Textes de la semaine' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Maquette en retard/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Textes de la semaine/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Charge par personne' })).toBeVisible();
   await page.screenshot({ path: 'test-results/team-tracking/1-suivi-equipe.png', fullPage: true });
+  // Recette 09/11: a task of the tracking opens in the card on the right, the page stays.
+  await page.getByRole('button', { name: /Maquette en retard/ }).click();
+  await expect(page.locator('[data-pane="task"]').getByRole('textbox', { name: 'Titre' })).toHaveValue('Maquette en retard', { timeout: 30000 });
+  await page.keyboard.press('Escape');
   await page.getByRole('heading', { name: 'Charge par personne' }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/team-tracking/1b-retards-et-charge.png' });
 
@@ -51,7 +55,7 @@ test('A team opens on its tracking: its clients, the late and this week’s task
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/app/work-folders/${team.id}`);
-  await expect(page.locator('a', { hasText: 'Maquette en retard' })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole('button', { name: /Maquette en retard/ })).toBeVisible({ timeout: 30000 });
   await page.screenshot({ path: 'test-results/team-tracking/3-telephone.png', fullPage: true });
   expect(errors).toEqual([]);
 });

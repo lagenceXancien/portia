@@ -176,6 +176,12 @@ export function startsText(starts) {
         // On a date (08/11), written as the server reads it back.
         const date = (starts.at || '').split('-').reverse().join('/');
         const folder = (starts.on || '').trim();
+        // Recette 09/11: the folder not written yet read « on  ».
+        if (!folder) {
+            if (starts.every === 'week') return __('Every week from :date', { ':date': date });
+            if (starts.every === 'month') return __('Every month from :date', { ':date': date });
+            return __('On :date', { ':date': date });
+        }
         if (starts.every === 'week') return __('Every week from :date, on :folder', { ':date': date, ':folder': folder });
         if (starts.every === 'month') return __('Every month from :date, on :folder', { ':date': date, ':folder': folder });
         return __('On :date, on :folder', { ':date': date, ':folder': folder });

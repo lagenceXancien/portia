@@ -41,6 +41,17 @@ export function folderPath(task) {
     return [task?.folder_parent_name, task?.folder_name].filter(Boolean).join(' › ');
 }
 
+/**
+ * The process a task comes from, unless its folder already bears that name (recette 09/11: a process's
+ * project is named after it, and « Essai X › Essai X · Essai X » said the same thing three times).
+ */
+export function stepLabel(task) {
+    const name = String(task?.metadata?.process_name || '').trim();
+    const same = (other) => String(other || '').trim().toLowerCase() === name.toLowerCase();
+
+    return name && !same(task?.folder_name) && !same(task?.folder_parent_name) ? name : '';
+}
+
 /** The task kept by the search and the filters chosen. */
 export function matches(task, query = '', filters = {}) {
     const words = String(query || '').trim().toLowerCase();
@@ -167,7 +178,7 @@ export function myTasksView() {
 
             return GROUPS
                 .map((key) => ({ key, label: labels[key], tasks: plain.filter((task) => dueGroup(task) === key) }))
-                .filter((group) => group.tasks.length > 0 || (group.key === 'today' && this.view === 'todo'));
+                .filter((group) => group.tasks.length > 0 || (group.key === 'today' && this.view === 'todo' && !this.filtered()));
         },
 
         toggle(key) {
@@ -235,7 +246,7 @@ export function myTasksView() {
         },
 
         stepOf(task) {
-            return task.metadata?.process_name || '';
+            return stepLabel(task);
         },
 
         kind(task) {
