@@ -21,6 +21,8 @@ use WorkFolder\Domain\Entities\WorkFolderEntity;
  * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
  * @SuppressWarnings(PHPMD.TooManyMethods)
  * @SuppressWarnings(PHPMD.TooManyPublicMethods)
+ * @SuppressWarnings(PHPMD.ExcessiveClassLength)
+ * @SuppressWarnings(PHPMD.BooleanArgumentFlag) drafts are read only by whoever draws them
  */
 class ProcessTemplates
 {
@@ -77,6 +79,15 @@ class ProcessTemplates
     private const MAX_CANDIDATES = 12;
     public const APPROVAL_MODES = ['one', 'chain', 'all', 'first'];
     private const MAX_NODES = 60;
+    /**
+     * Never published (lot 5 of the redesign, 09/11/2026): kept as a draft only, out of the folders and of
+     * what starts alone. A published process keeps its draft beside it, in `draft`, until « Publish ».
+     */
+    public const DRAFT = 'draft';
+    /** What a draft keeps, unchecked: its words, cut to the lengths a published process allows. */
+    private const DRAFT_TEXT = ['name' => 120, 'description' => 500, 'source' => 8000, 'then' => 64, 'stage' => 60];
+    private const DRAFT_LISTS = ['nodes', 'edges', 'launched_by', 'ask', 'phases'];
+    private const DRAFT_BYTES = 200000;
     private const WHO = ['position', 'user', 'launcher', 'role'];
     /** The blocks a person answers with a task. */
     private const ANSWERED = [
@@ -87,40 +98,52 @@ class ProcessTemplates
     {
     }
 
-    /** @return list<array<string, mixed>> the workspace's processes, newest first */
-    public function all(string $workspaceId): array
+    /**
+     * The workspace's processes, newest first: those published, or with their drafts for whoever draws them.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function all(string $workspaceId, bool $drafts = false): array
     {
         $rows = [];
         foreach ($this->store->all(self::KIND, $workspaceId) as $row) {
-            if ($row['status'] !== 'deleted') {
-                $rows[] = self::view($row);
+            if ($row['status'] === 'deleted' || (!$drafts && $row['status'] === self::DRAFT)) {
+                continue;
             }
+            $view = self::view($row);
+            if (!$drafts) {
+                unset($view['draft']);
+            }
+            $rows[] = $view;
         }
         usort($rows, static fn (array $left, array $right): int => $right['updated_at'] <=> $left['updated_at']);
 
         return $rows;
     }
 
-    public function get(string $processId, string $workspaceId): array
+    /** A process; one never published only for whoever draws it ($drafts): a run never meets it. */
+    public function get(string $processId, string $workspaceId, bool $drafts = false): array
     {
         try {
             $row = $this->store->get($processId, $workspaceId);
         } catch (Throwable $error) {
             throw new ValidationException(__('Unknown process.'), 'id', previous: $error);
         }
-        if ($row['kind'] !== self::KIND || $row['status'] === 'deleted') {
+        if ($row['kind'] !== self::KIND || $row['status'] === 'deleted' || (!$drafts && $row['status'] === self::DRAFT)) {
             throw new ValidationException(__('Unknown process.'), 'id');
         }
 
         return $row;
     }
 
+    /** Publishes a process (« Publish », 09/11): checked whole; its draft is then the version runs use. */
     public function save(string $workspaceId, string $userId, array $input): array
     {
-        $payload = self::checked($input);
+        $payload = self::checked($input) + ['published_at' => time()];
         if (!empty($input['id'])) {
-            $row = $this->get((string) $input['id'], $workspaceId);
+            $row = $this->get((string) $input['id'], $workspaceId, true);
             $row['payload'] = $payload + ['updated_by' => $userId];
+            $row['status'] = 'active';
             $row = $this->store->save($row);
             $this->schedule($row);
 
@@ -133,9 +156,50 @@ class ProcessTemplates
         return self::view($row);
     }
 
+    /**
+     * The draft (09/11), kept at each change while the process is drawn, checked only once published. A
+     * process never published is made a draft record; a published one keeps running its published version.
+     */
+    public function saveDraft(string $workspaceId, string $userId, array $input): array
+    {
+        $draft = self::draft($input) + ['saved_at' => time(), 'saved_by' => $userId];
+        if (!empty($input['id'])) {
+            $row = $this->get((string) $input['id'], $workspaceId, true);
+            $row['payload']['draft'] = $draft;
+            if ($row['status'] === self::DRAFT) {
+                $row['payload']['name'] = $draft['name'];
+                $row['payload']['description'] = $draft['description'];
+            }
+
+            return self::view($this->store->save($row));
+        }
+        $payload = ['name' => $draft['name'], 'description' => $draft['description'], 'nodes' => [], 'edges' => [], 'draft' => $draft];
+        $key = 'process:' . bin2hex(random_bytes(8));
+
+        return self::view($this->store->create(self::KIND, $workspaceId, $userId, $key, $payload, null, self::DRAFT));
+    }
+
+    /** A draft as kept: its words cut to length, its lists as lists, nothing else checked. */
+    public static function draft(array $input): array
+    {
+        $draft = [];
+        foreach (self::DRAFT_TEXT as $key => $length) {
+            $draft[$key] = mb_substr(is_scalar($input[$key] ?? null) ? trim((string) $input[$key]) : '', 0, $length);
+        }
+        foreach (self::DRAFT_LISTS as $key) {
+            $draft[$key] = is_array($input[$key] ?? null) ? array_values($input[$key]) : [];
+        }
+        $draft['starts'] = is_array($input['starts'] ?? null) ? $input['starts'] : null;
+        if (count($draft['nodes']) > self::MAX_NODES || strlen((string) json_encode($draft)) > self::DRAFT_BYTES) {
+            throw new ValidationException(__('The process is too large: :count blocks at most.', [':count' => self::MAX_NODES]), 'nodes');
+        }
+
+        return $draft;
+    }
+
     public function delete(string $processId, string $workspaceId): void
     {
-        $row = $this->get($processId, $workspaceId);
+        $row = $this->get($processId, $workspaceId, true);
         $row['status'] = 'deleted';
         $this->store->save($row);
     }
@@ -148,7 +212,8 @@ class ProcessTemplates
 
     public static function view(array $row): array
     {
-        return ['id' => $row['id'], 'updated_at' => (int) $row['updated_at']] + $row['payload'];
+        return ['id' => $row['id'], 'updated_at' => (int) $row['updated_at'], 'published' => ($row['status'] ?? '') !== self::DRAFT]
+            + $row['payload'];
     }
 
     /** The drawing as it will be kept, or a ValidationException that says what to fix. */

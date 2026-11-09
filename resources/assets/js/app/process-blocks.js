@@ -36,6 +36,45 @@ export const BLOCKS = {
     todo: { icon: 'hammer', help: () => __('This block is not built yet. Change it in the text, or remove it, before launching the process.') },
 };
 
+/**
+ * The « + » menu (lot 5 of the redesign, 09/11): the blocks in five families, each said in a few words.
+ * The end comes last, where a line may stop.
+ */
+export function blockFamilies() {
+    return [
+        [__('People do'), ['task', 'meeting', 'document', 'present', 'ask']],
+        [__('Someone decides'), ['approval', 'choice', 'designate', 'client']],
+        [__('Portia does'), ['agent', 'notify', 'folder']],
+        [__('Chain'), ['if', 'each', 'together', 'race', 'wait']],
+        [__('Organise'), ['milestone', 'end']],
+    ];
+}
+
+/** What a block does, in a few words, under its name in the « + » menu. */
+export function blockHint(kind) {
+    return {
+        task: __('A person does something'),
+        meeting: __('Meet, with a date'),
+        document: __('Write or attach a document'),
+        present: __('Send a presentation to the client'),
+        ask: __('Ask questions on the way'),
+        approval: __('Yes or no, before going on'),
+        choice: __('Pick one of several ways on'),
+        designate: __('Pick who does what follows'),
+        client: __('The client answers'),
+        agent: __('An Agent does the work'),
+        notify: __('Send a message'),
+        folder: __('Make subfolders, file the folder'),
+        if: __('A way on set by an answer'),
+        each: __('Repeat for each item of a list'),
+        together: __('Several blocks at once'),
+        race: __('Goes on with the first to end'),
+        wait: __('A length of time or an event'),
+        milestone: __('Mark a step reached'),
+        end: __('The process ends here'),
+    }[kind] || '';
+}
+
 export function blockTitle(kind) {
     return {
         start: p__('process-block', 'Start'),
