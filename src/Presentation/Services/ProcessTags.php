@@ -68,6 +68,7 @@ final class ProcessTags
         'a la demande' => 'on_demand', 'on demand' => 'on_demand',
         'quand' => 'when', "s'ouvre quand" => 'when', 'when' => 'when', 'opens when' => 'when',
         'questions' => 'questions',
+        'modele' => 'template', 'template' => 'template', 'depuis le modele' => 'template',
         'sous-dossiers' => 'subfolders', 'sous dossiers' => 'subfolders', 'subfolders' => 'subfolders',
         'ranger dans' => 'team', 'equipe' => 'team', 'team' => 'team', 'put in' => 'team',
         'compte rendu' => 'report', 'report' => 'report',
@@ -595,6 +596,10 @@ final class ProcessTags
                     unset($step['when']);
                     self::warn($read, __('“:value” is not an event of the folder: the step opens at once.', [':value' => $value]));
                 }
+                break;
+            case 'template':
+                // « modèle : Brief de projet » (08/11): an Editor model, by its title.
+                $step['template'] = trim($value, " «»\"'");
                 break;
             case 'questions':
                 // « questions : Candidats, budget validé oui/non » (08/11).

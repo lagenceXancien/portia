@@ -858,6 +858,41 @@ final class ProcessesTest extends TestCase
         $this->assertSame('done', $store->get($event['id'])['status']);
     }
 
+    /** 08/11: a « Document » from an Editor model: made in the folder at the start; its task done ends it. */
+    public function testADocumentIsMadeFromAModel(): void
+    {
+        [$runs, , $folder, $owner] = $this->engine();
+        $added = [];
+        $documents = $this->createMock(LibraryItemRepositoryInterface::class);
+        $documents->method('add')->willReturnCallback(static function ($document) use (&$added, $documents) {
+            $added[] = $document;
+
+            return $documents;
+        });
+        $task = $this->createMock(WorkFolderTaskEntity::class);
+        $task->method('getId')->willReturn(new Id('01a1bc9c-97e2-713d-b85e-701071a28810'));
+        $task->method('getStatus')->willReturn(WorkFolderTaskStatus::DONE);
+        $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
+        $tasks->method('ofId')->willReturn($task);
+        $assignees = $this->createMock(TaskAssignee::class);
+        $steps = new ProcessSteps(
+            $tasks,
+            $documents,
+            $assignees,
+            $this->createMock(TaskNotices::class),
+            (new \ReflectionProperty($runs, 'store'))->getValue($runs),
+            $this->createMock(EntityManagerInterface::class),
+            documentTemplates: new \Presentation\Services\DocumentTemplates(),
+        );
+        $node = self::node('brief', 'document', ['who' => ['type' => 'launcher'], 'template' => 'brief']);
+        $made = (new \ReflectionMethod($steps, 'drafted'))->invoke($steps, $node, $folder, $owner);
+        self::assertCount(1, $added);
+        self::assertSame((string) $added[0]->getId(), $made['document_id']);
+        self::assertSame($folder, $added[0]->getWorkFolder());
+        self::assertSame('next', $steps->outcome($node, ['started_at' => time(), 'task_id' => '01a1bc9c-97e2-713d-b85e-701071a28810'] + $made, [$folder]));
+        self::assertSame([], (new \ReflectionMethod($steps, 'drafted'))->invoke($steps, self::node('x', 'document', ['template' => 'nothing']), $folder, $owner));
+    }
+
     /** 08/11: a process on a date: its schedule kept with it, launched on the folder written, then next month. */
     public function testAProcessStartsOnItsDate(): void
     {
