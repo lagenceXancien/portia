@@ -234,9 +234,9 @@
 									</div>
 								</template>
 							</div>
-							{# The folder's open tasks, the late ones, and who holds them. #}
+							{# The open tasks of the folder and of its processes under way, the late ones, and who holds them. #}
 							<div class="flex col-span-2 gap-2 items-center min-w-0 text-xs">
-								<span x-show="stat(folder, 'open_tasks_count') > 0" x-text="stat(folder, 'open_tasks_count')"></span>
+								<span x-show="stat(folder, 'tasks_count') > 0" x-text="stat(folder, 'tasks_count')"></span>
 								<span class="whitespace-nowrap text-failure" x-show="lateCount(folder) > 0" x-text="`· {{ __(':count late')|e('js') }}`.replace(':count', lateCount(folder))"></span>
 								<span class="flex -space-x-1.5 ms-auto">
 									<template x-for="person in people(folder)" :key="person.id">

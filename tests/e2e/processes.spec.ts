@@ -1467,7 +1467,9 @@ test('The folder list shows each folder\'s stage, process, tasks and people, and
   await page.getByPlaceholder('Rechercher...').fill(name);
   const clientRow = page.locator('li', { has: page.getByText(`Client ${name}`, { exact: true }) });
   await expect(clientRow).toContainText(`Prospect ${stamp}`, { timeout: 30000 });
-  await expect(clientRow).toContainText('1/2 · Relire le brief');
+  await expect(clientRow).toContainText('0/2 · Relire le brief');
+  // The process's task lives in its own project: the client's row counts it all the same.
+  await expect(clientRow.getByText('1', { exact: true })).toBeVisible();
   const projectRow = page.locator('li', { has: page.getByText(name, { exact: true }) });
   await expect(projectRow).toContainText('1 en retard');
   await page.screenshot({ path: 'test-results/processes/95-liste-dossiers.png' });
