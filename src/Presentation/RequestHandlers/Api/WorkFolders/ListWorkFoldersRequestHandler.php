@@ -18,6 +18,7 @@ use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
 use Presentation\RequestHandlers\Api\CollectionCursorPagination;
 use Presentation\Resources\Api\WorkFolderResource;
+use Presentation\Services\FolderProgress;
 use Presentation\Resources\ListResource;
 use Presentation\Response\JsonResponse;
 use Presentation\Validation\ValidationException;
@@ -44,6 +45,7 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
         private WorkFolderRepositoryInterface $folders,
         EntityManagerInterface $em,
         private ?AccessQueryScope $accessScope = null,
+        private ?FolderProgress $progress = null,
     ) {
         $this->connection = $em->getConnection();
     }
@@ -154,6 +156,14 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
         $stats = $this->includeStats($params)
             ? $this->statsFor($page)
             : [];
+        // Lot 4 (09/11): the stage, the process under way, the late tasks and the people, for the list's columns.
+        if ($this->includeStats($params) && $this->progress !== null) {
+            foreach ($this->progress->forFolders(array_values($page), (string) $workspace->getId()) as $id => $figures) {
+                if (isset($stats[$id])) {
+                    $stats[$id] += $figures;
+                }
+            }
+        }
 
         $res = new ListResource(meta: $meta);
 

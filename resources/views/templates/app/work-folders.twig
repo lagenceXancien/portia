@@ -5,6 +5,8 @@
 {% set active_menu = '/app/work-folders' %}
 {% set new_button = { label: p__('button', 'New folder'), link: 'app/work-folders?create=1' } %}
 {% set xdata = 'workFolders' %}
+{# Lot 4 (09/11): a list with columns needs the room of a table. #}
+{% set main_content_max_width = 'max-w-6xl' %}
 
 {% block title p__('title', 'Work folders')|title %}
 
@@ -42,27 +44,39 @@
 		</div>
 	</div>
 
-	{# Views: the tree first, then what needs attention, what moved lately and what others shared. #}
-	<div class="flex flex-col gap-3">
-		<div class="overflow-x-auto scrollbar-hairline">
-			<div class="tabs w-max">
-				<template x-for="item in views()" :key="item.id">
-					<button type="button" :class="view === item.id ? 'active' : null" :aria-pressed="view === item.id ? 'true' : 'false'" @click="setView(item.id)" x-text="item.label"></button>
-				</template>
-			</div>
-		</div>
-
+	{# Lot 4 (09/11): the five views became a layout (list, by stage) and two filters (what is shown,
+	   the type), in the V5 filter bar. The trash stays a link under the list. #}
+	<template x-if="view === 'trash'">
 		<div class="flex gap-3 justify-between items-center px-3">
 			<p class="text-xs text-content-dimmed" x-text="currentViewDescription()"></p>
-			<template x-if="view === 'trash'">
-				<button type="button" class="text-xs font-semibold hover:underline shrink-0" @click="setView('tree')">{{ p__('button', 'Back to folders') }}</button>
-			</template>
+			<button type="button" class="text-xs font-semibold hover:underline shrink-0" @click="setView('tree')">{{ p__('button', 'Back to folders') }}</button>
 		</div>
-	</div>
+	</template>
 
-	{# Filters: the library search bar. #}
-	<div @lc-filtered.dot.window.debounce.300ms="query = $event.detail.query || ''">
-		{% include "/snippets/filters.twig" %}
+	<div x-show="view !== 'trash'" @lc-filtered.dot.window.debounce.300ms="onFilters($event.detail)">
+		{% include "/snippets/filters.twig" with {
+			search: true,
+			tabs: {
+				model: 'layout',
+				value: 'list',
+				options: [
+					{ value: 'list', label: p__('tab', 'List') },
+					{ value: 'stages', label: p__('tab', 'By stage') },
+				],
+			},
+			filters: [
+				{ model: 'show', label: p__('label', 'Show'), options: [
+					{ value: 'actionable', label: __('To handle') },
+					{ value: 'recent', label: __('Recent') },
+					{ value: 'shared_with_me', label: __('Shared with me') },
+				] },
+				{ model: 'type', label: p__('label', 'Type'), options: [
+					{ value: 'client', label: p__('folder-type', 'Clients') },
+					{ value: 'project', label: p__('folder-type', 'Projects') },
+					{ value: 'team', label: p__('folder-type', 'Teams') },
+				] },
+			],
+		} %}
 	</div>
 
 	{# The board by stage (08/11): a column per stage, in the order of the processes. #}
@@ -146,15 +160,24 @@
 		</template>
 
 		<div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-content-dimmed text-xs" x-show="isLoading || folders.length > 0">
-			<div class="col-span-8">{{ p__('label', 'Folder') }}</div>
-			<div class="col-span-3" x-text="view === 'trash' ? `{{ __('Purge scheduled on') }}` : `{{ p__('label', 'Activity') }}`"></div>
+			<div class="col-span-4">{{ p__('label', 'Folder') }}</div>
+			<template x-if="view !== 'trash'">
+				<div class="contents">
+					<div class="col-span-2">{{ p__('label', 'Stage') }}</div>
+					<div class="col-span-3">{{ p__('label', 'Process') }}</div>
+					<div class="col-span-2">{{ p__('label', 'Tasks') }}</div>
+				</div>
+			</template>
+			<template x-if="view === 'trash'">
+				<div class="col-span-7">{{ __('Purge scheduled on') }}</div>
+			</template>
 			<div class="col-span-1"></div>
 		</div>
 
 		<ul class="text-sm flex flex-col gap-1">
 			{% for i in range(1,5) %}
 				<li class="flex md:grid md:grid-cols-12 justify-between gap-3 items-center p-3 box" x-show="isLoading">
-					<div class="flex col-span-8 gap-3 items-center">
+					<div class="flex col-span-4 gap-3 items-center">
 						<div class="avatar loading"></div>
 
 						<div>
@@ -163,8 +186,8 @@
 						</div>
 					</div>
 
-					<div class="hidden md:block md:col-span-3">
-						<div class="w-20 h-5 loading"></div>
+					<div class="hidden md:block md:col-span-7">
+						<div class="w-40 h-5 loading"></div>
 					</div>
 
 					<div class="justify-self-end md:col-span-1">
@@ -179,7 +202,7 @@
 						<a :href="folder.href" class="absolute top-0 left-0 w-full h-full cursor-pointer" :aria-label="folder.name"></a>
 					</template>
 
-					<div class="flex gap-3 items-center min-w-0 md:col-span-8">
+					<div class="flex gap-3 items-center min-w-0 md:col-span-4">
 						{# Tree: open or fold the line in place; a leaf keeps the same gutter. #}
 						<template x-if="isTree()">
 							<button type="button" class="relative z-10 flex justify-center items-center size-6 shrink-0 rounded-md text-content-dimmed hover:text-content disabled:invisible" :disabled="!hasChildren(folder)" :aria-expanded="isExpanded(folder) ? 'true' : 'false'" :aria-label="isExpanded(folder) ? `{{ p__('button', 'Fold')|e('js') }}` : `{{ p__('button', 'Open in the tree')|e('js') }}`" @click.stop="toggleFolder(folder)">
@@ -195,9 +218,39 @@
 						</div>
 					</div>
 
-					<div class="hidden md:block md:col-span-3 text-content-dimmed">
-						<x-time :datetime="view === 'trash' ? folder.trash?.purge_at : activityAt(folder)" data-type="date"></x-time>
-					</div>
+					{# Lot 4 (09/11): where the folder stands, its process, its tasks, who is on it. #}
+					<template x-if="view !== 'trash'">
+						<div class="hidden md:contents">
+							<div class="col-span-2 min-w-0">
+								<template x-if="folder.stats?.stage">
+									<span class="max-w-full badge"><i class="ti ti-flag-3"></i><span class="truncate" x-text="folder.stats.stage"></span></span>
+								</template>
+							</div>
+							<div class="flex flex-col col-span-3 gap-1 min-w-0" :title="runOf(folder)?.name || ''">
+								<template x-if="runOf(folder)">
+									<div class="flex gap-2 items-center min-w-0">
+										<span class="block w-12 h-1.5 rounded-full bg-line-dimmed shrink-0"><span class="block h-full rounded-full" :class="runOf(folder).blocked ? 'bg-failure' : 'bg-content'" :style="`width: ${Math.max(6, runShare(folder))}%`"></span></span>
+										<span class="text-xs truncate" :class="runOf(folder).blocked ? 'text-failure' : ''" x-text="runText(folder)"></span>
+									</div>
+								</template>
+							</div>
+							{# The folder's open tasks, the late ones, and who holds them. #}
+							<div class="flex col-span-2 gap-2 items-center min-w-0 text-xs">
+								<span x-show="stat(folder, 'open_tasks_count') > 0" x-text="stat(folder, 'open_tasks_count')"></span>
+								<span class="whitespace-nowrap text-failure" x-show="lateCount(folder) > 0" x-text="`· {{ __(':count late')|e('js') }}`.replace(':count', lateCount(folder))"></span>
+								<span class="flex -space-x-1.5 ms-auto">
+									<template x-for="person in people(folder)" :key="person.id">
+										<x-avatar class="avatar-xs ring-2 ring-main" :title="person.name" x-tooltip="person.name"></x-avatar>
+									</template>
+								</span>
+							</div>
+						</div>
+					</template>
+					<template x-if="view === 'trash'">
+						<div class="hidden md:block md:col-span-7 text-content-dimmed">
+							<x-time :datetime="folder.trash?.purge_at" data-type="date"></x-time>
+						</div>
+					</template>
 
 					<div class="justify-self-end md:col-span-1">
 						<div class="relative" @click.outside="$refs.context.removeAttribute('data-open')">
