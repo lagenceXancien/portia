@@ -87,3 +87,38 @@ describe('a run stopped by hand (09/11)', async () => {
         expect(stoppedWithRun({ status: 'cancelled' }, null)).toBeNull();
     });
 });
+
+describe('a folder in four tabs (lot 3, 09/11)', async () => {
+    const { folderTabOf, isPastRun, panelFromAddress, runProgress } = await import('../../resources/assets/js/app/work-folder.js');
+
+    it('puts each panel under its tab', () => {
+        expect(folderTabOf('overview')).toBe('overview');
+        expect(folderTabOf('tasks')).toBe('tasks');
+        expect(['documents', 'canvas', 'memory', 'links'].map(folderTabOf)).toEqual(['contents', 'contents', 'contents', 'contents']);
+        expect(['processes', 'watches'].map(folderTabOf)).toEqual(['activity', 'activity']);
+        expect(folderTabOf('nonsense')).toBe('overview');
+    });
+
+    it('opens the overview first, and the former tabs where they went', () => {
+        expect(panelFromAddress('overview', '')).toBe('overview');
+        expect(panelFromAddress('overview', '?panel=tracking')).toBe('overview');
+        expect(panelFromAddress('overview', '?panel=consumption')).toBe('overview');
+        expect(panelFromAddress('overview', '?panel=links')).toBe('links');
+    });
+
+    it('reads how far a run has gone', () => {
+        const item = (id, status, type = 'task') => ({ node: { id, type }, step: status ? { status } : null });
+        const progress = runProgress([item('a', 'done'), item('b', 'skipped'), item('m', 'done', 'milestone'), item('c', 'active'), item('d', null)]);
+        expect(progress.total).toBe(4);
+        expect(progress.done).toBe(2);
+        expect(progress.current.node.id).toBe('c');
+        expect(runProgress([item('a', 'done')]).current).toBeNull();
+    });
+
+    it('sets done and stopped runs apart', () => {
+        expect(isPastRun({ status: 'active' })).toBe(false);
+        expect(isPastRun({ status: 'blocked' })).toBe(false);
+        expect(isPastRun({ status: 'done' })).toBe(true);
+        expect(isPastRun({ status: 'cancelled' })).toBe(true);
+    });
+});

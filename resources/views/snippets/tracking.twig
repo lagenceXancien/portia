@@ -19,8 +19,8 @@
 
 	<template x-if="report && !failed">
 		<div class="flex flex-col gap-6">
-			{# The figures first, as the consumption's total. #}
-			<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+			{# The figures first, as the consumption's total; not a row of zeros (09/11). #}
+			<div class="grid grid-cols-2 gap-2 sm:grid-cols-4" x-show="report.totals.open || report.totals.late || report.totals.week || report.totals.credits">
 				<div class="flex flex-col gap-1 p-4 box">
 					<span class="text-xs text-content-dimmed">{{ p__('label', 'Open tasks') }}</span>
 					<span class="text-2xl font-bold tabular-nums" x-text="report.totals.open"></span>
@@ -41,12 +41,12 @@
 
 			{# One line per client (or project): its tasks, then this month's credits against its budget. #}
 			<section class="flex flex-col gap-3" x-show="report.rows.length > 0">
-				<h3 class="text-sm font-semibold" x-text="{{ children }}"></h3>
+				<h3 class="text-sm font-semibold" x-show="{{ children }}" x-text="{{ children }}"></h3>
 				<ul class="flex flex-col gap-1 text-sm">
 					<template x-for="row in report.rows" :key="row.id">
 						<li class="flex flex-col gap-2 p-3 box hover:border-line sm:flex-row sm:items-center sm:gap-4">
 							<a class="flex gap-2 items-center min-w-0 font-medium grow" :href="`/app/work-folders/${row.id}`">
-								<i class="ti text-content-dimmed" :class="row.type === 'client' ? 'ti-building' : 'ti-folder'"></i>
+								<i class="ti text-content-dimmed" aria-hidden="true" :class="row.type === 'client' ? 'ti-building' : 'ti-folder'"></i>
 								<span class="truncate" x-text="row.name"></span>
 							</a>
 							<span class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-content-dimmed shrink-0">

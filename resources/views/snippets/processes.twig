@@ -1,5 +1,13 @@
-{# Trou n°13: the processes launched on a folder, step by step, and one to launch. Inside x-data="folderProcesses(id)". #}
-<div class="flex flex-wrap gap-2 items-center p-3 box" x-show="!loading">
+{# Trou n°13: the processes launched on a folder, step by step, and one to launch. Inside x-data="folderProcesses(id)".
+   Lot 3 (09/11): launching is a button, its form opens on demand (at once on a folder nothing ran on); done and stopped runs are set apart,
+   below, when one is under way (otherwise they show). #}
+<div class="flex flex-wrap gap-3 justify-between items-center" x-show="!loading">
+	<span class="text-sm text-content-dimmed" x-show="runs.length > 0 && currentRuns().length === 0 && processes.length > 0">{{ __('No process under way on this folder.') }}</span>
+	<button type="button" class="button button-sm ms-auto" x-show="processes.length > 0 && !formOpen()" @click="launching = true">
+		<i class="ti ti-player-play"></i>{{ p__('button', 'Launch a process') }}
+	</button>
+</div>
+<div class="flex flex-wrap gap-2 items-center p-3 box" x-show="!loading && (formOpen() || processes.length === 0)">
 	<template x-if="processes.length > 0">
 		<div class="flex flex-wrap gap-2 items-center w-full">
 			<span class="text-sm">{{ __('Launch a process on this folder') }}</span>
@@ -9,6 +17,7 @@
 				</template>
 			</select>
 			<button type="button" class="button button-sm" x-show="questions().length === 0" :disabled="busy || !choice" @click="launch()">{{ p__('button', 'Launch') }}</button>
+			<button type="button" class="button button-sm button-outline" x-show="runs.length > 0" @click="launching = false">{{ p__('button', 'Cancel') }}</button>
 		</div>
 	</template>
 	{# The form of the process chosen (07/11): its answers fill the blocks. #}
@@ -47,8 +56,17 @@
 	<div class="h-24 box loading"></div>
 </template>
 
+{# Under way first; done and stopped after the fold (flex order, one list). #}
+<template x-if="pastRuns().length > 0 && currentRuns().length > 0">
+	<button type="button" class="flex order-2 gap-2 items-center self-start px-1 h-8 text-sm font-semibold" :aria-expanded="showPast" @click="showPast = !showPast">
+		<i class="text-base ti text-content-dimmed" :class="showPast ? 'ti-chevron-down' : 'ti-chevron-right'"></i>
+		{{ p__('heading', 'Done and stopped') }}
+		<span class="font-normal text-content-dimmed" x-text="pastRuns().length"></span>
+	</button>
+</template>
+
 <template x-for="run in runs" :key="run.id">
-	<section class="flex flex-col gap-3 p-4 box">
+	<section class="flex flex-col gap-3 p-4 box" :class="isPast(run) ? 'order-3' : 'order-1'" x-show="!isPast(run) || showPast || currentRuns().length === 0">
 		<div class="flex flex-wrap gap-2 justify-between items-center">
 			<div class="flex flex-col">
 				<span class="font-medium" x-text="run.name"></span>

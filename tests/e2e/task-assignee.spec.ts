@@ -31,6 +31,8 @@ test('The owner gives a task to a member who sees the folder, then finds their o
 
   // A new task is yours by default; the owner gives it to the member.
   await page.goto(`/app/work-folders/${project.id}`);
+  // A project opens on its overview since 09/11: its tasks are one tab away.
+  await page.getByRole('button', { name: /^Tâches/ }).click();
   await page.getByRole('button', { name: /Tâche$/ }).click();
   const composer = page.locator('.box', { has: page.getByPlaceholder('Relancer Yves demain p1') });
   const assignee = composer.getByLabel('Responsable');

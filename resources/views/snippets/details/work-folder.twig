@@ -122,3 +122,11 @@
 		</a>
 	</div>
 </template>
+
+{# Where the folder's credits went (t29): in Details since the folder's tabs went from eight to four (09/11). #}
+<hr>
+
+<div class="flex flex-col gap-3">
+	<h4>{{ p__('heading', 'Consumption') }}</h4>
+	{% include "/snippets/consumption.twig" with {url: '`/work-folders/${item.id}/consumption`'} %}
+</div>
