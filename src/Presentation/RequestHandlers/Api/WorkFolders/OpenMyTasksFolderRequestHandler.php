@@ -42,8 +42,11 @@ class OpenMyTasksFolderRequestHandler extends Api implements RequestHandlerInter
 
         /** @var UserEntity */
         $user = $request->getAttribute(UserEntity::class);
-        $name = (string) ((object) $request->getParsedBody())->name;
+        $body = (object) $request->getParsedBody();
+        $name = (string) $body->name;
+        // The names it had before (« My tasks » until 09/11): that folder is kept and renamed.
+        $former = array_values(array_filter(array_map('strval', (array) ($body->former ?? [])), static fn (string $one): bool => trim($one) !== ''));
 
-        return new JsonResponse(new WorkFolderResource($this->service->ownProject($workspace, $user, $name)));
+        return new JsonResponse(new WorkFolderResource($this->service->ownProject($workspace, $user, $name, array_slice($former, 0, 5))));
     }
 }

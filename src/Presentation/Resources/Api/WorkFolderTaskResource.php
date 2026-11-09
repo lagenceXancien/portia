@@ -40,6 +40,8 @@ class WorkFolderTaskResource implements JsonSerializable
             'id' => $task->getId(),
             'folder_id' => $task->getFolder()->getId(),
             'folder_name' => $task->getFolder()->getName(),
+            // The client above the project, for « Client › Project » in « My tasks » (09/11).
+            'folder_parent_name' => $task->getFolder()->getParent()?->getName(),
             'document_id' => $documentIsReadable ? $document->getId() : null,
             'document_href' => $documentIsReadable
                 ? '/app/editor/' . (string) $document->getId()

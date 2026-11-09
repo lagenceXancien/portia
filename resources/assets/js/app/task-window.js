@@ -13,9 +13,11 @@ export function taskWindow() {
         projects() {
             return this.workFolders.filter((folder) => folder.type === 'project');
         },
-        /** The projects to choose from, « My tasks » having its own line at the top. */
+        /** The projects to choose from, one's own folder having its line at the top, under its names old and new (« Personal » since 09/11). */
         otherProjects(mine) {
-            return this.projects().filter((folder) => folder.name !== mine);
+            const names = [].concat(mine);
+
+            return this.projects().filter((folder) => !names.includes(folder.name));
         },
         /** Only the people who see the project can be given the task. */
         async pickTaskFolder(id) {
@@ -30,10 +32,10 @@ export function taskWindow() {
                 if (this.taskAssignees.some((person) => person.id === task.wanted?.id)) task.assignee_id = task.wanted.id;
             });
         },
-        /** The person's own project, made the first time (decision 2). */
-        async pickMyTasks(name) {
+        /** The person's own project, made the first time (decision 2); found under a former name (« My tasks » until 09/11), renamed. */
+        async pickMyTasks(name, former = []) {
             const draft = this.taskDraft;
-            const response = await api.post('/work-folders/my-tasks', { name });
+            const response = await api.post('/work-folders/my-tasks', { name, former });
             const folder = response.data;
             if (!this.workFolders.some((known) => known.id === folder.id)) this.workFolders = [...this.workFolders, folder];
             await this.pickTaskFolder(folder.id);

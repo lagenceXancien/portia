@@ -9,7 +9,7 @@ import {
   watchOperationalLabel,
 } from './watch-labels.js';
 import { createIdempotencyKey } from './chat-utils.js';
-import { answerStep, openTaskCard, processKind } from './task-pane.js';
+import { openTaskCard } from './task-pane.js';
 import { BLOCKS, blockTitle, waitEvents } from './process-blocks.js';
 
 const blankFolder = () => ({
@@ -808,98 +808,6 @@ export function workFolderView() {
       return this.name
         ? __('You will no longer receive the alerts of “:name”.').replace(':name', this.name)
         : __('You will no longer receive these alerts.');
-    },
-  }));
-
-  // « My tasks » (trou n°8): the open tasks I must do, every folder, the earliest due first.
-  Alpine.data('myTasks', () => ({
-    tasks: [],
-    loading: true,
-    reasons: {},
-    busy: false,
-    // The task open in the card on the right (lot 1, 09/11).
-    openTaskId: null,
-
-    init() {
-      this.load();
-      // What the card saved or answered: read the list again, a step may have opened the next one.
-      window.addEventListener('task-changed', () => this.load());
-      window.addEventListener('sidebar-change', (event) => {
-        if (!event.detail?.open || event.detail?.key !== 'task') {
-          this.openTaskId = null;
-        }
-      });
-    },
-
-    // Read again after each answer: a process's step that closes can open the next one, for me too.
-    load() {
-      return api.get('/work-folder-tasks/mine')
-        .then((response) => {
-          this.tasks = response.data.data || [];
-        })
-        .finally(() => {
-          this.loading = false;
-        });
-    },
-
-    openTask(task) {
-      this.openTaskId = task.id;
-      openTaskCard({ id: task.id, task });
-    },
-
-    complete(task) {
-      api.patch(`/work-folder-tasks/${task.id}`, { status: 'done' })
-        .then(() => {
-          this.tasks = this.tasks.filter((current) => current.id !== task.id);
-          toast.success(__('Task completed.'));
-          this.load();
-        });
-    },
-
-    isChoice(task) {
-      return processKind(task) === 'choice';
-    },
-
-    isDesignate(task) {
-      return processKind(task) === 'designate';
-    },
-
-    isApproval(task) {
-      return processKind(task) === 'approval';
-    },
-
-    choose(task, option) {
-      return this.respond(task, 'choose', { option });
-    },
-
-    designate(task, person) {
-      return this.respond(task, 'designate', { person });
-    },
-
-    /** Yes or no on a process's approval (trou n°13), as in the folder's « Processes » tab. */
-    answer(task, action) {
-      return this.respond(task, action, { reason: (this.reasons[task.id] || '').trim() });
-    },
-
-    // The same calls as the task card (js/app/task-pane.js).
-    async respond(task, action, extra) {
-      if (this.busy) return;
-      this.busy = true;
-      const done = await answerStep(task, action, extra);
-      this.busy = false;
-      if (done) {
-        this.tasks = this.tasks.filter((current) => current.id !== task.id);
-        this.load();
-      }
-    },
-
-    isLate(task) {
-      return Boolean(task.due_at) && task.due_at * 1000 < new Date().setHours(0, 0, 0, 0);
-    },
-
-    formatDate(value) {
-      return new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: 'medium' })
-        .format(new Date(value * 1000));
     },
   }));
 

@@ -114,6 +114,15 @@ class WorkFolderTaskRepository extends AbstractRepository implements WorkFolderT
         });
     }
 
+    #[Override]
+    public function filterByCreator(Id $userId): static
+    {
+        return $this->filter(static function (QueryBuilder $qb) use ($userId) {
+            $qb->andWhere(self::ALIAS . '.user = :creator')
+                ->setParameter(':creator', $userId->getValue()->getBytes(), Types::BINARY);
+        });
+    }
+
     /** ponytail: a scan within the workspace's tasks; an indexed column if they ever number in the tens of thousands. */
     #[Override]
     public function filterByMeeting(string $meetingId): static
