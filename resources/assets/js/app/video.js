@@ -18,7 +18,7 @@ import { lastUsed } from './last-used';
 import { isInFlight, isSuccess } from './item-state';
 import { toolTemplates } from './templates';
 import { promptTools } from './prompt-tools';
-import { modelParamBindings, releaseReferencePreviewUrl } from './model-params';
+import { modelParamBindings, releaseReferencePreviewUrl, sendableAttachments } from './model-params';
 import { studioBatchBindings } from './studio-batch';
 import {
     activeModelConfig as workflowActiveModelConfig,
@@ -37,6 +37,9 @@ import {
 
 /** VideoApi rejects a request carrying more library frames than this. */
 const MAX_LIBRARY_FRAMES = 16;
+
+/** The tools that work on a source video picked or carried over. */
+const SOURCE_VIDEO_WORKFLOWS = ['video.edit', 'video.upscale', 'video.lipsync', 'video.swap', 'video.sound-effects'];
 
 export function videoView() {
     Alpine.data('video', (model, services = [], video = null, templates = {}) => ({
@@ -192,7 +195,9 @@ export function videoView() {
             window.addEventListener('resize', this.onResize);
             document.fonts?.ready.then(() => this.measurePrompt());
 
-            this.$watch('adapter', () => this.reset());
+            // Another model keeps the references (recette 09/11): only what it
+            // takes is sent. Keyed on the model, so a pin toggle is no switch.
+            this.$watch('adapter?.model?.key', () => this.reset());
 
             if (video) {
                 this.select(video);
@@ -354,8 +359,6 @@ export function videoView() {
 
                 this.adapter = adapter
                 this.reset();
-                this.syncSourceVideoCompatibility();
-                this.syncSourceAudioCompatibility();
             }
         },
 
@@ -464,11 +467,6 @@ export function videoView() {
 
             if (workflow !== previousWorkflow) {
                 this.reset();
-                this.syncSourceVideoCompatibility();
-                this.syncSourceAudioCompatibility();
-            } else {
-                this.syncSourceVideoCompatibility();
-                this.syncSourceAudioCompatibility();
             }
         },
 
@@ -572,7 +570,7 @@ export function videoView() {
                 this.params[key] = this.original[key];
             }
 
-            this.clearAttachments();
+            // The references stay (recette 09/11): a wipe calls clearAttachments().
             this.refreshQuickParams();
         },
 
@@ -589,7 +587,86 @@ export function videoView() {
         },
 
         /**
-         * The references zone, normalised for snippets/model-references.twig.
+         * Every reference held, per zone, whatever the model (recette 09/11).
+         *
+         * A model switch keeps them all; sendableAttachments() decides what
+         * the current one gets. Frames keep their list order.
+         */
+        referenceZones() {
+            const zones = {};
+
+            if (this.frameItems.length) {
+                zones.frames = this.frameItems.map((entry, index) => (entry.source === 'library'
+                    ? {
+                        key: `frames:library:${entry.resource.id}`,
+                        name: entry.resource.title,
+                        url: entry.resource.output_file?.url || null,
+                        source: 'library',
+                        resource: entry.resource,
+                        position: index,
+                    }
+                    : {
+                        key: `frames:file:${index}:${entry.file.name}`,
+                        name: entry.file.name,
+                        file: entry.file,
+                        source: 'file',
+                        position: index,
+                    }));
+            }
+
+            for (const [inputKey, files] of Object.entries(this.media)) {
+                if (files.length) {
+                    zones[`media:${inputKey}`] = files.map((file, index) => ({
+                        key: `media:${inputKey}:file:${index}:${file.name}`,
+                        name: file.name,
+                        file,
+                        source: 'file',
+                    }));
+                }
+            }
+
+            return zones;
+        },
+
+        /**
+         * How many references each zone of the current model takes. A source
+         * video or voice fills one place of the input it goes to.
+         */
+        referenceLimits() {
+            const config = this.activeModelConfig() || {};
+            const limits = {};
+
+            if (config.frames) {
+                limits.frames = config.frames.limit || 1;
+            }
+
+            for (const input of (config.media_inputs || [])) {
+                const taken = (this.sourceVideoMatchesInput(input) ? 1 : 0)
+                    + (this.sourceAudioMatchesInput(input) ? 1 : 0);
+
+                limits[`media:${input.key}`] = Math.max(0, (input.limit || 1) - taken);
+            }
+
+            return limits;
+        },
+
+        referencePlan() {
+            return sendableAttachments(this.referenceZones(), this.referenceLimits());
+        },
+
+        /** A zone's items, the ones past the limit marked as held. */
+        referenceZoneItems(plan, key) {
+            const zone = plan[key] || { sent: [], held: [] };
+
+            return [
+                ...zone.sent,
+                ...zone.held.map(item => ({ ...item, held: true })),
+            ];
+        },
+
+        /**
+         * The references zone, normalised for snippets/studio-options-fields.twig
+         * and composer-attachments.twig.
          *
          * Frames come first, then every non-mask media input, so the zone shows
          * everything the model will look at with a thumbnail and a counter.
@@ -603,29 +680,11 @@ export function videoView() {
             const config = this.activeModelConfig() || {};
             const slots = [];
             const framesConfig = config.frames;
+            const plan = this.referencePlan();
 
             if (framesConfig) {
                 const limit = framesConfig.limit || 1;
-                const items = [];
-
-                this.frameItems.forEach((entry, index) => {
-                    items.push(entry.source === 'library'
-                        ? {
-                            key: `frames:library:${entry.resource.id}`,
-                            name: entry.resource.title,
-                            url: entry.resource.output_file?.url || null,
-                            source: 'library',
-                            resource: entry.resource,
-                            position: index,
-                        }
-                        : {
-                            key: `frames:file:${index}:${entry.file.name}`,
-                            name: entry.file.name,
-                            file: entry.file,
-                            source: 'file',
-                            position: index,
-                        });
-                });
+                const items = this.referenceZoneItems(plan, 'frames');
 
                 // Ce que chaque frame est, déclaré par la carte : « Image de
                 // départ », « Image de fin ». L'ordre décidait déjà du départ et
@@ -662,18 +721,14 @@ export function videoView() {
                     nextLabel: positions[items.length]?.short || null,
                     nextTitle: positions[items.length]?.label || null,
                     positions,
+                    heldCount: items.filter(item => item.held).length,
                     items,
                 });
             }
 
             for (const input of this.activeMediaInputs()) {
                 const limit = input.limit || 1;
-                const items = this.mediaInputFiles(input).map((file, index) => ({
-                    key: `media:${input.key}:file:${index}:${file.name}`,
-                    name: file.name,
-                    file,
-                    source: 'file',
-                }));
+                const items = this.referenceZoneItems(plan, `media:${input.key}`);
 
                 slots.push({
                     key: `media:${input.key}`,
@@ -690,6 +745,7 @@ export function videoView() {
                     supportsLibrary: this.takesLibraryVideo(input) && !this.sourceVideo && items.length < limit,
                     orderable: false,
                     referenceTag: null,
+                    heldCount: items.filter(item => item.held).length,
                     items,
                 });
             }
@@ -969,9 +1025,8 @@ export function videoView() {
          * aucune frame, on bascule vers le premier modèle accordé qui en accepte,
          * en le disant, plutôt que de perdre l'image en silence.
          *
-         * La frame est posée au tick suivant : le watcher `adapter` déclenche
-         * `reset()` après une bascule de modèle et viderait une frame posée
-         * dans le même tour.
+         * La frame est posée au tick suivant, une fois la bascule de modèle
+         * passée par le watcher `adapter`.
          */
         attachHandoffImage(id) {
             trackProductEvent(PRODUCT_EVENTS.RESULT_REUSED, 'animate', 'video');
@@ -1191,12 +1246,13 @@ export function videoView() {
                 model: this.adapter.model.key || null,
             };
 
-            if (this.sourceVideo?.id) {
+            // A source the model has no input for stays on screen, not in the request.
+            if (this.sourceVideo?.id && this.sourceVideoInUse()) {
                 data.source_video_id = this.sourceVideo.id;
                 data.source_video_target = this.sourceVideoTarget();
             }
 
-            if (this.sourceAudio?.id) {
+            if (this.sourceAudio?.id && this.sourceAudioInUse()) {
                 data.source_audio_id = this.sourceAudio.id;
                 data.source_audio_target = this.sourceAudioTarget();
             }
@@ -1219,8 +1275,12 @@ export function videoView() {
             }
 
             const framesConfig = this.activeFramesConfig();
+            // Only what this model takes leaves; the rest stays for another
+            // model (recette 09/11).
+            const plan = this.referencePlan();
+            const sentFrames = plan.frames?.sent || [];
 
-            if (framesConfig?.mode && this.frameCount() > 0) {
+            if (framesConfig?.mode && sentFrames.length > 0) {
                 data.frame_type = framesConfig.mode;
             }
 
@@ -1237,22 +1297,28 @@ export function videoView() {
             // hands the provider a real upload, so nothing is downloaded
             // client-side. Their positions say where they sit in the final list,
             // so the order shown in the references zone is the order generated.
-            this.frameItems.forEach((entry, index) => {
-                if (entry.source !== 'library') {
+            sentFrames.forEach((item) => {
+                if (item.source !== 'library') {
                     return;
                 }
 
-                body.append('frame_library_item_ids[]', entry.resource.id);
-                body.append('frame_library_item_positions[]', index);
+                body.append('frame_library_item_ids[]', item.resource.id);
+                body.append('frame_library_item_positions[]', item.position);
             });
 
-            for (let frame of this.frameFiles()) {
-                body.append('frames[]', frame);
+            for (const item of sentFrames) {
+                if (item.source === 'file') {
+                    body.append('frames[]', item.file);
+                }
             }
 
-            for (let key in this.media) {
-                for (let file of this.media[key]) {
-                    body.append(`media_${key}[]`, file);
+            for (const [zone, { sent }] of Object.entries(plan)) {
+                if (!zone.startsWith('media:')) {
+                    continue;
+                }
+
+                for (const item of sent) {
+                    body.append(`media_${zone.slice('media:'.length)}[]`, item.file);
                 }
             }
 
@@ -1403,8 +1469,8 @@ export function videoView() {
 
         mediaTotalCount() {
             return Object.values(this.media).reduce((total, files) => total + files.length, 0)
-                + (this.sourceVideo ? 1 : 0)
-                + (this.sourceAudio ? 1 : 0);
+                + (this.sourceVideoInUse() ? 1 : 0)
+                + (this.sourceAudioInUse() ? 1 : 0);
         },
 
         mediaAccept(input) {
@@ -1464,7 +1530,7 @@ export function videoView() {
         },
 
         sourceVideoMatchesInput(input) {
-            if (!this.sourceVideo || !input || !this.isSourceVideoInput(input)) {
+            if (!this.sourceVideo || !input || !this.isSourceVideoInput(input) || !SOURCE_VIDEO_WORKFLOWS.includes(this.workflow)) {
                 return false;
             }
 
@@ -1483,7 +1549,7 @@ export function videoView() {
         },
 
         sourceAudioMatchesInput(input) {
-            if (!this.sourceAudio || !input || !this.isSourceAudioInput(input)) {
+            if (!this.sourceAudio || !input || !this.isSourceAudioInput(input) || this.workflow !== 'video.lipsync') {
                 return false;
             }
 
@@ -1493,40 +1559,18 @@ export function videoView() {
             return target === key || target === `media:${key}`;
         },
 
-        syncSourceVideoCompatibility() {
-            if (!this.sourceVideo) {
-                return;
-            }
-
-            if (!['video.edit', 'video.upscale', 'video.lipsync', 'video.swap', 'video.sound-effects'].includes(this.workflow)) {
-                this.sourceVideo = null;
-                return;
-            }
-
-            const supportsSource = (this.activeModelConfig()?.media_inputs || [])
+        /**
+         * Whether the source video goes to this model. Another model keeps it
+         * (recette 09/11): it is only left out of the request.
+         */
+        sourceVideoInUse() {
+            return (this.activeModelConfig()?.media_inputs || [])
                 .some(input => this.sourceVideoMatchesInput(input));
-
-            if (!supportsSource) {
-                this.sourceVideo = null;
-            }
         },
 
-        syncSourceAudioCompatibility() {
-            if (!this.sourceAudio) {
-                return;
-            }
-
-            if (this.workflow !== 'video.lipsync') {
-                this.sourceAudio = null;
-                return;
-            }
-
-            const supportsSource = (this.activeModelConfig()?.media_inputs || [])
+        sourceAudioInUse() {
+            return (this.activeModelConfig()?.media_inputs || [])
                 .some(input => this.sourceAudioMatchesInput(input));
-
-            if (!supportsSource) {
-                this.sourceAudio = null;
-            }
         },
 
         removeSourceVideo() {

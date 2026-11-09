@@ -22,6 +22,7 @@ import {
     modelParamBindings,
     referencePreviewUrl,
     releaseReferencePreviewUrl,
+    sendableAttachments,
 } from './model-params';
 import {
     activeModelConfig as workflowActiveModelConfig,
@@ -233,12 +234,9 @@ export function imagineView() {
             window.addEventListener('resize', this.onResize);
             document.fonts?.ready.then(() => this.measurePrompt());
 
-            this.$watch('adapter', () => {
-                // Another model drops the images it can't take (r16): say so, not silently.
-                const had = this.images.length + Object.values(this.media).reduce((n, files) => n + files.length, 0);
-                this.reset();
-                if (had > 0) globalThis.toast?.error(__('The added images were removed: add them again for this model.'));
-            });
+            // Another model keeps the references (recette 09/11): only what it
+            // takes is sent. Keyed on the model, so a pin toggle is no switch.
+            this.$watch('adapter?.model?.key', () => this.reset());
             this.$watch('sourceImage', (value) => {
                 if (value && this.targetEditPendingOpen) {
                     this.$nextTick(() => this.openTargetEdit());
@@ -563,7 +561,89 @@ export function imagineView() {
         },
 
         /**
-         * The references zone, normalised for snippets/model-references.twig.
+         * Every reference held, per zone, whatever the model (recette 09/11).
+         *
+         * A model switch keeps them all; sendableAttachments() decides what
+         * the current one gets. The source image comes first in its zone so
+         * a smaller limit never leaves it behind.
+         */
+        referenceZones() {
+            const zones = {};
+            const push = (key, item) => {
+                zones[key] = zones[key] || [];
+                zones[key].push(item);
+            };
+
+            if (this.sourceImage) {
+                const target = this.sourceImageTarget();
+                push(target, {
+                    key: `${target}:source`,
+                    name: this.sourceImage.title,
+                    url: this.sourceImage.url,
+                    source: 'library',
+                    // Leaves by id whatever the model, so never "kept".
+                    isSource: true,
+                });
+            }
+
+            for (const target of Object.keys(this.libraryReferences)) {
+                this.libraryReferenceItems(target).forEach(item => push(target, item));
+            }
+
+            this.images.forEach((file, index) => push('images', {
+                key: `images:file:${index}:${file.name}`,
+                name: file.name,
+                file,
+                source: 'file',
+            }));
+
+            for (const [inputKey, files] of Object.entries(this.media)) {
+                files.forEach((file, index) => push(`media:${inputKey}`, {
+                    key: `media:${inputKey}:file:${index}:${file.name}`,
+                    name: file.name,
+                    file,
+                    source: 'file',
+                }));
+            }
+
+            return zones;
+        },
+
+        /** How many references each zone of the current model takes. */
+        referenceLimits() {
+            const config = this.activeModelConfig() || {};
+            const limits = {};
+
+            if (config.images) {
+                limits.images = config.images.limit || 1;
+            }
+
+            for (const input of (config.media_inputs || [])) {
+                if (!this.isMaskMediaInput(input)) {
+                    limits[`media:${input.key}`] = input.limit || 1;
+                }
+            }
+
+            return limits;
+        },
+
+        referencePlan() {
+            return sendableAttachments(this.referenceZones(), this.referenceLimits());
+        },
+
+        /** A zone's items, the ones past the limit marked as held. */
+        referenceZoneItems(plan, key) {
+            const zone = plan[key] || { sent: [], held: [] };
+
+            return [
+                ...zone.sent,
+                ...zone.held.map(item => ({ ...item, held: true })),
+            ];
+        },
+
+        /**
+         * The references zone, normalised for snippets/studio-options-fields.twig
+         * and composer-attachments.twig.
          *
          * Testers could not find how to attach a reference, and could not see
          * what had been attached. Both the `images` block and every non-mask
@@ -576,28 +656,11 @@ export function imagineView() {
             const config = this.activeModelConfig() || {};
             const slots = [];
             const imagesConfig = config.images;
+            const plan = this.referencePlan();
 
             if (imagesConfig) {
                 const limit = imagesConfig.limit || 1;
-                const items = this.libraryReferenceItems('images');
-
-                if (this.sourceImageUsesImages()) {
-                    items.push({
-                        key: 'images:source',
-                        name: this.sourceImage.title,
-                        url: this.sourceImage.url,
-                        source: 'library',
-                    });
-                }
-
-                this.images.forEach((file, index) => {
-                    items.push({
-                        key: `images:file:${index}:${file.name}`,
-                        name: file.name,
-                        file,
-                        source: 'file',
-                    });
-                });
+                const items = this.referenceZoneItems(plan, 'images');
 
                 slots.push({
                     key: 'images',
@@ -619,6 +682,7 @@ export function imagineView() {
                     // position d'une reference, contrairement aux frames video.
                     orderable: false,
                     referenceTag: null,
+                    heldCount: items.filter(item => item.held).length,
                     items,
                 });
             }
@@ -630,25 +694,7 @@ export function imagineView() {
 
                 const limit = input.limit || 1;
                 const slotKey = `media:${input.key}`;
-                const items = this.libraryReferenceItems(slotKey);
-
-                if (this.sourceImageMatchesInput(input)) {
-                    items.push({
-                        key: `media:${input.key}:source`,
-                        name: this.sourceImage.title,
-                        url: this.sourceImage.url,
-                        source: 'library',
-                    });
-                }
-
-                this.mediaInputFiles(input).forEach((file, index) => {
-                    items.push({
-                        key: `media:${input.key}:file:${index}:${file.name}`,
-                        name: file.name,
-                        file,
-                        source: 'file',
-                    });
-                });
+                const items = this.referenceZoneItems(plan, slotKey);
 
                 slots.push({
                     key: slotKey,
@@ -664,6 +710,7 @@ export function imagineView() {
                         && supportsLibrarySource(this.adapter),
                     orderable: false,
                     referenceTag: null,
+                    heldCount: items.filter(item => item.held).length,
                     items,
                 });
             }
@@ -888,7 +935,7 @@ export function imagineView() {
                 this.params[key] = this.original[key];
             }
 
-            this.clearAttachments();
+            // The references stay (recette 09/11): a wipe calls clearAttachments().
             this.refreshQuickParams();
         },
 
@@ -1072,28 +1119,23 @@ export function imagineView() {
                 body.append(key, this.serializeParamValue(data[key]));
             }
 
-            for (const [target, references] of Object.entries(this.libraryReferences)) {
-                for (const reference of references) {
-                    body.append('source_image_ids[]', reference.id);
-                    body.append('source_image_targets[]', target);
+            // Only what this model takes leaves; the rest stays for another
+            // model (recette 09/11). The source image leaves by id, above.
+            for (const [zone, { sent }] of Object.entries(this.referencePlan())) {
+                for (const item of sent) {
+                    if (item.source === 'library-reference') {
+                        body.append('source_image_ids[]', item.id);
+                        body.append('source_image_targets[]', zone);
+                    } else if (item.source === 'file') {
+                        body.append(zone === 'images' ? 'images[]' : `media_${zone.slice('media:'.length)}[]`, item.file);
+                    }
                 }
             }
 
-            for (let image of this.images) {
-                body.append('images[]', image);
-            }
-
-            const media = { ...this.media };
             if (generatedMask) {
                 const input = this.maskMediaInput();
                 const key = input?.key || input?.field || 'mask';
-                media[key] = [generatedMask];
-            }
-
-            for (let key in media) {
-                for (let file of media[key]) {
-                    body.append(`media_${key}[]`, file);
-                }
+                body.append(`media_${key}[]`, generatedMask);
             }
 
             if (!this.isTemplateLocked()) {
@@ -1439,10 +1481,11 @@ export function imagineView() {
                 return;
             }
 
-            // selectModel() clears the attachments, so carry the image across.
+            // Only the image to edit comes along, into the zone the new model has for it.
             const carriedSource = this.sourceImage;
             const carriedFile = carriedSource ? null : this.firstAttachedImageFile();
 
+            this.clearAttachments();
             this.workflow = 'image.edit';
             lastUsed.setLastUsed('image.edit', 'imagine.workflow');
             this.selectModel(adapter.model.key, { keepWorkflow: true });

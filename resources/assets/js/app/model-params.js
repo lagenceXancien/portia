@@ -748,6 +748,34 @@ export function releaseReferencePreviewUrl(file) {
     referenceObjectUrls.delete(file);
 }
 
+/**
+ * What leaves with the request, per references zone (recette 09/11).
+ *
+ * Changing model keeps every reference; only what the current model takes is
+ * sent. `zones` maps a zone key to its items, in order (library picks and the
+ * source image included, so they count against the limit like files do);
+ * `limits` maps each zone the model has to how many it accepts. A zone the
+ * model lacks sends nothing and holds its items for the next model.
+ */
+export function sendableAttachments(zones = {}, limits = {}) {
+    const plan = {};
+
+    for (const [key, items] of Object.entries(zones || {})) {
+        const list = Array.isArray(items) ? items : [];
+        const present = Object.prototype.hasOwnProperty.call(limits || {}, key);
+        const limit = present ? Math.max(0, Number(limits[key]) || 0) : 0;
+
+        plan[key] = {
+            present,
+            limit,
+            sent: list.slice(0, limit),
+            held: list.slice(limit),
+        };
+    }
+
+    return plan;
+}
+
 export function randomSeed(field = {}) {
     const min = Number.isFinite(Number(field.min)) ? Number(field.min) : 0;
     const max = Number.isFinite(Number(field.max)) ? Number(field.max) : 2147483647;
@@ -1293,6 +1321,37 @@ export function modelParamBindings() {
         /** Every attached reference, flattened for the composer's pile. */
         referenceItems() {
             return this.referenceSlots().flatMap(slot => slot.items.map((item, index) => ({ slot, item, index })));
+        },
+
+        /** Under a zone holding more than the model takes (recette 09/11). */
+        referenceZoneNotice(slot) {
+            if (!slot?.heldCount) {
+                return '';
+            }
+
+            return __('This model accepts :n references: only the first :n will be sent.', { ':n': slot.limit });
+        },
+
+        /**
+         * The composer's word on references the model will not get: some over
+         * a zone's limit, or a model with no zone at all while some are kept.
+         */
+        referenceNotice() {
+            if (typeof this.referenceZones !== 'function') {
+                return '';
+            }
+
+            const slots = this.referenceSlots();
+            const full = slots.find(slot => slot.heldCount > 0);
+            if (full) {
+                return this.referenceZoneNotice(full);
+            }
+
+            const kept = Object.values(this.referenceZones()).flat().some(item => !item.isSource);
+
+            return slots.length === 0 && kept
+                ? __('This model uses no reference: they are kept for another model.')
+                : '';
         },
 
         /** What a reference is for: its position, its @tag, or its role. */

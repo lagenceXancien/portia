@@ -270,8 +270,8 @@ describe('which image models can take a library item as source', () => {
 
         expect(source).toContain('libraryReferences: {}');
         expect(source).toContain("const current = this.libraryReferences[target] || [];");
-        expect(source).toContain("body.append('source_image_ids[]', reference.id)");
-        expect(source).toContain("body.append('source_image_targets[]', target)");
+        expect(source).toContain("body.append('source_image_ids[]', item.id)");
+        expect(source).toContain("body.append('source_image_targets[]', zone)");
         expect(source).not.toContain('&& !this.sourceImage');
     });
 
@@ -294,7 +294,7 @@ describe('library frames reach the video API', () => {
     it('is sent by id, never as a URL', () => {
         const source = read('resources/assets/js/app/video.js');
 
-        expect(source).toContain("body.append('frame_library_item_ids[]', entry.resource.id)");
+        expect(source).toContain("body.append('frame_library_item_ids[]', item.resource.id)");
         expect(source).not.toContain('frame_urls');
     });
 
@@ -325,7 +325,7 @@ describe('frame order is the order the user sees', () => {
     });
 
     it('tells the API where each library frame sits', () => {
-        expect(source()).toContain("body.append('frame_library_item_positions[]', index)");
+        expect(source()).toContain("body.append('frame_library_item_positions[]', item.position)");
         expect(api()).toContain('frame_library_item_positions');
     });
 

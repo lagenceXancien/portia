@@ -66,7 +66,7 @@
 
 			<div class="flex flex-wrap gap-1" :required="slot.required">
 				<template x-for="(item, index) in slot.items" :key="item.key">
-					<div class="overflow-hidden relative w-28 h-36 rounded-lg border group border-line bg-line-dimmed" :title="item.positionTitle || item.name || slot.label">
+					<div class="overflow-hidden relative w-28 h-36 rounded-lg border group border-line bg-line-dimmed" :class="item.held && 'opacity-50'" :title="item.positionTitle || item.name || slot.label">
 						<template x-if="referenceItemUrl(item) && !referenceItemIsVideo(item)">
 							<img :src="referenceItemUrl(item)" :alt="item.name || slot.label" class="object-cover w-full h-full rounded-lg transition-all duration-1000 group-hover:scale-105">
 						</template>
@@ -116,7 +116,17 @@
 					</button>
 				</template>
 			</div>
+
+			{# Past the model's limit: kept, greyed, not sent (recette 09/11). #}
+			<template x-if="slot.heldCount > 0">
+				<p class="text-xs text-content-dimmed" x-text="referenceZoneNotice(slot)"></p>
+			</template>
 		</div>
+	</template>
+
+	{# A model with no zone at all while references are kept for another. #}
+	<template x-if="referenceSlots().length === 0 && referenceNotice()">
+		<p class="text-xs text-content-dimmed" x-text="referenceNotice()"></p>
 	</template>
 {% endif %}
 
