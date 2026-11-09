@@ -1435,9 +1435,14 @@ test('A process starts on a date, once or every month, on the folder written', a
   await expect(page.getByTestId('rf__node-start')).toContainText('Chaque mois à partir du 01/12/2026, sur RH / Paie', { timeout: 30000 });
   await page.getByTestId('rf__node-start').click();
   await expect(page.getByPlaceholder('ex. RH / Paie')).toHaveValue('RH / Paie');
+  // The app's calendar (09/11): it shows the date, and a day picked is kept.
+  const date = page.locator('x-datepicker input[type="text"]');
+  await expect(date).toHaveValue(/2026/);
+  await date.click();
+  await page.locator('.menu[data-open="true"]').getByText('15', { exact: true }).click();
   await page.screenshot({ path: 'test-results/processes/61-date-fixe.png' });
   await page.getByRole('button', { name: 'Voir en texte' }).click();
-  await expect(page.locator('textarea')).toHaveValue(/démarre : chaque mois à partir du 01\/12\/2026, sur RH \/ Paie/);
+  await expect(page.locator('textarea')).toHaveValue(/démarre : chaque mois à partir du 15\/12\/2026, sur RH \/ Paie/);
   expect(errors).toEqual([]);
 });
 

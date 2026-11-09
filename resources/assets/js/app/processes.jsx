@@ -237,6 +237,28 @@ function WhoField({ who, choices, roles = [], label = p__('label', 'Who'), anyon
 // The app's calendar, never the browser's (09/11): « Y-m-d » kept, the picker speaks in UTC-midnight seconds.
 function DateField({ value, onChange }) {
     const ref = useRef(null);
+    // The editor sits under x-ignore, which Alpine checks up the tree: lifted just while the calendar starts.
+    // The element itself is loaded on demand, so it is started once defined.
+    useEffect(() => {
+        let root = null;
+        let gone = false;
+        customElements.whenDefined('x-datepicker').then(() => {
+            root = ref.current?.querySelector('[data-datepicker-root]');
+            if (gone || !root || root._x_dataStack) return;
+            const ignored = ref.current.closest('[x-ignore]');
+            const flag = ignored?._x_ignore;
+            if (ignored) delete ignored._x_ignore;
+            try {
+                Alpine.initTree(root);
+            } finally {
+                if (ignored) ignored._x_ignore = flag;
+            }
+        });
+        return () => {
+            gone = true;
+            if (root) Alpine.destroyTree(root);
+        };
+    }, []);
     useEffect(() => {
         const element = ref.current;
         const changed = () => {
