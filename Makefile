@@ -1,7 +1,7 @@
 # Shortcuts for the local development stack (docker-compose.dev.yml).
 # The recette and production commands stay in scripts/first-start.sh.
 
-DEV_COMPOSE = docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.dev.yml
+DEV_COMPOSE = docker compose --profile dev -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.dev.yml
 
 .DEFAULT_GOAL := help
 .PHONY: help assets dev dev-up dev-watch dev-down dev-restart dev-rebuild dev-logs dev-app-logs dev-shell dev-ps vite

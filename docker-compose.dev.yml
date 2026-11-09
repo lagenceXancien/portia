@@ -2,11 +2,12 @@
 # Never loaded automatically, so the recette (first-start.sh) and production
 # keep running the built image. Start it with "make dev", or:
 #
-#   docker compose -f docker-compose.yml -f docker-compose.override.yml \
-#     -f docker-compose.dev.yml up -d --build
-#   docker compose -f ... -f docker-compose.dev.yml watch --no-up
+#   docker compose --profile dev -f docker-compose.yml \
+#     -f docker-compose.override.yml -f docker-compose.dev.yml up -d --build
+#   docker compose --profile dev -f ... -f docker-compose.dev.yml watch --no-up
 #
 # Then run "npm run dev" on the host so Vite serves the front-end with HMR.
+# The "dev" profile also starts phpMyAdmin on 127.0.0.1:8080 (PHPMYADMIN_PORT).
 #
 # The code is synced into the container ("watch"), not bind-mounted: on
 # Docker Desktop for Windows a mount of C:\ goes through 9p, where reading
