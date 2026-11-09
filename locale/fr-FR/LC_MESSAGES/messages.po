@@ -49807,3 +49807,80 @@ msgstr "Facultative"
 msgctxt "process-switch"
 msgid "On demand"
 msgstr "À la demande"
+
+msgctxt "heading"
+msgid "New process"
+msgstr "Nouveau processus"
+
+msgctxt "label"
+msgid "Running"
+msgstr "En cours"
+
+msgctxt "label"
+msgid "Last launch"
+msgstr "Dernier lancement"
+
+msgid "Start alone"
+msgstr "Démarrent seuls"
+
+msgid ":count processes"
+msgstr ":count processus"
+
+msgid "1 process"
+msgstr "1 processus"
+
+msgid "1 folder"
+msgstr "1 dossier"
+
+msgid ":count folders"
+msgstr ":count dossiers"
+
+msgid "Never launched"
+msgstr "Jamais lancé"
+
+msgid ":count phases"
+msgstr ":count phases"
+
+msgid "1 phase"
+msgstr "1 phase"
+
+msgid "1 block"
+msgstr "1 bloc"
+
+msgctxt "label"
+msgid "Right now"
+msgstr "En ce moment"
+
+msgctxt "label"
+msgid "Planned in"
+msgstr "Prévue dans"
+
+msgid "Search…"
+msgstr "Rechercher…"
+
+msgid "Runs on no folder"
+msgstr "Ne tourne sur aucun dossier"
+
+msgid "A change published applies to the next launches; the runs under way keep their version."
+msgstr "Une modification publiée vaut pour les prochains lancements ; ceux en cours gardent leur version."
+
+msgid "Start from an empty drawing or from a model, or describe it and the AI draws it."
+msgstr "Partez d’un dessin vide ou d’un modèle, ou décrivez-le et l’IA le dessine."
+
+msgid "No process matches."
+msgstr "Aucun processus ne correspond."
+
+msgid "Client created"
+msgstr "Client créé"
+
+msgid "Project created"
+msgstr "Projet créé"
+
+msgid "Folder created"
+msgstr "Dossier créé"
+
+msgid "Document added"
+msgstr "Document ajouté"
+
+msgid "Meeting transcribed"
+msgstr "Réunion transcrite"
