@@ -156,7 +156,7 @@
 								<div class="flex flex-wrap gap-2 items-center">
 									<label class="sr-only" :for="`reason-${task.id}`">{{ p__('label', 'Reason') }}</label>
 									<input :id="`reason-${task.id}`" type="text" class="w-56 input input-sm" maxlength="1000"
-										placeholder="{{ __('Reason (required to refuse)') }}" x-model="reasons[task.id]">
+										placeholder="{{ __('Reason if refused') }}" x-model="reasons[task.id]">
 									<button type="button" class="button button-sm button-outline" :disabled="busy" @click="approve(task, 'refuse')">{{ p__('button', 'Refuse') }}</button>
 									<button type="button" class="button button-sm" :disabled="busy" @click="approve(task, 'approve')"><i class="ti ti-check"></i>{{ p__('button', 'Approve') }}</button>
 								</div>
@@ -215,7 +215,10 @@
 										</template>
 										<span :class="late(task) ? 'text-failure' : 'text-content-dimmed'" x-text="when(task)"></span>
 										<template x-if="view === 'waiting' && task.assignee">
-											<x-avatar class="avatar-xs" :title="task.assignee.name" x-tooltip="task.assignee.name"></x-avatar>
+											<span class="flex gap-1.5 items-center max-w-40 text-content-dimmed">
+												<x-avatar class="avatar-xs" :title="task.assignee.name"></x-avatar>
+												<span class="truncate" x-text="task.assignee.name"></span>
+											</span>
 										</template>
 									</div>
 								</li>

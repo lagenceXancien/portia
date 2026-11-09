@@ -109,6 +109,23 @@ final class ProcessesTest extends TestCase
         self::assertArrayHasKey('check', $run['payload']['steps']);
     }
 
+    /** 09/11, seen on the recette: the cron never closes a run still being launched; the launch holds it, then lets it go. */
+    public function testTheCronLeavesARunStillBeingLaunched(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('outcome')->willReturnCallback(static fn (array $node): ?string => $node['type'] === 'start' ? 'next' : null);
+        $store = (new \ReflectionProperty($runs, 'store'))->getValue($runs);
+
+        $starting = $store->create(ProcessRuns::KIND, 'ws', 'me', 'starting', ['steps' => []], 'folder', 'active');
+        self::assertSame('active', $runs->advance($starting)['status']);
+        self::assertSame(1, (int) $store->get($starting['id'])['revision']);
+
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), self::drawing());
+        $run = $runs->launch($process['id'], $folder, $owner);
+        self::assertSame('active', $run['status']);
+        self::assertNotNull($store->claim($run['id']), 'The launch let the run go.');
+    }
+
     /** 09/11: a run stopped by hand stops its steps under way and closes their tasks, not the done ones. */
     public function testStoppingARunClosesTheTasksOfItsStepsUnderWay(): void
     {
