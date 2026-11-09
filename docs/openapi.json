@@ -28718,6 +28718,10 @@
                         "type": "boolean",
                         "readOnly": true
                     },
+                    "owner_id": {
+                        "description": "ID of the workspace owner",
+                        "$ref": "#/components/schemas/Uuid"
+                    },
                     "kind_review_required": {
                         "type": "boolean",
                         "readOnly": true,
@@ -28790,6 +28794,7 @@
                     "name",
                     "kind",
                     "is_personal",
+                    "owner_id",
                     "kind_review_required",
                     "is_eligible_for_trial",
                     "is_eligible_for_free_plan",
