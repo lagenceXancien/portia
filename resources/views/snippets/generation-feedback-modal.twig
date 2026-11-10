@@ -34,9 +34,9 @@
       <span class="text-xs text-end text-content-dimmed" x-text="`${feedback.comment.length}/1000`"></span>
     </label>
 
-    <div class="flex justify-end gap-3">
-      <button type="button" class="button button-outline" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
-      <button type="submit" class="button" :disabled="feedback.saving || !feedback.category">
+    <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+      <button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
+      <button type="submit" class="button justify-center w-full sm:w-auto" :disabled="feedback.saving || !feedback.category">
         <i class="ti ti-send"></i>
         {{ p__('button', 'Send feedback') }}
       </button>

@@ -761,12 +761,12 @@ workspace({{ current_workspace|json_encode|raw }},
 				<input type="text" class="mt-2 input" id="workspace-name" required x-ref="name" :value.trim="workspace.name">
 			</div>
 
-			<div class="flex gap-4 justify-end">
-				<button type="button" class="button button-outline" @click="modal.close()" type="button">
+			<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+				<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()" type="button">
 					{{ p__('button', 'Cancel') }}
 				</button>
 
-				<button type="submit" class="button button-accent" :processing="isProcessing" :disabled="isProcessing">
+				<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isProcessing" :disabled="isProcessing">
 					{% include "/snippets/spinner.twig" %}
 
 					{{ p__('button', 'Save changes') }}
@@ -808,13 +808,13 @@ workspace({{ current_workspace|json_encode|raw }},
         </p>
       </div>
 
-      <div class="flex gap-4 justify-end">
-        <button type="button" class="button button-outline"
+      <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <button type="button" class="button button-outline justify-center w-full sm:w-auto"
           @click="modal.close()" type="button">
           {{ p__('button', 'Cancel') }}
         </button>
 
-        <button type="submit" class="button button-accent"
+        <button type="submit" class="button justify-center w-full sm:w-auto"
           :processing="isProcessing">
           {% include "/snippets/spinner.twig" %}
 
@@ -892,13 +892,13 @@ workspace({{ current_workspace|json_encode|raw }},
         </p>
       </div>
 
-      <div class="flex gap-4 justify-end">
-        <button type="button" class="button button-outline"
+      <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <button type="button" class="button button-outline justify-center w-full sm:w-auto"
           @click="modal.close()" type="button">
           {{ p__('button', 'Cancel') }}
         </button>
 
-        <button type="submit" class="button button-accent"
+        <button type="submit" class="button justify-center w-full sm:w-auto"
           :processing="isProcessing">
           {% include "/snippets/spinner.twig" %}
 

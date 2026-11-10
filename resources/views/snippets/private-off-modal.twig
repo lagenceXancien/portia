@@ -37,12 +37,12 @@
 				</p>
 			</div>
 
-			<div class="flex gap-2 items-center">
-				<button class="grow button button-outline" type="button" @click="modal.close()">
+			<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+				<button class="button button-outline justify-center w-full sm:w-auto" type="button" @click="modal.close()">
 					{{ p__('button', 'Cancel') }}
 				</button>
 
-				<button class="grow button" type="submit">
+				<button class="button justify-center w-full sm:w-auto" type="submit">
 					<span x-show="$store.privateMode.summary.in_flight > 0">{{ p__('button', 'Turn off anyway') }}</span>
 					<span x-show="!($store.privateMode.summary.in_flight > 0)">{{ p__('button', 'Turn off') }}</span>
 				</button>

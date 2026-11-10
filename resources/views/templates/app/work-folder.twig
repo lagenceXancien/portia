@@ -910,7 +910,7 @@
 						<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()">
 							{{ p__('button', 'Cancel') }}
 						</button>
-						<button type="submit" class="button button-accent justify-center w-full sm:w-auto" :processing="isProcessing">
+						<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isProcessing">
 							{% include"/snippets/spinner.twig" %}
 							{{ p__('button', 'Save') }}
 						</button>
@@ -945,7 +945,7 @@
 						<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()">
 							{{ p__('button', 'Cancel') }}
 						</button>
-						<button type="submit" class="button button-accent justify-center w-full sm:w-auto" :processing="isProcessing">
+						<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isProcessing">
 							{% include"/snippets/spinner.twig" %}
 							{{ p__('button', 'Create') }}
 						</button>
@@ -1004,7 +1004,7 @@
 						<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()">
 							{{ p__('button', 'Cancel') }}
 						</button>
-						<button type="submit" class="button button-accent justify-center w-full sm:w-auto" :processing="isProcessing">
+						<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isProcessing">
 							{% include"/snippets/spinner.twig" %}
 							{{ p__('button', 'Save') }}
 						</button>
@@ -1047,7 +1047,7 @@
 							{{ p__('button', 'Cancel') }}
 						</button>
 
-						<button type="submit" class="button button-accent justify-center w-full sm:w-auto" :processing="isProcessing">
+						<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isProcessing">
 							{% include"/snippets/spinner.twig" %}
 							{{ p__('button', 'Save') }}
 						</button>
@@ -1391,7 +1391,7 @@
 							{{ p__('button', 'Cancel') }}
 						</button>
 
-						<button type="submit" class="button button-accent justify-center w-full sm:w-auto" :processing="isProcessing" :disabled="isProcessing || selectedLinkResourceIds.length === 0 || !linkAccessPreviewReady()">
+						<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isProcessing" :disabled="isProcessing || selectedLinkResourceIds.length === 0 || !linkAccessPreviewReady()">
 							{% include"/snippets/spinner.twig" %}
 							<span x-show="!currentLink" x-text="currentTaskForLink
 								? (selectedLinkResourceIds.length > 1 ? `{{ p__('button', 'Attach')|e('js') }} ${selectedLinkResourceIds.length}` : `{{ p__('button', 'Attach')|e('js') }}`)

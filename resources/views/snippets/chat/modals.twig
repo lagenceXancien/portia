@@ -248,9 +248,9 @@
 					<span>{{ __('I have checked this document and allow it to be shared.') }}</span>
 				</label>
 			</div>
-			<div class="flex gap-2 items-center">
-				<button type="button" class="grow button button-outline" @click="modal.close(); sharing = null">{{ p__('button', 'Cancel') }}</button>
-				<button type="button" class="grow button" :disabled="sharing.thread.busy || !sharing.artifact.reviewAccepted" :processing="sharing.thread.busy" @click="shareConfirmed()">
+			<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+				<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close(); sharing = null">{{ p__('button', 'Cancel') }}</button>
+				<button type="button" class="button justify-center w-full sm:w-auto" :disabled="sharing.thread.busy || !sharing.artifact.reviewAccepted" :processing="sharing.thread.busy" @click="shareConfirmed()">
 					{% include '/snippets/spinner.twig' %}
 					{{ __('Share') }}
 				</button>
