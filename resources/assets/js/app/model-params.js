@@ -1240,14 +1240,15 @@ export function modelParamBindings() {
             });
 
             // A file with no meta is a URL guessed from an old recipe
-            // (InputFilesResource::legacy): its zone is unknown.
-            const kept = (resource?.input_files || []).filter(file => file?.url && file.meta);
+            // (InputFilesResource::legacy): its zone is unknown, so a picture
+            // goes back to the main zone, as before.
+            const kept = (resource?.input_files || []).filter(file => file?.url);
             const files = Promise.all(kept.map(file => fetch(file.url)
                 .then(response => response.blob())
-                .then(blob => ({
-                    slot: String(file.meta.slot || ''),
-                    file: new File([blob], file.meta.name || 'reference', { type: blob.type || file.meta.mime || '' }),
-                }))
+                .then(blob => (file.meta || blob.type.startsWith('image/') ? {
+                    slot: String(file.meta?.slot || ''),
+                    file: new File([blob], file.meta?.name || 'reference', { type: blob.type || file.meta?.mime || '' }),
+                } : null))
                 .catch(() => null)));
 
             const sources = Promise.all(REMIX_SOURCES

@@ -292,6 +292,27 @@ describe('Remix in the image studio sends again what the generation sent', () =>
         expect(toast.show).not.toHaveBeenCalledWith(NOT_KEPT, expect.anything());
     });
 
+    it('an old recipe whose references were only guessed gets the pictures back as references', async () => {
+        const studio = mount(imagineView, editor, [plain]);
+        studio.workflow = 'image.edit';
+        studio.preview = {
+            id: 'old', model: 'image/editor', state: 'completed',
+            params: { prompt: 'old', images: ['https://cdn.test/legacy.png'] },
+            // InputFilesResource::legacy: a URL, no meta, no zone; one is not a picture.
+            input_files: [
+                { object: 'image_file', url: 'https://cdn.test/legacy.png', meta: null },
+                { object: 'image_file', url: 'https://cdn.test/legacy.mp4', meta: null },
+            ],
+        };
+        cdn['https://cdn.test/legacy.png'] = { bytes: new ArrayBuffer(2), type: 'image/png' };
+        cdn['https://cdn.test/legacy.mp4'] = { bytes: new ArrayBuffer(2), type: 'video/mp4' };
+        await studio.actionRemix();
+        await settle();
+
+        expect((await sent(studio)).getAll('images[]').map(item => item.type)).toEqual(['image/png']);
+        expect(toast.show).not.toHaveBeenCalledWith(NOT_KEPT, expect.anything());
+    });
+
     it('says so when an old recipe only left its uploads as empty objects', async () => {
         const studio = mount(imagineView, editor, [plain]);
         studio.preview = {
@@ -417,7 +438,7 @@ describe('Remix in the video studio sends again what the generation sent', () =>
         expect(snapshot(await sent(studio))).toEqual(snapshot(body));
     });
 
-    it('an old recipe whose frames were only guessed says they were not kept', async () => {
+    it('an old recipe whose frames were only guessed gets them back as frames', async () => {
         const studio = mount(videoView, seedance, [bare]);
         studio.preview = {
             id: 'old', model: 'video/seedance', state: 'completed',
@@ -429,8 +450,8 @@ describe('Remix in the video studio sends again what the generation sent', () =>
         await studio.actionRemix();
         await settle();
 
-        expect(toast.show).toHaveBeenCalledWith(NOT_KEPT, expect.any(String));
-        expect(studio.frameItems).toEqual([]);
+        expect((await sent(studio)).getAll('frames[]').map(item => item.type)).toEqual(['image/png']);
+        expect(toast.show).not.toHaveBeenCalledWith(NOT_KEPT, expect.anything());
     });
 
     // The message is for a generation that kept none (step 6); one file of
