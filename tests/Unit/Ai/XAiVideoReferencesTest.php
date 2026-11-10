@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Ai;
 
 use Ai\Domain\Entities\VideoEntity;
+use Ai\Domain\Exceptions\DomainException;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Infrastructure\Services\AbstractBaseService;
 use Ai\Infrastructure\Services\CostCalculator;
@@ -60,6 +61,8 @@ final class XAiVideoReferencesTest extends TestCase
         self::assertSame(3, $entity->getMeta('input_image_count'));
         // Credits are reserved for what xAI renders, not the 1080p asked.
         self::assertSame('720p', $this->estimatedParams['resolution'] ?? null);
+        // VideoUploadProcessor settles the bill from these request params.
+        self::assertSame('720p', $entity->getRequestParams()->resolution ?? null);
     }
 
     public function testGrok15PinsTwoUntaggedPicturesAsFirstAndLastFrame(): void
@@ -96,6 +99,45 @@ final class XAiVideoReferencesTest extends TestCase
         self::assertSame([1], $this->widths($this->sentBody['reference_images'] ?? []));
         self::assertArrayNotHasKey('image', $this->sentBody);
         self::assertSame('<IMAGE_0> walks into a bar', $this->sentBody['prompt']);
+
+        // A capital letter, as a hand-typed prompt may have, is still a tag.
+        $this->generate('grok-imagine-video-1.5', [
+            'prompt' => '@Image1 walks into a bar',
+            'frames' => $this->pictures(1),
+        ]);
+
+        self::assertSame([1], $this->widths($this->sentBody['reference_images'] ?? []));
+        self::assertArrayNotHasKey('image', $this->sentBody);
+        self::assertSame('<IMAGE_0> walks into a bar', $this->sentBody['prompt']);
+    }
+
+    public function testGrok15LiteKeepsOneStartFrameAndTakesNoReferences(): void
+    {
+        // xAI's Lite supports neither references nor a last frame.
+        $entity = $this->generate('grok-imagine-video-1.5-lite', [
+            'prompt' => '@image1 and @image2 dance',
+            'resolution' => '1080p',
+            'frames' => $this->pictures(2),
+        ]);
+
+        $body = $this->sentBody;
+        self::assertSame([1], $this->widths([$body['image'] ?? null]));
+        self::assertArrayNotHasKey('reference_images', $body);
+        self::assertArrayNotHasKey('last_frame', $body);
+        self::assertSame('@image1 and @image2 dance', $body['prompt']);
+        self::assertSame('1080p', $body['resolution']);
+        self::assertSame(1, $entity->getMeta('input_image_count'));
+    }
+
+    public function testAFrameThatIsNotAnUploadIsRefused(): void
+    {
+        $this->expectException(DomainException::class);
+        $this->expectExceptionMessage('Invalid video frame upload.');
+
+        $this->generate('grok-imagine-video-1.5', [
+            'prompt' => 'A crowd',
+            'frames' => [...$this->pictures(1), 'https://example.test/picture.png'],
+        ], false);
     }
 
     public function testGrok15SendsAtMostFourteenReferences(): void
@@ -111,7 +153,7 @@ final class XAiVideoReferencesTest extends TestCase
 
     public function testGrokVideoSendsSeveralPicturesAsReferencesWithinTenSeconds(): void
     {
-        $this->generate('grok-imagine-video', [
+        $entity = $this->generate('grok-imagine-video', [
             'prompt' => 'Two friends on a bench',
             'duration' => 15,
             'frames' => $this->pictures(2),
@@ -124,6 +166,7 @@ final class XAiVideoReferencesTest extends TestCase
         self::assertArrayNotHasKey('last_frame', $body);
         self::assertSame(10, $body['duration']);
         self::assertSame(10, $this->estimatedParams['duration'] ?? null);
+        self::assertSame(10, $entity->getRequestParams()->duration ?? null);
         self::assertSame('grok-imagine-video', $body['model']);
 
         // One untagged picture is still a start frame, and keeps its 15 s.
@@ -148,12 +191,12 @@ final class XAiVideoReferencesTest extends TestCase
     }
 
     /** @param array<string,mixed> $params */
-    private function generate(string $key, array $params): VideoEntity
+    private function generate(string $key, array $params, bool $reachesXai = true): VideoEntity
     {
         $model = new Model($key);
         $api = $this->createMock(Client::class);
         $api
-            ->expects(self::once())
+            ->expects($reachesXai ? self::once() : self::never())
             ->method('sendRequest')
             ->willReturnCallback(function (string $method, string $path, array $body): Response {
                 self::assertSame('POST', $method);
