@@ -36,7 +36,8 @@ const fixture = {
             key: 'alpha',
             models: [
                 { key: 'a-img', type: 'image', name: 'Image A', config: { images: { limit: 5, mime: ['image/png'] } } },
-                { key: 'a-none', type: 'image', name: 'No refs', config: {} },
+                // No name: the row is named after its key.
+                { key: 'a-none', type: 'image', config: {} },
                 { key: 'a-keys', type: 'video', name: 'Keyframes', config: { frames: { limit: 3 } } },
                 { key: 'a-solo', type: 'video', name: 'Solo', config: { frames: {} } },
                 { key: 'a-mode', type: 'video', name: 'Mode', config: { frames: { limit: 2, mode: 'reference' } } },
@@ -109,7 +110,7 @@ describe('scripts/references-table.js on a fixture registry', () => {
 
         expect(lines[0]).toBe('| Modèle | Clé | Type | Service | Famille | Références acceptées |');
         expect(lines).toContain('| Image A | `a-img` | image | alpha |  | Images (5) |');
-        expect(lines).toContain('| No refs | `a-none` | image | alpha |  | aucune |');
+        expect(lines).toContain('| a-none | `a-none` | image | alpha |  | aucune |');
         expect(lines).toContain('| Keyframes | `a-keys` | vidéo | alpha |  | Frames (3), images clés |');
         expect(lines).toContain('| Pipe \\| Video | `z-vid` | vidéo | zeta | Fam | '
             + 'Frames (2), départ/fin ; Vidéos (3), image/vidéo, requis ; ref_audio, audio |');
