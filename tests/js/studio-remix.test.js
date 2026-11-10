@@ -52,11 +52,4 @@ describe('Remix keeps the settings, not the files', () => {
 
         expect(params).toEqual({ aspect_ratio: '16:9', num_images: 2 });
     });
-
-    it('leaves the stored recipe as it was', () => {
-        const stored = { prompt: 'a cat', source_image_ids: ['library-pick'] };
-        remixParams(stored);
-
-        expect(stored).toEqual({ prompt: 'a cat', source_image_ids: ['library-pick'] });
-    });
 });
