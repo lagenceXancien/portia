@@ -10,6 +10,7 @@ use Ai\Domain\Entities\CompositionEntity;
 use Ai\Domain\Entities\ImageEntity;
 use Ai\Domain\Entities\VideoEntity;
 use Ai\Domain\Exceptions\ApiException;
+use Ai\Domain\Services\SourceParamPolicy;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\Exceptions\DomainException;
 use Ai\Domain\Exceptions\InsufficientCreditsException;
@@ -105,6 +106,13 @@ class VideoApi extends AiServicesApi implements
                 continue;
             }
 
+            // Object keys, URLs and file types of a source are written by
+            // resolveSource*() below, from an id it has checked. Sent by the
+            // client, they would point the provider at any stored file (R-A1).
+            if (SourceParamPolicy::isServerOnly($key)) {
+                continue;
+            }
+
             $cmd->param($key, $value);
         }
 
@@ -127,7 +135,7 @@ class VideoApi extends AiServicesApi implements
         }
 
         foreach ($request->getUploadedFiles() as $key => $files) {
-            if ($key === 'frames') {
+            if ($key === 'frames' || SourceParamPolicy::isServerOnly($key)) {
                 continue;
             }
 
