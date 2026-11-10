@@ -137,7 +137,7 @@ describe('a real model switch, through the watcher', () => {
         expect(studio.images).toHaveLength(2);
         expect(toast.error).not.toHaveBeenCalled();
         expect(toast.show).not.toHaveBeenCalled();
-        expect(studio.referenceNotice()).toContain('accepts 1 references');
+        expect(studio.referenceZoneNotice(studio.referenceSlots()[0])).toContain('accepts 1 references');
         delete globalThis.toast;
     });
 

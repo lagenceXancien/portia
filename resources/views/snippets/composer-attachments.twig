@@ -39,13 +39,6 @@
 	</div>
 </template>
 
-{# References this model will not get, kept for another (recette 09/11). #}
-<template x-if="referenceNotice()">
-	<span class="flex justify-center items-center rounded-xl shrink-0 size-8 text-content-dimmed" x-tooltip="referenceNotice()">
-		<i class="text-xl ti ti-photo-off"></i>
-	</span>
-</template>
-
 <template x-if="referenceItems().length > 0">
 	<div class="shrink-0">
 		<template x-if="!attachmentsExpanded">

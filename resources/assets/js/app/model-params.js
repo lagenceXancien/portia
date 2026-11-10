@@ -1332,24 +1332,15 @@ export function modelParamBindings() {
             return __('This model accepts :n references: only the first :n will be sent.', { ':n': slot.limit });
         },
 
-        /**
-         * The composer's word on references the model will not get: some over
-         * a zone's limit, or a model with no zone at all while some are kept.
-         */
+        /** A model with no references zone at all, while some are kept for another. */
         referenceNotice() {
             if (typeof this.referenceZones !== 'function') {
                 return '';
             }
 
-            const slots = this.referenceSlots();
-            const full = slots.find(slot => slot.heldCount > 0);
-            if (full) {
-                return this.referenceZoneNotice(full);
-            }
-
             const kept = Object.values(this.referenceZones()).flat().some(item => !item.isSource);
 
-            return slots.length === 0 && kept
+            return this.referenceSlots().length === 0 && kept
                 ? __('This model uses no reference: they are kept for another model.')
                 : '';
         },

@@ -115,7 +115,9 @@ describe('imagine: the request after a model switch', () => {
         expect(slot.items.map(item => !!item.held)).toEqual([false, true]);
         expect(slot.heldCount).toBe(1);
         expect(studio.inputCount()).toBe(1);
-        expect(studio.referenceNotice()).toContain('accepts 1 references');
+        expect(studio.referenceZoneNotice(slot)).toContain('accepts 1 references');
+        // Said once, under the zone: no second word for the same references.
+        expect(studio.referenceNotice()).toBe('');
     });
 
     it('marks the held items of a media zone too', async () => {
@@ -126,7 +128,7 @@ describe('imagine: the request after a model switch', () => {
 
         expect(style.items.map(item => !!item.held)).toEqual([false, true]);
         expect(style.heldCount).toBe(1);
-        expect(studio.referenceNotice()).toContain('accepts 1 references');
+        expect(studio.referenceZoneNotice(style)).toContain('accepts 1 references');
         expect(names(await sent(studio), 'media_style[]')).toEqual(['s1.png']);
     });
 
