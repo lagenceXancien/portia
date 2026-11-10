@@ -125,10 +125,11 @@ describe('the studios\' models modal', () => {
         const chips = [...row.querySelectorAll('[data-chip]')].map(node => node.dataset.chip);
 
         expect(row.querySelector('[data-model-name]').textContent).toBe('Kling 4.0');
-        // Create offers its 10 frames and 10 reference images; the 5 reference
-        // videos belong to the Reference tool, so they are not counted here.
+        // Create offers its frames and its reference images, but both leave as
+        // `image_urls`, which takes 10: the most it receives, not 20. The 5
+        // reference videos belong to the Reference tool.
         expect(chips).toEqual(['refs', 'kinds', 'cost']);
-        expect(row.querySelector('[data-chip="refs"]').textContent).toBe('Refs 20');
+        expect(row.querySelector('[data-chip="refs"]').textContent).toBe('Refs 10');
         expect(row.querySelector('[data-chip="kinds"]').textContent).toBe('Image');
         expect(row.querySelector('[data-chip="cost"] x-credit').getAttribute('data-value')).toBe('12');
         expect(row.textContent).not.toContain('Upgrade plan');
@@ -137,6 +138,32 @@ describe('the studios\' models modal', () => {
         expect(locked.textContent).toContain('Upgrade plan');
         expect(locked.querySelector('a[href="app/billing"]')).not.toBeNull();
         expect(locked.querySelector('a[href="app/models/?model=fal-ai/kling-video/v1.6/pro"]')).not.toBeNull();
+    });
+
+    it('counts the most references a model receives in one generation, under each tool', async () => {
+        const { studio, search } = await mount();
+        const refs = key => document.querySelector(`[data-model-key="${key}"] [data-chip="refs"]`)?.textContent;
+        const kinds = key => document.querySelector(`[data-model-key="${key}"] [data-chip="kinds"]`)?.textContent;
+
+        await type(search, 'kling');
+        // Frames only: a start and an end image.
+        expect(refs('fal-ai/kling-video/v3/4k')).toBe('Refs 2');
+
+        await type(search, 'marey');
+        expect(refs('moonvalley/marey/t2v')).toBe('No refs');
+        expect(kinds('moonvalley/marey/t2v')).toBeUndefined();
+
+        studio.selectWorkflow('video.reference');
+        await Alpine.nextTick();
+        await type(search, 'kling');
+
+        // 10 images on `image_urls` and 5 videos on `video_urls`.
+        expect(refs('kling/v4')).toBe('Refs 15');
+        expect(kinds('kling/v4')).toBe('Image · Video');
+        // Kling O3 too: frames and reference images on one field of 4.
+        expect(refs('fal-ai/kling-video/o3/pro')).toBe('Refs 4');
+        // Kling O1 here keeps one zone, its 7 references: its frames are for Create.
+        expect(refs('fal-ai/kling-video/o1/image-to-video')).toBe('Refs 7');
     });
 
     it('opens only the makers a search finds, and Enter picks the first result', async () => {

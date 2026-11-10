@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { adapterLine, groupPickerAdapters, studioModelPickerBindings } from '../../resources/assets/js/app/model-picker.js';
+import { activeModelConfig } from '../../resources/assets/js/app/model-workflows.js';
 
 /*
  * C3 (02/11): the studios' picker groups the models by maker then line, the
@@ -163,6 +164,22 @@ describe('the rows of the picker', () => {
         const picker = { ...host(videos), activeModelConfig: () => ({ frames: { limit: 2 } }) };
 
         expect(picker.adapterRowChips(card('kling/v4'))[0].label).toBe('Refs 2');
+    });
+
+    it('count the most references one generation takes, a shared field once', () => {
+        const images = cards('image');
+        const refs = (list, key, workflow, kind) => {
+            const picker = { ...host(list), activeModelConfig: adapter => activeModelConfig(adapter, workflow, kind) };
+
+            return picker.adapterRowChips(list.find(adapter => adapter.model.key === key))[0].label;
+        };
+
+        // Kling 4.0's frames and reference images both fill `image_urls`, of 10.
+        expect(refs(videos, 'kling/v4', 'video.create', 'video')).toBe('Refs 10');
+        expect(refs(videos, 'kling/v4', 'video.reference', 'video')).toBe('Refs 15');
+        expect(refs(videos, 'fal-ai/kling-video/v3/4k', 'video.create', 'video')).toBe('Refs 2');
+        expect(refs(images, 'fal-ai/flux-pro/v1.1', 'image.create', 'image')).toBe('Refs 1');
+        expect(refs(images, 'fal-ai/flux/dev', 'image.create', 'image')).toBe('No refs');
     });
 
     it('show the version unless the name already says it', () => {

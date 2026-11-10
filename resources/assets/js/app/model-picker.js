@@ -3,7 +3,7 @@
 import { pins } from '../base/pin';
 import { lastUsed } from './last-used';
 import { __ } from '../base/translate.js';
-import { referenceCount, referenceKinds } from './model-references.mjs';
+import { referenceKinds, referenceMax } from './model-references.mjs';
 
 /**
  * Le sélecteur de modèles, à la logique Magnific : une recherche, trois
@@ -594,7 +594,7 @@ export function studioModelPickerBindings() {
         /** At most two chips here, the cost is the third: the references, and the kinds of file they take. */
         adapterRowChips(adapter) {
             const config = this.activeModelConfig?.(adapter) || adapter?.model?.config || {};
-            const count = referenceCount({ config });
+            const count = referenceMax({ config });
 
             if (!count) {
                 return [{ key: 'refs', label: __('No refs') }];

@@ -43,6 +43,7 @@ export function referencesOf(model) {
     if (config.images) {
         references.push({
             source: 'images',
+            field: config.images.field || 'images',
             label: 'Images',
             limit: config.images.limit ?? null,
             kinds: mimeKinds(config.images.mime),
@@ -52,6 +53,8 @@ export function referencesOf(model) {
     if (config.frames) {
         references.push({
             source: 'frames',
+            // In reference mode the frames leave on that field, which a media input may name too.
+            field: config.frames.reference_mode || 'frames',
             label: 'Frames',
             limit: config.frames.limit ?? null,
             mode: framesMode(config.frames),
@@ -63,6 +66,7 @@ export function referencesOf(model) {
         references.push({
             source: 'media_inputs',
             key: input.key,
+            field: input.field || input.key,
             label: input.label || input.key,
             limit: input.limit ?? null,
             kinds: mimeKinds(input.mime),
@@ -73,9 +77,21 @@ export function referencesOf(model) {
     return references;
 }
 
-/** How many files the card takes in all: a zone without a limit takes one. */
-export function referenceCount(model) {
-    return referencesOf(model).reduce((sum, reference) => sum + (reference.limit ?? 1), 0);
+/**
+ * The most files one generation can take: the « Réfs 9 » of the picker.
+ *
+ * Zones that feed the same provider field are one limit, not two: Kling 4.0's
+ * frames and its reference images both leave as `image_urls`, which takes 10,
+ * not 20. A zone without a limit takes one.
+ */
+export function referenceMax(model) {
+    const fields = new Map();
+
+    for (const reference of referencesOf(model)) {
+        fields.set(reference.field, Math.max(fields.get(reference.field) || 0, reference.limit ?? 1));
+    }
+
+    return [...fields.values()].reduce((sum, limit) => sum + limit, 0);
 }
 
 /** The kinds of file those zones take, in REFERENCE_KINDS order; a zone without a mime list takes images. */
