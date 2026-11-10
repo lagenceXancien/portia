@@ -102,7 +102,10 @@ final class StudioRemixButtonTemplateTest extends TestCase
         $firstRow = $this->single($xpath, './*[1]', $content);
         self::assertTrue($buttons->item(0)->parentNode->isSameNode($firstRow), 'Remix sits above the result');
         self::assertSame('actionRemix', $buttons->item(0)->getAttribute('x-on:click'));
-        self::assertSame('Reuse this prompt, model and settings', $buttons->item(0)->getAttribute('x-tooltip.raw.html'));
+        self::assertSame(
+            'Reuse this prompt, model and settings',
+            $buttons->item(0)->getAttribute('x-tooltip.raw.html')
+        );
         $this->assertNotHiddenWithin($buttons->item(0), $block);
 
         // The action row (New) is still rendered, just without Remix.
