@@ -75,6 +75,7 @@ final class StudioRemixButtonTemplateTest extends TestCase
         self::assertTrue($title->parentNode->isSameNode($button->parentNode), 'Remix shares the title row');
         self::assertSame('Reuse this prompt, model and settings', $button->getAttribute('x-tooltip.raw.html'));
         self::assertSame('actionRemix', $button->getAttribute('x-on:click'));
+        $this->assertNotHiddenWithin($button, $block);
     }
 
     /** @return array<string,array{string,string}> */
@@ -101,10 +102,28 @@ final class StudioRemixButtonTemplateTest extends TestCase
         $firstRow = $this->single($xpath, './*[1]', $content);
         self::assertTrue($buttons->item(0)->parentNode->isSameNode($firstRow), 'Remix sits above the result');
         self::assertSame('actionRemix', $buttons->item(0)->getAttribute('x-on:click'));
+        self::assertSame('Reuse this prompt, model and settings', $buttons->item(0)->getAttribute('x-tooltip.raw.html'));
+        $this->assertNotHiddenWithin($buttons->item(0), $block);
 
         // The action row (New) is still rendered, just without Remix.
         $new = $xpath->query('.//button[.//i[contains(@class, "ti-square-rounded-plus")]]', $block);
         self::assertSame(1, $new->length);
+    }
+
+    /**
+     * Nothing between the state block and the button hides it: no "hidden"
+     * class, no x-show/x-cloak, no nested x-if template.
+     */
+    private function assertNotHiddenWithin(DOMElement $button, DOMElement $block): void
+    {
+        for ($node = $button; $node instanceof DOMElement && !$node->isSameNode($block); $node = $node->parentNode) {
+            $classes = preg_split('/\s+/', trim($node->getAttribute('class'))) ?: [];
+            self::assertNotContains('hidden', $classes, 'Remix is not hidden by a class');
+            self::assertNotContains('invisible', $classes, 'Remix is not hidden by a class');
+            self::assertFalse($node->hasAttribute('x-show'), 'Remix is not toggled off by x-show');
+            self::assertFalse($node->hasAttribute('x-cloak'), 'Remix is not cloaked');
+            self::assertNotSame('template', $node->nodeName, 'Remix is not behind another x-if');
+        }
     }
 
     private function renderStudio(string $studio): string
