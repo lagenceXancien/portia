@@ -149,6 +149,7 @@ describe('a reference the model will not send is bordered in amber', () => {
         const { host, studio } = await mount(options());
         studio.images = [png('sent.png'), png('held.png')];
         await settle();
+        expect(host.querySelector('div[title="held.png"]').classList).toContain('border-alert');
 
         studio.adapter.model.config.images.limit = 2;
         studio.images = [...studio.images];
