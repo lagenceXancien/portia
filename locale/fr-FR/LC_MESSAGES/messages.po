@@ -34347,6 +34347,9 @@ msgstr "La vidéo source n’a pas pu être préparée."
 msgid "The source audio couldn’t be prepared."
 msgstr "L’audio source n’a pas pu être préparé."
 
+msgid "This model takes a start image or a subject reference, not both."
+msgstr "Ce modèle prend une image de départ ou un sujet de référence, pas les deux."
+
 msgid "This file type isn’t allowed."
 msgstr "Ce type de fichier n’est pas autorisé."
 

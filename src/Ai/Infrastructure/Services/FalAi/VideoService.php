@@ -304,6 +304,7 @@ class VideoService implements VideoServiceInterface
             throw new DomainException('The source audio couldn’t be prepared.');
         }
 
+        $hasFrames = $urls !== [];
         foreach ($card['config']['media_inputs'] ?? [] as $input) {
             $urls = $this->resolveMediaInputUrls(
                 $params,
@@ -317,6 +318,11 @@ class VideoService implements VideoServiceInterface
             );
             if (!$urls) {
                 continue;
+            }
+
+            // MiniMax Video-01's subject reference has its own endpoint, which takes no start image.
+            if ($hasFrames && ($input['without_frames'] ?? false)) {
+                throw new DomainException('This model takes a start image or a subject reference, not both.');
             }
 
             $this->assignMediaUrls($body, $urls, $input);

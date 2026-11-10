@@ -15649,6 +15649,22 @@
                                 }
                             ]
                         },
+                        "media_inputs": [
+                            {
+                                "key": "subject_reference",
+                                "label": "Sujet de référence",
+                                "short_label": "Sujet",
+                                "field": "subject_reference_image_url",
+                                "limit": 1,
+                                "endpoint": "/fal-ai/minimax/video-01-subject-reference",
+                                "without_frames": true,
+                                "mime": [
+                                    "image/png",
+                                    "image/jpeg",
+                                    "image/webp"
+                                ]
+                            }
+                        ],
                         "params": [],
                         "product": {
                             "family": "Minimax",
@@ -15662,13 +15678,15 @@
                             ],
                             "features": [
                                 "text-to-video",
-                                "image-to-video"
+                                "image-to-video",
+                                "reference-to-video"
                             ],
                             "required_inputs": [
                                 "prompt"
                             ],
                             "optional_inputs": [
-                                "start_image"
+                                "start_image",
+                                "references"
                             ],
                             "badges": [],
                             "rank": 100
