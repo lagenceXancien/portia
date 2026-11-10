@@ -1178,6 +1178,9 @@ export function modelParamBindings() {
         // nested x-data, which would outlive its loop scope (V5).
         openParam: null,
 
+        // Which Remix the files being fetched belong to (restoreGeneration).
+        remixTurn: 0,
+
         voiceControl: {
             consent: false,
             voices: null,
@@ -1227,6 +1230,11 @@ export function modelParamBindings() {
          */
         restoreGeneration(resource) {
             const stored = resource?.params || {};
+            // A Remix still fetching when another starts puts nothing back:
+            // its files would join the new generation's.
+            const turn = (this.remixTurn || 0) + 1;
+            this.remixTurn = turn;
+            const current = () => this.remixTurn === turn;
 
             this.clearAttachments();
             this.removeSourceImage?.();
@@ -1257,12 +1265,14 @@ export function modelParamBindings() {
                         const item = response?.data;
                         if (!item?.id) throw new Error('Source unavailable');
 
-                        this[source.holder] = source.build(this, item, stored);
+                        if (current()) this[source.holder] = source.build(this, item, stored);
                         return true;
                     })
                     .catch(() => false)));
 
             return Promise.all([files, sources]).then(([restored, found]) => {
+                if (!current()) return;
+
                 for (const entry of restored) {
                     if (entry) this.putBackInputFile(entry.slot, entry.file);
                 }

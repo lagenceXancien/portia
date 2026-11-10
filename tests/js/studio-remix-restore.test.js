@@ -243,6 +243,117 @@ describe('Remix in the image studio sends again what the generation sent', () =>
         expect((await sent(studio)).getAll('media_mask[]')).toEqual([]);
     });
 
+    it('leaves nothing of what was on the box before', async () => {
+        const body = await sent((() => {
+            const first = mount(imagineView, editor, [plain]);
+            first.workflow = 'image.edit';
+            first.prompt = 'a harbour from nothing';
+            return first;
+        })());
+
+        const studio = mount(imagineView, editor, [plain]);
+        studio.workflow = 'image.edit';
+        studio.images = [file('left.png', 'image/png')];
+        studio.media = { style: [file('left-style.png', 'image/png')] };
+        studio.libraryReferences = { images: [studio.createSourceImage({ id: 'lib-left', output_file: { url: 'https://cdn.test/l.png' } }, 'images')] };
+        studio.preview = await storedGeneration(body, 'image/editor', {});
+        await studio.actionRemix();
+        await settle();
+
+        expect(snapshot(await sent(studio))).toEqual(snapshot(body));
+    });
+
+    it('library picks the server turned into files come back, and nothing is said lost', async () => {
+        const first = mount(imagineView, editor, [plain]);
+        first.workflow = 'image.edit';
+        first.prompt = 'the harbour, as these';
+        first.libraryReferences = { 'media:style': [first.createSourceImage({ id: 'lib-1', title: 'Pick', output_file: { url: 'https://cdn.test/pick.png' } }, 'media:style')] };
+        first.media = { style: [file('s1.png', 'image/png', 6)] };
+        const body = await sent(first);
+        expect(body.getAll('source_image_ids[]')).toEqual(['lib-1']);
+
+        // ImagesApi resolves the pick into an upload of its zone, ahead of
+        // the files; the recipe keeps the ids as lists.
+        const stored = await storedGeneration(body, 'image/editor', {});
+        delete stored.params['source_image_ids[]'];
+        delete stored.params['source_image_targets[]'];
+        stored.params.source_image_ids = ['lib-1'];
+        stored.params.source_image_targets = ['media:style'];
+        cdn['https://cdn.test/pick.png'] = { bytes: new ArrayBuffer(5), type: 'image/png' };
+        stored.input_files.unshift({ object: 'image_file', url: 'https://cdn.test/pick.png', meta: { name: 'pick.png', mime: 'image/png', slot: 'media_style' } });
+
+        const studio = mount(imagineView, plain, [editor]);
+        studio.workflow = 'image.edit';
+        studio.preview = stored;
+        await studio.actionRemix();
+        await settle();
+
+        expect((await sent(studio)).getAll('media_style[]').map(item => item.name)).toEqual(['pick.png', 's1.png']);
+        expect(toast.show).not.toHaveBeenCalledWith(NOT_KEPT, expect.anything());
+    });
+
+    it('a second Remix is not joined by the files of the first one still on their way', async () => {
+        const stored = await storedGeneration(await original(), 'image/editor', {});
+        const later = await storedGeneration(await sent((() => {
+            const other = mount(imagineView, editor, [plain]);
+            other.workflow = 'image.edit';
+            other.prompt = 'another harbour';
+            other.images = [file('c.png', 'image/png', 8)];
+            return other;
+        })()), 'image/editor', {});
+        // The second recipe's file is cdn-served under another URL.
+        Object.assign(later, { id: 'gen-2' });
+
+        // The first generation's files take their time.
+        let release;
+        const slow = new Promise(resolve => { release = resolve; });
+        const quick = globalThis.fetch;
+        globalThis.fetch = vi.fn(async url => (later.input_files.some(f => f.url === url) ? quick(url) : slow.then(() => quick(url))));
+
+        const studio = mount(imagineView, editor, [plain]);
+        studio.workflow = 'image.edit';
+        studio.preview = stored;
+        const first = studio.actionRemix();
+        studio.preview = later;
+        await studio.actionRemix();
+        release();
+        await first;
+        await settle();
+
+        expect((await sent(studio)).getAll('images[]').map(item => item.name)).toEqual(['c.png']);
+        expect(studio.sourceImage).toBeNull();
+    });
+
+    it('says so when the image it edited is gone from the library', async () => {
+        const studio1 = mount(imagineView, editor, [plain]);
+        studio1.workflow = 'image.edit';
+        studio1.prompt = 'the harbour at dusk';
+        studio1.sourceImage = studio1.createSourceImage({ ...SOURCE, id: 'src-deleted' });
+        const body = await sent(studio1);
+
+        const studio = mount(imagineView, editor, [plain]);
+        studio.workflow = 'image.edit';
+        studio.preview = await storedGeneration(body, 'image/editor', {});
+        await studio.actionRemix();
+        await settle();
+
+        expect(studio.sourceImage).toBeNull();
+        expect(toast.show).toHaveBeenCalledWith(NOT_KEPT, expect.any(String));
+    });
+
+    it('says so when an old recipe only left its uploads as empty objects', async () => {
+        const studio = mount(imagineView, editor, [plain]);
+        studio.preview = {
+            id: 'old', model: 'image/editor', state: 'completed',
+            params: { prompt: 'old', media_style: [{}] },
+            input_files: [],
+        };
+        await studio.actionRemix();
+        await settle();
+
+        expect(toast.show).toHaveBeenCalledWith(NOT_KEPT, expect.any(String));
+    });
+
     it('says so when the recipe names references the server did not keep', async () => {
         const studio = mount(imagineView, editor, [plain]);
         studio.preview = {
@@ -333,6 +444,25 @@ describe('Remix in the video studio sends again what the generation sent', () =>
         await settle();
 
         expect(studio.sourceAudio).toMatchObject({ id: 'aud-1', url: 'https://cdn.test/voice.wav' });
+        expect(snapshot(await sent(studio))).toEqual(snapshot(body));
+    });
+
+    it('a Remix without a video or a voice drops the ones left on the box', async () => {
+        const first = mount(videoView, lipsync, [bare]);
+        first.workflow = 'video.lipsync';
+        first.prompt = 'sing it';
+        const body = await sent(first);
+        expect(body.get('source_video_id')).toBeNull();
+
+        const studio = mount(videoView, lipsync, [bare]);
+        studio.workflow = 'video.lipsync';
+        studio.sourceVideo = studio.createSourceVideo(LIBRARY['/library/videos/vid-1']);
+        studio.sourceAudio = { id: 'aud-1', title: 'Voice', url: 'https://cdn.test/voice.wav' };
+        studio.preview = await storedGeneration(body, 'video/lipsync', {});
+        await studio.actionRemix();
+        await settle();
+
+        expect([studio.sourceVideo, studio.sourceAudio]).toEqual([null, null]);
         expect(snapshot(await sent(studio))).toEqual(snapshot(body));
     });
 
