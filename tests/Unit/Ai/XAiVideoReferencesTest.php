@@ -105,6 +105,15 @@ final class XAiVideoReferencesTest extends TestCase
 
         self::assertSame([1], $this->widths($this->sentBody['reference_images'] ?? []));
         self::assertArrayNotHasKey('image', $this->sentBody);
+
+        // A hash tag counts too, as on the fal cards.
+        $this->generate('grok-imagine-video-1.5', [
+            'prompt' => '#image1 walks into a bar',
+            'frames' => $this->pictures(1),
+        ]);
+
+        self::assertSame([1], $this->widths($this->sentBody['reference_images'] ?? []));
+        self::assertArrayNotHasKey('image', $this->sentBody);
     }
 
     public function testGrok15LiteKeepsOneStartFrameAndTakesNoReferences(): void
