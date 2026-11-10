@@ -1070,6 +1070,31 @@ export function jsonItemTemplate(field, fallback = {}) {
     return template;
 }
 
+// What a stored recipe holds about its files rather than its settings: the
+// uploads, the library picks and the sources the server resolved from them.
+const REMIX_FILE_KEYS = ['images', 'frames', 'batch'];
+const REMIX_FILE_PREFIXES = ['media_', 'source_image_', 'source_video_', 'source_audio_', 'frame_library_item_'];
+
+/**
+ * The settings of a generation to remix, without its prompt and its files.
+ * Sent back as they were stored, the library ids leave as one JSON string
+ * the server refuses, and an edit source comes along without being shown
+ * (recette 02/11).
+ */
+export function remixParams(params = {}) {
+    const kept = { ...params };
+    delete kept.prompt;
+    delete kept.negative_prompt;
+
+    for (const key of Object.keys(kept)) {
+        if (REMIX_FILE_KEYS.includes(key) || REMIX_FILE_PREFIXES.some(prefix => key.startsWith(prefix))) {
+            delete kept[key];
+        }
+    }
+
+    return kept;
+}
+
 /**
  * Shared Alpine bindings for the Image and Video studios. Spread into the
  * component data object; methods operate on `this.params`.
