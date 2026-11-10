@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ai\Infrastructure\Services;
 
+use File\Domain\Entities\AbstractFileEntity;
+use File\Domain\Entities\FileEntity;
 use File\Domain\Entities\ImageFileEntity;
 use File\Domain\ValueObjects\Height;
 use File\Domain\ValueObjects\ObjectKey;
@@ -12,6 +14,7 @@ use File\Domain\ValueObjects\Storage;
 use File\Domain\ValueObjects\Url;
 use File\Domain\ValueObjects\Width;
 use File\Infrastructure\BlurhashGenerator;
+use finfo;
 use InvalidArgumentException;
 use League\Flysystem\Visibility;
 use Psr\Http\Message\StreamInterface;
@@ -49,6 +52,36 @@ final class InputMediaStore
         'image/gif',
     ];
 
+    /**
+     * The videos and sounds a model takes as a reference (Seedance reference
+     * videos, Kling, MiniMax H3), only ever in a `media_<key>` zone: the
+     * types and sizes fal's VideoService itself accepts for an upload.
+     *
+     * @var array<string, array{string, int}>
+     */
+    private const MEDIA_POLICY = [
+        'audio/aac' => ['aac', 50 * 1024 * 1024],
+        'audio/flac' => ['flac', 50 * 1024 * 1024],
+        'audio/mpeg' => ['mp3', 50 * 1024 * 1024],
+        'audio/mp4' => ['m4a', 50 * 1024 * 1024],
+        'audio/ogg' => ['ogg', 50 * 1024 * 1024],
+        'audio/wav' => ['wav', 50 * 1024 * 1024],
+        'audio/webm' => ['webm', 50 * 1024 * 1024],
+        'video/mp4' => ['mp4', 128 * 1024 * 1024],
+        'video/quicktime' => ['mov', 128 * 1024 * 1024],
+        'video/webm' => ['webm', 128 * 1024 * 1024],
+        'video/x-m4v' => ['m4v', 128 * 1024 * 1024],
+    ];
+
+    /** What finfo names some of those types. */
+    private const MEDIA_ALIASES = [
+        'audio/mp3' => 'audio/mpeg',
+        'audio/x-m4a' => 'audio/mp4',
+        'audio/x-wav' => 'audio/wav',
+        'audio/x-flac' => 'audio/flac',
+        'audio/x-hx-aac-adts' => 'audio/aac',
+    ];
+
     /** @var WeakMap<UploadedFileInterface, ImageFileEntity> */
     private WeakMap $memo;
 
@@ -66,13 +99,14 @@ final class InputMediaStore
     /**
      * Every input file on a generation's params, in submission order, each
      * marked with the zone it came in (`slot`: images, frames, media_<key>) so
-     * Remix puts it back where it was (27/10). Only pictures are kept.
+     * Remix puts it back where it was (27/10). Pictures wherever they came;
+     * videos and sounds from a media zone too (recette 02/11).
      *
      * A file that cannot be stored is skipped rather than fatal: losing the
      * record of a reference image is not a reason to fail a generation the
      * provider is perfectly able to run.
      *
-     * @return ImageFileEntity[]
+     * @return AbstractFileEntity[]
      */
     public function storeAll(
         array $params,
@@ -94,7 +128,9 @@ final class InputMediaStore
                 }
 
                 try {
-                    $stored = $this->store($file, $workspace, $user);
+                    $stored = str_starts_with($key, 'media_') && $this->mediaType($file) !== null
+                        ? $this->storeMedia($file, $workspace, $user)
+                        : $this->store($file, $workspace, $user);
                     $stored->addMeta('slot', $key);
                     $files[] = $stored;
                 } catch (Throwable) {
@@ -174,6 +210,96 @@ final class InputMediaStore
     }
 
     /**
+     * A reference video or sound, kept private: only Remix reads it back.
+     * Copied in chunks rather than read whole, a video can be large.
+     *
+     * @throws InvalidArgumentException on an unsupported type or size
+     */
+    private function storeMedia(
+        UploadedFileInterface $file,
+        WorkspaceEntity $workspace,
+        ?UserEntity $user,
+    ): FileEntity {
+        $mime = $this->mediaType($file);
+        if ($mime === null) {
+            throw new InvalidArgumentException('Unsupported media type');
+        }
+
+        [$ext, $max] = self::MEDIA_POLICY[$mime];
+        if (($file->getSize() ?? 0) > $max) {
+            throw new InvalidArgumentException('Media exceeds the allowed size');
+        }
+
+        $stream = $file->getStream();
+        $copy = fopen('php://temp', 'w+b');
+        if ($copy === false) {
+            throw new InvalidArgumentException('Media could not be read');
+        }
+
+        try {
+            $this->rewind($stream);
+            $size = 0;
+            while (!$stream->eof()) {
+                $chunk = $stream->read(1024 * 1024);
+                if ($chunk === '') {
+                    break;
+                }
+
+                $size += strlen($chunk);
+                if ($size > $max) {
+                    throw new InvalidArgumentException('Media exceeds the allowed size');
+                }
+
+                fwrite($copy, $chunk);
+            }
+            $this->rewind($stream);
+            rewind($copy);
+
+            $key = $this->cdn->generatePath($ext, $workspace, $user);
+            $this->cdn->writeStream($key, $copy);
+        } finally {
+            fclose($copy);
+        }
+
+        $entity = new FileEntity(
+            new Storage($this->cdn->getAdapterLookupKey()),
+            new ObjectKey($key),
+            new Url($this->cdn->getUrl($key)),
+            new Size($size),
+        );
+
+        $entity->addMeta('name', $file->getClientFilename());
+        $entity->addMeta('mime', $mime);
+
+        return $entity;
+    }
+
+    /**
+     * The video or sound type the bytes say, never the one the client
+     * declared. Null for anything else, pictures included.
+     */
+    private function mediaType(UploadedFileInterface $file): ?string
+    {
+        try {
+            $stream = $file->getStream();
+            $this->rewind($stream);
+            $head = $stream->read(64 * 1024);
+            $this->rewind($stream);
+        } catch (Throwable) {
+            return null;
+        }
+
+        $mime = $head === '' ? false : (new finfo(FILEINFO_MIME_TYPE))->buffer($head);
+        if (!is_string($mime)) {
+            return null;
+        }
+
+        $mime = self::MEDIA_ALIASES[$mime] ?? $mime;
+
+        return isset(self::MEDIA_POLICY[$mime]) ? $mime : null;
+    }
+
+    /**
      * The params as they should be remembered: what the user submitted, minus
      * the upload objects, which serialize to `{}` and are held as file
      * entities instead.
@@ -205,7 +331,7 @@ final class InputMediaStore
      * Drop objects belonging to a generation that never happened. Best effort:
      * a leftover object is a smaller problem than masking the original error.
      *
-     * @param ImageFileEntity[] $files
+     * @param AbstractFileEntity[] $files
      */
     public function discard(array $files): void
     {
