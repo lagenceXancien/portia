@@ -29,6 +29,7 @@ URL.revokeObjectURL = vi.fn();
 
 import Alpine from 'alpinejs';
 import { imagineView } from '../../resources/assets/js/app/imagine.js';
+import { videoView } from '../../resources/assets/js/app/video.js';
 
 /**
  * The Twig snippet as the browser gets it: comments gone, each translated
@@ -65,17 +66,26 @@ const services = () => [{
 
 let started = false;
 
-async function mount(html) {
+const videoServices = () => [{
+    key: 'svc',
+    name: 'Svc',
+    models: [
+        { key: 'video/a', name: 'A', granted: true, config: { frames: { limit: 1 } } },
+    ],
+}];
+
+async function mount(html, studioName = 'imagine', catalog = services()) {
     if (!started) {
         window.Alpine = Alpine;
         imagineView();
+        videoView();
         Alpine.start();
         started = true;
     }
 
-    window.__services = services();
+    window.__services = catalog;
     const host = document.createElement('div');
-    host.setAttribute('x-data', 'imagine(null, window.__services, null, {})');
+    host.setAttribute('x-data', `${studioName}(null, window.__services, null, {})`);
     host.innerHTML = html;
     document.body.appendChild(host);
     await settle();
@@ -123,8 +133,10 @@ describe('a reference the model will not send is bordered in amber', () => {
 
         expect(held.querySelector('img').getAttribute('src')).toBe('blob:held.png');
         expect(held.classList).toContain('border-alert');
+        expect(held.classList).toContain('opacity-50');
         expect(held.classList).not.toContain('border-line');
         expect(sent.querySelector('img').getAttribute('src')).toBe('blob:sent.png');
+        expect(sent.classList).not.toContain('opacity-50');
         expect(sent.classList).toContain('border-line');
         expect(sent.classList).not.toContain('border-alert');
     });
@@ -158,5 +170,31 @@ describe('a reference the model will not send is bordered in amber', () => {
         const thumbs = [...host.querySelectorAll('div[title]')].filter(el => el.querySelector('img'));
         expect(thumbs).toHaveLength(2);
         thumbs.forEach(el => expect(el.classList).not.toContain('border-alert'));
+    });
+
+    it('in the Video Studio too, on the frames past the limit', async () => {
+        const frames = () => [{ source: 'file', file: png('start.png') }, { source: 'file', file: png('end.png') }];
+
+        const panel = await mount(options(), 'video', videoServices());
+        panel.studio.frameItems = frames();
+        await settle();
+
+        const [sent, held] = [...panel.host.querySelectorAll('div[title]')].filter(el => el.querySelector('img'));
+        expect(held.querySelector('img').getAttribute('src')).toBe('blob:end.png');
+        expect(held.classList).toContain('border-alert');
+        expect(held.classList).toContain('opacity-50');
+        expect(sent.classList).toContain('border-line');
+        expect(sent.classList).not.toContain('border-alert');
+        expect(panel.host.textContent).toContain('This model accepts 1 reference: only the first will be sent.');
+
+        const pile = await mount(composer(), 'video', videoServices());
+        pile.studio.frameItems = frames();
+        await settle();
+
+        const [sentChip, heldChip] = [...pile.host.querySelectorAll('button span')];
+        expect(heldChip.querySelector('img').getAttribute('src')).toBe('blob:end.png');
+        expect(heldChip.classList).toContain('border-alert');
+        expect(sentChip.classList).toContain('border-line');
+        expect(sentChip.classList).not.toContain('border-alert');
     });
 });
