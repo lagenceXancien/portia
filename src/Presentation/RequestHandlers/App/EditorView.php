@@ -64,6 +64,7 @@ class EditorView extends AppView implements RequestHandlerInterface
         private ?\Ai\Infrastructure\Services\CostCalculator $costs = null,
         private ?\Presentation\Services\DocumentTemplates $templates = null,
         private ?\Access\Domain\Services\AccessDecisionService $access = null,
+        private ?\Ai\Application\Services\ModelGate $gate = null,
     ) {
     }
 
@@ -83,7 +84,9 @@ class EditorView extends AppView implements RequestHandlerInterface
                     ? \Shared\Infrastructure\Uploads\UploadPolicy::MEETING_MAX_BYTES
                     : \Shared\Infrastructure\Uploads\UploadPolicy::AUDIO_MAX_BYTES,
                 'credits_per_minute' => $this->costs !== null
-                    ? (float) $this->costs->calculate(60, new \Ai\Domain\ValueObjects\Model(\Ai\Infrastructure\Services\OpenAi\TranscriptionService::DIARIZE))->value
+                    // The model Réunions runs today: Scribe v2 once the admin enables it (10/11).
+                    ? (float) $this->costs->calculate(60, $this->gate?->firstUsable(...\Ai\Application\Services\AudioTranscriptionService::MEETING_MODELS)
+                        ?? new \Ai\Domain\ValueObjects\Model(\Ai\Infrastructure\Services\OpenAi\TranscriptionService::DIARIZE))->value
                     : null,
             ],
         ];

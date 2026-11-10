@@ -59,6 +59,7 @@ class Transcribe extends AbstractMediaTool implements ToolInterface
 
         #[Inject('option.features.tools.generate_media.is_enabled')]
         private ?bool $isEnabled = null,
+        private ?\Ai\Application\Services\ModelGate $gate = null,
     ) {
         parent::__construct($catalogue, $files, $streamFactory, $registry);
 
@@ -66,6 +67,24 @@ class Transcribe extends AbstractMediaTool implements ToolInterface
             $aiServiceFactory,
             TranscriptionServiceInterface::class
         );
+    }
+
+    /**
+     * The plan's model that hears best and is switched on: the meeting models (speakers) before the
+     * text ones, Scribe v2 before OpenAI's that stop on 26/02/2027 (10/11). Was the first in the list.
+     *
+     * @param non-empty-list<string> $granted
+     */
+    private function preferred(array $granted): string
+    {
+        $order = [...\Ai\Application\Services\AudioTranscriptionService::MEETING_MODELS, ...\Ai\Application\Services\AudioTranscriptionService::TEXT_MODELS];
+        foreach ($order as $key) {
+            if (in_array($key, $granted, true) && ($this->gate === null || $this->gate->isUsable(new \Ai\Domain\ValueObjects\Model($key)))) {
+                return $key;
+            }
+        }
+
+        return $granted[0];
     }
 
     #[Override]
@@ -181,7 +200,7 @@ class Transcribe extends AbstractMediaTool implements ToolInterface
             $workspace,
             $user,
             $this->upload($file),
-            $granted[0]
+            $this->preferred($granted)
         );
 
         if (isset($params['language']) && is_string($params['language'])) {

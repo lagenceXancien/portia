@@ -161,6 +161,7 @@ class AiModuleBootstrapper implements BootstrapperInterface
             ->register(OpenAi\EmbeddingService::class)
             ->register(ElevenLabs\SpeechService::class)
             ->register(ElevenLabs\VoiceIsolatorService::class)
+            ->register(ElevenLabs\TranscriptionService::class)
             ->register(Speechify\SpeechService::class)
             ->register(Speechify\VoiceCloningService::class)
             ->register(Google\SpeechService::class)
