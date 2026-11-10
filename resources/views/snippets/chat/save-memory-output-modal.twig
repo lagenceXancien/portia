@@ -1,6 +1,6 @@
 <modal-element :name="modalName('save-memory-output')">
 	<template x-if="memorySaveDraft">
-		<form class="flex flex-col gap-8 modal" @submit.prevent="saveMemoryOutput()">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="saveMemoryOutput()">
 			<div class="flex justify-between items-center">
 				<div class="min-w-0">
 					<h2 class="text-xl" x-text="memorySaveModalTitle()">{{ p__('heading', 'Save to folder memory') }}</h2>

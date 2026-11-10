@@ -7,7 +7,7 @@
 
 <modal-element name="mission-share-modal">
 	<template x-if="selected">
-		<form class="flex flex-col gap-8 modal" @submit.prevent="shareFollowUp()" aria-labelledby="mission-share-title">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="shareFollowUp()" aria-labelledby="mission-share-title">
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl" id="mission-share-title">{{ __('Share full tracking') }}</h2>
 				{% include "/snippets/modal-close.twig" %}
@@ -27,7 +27,7 @@
 
 <modal-element name="mission-resume-modal">
 	<template x-if="selected">
-		<form class="flex flex-col gap-8 modal" @submit.prevent="resumeConfirmed = true; prepareResume()">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="resumeConfirmed = true; prepareResume()">
 			<div class="flex flex-col gap-2">
 				<h2 class="text-xl">{{ __('Resume this request') }}</h2>
 				<p class="text-content-dimmed">{{ __('The request restarts with the same instructions and the same documents, the ones you already confirmed.') }}</p>

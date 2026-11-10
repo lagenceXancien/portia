@@ -3,7 +3,7 @@
 	{% if _resource %}
 	<template x-if="{{ _resource }}">
 	{% endif %}
-		<form class="flex flex-col gap-8 modal" @submit.prevent="{{ action|default('deleteResource(currentResource)') }}">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="{{ action|default('deleteResource(currentResource)') }}">
 			<div class="flex flex-col gap-2">
 				{# heading is optional: plugins built before the modal redesign don't pass it #}
 				{% if heading is defined and heading %}

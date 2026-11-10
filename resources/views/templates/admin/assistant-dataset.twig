@@ -220,7 +220,7 @@ assistant({{ assistant|json_encode|raw }})
 
 	<modal-element name="new-page">
 		<x-form>
-			<form class="flex flex-col gap-8 modal" @submit.prevent="addPage($refs.url.value)">
+			<form class="flex flex-col gap-6 modal" @submit.prevent="addPage($refs.url.value)">
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl">{{ p__('heading', 'New page') }}</h2>
 

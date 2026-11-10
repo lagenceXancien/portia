@@ -82,7 +82,7 @@ account({{ user|json_encode|raw }})
 			</section>
 
 			<modal-element name="api-confirmation-modal">
-				<form class="flex flex-col gap-8 modal" @submit.prevent>
+				<form class="flex flex-col gap-6 modal" @submit.prevent>
 					<div class="flex justify-between items-center">
 						<h2 class="text-xl">{{ p__('heading', 'New API key') }}</h2>
 
@@ -103,7 +103,7 @@ account({{ user|json_encode|raw }})
 			</modal-element>
 
 			<modal-element name="api-revoke-modal">
-				<form class="flex flex-col gap-8 modal" @submit.prevent>
+				<form class="flex flex-col gap-6 modal" @submit.prevent>
 					<div class="flex justify-between items-center">
 						<h2 class="text-xl">{{ p__('heading', 'Revoke API key') }}</h2>
 
@@ -128,7 +128,7 @@ account({{ user|json_encode|raw }})
 			</modal-element>
 
 			<modal-element name="api-modal">
-				<form class="flex flex-col gap-8 modal" @submit.prevent>
+				<form class="flex flex-col gap-6 modal" @submit.prevent>
 					<div class="flex justify-between items-center">
 						<h2 class="text-xl">{{ p__('heading', 'New API key') }}</h2>
 

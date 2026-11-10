@@ -1,6 +1,6 @@
 <modal-element name="new-file-source-modal">
 	<div x-data="source">
-		<form class="flex flex-col gap-8 modal" @submit.prevent="create">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="create">
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'Add files') }}</h2>
 
@@ -113,7 +113,7 @@
 
 <modal-element name="new-link-source-modal">
 	<div x-data="source">
-		<div class="flex flex-col gap-8 modal">
+		<div class="flex flex-col gap-6 modal">
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'Add links') }}</h2>
 
@@ -194,7 +194,7 @@
 
 <modal-element name="select-source-modal">
 	<div x-data="source({ fetch: true })">
-		<div class="flex flex-col gap-8 modal" @submit.prevent="create">
+		<div class="flex flex-col gap-6 modal" @submit.prevent="create">
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'Select documents') }}</h2>
 

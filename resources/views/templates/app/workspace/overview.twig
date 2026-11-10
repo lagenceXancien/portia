@@ -976,7 +976,7 @@
 
 	<modal-element name="workspace-name" x-data="workspace">
 		<x-form>
-			<form class="flex flex-col gap-8 modal" @submit.prevent="rename($store.workspace.id, $refs.name.value)">
+			<form class="flex flex-col gap-6 modal" @submit.prevent="rename($store.workspace.id, $refs.name.value)">
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl">{{ p__('heading', 'Rename workspace') }}</h2>
 
@@ -1005,7 +1005,7 @@
 
 	<modal-element name="workspace-invite" x-data="workspace">
 		<x-form>
-			<form class="flex flex-col gap-8 modal" @submit.prevent="inviteMember($store.workspace.id, $refs.email.value)">
+			<form class="flex flex-col gap-6 modal" @submit.prevent="inviteMember($store.workspace.id, $refs.email.value)">
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl">{{ p__('heading', 'Invite member') }}</h2>
 

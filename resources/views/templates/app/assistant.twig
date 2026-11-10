@@ -590,7 +590,7 @@ assistant(
 	} %}
 
 	<modal-element name="assistant-public-sources-modal">
-		<form class="flex flex-col gap-8 modal" @submit.prevent="confirmPublicSources()">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="confirmPublicSources()">
 			<div class="flex flex-col gap-2">
 				<h2 class="text-xl">{{ p__('heading', 'Publish assistant') }}</h2>
 				<p class="text-content-dimmed">{{ __('This assistant has sources. Do you want to publish it?') }}</p>

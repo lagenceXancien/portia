@@ -732,7 +732,7 @@
 
 		<modal-element name="work-folder-profile">
 			<x-form>
-				<form class="modal flex flex-col gap-8" @submit.prevent="saveFolderProfile()">
+				<form class="modal flex flex-col gap-6" @submit.prevent="saveFolderProfile()">
 					<div class="flex justify-between items-center">
 						<h2 class="text-xl" x-text="folder.type === 'project' ? '{{ p__('heading', 'Edit project context')|e('js') }}' : '{{ p__('heading', 'Edit client profile')|e('js') }}'">
 							{{ p__('heading', 'Edit client profile') }}
@@ -923,7 +923,7 @@
 
 		<modal-element name="work-folder-child-project">
 			<x-form>
-				<form class="modal flex flex-col gap-8" @submit.prevent="createChildProject()">
+				<form class="modal flex flex-col gap-6" @submit.prevent="createChildProject()">
 					<div class="flex justify-between items-center">
 						<h2 class="text-xl" x-text="folder.type === 'client' ? `{{ p__('heading', 'New project') }}` : `{{ p__('heading', 'New subfolder') }}`">{{ p__('heading', 'New project') }}</h2>
 						{% include "snippets/modal-close.twig" %}
@@ -956,7 +956,7 @@
 
 		<modal-element name="work-folder-person">
 			<x-form>
-				<form class="modal flex flex-col gap-8" @submit.prevent="savePerson()">
+				<form class="modal flex flex-col gap-6" @submit.prevent="savePerson()">
 					<div class="flex justify-between items-center">
 						<h2 class="text-xl">
 							<span x-show="!currentPerson">{{ p__('heading', 'Add a client contact') }}</span>
@@ -1015,7 +1015,7 @@
 
 		<modal-element name="work-folder-item">
 			<x-form>
-				<form class="modal flex flex-col gap-8" @submit.prevent="saveItem()">
+				<form class="modal flex flex-col gap-6" @submit.prevent="saveItem()">
 					<div class="flex justify-between items-center">
 						<h2 class="text-xl" x-text="memoryItemModalTitle()"></h2>
 
@@ -1277,7 +1277,7 @@
 
 		<modal-element name="work-folder-link">
 			<x-form>
-				<form class="modal flex flex-col gap-8" @submit.prevent="saveLink()">
+				<form class="modal flex flex-col gap-6" @submit.prevent="saveLink()">
 					<div class="flex justify-between items-center">
 						<h2 class="text-xl">
 							<span x-show="!currentLink && !currentTaskForLink">{{ p__('heading', 'Link an item') }}</span>

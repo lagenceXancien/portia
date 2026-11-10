@@ -127,7 +127,7 @@ models({{ directory|json_encode|raw }},
 
 	<modal-element name="model-modal">
 		<x-form>
-			<form class="flex flex-col gap-8 modal" @submit.prevent="save($event)">
+			<form class="flex flex-col gap-6 modal" @submit.prevent="save($event)">
 				<div class="flex justify-between items-center">
 					<div class="flex flex-col items-start gap-1">
 						<div class="font-semibold text-xs text-content-dimmed">
@@ -695,7 +695,7 @@ models({{ directory|json_encode|raw }},
 
 	<modal-element name="model">
 		<template x-if="currentResource">
-			<div @submit.prevent="modal.close()" class="flex flex-col gap-8 modal">
+			<div @submit.prevent="modal.close()" class="flex flex-col gap-6 modal">
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl">{{ p__('heading', 'Model details') }}</h2>
 
@@ -891,7 +891,7 @@ models({{ directory|json_encode|raw }},
   } %}
 
 	<modal-element name="import-modal">
-		<div class="flex flex-col gap-8 modal">
+		<div class="flex flex-col gap-6 modal">
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'Import models') }}</h2>
 

@@ -12,7 +12,7 @@
 {% include "/snippets/models-modal.twig" with { modal_name: "modalName('models')" } %}
 
 <modal-element :name="modalName('chat-options')">
-	<form @submit.prevent="applyOptions" class="flex flex-col gap-8 modal">
+	<form @submit.prevent="applyOptions" class="flex flex-col gap-6 modal">
 		<div class="flex justify-between items-center">
 			<h2 class="text-xl">{{ p__('heading', 'Options') }}</h2>
 
@@ -71,7 +71,7 @@
 </modal-element>
 
 <modal-element :name="modalName('assistant-list-modal')">
-	<div class="flex flex-col gap-8 modal">
+	<div class="flex flex-col gap-6 modal">
 		<div class="flex justify-between items-center">
 			<h2 class="text-xl">{{ p__('heading', 'Assistants') }}</h2>
 
@@ -147,7 +147,7 @@
 {# Avatawork: the work folder a conversation reads from. The assistants
    modal's pattern — search, one-column list of boxes, check on the current. #}
 <modal-element :name="modalName('work-folder-context')">
-	<div class="flex flex-col gap-8 modal">
+	<div class="flex flex-col gap-6 modal">
 		<div class="flex justify-between items-center">
 			<h2 class="text-xl">{{ p__('heading', 'Work context') }}</h2>
 

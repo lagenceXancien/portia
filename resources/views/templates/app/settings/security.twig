@@ -125,7 +125,7 @@ account({{ user|json_encode|raw }})
 			</section>
 
 			<modal-element name="delete-account-modal">
-				<form class="flex flex-col gap-8 modal" @submit.prevent="deleteAccount()">
+				<form class="flex flex-col gap-6 modal" @submit.prevent="deleteAccount()">
 					<div class="flex flex-col gap-2">
 						<div class="flex justify-between items-center">
 							<h2 class="text-xl">{{ p__('heading', 'Request account erasure') }}</h2>

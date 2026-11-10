@@ -9,7 +9,7 @@
 #}
 <modal-element name="private-off-modal" x-data>
 	<template x-if="$store.privateMode.summary">
-		<form class="flex flex-col gap-8 modal" @submit.prevent="$store.privateMode.off()">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="$store.privateMode.off()">
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'Turn off private mode?') }}</h2>
 				{% include "/snippets/modal-close.twig" %}

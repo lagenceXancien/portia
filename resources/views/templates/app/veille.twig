@@ -834,7 +834,7 @@
      leaves it alone while this modal is open (editingSettings()). #}
   <modal-element name="watch-settings-modal">
     <template x-if="selectedWatch">
-      <form class="flex flex-col gap-8 modal" @submit.prevent="saveSettings()" aria-labelledby="watch-settings-title">
+      <form class="flex flex-col gap-6 modal" @submit.prevent="saveSettings()" aria-labelledby="watch-settings-title">
         <div class="flex justify-between items-center">
           <h2 class="text-xl" id="watch-settings-title">{{ p__('heading', 'Watch settings') }}</h2>
           {% include "/snippets/modal-close.twig" %}
@@ -954,7 +954,7 @@
 
   {# Creation, one step per screen like V5's preset wizard. #}
   <modal-element name="watch-create-modal">
-    <form class="flex flex-col gap-8 modal" @submit.prevent="createStep < 3 ? nextCreateStep() : createWatch()" aria-labelledby="watch-create-title">
+    <form class="flex flex-col gap-6 modal" @submit.prevent="createStep < 3 ? nextCreateStep() : createWatch()" aria-labelledby="watch-create-title">
       <div class="flex justify-between items-center">
         <div>
           <h2 class="text-xl" id="watch-create-title">{{ p__('heading', 'New watch') }}</h2>

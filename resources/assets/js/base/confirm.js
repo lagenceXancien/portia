@@ -9,7 +9,7 @@ export function confirmWindow({ heading, message, confirm, danger = true }) {
         const modal = document.createElement('modal-element');
         modal.className = 'open';
         modal.innerHTML = `
-            <div class="flex flex-col gap-8 modal" role="alertdialog" aria-modal="true">
+            <div class="flex flex-col gap-6 modal" role="alertdialog" aria-modal="true">
                 <div class="flex flex-col gap-2">
                     <h2 class="text-xl"></h2>
                     <p class="font-bold text-content-dimmed"></p>

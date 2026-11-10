@@ -749,7 +749,7 @@ workspace({{ current_workspace|json_encode|raw }},
 
 <modal-element name="workspace-name">
 	<x-form>
-		<form class="flex flex-col gap-8 modal" @submit.prevent="rename($refs.name.value)">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="rename($refs.name.value)">
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'Rename workspace') }}</h2>
 
@@ -778,7 +778,7 @@ workspace({{ current_workspace|json_encode|raw }},
 
 <modal-element name="workspace-subscription">
 	<x-form>
-		<form class="flex flex-col gap-8 modal" @submit.prevent="subscribe($refs.plan.value)">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="subscribe($refs.plan.value)">
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'New subscription') }}</h2>
 
@@ -830,7 +830,7 @@ workspace({{ current_workspace|json_encode|raw }},
     value: workspace.credit_count === null ? workspace.credit_count : ''
 }">
   <x-form>
-    <form class="flex flex-col gap-8 modal"
+    <form class="flex flex-col gap-6 modal"
       @submit.prevent="adjustCredits(value, total)">
       <div class="flex justify-between items-center"> 
         <h2 class="text-xl">{{ p__('heading', 'Adjust add-on credits') }}</h2>
@@ -921,7 +921,7 @@ workspace({{ current_workspace|json_encode|raw }},
 } %}
 
 <modal-element name="workspace-knowledge-approval-modal">
-	<form class="flex flex-col gap-8 modal" @submit.prevent="saveKnowledgeApproval(true)">
+	<form class="flex flex-col gap-6 modal" @submit.prevent="saveKnowledgeApproval(true)">
 		<div class="flex flex-col gap-2">
 			<h2 class="text-xl">{{ __('Approve secure check V2') }}</h2>
 			<p class="text-content-dimmed">{{ __('Only approve this pilot after validating that SharePoint permissions are actually enforced.') }}</p>
