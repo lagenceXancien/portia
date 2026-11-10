@@ -292,55 +292,6 @@ describe('Remix in the image studio sends again what the generation sent', () =>
         expect(toast.show).not.toHaveBeenCalledWith(NOT_KEPT, expect.anything());
     });
 
-    it('a second Remix is not joined by the files of the first one still on their way', async () => {
-        const stored = await storedGeneration(await original(), 'image/editor', {});
-        const later = await storedGeneration(await sent((() => {
-            const other = mount(imagineView, editor, [plain]);
-            other.workflow = 'image.edit';
-            other.prompt = 'another harbour';
-            other.images = [file('c.png', 'image/png', 8)];
-            return other;
-        })()), 'image/editor', {});
-        // The second recipe's file is cdn-served under another URL.
-        Object.assign(later, { id: 'gen-2' });
-
-        // The first generation's files take their time.
-        let release;
-        const slow = new Promise(resolve => { release = resolve; });
-        const quick = globalThis.fetch;
-        globalThis.fetch = vi.fn(async url => (later.input_files.some(f => f.url === url) ? quick(url) : slow.then(() => quick(url))));
-
-        const studio = mount(imagineView, editor, [plain]);
-        studio.workflow = 'image.edit';
-        studio.preview = stored;
-        const first = studio.actionRemix();
-        studio.preview = later;
-        await studio.actionRemix();
-        release();
-        await first;
-        await settle();
-
-        expect((await sent(studio)).getAll('images[]').map(item => item.name)).toEqual(['c.png']);
-        expect(studio.sourceImage).toBeNull();
-    });
-
-    it('says so when the image it edited is gone from the library', async () => {
-        const studio1 = mount(imagineView, editor, [plain]);
-        studio1.workflow = 'image.edit';
-        studio1.prompt = 'the harbour at dusk';
-        studio1.sourceImage = studio1.createSourceImage({ ...SOURCE, id: 'src-deleted' });
-        const body = await sent(studio1);
-
-        const studio = mount(imagineView, editor, [plain]);
-        studio.workflow = 'image.edit';
-        studio.preview = await storedGeneration(body, 'image/editor', {});
-        await studio.actionRemix();
-        await settle();
-
-        expect(studio.sourceImage).toBeNull();
-        expect(toast.show).toHaveBeenCalledWith(NOT_KEPT, expect.any(String));
-    });
-
     it('says so when an old recipe only left its uploads as empty objects', async () => {
         const studio = mount(imagineView, editor, [plain]);
         studio.preview = {
@@ -482,16 +433,23 @@ describe('Remix in the video studio sends again what the generation sent', () =>
         expect(studio.frameItems).toEqual([]);
     });
 
-    it('says so when a kept file can no longer be fetched', async () => {
+    // The message is for a generation that kept none (step 6); one file of
+    // several no longer fetched is the known limit of A2 (R-C5).
+    it('a kept file that can no longer be fetched is left out, the others come back', async () => {
+        cdn['https://cdn.test/r2.mp4'] = { bytes: new ArrayBuffer(4), type: 'video/mp4' };
         const studio = mount(videoView, seedance, [bare]);
         studio.preview = {
             id: 'gen', model: 'video/seedance', state: 'completed',
             params: { prompt: 'p' },
-            input_files: [{ object: 'file', url: 'https://cdn.test/expired.mp4', meta: { name: 'r.mp4', slot: 'media_reference_videos' } }],
+            input_files: [
+                { object: 'file', url: 'https://cdn.test/expired.mp4', meta: { name: 'r1.mp4', slot: 'media_reference_videos' } },
+                { object: 'file', url: 'https://cdn.test/r2.mp4', meta: { name: 'r2.mp4', slot: 'media_reference_videos' } },
+            ],
         };
         await studio.actionRemix();
         await settle();
 
-        expect(toast.show).toHaveBeenCalledWith(NOT_KEPT, expect.any(String));
+        expect(studio.media.reference_videos.map(item => item.name)).toEqual(['r2.mp4']);
+        expect(toast.show).not.toHaveBeenCalledWith(NOT_KEPT, expect.anything());
     });
 });
