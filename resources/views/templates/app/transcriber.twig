@@ -500,7 +500,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 						<template x-for="row in taskDraft.rows" :key="row.action">
 							<li class="flex flex-wrap gap-x-3 gap-y-1 items-center py-1 sm:flex-nowrap">
 								<input type="checkbox" class="checkbox shrink-0" x-model="row.checked" :aria-label="row.title">
-								<input type="text" class="min-w-0 text-sm bg-transparent border-0 outline-hidden grow" maxlength="255" aria-label="{{ p__('label', 'Title')|e('html_attr') }}" x-model="row.title" :class="row.checked ? '' : 'text-content-dimmed'">
+								<input type="text" class="min-w-0 text-sm truncate bg-transparent border-0 outline-hidden grow" maxlength="255" aria-label="{{ p__('label', 'Title')|e('html_attr') }}" x-model="row.title" :class="row.checked ? '' : 'text-content-dimmed'">
 								<div class="relative shrink-0">
 									<button type="button" class="flex gap-2 items-center px-2 h-8 max-w-52 text-sm rounded-lg transition-colors hover:bg-line-dimmed disabled:opacity-50 disabled:pointer-events-none" :class="row.assignee_id ? '' : 'text-content-dimmed'" :disabled="!taskDraft.folder_id" aria-label="{{ p__('label', 'Assignee')|e('html_attr') }}" @click.stop="taskMenu = taskMenu === row.action ? null : row.action">
 										<template x-if="row.assignee_id">
