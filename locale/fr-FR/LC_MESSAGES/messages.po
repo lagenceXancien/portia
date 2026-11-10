@@ -47558,8 +47558,8 @@ msgstr "À quoi il sert (facultatif)"
 msgid "Remove “:name”? The runs already launched go on."
 msgstr "Retirer « :name » ? Les processus déjà lancés continuent."
 
-msgid "A process lays out who does what, in what order: tasks, Agents, approvals, the client’s answer. Launch it from a folder’s Processes tab."
-msgstr "Un processus dit qui fait quoi, et dans quel ordre : tâches, Agents, validations, réponse du client. Lancez-le depuis l’onglet Processus d’un dossier."
+msgid "A process lays out who does what, in what order: tasks, Agents, approvals, the client’s answer. Launch it from a folder’s Activity tab."
+msgstr "Un processus dit qui fait quoi, et dans quel ordre : tâches, Agents, validations, réponse du client. Lancez-le depuis l’onglet Activité d’un dossier."
 
 msgctxt "button"
 msgid "New process"
@@ -49921,3 +49921,19 @@ msgstr "Les masquer"
 
 msgid "Show them"
 msgstr "Les afficher"
+
+msgctxt "heading"
+msgid "Remove the block"
+msgstr "Retirer le bloc"
+
+msgctxt "heading"
+msgid "Redraw the process"
+msgstr "Redessiner le processus"
+
+msgctxt "heading"
+msgid "Remove the process"
+msgstr "Supprimer le processus"
+
+msgctxt "heading"
+msgid "Stop the process"
+msgstr "Arrêter le processus"

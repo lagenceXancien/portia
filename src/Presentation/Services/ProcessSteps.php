@@ -561,7 +561,7 @@ class ProcessSteps
         $task->setAssignee($assignee)->setMetadata([
             'process_run' => $run['id'], 'process_node' => $node['id'], 'process_kind' => $node['type'],
             'process_name' => $run['payload']['name'],
-        ] + $kind);
+        ] + FolderProgress::position($run, (string) $node['id']) + $kind);
         if (isset($node['config']['meet'])) {
             // The meeting's date is the task's (08/11).
             $task->setDueAt((new DateTime())->setTimestamp(self::meetAt($node['config']['meet'])));
