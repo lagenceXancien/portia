@@ -358,6 +358,33 @@ export function adapterReleased(adapter) {
 
 const familyKey = adapter => String(adapterProduct(adapter).family || adapter?.model?.key || '');
 
+/** The version number a card states (« 2.2 » of « Wan 2.2 5B », « 3.0 » of « Kling 3.0 Turbo Pro »), as numbers; [] when it states none. */
+function versionNumbers(adapter) {
+    const product = adapterProduct(adapter);
+    const text = [product.version, product.family, adapter?.model?.name].find(value => /\d/.test(String(value || '')));
+    const found = String(text || '').match(/\d+(?:\.\d+)*/);
+
+    return found ? found[0].split('.').map(Number) : [];
+}
+
+/** Whether `left` states a lower version than `right`; false when either states none. */
+function olderVersion(left, right) {
+    const [a, b] = [versionNumbers(left), versionNumbers(right)];
+
+    if (!a.length || !b.length) {
+        return false;
+    }
+
+    for (let index = 0; index < Math.max(a.length, b.length); index++) {
+        const difference = (a[index] || 0) - (b[index] || 0);
+        if (difference) {
+            return difference < 0;
+        }
+    }
+
+    return false;
+}
+
 /**
  * The studios' picker: maker, then line, the newest first, the older versions
  * folded away.
@@ -365,8 +392,10 @@ const familyKey = adapter => String(adapterProduct(adapter).family || adapter?.m
  * Inside a line, a card is dated by its own release month, else by its
  * family's (Kling 4.0 Edit is as new as Kling 4.0); undated cards come after
  * dated ones, retired ones last. The line's current version is the family of
- * its first card; every other card is a previous version. A line with no
- * date at all folds nothing.
+ * its first card; every other card is a previous version, unless it is
+ * undated and states a version at least as high (a Wan 3.0 that has no
+ * month yet is not a previous version of Wan 2.2). A line with no date at
+ * all folds nothing.
  *
  * Current and previous are decided on the whole list, before the search: a
  * search for « 2.6 » shows Kling 2.6 among the previous versions, opened,
@@ -423,8 +452,12 @@ export function groupPickerAdapters(adapters, { query = '', matches = () => true
                 .map(([line, cards]) => {
                     const sorted = [...cards].sort(newestFirst);
                     const lead = sorted[0];
+                    // Another family is an older version when it is dated, or when it
+                    // states a lower version; an undated Wan 3.0 is not older than Wan 2.2.
+                    const older = adapter => familyKey(adapter) !== familyKey(lead)
+                        && (releasedOf(adapter) !== '' || !versionNumbers(adapter).length || olderVersion(adapter, lead));
                     // An undated line says nothing of which version came first: nothing is folded.
-                    const current = sorted.filter(adapter => (!releasedOf(lead) || familyKey(adapter) === familyKey(lead))
+                    const current = sorted.filter(adapter => (!releasedOf(lead) || !older(adapter))
                         && (!adapterRetired(adapter) || adapterRetired(lead)));
                     const previous = sorted.filter(adapter => !current.includes(adapter));
                     const key = `line:${brand}/${line}`;
@@ -499,6 +532,8 @@ const kindLabel = kind => ({ image: __('Image'), video: __('Video'), audio: __('
 export function studioModelPickerBindings() {
     return {
         pickerOpen: readOpenGroups(),
+        // What the user chose to keep open, apart from what the picker opened itself.
+        pickerSaved: readOpenGroups(),
         pickerHover: null,
 
         groupedWorkflowAdapters(query = this.query) {
@@ -526,7 +561,13 @@ export function studioModelPickerBindings() {
             const open = new Set(this.pickerOpen);
             open.has(key) ? open.delete(key) : open.add(key);
             this.pickerOpen = open;
-            writeOpenGroups(open);
+
+            // Only what the user opened or closed is written down: the selected
+            // model's sections, opened for this visit, do not follow along.
+            const saved = new Set(this.pickerSaved);
+            open.has(key) ? saved.add(key) : saved.delete(key);
+            this.pickerSaved = saved;
+            writeOpenGroups(saved);
         },
 
         /** Enter in the search box: the first model the search shows that the plan includes. */
