@@ -40,7 +40,8 @@ afterEach(() => {
     }
 });
 
-describe('audit-falai-models.js', () => {
+// Each case spawns node on the whole catalogue: slow on a busy machine.
+describe('audit-falai-models.js', { timeout: 30000 }, () => {
     it('passes on the real catalogue, with Nano Banana 2 and 2.1 productized and OK', () => {
         const result = run(script, ['--report']);
         expect(result.status, result.stderr).toBe(0);

@@ -79,7 +79,7 @@ describe('la marque sur le vrai registre', () => {
     });
 
     it('range Kling sous Kuaishou', () => {
-        const kling = realAdapters().filter(card => familyOf(card).startsWith('Kling'));
+        const kling = realAdapters().filter(card => /kling/.test(card.key) || familyOf(card).startsWith('Kling'));
         expect(kling.length).toBeGreaterThan(10);
         expect([...new Set(kling.map(adapterBrand))]).toEqual(['Kuaishou']);
         expect(brandGroup('Kling')).toBeUndefined();
@@ -88,14 +88,20 @@ describe('la marque sur le vrai registre', () => {
     it('réunit Seedream et Seedance sous ByteDance', () => {
         const bytedance = brandGroup('ByteDance');
         expect(bytedance).toBeDefined();
-        expect(bytedance.adapters.some(card => card.key.includes('seedream'))).toBe(true);
-        expect(bytedance.adapters.some(card => card.key.includes('seedance'))).toBe(true);
+        // Par la clé : des cartes Seedance n'ont pas (encore) de fiche produit, donc pas de famille.
+        const seed = realAdapters().filter(card => /seed(ream|ance)/.test(card.key));
+        expect(seed.some(card => familyOf(card).startsWith('Seedream'))).toBe(true);
+        expect(seed.some(card => familyOf(card).startsWith('Seedance'))).toBe(true);
+        // Toutes, pas seulement quelques-unes : un « Bytedance » mal écrit ferait un second groupe.
+        const inGroup = new Set(bytedance.adapters.map(card => card.key));
+        const offered = seed.filter(card => !card.model.attributes?.deprecated);
+        expect(offered.filter(card => !inGroup.has(card.key)).map(card => card.key)).toEqual([]);
         expect(brandGroup('Seedream')).toBeUndefined();
         expect(brandGroup('Seedance')).toBeUndefined();
     });
 
     it('range FLUX sous Black Forest Labs', () => {
-        const flux = realAdapters().filter(card => familyOf(card).startsWith('FLUX'));
+        const flux = realAdapters().filter(card => /flux/.test(card.key) || familyOf(card).startsWith('FLUX'));
         expect(flux.length).toBeGreaterThan(5);
         expect([...new Set(flux.map(adapterBrand))]).toEqual(['Black Forest Labs']);
         expect(brandGroup('FLUX')).toBeUndefined();
@@ -111,6 +117,9 @@ describe('la marque sur le vrai registre', () => {
         const groups = groupAdaptersByBrand(realAdapters());
         const labels = groups.map(group => group.label);
         expect(new Set(labels).size).toBe(labels.length);
+        // Un même fabricant écrit de deux façons (« ByteDance », « Bytedance ») ferait deux groupes.
+        const folded = labels.map(label => label.toLowerCase().replace(/\s+/g, ''));
+        expect(folded.filter((label, index) => folded.indexOf(label) !== index)).toEqual([]);
         expect(labels).not.toContain('Image Tools');
         expect(labels).not.toContain('Kuaishou AI Team');
         expect(labels).not.toContain('Luma AI');
