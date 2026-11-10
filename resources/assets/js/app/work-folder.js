@@ -883,6 +883,8 @@ export function workFolderView() {
     dragging: null,
     dropOn: null,
     stageMenu: null,
+    // The clients with no stage yet (pipeline, 10/11): a count under the board; shown as a column on demand.
+    showUnstaged: false,
     expanded: {},
     sort: 'recent',
     isLoading: true,
@@ -1171,22 +1173,43 @@ export function workFolderView() {
       return ['client', 'project', 'system'].includes(type) ? 'tree' : null;
     },
 
-    /** The board's columns: each stage with the folders standing there, the latest moved first. */
+    /**
+     * The pipeline (10/11, after Yves found the board unclear): the clients only, a column per stage in the
+     * order of the processes, each card saying how far its process has gone, what is under way and who holds it.
+     * The clients with no stage are counted under it, and shown as a last column on demand.
+     */
     columns() {
       const named = Object.fromEntries(this.rootFolders.map((folder) => [folder.id, folder]));
-      const query = this.query.trim().toLowerCase();
       const placed = Object.entries(this.board.folders || {})
-        .filter(([id]) => named[id] && (!query || named[id].path.toLowerCase().includes(query)))
-        .map(([id, where]) => ({ ...named[id], ...where, href: `/app/work-folders/${id}`, at: new Date(where.at * 1000).toISOString() }))
+        .filter(([id]) => named[id]?.type === 'client' && this.onBoard(named[id]))
+        .map(([id, where]) => ({
+          ...named[id], ...where, href: `/app/work-folders/${id}`, at: new Date(where.at * 1000).toISOString(),
+          stats: { run: where.run || null, late_tasks_count: where.late_tasks_count || 0, people: where.people || [] },
+        }))
         .sort((left, right) => right.at.localeCompare(left.at));
-      // Clients with no stage yet come first (08/11): where a new lead starts.
-      const waiting = this.rootFolders
-        .filter((folder) => folder.type === 'client' && !this.board.folders?.[folder.id] && (!query || folder.path.toLowerCase().includes(query)))
-        .map((folder) => ({ ...folder, href: `/app/work-folders/${folder.id}` }));
+      const columns = (this.board.stages || []).map((stage) => ({ key: 'stage:' + stage, stage, label: stage, folders: placed.filter((folder) => folder.stage === stage) }));
+
+      return this.showUnstaged ? [...columns, { key: '', stage: '', label: __('No stage'), folders: this.unstaged() }] : columns;
+    },
+
+    onBoard(folder) {
+      const query = this.query.trim().toLowerCase();
+
+      return !query || folder.path.toLowerCase().includes(query);
+    },
+
+    unstaged() {
+      return this.rootFolders
+        .filter((folder) => folder.type === 'client' && !this.board.folders?.[folder.id] && this.onBoard(folder))
+        .map((folder) => ({ ...folder, href: `/app/work-folders/${folder.id}`, stats: {} }));
+    },
+
+    /** Where a card may go from its menu: the other stages, or none. */
+    stageChoices(current) {
       return [
-        { key: '', stage: '', label: __('No stage'), folders: waiting },
-        ...(this.board.stages || []).map((stage) => ({ key: 'stage:' + stage, stage, label: stage, folders: placed.filter((folder) => folder.stage === stage) })),
-      ];
+        ...(this.board.stages || []).map((stage) => ({ key: 'stage:' + stage, stage, label: stage })),
+        { key: '', stage: '', label: __('No stage') },
+      ].filter((one) => one.stage !== current);
     },
 
     /** The stages a card may go to, under its arrows; fixed to the screen so the scrolling row never cuts it. */
