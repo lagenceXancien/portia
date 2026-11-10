@@ -180,6 +180,12 @@ describe('the rows of the picker', () => {
         expect(refs(videos, 'fal-ai/kling-video/v3/4k', 'video.create', 'video')).toBe('Refs 2');
         expect(refs(images, 'fal-ai/flux-pro/v1.1', 'image.create', 'image')).toBe('Refs 1');
         expect(refs(images, 'fal-ai/flux/dev', 'image.create', 'image')).toBe('No refs');
+        // Under « All », only the zones one tool sends together add up: Kling O1's
+        // frames (Create) and references (Reference) never leave at once.
+        expect(refs(videos, 'fal-ai/kling-video/o1/image-to-video', 'all', 'video')).toBe('Refs 7');
+        // GPT Image 2 edits with its 10 images and the mask, which Create leaves out.
+        expect(refs(images, 'openai/gpt-image-2', 'all', 'image')).toBe('Refs 11');
+        expect(refs(images, 'openai/gpt-image-2', 'image.create', 'image')).toBe('Refs 10');
     });
 
     it('show the version unless the name already says it', () => {

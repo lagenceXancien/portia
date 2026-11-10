@@ -164,6 +164,20 @@ describe('the studios\' models modal', () => {
         expect(refs('fal-ai/kling-video/o3/pro')).toBe('Refs 4');
         // Kling O1 here keeps one zone, its 7 references: its frames are for Create.
         expect(refs('fal-ai/kling-video/o1/image-to-video')).toBe('Refs 7');
+
+        studio.selectWorkflow('video.edit');
+        await Alpine.nextTick();
+        await type(search, 'kling');
+        // Edit: the video to edit and its 4 reference images.
+        expect(refs('fal-ai/kling-video/o1/image-to-video')).toBe('Refs 5');
+
+        studio.selectWorkflow('all');
+        await Alpine.nextTick();
+        await type(search, 'kling');
+        // « All » shows every zone of Kling O1, but its tools never send them
+        // together: 2 frames, 7 references or a video and 4 images, so 7.
+        expect(refs('fal-ai/kling-video/o1/image-to-video')).toBe('Refs 7');
+        expect(refs('kling/v4')).toBe('Refs 15');
     });
 
     it('opens only the makers a search finds, and Enter picks the first result', async () => {

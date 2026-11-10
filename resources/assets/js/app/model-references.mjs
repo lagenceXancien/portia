@@ -44,6 +44,7 @@ export function referencesOf(model) {
         references.push({
             source: 'images',
             field: config.images.field || 'images',
+            workflows: workflowsOf(config.images),
             label: 'Images',
             limit: config.images.limit ?? null,
             kinds: mimeKinds(config.images.mime),
@@ -55,6 +56,7 @@ export function referencesOf(model) {
             source: 'frames',
             // In reference mode the frames leave on that field, which a media input may name too.
             field: config.frames.reference_mode || 'frames',
+            workflows: workflowsOf(config.frames),
             label: 'Frames',
             limit: config.frames.limit ?? null,
             mode: framesMode(config.frames),
@@ -67,6 +69,7 @@ export function referencesOf(model) {
             source: 'media_inputs',
             key: input.key,
             field: input.field || input.key,
+            workflows: workflowsOf(input),
             label: input.label || input.key,
             limit: input.limit ?? null,
             kinds: mimeKinds(input.mime),
@@ -85,13 +88,33 @@ export function referencesOf(model) {
  * not 20. A zone without a limit takes one.
  */
 export function referenceMax(model) {
+    const references = referencesOf(model);
+    const workflows = new Set(references.flatMap((reference) => reference.workflows));
+
+    // Zones tied to different tools never leave together: on the « All » tab
+    // Kling O1 offers 2 frames (Create), 7 references (Reference) and a video
+    // with 4 images (Edit), but one generation takes 7 at most, not 10.
+    if (!workflows.size) {
+        return fieldsTotal(references);
+    }
+
+    return Math.max(...[...workflows].map((workflow) => fieldsTotal(
+        references.filter((reference) => !reference.workflows.length || reference.workflows.includes(workflow)),
+    )));
+}
+
+function fieldsTotal(references) {
     const fields = new Map();
 
-    for (const reference of referencesOf(model)) {
+    for (const reference of references) {
         fields.set(reference.field, Math.max(fields.get(reference.field) || 0, reference.limit ?? 1));
     }
 
     return [...fields.values()].reduce((sum, limit) => sum + limit, 0);
+}
+
+function workflowsOf(zone) {
+    return Array.isArray(zone.workflows) ? zone.workflows : [];
 }
 
 /** The kinds of file those zones take, in REFERENCE_KINDS order; a zone without a mime list takes images. */
