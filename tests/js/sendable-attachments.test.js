@@ -62,9 +62,13 @@ describe('what leaves with the request, per references zone', () => {
         expect(plan.images.held).toEqual([file]);
     });
 
-    it('ignores a limit with no zone and an empty input', () => {
-        expect(sendableAttachments({}, { images: 3 })).toEqual({});
-        expect(sendableAttachments()).toEqual({});
+    it('sends nothing from a zone whose limit is negative or not a number', () => {
+        // slice(0, -1) would send all but the last one.
+        const negative = sendableAttachments({ images: ['a', 'b', 'c'] }, { images: -1 });
+        const garbled = sendableAttachments({ images: ['a', 'b'] }, { images: 'many' });
+
+        expect(negative.images).toEqual({ present: true, limit: 0, sent: [], held: ['a', 'b', 'c'] });
+        expect(garbled.images).toEqual({ present: true, limit: 0, sent: [], held: ['a', 'b'] });
     });
 });
 
