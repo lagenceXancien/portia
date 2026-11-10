@@ -965,10 +965,23 @@ test('The board by stage lines up the folders where their processes left them', 
   await page.locator('.menu[data-open]').getByRole('button', { name: quote }).click();
   await expect(quotes).toContainText(`Orange ${stamp}`);
   await expect(quotes.locator('.box', { hasText: `Orange ${stamp}` })).toContainText('À la main');
+  // The pipeline (10/11): a client's card says where its process stands; the clients with no stage are
+  // counted under the board, and shown as a last column on demand.
+  await expect(leads.locator('.box', { hasText: `Orange ${stamp}` }).or(quotes.locator('.box', { hasText: `Orange ${stamp}` }))).toBeVisible();
+  await quotes.locator('.box', { hasText: `Wave ${stamp}` }).getByRole('button', { name: 'Changer d’étape' }).click();
+  await page.locator('.menu[data-open]').getByRole('button', { name: 'Sans étape' }).click();
+  await expect(quotes).not.toContainText(`Wave ${stamp}`);
+  await page.getByRole('button', { name: /clients? sans étape/ }).click();
   const none = page.locator('section[aria-label="Sans étape"]');
-  await quotes.locator('.box', { hasText: `Wave ${stamp}` }).dragTo(none);
   await expect(none).toContainText(`Wave ${stamp}`);
+  // A card dragged onto a column moves there too.
+  await none.locator('.box', { hasText: `Wave ${stamp}` }).dragTo(leads);
+  await expect(leads).toContainText(`Wave ${stamp}`);
+  await leads.locator('.box', { hasText: `Wave ${stamp}` }).dragTo(none);
+  await expect(none).toContainText(`Wave ${stamp}`);
+  await page.screenshot({ path: 'test-results/processes/101-pipeline.png' });
   await page.reload();
+  await page.getByRole('button', { name: /clients? sans étape/ }).click({ timeout: 30000 });
   await expect(page.locator(`section[aria-label="${quote}"]`)).toContainText(`Orange ${stamp}`, { timeout: 30000 });
   await expect(page.locator('section[aria-label="Sans étape"]')).toContainText(`Wave ${stamp}`);
   await page.screenshot({ path: 'test-results/processes/39-tableau-a-la-main.png' });
