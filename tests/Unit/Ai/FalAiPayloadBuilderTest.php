@@ -72,6 +72,8 @@ final class FalAiPayloadBuilderTest extends TestCase
             $registry = $this->registryData($file);
             $keys = [];
             $productizedCount = 0;
+            $versioned = 0;
+            $dated = 0;
 
             self::assertIsArray($registry['directory'] ?? null, sprintf('%s must define a directory.', $file));
 
@@ -124,16 +126,20 @@ final class FalAiPayloadBuilderTest extends TestCase
                     if (array_key_exists('version', $product)) {
                         self::assertIsString($product['version'], sprintf('%s product.version must be a string.', $key));
                         self::assertNotSame('', trim($product['version']), sprintf('%s product.version must not be empty.', $key));
+                        $versioned++;
                     }
 
                     if (array_key_exists('released', $product)) {
                         self::assertIsString($product['released'], sprintf('%s product.released must be a string.', $key));
                         self::assertMatchesRegularExpression('/^\d{4}-(0[1-9]|1[0-2])$/', $product['released'], sprintf('%s product.released must be YYYY-MM.', $key));
+                        $dated++;
                     }
                 }
             }
 
             self::assertGreaterThan(0, $productizedCount, sprintf('%s should contain productized models.', $file));
+            self::assertGreaterThanOrEqual(82, $versioned, sprintf('%s should name the version of its image and video models.', $file));
+            self::assertGreaterThanOrEqual(63, $dated, sprintf('%s should name the release month of its image and video models.', $file));
         }
     }
 
