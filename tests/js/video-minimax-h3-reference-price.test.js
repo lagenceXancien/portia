@@ -69,7 +69,8 @@ describe('Hailuo H3 references in the studio price', () => {
     it('H3: each picture past the fifth adds its price', () => {
         const studio = studioOn('minimax/h3', 88);
 
-        for (const [images, extras] of [[0, 0], [5, 0], [6, 1], [9, 4]]) {
+        // Past the zone's nine, a picture is not sent, so not billed.
+        for (const [images, extras] of [[0, 0], [5, 0], [6, 1], [9, 4], [11, 4]]) {
             withReferences(studio, { images });
             expect(studio.generationEstimate()).toBeCloseTo(150 + extras * 88, 6);
         }
@@ -109,8 +110,10 @@ describe('Hailuo H3 references in the studio price', () => {
         studio.params = {};
         expect(studio.generationEstimate()).toBeCloseTo(150 + (15 * 6451.2 - 4096) / 1000 * 22, 6);
 
-        // Frames alone go to image-to-video: no reference token.
-        studio.frameItems = [frame()];
+        // Frames alone go to image-to-video: no reference token, even when two 1080P 21:9
+        // canvases (5,316 tokens) would pass the 4,096.
+        studio.frameItems = [frame(), frame()];
+        studio.params = { resolution: '1080P', aspect_ratio: '21:9' };
         withReferences(studio, {});
         expect(studio.generationEstimate()).toBeCloseTo(150, 6);
     });
