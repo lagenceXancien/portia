@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { adapterBrand, groupAdaptersByBrand } from '../../resources/assets/js/app/model-picker.js';
+import { adapterWorkflows, legacyAdapterWorkflows, publicModelName } from '../../resources/assets/js/app/model-workflows.js';
 
 /** La marque vient de `product.brand` ; la table des familles ne sert plus que de repli. */
 const adapter = (key, product) => ({ model: { key, name: key, attributes: {}, config: { product } } });
@@ -94,7 +95,39 @@ describe('la marque sur le vrai registre', () => {
     });
 });
 
+// Les 29 cartes qui n'avaient pas de fiche produit avant le ticket C2.
+const NEW_SHEETS = [
+    'gpt-image-2.5-sunburst', 'gpt-image-2.5-flare', 'gpt-image-2',
+    'grok-imagine-image-2.0', 'grok-imagine-image', 'grok-imagine-video-1.5', 'grok-imagine-video-1.5-lite', 'grok-imagine-video',
+    'blackforestlabs/flux-3/text-to-image', 'bytedance/seedance-2.5', 'bytedance/seedream/v5/pro', 'ideogram/v4.5',
+    'fal-ai/bytedance/seedream/v5/lite', 'google/gemini-omni-flash/v1.1', 'fal-ai/veo3.1/lite',
+    'blackforestlabs/flux-3', 'blackforestlabs/flux-3-max',
+    'fal-ai/kling-video/v3/turbo/pro', 'fal-ai/kling-video/v3/turbo/standard',
+    'minimax/h3-max', 'minimax/h3', 'alibaba/wan-3.0-prime', 'alibaba/wan-3.0',
+    'sd-ultra', 'sd-core', 'stable-diffusion-xl-1024-v1-0', 'clipdrop', 'luma/photon-1', 'luma/photon-flash-1',
+];
+
 describe('rien ne change encore à l’écran', () => {
+    it('une fiche ajoutée garde les onglets que le studio donnait à la carte', () => {
+        expect(NEW_SHEETS).toHaveLength(29);
+        const moved = NEW_SHEETS.map(realAdapter).filter(card => {
+            const kind = card.model.type;
+            const declared = adapterWorkflows(card, kind);
+            const before = legacyAdapterWorkflows(card, kind);
+            return JSON.stringify(declared) !== JSON.stringify(before);
+        });
+        expect(moved.map(card => card.key)).toEqual([]);
+        expect(NEW_SHEETS.every(key => realAdapter(key).model.config.product)).toBe(true);
+    });
+
+    it('une fiche ajoutée n’a pas de rang : la carte garde sa place dans les listes des studios', () => {
+        expect(NEW_SHEETS.filter(key => 'rank' in realAdapter(key).model.config.product)).toEqual([]);
+    });
+
+    it('une fiche ajoutée garde le nom affiché de la carte', () => {
+        expect(NEW_SHEETS.map(realAdapter).filter(card => publicModelName(card) !== card.model.name).map(card => card.key)).toEqual([]);
+    });
+
     // La fenêtre de choix affiche `provider.name || service` sous chaque modèle,
     // et son icône : la marque va dans `product.brand`, pas dans `provider`.
     it('les modèles servis en direct n’ont toujours pas de bloc provider', () => {
