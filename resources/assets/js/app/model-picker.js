@@ -389,8 +389,8 @@ export function groupPickerAdapters(adapters, { query = '', matches = () => true
     });
 
     const releasedOf = adapter => adapterReleased(adapter) || familyReleased.get(familyKey(adapter)) || '';
+    // Months compare as text, newest first; '' sorts below every month, so undated cards follow.
     const newestFirst = (left, right) => Number(adapterRetired(left)) - Number(adapterRetired(right))
-        || Number(!releasedOf(left)) - Number(!releasedOf(right))
         || releasedOf(right).localeCompare(releasedOf(left))
         || byRankThenName(left, right);
 
@@ -441,8 +441,7 @@ export function groupPickerAdapters(adapters, { query = '', matches = () => true
                     };
                 })
                 .filter(line => line.current.length || line.previous.length)
-                .sort((left, right) => Number(!left.released) - Number(!right.released)
-                    || right.released.localeCompare(left.released)
+                .sort((left, right) => right.released.localeCompare(left.released)
                     || left.label.localeCompare(right.label, 'fr'));
 
             if (!shownLines.length) {

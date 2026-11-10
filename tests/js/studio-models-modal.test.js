@@ -191,10 +191,13 @@ describe('the studios\' models modal', () => {
         const blocked = () => { throw new Error('blocked'); };
         useStorage({ getItem: blocked, setItem: blocked, removeItem: blocked });
 
-        await mount();
+        const { studio } = await mount();
         document.querySelector('[data-model-group="brand:Kuaishou"] > button').click();
         await Alpine.nextTick();
 
         expect(rowKeys()[0]).toBe('kling/v4');
+        // Alpine would swallow a throw from the click: the toggle itself must not throw.
+        expect(() => studio.togglePickerGroup('brand:Google')).not.toThrow();
+        expect(studio.pickerOpen.has('brand:Google')).toBe(true);
     });
 });
