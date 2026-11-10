@@ -292,14 +292,14 @@ function CreateWindow({ open, brief, drawing, choices, agents, onBrief, onDraw, 
     const choice = 'flex gap-3 items-start p-3 rounded-xl border text-start border-line-dimmed hover:border-line';
     return (
         <modal-element ref={ref} class={`group/modal ${open ? 'open' : ''}`}>
-            <div className="flex flex-col gap-5 modal" role="dialog" aria-modal="true" aria-labelledby="process-create-title">
+            <div className="flex flex-col gap-6 modal" role="dialog" aria-modal="true" aria-labelledby="process-create-title">
                 <div className="flex gap-4 justify-between items-start">
                     <div className="flex flex-col gap-1">
                         <h2 id="process-create-title">{p__('heading', 'New process')}</h2>
                         <p className="text-sm text-content-dimmed">{__('Start from an empty drawing or from a model, or describe it and the AI draws it.')}</p>
                     </div>
-                    <button type="button" className="flex justify-center items-center rounded-lg size-8 shrink-0 text-content-dimmed hover:bg-intermediate" aria-label={p__('button', 'Close')} onClick={onClose}>
-                        <i className="text-lg ti ti-x"></i>
+                    <button type="button" className="flex justify-center items-center rounded-full border border-transparent size-8 shrink-0 bg-line-dimmed hover:border-line" aria-label={p__('button', 'Close')} onClick={onClose}>
+                        <i className="text-xl ti ti-x"></i>
                     </button>
                 </div>
                 <div className="grid gap-2">

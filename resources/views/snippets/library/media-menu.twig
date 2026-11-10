@@ -94,7 +94,7 @@
 
 <modal-element name="library-media-rename">
     <template x-if="renameResource">
-        <form class="flex flex-col gap-8 modal" @submit.prevent="saveMediaRename()">
+        <form class="flex flex-col gap-6 modal" @submit.prevent="saveMediaRename()">
             <div class="flex justify-between items-center">
                 <h2 class="text-xl">{{ p__('heading', 'Rename') }}</h2>
                 {% include '/snippets/modal-close.twig' %}

@@ -732,7 +732,7 @@
 
 		<modal-element name="work-folder-profile">
 			<x-form>
-				<form class="modal flex flex-col gap-8" @submit.prevent="saveFolderProfile()">
+				<form class="modal flex flex-col gap-6" @submit.prevent="saveFolderProfile()">
 					<div class="flex justify-between items-center">
 						<h2 class="text-xl" x-text="folder.type === 'project' ? '{{ p__('heading', 'Edit project context')|e('js') }}' : '{{ p__('heading', 'Edit client profile')|e('js') }}'">
 							{{ p__('heading', 'Edit client profile') }}
@@ -910,7 +910,7 @@
 						<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()">
 							{{ p__('button', 'Cancel') }}
 						</button>
-						<button type="submit" class="button button-accent justify-center w-full sm:w-auto" :processing="isProcessing">
+						<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isProcessing">
 							{% include"/snippets/spinner.twig" %}
 							{{ p__('button', 'Save') }}
 						</button>
@@ -923,7 +923,7 @@
 
 		<modal-element name="work-folder-child-project">
 			<x-form>
-				<form class="modal flex flex-col gap-8" @submit.prevent="createChildProject()">
+				<form class="modal flex flex-col gap-6" @submit.prevent="createChildProject()">
 					<div class="flex justify-between items-center">
 						<h2 class="text-xl" x-text="folder.type === 'client' ? `{{ p__('heading', 'New project') }}` : `{{ p__('heading', 'New subfolder') }}`">{{ p__('heading', 'New project') }}</h2>
 						{% include "snippets/modal-close.twig" %}
@@ -945,7 +945,7 @@
 						<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()">
 							{{ p__('button', 'Cancel') }}
 						</button>
-						<button type="submit" class="button button-accent justify-center w-full sm:w-auto" :processing="isProcessing">
+						<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isProcessing">
 							{% include"/snippets/spinner.twig" %}
 							{{ p__('button', 'Create') }}
 						</button>
@@ -956,7 +956,7 @@
 
 		<modal-element name="work-folder-person">
 			<x-form>
-				<form class="modal flex flex-col gap-8" @submit.prevent="savePerson()">
+				<form class="modal flex flex-col gap-6" @submit.prevent="savePerson()">
 					<div class="flex justify-between items-center">
 						<h2 class="text-xl">
 							<span x-show="!currentPerson">{{ p__('heading', 'Add a client contact') }}</span>
@@ -1004,7 +1004,7 @@
 						<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()">
 							{{ p__('button', 'Cancel') }}
 						</button>
-						<button type="submit" class="button button-accent justify-center w-full sm:w-auto" :processing="isProcessing">
+						<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isProcessing">
 							{% include"/snippets/spinner.twig" %}
 							{{ p__('button', 'Save') }}
 						</button>
@@ -1015,7 +1015,7 @@
 
 		<modal-element name="work-folder-item">
 			<x-form>
-				<form class="modal flex flex-col gap-8" @submit.prevent="saveItem()">
+				<form class="modal flex flex-col gap-6" @submit.prevent="saveItem()">
 					<div class="flex justify-between items-center">
 						<h2 class="text-xl" x-text="memoryItemModalTitle()"></h2>
 
@@ -1047,7 +1047,7 @@
 							{{ p__('button', 'Cancel') }}
 						</button>
 
-						<button type="submit" class="button button-accent justify-center w-full sm:w-auto" :processing="isProcessing">
+						<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isProcessing">
 							{% include"/snippets/spinner.twig" %}
 							{{ p__('button', 'Save') }}
 						</button>
@@ -1252,8 +1252,8 @@
 					{# Un seul bouton primaire a la fois : Previsualiser porte l'accent
 					   tant qu'aucune liste n'existe, puis le cede a l'import. Quatre
 					   boutons de meme poids demandaient au lecteur de deviner l'ordre. #}
-					<div class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
-						<button type="button" class="button button-outline justify-center w-full sm:w-auto sm:me-auto" @click="modal.close()">
+					<div class="flex flex-col-reverse gap-3 sm:flex-row sm:flex-wrap sm:justify-end sm:items-center">
+						<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()">
 							{{ p__('button', 'Cancel') }}
 						</button>
 						{# Le site entier plutot que les 25 pages selectionnees : le
@@ -1277,7 +1277,7 @@
 
 		<modal-element name="work-folder-link">
 			<x-form>
-				<form class="modal flex flex-col gap-8" @submit.prevent="saveLink()">
+				<form class="modal flex flex-col gap-6" @submit.prevent="saveLink()">
 					<div class="flex justify-between items-center">
 						<h2 class="text-xl">
 							<span x-show="!currentLink && !currentTaskForLink">{{ p__('heading', 'Link an item') }}</span>
@@ -1391,7 +1391,7 @@
 							{{ p__('button', 'Cancel') }}
 						</button>
 
-						<button type="submit" class="button button-accent justify-center w-full sm:w-auto" :processing="isProcessing" :disabled="isProcessing || selectedLinkResourceIds.length === 0 || !linkAccessPreviewReady()">
+						<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isProcessing" :disabled="isProcessing || selectedLinkResourceIds.length === 0 || !linkAccessPreviewReady()">
 							{% include"/snippets/spinner.twig" %}
 							<span x-show="!currentLink" x-text="currentTaskForLink
 								? (selectedLinkResourceIds.length > 1 ? `{{ p__('button', 'Attach')|e('js') }} ${selectedLinkResourceIds.length}` : `{{ p__('button', 'Attach')|e('js') }}`)

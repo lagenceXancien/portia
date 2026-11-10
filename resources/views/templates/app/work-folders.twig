@@ -633,7 +633,7 @@
 					</div>
 
 					{# Stays in view while the form scrolls: « Create » is never below the fold. #}
-					<div class="flex sticky z-10 gap-2 px-6 pt-4 -mx-6 border-t sm:justify-end bg-main border-line-dimmed pb-[calc(1.5rem+env(safe-area-inset-bottom))] bottom-[calc(-1.5rem-env(safe-area-inset-bottom))] md:px-8 md:-mx-8 md:pb-8 md:-bottom-8">
+					<div class="flex gap-3 sm:justify-end">
 						<button type="button" class="button button-outline justify-center flex-1 sm:flex-none" @click="modal.close()">
 							{{ p__('button', 'Cancel') }}
 						</button>
@@ -643,16 +643,16 @@
 							{{ p__('button', 'Back') }}
 						</button>
 
-						<button type="button" class="button button-accent justify-center flex-1 sm:flex-none" x-show="creationMode === 'ai' && workSystemStep < 3" :disabled="!canAdvanceWorkSystemStep()" @click="nextWorkSystemStep()">
+						<button type="button" class="button justify-center flex-1 sm:flex-none" x-show="creationMode === 'ai' && workSystemStep < 3" :disabled="!canAdvanceWorkSystemStep()" @click="nextWorkSystemStep()">
 							{{ p__('button', 'Continue') }}
 							<i class="ti ti-arrow-right"></i>
 						</button>
 
-						<button type="submit" class="button button-accent justify-center flex-1 sm:flex-none" x-show="creationMode === 'manual'" :processing="isProcessing">
+						<button type="submit" class="button justify-center flex-1 sm:flex-none" x-show="creationMode === 'manual'" :processing="isProcessing">
 							{% include "/snippets/spinner.twig" %}
 							{{ p__('button', 'Create') }}
 						</button>
-						<button type="button" class="button button-accent justify-center flex-1 sm:flex-none" x-show="creationMode === 'ai' && workSystemStep === 3" :disabled="!systemBlueprintJson.trim()" :processing="isApplyingSystem" @click="applyWorkSystemDraft()">
+						<button type="button" class="button justify-center flex-1 sm:flex-none" x-show="creationMode === 'ai' && workSystemStep === 3" :disabled="!systemBlueprintJson.trim()" :processing="isApplyingSystem" @click="applyWorkSystemDraft()">
 							{% include "/snippets/spinner.twig" %}
 							<i class="ti ti-check"></i>
 							{{ p__('button', 'Create folder') }}

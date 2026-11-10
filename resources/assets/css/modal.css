@@ -97,3 +97,60 @@ modal-element {
   @apply md:w-[42rem] md:max-w-[calc(100vw-2rem)] md:max-h-[90dvh];
   @apply md:top-1/2 md:-translate-y-1/2 md:overflow-y-auto md:overflow-x-hidden;
 }
+
+/* ---- Avatawork : one look for every window (10/11). ----
+   The card: a hairline and a soft two-layer shadow instead of the heavy one, and a light
+   rise when it opens. The description under a title has one size. The row of actions, last
+   in the card, stays in reach while a long window scrolls: it sticks to the bottom and
+   what scrolls under it fades out. */
+.modal {
+  --modal-pad-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-line) 60%, transparent),
+    0 2px 6px -2px rgb(16 24 40 / 0.08),
+    0 24px 56px -16px rgb(16 24 40 / 0.28);
+  transition-property: opacity, transform, scale, visibility;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  & h2 {
+    @apply text-xl leading-snug text-balance;
+  }
+
+  & h2 + p {
+    @apply mt-1 text-sm font-normal text-content-dimmed;
+  }
+
+  & > :last-child:has(> .button, > button.button) {
+    @apply sticky z-10 pt-4 -mt-4 bg-main;
+    bottom: calc(-1 * var(--modal-pad-bottom));
+    margin-bottom: calc(-1 * var(--modal-pad-bottom));
+    padding-bottom: var(--modal-pad-bottom);
+
+    &::before {
+      content: '';
+      @apply absolute inset-x-0 bottom-full h-4 pointer-events-none bg-linear-to-t from-main to-transparent;
+    }
+  }
+}
+
+@media (min-width: 48rem) {
+  .modal {
+    --modal-pad-bottom: 2rem;
+  }
+
+  modal-element:not(.open) .modal {
+    scale: 0.97;
+  }
+}
+
+modal-element::before {
+  @apply bg-scrim/60;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal {
+    transition-duration: 0ms;
+    scale: 1 !important;
+  }
+}

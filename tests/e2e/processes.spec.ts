@@ -1950,3 +1950,49 @@ test('A meeting is planned a few days after its block starts, written and shown 
   await run.screenshot({ path: 'test-results/processes/64-reunion-prevue.png' });
   expect(errors).toEqual([]);
 });
+
+// 10/11: one look for every window. A long one keeps its actions in reach, at the bottom of the card.
+test('The windows share one look, and a long one keeps its actions in sight', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 1280, height: 620 });
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Fenêtres ${Date.now()}`, type: 'client' });
+  const project = await api(page, baseURL, 'post', '/api/work-folders', { name: 'Projet fenêtres', type: 'project', parent_id: client.id });
+  await page.goto(`/app/work-folders/${project.id}`);
+  await expect(page.getByRole('heading', { name: 'Projet fenêtres' })).toBeVisible({ timeout: 30000 });
+
+  const show = async (name: string) => {
+    await page.evaluate((wanted) => {
+      document.querySelectorAll('modal-element').forEach((modal) => modal.classList.toggle('open', modal.getAttribute('name') === wanted));
+    }, name);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `test-results/modals/${name}.png` });
+  };
+  for (const name of ['work-folder-profile', 'work-folder-move', 'work-folder-item', 'work-folder-web-import', 'work-folder-link', 'work-folder-trash-modal', 'new-workspace', 'shortcuts', 'usage-credits']) {
+    await show(name);
+  }
+
+  // The note's window is taller than the screen: « Enregistrer » is in sight without scrolling.
+  await show('work-folder-person');
+  const save = page.locator('modal-element[name="work-folder-person"]').getByRole('button', { name: 'Enregistrer' });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  // Its two actions sit on the right, the main one last.
+  const cancel = page.locator('modal-element[name="work-folder-person"]').getByRole('button', { name: 'Annuler' });
+  expect((await cancel.boundingBox())!.x).toBeLessThan((await save.boundingBox())!.x);
+  expect((await save.boundingBox())!.width).toBeLessThan(260);
+
+  // The same card in the dark, then as a sheet on a phone: the actions stack, the main one on top.
+  await page.evaluate(() => { document.documentElement.dataset.mode = 'dark'; });
+  await page.screenshot({ path: 'test-results/modals/dark-work-folder-person.png' });
+  await show('work-folder-trash-modal');
+  await page.screenshot({ path: 'test-results/modals/dark-work-folder-trash-modal.png' });
+  await page.evaluate(() => { document.documentElement.dataset.mode = 'light'; });
+  await page.setViewportSize({ width: 390, height: 760 });
+  await show('work-folder-person');
+  await page.screenshot({ path: 'test-results/modals/phone-work-folder-person.png' });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  expect((await save.boundingBox())!.y).toBeLessThan((await cancel.boundingBox())!.y);
+  expect(errors).toEqual([]);
+});

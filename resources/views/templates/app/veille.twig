@@ -834,7 +834,7 @@
      leaves it alone while this modal is open (editingSettings()). #}
   <modal-element name="watch-settings-modal">
     <template x-if="selectedWatch">
-      <form class="flex flex-col gap-8 modal" @submit.prevent="saveSettings()" aria-labelledby="watch-settings-title">
+      <form class="flex flex-col gap-6 modal" @submit.prevent="saveSettings()" aria-labelledby="watch-settings-title">
         <div class="flex justify-between items-center">
           <h2 class="text-xl" id="watch-settings-title">{{ p__('heading', 'Watch settings') }}</h2>
           {% include "/snippets/modal-close.twig" %}
@@ -954,7 +954,7 @@
 
   {# Creation, one step per screen like V5's preset wizard. #}
   <modal-element name="watch-create-modal">
-    <form class="flex flex-col gap-8 modal" @submit.prevent="createStep < 3 ? nextCreateStep() : createWatch()" aria-labelledby="watch-create-title">
+    <form class="flex flex-col gap-6 modal" @submit.prevent="createStep < 3 ? nextCreateStep() : createWatch()" aria-labelledby="watch-create-title">
       <div class="flex justify-between items-center">
         <div>
           <h2 class="text-xl" id="watch-create-title">{{ p__('heading', 'New watch') }}</h2>
@@ -1039,9 +1039,9 @@
 
       <p x-show="createError" x-text="createError" role="alert" class="text-sm text-failure"></p>
 
-      <div class="flex gap-2 items-center">
-        <button type="button" class="grow button button-outline" x-show="createStep > 1" @click="createStep--">{{ p__('button', 'Back') }}</button>
-        <button type="submit" class="grow button" :processing="saving" :disabled="folderLoading || (createStep === 1 && (!model.folder_id || !model.name.trim()))">{% include "/snippets/spinner.twig" %}<span x-text="createStep < 3 ? '{{ p__('button', 'Continue')|e('js') }}' : '{{ p__('button', 'Create watch')|e('js') }}'"></span></button>
+      <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <button type="button" class="button button-outline justify-center w-full sm:w-auto" x-show="createStep > 1" @click="createStep--">{{ p__('button', 'Back') }}</button>
+        <button type="submit" class="button justify-center w-full sm:w-auto" :processing="saving" :disabled="folderLoading || (createStep === 1 && (!model.folder_id || !model.name.trim()))">{% include "/snippets/spinner.twig" %}<span x-text="createStep < 3 ? '{{ p__('button', 'Continue')|e('js') }}' : '{{ p__('button', 'Create watch')|e('js') }}'"></span></button>
       </div>
     </form>
   </modal-element>
