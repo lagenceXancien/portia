@@ -228,7 +228,7 @@ describe('Remix in the image studio sends again what the generation sent', () =>
         expect(later.getAll('media_style[]').map(item => item.name)).toEqual(['s1.png', 's2.png']);
     });
 
-    it('does not attach the old brush mask as a reference', async () => {
+    it('sends the brush mask again with the image it was drawn on', async () => {
         const first = await original();
         first.append('media_mask[]', file('mask.png', 'image/png', 9));
         const stored = await storedGeneration(first, 'image/editor', {});
@@ -239,8 +239,9 @@ describe('Remix in the image studio sends again what the generation sent', () =>
         await studio.actionRemix();
         await settle();
 
-        expect(studio.media.mask).toBeUndefined();
-        expect((await sent(studio)).getAll('media_mask[]')).toEqual([]);
+        const again = await sent(studio);
+        expect(again.getAll('media_mask[]').map(item => item.name)).toEqual(['mask.png']);
+        expect(snapshot(again)).toEqual(snapshot(first));
     });
 
     it('leaves nothing of what was on the box before', async () => {

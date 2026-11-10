@@ -1135,10 +1135,12 @@ export function imagineView() {
                 }
             }
 
-            if (generatedMask) {
-                const input = this.maskMediaInput();
-                const key = input?.key || input?.field || 'mask';
-                body.append(`media_${key}[]`, generatedMask);
+            // The mask drawn, or else the one a Remix put back (recette 02/11).
+            const maskInput = this.maskMediaInput();
+            const maskKey = maskInput?.key || maskInput?.field || 'mask';
+            const masks = generatedMask ? [generatedMask] : (maskInput ? this.media[maskKey] || [] : []);
+            for (const mask of masks) {
+                body.append(`media_${maskKey}[]`, mask);
             }
 
             if (!this.isTemplateLocked()) {

@@ -1282,9 +1282,6 @@ export function modelParamBindings() {
         putBackInputFile(slot, file) {
             if (slot.startsWith('media_')) {
                 const key = slot.slice('media_'.length);
-                // A brush mask is drawn again on the source, not attached.
-                if (this.isMaskMediaInput?.({ key })) return;
-
                 this.media = { ...this.media, [key]: [...(this.media[key] || []), file] };
                 return;
             }
