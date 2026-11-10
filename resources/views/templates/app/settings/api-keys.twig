@@ -82,7 +82,7 @@ account({{ user|json_encode|raw }})
 			</section>
 
 			<modal-element name="api-confirmation-modal">
-				<form class="flex flex-col gap-8 modal" @submit.prevent>
+				<form class="flex flex-col gap-6 modal" @submit.prevent>
 					<div class="flex justify-between items-center">
 						<h2 class="text-xl">{{ p__('heading', 'New API key') }}</h2>
 
@@ -103,7 +103,7 @@ account({{ user|json_encode|raw }})
 			</modal-element>
 
 			<modal-element name="api-revoke-modal">
-				<form class="flex flex-col gap-8 modal" @submit.prevent>
+				<form class="flex flex-col gap-6 modal" @submit.prevent>
 					<div class="flex justify-between items-center">
 						<h2 class="text-xl">{{ p__('heading', 'Revoke API key') }}</h2>
 
@@ -114,7 +114,7 @@ account({{ user|json_encode|raw }})
 						{{ __('Do you really want to revoke your API key? Any application using it will stop working immediately. This cannot be undone.') }}
 					</p>
 
-					<div class="flex gap-2 items-center">
+					<div class="flex flex-wrap-reverse gap-2 items-center">
 						<button class="grow button button-outline" type="button" @click="modal.close()">
 							{{ p__('button', 'Cancel') }}
 						</button>
@@ -128,7 +128,7 @@ account({{ user|json_encode|raw }})
 			</modal-element>
 
 			<modal-element name="api-modal">
-				<form class="flex flex-col gap-8 modal" @submit.prevent>
+				<form class="flex flex-col gap-6 modal" @submit.prevent>
 					<div class="flex justify-between items-center">
 						<h2 class="text-xl">{{ p__('heading', 'New API key') }}</h2>
 

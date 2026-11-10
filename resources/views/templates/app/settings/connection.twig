@@ -269,7 +269,7 @@ connectorView({{ connector|json_encode|raw }})
 
 	{# Disconnect #}
 	<modal-element name="connector-disconnect">
-		<form class="flex flex-col gap-8 modal" @submit.prevent="disconnect">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="disconnect">
 			<div class="flex flex-col gap-2">
 				<h2 class="text-xl">{{ p__('heading', 'Disconnect') }}</h2>
 
@@ -278,7 +278,7 @@ connectorView({{ connector|json_encode|raw }})
 				</p>
 			</div>
 
-			<div class="flex gap-2 items-center">
+			<div class="flex flex-wrap-reverse gap-2 items-center">
 				<button type="button" class="grow button button-outline" @click="modal.close()">
 					{{ p__('button', 'Cancel') }}
 				</button>
