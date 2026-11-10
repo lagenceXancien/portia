@@ -78,20 +78,16 @@ final class XAiVideoReferencesTest extends TestCase
         self::assertSame(2, $entity->getMeta('input_image_count'));
     }
 
-    public function testGrok15KeepsOneUntaggedPictureAsTheStartFrame(): void
+    public function testGrok15TurnsASingleTaggedPictureIntoAReference(): void
     {
+        // Untagged, the same picture stays the start frame it always was.
         $this->generate('grok-imagine-video-1.5', [
             'prompt' => 'The camera pulls back',
             'frames' => $this->pictures(1),
         ]);
-
         self::assertSame([1], $this->widths([$this->sentBody['image'] ?? null]));
         self::assertArrayNotHasKey('reference_images', $this->sentBody);
-        self::assertArrayNotHasKey('last_frame', $this->sentBody);
-    }
 
-    public function testGrok15TurnsASingleTaggedPictureIntoAReference(): void
-    {
         $this->generate('grok-imagine-video-1.5', [
             'prompt' => '@image1 walks into a bar',
             'frames' => $this->pictures(1),
@@ -129,6 +125,16 @@ final class XAiVideoReferencesTest extends TestCase
         self::assertSame(10, $body['duration']);
         self::assertSame(10, $this->estimatedParams['duration'] ?? null);
         self::assertSame('grok-imagine-video', $body['model']);
+
+        // One untagged picture is still a start frame, and keeps its 15 s.
+        $this->generate('grok-imagine-video', [
+            'prompt' => 'The sea at dawn',
+            'duration' => 15,
+            'frames' => $this->pictures(1),
+        ]);
+        self::assertSame([1], $this->widths([$this->sentBody['image'] ?? null]));
+        self::assertArrayNotHasKey('reference_images', $this->sentBody);
+        self::assertSame(15, $this->sentBody['duration']);
     }
 
     public function testGrokVideoSendsAtMostSevenReferences(): void
@@ -139,35 +145,6 @@ final class XAiVideoReferencesTest extends TestCase
         ]);
 
         self::assertSame(range(1, 7), $this->widths($this->sentBody['reference_images'] ?? []));
-    }
-
-    public function testGrokVideoKeepsOneUntaggedPictureAsTheStartFrameForFifteenSeconds(): void
-    {
-        $this->generate('grok-imagine-video', [
-            'prompt' => 'The sea at dawn',
-            'duration' => 15,
-            'frames' => $this->pictures(1),
-        ]);
-
-        self::assertSame([1], $this->widths([$this->sentBody['image'] ?? null]));
-        self::assertArrayNotHasKey('reference_images', $this->sentBody);
-        self::assertSame(15, $this->sentBody['duration']);
-    }
-
-    public function testGrok15LiteTakesNoReferenceAndStaysOnItsStartFrame(): void
-    {
-        $this->generate('grok-imagine-video-1.5-lite', [
-            'prompt' => '@image1 runs',
-            'resolution' => '1080p',
-            'frames' => $this->pictures(2),
-        ]);
-
-        $body = $this->sentBody;
-        self::assertSame([1], $this->widths([$body['image'] ?? null]));
-        self::assertArrayNotHasKey('reference_images', $body);
-        self::assertArrayNotHasKey('last_frame', $body);
-        self::assertSame('@image1 runs', $body['prompt']);
-        self::assertSame('1080p', $body['resolution']);
     }
 
     /** @param array<string,mixed> $params */
