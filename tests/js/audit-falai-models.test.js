@@ -85,6 +85,16 @@ describe('audit-falai-models.js', { timeout: 30000 }, () => {
         expect(result.status, result.stderr).toBe(0);
     });
 
+    it('rejects a blank maker, even on a retired card', () => {
+        const result = runOnEditedRegistry(card => {
+            const wan = card('alibaba/wan-3.0');
+            wan.attributes = { ...(wan.attributes || {}), deprecated: true };
+            wan.config.product.brand = '  ';
+        });
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain('alibaba/wan-3.0 config.product.brand must be a non-empty string');
+    });
+
     it('rejects a blank version', () => {
         const result = runOnEditedRegistry(card => {
             card('google/nano-banana-2.1').config.product.version = '  ';
