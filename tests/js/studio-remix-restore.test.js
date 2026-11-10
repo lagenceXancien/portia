@@ -223,6 +223,23 @@ describe('Remix in the image studio sends again what the generation sent', () =>
         expect(snapshot(await sent(studio))).toEqual(snapshot(body));
     });
 
+    it('the mask put back is held, not sent, by a model that takes none', async () => {
+        const first = await original();
+        first.append('media_mask[]', file('mask.png', 'image/png', 9));
+
+        const studio = mount(imagineView, editor, [plain]);
+        studio.workflow = 'image.edit';
+        studio.preview = await storedGeneration(first, 'image/editor', {});
+        await studio.actionRemix();
+        await settle();
+
+        studio.adapter = plain;
+        expect((await sent(studio)).getAll('media_mask[]')).toEqual([]);
+
+        studio.adapter = editor;
+        expect((await sent(studio)).getAll('media_mask[]').map(item => item.name)).toEqual(['mask.png']);
+    });
+
     it('a mask drawn after the Remix is sent instead of the one put back', async () => {
         const first = await original();
         first.append('media_mask[]', file('mask.png', 'image/png', 9));
