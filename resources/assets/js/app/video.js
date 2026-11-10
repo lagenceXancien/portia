@@ -195,10 +195,6 @@ export function videoView() {
             window.addEventListener('resize', this.onResize);
             document.fonts?.ready.then(() => this.measurePrompt());
 
-            // Another model keeps the references (recette 09/11): only what it
-            // takes is sent. Keyed on the model, so a pin toggle is no switch.
-            this.$watch('adapter?.model?.key', () => this.reset());
-
             if (video) {
                 this.select(video);
             }
@@ -1029,7 +1025,7 @@ export function videoView() {
          * en le disant, plutôt que de perdre l'image en silence.
          *
          * La frame est posée au tick suivant, une fois la bascule de modèle
-         * passée par le watcher `adapter`.
+         * passée.
          */
         attachHandoffImage(id) {
             trackProductEvent(PRODUCT_EVENTS.RESULT_REUSED, 'animate', 'video');

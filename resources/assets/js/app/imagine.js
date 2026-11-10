@@ -234,9 +234,6 @@ export function imagineView() {
             window.addEventListener('resize', this.onResize);
             document.fonts?.ready.then(() => this.measurePrompt());
 
-            // Another model keeps the references (recette 09/11): only what it
-            // takes is sent. Keyed on the model, so a pin toggle is no switch.
-            this.$watch('adapter?.model?.key', () => this.reset());
             this.$watch('sourceImage', (value) => {
                 if (value && this.targetEditPendingOpen) {
                     this.$nextTick(() => this.openTargetEdit());

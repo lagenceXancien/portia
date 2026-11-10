@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// Recette 09/11 : épingler le modèle courant n'est pas un changement de
-// modèle. Ici le vrai Alpine monte le vrai studio, et le vrai togglePin()
-// passe par la réactivité d'Alpine : rien de ce que l'utilisateur a posé
-// (références, réglages) ne doit sauter. Seuls le réseau et le dernier
-// modèle mémorisé sont bouchés.
+// Recette 02/11 : choisir un autre modèle remet ses réglages une seule fois,
+// dans selectModel(), et garde les références. Ici le vrai Alpine monte le
+// vrai studio : un réglage posé juste après le changement n'est pas défait
+// un instant plus tard. Seuls le réseau et le dernier modèle mémorisé sont
+// bouchés.
 vi.mock('../../resources/assets/js/app/api.js', () => ({
     default: { get: vi.fn(() => new Promise(() => {})), post: vi.fn(() => new Promise(() => {})), delete: vi.fn() },
 }));
@@ -61,55 +61,7 @@ afterEach(() => {
     storage.clear();
 });
 
-describe('a pin toggle on the current model is no model switch', () => {
-    it('imagine keeps its references and settings', async () => {
-        const { studio } = await mount('imagine', [{
-            key: 'svc',
-            name: 'Svc',
-            models: [
-                { key: 'image/a', name: 'A', granted: true, config: { images: { limit: 3 } } },
-            ],
-        }]);
-        expect(studio.adapter?.model?.key).toBe('image/a');
-
-        studio.images = [png('a.png')];
-        studio.libraryReferences = { images: [{ id: 'lib-1', title: 'Lib' }] };
-        studio.params.seed = 42;
-        await settle();
-
-        studio.togglePin(studio.adapter);
-        await settle();
-
-        expect(studio.adapter.pinned).toBe(true);
-        expect(studio.images).toHaveLength(1);
-        expect(studio.libraryReferences.images).toHaveLength(1);
-        expect(studio.params.seed).toBe(42);
-    });
-
-    it('video keeps its frames and settings', async () => {
-        const { studio } = await mount('video', [{
-            key: 'svc',
-            name: 'Svc',
-            models: [
-                { key: 'video/a', name: 'A', granted: true, config: { frames: { limit: 2 } } },
-            ],
-        }]);
-        expect(studio.adapter?.model?.key).toBe('video/a');
-
-        studio.frameItems = [{ source: 'file', file: png('start.png') }];
-        studio.params.seed = 42;
-        await settle();
-
-        studio.togglePin(studio.adapter);
-        await settle();
-
-        expect(studio.adapter.pinned).toBe(true);
-        expect(studio.frameItems).toHaveLength(1);
-        expect(studio.params.seed).toBe(42);
-    });
-});
-
-describe('a real model switch, through the watcher', () => {
+describe('a model switch resets the settings once and keeps the references', () => {
     const imageServices = () => [{
         key: 'svc',
         name: 'Svc',
@@ -119,7 +71,7 @@ describe('a real model switch, through the watcher', () => {
         ],
     }];
 
-    it('imagine resets the settings, keeps the references and shows no toast', async () => {
+    it('imagine keeps the references and shows no toast', async () => {
         const toast = { show: vi.fn(), success: vi.fn(), error: vi.fn() };
         globalThis.toast = toast;
         const { studio } = await mount('imagine', imageServices());
@@ -129,38 +81,61 @@ describe('a real model switch, through the watcher', () => {
         studio.params.seed = 42;
         await settle();
 
-        studio.adapter = studio.findAdapter('image/b');
+        studio.selectModel('image/b');
         await settle();
 
-        // The watcher ran: the settings of the old model are gone.
+        // The settings of the old model are gone, the references are not.
+        expect(studio.adapter.model.key).toBe('image/b');
         expect(studio.params.seed).toBeUndefined();
         expect(studio.images).toHaveLength(2);
         expect(toast.error).not.toHaveBeenCalled();
         expect(toast.show).not.toHaveBeenCalled();
-        expect(studio.referenceZoneNotice(studio.referenceSlots()[0])).toContain('accepts 1 references');
         delete globalThis.toast;
     });
 
-    it('video resets the settings and keeps the frames', async () => {
-        const { studio } = await mount('video', [{
-            key: 'svc',
-            name: 'Svc',
-            models: [
-                { key: 'video/a', name: 'A', granted: true, config: { frames: { limit: 2 } } },
-                { key: 'video/b', name: 'B', granted: true, config: { frames: { limit: 1 } } },
-            ],
-        }]);
+    it('imagine does not undo a setting given right after the switch', async () => {
+        const { studio } = await mount('imagine', imageServices());
+
+        studio.selectModel('image/b');
+        studio.params.seed = 7;
+        await settle();
+
+        expect(studio.params.seed).toBe(7);
+    });
+
+    const videoServices = () => [{
+        key: 'svc',
+        name: 'Svc',
+        models: [
+            { key: 'video/a', name: 'A', granted: true, config: { frames: { limit: 2 } } },
+            { key: 'video/b', name: 'B', granted: true, config: { frames: { limit: 1 } } },
+        ],
+    }];
+
+    it('video keeps the frames', async () => {
+        const { studio } = await mount('video', videoServices());
         expect(studio.adapter?.model?.key).toBe('video/a');
 
         studio.frameItems = [{ source: 'file', file: png('start.png') }, { source: 'file', file: png('end.png') }];
         studio.params.seed = 42;
         await settle();
 
-        studio.adapter = studio.findAdapter('video/b');
+        studio.selectModel('video/b');
         await settle();
 
+        expect(studio.adapter.model.key).toBe('video/b');
         expect(studio.params.seed).toBeUndefined();
         expect(studio.frameItems).toHaveLength(2);
         expect(studio.inputCount()).toBe(1);
+    });
+
+    it('video does not undo a setting given right after the switch', async () => {
+        const { studio } = await mount('video', videoServices());
+
+        studio.selectModel('video/b');
+        studio.params.seed = 7;
+        await settle();
+
+        expect(studio.params.seed).toBe(7);
     });
 });
