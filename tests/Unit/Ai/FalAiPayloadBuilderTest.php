@@ -1287,6 +1287,7 @@ final class FalAiPayloadBuilderTest extends TestCase
 
         $calc = $this->createMock(CostCalculator::class);
         $calc->method('estimate')->willReturn($estimate);
+        $calc->method('referenceExtra')->willReturn(new CreditCount(0));
 
         $workspace = $this->createMock(WorkspaceEntity::class);
         $workspace->method('hasSufficientCredit')->willReturn(true);
