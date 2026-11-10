@@ -89,11 +89,12 @@ describe('the studios\' picker on the real video catalogue', () => {
 
     it('folds nothing in a line that has no date at all', () => {
         // Every real video card has its month now (C2): two undated families stand for a card added without one.
-        const card = (key, family) => ({ model: { key, name: family, type: 'video', granted: true, config: { product: { brand: 'Acme', family } } } });
-        const [line] = groupPickerAdapters([card('zeta-2', 'Zeta 2'), card('zeta-1', 'Zeta 1')]).groups[0].lines;
+        // Zeta 2 leads by its name and states a higher version than Zeta 1, which a dated line would fold.
+        const card = (key, name, family) => ({ model: { key, name, type: 'video', granted: true, config: { product: { brand: 'Acme', family } } } });
+        const [line] = groupPickerAdapters([card('zeta-1', 'Zeta Classic', 'Zeta 1'), card('zeta-2', 'Zeta 2', 'Zeta 2')]).groups[0].lines;
 
         expect(line.previous).toEqual([]);
-        expect(keys(line.current).sort()).toEqual(['zeta-1', 'zeta-2']);
+        expect(keys(line.current)).toEqual(['zeta-2', 'zeta-1']);
     });
 
     it('marks the sections that hold the selected model', () => {
