@@ -100,7 +100,8 @@ final class InputMediaStore
      * Every input file on a generation's params, in submission order, each
      * marked with the zone it came in (`slot`: images, frames, media_<key>) so
      * Remix puts it back where it was (27/10). Pictures wherever they came;
-     * videos and sounds from a media zone too (recette 02/11).
+     * videos and sounds from a media zone too, and each numbered (`position`)
+     * in the order received, whatever its zone (recette 02/11).
      *
      * A file that cannot be stored is skipped rather than fatal: losing the
      * record of a reference image is not a reason to fail a generation the
@@ -132,6 +133,7 @@ final class InputMediaStore
                         ? $this->storeMedia($file, $workspace, $user)
                         : $this->store($file, $workspace, $user);
                     $stored->addMeta('slot', $key);
+                    $stored->addMeta('position', count($files));
                     $files[] = $stored;
                 } catch (Throwable) {
                     // Unsupported or unreadable upload. The provider will

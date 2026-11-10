@@ -1242,7 +1242,13 @@ export function modelParamBindings() {
             // A file with no meta is a URL guessed from an old recipe
             // (InputFilesResource::legacy): its zone is unknown, so a picture
             // goes back to the main zone, as before.
-            const kept = (resource?.input_files || []).filter(file => file?.url);
+            // In the order they were sent (meta.position), the store's being
+            // no promise.
+            const kept = (resource?.input_files || [])
+                .filter(file => file?.url)
+                .map((file, index) => ({ file, at: Number.isFinite(file.meta?.position) ? file.meta.position : index }))
+                .sort((a, b) => a.at - b.at)
+                .map(({ file }) => file);
             const files = Promise.all(kept.map(file => fetch(file.url)
                 .then(response => response.blob())
                 .then(blob => (file.meta || blob.type.startsWith('image/') ? {

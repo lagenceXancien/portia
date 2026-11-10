@@ -92,7 +92,7 @@ async function storedGeneration(body, model, resolved = {}) {
         inputFiles.push({
             object: value.type.startsWith('image/') ? 'image_file' : 'file',
             url,
-            meta: { name: value.name, mime: value.type, slot: key.replace(/\[\]$/, '') },
+            meta: { name: value.name, mime: value.type, slot: key.replace(/\[\]$/, ''), position: inputFiles.length },
         });
     }
 
@@ -168,6 +168,22 @@ describe('Remix in the image studio sends again what the generation sent', () =>
         expect(toast.show).not.toHaveBeenCalledWith(NOT_KEPT, expect.anything());
         // The opened generation keeps its recipe.
         expect(stored.params.source_image_id).toBe('src-1');
+    });
+
+    it('puts the files back in the order they were sent, whatever order they are read in', async () => {
+        const first = await original();
+        const stored = await storedGeneration(first, 'image/editor', {});
+        stored.input_files.reverse();
+
+        const studio = mount(imagineView, editor, [plain]);
+        studio.workflow = 'image.edit';
+        studio.preview = stored;
+        await studio.actionRemix();
+        await settle();
+
+        const again = await sent(studio);
+        expect(again.getAll('images[]').map(item => item.name)).toEqual(['a.png', 'b.png']);
+        expect(again.getAll('media_style[]').map(item => item.name)).toEqual(['s1.png', 's2.png']);
     });
 
     it('the source goes back to the zone it went to, as the very picture of its batch', async () => {

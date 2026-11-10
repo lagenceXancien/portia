@@ -40,6 +40,28 @@ final class InputMediaSlotsTest extends TestCase
         self::assertSame('style.png', $files[1]->getMeta('name'));
     }
 
+    /** 02/11, A2: Remix puts the references back in the order they were sent. */
+    public function testEveryFileKeptIsNumberedInTheOrderReceivedWhateverItsZone(): void
+    {
+        $files = $this->store()->storeAll([
+            'media_style_reference' => [$this->png('style.png')],
+            'images' => [
+                $this->png('first.png'),
+                $this->upload('not a picture', 'broken.png', 'image/png'),
+                $this->png('second.png'),
+            ],
+            'frames' => [$this->png('frame.png')],
+        ], ...$this->owner());
+
+        self::assertSame(
+            ['style.png' => 0, 'first.png' => 1, 'second.png' => 2, 'frame.png' => 3],
+            array_combine(
+                array_map(fn ($file) => $file->getMeta('name'), $files),
+                array_map(fn ($file) => $file->getMeta('position'), $files),
+            ),
+        );
+    }
+
     public function testReferenceVideosAndSoundsOfAMediaZoneAreKeptWithTheirZone(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
