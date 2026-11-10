@@ -656,6 +656,16 @@ class ProcessRuns
     {
         $workspaceId = (string) $folder->getWorkspace()->getId();
         $runs = $this->store->list(self::KIND, $workspaceId, (string) $folder->getId(), 20);
+        // Recette 09/11: a process launched on a client works in a project of its own; the project shows it too,
+        // so whoever works there sees where it stands. Its steps are answered by the run, wherever it is shown.
+        $parent = $folder->getParent();
+        if ($parent !== null && $folder->getType() === WorkFolderType::PROJECT) {
+            foreach ($this->store->list(self::KIND, $workspaceId, (string) $parent->getId(), 50) as $run) {
+                if (($run['payload']['task_folder_id'] ?? '') === (string) $folder->getId()) {
+                    $runs[] = $run;
+                }
+            }
+        }
         usort($runs, static fn (array $left, array $right): int => $right['created_at'] <=> $left['created_at']);
 
         return array_map($this->view(...), $runs);
