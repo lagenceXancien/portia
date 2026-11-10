@@ -885,6 +885,34 @@ final class FalAiPayloadBuilderTest extends TestCase
         ]);
     }
 
+    public function testMinimaxVideo01UploadsASubjectPictureAndRefusesItBesideAnUploadedStartImage(): void
+    {
+        // The studio uploads its pictures: the subject goes to fal storage, then to its endpoint.
+        $card = $this->falAiCard('fal-ai/minimax/video-01');
+        $client = $this->createMock(FalAiClient::class);
+        $client->method('uploadFileToCdn')->willReturnCallback(
+            static fn (string $contents, string $filename): string => 'https://v3.fal.media/files/' . $filename,
+        );
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'The woman walks through the market',
+            'media_subject_reference' => [$this->uploadedFile('woman.png')],
+        ], client: $client);
+
+        self::assertSame('/fal-ai/minimax/video-01-subject-reference', $endpoint);
+        self::assertStringStartsWith('https://v3.fal.media/files/', $payload['subject_reference_image_url']);
+        self::assertArrayNotHasKey('image_url', $payload);
+
+        $this->expectException(DomainException::class);
+        $this->expectExceptionMessage('This model takes a start image or a subject reference, not both.');
+
+        $this->buildVideoPayload($card, [
+            'prompt' => 'The woman walks through the market',
+            'frames' => [$this->uploadedFile('start.png')],
+            'media_subject_reference' => [$this->uploadedFile('woman.png')],
+        ], client: $client);
+    }
+
     public function testAMusicInSectionsIsSentAsItsPlanAndPricedByItsLength(): void
     {
         // t17, 30/09: the music written to the cut goes as ElevenLabs' composition plan, priced on the sum of its sections.
