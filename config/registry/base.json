@@ -12080,28 +12080,25 @@
                         "frames": {
                             "endpoint": "/fal-ai/kling-video/v3/4k/image-to-video",
                             "required": false,
-                            "limit": 2,
+                            "limit": 4,
                             "field": "start_image_url",
                             "first_field": "start_image_url",
                             "last_field": "end_image_url",
+                            "image_field": "start_image_url",
+                            "end_image_field": "end_image_url",
+                            "reference_mode": "elements",
+                            "reference_tag": "Element",
+                            "reference_auto": true,
+                            "element_start_index": 2,
+                            "elements_reference_urls": true,
                             "size": 31457280,
                             "mime": [
                                 "image/png",
                                 "image/jpeg",
                                 "image/webp"
                             ],
-                            "label": "Images clés",
-                            "short_label": "Images clés",
-                            "labels": [
-                                {
-                                    "label": "Image de départ",
-                                    "short": "Départ"
-                                },
-                                {
-                                    "label": "Image de fin",
-                                    "short": "Fin"
-                                }
-                            ]
+                            "label": "Images de référence",
+                            "short_label": "Images de référence"
                         },
                         "product": {
                             "family": "Kling 3.0",
@@ -12763,34 +12760,54 @@
                                 "label": "Multi Prompt",
                                 "type": "json",
                                 "placeholder": "[{\"timestamp\":0,\"prompt\":\"Opening shot\"},{\"timestamp\":3,\"prompt\":\"Close-up\"}]"
+                            },
+                            {
+                                "key": "elements",
+                                "label": "Elements",
+                                "type": "json",
+                                "placeholder": "[{\"image_url\":\"https://example.com/character.png\",\"text\":\"main character\"}]"
                             }
                         ],
                         "frames": {
                             "endpoint": "/fal-ai/kling-video/o3/4k/image-to-video",
                             "required": false,
-                            "limit": 2,
+                            "limit": 4,
                             "field": "image_url",
                             "first_field": "image_url",
                             "last_field": "end_image_url",
+                            "endpoint_reference": "/fal-ai/kling-video/o3/4k/reference-to-video",
+                            "image_field": "image_url",
+                            "end_image_field": "end_image_url",
+                            "reference_mode": "image_urls",
+                            "reference_tag": "Image",
+                            "reference_auto": true,
+                            "elements_also": true,
+                            "elements_reference_urls": true,
                             "size": 31457280,
                             "mime": [
                                 "image/png",
                                 "image/jpeg",
                                 "image/webp"
                             ],
-                            "label": "Images clés",
-                            "short_label": "Images clés",
-                            "labels": [
-                                {
-                                    "label": "Image de départ",
-                                    "short": "Départ"
-                                },
-                                {
-                                    "label": "Image de fin",
-                                    "short": "Fin"
-                                }
-                            ]
+                            "label": "Images de référence",
+                            "short_label": "Images de référence"
                         },
+                        "media_inputs": [
+                            {
+                                "key": "references",
+                                "label": "Images de référence",
+                                "short_label": "Références",
+                                "field": "image_urls",
+                                "multiple": true,
+                                "limit": 4,
+                                "endpoint": "/fal-ai/kling-video/o3/4k/reference-to-video",
+                                "mime": [
+                                    "image/png",
+                                    "image/jpeg",
+                                    "image/webp"
+                                ]
+                            }
+                        ],
                         "product": {
                             "family": "Kling O3",
                             "studios": [
@@ -12798,10 +12815,13 @@
                                 "visual"
                             ],
                             "workflows": [
-                                "video.create"
+                                "video.create",
+                                "video.reference"
                             ],
                             "features": [
                                 "image-to-video",
+                                "reference-to-video",
+                                "elements",
                                 "start-end-frame",
                                 "audio",
                                 "4k",
@@ -12813,7 +12833,10 @@
                             "optional_inputs": [
                                 "start_image",
                                 "end_image",
-                                "voice"
+                                "references",
+                                "elements",
+                                "voice",
+                                "reference_images"
                             ],
                             "badges": [
                                 "4K"
