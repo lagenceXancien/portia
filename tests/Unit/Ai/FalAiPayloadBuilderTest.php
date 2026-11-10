@@ -1809,6 +1809,11 @@ final class FalAiPayloadBuilderTest extends TestCase
                 continue;
             }
 
+            // An input its card refuses beside frames is not part of the same representative call.
+            if (($input['without_frames'] ?? false) && isset($params['frame_urls'])) {
+                continue;
+            }
+
             $limit = max(1, min(2, (int) ($input['limit'] ?? 1)));
             $urls = [];
 
@@ -1952,7 +1957,8 @@ final class FalAiPayloadBuilderTest extends TestCase
 
         foreach ($config['media_inputs'] ?? [] as $input) {
             $field = (string) ($input['field'] ?? '');
-            if ($field === '') {
+            $leftOut = ($input['without_frames'] ?? false) && !array_key_exists((string) ($input['key'] ?? ''), $params);
+            if ($field === '' || $leftOut) {
                 continue;
             }
 
