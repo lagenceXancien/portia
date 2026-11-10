@@ -126,6 +126,18 @@ final class InputMediaSlotsTest extends TestCase
         self::assertSame([], $this->written);
     }
 
+    public function testTheSizeKeptIsTheOneCopiedNotTheOneDeclared(): void
+    {
+        $mp4 = $this->mp4();
+
+        $files = $this->store()->storeAll([
+            'media_reference_videos' => [$this->upload($mp4, 'take.mp4', 'video/mp4', 3)],
+        ], ...$this->owner());
+
+        self::assertCount(1, $files);
+        self::assertSame(strlen($mp4), $files[0]->getSize()->value);
+    }
+
     public function testASoundJustUnderTheLimitIsKept(): void
     {
         $wav = $this->wav();
