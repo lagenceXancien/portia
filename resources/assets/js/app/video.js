@@ -1471,8 +1471,8 @@ export function videoView() {
 
         mediaTotalCount() {
             return Object.values(this.media).reduce((total, files) => total + files.length, 0)
-                + (this.sourceVideoInUse() ? 1 : 0)
-                + (this.sourceAudioInUse() ? 1 : 0);
+                + (this.sourceVideo ? 1 : 0)
+                + (this.sourceAudio ? 1 : 0);
         },
 
         mediaAccept(input) {
