@@ -60,11 +60,10 @@ function mount(view, name, modelKey) {
     studio.adapters = [adapter];
     studio.$nextTick = callback => callback();
     studio.$refs = {};
-    // Model switching and file refetching are covered elsewhere; only the
-    // params that reach the next submit matter here.
+    // Model switching is covered elsewhere, and putting the files and
+    // sources back in studio-remix-restore.test.js; only the params that
+    // reach the next submit matter here.
     studio.selectModel = vi.fn();
-    studio.restoreInputFiles = vi.fn(() => Promise.resolve([]));
-    studio.fileFromUrl = vi.fn();
     studio.postBatch = vi.fn(() => new Promise(() => {}));
 
     return studio;

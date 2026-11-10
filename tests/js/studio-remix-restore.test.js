@@ -1,0 +1,347 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// Recette 02/11, A2: Remix gave back the prompt and the settings, but not
+// every file the generation was made from nor the source it worked on. These
+// tests run a real generation in a mounted studio, store it the way the
+// server does (params + input_files with their slot), Remix it in a fresh
+// studio, submit, and compare the two requests.
+vi.mock('alpinejs', () => ({ default: { data: vi.fn() } }));
+vi.mock('../../resources/assets/js/app/api.js', () => ({
+    default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
+}));
+vi.mock('../../resources/assets/js/base/toast.js', () => ({
+    toast: { show: vi.fn(), success: vi.fn(), error: vi.fn() },
+}));
+vi.mock('../../resources/assets/js/app/last-used.js', () => ({
+    lastUsed: { getLastUsed: vi.fn(() => null), setLastUsed: vi.fn() },
+}));
+
+import Alpine from 'alpinejs';
+import api from '../../resources/assets/js/app/api.js';
+import { toast } from '../../resources/assets/js/base/toast.js';
+import { imagineView } from '../../resources/assets/js/app/imagine.js';
+import { videoView } from '../../resources/assets/js/app/video.js';
+
+const NOT_KEPT = 'The references of this generation were not kept.';
+
+function adapter(key, config) {
+    return { model: { key, name: key, granted: true, config } };
+}
+
+function mount(view, current, others = []) {
+    Alpine.data.mockClear();
+    view();
+
+    const [, factory] = Alpine.data.mock.calls.at(-1);
+    const studio = factory(null, [], null, { embedded: true });
+    studio.adapter = current;
+    studio.adapters = [current, ...others];
+    studio.$nextTick = callback => callback();
+    studio.$refs = {};
+    studio.postBatch = vi.fn(() => new Promise(() => {}));
+    studio.rememberModel = vi.fn();
+
+    return studio;
+}
+
+async function sent(studio) {
+    studio.isProcessing = false;
+    await studio.submit();
+    const [, body] = studio.postBatch.mock.calls.at(-1);
+
+    return body;
+}
+
+/** Lets any fetch, blob read or library lookup still on its way land. */
+async function settle() {
+    for (let i = 0; i < 10; i++) {
+        await new Promise(resolve => setTimeout(resolve, 0));
+    }
+}
+
+/** A request, key by key, each file by what it is. */
+function snapshot(body) {
+    const out = {};
+    for (const [key, value] of body.entries()) {
+        out[key] = out[key] || [];
+        out[key].push(typeof value === 'string' ? value : `file:${value.name}:${value.type}:${value.size}`);
+    }
+
+    return out;
+}
+
+// Each file a generation sent, served back from the CDN as the server keeps it.
+let cdn = {};
+
+/**
+ * What the server records of a request: its fields, plus what it resolved
+ * from them, and every uploaded file as an input file marked with its zone.
+ */
+async function storedGeneration(body, model, resolved = {}) {
+    const params = { ...resolved };
+    const inputFiles = [];
+
+    for (const [key, value] of body.entries()) {
+        if (typeof value === 'string') {
+            params[key] = value;
+            continue;
+        }
+
+        const url = `https://cdn.test/${inputFiles.length}-${value.name}`;
+        cdn[url] = { bytes: await value.arrayBuffer(), type: value.type };
+        inputFiles.push({
+            object: value.type.startsWith('image/') ? 'image_file' : 'file',
+            url,
+            meta: { name: value.name, mime: value.type, slot: key.replace(/\[\]$/, '') },
+        });
+    }
+
+    return { id: 'gen-1', model, state: 'completed', params, input_files: inputFiles };
+}
+
+const file = (name, type, size = 3) => new File(['x'.repeat(size)], name, { type });
+
+beforeEach(() => {
+    vi.clearAllMocks();
+    cdn = {};
+    globalThis.fetch = vi.fn(async (url) => {
+        const entry = cdn[url];
+        if (!entry) throw new Error(`gone: ${url}`);
+
+        return { blob: async () => new Blob([entry.bytes], { type: entry.type }) };
+    });
+});
+
+describe('Remix in the image studio sends again what the generation sent', () => {
+    const editor = adapter('image/editor', {
+        product: { workflows: ['image.edit'] },
+        images: { limit: 3 },
+        media_inputs: [
+            { key: 'style', mime: ['image/png'], limit: 2 },
+            { key: 'mask', mime: ['image/png'], limit: 1 },
+        ],
+    });
+    const plain = adapter('image/plain', { product: { workflows: ['image.edit'] } });
+    const SOURCE = { id: 'src-1', title: 'Harbour', output_file: { id: 'file-src-1', url: 'https://cdn.test/harbour.png' } };
+
+    beforeEach(() => {
+        api.get.mockImplementation(async url => (url === '/library/images/src-1'
+            ? { data: SOURCE }
+            : Promise.reject(new Error('not found'))));
+    });
+
+    async function original() {
+        const studio = mount(imagineView, editor, [plain]);
+        studio.workflow = 'image.edit';
+        studio.prompt = 'the same harbour at dawn';
+        studio.params = { aspect_ratio: '16:9' };
+        studio.images = [file('a.png', 'image/png', 4), file('b.png', 'image/png', 5)];
+        studio.media = { style: [file('s1.png', 'image/png', 6), file('s2.png', 'image/png', 7)] };
+        studio.sourceImage = studio.createSourceImage(SOURCE);
+
+        return sent(studio);
+    }
+
+    it('every file back in its zone, in order, and the edited image as source', async () => {
+        const first = await original();
+        // The edit source and the references all went with the first request.
+        expect(first.get('source_image_id')).toBe('src-1');
+        expect(first.getAll('images[]')).toHaveLength(2);
+
+        const stored = await storedGeneration(first, 'image/editor', {
+            source_image_url: 'https://cdn.test/harbour.png',
+            source_image_object_key: 'harbour.png',
+        });
+
+        // Opened from another model: Remix switches back to the generation's.
+        const studio = mount(imagineView, plain, [editor]);
+        studio.workflow = 'image.edit';
+        studio.preview = stored;
+        await studio.actionRemix();
+        await settle();
+
+        expect(studio.adapter).toBe(editor);
+        expect(studio.sourceImage).toMatchObject({ id: 'src-1', fileId: 'file-src-1' });
+        expect(snapshot(await sent(studio))).toEqual(snapshot(first));
+        expect(toast.show).not.toHaveBeenCalledWith(NOT_KEPT, expect.anything());
+        // The opened generation keeps its recipe.
+        expect(stored.params.source_image_id).toBe('src-1');
+    });
+
+    it('the source goes back to the zone it went to, as the very picture of its batch', async () => {
+        const studio1 = mount(imagineView, editor, [plain]);
+        studio1.workflow = 'image.edit';
+        studio1.prompt = 'the harbour as a style';
+        // The second picture of a batch, sent as a style reference.
+        studio1.sourceImage = { ...studio1.createSourceImage(SOURCE, 'media:style'), fileId: 'file-src-2' };
+        const first = await sent(studio1);
+        expect(first.get('source_image_target')).toBe('media:style');
+        expect(first.get('source_image_file_id')).toBe('file-src-2');
+
+        const studio = mount(imagineView, plain, [editor]);
+        studio.workflow = 'image.edit';
+        studio.preview = await storedGeneration(first, 'image/editor', {});
+        await studio.actionRemix();
+        await settle();
+
+        expect(snapshot(await sent(studio))).toEqual(snapshot(first));
+    });
+
+    it('keeps the files of a zone the current model lacks, for when it comes back', async () => {
+        const stored = await storedGeneration(await original(), 'image/retired', {});
+
+        const studio = mount(imagineView, plain, [editor]);
+        studio.workflow = 'image.edit';
+        studio.preview = stored;
+        await studio.actionRemix();
+        await settle();
+
+        // Unknown model: the current one stays and gets nothing it cannot take.
+        expect(studio.adapter).toBe(plain);
+        const meanwhile = await sent(studio);
+        expect(meanwhile.getAll('images[]')).toEqual([]);
+        expect(meanwhile.getAll('media_style[]')).toEqual([]);
+
+        studio.adapter = editor;
+        const later = await sent(studio);
+        expect(later.getAll('images[]').map(item => item.name)).toEqual(['a.png', 'b.png']);
+        expect(later.getAll('media_style[]').map(item => item.name)).toEqual(['s1.png', 's2.png']);
+    });
+
+    it('does not attach the old brush mask as a reference', async () => {
+        const first = await original();
+        first.append('media_mask[]', file('mask.png', 'image/png', 9));
+        const stored = await storedGeneration(first, 'image/editor', {});
+
+        const studio = mount(imagineView, editor, [plain]);
+        studio.workflow = 'image.edit';
+        studio.preview = stored;
+        await studio.actionRemix();
+        await settle();
+
+        expect(studio.media.mask).toBeUndefined();
+        expect((await sent(studio)).getAll('media_mask[]')).toEqual([]);
+    });
+
+    it('says so when the recipe names references the server did not keep', async () => {
+        const studio = mount(imagineView, editor, [plain]);
+        studio.preview = {
+            id: 'old', model: 'image/editor', state: 'completed',
+            params: { prompt: 'old', source_image_ids: ['lib-1'], source_image_targets: ['images'] },
+            input_files: [],
+        };
+        await studio.actionRemix();
+        await settle();
+
+        expect(toast.show).toHaveBeenCalledWith(NOT_KEPT, expect.any(String));
+        expect(studio.images).toEqual([]);
+    });
+});
+
+describe('Remix in the video studio sends again what the generation sent', () => {
+    const seedance = adapter('video/seedance', {
+        product: { workflows: ['video.edit'] },
+        frames: { limit: 2 },
+        media_inputs: [
+            { key: 'video', mime: ['video/mp4'], limit: 1 },
+            { key: 'reference_videos', mime: ['video/mp4'], limit: 3 },
+            { key: 'reference_audios', mime: ['audio/wav'], limit: 2 },
+        ],
+    });
+    const lipsync = adapter('video/lipsync', {
+        product: { workflows: ['video.lipsync'] },
+        media_inputs: [
+            { key: 'video', mime: ['video/mp4'], limit: 1 },
+            { key: 'audio', mime: ['audio/wav'], limit: 1 },
+        ],
+    });
+    const bare = adapter('video/bare', { product: { workflows: ['video.create'] } });
+    const LIBRARY = {
+        '/library/videos/vid-1': { id: 'vid-1', title: 'Take one', output_file: { url: 'https://cdn.test/take.mp4' } },
+        '/library/compositions/aud-1': { id: 'aud-1', title: 'Voice', output_file: { url: 'https://cdn.test/voice.wav' } },
+    };
+
+    beforeEach(() => {
+        api.get.mockImplementation(async url => (LIBRARY[url]
+            ? { data: LIBRARY[url] }
+            : Promise.reject(new Error('not found'))));
+    });
+
+    it('frames, reference videos and sounds back in their zones, and the source video', async () => {
+        const first = mount(videoView, seedance, [bare]);
+        first.workflow = 'video.edit';
+        first.prompt = 'the take, slower';
+        first.params = { duration: '5' };
+        first.frameItems = [
+            { source: 'file', file: file('f1.png', 'image/png', 4) },
+            { source: 'file', file: file('f2.png', 'image/png', 5) },
+        ];
+        first.media = {
+            reference_videos: [file('r1.mp4', 'video/mp4', 6), file('r2.mp4', 'video/mp4', 7)],
+            reference_audios: [file('v1.wav', 'audio/wav', 8)],
+        };
+        first.sourceVideo = first.createSourceVideo(LIBRARY['/library/videos/vid-1']);
+        const body = await sent(first);
+        expect(body.get('source_video_id')).toBe('vid-1');
+        expect(body.getAll('media_reference_videos[]')).toHaveLength(2);
+
+        const stored = await storedGeneration(body, 'video/seedance', { source_video_url: 'https://cdn.test/take.mp4' });
+
+        const studio = mount(videoView, bare, [seedance]);
+        studio.preview = stored;
+        await studio.actionRemix();
+        await settle();
+
+        expect(studio.adapter).toBe(seedance);
+        expect(studio.sourceVideo).toMatchObject({ id: 'vid-1' });
+        expect(snapshot(await sent(studio))).toEqual(snapshot(body));
+        expect(toast.show).not.toHaveBeenCalledWith(NOT_KEPT, expect.anything());
+    });
+
+    it('a lip sync comes back with its video and its voice', async () => {
+        const first = mount(videoView, lipsync, [bare]);
+        first.workflow = 'video.lipsync';
+        first.prompt = 'sing it';
+        first.sourceVideo = first.createSourceVideo(LIBRARY['/library/videos/vid-1']);
+        first.sourceAudio = { id: 'aud-1', title: 'Voice', url: 'https://cdn.test/voice.wav' };
+        const body = await sent(first);
+        expect(body.get('source_audio_id')).toBe('aud-1');
+
+        const studio = mount(videoView, bare, [lipsync]);
+        studio.preview = await storedGeneration(body, 'video/lipsync', {});
+        await studio.actionRemix();
+        await settle();
+
+        expect(studio.sourceAudio).toMatchObject({ id: 'aud-1', url: 'https://cdn.test/voice.wav' });
+        expect(snapshot(await sent(studio))).toEqual(snapshot(body));
+    });
+
+    it('an old recipe whose frames were only guessed says they were not kept', async () => {
+        const studio = mount(videoView, seedance, [bare]);
+        studio.preview = {
+            id: 'old', model: 'video/seedance', state: 'completed',
+            params: { prompt: 'old', frames: ['https://cdn.test/legacy.png'] },
+            // InputFilesResource::legacy: a URL, no meta, no zone.
+            input_files: [{ object: 'image_file', url: 'https://cdn.test/legacy.png', meta: null }],
+        };
+        cdn['https://cdn.test/legacy.png'] = { bytes: new ArrayBuffer(2), type: 'image/png' };
+        await studio.actionRemix();
+        await settle();
+
+        expect(toast.show).toHaveBeenCalledWith(NOT_KEPT, expect.any(String));
+        expect(studio.frameItems).toEqual([]);
+    });
+
+    it('says so when a kept file can no longer be fetched', async () => {
+        const studio = mount(videoView, seedance, [bare]);
+        studio.preview = {
+            id: 'gen', model: 'video/seedance', state: 'completed',
+            params: { prompt: 'p' },
+            input_files: [{ object: 'file', url: 'https://cdn.test/expired.mp4', meta: { name: 'r.mp4', slot: 'media_reference_videos' } }],
+        };
+        await studio.actionRemix();
+        await settle();
+
+        expect(toast.show).toHaveBeenCalledWith(NOT_KEPT, expect.any(String));
+    });
+});
