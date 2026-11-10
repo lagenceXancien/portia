@@ -583,11 +583,12 @@ jobs:
           retention-days: 14
 
   vulnerability-scan:
-    name: Trivy CVE gate (dependencies and binaries)
+    name: Trivy CVE gate (dependencies, binaries, Docker image)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       TRIVY_VERSION: v0.74.0
+      IMAGE_REF: avatawork-ci:${{ github.sha }}
     steps:
       - name: Check out repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -659,6 +660,39 @@ jobs:
           trivyignores: .trivyignore.yaml
           exit-code: "1"
 
+      - name: Build the production Docker image
+        run: docker build --build-arg BUILD_SHA="$GITHUB_SHA" --tag "$IMAGE_REF" .
+
+      - name: Scan the Docker image - evidence report
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.74.0
+          skip-setup-trivy: true
+          scan-type: image
+          image-ref: avatawork-ci:${{ github.sha }}
+          scanners: vuln
+          list-all-pkgs: true
+          format: json
+          output: var/reports/trivy-image.json
+          exit-code: "0"
+
+      - name: Scan the Docker image - blocking gate
+        # Unfixed OS advisories (no patched Debian package yet) cannot be
+        # acted upon and are excluded here; they stay visible in the JSON
+        # evidence report above. Everything fixable must be fixed or listed
+        # in .trivyignore.yaml with a justification and an expiry date.
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.74.0
+          skip-setup-trivy: true
+          scan-type: image
+          image-ref: avatawork-ci:${{ github.sha }}
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          trivyignores: .trivyignore.yaml
+          exit-code: "1"
+
       - name: Record scan metadata
         if: ${{ !cancelled() }}
         shell: bash
@@ -669,6 +703,7 @@ jobs:
             echo "ref=$GITHUB_REF"
             echo "event=$GITHUB_EVENT_NAME"
             echo "trivy=$TRIVY_VERSION"
+            echo "image=$IMAGE_REF"
             echo "exceptions_file=.trivyignore.yaml"
           } > var/reports/trivy-scan-metadata.txt
 
