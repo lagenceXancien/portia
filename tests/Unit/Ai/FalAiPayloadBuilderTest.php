@@ -6,6 +6,7 @@ namespace Tests\Unit\Ai;
 
 use Ai\Domain\Entities\ImageEntity;
 use Ai\Domain\Exceptions\ApiException;
+use Ai\Domain\Exceptions\DomainException;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\State;
 use Ai\Infrastructure\Services\CostCalculator;
@@ -840,6 +841,48 @@ final class FalAiPayloadBuilderTest extends TestCase
         self::assertSame(['https://cdn.test/dance.mp4'], $payload['video_urls']);
         self::assertArrayNotHasKey('image_url', $payload);
         self::assertSame('The woman of @Image1 dances like in @Video1', $payload['prompt']);
+    }
+
+    public function testMinimaxVideo01SendsASubjectReferenceToItsSubjectReferenceEndpoint(): void
+    {
+        // B3, 02/11: fal's video-01-subject-reference keeps a subject across the clip, one image.
+        $card = $this->falAiCard('fal-ai/minimax/video-01');
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'The woman walks through the market',
+            'subject_reference' => ['https://cdn.test/woman.png', 'https://cdn.test/other.png'],
+        ]);
+
+        self::assertSame('/fal-ai/minimax/video-01-subject-reference', $endpoint);
+        self::assertSame('https://cdn.test/woman.png', $payload['subject_reference_image_url']);
+        self::assertArrayNotHasKey('image_url', $payload);
+
+        // A start image alone still goes to image-to-video, nothing alone to text-to-video.
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'The woman walks through the market',
+            'frame_urls' => ['https://cdn.test/start.png'],
+        ]);
+        self::assertSame('/fal-ai/minimax/video-01/image-to-video', $endpoint);
+        self::assertSame('https://cdn.test/start.png', $payload['image_url']);
+        self::assertArrayNotHasKey('subject_reference_image_url', $payload);
+
+        [$endpoint] = $this->buildVideoPayload($card, ['prompt' => 'The woman walks through the market']);
+        self::assertSame('/fal-ai/minimax/video-01', $endpoint);
+    }
+
+    public function testMinimaxVideo01RefusesAStartImageBesideASubjectReference(): void
+    {
+        // The subject-reference endpoint has no image_url: the start image would be lost without a word.
+        $card = $this->falAiCard('fal-ai/minimax/video-01');
+
+        $this->expectException(DomainException::class);
+        $this->expectExceptionMessage('This model takes a start image or a subject reference, not both.');
+
+        $this->buildVideoPayload($card, [
+            'prompt' => 'The woman walks through the market',
+            'frame_urls' => ['https://cdn.test/start.png'],
+            'subject_reference' => ['https://cdn.test/woman.png'],
+        ]);
     }
 
     public function testAMusicInSectionsIsSentAsItsPlanAndPricedByItsLength(): void
