@@ -37,8 +37,6 @@ final class XAiVideoReferencesTest extends TestCase
 {
     /** @var array<string,mixed>|null */
     private ?array $sentBody = null;
-    /** @var array<string,mixed>|null */
-    private ?array $estimatedParams = null;
 
     public function testGrok15SendsTaggedPicturesAsReferenceImagesAt720p(): void
     {
@@ -53,19 +51,18 @@ final class XAiVideoReferencesTest extends TestCase
         self::assertSame([1, 2, 3], $this->widths($body['reference_images'] ?? []));
         self::assertArrayNotHasKey('image', $body);
         self::assertArrayNotHasKey('last_frame', $body);
-        self::assertSame('<IMAGE_0> wears the jacket of <IMAGE_2>, next to <IMAGE_1>', $body['prompt']);
+        // The prompt reaches xAI as the user wrote it.
+        self::assertSame('@image1 wears the jacket of @Image3, next to #image2', $body['prompt']);
         // References render at 720p at most on xAI; 15 s on 1.5.
         self::assertSame('720p', $body['resolution']);
         self::assertSame(12, $body['duration']);
         self::assertSame('grok-imagine-video-1.5', $body['model']);
         self::assertSame(3, $entity->getMeta('input_image_count'));
-        // Credits are reserved for what xAI renders, not the 1080p asked.
-        self::assertSame('720p', $this->estimatedParams['resolution'] ?? null);
         // VideoUploadProcessor settles the bill from these request params.
         self::assertSame('720p', $entity->getRequestParams()->resolution ?? null);
     }
 
-    public function testGrok15PinsTwoUntaggedPicturesAsFirstAndLastFrame(): void
+    public function testGrok15SendsTwoUntaggedPicturesAsReferences(): void
     {
         $entity = $this->generate('grok-imagine-video-1.5', [
             'prompt' => 'The flower opens',
@@ -73,11 +70,12 @@ final class XAiVideoReferencesTest extends TestCase
             'frames' => $this->pictures(2),
         ]);
 
+        // A start frame takes one picture: a second one makes both references.
         $body = $this->sentBody;
-        self::assertSame([1], $this->widths([$body['image'] ?? null]));
-        self::assertSame([2], $this->widths([$body['last_frame'] ?? null]));
-        self::assertArrayNotHasKey('reference_images', $body);
-        self::assertSame('1080p', $body['resolution']);
+        self::assertSame([1, 2], $this->widths($body['reference_images'] ?? []));
+        self::assertArrayNotHasKey('image', $body);
+        self::assertArrayNotHasKey('last_frame', $body);
+        self::assertSame('720p', $body['resolution']);
         self::assertSame(2, $entity->getMeta('input_image_count'));
     }
 
@@ -98,7 +96,6 @@ final class XAiVideoReferencesTest extends TestCase
 
         self::assertSame([1], $this->widths($this->sentBody['reference_images'] ?? []));
         self::assertArrayNotHasKey('image', $this->sentBody);
-        self::assertSame('<IMAGE_0> walks into a bar', $this->sentBody['prompt']);
 
         // A capital letter, as a hand-typed prompt may have, is still a tag.
         $this->generate('grok-imagine-video-1.5', [
@@ -108,7 +105,6 @@ final class XAiVideoReferencesTest extends TestCase
 
         self::assertSame([1], $this->widths($this->sentBody['reference_images'] ?? []));
         self::assertArrayNotHasKey('image', $this->sentBody);
-        self::assertSame('<IMAGE_0> walks into a bar', $this->sentBody['prompt']);
     }
 
     public function testGrok15LiteKeepsOneStartFrameAndTakesNoReferences(): void
@@ -165,7 +161,6 @@ final class XAiVideoReferencesTest extends TestCase
         self::assertArrayNotHasKey('image', $body);
         self::assertArrayNotHasKey('last_frame', $body);
         self::assertSame(10, $body['duration']);
-        self::assertSame(10, $this->estimatedParams['duration'] ?? null);
         self::assertSame(10, $entity->getRequestParams()->duration ?? null);
         self::assertSame('grok-imagine-video', $body['model']);
 
@@ -206,13 +201,7 @@ final class XAiVideoReferencesTest extends TestCase
                 return $this->jsonResponse(['request_id' => 'request-ref-1']);
             });
         $calculator = $this->createMock(CostCalculator::class);
-        $calculator->method('estimate')->willReturnCallback(
-            function (Model $model, ?int $opt = null, ?array $params = null): CreditCount {
-                $this->estimatedParams = $params;
-
-                return new CreditCount(1);
-            },
-        );
+        $calculator->method('estimate')->willReturn(new CreditCount(1));
         $registry = (new ReflectionClass(ModelRegistry::class))->newInstanceWithoutConstructor();
         $service = new VideoService(
             $api,

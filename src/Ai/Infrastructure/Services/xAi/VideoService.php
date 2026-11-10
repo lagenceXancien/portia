@@ -118,13 +118,8 @@ class VideoService extends AbstractBaseService implements VideoServiceInterface
 
         if ($mode === 'reference') {
             // Reference-to-video: the pictures guide the clip without fixing its
-            // first frame, addressed as <IMAGE_0>… where the composer wrote @image1…
+            // first frame.
             $body['reference_images'] = $encoded;
-            $body['prompt'] = preg_replace_callback(
-                '/[@#]image(\d+)/i',
-                fn (array $match): string => sprintf('<IMAGE_%d>', max(1, (int) $match[1]) - 1),
-                (string) $body['prompt'],
-            ) ?? $body['prompt'];
             // xAI renders references at 720p at most, and some models shorter.
             if ($body['resolution'] === '1080p') {
                 $body['resolution'] = '720p';
@@ -133,12 +128,11 @@ class VideoService extends AbstractBaseService implements VideoServiceInterface
             $body['duration'] = min($body['duration'], max(1, $maxDuration));
         } elseif ($encoded) {
             $body['image'] = $encoded[0];
-            if ($mode === 'start_end') {
-                $body['last_frame'] = $encoded[1];
-            }
         }
 
-        // VideoUploadProcessor reads this to decide how to treat the result.
+        // VideoUploadProcessor bills the card's image rate once per picture
+        // counted here, on top of the seconds: each picture sent, start frame or
+        // reference, adds to the bill.
         $entity->addMeta('input_image_count', count($encoded));
 
         $safeParams = [
@@ -149,13 +143,7 @@ class VideoService extends AbstractBaseService implements VideoServiceInterface
         ];
         $entity->setRequestParams(RequestParams::fromArray($safeParams));
 
-        $estimate = $this->calc->estimate(
-            $model,
-            params: array_replace($params, [
-                'duration' => $body['duration'],
-                'resolution' => $body['resolution'],
-            ]),
-        );
+        $estimate = $this->calc->estimate($model, params: $params);
         $this->billing->reserve($workspace, $estimate, $model);
         try {
             $this->em->flush();
@@ -195,10 +183,10 @@ class VideoService extends AbstractBaseService implements VideoServiceInterface
     }
 
     /**
-     * What the pictures are: a start frame, a start and an end, or references.
+     * What the pictures are: a start frame, or references.
      *
      * Same rule as the fal cards with reference_auto: an @image tag in the
-     * prompt, or more pictures than the start/end pins take, makes them references.
+     * prompt, or more than the one picture a start frame takes, makes them references.
      *
      * @param list<UploadedFileInterface> $frames
      */
@@ -209,15 +197,14 @@ class VideoService extends AbstractBaseService implements VideoServiceInterface
             return null;
         }
 
-        $pins = ($framesConfig['last_frame'] ?? false) ? 2 : 1;
         if (
             ($framesConfig['reference_auto'] ?? false)
-            && (preg_match('/[@#]image\d+/i', $prompt) === 1 || $count > $pins)
+            && (preg_match('/[@#]image\d+/i', $prompt) === 1 || $count > 1)
         ) {
             return 'reference';
         }
 
-        return $count >= 2 && $pins === 2 ? 'start_end' : 'start';
+        return 'start';
     }
 
     private function buildSignedUploadUrl(VideoEntity $entity): string

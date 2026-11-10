@@ -879,7 +879,6 @@
                             "reference_mode": "image_urls",
                             "reference_tag": "Image",
                             "reference_auto": true,
-                            "last_frame": true,
                             "label": "Images de référence",
                             "short_label": "Images de référence"
                         },
