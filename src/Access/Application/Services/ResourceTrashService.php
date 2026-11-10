@@ -72,10 +72,41 @@ final class ResourceTrashService
 
         $descriptor = $this->descriptors->describe($resource);
         $this->em->getConnection()->transactional(function () use ($method, $resource, $actor, $descriptor): void {
-            $method === 'trash' ? $resource->trash($actor) : $resource->restore();
+            if ($resource instanceof WorkFolderEntity) {
+                $method === 'trash' ? $this->trashFolderTree($resource, $actor) : $this->restoreFolderTree($resource);
+            } else {
+                $method === 'trash' ? $resource->trash($actor) : $resource->restore();
+            }
             $this->em->flush();
             $this->record('access.resource_' . $method, $actor, $descriptor);
         });
+    }
+
+    /**
+     * A folder goes to the trash with what is under it (Yves, 10/11): a client's projects no longer stay in the
+     * list on their own. Those already in the trash keep their own date.
+     */
+    private function trashFolderTree(WorkFolderEntity $folder, UserEntity $actor, ?\DateTimeImmutable $now = null): void
+    {
+        $now ??= new \DateTimeImmutable();
+        $folder->trash($actor, $now);
+        foreach ($folder->getChildren() as $child) {
+            if (!$child->isTrashed()) {
+                $this->trashFolderTree($child, $actor, $now);
+            }
+        }
+    }
+
+    /** Restored, a folder brings back what went to the trash with it, not what was there before. */
+    private function restoreFolderTree(WorkFolderEntity $folder, ?string $at = null): void
+    {
+        $at ??= $folder->getDeletedAt()?->format('Y-m-d H:i:s');
+        $folder->restore();
+        foreach ($folder->getChildren() as $child) {
+            if ($at !== null && $child->getDeletedAt()?->format('Y-m-d H:i:s') === $at) {
+                $this->restoreFolderTree($child, $at);
+            }
+        }
     }
 
     private function removeFolderTree(WorkFolderEntity $folder): void

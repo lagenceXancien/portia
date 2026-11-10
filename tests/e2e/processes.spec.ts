@@ -1633,6 +1633,32 @@ test('The list of processes says how each one starts, where it runs and when it 
   expect(errors).toEqual([]);
 });
 
+// Yves, 10/11: a client sent to the trash takes its projects with it, and brings them back once restored.
+test('A client in the trash takes its projects with it, and brings back only those', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const stamp = Date.now();
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Corbeille ${stamp}`, type: 'client' });
+  const kept = await api(page, baseURL, 'post', '/api/work-folders', { name: `Projet suivi ${stamp}`, type: 'project', parent_id: client.id });
+  const before = await api(page, baseURL, 'post', '/api/work-folders', { name: `Projet déjà jeté ${stamp}`, type: 'project', parent_id: client.id });
+  const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
+  const headers = { Origin: baseURL ?? '', 'X-CSRF-Token': csrf };
+  const names = async () => ((await (await page.request.get(`/api/work-folders?view=all&query=${stamp}&limit=50`)).json()).data || [])
+    .map((folder: { name: string }) => folder.name).sort();
+
+  expect((await page.request.delete(`/api/work-folders/${before.id}`, { headers })).ok()).toBe(true);
+  expect((await page.request.delete(`/api/work-folders/${client.id}`, { headers })).ok()).toBe(true);
+  expect(await names()).toEqual([]);
+
+  // Restored: the client and the project that left with it; the one thrown away before stays in the trash.
+  expect((await page.request.post(`/api/access/work_folder/${client.id}/restore`, { headers })).ok()).toBe(true);
+  expect(await names()).toEqual([`Corbeille ${stamp}`, `Projet suivi ${stamp}`]);
+  expect(kept.id).toBeTruthy();
+  expect(errors).toEqual([]);
+});
+
 test('Portia proposes from the folders a process ran on', async ({ page, baseURL }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
