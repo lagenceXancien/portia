@@ -870,20 +870,18 @@
                         "negative_prompt": false,
                         "frames": {
                             "required": false,
-                            "limit": 1,
+                            "limit": 14,
                             "mime": [
                                 "image/png",
                                 "image/jpeg",
                                 "image/webp"
                             ],
-                            "label": "Image de départ",
-                            "short_label": "Départ",
-                            "labels": [
-                                {
-                                    "label": "Image de départ",
-                                    "short": "Départ"
-                                }
-                            ]
+                            "reference_mode": "image_urls",
+                            "reference_tag": "Image",
+                            "reference_auto": true,
+                            "last_frame": true,
+                            "label": "Images de référence",
+                            "short_label": "Images de référence"
                         },
                         "params": [
                             {
@@ -1189,20 +1187,18 @@
                         "negative_prompt": false,
                         "frames": {
                             "required": false,
-                            "limit": 1,
+                            "limit": 7,
                             "mime": [
                                 "image/png",
                                 "image/jpeg",
                                 "image/webp"
                             ],
-                            "label": "Image de départ",
-                            "short_label": "Départ",
-                            "labels": [
-                                {
-                                    "label": "Image de départ",
-                                    "short": "Départ"
-                                }
-                            ]
+                            "reference_mode": "image_urls",
+                            "reference_tag": "Image",
+                            "reference_auto": true,
+                            "reference_duration_max": 10,
+                            "label": "Images de référence",
+                            "short_label": "Images de référence"
                         },
                         "params": [
                             {
