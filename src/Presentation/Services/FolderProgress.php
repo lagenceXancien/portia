@@ -47,6 +47,8 @@ final class FolderProgress
     /**
      * The same, from the folders' ids: the board by stage reads them so (pipeline, 10/11).
      *
+     * @SuppressWarnings(PHPMD.StaticAccess)
+     *
      * @param list<string> $ids
      * @return array<string, array{stage: ?string, run: ?array, tasks_count: int, late_tasks_count: int, people: list<array{id: string, name: string}>}>
      */
