@@ -1551,7 +1551,9 @@ final class FalAiPayloadBuilderTest extends TestCase
                 'https://cdn.test/ref-a.png',
                 'https://cdn.test/ref-b.png',
             ],
-            'elements' => '[{"image_url":"https://cdn.test/ref-a.png","text":"hero product"}]',
+            // The element shape fal's o3/4k reference-to-video schema takes (KlingV3ComboElementInput).
+            'elements' => '[{"frontal_image_url":"https://cdn.test/hero.png",'
+                . '"reference_image_urls":["https://cdn.test/hero-side.png"]}]',
         ]);
 
         self::assertSame('/fal-ai/kling-video/o3/4k/reference-to-video', $endpoint);
@@ -1560,8 +1562,12 @@ final class FalAiPayloadBuilderTest extends TestCase
             'https://cdn.test/ref-b.png',
         ], $payload['image_urls']);
         self::assertSame([
-            ['image_url' => 'https://cdn.test/ref-a.png', 'text' => 'hero product'],
+            [
+                'frontal_image_url' => 'https://cdn.test/hero.png',
+                'reference_image_urls' => ['https://cdn.test/hero-side.png'],
+            ],
         ], $payload['elements']);
+        self::assertArrayNotHasKey('image_url', $payload);
     }
 
     public function testKlingO34kTakesTaggedPicturesAsReferencesAndTwoPlainOnesAsFrames(): void
@@ -1608,10 +1614,13 @@ final class FalAiPayloadBuilderTest extends TestCase
         ]);
 
         self::assertSame('/fal-ai/kling-video/o3/4k/image-to-video', $endpoint);
-        self::assertSame($frames[0], $payload['image_url']);
-        self::assertSame($frames[1], $payload['end_image_url']);
-        self::assertArrayNotHasKey('start_image_url', $payload);
-        self::assertArrayNotHasKey('image_urls', $payload);
+        // The whole body: fal's o3/4k image-to-video takes image_url and
+        // end_image_url, nothing named start_image_url, tail_image_url or image_urls.
+        self::assertSame([
+            'prompt' => 'Animate this shot',
+            'image_url' => $frames[0],
+            'end_image_url' => $frames[1],
+        ], $payload);
     }
 
     public function testKlingV34kSendsPicturesBeyondItsFramesAsElements(): void
@@ -1649,9 +1658,13 @@ final class FalAiPayloadBuilderTest extends TestCase
         ]);
 
         self::assertSame('/fal-ai/kling-video/v3/4k/image-to-video', $endpoint);
-        self::assertSame($frames[0], $payload['start_image_url']);
-        self::assertSame($frames[1], $payload['end_image_url']);
-        self::assertArrayNotHasKey('elements', $payload);
+        // The whole body: two plain pictures are the start and end frames, under
+        // the names fal's v3/4k schema gives them, and no elements.
+        self::assertSame([
+            'prompt' => 'A cinematic reveal',
+            'start_image_url' => $frames[0],
+            'end_image_url' => $frames[1],
+        ], $payload);
     }
 
     public function testRoutesKling4ToTheEndpointItsInputsNeed(): void

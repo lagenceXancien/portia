@@ -12765,7 +12765,7 @@
                                 "key": "elements",
                                 "label": "Elements",
                                 "type": "json",
-                                "placeholder": "[{\"image_url\":\"https://example.com/character.png\",\"text\":\"main character\"}]"
+                                "placeholder": "[{\"frontal_image_url\":\"https://example.com/character.png\",\"reference_image_urls\":[\"https://example.com/character-side.png\"]}]"
                             }
                         ],
                         "frames": {
