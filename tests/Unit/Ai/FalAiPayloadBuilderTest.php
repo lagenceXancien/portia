@@ -862,8 +862,17 @@ final class FalAiPayloadBuilderTest extends TestCase
             self::assertSame(['https://cdn.test/beat.mp3'], $payload['reference_audio_urls']);
             self::assertSame('The man of Image 1 dances like in Video 1 to Audio 1', $payload['prompt']);
 
-            [$endpoint] = $this->buildVideoPayload($card, ['prompt' => 'Dawn', 'frame_urls' => ['https://cdn.test/start.png']]);
+            [$endpoint, $payload] = $this->buildVideoPayload($card, ['prompt' => 'Dawn', 'frame_urls' => ['https://cdn.test/start.png']]);
             self::assertSame("/{$key}/image-to-video", $endpoint);
+            self::assertArrayNotHasKey('reference_image_urls', $payload);
+
+            // A prompt alone still goes to text-to-video, with no reference field.
+            [$endpoint, $payload] = $this->buildVideoPayload($card, ['prompt' => 'A parade at dawn']);
+            self::assertSame("/{$key}/text-to-video", $endpoint);
+            self::assertSame('A parade at dawn', $payload['prompt']);
+            foreach (['reference_image_urls', 'reference_video_urls', 'reference_audio_urls'] as $field) {
+                self::assertArrayNotHasKey($field, $payload);
+            }
         }
 
         // H3 Max's reference endpoint keeps a start and an end frame next to the references.
