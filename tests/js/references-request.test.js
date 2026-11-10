@@ -118,6 +118,49 @@ describe('imagine: the request after a model switch', () => {
         expect(studio.referenceNotice()).toContain('accepts 1 references');
     });
 
+    it('marks the held items of a media zone too', async () => {
+        const studio = mount(imagineView, three);
+        studio.media = { style: [png('s1.png'), png('s2.png')] };
+
+        const style = studio.referenceSlots().find(slot => slot.key === 'media:style');
+
+        expect(style.items.map(item => !!item.held)).toEqual([false, true]);
+        expect(style.heldCount).toBe(1);
+        expect(studio.referenceNotice()).toContain('accepts 1 references');
+        expect(names(await sent(studio), 'media_style[]')).toEqual(['s1.png']);
+    });
+
+    it('says nothing is kept when only the source image is there', () => {
+        const bare = adapter('image/bare', {});
+        const studio = mount(imagineView, bare);
+        studio.sourceImage = { id: 'src-1', title: 'Source' };
+
+        expect(studio.referenceSlots()).toEqual([]);
+        expect(studio.referenceNotice()).toBe('');
+
+        studio.libraryReferences = { images: [{ id: 'lib-1', title: 'Lib' }] };
+        expect(studio.referenceNotice()).toContain('uses no reference');
+    });
+
+    it('sends the brushed mask, and only it, in the mask input', async () => {
+        const brush = adapter('image/brush', {
+            images: { limit: 1 },
+            media_inputs: [{ key: 'mask', mime: ['image/png'], role: 'mask' }],
+        });
+        const studio = mount(imagineView, brush);
+        // The canvas is the boundary: the brushed mask comes out as a file.
+        studio.targetEditMaskFile = vi.fn(async () => png('brushed.png'));
+        // b.png is kept from a model that took two: this one takes one.
+        studio.images = [png('a.png'), png('b.png')];
+        studio.media = { mask: [png('stale-mask.png')] };
+
+        const body = await sent(studio);
+
+        expect(names(body, 'media_mask[]')).toEqual(['brushed.png']);
+        expect(names(body, 'images[]')).toEqual(['a.png']);
+        expect(studio.images).toHaveLength(2);
+    });
+
     it('keeps the references through reset()', () => {
         const studio = mount(imagineView, three);
         studio.libraryReferences = { images: [{ id: 'lib-1', title: 'Lib' }] };
@@ -220,6 +263,39 @@ describe('video: the request after a model switch', () => {
         expect(body.get('source_video_id')).toBeNull();
         expect(body.getAll('media_video[]')).toEqual([]);
         expect(studio.sourceVideo).toEqual({ id: 'v-1', title: 'Clip' });
+    });
+
+    it('sends the source video and voice only from a tool that works on them', async () => {
+        const lipsync = adapter('video/lipsync', {
+            media_inputs: [
+                { key: 'video', mime: ['video/mp4'], limit: 1 },
+                { key: 'audio', mime: ['audio/mpeg'], limit: 1 },
+            ],
+        });
+        const studio = mount(videoView, lipsync);
+        studio.sourceVideo = { id: 'v-1', title: 'Clip' };
+        studio.sourceAudio = { id: 'a-1', title: 'Voice' };
+
+        // Same model, from the "all" tab: the sources are kept, not sent.
+        studio.workflow = 'all';
+        let body = await sent(studio);
+        expect(body.get('source_video_id')).toBeNull();
+        expect(body.get('source_audio_id')).toBeNull();
+
+        // Edit works on the video, not on the voice.
+        studio.isProcessing = false;
+        studio.workflow = 'video.edit';
+        body = await sent(studio);
+        expect(body.get('source_video_id')).toBe('v-1');
+        expect(body.get('source_audio_id')).toBeNull();
+
+        studio.isProcessing = false;
+        studio.workflow = 'video.lipsync';
+        body = await sent(studio);
+        expect(body.get('source_video_id')).toBe('v-1');
+        expect(body.get('source_audio_id')).toBe('a-1');
+        expect(studio.sourceVideo).toEqual({ id: 'v-1', title: 'Clip' });
+        expect(studio.sourceAudio).toEqual({ id: 'a-1', title: 'Voice' });
     });
 
     it('sends the source voice only to a model that has a voice input, and keeps it', async () => {
