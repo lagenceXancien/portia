@@ -382,7 +382,7 @@ export function videoView() {
 
         /**
          * What the shared template code counts against a requirement: the
-         * frames this model is sent, not the ones kept for another (09/11).
+         * frames this model is sent, not the ones kept for another (02/11).
          */
         inputCount() {
             return this.referencePlan().frames?.sent.length || 0;
@@ -569,7 +569,7 @@ export function videoView() {
                 this.params[key] = this.original[key];
             }
 
-            // The references stay (recette 09/11): a wipe calls clearAttachments().
+            // The references stay (recette 02/11): a wipe calls clearAttachments().
             this.refreshQuickParams();
         },
 
@@ -586,7 +586,7 @@ export function videoView() {
         },
 
         /**
-         * Every reference held, per zone, whatever the model (recette 09/11).
+         * Every reference held, per zone, whatever the model (recette 02/11).
          *
          * A model switch keeps them all; sendableAttachments() decides what
          * the current one gets. Frames keep their list order.
@@ -1212,7 +1212,7 @@ export function videoView() {
 
         hasAnyReferenceInput() {
             // What leaves with the request: a reference kept for another
-            // model does not satisfy this one (recette 09/11).
+            // model does not satisfy this one (recette 02/11).
             const sent = Object.values(this.referencePlan()).reduce((total, zone) => total + zone.sent.length, 0);
             if (sent > 0 || this.sourceVideoInUse() || this.sourceAudioInUse()) {
                 return true;
@@ -1278,7 +1278,7 @@ export function videoView() {
 
             const framesConfig = this.activeFramesConfig();
             // Only what this model takes leaves; the rest stays for another
-            // model (recette 09/11).
+            // model (recette 02/11).
             const plan = this.referencePlan();
             const sentFrames = plan.frames?.sent || [];
 
@@ -1563,7 +1563,7 @@ export function videoView() {
 
         /**
          * Whether the source video goes to this model. Another model keeps it
-         * (recette 09/11): it is only left out of the request.
+         * (recette 02/11): it is only left out of the request.
          */
         sourceVideoInUse() {
             return (this.activeModelConfig()?.media_inputs || [])

@@ -749,7 +749,7 @@ export function releaseReferencePreviewUrl(file) {
 }
 
 /**
- * What leaves with the request, per references zone (recette 09/11).
+ * What leaves with the request, per references zone (recette 02/11).
  *
  * Changing model keeps every reference; only what the current model takes is
  * sent. `zones` maps a zone key to its items, in order (library picks and the
@@ -1323,7 +1323,7 @@ export function modelParamBindings() {
             return this.referenceSlots().flatMap(slot => slot.items.map((item, index) => ({ slot, item, index })));
         },
 
-        /** Under a zone holding more than the model takes (recette 09/11). */
+        /** Under a zone holding more than the model takes (recette 02/11). */
         referenceZoneNotice(slot) {
             if (!slot?.heldCount) {
                 return '';

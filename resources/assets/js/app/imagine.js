@@ -432,7 +432,7 @@ export function imagineView() {
 
         /**
          * What the shared template code counts against a requirement: the
-         * images this model is sent, not the ones kept for another (09/11).
+         * images this model is sent, not the ones kept for another (02/11).
          * The source image leaves by id whatever the model, so it counts.
          */
         inputCount() {
@@ -564,7 +564,7 @@ export function imagineView() {
         },
 
         /**
-         * Every reference held, per zone, whatever the model (recette 09/11).
+         * Every reference held, per zone, whatever the model (recette 02/11).
          *
          * A model switch keeps them all; sendableAttachments() decides what
          * the current one gets. The source image comes first in its zone so
@@ -938,7 +938,7 @@ export function imagineView() {
                 this.params[key] = this.original[key];
             }
 
-            // The references stay (recette 09/11): a wipe calls clearAttachments().
+            // The references stay (recette 02/11): a wipe calls clearAttachments().
             this.refreshQuickParams();
         },
 
@@ -1123,7 +1123,7 @@ export function imagineView() {
             }
 
             // Only what this model takes leaves; the rest stays for another
-            // model (recette 09/11). The source image leaves by id, above.
+            // model (recette 02/11). The source image leaves by id, above.
             for (const [zone, { sent }] of Object.entries(this.referencePlan())) {
                 for (const item of sent) {
                     if (item.source === 'library-reference') {

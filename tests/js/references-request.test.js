@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-// Recette 09/11 : changer de modèle garde les références ; seules celles que
+// Recette 02/11 : changer de modèle garde les références ; seules celles que
 // le modèle prend partent avec la requête. Ici, la requête réelle : le
 // FormData que submit() remet à postBatch(), studio monté comme en page.
 vi.mock('alpinejs', () => ({ default: { data: vi.fn() } }));

@@ -16,7 +16,7 @@ import Alpine from 'alpinejs';
 import { sendableAttachments } from '../../resources/assets/js/app/model-params.js';
 import { videoView } from '../../resources/assets/js/app/video.js';
 
-// Recette 09/11 : changer de modèle garde les références ; seules celles que
+// Recette 02/11 : changer de modèle garde les références ; seules celles que
 // le modèle prend partent avec la requête.
 describe('what leaves with the request, per references zone', () => {
     it('sends the first ones a smaller limit takes and holds the rest', () => {
