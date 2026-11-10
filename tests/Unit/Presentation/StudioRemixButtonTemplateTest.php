@@ -16,7 +16,7 @@ use Twig\TwigFilter;
 use Twig\TwigFunction;
 
 /**
- * Recette 09/11: Remix sits next to the studio's title, visible without
+ * Recette 02/11: Remix sits next to the studio's title, visible without
  * scrolling, and the action row under the result no longer repeats it.
  *
  * The real studio pages are rendered (layout stubbed), then the Remix button

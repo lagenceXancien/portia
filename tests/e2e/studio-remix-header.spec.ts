@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 /**
- * Recette 09/11: in the Image studio, Remix sits next to the title of an
+ * Recette 02/11: in the Image studio, Remix sits next to the title of an
  * image being generated and above a finished one, so it is on screen without
  * scrolling, on a laptop and on a phone. A click on it brings the prompt back.
  *
