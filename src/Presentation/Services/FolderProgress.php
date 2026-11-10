@@ -41,10 +41,23 @@ final class FolderProgress
      */
     public function forFolders(array $folders, string $workspaceId): array
     {
-        if ($folders === []) {
+        return $this->forIds(array_map(static fn (WorkFolderEntity $folder): string => (string) $folder->getId(), $folders), $workspaceId);
+    }
+
+    /**
+     * The same, from the folders' ids: the board by stage reads them so (pipeline, 10/11).
+     *
+     * @SuppressWarnings(PHPMD.StaticAccess)
+     *
+     * @param list<string> $ids
+     * @return array<string, array{stage: ?string, run: ?array, tasks_count: int, late_tasks_count: int, people: list<array{id: string, name: string}>}>
+     */
+    public function forIds(array $ids, string $workspaceId): array
+    {
+        $ids = array_values(array_filter($ids, static fn (string $value): bool => Uuid::isValid($value)));
+        if ($ids === []) {
             return [];
         }
-        $ids = array_map(static fn (WorkFolderEntity $folder): string => (string) $folder->getId(), $folders);
         $stages = $this->runs->board($workspaceId)['folders'];
         $under = [];
         $runTasks = [];

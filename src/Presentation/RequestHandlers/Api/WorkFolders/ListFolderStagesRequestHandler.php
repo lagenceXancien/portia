@@ -12,6 +12,7 @@ use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
 use Presentation\RequestHandlers\Api\Api;
 use Presentation\Response\JsonResponse;
+use Presentation\Services\FolderProgress;
 use Presentation\Services\ProcessRuns;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -28,8 +29,11 @@ final class ListFolderStagesRequestHandler extends Api implements RequestHandler
 {
     use AuthorizesWorkFolderAccess;
 
-    public function __construct(private ProcessRuns $runs, private ?AccessQueryScope $accessScope = null)
-    {
+    public function __construct(
+        private ProcessRuns $runs,
+        private ?AccessQueryScope $accessScope = null,
+        private ?FolderProgress $progress = null,
+    ) {
     }
 
     /** @SuppressWarnings(PHPMD.StaticAccess) the access mode is read the way every folder list reads it */
@@ -44,6 +48,12 @@ final class ListFolderStagesRequestHandler extends Api implements RequestHandler
         if ($enforced && $this->accessScope && $user instanceof UserEntity) {
             $readable = array_map('strval', $this->accessScope->ids(ResourceType::WORK_FOLDER, $user, $workspace));
             $board['folders'] = array_intersect_key($board['folders'], array_flip($readable));
+        }
+
+        // The pipeline (10/11): each card says how far its process has gone, what is under way, who holds it.
+        $figures = $this->progress?->forIds(array_map('strval', array_keys($board['folders'])), (string) $workspace->getId()) ?? [];
+        foreach ($board['folders'] as $id => $where) {
+            $board['folders'][$id] = $where + array_diff_key($figures[$id] ?? [], ['stage' => true]);
         }
 
         return new JsonResponse(['stages' => $board['stages'], 'folders' => (object) $board['folders']]);

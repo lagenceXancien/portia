@@ -247,12 +247,6 @@ class ProcessRuns
     }
 
     /**
-     * Where each folder of the workspace stands (08/11), for the board by stage: the stages in the order the
-     * processes set them, and the folders under each.
-     *
-     * @return array{stages: list<string>, folders: array<string, array{stage: string, process: string, at: int}>}
-     */
-    /**
      * Where each process runs and when it was last launched (lot 6 of the redesign, 09/11): the list of the
      * processes says it in its « Running » and « Last launch » columns.
      *
@@ -293,6 +287,12 @@ class ProcessRuns
         return $out;
     }
 
+    /**
+     * Where each folder of the workspace stands (08/11), for the board by stage: the stages in the order the
+     * processes set them, and the folders under each.
+     *
+     * @return array{stages: list<string>, folders: array<string, array{stage: string, process: string, at: int}>}
+     */
     public function board(string $workspaceId): array
     {
         $folders = [];

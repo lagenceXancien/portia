@@ -49906,3 +49906,18 @@ msgstr "Chaque semaine à partir du :date"
 
 msgid "Every month from :date"
 msgstr "Chaque mois à partir du :date"
+
+msgid "No client at this stage."
+msgstr "Aucun client à cette étape."
+
+msgid "1 client without a stage"
+msgstr "1 client sans étape"
+
+msgid ":count clients without a stage"
+msgstr ":count clients sans étape"
+
+msgid "Hide them"
+msgstr "Les masquer"
+
+msgid "Show them"
+msgstr "Les afficher"
