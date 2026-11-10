@@ -103,6 +103,8 @@ const file = (name, type, size = 3) => new File(['x'.repeat(size)], name, { type
 
 beforeEach(() => {
     vi.clearAllMocks();
+    // Product events flush on a timer, whichever test is running then.
+    api.post.mockResolvedValue({});
     cdn = {};
     globalThis.fetch = vi.fn(async (url) => {
         const entry = cdn[url];
@@ -185,6 +187,24 @@ describe('Remix in the image studio sends again what the generation sent', () =>
         await settle();
 
         expect(snapshot(await sent(studio))).toEqual(snapshot(first));
+    });
+
+    it('a generation made without a source does not keep the one on the box', async () => {
+        const first = mount(imagineView, editor, [plain]);
+        first.workflow = 'image.edit';
+        first.prompt = 'a harbour from nothing';
+        const body = await sent(first);
+        expect(body.get('source_image_id')).toBeNull();
+
+        const studio = mount(imagineView, editor, [plain]);
+        studio.workflow = 'image.edit';
+        studio.sourceImage = studio.createSourceImage(SOURCE);
+        studio.preview = await storedGeneration(body, 'image/editor', {});
+        await studio.actionRemix();
+        await settle();
+
+        expect(studio.sourceImage).toBeNull();
+        expect(snapshot(await sent(studio))).toEqual(snapshot(body));
     });
 
     it('keeps the files of a zone the current model lacks, for when it comes back', async () => {
