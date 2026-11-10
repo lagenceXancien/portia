@@ -1282,7 +1282,7 @@ export function modelParamBindings() {
 
         /**
          * One file back in its zone, held there when the current model has no
-         * room for it (recette 09/11). A slot this studio does not have, or
+         * room for it (recette 02/11). A slot this studio does not have, or
          * none at all (before 27/10), lands in its main zone.
          */
         putBackInputFile(slot, file) {
