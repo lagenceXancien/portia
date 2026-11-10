@@ -262,13 +262,17 @@ function validateProductizedModel(file, model, testSource) {
     }
   }
 
-  // Version and release month are optional: left out rather than guessed.
+  // A version is left out when the maker publishes none, rather than guessed.
   if ('version' in product && (typeof product.version !== 'string' || !product.version.trim())) {
     errors.push(`${key} config.product.version must be a non-empty string`);
   }
 
   if ('released' in product && (typeof product.released !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(product.released))) {
     errors.push(`${key} config.product.released must be YYYY-MM`);
+  }
+
+  if ('brand' in product && (typeof product.brand !== 'string' || !product.brand.trim())) {
+    errors.push(`${key} config.product.brand must be a non-empty string`);
   }
 
   for (const required of product.required_inputs || []) {
@@ -342,7 +346,35 @@ const registries = Object.fromEntries(registryFiles.map((file) => [file, readJso
 const baseModels = falAiModelsByKey(registries['base.json']);
 const testSource = fs.readFileSync(path.join(root, 'tests/Unit/Ai/FalAiPayloadBuilderTest.php'), 'utf8');
 
+/*
+ * The model picker groups and sorts image and video models by maker, family
+ * and release month (backlog C2): every offered one names all three. A month
+ * nobody published is not made up; the card is listed here instead.
+ */
+const UNDATED = new Set([
+  'fal-ai/topaz/upscale/image', // neither fal nor Topaz dates this endpoint
+]);
+
+function validatePickerFacts(model) {
+  if (!['image', 'video'].includes(model.type) || model.enabled === false || model.attributes?.deprecated) {
+    return;
+  }
+
+  const product = model.config?.product || {};
+  for (const field of ['brand', 'family', 'released']) {
+    if (field === 'released' && UNDATED.has(model.key)) {
+      continue;
+    }
+
+    if (typeof product[field] !== 'string' || !product[field].trim()) {
+      errors.push(`${model.key} needs config.product.${field}`);
+    }
+  }
+}
+
 for (const [key, model] of baseModels) {
+  validatePickerFacts(model);
+
   if (!model.config?.product) {
     continue;
   }

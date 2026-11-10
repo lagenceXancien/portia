@@ -89,7 +89,7 @@ const FEATURE_LABELS = {
     'image-guidance': 'Image guidance',
 };
 
-/** Repli sans fabricant : premier mot d'une famille → marque affichée. */
+/** Premier mot d'une famille → marque affichée. */
 const BRANDS = {
     kling: 'Kling',
     flux: 'FLUX',
@@ -136,27 +136,17 @@ export function adapterFeatures(adapter) {
     return adapterProduct(adapter).features || [];
 }
 
-/** Le fabricant du registre (`provider.name`) → libellé court ; absent ici, son nom tel quel. */
-const PROVIDER_LABELS = {
-    'Kuaishou AI Team': 'Kuaishou',
-    'Google DeepMind': 'Google',
-    'Luma AI': 'Luma',
-    'Pika Labs': 'Pika',
-};
-
-/** Des « fabricants » du registre qui n'en sont pas : on retombe sur la famille. */
-const NOT_A_BRAND = new Set(['Image Tools']);
-
 /**
- * La marque : le fabricant que nomme le registre (« Kuaishou AI Team » →
- * Kuaishou). Sans fabricant, elle se déduit de la famille (« FLUX.1 [pro] »
- * → FLUX, « Nano Banana Pro » → Google) ; une famille qui n'est pas une
- * marque — « Background Remover » — reste un groupe à son nom complet.
+ * La marque : le fabricant que nomme le registre (`config.product.brand`,
+ * « Kuaishou » pour Kling). Sans elle, elle se déduit de la famille
+ * (« FLUX.1 [pro] » → FLUX, « Nano Banana Pro » → Google) ; une famille qui
+ * n'est pas une marque — « Background Remover » — reste un groupe à son nom
+ * complet.
  */
 export function adapterBrand(adapter) {
-    const maker = String(adapter?.model?.provider?.name || '').trim();
-    if (maker && !NOT_A_BRAND.has(maker)) {
-        return PROVIDER_LABELS[maker] || maker;
+    const brand = String(adapterProduct(adapter).brand || '').trim();
+    if (brand) {
+        return brand;
     }
 
     const family = String(adapterProduct(adapter).family || '').trim();

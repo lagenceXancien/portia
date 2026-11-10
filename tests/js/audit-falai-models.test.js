@@ -61,6 +61,30 @@ describe('audit-falai-models.js', { timeout: 30000 }, () => {
         expect(result.stderr).toContain('fal-ai/nano-banana-2 config.product.released must be YYYY-MM');
     });
 
+    it('names each offered image or video card that lacks its maker, family or release month', () => {
+        const result = runOnEditedRegistry(card => {
+            delete card('kling/v4').config.product.brand;
+            delete card('minimax/h3').config.product.released;
+            delete card('alibaba/wan-3.0').config.product;
+        });
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain('kling/v4 needs config.product.brand');
+        expect(result.stderr).toContain('minimax/h3 needs config.product.released');
+        for (const field of ['brand', 'family', 'released']) {
+            expect(result.stderr).toContain(`alibaba/wan-3.0 needs config.product.${field}`);
+        }
+    });
+
+    it('lets a retired card go without them', () => {
+        const result = runOnEditedRegistry(card => {
+            const wan = card('alibaba/wan-3.0');
+            wan.attributes = { ...(wan.attributes || {}), deprecated: true };
+            delete wan.config.product.released;
+        });
+        expect(result.stderr).not.toContain('alibaba/wan-3.0 needs');
+        expect(result.status, result.stderr).toBe(0);
+    });
+
     it('rejects a blank version', () => {
         const result = runOnEditedRegistry(card => {
             card('google/nano-banana-2.1').config.product.version = '  ';
