@@ -1551,9 +1551,8 @@ final class FalAiPayloadBuilderTest extends TestCase
                 'https://cdn.test/ref-a.png',
                 'https://cdn.test/ref-b.png',
             ],
-            // The element shape fal's o3/4k reference-to-video schema takes (KlingV3ComboElementInput).
-            'elements' => '[{"frontal_image_url":"https://cdn.test/hero.png",'
-                . '"reference_image_urls":["https://cdn.test/hero-side.png"]}]',
+            // O3 4K has no "elements" advanced option: a typed elements list is not sent.
+            'elements' => '[{"frontal_image_url":"https://cdn.test/hero.png"}]',
         ]);
 
         self::assertSame('/fal-ai/kling-video/o3/4k/reference-to-video', $endpoint);
@@ -1561,13 +1560,8 @@ final class FalAiPayloadBuilderTest extends TestCase
             'https://cdn.test/ref-a.png',
             'https://cdn.test/ref-b.png',
         ], $payload['image_urls']);
-        self::assertSame([
-            [
-                'frontal_image_url' => 'https://cdn.test/hero.png',
-                'reference_image_urls' => ['https://cdn.test/hero-side.png'],
-            ],
-        ], $payload['elements']);
         self::assertArrayNotHasKey('image_url', $payload);
+        self::assertArrayNotHasKey('elements', $payload);
     }
 
     public function testKlingO34kTakesTaggedPicturesAsReferencesAndTwoPlainOnesAsFrames(): void

@@ -12760,12 +12760,6 @@
                                 "label": "Multi Prompt",
                                 "type": "json",
                                 "placeholder": "[{\"timestamp\":0,\"prompt\":\"Opening shot\"},{\"timestamp\":3,\"prompt\":\"Close-up\"}]"
-                            },
-                            {
-                                "key": "elements",
-                                "label": "Elements",
-                                "type": "json",
-                                "placeholder": "[{\"frontal_image_url\":\"https://example.com/character.png\",\"reference_image_urls\":[\"https://example.com/character-side.png\"]}]"
                             }
                         ],
                         "frames": {
@@ -12833,10 +12827,7 @@
                             "optional_inputs": [
                                 "start_image",
                                 "end_image",
-                                "references",
-                                "elements",
-                                "voice",
-                                "reference_images"
+                                "voice"
                             ],
                             "badges": [
                                 "4K"
