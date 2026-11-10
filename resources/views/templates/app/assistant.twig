@@ -596,7 +596,7 @@ assistant(
 				<p class="text-content-dimmed">{{ __('This assistant has sources. Do you want to publish it?') }}</p>
 			</div>
 
-			<div class="flex gap-2 items-center">
+			<div class="flex flex-wrap-reverse gap-2 items-center">
 				<button class="grow button button-outline" type="button" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
 				<button class="grow button" type="submit" :processing="isProcessing">
 					{% include "/snippets/spinner.twig" %}

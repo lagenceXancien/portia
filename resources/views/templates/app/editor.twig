@@ -571,9 +571,9 @@ conversation,
 							</template>
 						</p>
 
-						<div class="flex flex-wrap gap-2 justify-end">
-							<button type="button" class="button button-outline" @click="applyDocumentTemplate(templateToFill, { fill: false })">{{ __('Just the structure') }}</button>
-							<button type="button" class="button" @click="applyDocumentTemplate(templateToFill, { fill: true })"><i class="ti ti-sparkles"></i>{{ __('Fill with AI') }}</button>
+						<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+							<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="applyDocumentTemplate(templateToFill, { fill: false })">{{ __('Just the structure') }}</button>
+							<button type="button" class="button justify-center w-full sm:w-auto" @click="applyDocumentTemplate(templateToFill, { fill: true })"><i class="ti ti-sparkles"></i>{{ __('Fill with AI') }}</button>
 						</div>
 					</div>
 				</template>
@@ -616,7 +616,7 @@ conversation,
 						</ol>
 
 						<div class="flex justify-end">
-							<button type="button" class="button" :disabled="!annotation.notes.some(note => note.text.trim())" @click="sendAnnotations()">
+							<button type="button" class="button justify-center w-full sm:w-auto" :disabled="!annotation.notes.some(note => note.text.trim())" @click="sendAnnotations()">
 								<i class="ti ti-sparkles"></i>{{ __('Send to the Studio') }}
 							</button>
 						</div>

@@ -56,7 +56,7 @@
 					</select>
 				</div>
 
-				<div class="flex gap-2 items-center">
+				<div class="flex flex-wrap-reverse gap-2 items-center">
 					<button type="button" class="grow button button-outline" @click="closeStyleForm()">{{ p__('button', 'Cancel') }}</button>
 
 					<button type="submit" class="grow button" :disabled="styleForm.busy || !styleForm.file || !styleForm.title.trim() || !styleForm.template.trim()" :processing="styleForm.busy">

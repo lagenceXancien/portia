@@ -14,7 +14,7 @@ export function confirmWindow({ heading, message, confirm, danger = true }) {
                     <h2 class="text-xl"></h2>
                     <p class="font-bold text-content-dimmed"></p>
                 </div>
-                <div class="flex gap-2 items-center">
+                <div class="flex flex-wrap-reverse gap-2 items-center">
                     <button type="button" class="grow button button-outline" data-answer="no"></button>
                     <button type="button" class="grow button ${danger ? 'button-failure' : ''}" data-answer="yes"></button>
                 </div>

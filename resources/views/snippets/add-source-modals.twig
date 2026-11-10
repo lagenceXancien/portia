@@ -93,15 +93,15 @@
 					</div>
 				</template>
 
-				<div class="flex flex-col gap-2">
-					<button type="submit" class="button" :processing="isProcessing" :disabled="resources.filter(r => r.type === 'file' && r.status === 'pending').length === 0">
+				<div class="flex flex-col gap-3 sm:flex-row-reverse">
+					<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isProcessing" :disabled="resources.filter(r => r.type === 'file' && r.status === 'pending').length === 0">
 						{% include "/snippets/spinner.twig" %}
 
 						<span>{{ p__('button', 'Upload') }}</span>
 					</button>
 
 					<template x-if="!isProcessing">
-						<button type="button" class="button button-outline" @click="modal.close();" type="button">
+						<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close();">
 							{{ p__('button', 'Cancel') }}
 						</button>
 					</template>
@@ -174,15 +174,15 @@
 					</div>
 				</template>
 
-				<form class="flex flex-col gap-2" @submit.prevent="create">
-					<button type="submit" class="button" :processing="isProcessing" :disabled="resources.filter(r => r.type === 'page' && r.status === 'pending').length === 0">
+				<form class="flex flex-col gap-3 sm:flex-row-reverse" @submit.prevent="create">
+					<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isProcessing" :disabled="resources.filter(r => r.type === 'page' && r.status === 'pending').length === 0">
 						{% include "/snippets/spinner.twig" %}
 
 						<span>{{ p__('button', 'Import') }}</span>
 					</button>
 
 					<template x-if="!isProcessing">
-						<button type="button" class="button button-outline" @click="modal.close();" type="button">
+						<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close();">
 							{{ p__('button', 'Cancel') }}
 						</button>
 					</template>
@@ -267,7 +267,7 @@
 				</template>
 
 				<div class="flex flex-col gap-2">
-					<button type="button" class="button button-outline" @click="modal.close();" type="button">
+					<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close();">
 						{{ p__('button', 'Close') }}
 					</button>
 				</div>

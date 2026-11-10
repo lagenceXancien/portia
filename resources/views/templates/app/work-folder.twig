@@ -1252,8 +1252,8 @@
 					{# Un seul bouton primaire a la fois : Previsualiser porte l'accent
 					   tant qu'aucune liste n'existe, puis le cede a l'import. Quatre
 					   boutons de meme poids demandaient au lecteur de deviner l'ordre. #}
-					<div class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
-						<button type="button" class="button button-outline justify-center w-full sm:w-auto sm:me-auto" @click="modal.close()">
+					<div class="flex flex-col-reverse gap-3 sm:flex-row sm:flex-wrap sm:justify-end sm:items-center">
+						<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()">
 							{{ p__('button', 'Cancel') }}
 						</button>
 						{# Le site entier plutot que les 25 pages selectionnees : le

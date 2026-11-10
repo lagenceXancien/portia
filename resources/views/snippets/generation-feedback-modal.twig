@@ -19,7 +19,7 @@
       </button>
     </div>
 
-    <label class="flex flex-col gap-2">
+    <label class="flex flex-col gap-2 items-stretch">
       <span class="text-sm font-medium">{{ __('Category') }}</span>
       <select class="input" x-model="feedback.category" required>
         <template x-for="category in generationFeedbackCategories" :key="category">
@@ -28,7 +28,7 @@
       </select>
     </label>
 
-    <label class="flex flex-col gap-2">
+    <label class="flex flex-col gap-2 items-stretch">
       <span class="text-sm font-medium">{{ __('Comment') }} <span class="font-normal text-content-dimmed">({{ __('optional') }})</span></span>
       <textarea class="input min-h-28" x-model="feedback.comment" maxlength="1000" placeholder="{{ __('Briefly describe what you noticed…') }}"></textarea>
       <span class="text-xs text-end text-content-dimmed" x-text="`${feedback.comment.length}/1000`"></span>

@@ -927,7 +927,7 @@ workspace({{ current_workspace|json_encode|raw }},
 			<p class="text-content-dimmed">{{ __('Only approve this pilot after validating that SharePoint permissions are actually enforced.') }}</p>
 		</div>
 
-		<div class="flex gap-2 items-center">
+		<div class="flex flex-wrap-reverse gap-2 items-center">
 			<button class="grow button button-outline" type="button" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
 			<button class="grow button" type="submit" :processing="knowledgeProcessing">{% include "/snippets/spinner.twig" %}{{ p__('button', 'Approve') }}</button>
 		</div>

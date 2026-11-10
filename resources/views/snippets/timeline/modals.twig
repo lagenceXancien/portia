@@ -48,7 +48,7 @@
 			<span class="text-content-dimmed">{{ __('paid by your workspace') }}</span>
 		</p>
 		<p class="text-sm text-content-dimmed" x-show="upscale.estimate === null && !upscale.error">{{ __('Estimating the cost…') }}</p>
-		<div class="flex gap-2 items-center">
+		<div class="flex flex-wrap-reverse gap-2 items-center">
 			<button type="button" class="grow button button-outline" @click="modal.close()">{{ __('Close') }}</button>
 			<button type="button" class="grow button button-accent" :disabled="upscale.busy || upscale.estimate === null || !!upscale.error" :processing="upscale.busy" @click="launchUpscale()">{% include "/snippets/spinner.twig" %}{{ __('Launch the 4K') }}</button>
 		</div>
@@ -85,7 +85,7 @@
 				</button>
 			</template>
 		</div>
-		<div class="flex gap-2 items-center">
+		<div class="flex flex-wrap-reverse gap-2 items-center">
 			<button type="button" class="grow button button-outline" @click="modal.close()">{{ __('Close') }}</button>
 			<button type="submit" class="grow button button-accent" :disabled="!variant || rendering">{{ __('Render') }}</button>
 		</div>

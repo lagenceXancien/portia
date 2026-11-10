@@ -22,7 +22,7 @@
 				</p>
 			</div>
 
-			<div class="flex gap-2 items-center">
+			<div class="flex flex-wrap-reverse gap-2 items-center">
 				<button class="grow button button-outline" @click="{{ cancel_action|default('modal.close()') }}" type="button">
 					{{ cancel_label|default(p__('button', 'Cancel')) }}
 				</button>
