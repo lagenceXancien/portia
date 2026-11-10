@@ -1541,6 +1541,99 @@ final class FalAiPayloadBuilderTest extends TestCase
         ], $payload['elements']);
     }
 
+    public function testKlingO34kSendsItsReferencesToItsReferenceEndpoint(): void
+    {
+        $card = $this->falAiCard('fal-ai/kling-video/o3/4k');
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'Make a brand film with these references',
+            'references' => [
+                'https://cdn.test/ref-a.png',
+                'https://cdn.test/ref-b.png',
+            ],
+            'elements' => '[{"image_url":"https://cdn.test/ref-a.png","text":"hero product"}]',
+        ]);
+
+        self::assertSame('/fal-ai/kling-video/o3/4k/reference-to-video', $endpoint);
+        self::assertSame([
+            'https://cdn.test/ref-a.png',
+            'https://cdn.test/ref-b.png',
+        ], $payload['image_urls']);
+        self::assertSame([
+            ['image_url' => 'https://cdn.test/ref-a.png', 'text' => 'hero product'],
+        ], $payload['elements']);
+    }
+
+    public function testKlingO34kTakesTaggedPicturesAsReferencesAndTwoPlainOnesAsFrames(): void
+    {
+        $card = $this->falAiCard('fal-ai/kling-video/o3/4k');
+        $frames = [
+            'https://cdn.test/hero.png',
+            'https://cdn.test/set.png',
+            'https://cdn.test/prop.png',
+        ];
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'Put #image1 in @image2 holding @IMAGE3',
+            'frame_urls' => $frames,
+        ]);
+
+        self::assertSame('/fal-ai/kling-video/o3/4k/reference-to-video', $endpoint);
+        self::assertSame('Put @Image1 in @Image2 holding @Image3', $payload['prompt']);
+        self::assertSame($frames, $payload['image_urls']);
+        self::assertArrayNotHasKey('image_url', $payload);
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'Animate this shot',
+            'frame_urls' => [$frames[0], $frames[1]],
+        ]);
+
+        self::assertSame('/fal-ai/kling-video/o3/4k/image-to-video', $endpoint);
+        self::assertSame($frames[0], $payload['image_url']);
+        self::assertSame($frames[1], $payload['end_image_url']);
+        self::assertArrayNotHasKey('image_urls', $payload);
+    }
+
+    public function testKlingV34kSendsPicturesBeyondItsFramesAsElements(): void
+    {
+        $card = $this->falAiCard('fal-ai/kling-video/v3/4k');
+        $frames = [
+            'https://cdn.test/start.png',
+            'https://cdn.test/end.png',
+            'https://cdn.test/subject.png',
+            'https://cdn.test/prop.png',
+        ];
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'Move #image1 towards @ELEMENT2',
+            'frame_urls' => $frames,
+        ]);
+
+        self::assertSame('/fal-ai/kling-video/v3/4k/image-to-video', $endpoint);
+        self::assertSame('Move @Element1 towards @Element2', $payload['prompt']);
+        self::assertSame($frames[0], $payload['start_image_url']);
+        self::assertSame(
+            array_map(
+                static fn(string $url): array => [
+                    'frontal_image_url' => $url,
+                    'reference_image_urls' => [$url],
+                ],
+                $frames
+            ),
+            $payload['elements']
+        );
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'A cinematic reveal',
+            'frame_urls' => [$frames[0], $frames[1]],
+        ]);
+
+        self::assertSame('/fal-ai/kling-video/v3/4k/image-to-video', $endpoint);
+        self::assertSame($frames[0], $payload['start_image_url']);
+        self::assertSame($frames[1], $payload['end_image_url']);
+        self::assertArrayNotHasKey('elements', $payload);
+    }
+
     public function testRoutesKling4ToTheEndpointItsInputsNeed(): void
     {
         // 21/10 : Kling 4.0, quatre points d'accès chez fal, la durée en nombre entier.
