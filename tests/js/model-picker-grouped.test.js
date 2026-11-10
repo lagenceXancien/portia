@@ -178,3 +178,97 @@ describe('the rows of the picker', () => {
         expect(found.groups.map(group => group.label)).toEqual(['Kuaishou']);
     });
 });
+
+/*
+ * What the tests above left open. Each one fails on its own when the
+ * behaviour it names is taken out of model-picker.js.
+ */
+describe('the picker, on the rules the first tests did not pin down', () => {
+    const images = cards('image');
+    const lineOf = (groups, brand, label) => groups.find(group => group.label === brand).lines.find(line => line.label === label);
+    const retire = (list, retired) => list.map(adapter => (retired.includes(adapter.model.key)
+        ? { model: { ...adapter.model, attributes: { ...adapter.model.attributes, deprecated: true } } }
+        : adapter));
+
+    it('keeps an undated newer version among the current ones, rather than folding it under an older one', () => {
+        const { groups } = groupPickerAdapters(videos);
+        const wan = lineOf(groups, 'Alibaba', 'Wan');
+        const seedance = lineOf(groups, 'ByteDance', 'Seedance');
+
+        // Wan 3.0 and Seedance 2.5 have no month yet: they follow the dated cards, but they are no previous version.
+        expect(keys(wan.current)).toEqual(['fal-ai/wan/v2.2-5b', 'alibaba/wan-3.0', 'alibaba/wan-3.0-prime']);
+        expect(keys(wan.previous).sort()).toEqual(['fal-ai/wan', 'fal-ai/wan-pro']);
+        expect(keys(seedance.current)).toContain('bytedance/seedance-2.5');
+        expect(keys(seedance.previous)).not.toContain('bytedance/seedance-2.5');
+        expect(keys(lineOf(groupPickerAdapters(images).groups, 'Google', 'Nano Banana').current)).toContain('google/nano-banana-2.1');
+    });
+
+    it('sorts the lines of a maker by their newest month, not by name', () => {
+        const { groups } = groupPickerAdapters(images);
+
+        // Kling Image (2026-02) is newer than the Kling line, whose only image is Kling O1 Image (2025-12).
+        expect(groups.find(group => group.label === 'Kuaishou').lines.map(line => line.label)).toEqual(['Kling Image', 'Kling']);
+    });
+
+    it('dates a card without a month by the newest month of its family', () => {
+        const card = (key, name, released) => ({ model: { key, name, granted: true, config: { product: { family: 'Xeno 2', ...(released ? { released } : {}) } } } });
+        const list = [card('a', 'Xeno 2 A', '2025-01'), card('b', 'Xeno 2 B', '2025-06'), card('z', 'Xeno 2 Z', null)];
+
+        // Z has no month: it is as new as B, the family's newest, so it comes before A.
+        expect(keys(groupPickerAdapters(list).groups[0].lines[0].current)).toEqual(['b', 'z', 'a']);
+    });
+
+    it('moves a retired current version to the end of the previous ones', () => {
+        const { groups } = groupPickerAdapters(retire(videos, ['kling/v4/video-to-video/edit']));
+        const kling = lineOf(groups, 'Kuaishou', 'Kling');
+
+        expect(keys(kling.current)).toEqual(['kling/v4']);
+        expect(keys(kling.previous).at(-1)).toBe('kling/v4/video-to-video/edit');
+    });
+
+    it('makes the newest version still offered the current one when the newest is retired', () => {
+        const { groups } = groupPickerAdapters(retire(videos, ['kling/v4', 'kling/v4/video-to-video/edit']));
+        const kling = lineOf(groups, 'Kuaishou', 'Kling');
+
+        expect(keys(kling.current)).not.toContain('kling/v4');
+        expect(kling.current.length).toBeGreaterThan(0);
+        expect(kling.current.every(adapter => !adapter.model.attributes?.deprecated)).toBe(true);
+        expect(keys(kling.previous).slice(-2).sort()).toEqual(['kling/v4', 'kling/v4/video-to-video/edit']);
+    });
+
+    it('counts the cards of a maker, not its lines', () => {
+        const kuaishou = groupPickerAdapters(videos).groups.find(group => group.label === 'Kuaishou');
+
+        expect(kuaishou.count).toBe(26);
+    });
+
+    it('never pins a model outside the plan', () => {
+        const pinned = videos.map(adapter => (['kling/v4', 'fal-ai/kling-video/v3/pro'].includes(adapter.model.key)
+            ? { pinned: true, model: { ...adapter.model, granted: adapter.model.key === 'kling/v4' } }
+            : adapter));
+
+        expect(keys(groupPickerAdapters(pinned).pinned)).toEqual(['kling/v4']);
+    });
+
+    it('finds what the studio\'s own search finds, such as a word of the description', () => {
+        const picker = {
+            ...studioModelPickerBindings(),
+            query: '',
+            adapter: null,
+            workflowAdapters: () => videos,
+            search: (query, adapter) => adapter.model.key === 'kling/v4' && query === 'thirty seconds',
+            adapterDisplayName: adapter => adapter.model.name,
+        };
+
+        expect(keys(picker.groupedWorkflowAdapters('thirty seconds').results)).toEqual(['kling/v4']);
+    });
+
+    it('takes images in a zone that names no file type', () => {
+        const picker = { ...studioModelPickerBindings(), activeModelConfig: () => ({ frames: { limit: 2 } }) };
+
+        expect(picker.adapterRowChips(videos[0])).toEqual([
+            { key: 'refs', label: 'Refs 2' },
+            { key: 'kinds', label: 'Image' },
+        ]);
+    });
+});

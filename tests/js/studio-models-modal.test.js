@@ -74,8 +74,8 @@ afterEach(async () => {
     vi.clearAllMocks();
 });
 
-async function mount(model = null) {
-    window.__services = services;
+async function mount(model = null, list = services) {
+    window.__services = list;
     document.body.innerHTML = `<div x-data="video(${model ? `'${model}'` : 'null'}, window.__services, null, { embedded: true })">${modalHtml}</div>`;
     await Alpine.nextTick();
     await Alpine.nextTick();
@@ -199,5 +199,63 @@ describe('the studios\' models modal', () => {
         // Alpine would swallow a throw from the click: the toggle itself must not throw.
         expect(() => studio.togglePickerGroup('brand:Google')).not.toThrow();
         expect(studio.pickerOpen.has('brand:Google')).toBe(true);
+    });
+
+    it('opens the makers the user left open last time', async () => {
+        window.localStorage.setItem('studio.models.open', JSON.stringify(['brand:Kuaishou']));
+
+        const { studio } = await mount();
+        studio.adapter = null;
+        await Alpine.nextTick();
+
+        expect(rowKeys()[0]).toBe('kling/v4');
+        expect(document.querySelector('[data-model-group="brand:Kuaishou"] > button').getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('remembers what the user toggles, not the selected model\'s group it opened itself', async () => {
+        const { studio, modal } = await mount();
+        studio.selectModel('fal-ai/kling-video/v2.6/pro');
+        modal.classList.add('open');
+        await new Promise(resolve => setTimeout(resolve, 0));
+        await Alpine.nextTick();
+        expect(document.querySelector('[data-model-key="fal-ai/kling-video/v2.6/pro"]')).not.toBeNull();
+
+        document.querySelector('[data-model-group="brand:Google"] > button').click();
+        await Alpine.nextTick();
+
+        expect(JSON.parse(window.localStorage.getItem('studio.models.open'))).toEqual(['brand:Google']);
+    });
+
+    it('picks on Enter the first result the plan includes, past a locked one', async () => {
+        const locked = services.map(service => ({
+            ...service,
+            models: service.models.map(model => (model.key === 'kling/v4' ? { ...model, granted: false } : model)),
+        }));
+        const { studio, search } = await mount(null, locked);
+
+        await type(search, 'kling');
+        const [first, second] = rowKeys();
+        expect(first).toBe('kling/v4');
+
+        search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        await Alpine.nextTick();
+
+        expect(studio.adapter.model.key).toBe(second);
+    });
+
+    it('describes the row under the pointer, on hover and in the side panel', async () => {
+        await mount();
+        await type(document.querySelector('modal-element input[type="text"]'), 'kling');
+
+        const row = document.querySelector('[data-model-key="fal-ai/kling-video/v3/pro"]');
+        const card = services.flatMap(service => service.models).find(model => model.key === 'fal-ai/kling-video/v3/pro');
+        expect(row.querySelector('button').getAttribute('title')).toBe(card.description);
+
+        row.dispatchEvent(new MouseEvent('mouseenter'));
+        await Alpine.nextTick();
+
+        const panel = document.querySelector('[data-model-detail]');
+        expect(panel.querySelector('h3').textContent).toBe(row.querySelector('[data-model-name]').textContent);
+        expect(panel.textContent).toContain(card.description);
     });
 });
