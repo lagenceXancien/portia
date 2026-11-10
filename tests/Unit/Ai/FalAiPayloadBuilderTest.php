@@ -2206,6 +2206,69 @@ final class FalAiPayloadBuilderTest extends TestCase
         }
     }
 
+    public function testWan30UploadsReferenceClipsAndSoundsOfTheTypesItTakes(): void
+    {
+        // The studio sends files, not addresses: each goes up to fal's storage only when its card takes its type.
+        $clip = $this->mp4Fixture();
+        $sound = $this->wavFixture();
+        foreach (['alibaba/wan-3.0', 'alibaba/wan-3.0-prime'] as $key) {
+            $card = $this->falAiCard($key);
+            $client = $this->createMock(FalAiClient::class);
+            $client->expects(self::exactly(2))
+                ->method('uploadFileToCdn')
+                ->willReturnCallback(
+                    static fn (string $contents, string $filename, string $type): string => match ($type) {
+                        'video/mp4' => $contents === $clip ? 'https://fal.cdn.test/dance.mp4' : 'wrong',
+                        'audio/wav' => $contents === $sound ? 'https://fal.cdn.test/beat.wav' : 'wrong',
+                        default => 'wrong',
+                    }
+                );
+
+            [$endpoint, $payload] = $this->buildVideoPayload($card, [
+                'prompt' => 'Dance like in Video 1 to Audio 1',
+                'media_reference_videos' => [$this->uploadedMedia('dance.mp4', $clip, 'video/mp4')],
+                'media_reference_audios' => [$this->uploadedMedia('beat.wav', $sound, 'audio/wav')],
+            ], null, null, null, $client);
+
+            self::assertSame("/{$key}/reference-to-video", $endpoint);
+            self::assertSame(['https://fal.cdn.test/dance.mp4'], $payload['reference_video_urls']);
+            self::assertSame(['https://fal.cdn.test/beat.wav'], $payload['reference_audio_urls']);
+
+            // A clip dropped among the sounds, or a sound among the clips, is refused.
+            $wrongPlace = [
+                'media_reference_audios' => $this->uploadedMedia('dance.mp4', $clip, 'video/mp4'),
+                'media_reference_videos' => $this->uploadedMedia('beat.wav', $sound, 'audio/wav'),
+            ];
+            foreach ($wrongPlace as $param => $file) {
+                try {
+                    $this->buildVideoPayload($card, ['prompt' => 'A parade', $param => [$file]]);
+                    self::fail("{$key}: {$param} took a file of the wrong type.");
+                } catch (DomainException $e) {
+                    self::assertSame('This file type isn’t allowed.', $e->getMessage(), "{$key}: {$param}");
+                }
+            }
+        }
+    }
+
+    private function uploadedMedia(string $filename, string $contents, string $type): UploadedFileInterface
+    {
+        return new UploadedFile(
+            (new StreamFactory())->createStream($contents),
+            strlen($contents),
+            UPLOAD_ERR_OK,
+            $filename,
+            $type,
+        );
+    }
+
+    private function wavFixture(): string
+    {
+        $format = pack('vvVVvv', 1, 1, 8000, 16000, 2, 16);
+        $payload = 'WAVE' . 'fmt ' . pack('V', strlen($format)) . $format . 'data' . pack('V', 2) . "\x00\x00";
+
+        return 'RIFF' . pack('V', strlen($payload)) . $payload;
+    }
+
     /**
      * @return array{0:string,1:array<string,mixed>}
      */
