@@ -114,8 +114,10 @@ final class MiniMaxH3ReferencePricingTest extends TestCase
         $params = ['reference_images' => $this->links(4), 'frame_urls' => ['https://cdn.test/a.png']];
         self::assertEqualsWithDelta(2.025 * 22, (float) $calc->referenceExtra('minimax/h3-max', $params)->value, 0.0001);
 
-        // Frames alone go to image-to-video, which bills no reference token.
-        self::assertEqualsWithDelta(0.0, (float) $calc->referenceExtra('minimax/h3-max', ['frame_urls' => ['https://cdn.test/a.png', 'https://cdn.test/b.png']])->value, 0.0001);
+        // Frames alone go to image-to-video, which bills no reference token, even when two 1080P 21:9
+        // canvases (5,316 tokens) would pass the 4,096.
+        $params = ['resolution' => '1080P', 'aspect_ratio' => '21:9', 'frame_urls' => ['https://cdn.test/a.png', 'https://cdn.test/b.png']];
+        self::assertEqualsWithDelta(0.0, (float) $calc->referenceExtra('minimax/h3-max', $params)->value, 0.0001);
     }
 
     public function testTheReservationAndTheFinalChargeIncludeTheReferences(): void
