@@ -100,7 +100,17 @@ describe('Hailuo H3 references in the studio price', () => {
         studio.params = {};
         expect(studio.generationEstimate()).toBeCloseTo(150 + 2.025 * 22, 6);
 
+        // A clip counts fal's 16:9 24 fps figure for the whole output: 5 s at 480P is 12,480 tokens;
+        // unchosen, 15 s at 6,451.2 a second.
+        studio.frameItems = [];
+        withReferences(studio, { videos: 1 });
+        studio.params = { resolution: '480P', duration: 5 };
+        expect(studio.generationEstimate()).toBeCloseTo(150 + (12480 - 4096) / 1000 * 22, 6);
+        studio.params = {};
+        expect(studio.generationEstimate()).toBeCloseTo(150 + (15 * 6451.2 - 4096) / 1000 * 22, 6);
+
         // Frames alone go to image-to-video: no reference token.
+        studio.frameItems = [frame()];
         withReferences(studio, {});
         expect(studio.generationEstimate()).toBeCloseTo(150, 6);
     });

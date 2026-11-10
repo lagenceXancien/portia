@@ -114,6 +114,17 @@ final class MiniMaxH3ReferencePricingTest extends TestCase
         $params = ['reference_images' => $this->links(4), 'frame_urls' => ['https://cdn.test/a.png']];
         self::assertEqualsWithDelta(2.025 * 22, (float) $calc->referenceExtra('minimax/h3-max', $params)->value, 0.0001);
 
+        // A clip, fal's 16:9 24 fps figure (5 s: 12,480 tokens at 480p, 32,256 at 768p or 1080p) per second,
+        // never past the output's length: a link counts the whole output, an upload its own length.
+        $params = ['duration' => '5', 'resolution' => '768P', 'reference_videos' => ['https://cdn.test/walk.mp4']];
+        self::assertEqualsWithDelta((32256 - 4096) / 1000 * 22, (float) $calc->referenceExtra('minimax/h3-max', $params)->value, 0.0001);
+        $params = ['duration' => '10', 'resolution' => '480P', 'media_reference_videos' => [$this->mp4(2)]];
+        self::assertEqualsWithDelta((2 * 2496 - 4096) / 1000 * 22, (float) $calc->referenceExtra('minimax/h3-max', $params)->value, 0.0001);
+        $params = ['duration' => '5', 'resolution' => '480P', 'media_reference_videos' => [$this->mp4(20)]];
+        self::assertEqualsWithDelta((12480 - 4096) / 1000 * 22, (float) $calc->referenceExtra('minimax/h3-max', $params)->value, 0.0001);
+        // Nothing chosen: 15 s at the most tokens a second.
+        self::assertEqualsWithDelta((15 * 6451.2 - 4096) / 1000 * 22, (float) $calc->referenceExtra('minimax/h3-max', ['reference_videos' => ['https://cdn.test/walk.mp4']])->value, 0.0001);
+
         // Frames alone go to image-to-video, which bills no reference token, even when two 1080P 21:9
         // canvases (5,316 tokens) would pass the 4,096.
         $params = ['resolution' => '1080P', 'aspect_ratio' => '21:9', 'frame_urls' => ['https://cdn.test/a.png', 'https://cdn.test/b.png']];
@@ -257,6 +268,15 @@ final class MiniMaxH3ReferencePricingTest extends TestCase
         $bytes = 'RIFF' . pack('V', 36 + strlen($data)) . 'WAVEfmt ' . pack('VvvVVvv', 16, 1, 1, 8000, 8000, 1, 8) . 'data' . pack('V', strlen($data)) . $data;
 
         return new UploadedFile((new StreamFactory())->createStream($bytes), strlen($bytes), UPLOAD_ERR_OK, 'beat.wav', 'audio/wav');
+    }
+
+    /** An MP4 of $seconds: ftyp, then moov/mvhd (version 0, 1,000 a second), all MediaDuration reads. */
+    private function mp4(int $seconds): UploadedFile
+    {
+        $atom = fn (string $type, string $body) => pack('N', 8 + strlen($body)) . $type . $body;
+        $bytes = $atom('ftyp', 'isom' . pack('N', 0)) . $atom('moov', $atom('mvhd', pack('NNNNN', 0, 0, 0, 1000, $seconds * 1000) . str_repeat("\0", 80)));
+
+        return new UploadedFile((new StreamFactory())->createStream($bytes), strlen($bytes), UPLOAD_ERR_OK, 'walk.mp4', 'video/mp4');
     }
 
     private function response(array $body): Response

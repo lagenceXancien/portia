@@ -385,7 +385,8 @@ class CostCalculator
      * Hailuo H3, each picture past the fifth; H3 Max, each 1,000 reference tokens past 4,096,
      * prorated, where a picture counts by its shape (1,024 when square, or for a link, whose size
      * is unknown), a sound 80 per second (15 s, fal's longest, when unreadable) and a start or end
-     * frame the output canvas. A reference video counts nothing: fal gives no fixed figure for it.
+     * frame the output canvas. A reference video counts fal's one figure, a 16:9 clip at 24 fps, per
+     * second of the clip (unreadable, or a link: the output's length), never past the output's length.
      * The figures are the card's `reference_pricing`, the price its `reference` rate.
      */
     public function referenceExtra(string|Model $model, ?array $params): CreditCount
@@ -406,6 +407,7 @@ class CostCalculator
                     'image' => self::imageUnits($pricing, $item),
                     'audio' => (float) ($pricing['audio_per_second'] ?? 0)
                         * (($item instanceof UploadedFileInterface ? MediaDuration::ofInputs(['media_audio' => $item]) : null) ?? 15.0),
+                    'video' => self::videoTokensPerSecond($pricing, $params) * self::clipSeconds($found['model'], $params, $item),
                     default => 0.0,
                 };
             }
@@ -482,6 +484,24 @@ class CostCalculator
         }
 
         return (float) end($shapes);
+    }
+
+    /** A reference video's tokens per second at the resolution chosen, else the most of those listed. */
+    private static function videoTokensPerSecond(array $pricing, array $params): float
+    {
+        $figures = array_change_key_case((array) ($pricing['video_per_second'] ?? []), CASE_UPPER);
+        $chosen = strtoupper(trim((string) ($params['resolution'] ?? '')));
+
+        return (float) ($figures[$chosen] ?? ($figures === [] ? 0 : max($figures)));
+    }
+
+    /** A clip's seconds fal counts: its length, read when uploaded, else the output's; capped by the output's. */
+    private static function clipSeconds(array $model, array $params, mixed $item): float
+    {
+        $output = self::seconds($params['duration'] ?? null) ?? self::longest($model) ?? 15.0;
+        $clip = $item instanceof UploadedFileInterface ? MediaDuration::ofInputs(['media_video' => $item]) : null;
+
+        return min($clip ?? $output, $output);
     }
 
     /** (output width / 32) x (output height / 32): the resolution chosen, else the highest offered; 16:9 unless chosen. */

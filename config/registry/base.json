@@ -14923,6 +14923,11 @@
                                 "2.5": 2560
                             },
                             "audio_per_second": 80,
+                            "video_per_second": {
+                                "480P": 2496,
+                                "768P": 6451.2,
+                                "1080P": 6451.2
+                            },
                             "frame": "canvas"
                         },
                         "prompt_length": null,

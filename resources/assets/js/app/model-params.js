@@ -28,6 +28,12 @@ export function referenceExtra(model, media = {}, frames = 0, params = {}) {
     const rate = Number(model?.reference_rate || 0);
     if (!pricing || !rate) return 0;
 
+    // A clip counts its tokens per second for the whole output, the most fal counts of it.
+    const videoFigures = pricing.video_per_second || {};
+    const perVideoSecond = Number(videoFigures[String(params?.resolution || '').toUpperCase()] ?? Math.max(0, ...Object.values(videoFigures).map(Number)));
+    const durations = (model.config.params || []).find(field => field.key === 'duration')?.options?.map(option => parseFloat(option.value)) || [];
+    const outputSeconds = parseFloat(params?.duration) || (durations.length ? Math.max(...durations) : 15);
+
     let units = 0;
     let sent = false;
     for (const input of model.config.media_inputs || []) {
@@ -35,7 +41,9 @@ export function referenceExtra(model, media = {}, frames = 0, params = {}) {
         if (!count) continue;
         sent = true;
         const kind = String(input.mime?.[0] || '').split('/')[0];
-        units += count * (kind === 'image' ? Number(pricing.image ?? 1) : kind === 'audio' ? Number(pricing.audio_per_second || 0) * 15 : 0);
+        units += count * (kind === 'image' ? Number(pricing.image ?? 1)
+            : kind === 'audio' ? Number(pricing.audio_per_second || 0) * 15
+            : kind === 'video' ? perVideoSecond * outputSeconds : 0);
     }
     if (!sent) return 0;
 
