@@ -14901,10 +14901,30 @@
                             "key": "minimax/h3-max",
                             "type": null,
                             "unit": "seconds"
+                        },
+                        {
+                            "key": "minimax/h3-max-reference-tokens",
+                            "label": "1 000 jetons de référence au-delà de 4 096",
+                            "type": "reference",
+                            "unit": "1000 tokens",
+                            "default": 22
                         }
                     ],
                     "config": {
                         "endpoint": "/minimax/h3-max/text-to-video",
+                        "reference_pricing": {
+                            "free": 4096,
+                            "per": 1000,
+                            "image": 1024,
+                            "image_by_ratio": {
+                                "1": 1024,
+                                "1.34": 1376,
+                                "1.78": 1824,
+                                "2.5": 2560
+                            },
+                            "audio_per_second": 80,
+                            "frame": "canvas"
+                        },
                         "prompt_length": null,
                         "negative_prompt": false,
                         "media_inputs_limit": 12,
@@ -15098,10 +15118,22 @@
                             "key": "minimax/h3",
                             "type": null,
                             "unit": "seconds"
+                        },
+                        {
+                            "key": "minimax/h3-reference-image",
+                            "label": "Image de référence au-delà de 5",
+                            "type": "reference",
+                            "unit": "image",
+                            "default": 88
                         }
                     ],
                     "config": {
                         "endpoint": "/minimax/h3/text-to-video",
+                        "reference_pricing": {
+                            "free": 5,
+                            "per": 1,
+                            "image": 1
+                        },
                         "prompt_length": null,
                         "negative_prompt": false,
                         "media_inputs_limit": 12,

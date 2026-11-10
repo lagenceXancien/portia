@@ -177,6 +177,8 @@ class VideoWebhookProcessor
                     $entity->getModel(),
                     params: (array) $entity->getRequestParams()
                 );
+                $extra = (float) ($entity->getMeta('reference_extra_credit') ?: 0);
+                if ($extra > 0) { $cost = new CreditCount((float) $cost->value + $extra); }
             } else {
                 $cost = new CreditCount(
                     (float) ($entity->getMeta('reserved_credit') ?: 0)

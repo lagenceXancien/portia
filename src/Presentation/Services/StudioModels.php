@@ -59,6 +59,8 @@ final class StudioModels
                     default => $this->calc->estimate($model['key'])->value,
                 };
                 if (($prices = $this->bySettings($model, $rates, $type)) !== null) { $model['estimations'] = $prices; }
+                // What a reference past the included ones costs, for the studio to add (referenceExtra).
+                if (isset($model['config']['reference_pricing'])) { $model['reference_rate'] = $this->calc->referenceRate($model['key']); }
             }
             unset($model);
 
