@@ -22,7 +22,6 @@ import {
     modelParamBindings,
     referencePreviewUrl,
     releaseReferencePreviewUrl,
-    remixParams,
     sendableAttachments,
 } from './model-params';
 import {
@@ -1618,36 +1617,24 @@ export function imagineView() {
         },
 
         /**
-         * Restores the whole recipe -- prompt, model, params and the reference
-         * images -- so the user can adjust and run it again (V5 Remix).
+         * Restores the whole generation -- prompt, model, params, every file
+         * it was made from and the image it edited -- so the user can adjust
+         * and run it again (V5 Remix, recette 02/11).
          */
         actionRemix() {
             trackProductEvent(PRODUCT_EVENTS.RESULT_REUSED, 'revise', 'imagine');
 
             this.prompt = this.preview.params?.prompt || null;
             this.negativePrompt = this.preview.params?.negative_prompt || null;
-            this.clearAttachments();
-            this.sourceImage = null;
-            this.resetTargetEditMask();
-            this.closeTargetEdit();
-            this.targetEditPendingOpen = false;
 
             // A remix is a new creation, not one more of the old batch.
-            const params = remixParams(this.preview.params);
-
-            this.selectModel(this.preview.model);
+            const restoring = this.restoreGeneration(this.preview);
 
             const notice = reviseNotice(this.findAdapter(this.preview.model), this.preview.model, this.adapterDisplayName());
             if (notice) {
                 toast.show(notice, 'ti ti-info-square-rounded');
             }
             this.form = true;
-
-            this.$nextTick(() => {
-                this.params = params;
-            });
-
-            this.restoreReferenceImages(this.preview);
 
             if (!templates.embedded) {
                 let url = new URL(window.location.href);
@@ -1658,23 +1645,8 @@ export function imagineView() {
             this.$nextTick(() => {
                 this.$refs.prompt?.focus();
             });
-        },
 
-        /**
-         * V5: the reference images a generation was made from come back with
-         * its recipe, refetched and re-attached as uploads -- after the model
-         * switch above has reset the attachments, and never past the limit.
-         */
-        restoreReferenceImages(resource) {
-            this.restoreInputFiles(resource).then(images => {
-                const config = this.activeImagesConfig();
-                if (!config || !images.length) {
-                    return;
-                }
-
-                const remaining = Math.max(0, (config.limit || 1) - this.imageInputCount());
-                this.images = [...this.images, ...images.slice(0, remaining)];
-            });
+            return restoring;
         },
 
         canEditWithPrompt() {

@@ -18,7 +18,7 @@ import { lastUsed } from './last-used';
 import { isInFlight, isSuccess } from './item-state';
 import { toolTemplates } from './templates';
 import { promptTools } from './prompt-tools';
-import { modelParamBindings, releaseReferencePreviewUrl, remixParams, sendableAttachments } from './model-params';
+import { modelParamBindings, releaseReferencePreviewUrl, sendableAttachments } from './model-params';
 import { studioBatchBindings } from './studio-batch';
 import {
     activeModelConfig as workflowActiveModelConfig,
@@ -1667,8 +1667,9 @@ export function videoView() {
         },
 
         /**
-         * Restores the whole recipe -- prompt, model, params and the frames --
-         * so the user can adjust and run it again (V5 Remix).
+         * Restores the whole generation -- prompt, model, params, every file
+         * it was made from and the video or voice it worked on -- so the user
+         * can adjust and run it again (V5 Remix, recette 02/11).
          */
         actionRemix() {
             trackProductEvent(PRODUCT_EVENTS.RESULT_REUSED, 'revise', 'video');
@@ -1677,55 +1678,15 @@ export function videoView() {
             // quelle, elle partirait deux fois.
             this.prompt = this.cinemaRestoreFromPrompt(this.preview.params?.prompt || '') || null;
             this.negativePrompt = this.preview.params?.negative_prompt || null;
-            this.clearAttachments();
-            this.sourceVideo = null;
-            this.sourceAudio = null;
-
-            // V5: input_files carries the original frames with their names;
-            // older records only stored bare URLs under params.frames. Only
-            // images come back as frames -- a source video or voice is not one.
-            const preview = this.preview;
-            const sources = (this.preview.input_files || []).length
-                ? []
-                : (this.preview.params.frames || []).map(url => ({ url }));
-
-            // Each picture back in its zone: the model's own ones, then frames (27/10).
-            if ((preview.input_files || []).length) {
-                this.$nextTick(() => this.restoreInputFiles(preview).then(frames => {
-                    this.frameItems = frames.map(file => ({ source: 'file', file }));
-                }));
-            }
-
-            let framePromises = sources.map((frame, index) => {
-                return new Promise((resolve) => {
-                    this.fileFromUrl(frame.url, frame.meta?.name || frame.url, (file) => {
-                        resolve({ file, index });
-                    });
-                });
-            });
-
-            Promise.all(framePromises).then(results => {
-                // Sort by original index and extract just the files
-                this.frameItems = results
-                    .filter(result => this.isImageFile(result.file))
-                    .sort((a, b) => a.index - b.index)
-                    .map(result => ({ source: 'file', file: result.file }));
-            });
 
             // A remix is a new creation, not one more of the old batch.
-            const params = remixParams(this.preview.params);
-
-            this.selectModel(this.preview.model);
+            const restoring = this.restoreGeneration(this.preview);
 
             const notice = reviseNotice(this.findAdapter(this.preview.model), this.preview.model, this.adapterDisplayName());
             if (notice) {
                 toast.show(notice, 'ti ti-info-square-rounded');
             }
             this.form = true;
-
-            this.$nextTick(() => {
-                this.params = params;
-            });
 
             if (!templates.embedded) {
                 let url = new URL(window.location.href);
@@ -1736,6 +1697,8 @@ export function videoView() {
             this.$nextTick(() => {
                 this.$refs.prompt?.focus();
             });
+
+            return restoring;
         },
 
         // Whether the clamped prompt is actually hiding anything (V5).

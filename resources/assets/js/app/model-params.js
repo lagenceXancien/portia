@@ -1123,6 +1123,42 @@ export function remixParams(params = {}) {
     return kept;
 }
 
+// The library items a generation worked on, by the id its recipe kept, and
+// how each studio holds one (recette 02/11).
+const REMIX_SOURCES = [
+    {
+        id: 'source_image_id',
+        kind: 'images',
+        holder: 'sourceImage',
+        build: (studio, item, stored) => ({
+            // The zone it went to: the main references or one of the model's own.
+            ...studio.createSourceImage(item, stored.source_image_target || null),
+            ...(stored.source_image_file_id ? { fileId: stored.source_image_file_id } : {}),
+        }),
+    },
+    { id: 'source_video_id', kind: 'videos', holder: 'sourceVideo', build: (studio, item) => studio.createSourceVideo(item) },
+    {
+        id: 'source_audio_id',
+        kind: 'compositions',
+        holder: 'sourceAudio',
+        build: (studio, item) => ({
+            id: item.id,
+            url: item.output_file?.url || null,
+            title: item.title || __('Source audio'),
+            origin: 'generated',
+        }),
+    },
+];
+
+/** Whether a stored recipe says files went with it: picks, frames or uploads. */
+function announcesReferences(params = {}) {
+    return Object.entries(params).some(([key, value]) => {
+        const named = ['images', 'frames', 'source_image_ids', 'frame_library_item_ids'].includes(key) || key.startsWith('media_');
+
+        return named && (Array.isArray(value) ? value.length > 0 : !!value);
+    });
+}
+
 /**
  * Shared Alpine bindings for the Image and Video studios. Spread into the
  * component data object; methods operate on `this.params`.
@@ -1181,35 +1217,85 @@ export function modelParamBindings() {
         },
 
         /**
-         * Remix: each picture a generation was made from goes back to the zone
-         * it came in (input_files[].meta.slot, 27/10). The model's own zones are
-         * filled here; the rest (main references, frames) is the studio's.
+         * Remix: the whole generation back in the box (recette 02/11). The
+         * model, its settings, every file it was made from in the zone it came
+         * in (input_files[].meta.slot), whatever the current model takes and
+         * whatever the file type, and the library sources it worked on.
+         *
+         * The sources are read from the stored recipe before remixParams()
+         * drops them from the settings. Resolves once everything is back.
          */
-        async restoreInputFiles(resource) {
-            const files = (resource?.input_files || []).filter(file => file?.url);
-            const restored = await Promise.all(files.map(file => fetch(file.url)
+        restoreGeneration(resource) {
+            const stored = resource?.params || {};
+
+            this.clearAttachments();
+            this.removeSourceImage?.();
+            this.removeSourceVideo?.();
+            this.removeSourceAudio?.();
+
+            const params = remixParams(stored);
+            this.selectModel(resource?.model);
+            this.$nextTick(() => {
+                this.params = params;
+            });
+
+            // A file with no meta is a URL guessed from an old recipe
+            // (InputFilesResource::legacy): its zone is unknown.
+            const kept = (resource?.input_files || []).filter(file => file?.url && file.meta);
+            const files = Promise.all(kept.map(file => fetch(file.url)
                 .then(response => response.blob())
                 .then(blob => ({
-                    slot: file.meta?.slot || '',
-                    file: new File([blob], file.meta?.name || 'reference.png', { type: blob.type }),
+                    slot: String(file.meta.slot || ''),
+                    file: new File([blob], file.meta.name || 'reference', { type: blob.type || file.meta.mime || '' }),
                 }))
                 .catch(() => null)));
-            const zones = new Set((this.activeMediaInputs?.() || []).map(input => input.key));
-            const rest = [];
 
-            for (const entry of restored) {
-                if (!entry?.file.type.startsWith('image/')) continue;
+            const sources = Promise.all(REMIX_SOURCES
+                .filter(source => source.holder in this && stored[source.id])
+                .map(source => api.get(`/library/${source.kind}/${stored[source.id]}`)
+                    .then(response => {
+                        const item = response?.data;
+                        if (!item?.id) throw new Error('Source unavailable');
 
-                const key = entry.slot.startsWith('media_') ? entry.slot.slice(6) : null;
-                if (key && zones.has(key)) {
-                    this.media = { ...this.media, [key]: [...(this.media[key] || []), entry.file] };
-                    continue;
+                        this[source.holder] = source.build(this, item, stored);
+                        return true;
+                    })
+                    .catch(() => false)));
+
+            return Promise.all([files, sources]).then(([restored, found]) => {
+                for (const entry of restored) {
+                    if (entry) this.putBackInputFile(entry.slot, entry.file);
                 }
 
-                rest.push(entry.file);
+                const lost = restored.includes(null) || found.includes(false)
+                    || (kept.length === 0 && announcesReferences(stored));
+                if (lost) {
+                    toast.show(__('The references of this generation were not kept.'), 'ti ti-info-square-rounded');
+                }
+            });
+        },
+
+        /**
+         * One file back in its zone, held there when the current model has no
+         * room for it (recette 09/11). A slot this studio does not have, or
+         * none at all (before 27/10), lands in its main zone.
+         */
+        putBackInputFile(slot, file) {
+            if (slot.startsWith('media_')) {
+                const key = slot.slice('media_'.length);
+                // A brush mask is drawn again on the source, not attached.
+                if (this.isMaskMediaInput?.({ key })) return;
+
+                this.media = { ...this.media, [key]: [...(this.media[key] || []), file] };
+                return;
             }
 
-            return rest;
+            if (Array.isArray(this.frameItems)) {
+                this.frameItems = [...this.frameItems, { source: 'file', file }];
+                return;
+            }
+
+            this.images = [...this.images, file];
         },
 
         modelConfig() {

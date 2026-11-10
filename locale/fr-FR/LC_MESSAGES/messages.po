@@ -49920,3 +49920,9 @@ msgstr "Ce modèle accepte 1 référence : seule la première sera envoyée."
 
 msgid "This model uses no reference: they are kept for another model."
 msgstr "Ce modèle n’utilise pas de référence : elles sont gardées pour un autre modèle."
+
+msgid "The references of this generation were not kept."
+msgstr "Les références de cette génération n’ont pas été gardées."
+
+msgid "Source audio"
+msgstr "Audio source"
