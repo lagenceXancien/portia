@@ -3,6 +3,7 @@
 import { pins } from '../base/pin';
 import { lastUsed } from './last-used';
 import { __ } from '../base/translate.js';
+import { referenceCount, referenceKinds } from './model-references.mjs';
 
 /**
  * Le sélecteur de modèles, à la logique Magnific : une recherche, trois
@@ -327,6 +328,289 @@ export function groupAdaptersByBrand(adapters) {
 
     // Les modèles en retrait ferment la liste, dans un seul groupe : là pour qui les cherche.
     return retired.adapters.length ? [...sorted, retired] : sorted;
+}
+
+/**
+ * The line a card belongs to: its family without the version, « Kling 4.0 »,
+ * « Kling O3 » and « Kling 2.6 Pro » are all Kling; « FLUX.1 [pro] » is FLUX.
+ * A card without a family is read from its name the same way.
+ */
+export function adapterLine(adapter) {
+    const text = String(adapterProduct(adapter).family || adapter?.model?.name || '').trim();
+    const words = text.split(/\s+/);
+    const head = words[0].replace(/\.\d.*$/, '');
+
+    if (head && head !== words[0]) {
+        return head;
+    }
+
+    const cut = words.findIndex((word, index) => index > 0 && /^[A-Za-z]?\d/.test(word));
+
+    return cut > 0 ? words.slice(0, cut).join(' ') : (text || adapterBrand(adapter));
+}
+
+/** The release month of the registry (YYYY-MM), or '' when the card has none. */
+export function adapterReleased(adapter) {
+    const released = String(adapterProduct(adapter).released || '');
+
+    return /^\d{4}-\d{2}$/.test(released) ? released : '';
+}
+
+const familyKey = adapter => String(adapterProduct(adapter).family || adapter?.model?.key || '');
+
+/**
+ * The studios' picker: maker, then line, the newest first, the older versions
+ * folded away.
+ *
+ * Inside a line, a card is dated by its own release month, else by its
+ * family's (Kling 4.0 Edit is as new as Kling 4.0); undated cards come after
+ * dated ones, retired ones last. The line's current version is the family of
+ * its first card; every other card is a previous version. A line with no
+ * date at all folds nothing.
+ *
+ * Current and previous are decided on the whole list, before the search: a
+ * search for « 2.6 » shows Kling 2.6 among the previous versions, opened,
+ * rather than promoting it.
+ *
+ * `open` holds the keys of the sections that are open. While searching,
+ * every section that has a match is open and the others are left out.
+ * `selected` marks the sections that hold `selectedKey`, which the picker
+ * opens when it opens.
+ */
+export function groupPickerAdapters(adapters, { query = '', matches = () => true, open = new Set(), selectedKey = null } = {}) {
+    const searching = String(query || '').trim() !== '';
+    const familyReleased = new Map();
+
+    adapters.forEach(adapter => {
+        const released = adapterReleased(adapter);
+        if (released > (familyReleased.get(familyKey(adapter)) || '')) {
+            familyReleased.set(familyKey(adapter), released);
+        }
+    });
+
+    const releasedOf = adapter => adapterReleased(adapter) || familyReleased.get(familyKey(adapter)) || '';
+    const newestFirst = (left, right) => Number(adapterRetired(left)) - Number(adapterRetired(right))
+        || Number(!releasedOf(left)) - Number(!releasedOf(right))
+        || releasedOf(right).localeCompare(releasedOf(left))
+        || byRankThenName(left, right);
+
+    const brands = new Map();
+    adapters.forEach(adapter => {
+        const brand = adapterBrand(adapter);
+        const line = adapterLine(adapter);
+
+        if (!brands.has(brand)) {
+            brands.set(brand, new Map());
+        }
+
+        const lines = brands.get(brand);
+        if (!lines.has(line)) {
+            lines.set(line, []);
+        }
+
+        lines.get(line).push(adapter);
+    });
+
+    const holds = cards => selectedKey !== null && cards.some(adapter => adapter.model?.key === selectedKey);
+    const results = [];
+    const groups = [];
+
+    [...brands.entries()]
+        .sort((left, right) => left[0].localeCompare(right[0], 'fr'))
+        .forEach(([brand, lines]) => {
+            const brandKey = `brand:${brand}`;
+            const shownLines = [...lines.entries()]
+                .map(([line, cards]) => {
+                    const sorted = [...cards].sort(newestFirst);
+                    const lead = sorted[0];
+                    // An undated line says nothing of which version came first: nothing is folded.
+                    const current = sorted.filter(adapter => (!releasedOf(lead) || familyKey(adapter) === familyKey(lead))
+                        && (!adapterRetired(adapter) || adapterRetired(lead)));
+                    const previous = sorted.filter(adapter => !current.includes(adapter));
+                    const key = `line:${brand}/${line}`;
+
+                    return {
+                        key,
+                        label: line,
+                        released: releasedOf(lead),
+                        current: current.filter(matches),
+                        previous: previous.filter(matches),
+                        previousKey: `${key}#previous`,
+                        previousOpen: searching || open.has(`${key}#previous`),
+                        previousSelected: holds(previous),
+                    };
+                })
+                .filter(line => line.current.length || line.previous.length)
+                .sort((left, right) => Number(!left.released) - Number(!right.released)
+                    || right.released.localeCompare(left.released)
+                    || left.label.localeCompare(right.label, 'fr'));
+
+            if (!shownLines.length) {
+                return;
+            }
+
+            const cards = shownLines.flatMap(line => [...line.current, ...line.previous]);
+            const brandOpen = searching || open.has(brandKey);
+
+            groups.push({ key: brandKey, label: brand, open: brandOpen, selected: holds(cards), count: cards.length, lines: shownLines });
+
+            if (brandOpen) {
+                shownLines.forEach(line => results.push(...line.current, ...(line.previousOpen ? line.previous : [])));
+            }
+        });
+
+    return {
+        groups,
+        // In the order the picker shows them: what Enter picks from.
+        results,
+        pinned: searching ? [] : adapters.filter(adapter => adapter.pinned && adapter.model?.granted),
+    };
+}
+
+const OPEN_GROUPS_KEY = 'studio.models.open';
+
+function readOpenGroups() {
+    try {
+        const saved = JSON.parse(window.localStorage.getItem(OPEN_GROUPS_KEY) || '[]');
+
+        return new Set(Array.isArray(saved) ? saved.filter(key => typeof key === 'string') : []);
+    } catch {
+        return new Set();
+    }
+}
+
+function writeOpenGroups(open) {
+    try {
+        window.localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify([...open]));
+    } catch {
+        // Private window or blocked storage: the groups are open for this visit only.
+    }
+}
+
+// Literal calls, so that the locale build finds the three words.
+const kindLabel = kind => ({ image: __('Image'), video: __('Video'), audio: __('Audio') })[kind];
+
+/**
+ * The studios' « models » modal (studio-models-modal.twig), spread into
+ * Imagine, Video and Music. The host provides workflowAdapters(),
+ * search(query, adapter, 'adapter'), chooseAdapter(), adapter and query;
+ * activeModelConfig() when it has one, so that the references counted are
+ * those its own form offers.
+ */
+export function studioModelPickerBindings() {
+    return {
+        pickerOpen: readOpenGroups(),
+        pickerHover: null,
+
+        groupedWorkflowAdapters(query = this.query) {
+            return groupPickerAdapters(this.workflowAdapters(), {
+                query,
+                matches: adapter => this.pickerMatches(query, adapter),
+                open: this.pickerOpen,
+                selectedKey: this.adapter?.model?.key || null,
+            });
+        },
+
+        /** The studio's own search, or the maker, line or version the row shows. */
+        pickerMatches(query, adapter) {
+            const needle = String(query || '').trim().toLowerCase();
+
+            if (!needle || this.search(needle, adapter, 'adapter')) {
+                return true;
+            }
+
+            return [adapterBrand(adapter), adapterLine(adapter), adapterProduct(adapter).version]
+                .some(value => typeof value === 'string' && value.toLowerCase().includes(needle));
+        },
+
+        togglePickerGroup(key) {
+            const open = new Set(this.pickerOpen);
+            open.has(key) ? open.delete(key) : open.add(key);
+            this.pickerOpen = open;
+            writeOpenGroups(open);
+        },
+
+        /** Enter in the search box: the first model the search shows that the plan includes. */
+        pickFirstAdapter(query = this.query) {
+            if (!String(query || '').trim()) {
+                return null;
+            }
+
+            const first = this.groupedWorkflowAdapters(query).results.find(adapter => adapter.model?.granted) || null;
+            if (first) {
+                this.chooseAdapter(first);
+            }
+
+            return first;
+        },
+
+        /** The version beside the name, unless the name already says it. */
+        adapterVersion(adapter) {
+            const version = String(adapterProduct(adapter).version || '').trim();
+
+            return version && !String(this.adapterDisplayName(adapter) || '').includes(version) ? version : '';
+        },
+
+        /** At most two chips here, the cost is the third: the references, and the kinds of file they take. */
+        adapterRowChips(adapter) {
+            const config = this.activeModelConfig?.(adapter) || adapter?.model?.config || {};
+            const count = referenceCount({ config });
+
+            if (!count) {
+                return [{ key: 'refs', label: __('No refs') }];
+            }
+
+            return [
+                { key: 'refs', label: __('Refs :count').replace(':count', count) },
+                { key: 'kinds', label: referenceKinds({ config }).map(kindLabel).join(' · ') },
+            ];
+        },
+
+        previousVersionsLabel(count) {
+            return __('Previous versions (:n)').replace(':n', count);
+        },
+
+        /** The side panel's model: the row under the pointer, else the selected one. */
+        pickerDetail() {
+            return this.pickerHover || this.adapter || null;
+        },
+
+        /** On opening: the sections that hold the selected model open, for this visit. */
+        openSelectedGroups() {
+            const open = new Set(this.pickerOpen);
+
+            this.groupedWorkflowAdapters('').groups.filter(group => group.selected).forEach(group => {
+                open.add(group.key);
+                group.lines.filter(line => line.previousSelected).forEach(line => open.add(line.previousKey));
+            });
+
+            this.pickerOpen = open;
+        },
+
+        /** On opening: the selected model's row in view, once its section is open. */
+        revealSelectedAdapter(root) {
+            const key = this.adapter?.model?.key;
+            const row = key ? [...root.querySelectorAll('[data-model-key]')].find(element => element.dataset.modelKey === key) : null;
+
+            row?.scrollIntoView?.({ block: 'nearest' });
+        },
+
+        /** The modal opens by gaining `open` (base/modal.js), with no event of its own. */
+        watchModelPicker(element) {
+            const observer = new MutationObserver(() => {
+                if (element.classList.contains('open') && !element.dataset.pickerShown) {
+                    element.dataset.pickerShown = '1';
+                    this.pickerHover = null;
+                    this.openSelectedGroups();
+                    this.$nextTick(() => this.revealSelectedAdapter(element));
+                } else if (!element.classList.contains('open')) {
+                    delete element.dataset.pickerShown;
+                }
+            });
+
+            observer.observe(element, { attributes: true, attributeFilter: ['class'] });
+        },
+    };
 }
 
 /**

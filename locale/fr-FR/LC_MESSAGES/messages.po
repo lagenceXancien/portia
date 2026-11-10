@@ -39198,6 +39198,18 @@ msgstr "Autres"
 msgid "Refs"
 msgstr "Réfs"
 
+msgid "Refs :count"
+msgstr "Réfs :count"
+
+msgid "No refs"
+msgstr "Sans réf."
+
+msgid "Previous versions (:n)"
+msgstr "Versions précédentes (:n)"
+
+msgid "Pinned models"
+msgstr "Modèles épinglés"
+
 msgid "Created with :model, which is no longer available. Its settings carry over to :chosen."
 msgstr "Créée avec :model, qui n’est plus proposé. Les réglages sont repris avec :chosen."
 
