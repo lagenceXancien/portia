@@ -1313,6 +1313,8 @@ test('A task opens in the card on the right, from My tasks, a folder and a proce
   await page.locator('li', { hasText: 'Préparer le devis' }).filter({ hasText: name }).getByText('Préparer le devis').click();
   await expect(card.locator('#task-pane-title')).toHaveValue('Préparer le devis', { timeout: 30000 });
   await expect(card.getByTestId('task-pane-process')).toContainText(name);
+  // Finishing pass (10/11): the card says where the task stands in its process.
+  await expect(card.getByTestId('task-pane-process')).toContainText('Étape 1 sur 2');
   await expect(page).toHaveURL(/\/app\/tasks$/);
   await page.screenshot({ path: 'test-results/processes/70-fiche-mes-taches.png' });
 
@@ -1627,9 +1629,20 @@ test('The list of processes says how each one starts, where it runs and when it 
   await page.getByRole('button', { name: 'Réglages du processus' }).click();
   await expect(page.getByTestId('process-settings')).toContainText('1 dossier');
 
-  const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
-  const removed = await page.request.delete(`/api/processes/${process.id}`, { headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf } });
-  expect(removed.ok()).toBe(true);
+  // Finishing pass (10/11): removing asks in a V5 window, not in the browser's own box.
+  await page.getByRole('button', { name: 'Retour' }).click();
+  const line = page.getByTestId('process-row').filter({ hasText: name });
+  await line.getByRole('button', { name: 'Options' }).click({ timeout: 30000 });
+  await line.getByRole('menuitem', { name: 'Supprimer' }).click();
+  const ask = page.getByRole('alertdialog');
+  await expect(ask).toContainText('Supprimer le processus');
+  await page.screenshot({ path: 'test-results/processes/102-supprimer-processus.png' });
+  await ask.getByRole('button', { name: 'Annuler' }).click();
+  await expect(line).toBeVisible();
+  await line.getByRole('button', { name: 'Options' }).click();
+  await line.getByRole('menuitem', { name: 'Supprimer' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Supprimer' }).click();
+  await expect(line).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -1649,6 +1662,8 @@ test('A client in the trash takes its projects with it, and brings back only tho
     .map((folder: { name: string }) => folder.name).sort();
 
   expect((await page.request.delete(`/api/work-folders/${before.id}`, { headers })).ok()).toBe(true);
+  // The trash tells its batches apart by the second: the two are a second apart, as two gestures are.
+  await page.waitForTimeout(1100);
   expect((await page.request.delete(`/api/work-folders/${client.id}`, { headers })).ok()).toBe(true);
   expect(await names()).toEqual([]);
 

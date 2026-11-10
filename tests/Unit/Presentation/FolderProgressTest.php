@@ -85,4 +85,20 @@ class FolderProgressTest extends TestCase
         self::assertSame(['Bloqué', 'En cours'], $names);
         self::assertSame([], $store->underWay(ProcessRuns::KIND, 'ws', []));
     }
+
+    /** Finishing pass (10/11): a task says « step 2 of 3 », counted as the progress counts. */
+    public function testAStepKnowsItsPlaceAmongTheRealSteps(): void
+    {
+        $run = ['payload' => ['nodes' => [
+            ['id' => 'start', 'type' => 'start'],
+            ['id' => 'a', 'type' => 'task'],
+            ['id' => 'mark', 'type' => 'milestone'],
+            ['id' => 'b', 'type' => 'approval'],
+            ['id' => 'c', 'type' => 'task'],
+            ['id' => 'end', 'type' => 'end'],
+        ]]];
+
+        $this->assertSame(['process_step' => 2, 'process_steps' => 3], FolderProgress::position($run, 'b'));
+        $this->assertSame([], FolderProgress::position($run, 'mark'));
+    }
 }

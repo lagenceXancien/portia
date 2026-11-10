@@ -65,11 +65,11 @@
 				</ul>
 			</section>
 
-			<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-				<template x-for="group in [{ key: 'late', title: '{{ p__('heading', 'Late')|e('js') }}', empty: '{{ __('Nothing is late.')|e('js') }}' }, { key: 'week', title: '{{ p__('heading', 'Due this week')|e('js') }}', empty: '{{ __('Nothing is due in the next seven days.')|e('js') }}' }]" :key="group.key">
-					<section class="flex flex-col gap-3">
+			<div class="grid grid-cols-1 gap-6 md:grid-cols-2" x-show="report.late.length > 0 || report.week.length > 0">
+				<template x-for="group in [{ key: 'late', title: '{{ p__('heading', 'Late')|e('js') }}' }, { key: 'week', title: '{{ p__('heading', 'Due this week')|e('js') }}' }]" :key="group.key">
+					{# Nothing late, nothing due: nothing said (finishing pass, 10/11). #}
+					<section class="flex flex-col gap-3" x-show="report[group.key].length > 0">
 						<h3 class="text-sm font-semibold" x-text="group.title"></h3>
-						<p class="text-sm text-content-dimmed" x-show="report[group.key].length === 0" x-text="group.empty"></p>
 						<ul class="flex flex-col gap-1 text-sm">
 							<template x-for="task in report[group.key]" :key="task.id">
 								<li>
