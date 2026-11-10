@@ -62,12 +62,10 @@ describe('the studios\' picker on the real video catalogue', () => {
         expect(keys(kling.previous)).toContain('fal-ai/kling-video/v1.6/standard');
 
         const months = kling.previous.map(adapter => adapter.model.config?.product?.released || '');
-        // Kling 3.0 4K has no month of its own: it is dated by its family, February 2026.
-        expect(keys(kling.previous).indexOf('fal-ai/kling-video/v3/4k')).toBeLessThan(keys(kling.previous).indexOf('fal-ai/kling-video/o1/image-to-video'));
-        const dated = months.filter(Boolean);
-        expect(dated).toEqual([...dated].sort().reverse());
-        // The two Turbo cards have neither a month nor a family: they close the list.
-        expect(keys(kling.previous).slice(-2).sort()).toEqual(['fal-ai/kling-video/v3/turbo/pro', 'fal-ai/kling-video/v3/turbo/standard']);
+        // Every Kling card has its month (C2): the newest folded one comes first, Kling 1.6 last.
+        expect(months.every(Boolean)).toBe(true);
+        expect(months).toEqual([...months].sort().reverse());
+        expect(keys(kling.previous).slice(-2).sort()).toEqual(['fal-ai/kling-video/v1.6/pro', 'fal-ai/kling-video/v1.6/standard']);
     });
 
     it('keeps the folded versions out of the results while they are closed', () => {
@@ -90,10 +88,12 @@ describe('the studios\' picker on the real video catalogue', () => {
     });
 
     it('folds nothing in a line that has no date at all', () => {
-        const grok = picker.groups.find(group => group.label === 'xAI').lines.find(line => line.label === 'Grok Video');
+        // Every real video card has its month now (C2): two undated families stand for a card added without one.
+        const card = (key, family) => ({ model: { key, name: family, type: 'video', granted: true, config: { product: { brand: 'Acme', family } } } });
+        const [line] = groupPickerAdapters([card('zeta-2', 'Zeta 2'), card('zeta-1', 'Zeta 1')]).groups[0].lines;
 
-        expect(grok.previous).toEqual([]);
-        expect(grok.current.length).toBeGreaterThan(1);
+        expect(line.previous).toEqual([]);
+        expect(keys(line.current).sort()).toEqual(['zeta-1', 'zeta-2']);
     });
 
     it('marks the sections that hold the selected model', () => {
@@ -191,16 +191,14 @@ describe('the picker, on the rules the first tests did not pin down', () => {
         : adapter));
 
     it('keeps an undated newer version among the current ones, rather than folding it under an older one', () => {
-        const { groups } = groupPickerAdapters(videos);
-        const wan = lineOf(groups, 'Alibaba', 'Wan');
-        const seedance = lineOf(groups, 'ByteDance', 'Seedance');
+        // Every real card has its month now (C2): Xeno 3.0 stands for a new version added before its month is known.
+        const card = (key, family, released) => ({ model: { key, name: family, type: 'video', granted: true, config: { product: { brand: 'Acme', family, ...(released ? { released } : {}) } } } });
+        const { groups } = groupPickerAdapters([card('xeno-2.1', 'Xeno 2.1', '2025-02'), card('xeno-3.0', 'Xeno 3.0', null), card('xeno-2.2', 'Xeno 2.2', '2025-07')]);
+        const xeno = lineOf(groups, 'Acme', 'Xeno');
 
-        // Wan 3.0 and Seedance 2.5 have no month yet: they follow the dated cards, but they are no previous version.
-        expect(keys(wan.current)).toEqual(['fal-ai/wan/v2.2-5b', 'alibaba/wan-3.0', 'alibaba/wan-3.0-prime']);
-        expect(keys(wan.previous).sort()).toEqual(['fal-ai/wan', 'fal-ai/wan-pro']);
-        expect(keys(seedance.current)).toContain('bytedance/seedance-2.5');
-        expect(keys(seedance.previous)).not.toContain('bytedance/seedance-2.5');
-        expect(keys(lineOf(groupPickerAdapters(images).groups, 'Google', 'Nano Banana').current)).toContain('google/nano-banana-2.1');
+        // It follows the dated cards, but it is no previous version of Xeno 2.2.
+        expect(keys(xeno.current)).toEqual(['xeno-2.2', 'xeno-3.0']);
+        expect(keys(xeno.previous)).toEqual(['xeno-2.1']);
     });
 
     it('sorts the lines of a maker by their newest month, not by name', () => {
