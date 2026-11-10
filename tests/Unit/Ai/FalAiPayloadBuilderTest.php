@@ -1665,6 +1665,29 @@ final class FalAiPayloadBuilderTest extends TestCase
             'start_image_url' => $frames[0],
             'end_image_url' => $frames[1],
         ], $payload);
+
+        // A caller that asks for start and end frames explicitly (a mission's
+        // frame_type) keeps the first two as frames: only the pictures after
+        // them become elements.
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'A cinematic reveal',
+            'frame_type' => 'start_end',
+            'frame_urls' => $frames,
+        ]);
+
+        self::assertSame('/fal-ai/kling-video/v3/4k/image-to-video', $endpoint);
+        self::assertSame($frames[0], $payload['start_image_url']);
+        self::assertSame($frames[1], $payload['end_image_url']);
+        self::assertSame(
+            array_map(
+                static fn(string $url): array => [
+                    'frontal_image_url' => $url,
+                    'reference_image_urls' => [$url],
+                ],
+                [$frames[2], $frames[3]]
+            ),
+            $payload['elements']
+        );
     }
 
     public function testRoutesKling4ToTheEndpointItsInputsNeed(): void
