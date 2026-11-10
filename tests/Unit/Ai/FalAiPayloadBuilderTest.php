@@ -1582,6 +1582,25 @@ final class FalAiPayloadBuilderTest extends TestCase
         self::assertSame('Put @Image1 in @Image2 holding @Image3', $payload['prompt']);
         self::assertSame($frames, $payload['image_urls']);
         self::assertArrayNotHasKey('image_url', $payload);
+        self::assertArrayNotHasKey('elements', $payload);
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'Make @element1 walk through the set',
+            'frame_urls' => $frames,
+        ]);
+
+        self::assertSame('/fal-ai/kling-video/o3/4k/reference-to-video', $endpoint);
+        self::assertSame($frames, $payload['image_urls']);
+        self::assertSame(
+            array_map(
+                static fn(string $url): array => [
+                    'frontal_image_url' => $url,
+                    'reference_image_urls' => [$url],
+                ],
+                $frames
+            ),
+            $payload['elements']
+        );
 
         [$endpoint, $payload] = $this->buildVideoPayload($card, [
             'prompt' => 'Animate this shot',
@@ -1591,6 +1610,7 @@ final class FalAiPayloadBuilderTest extends TestCase
         self::assertSame('/fal-ai/kling-video/o3/4k/image-to-video', $endpoint);
         self::assertSame($frames[0], $payload['image_url']);
         self::assertSame($frames[1], $payload['end_image_url']);
+        self::assertArrayNotHasKey('start_image_url', $payload);
         self::assertArrayNotHasKey('image_urls', $payload);
     }
 
