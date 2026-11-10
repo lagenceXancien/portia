@@ -89,7 +89,7 @@
 					reset: __('No folders match your search.')
 				} %}
 			</template>
-			<div class="grid overflow-x-auto grid-flow-col auto-cols-[minmax(12.5rem,1fr)] gap-2 pb-2 scrollbar-hairline" x-show="isLoading || board.stages.length" data-testid="pipeline">
+			<div class="grid overflow-x-auto relative grid-flow-col auto-cols-[minmax(12.5rem,1fr)] gap-2 pb-2 scrollbar-hairline lg:left-1/2 lg:w-[min(110rem,calc(100vw-19rem))] lg:-translate-x-1/2" x-show="isLoading || board.stages.length" data-testid="pipeline">
 				<template x-if="isLoading">
 					<div class="h-40 rounded-xl loading"></div>
 				</template>
