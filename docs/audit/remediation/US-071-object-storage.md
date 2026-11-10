@@ -1,6 +1,36 @@
 # US-071 / US-072 / US-074 / US-075 / US-076 — Stockage objet des fichiers
 
-**Statut dans la version fusionnée (branche `fusion/v51`) : reporté après l'ouverture du 28/10.** La version fusionnée garde les fichiers sur le disque du serveur (stockage local seulement) : le code S3 de la remédiation n'y est pas repris et la sonde du stockage objet a été retirée des contrôles de santé. Ce qui suit décrit la branche du lot 2. Voir [FUSION-V51.md](FUSION-V51.md).
+**Statut sur `main` (point C-103, 10/11/2026) : le stockage objet complet est de retour.** La fusion V5.1 (`1c90e44`) l'avait retiré au profit d'une variante réduite aux fichiers privés (`PRIVATE_STORAGE_DRIVER`). Le code de la version auditée (`664b20b3f`) est remis sur `main` et adapté à la V5.1, sans rien retirer de celle-ci. Ce qui suit, à partir de « Date », décrit la recette du lot 2 et reste valable pour ce code.
+
+### Ce qui revient sur `main`
+
+- `STORAGE_DRIVER=local|s3` et les variables `S3_*` (`bootstrap/container.php`, `config.storage`, `ObjectStorageConfiguration`) sont de nouveau la source de vérité ; une configuration incomplète ou dangereuse arrête le démarrage.
+- Les trois zones (fichiers publics, fichiers privés, index) passent dans le bucket ; l'adaptateur `s3` est toujours connu, et un fichier se lit, se supprime et s'efface (RGPD) dans le stockage enregistré avec lui (`StorageResolver`, `FileService`, `PrivacyStorageEraser`). La reprise d'une suppression enregistrée (`FileService::deleteRecordedObject`, ajoutée par la V5.1 pour les Agents) passe aussi par ce résolveur.
+- Adresse stable `/uploads/<clé>` : contrôle d'accès (`StoredFileAccessControl`), puis redirection vers une URL du bucket signée (`StoredFileRequestHandler`, `StoredFileDelivery`) ; URL signées par l'application (`Cdn::getTemporaryUrl`, `StoredFileUrlSigner`) pour l'API, les fournisseurs d'IA (Luma, entrées image et vidéo) et les pages publiques (présentations client, canvas partagés du Studio).
+- Commandes `app:storage:check` et `app:storage:migrate` ; sonde du bucket dans `/health/ready` ; témoin du nettoyage Luma dans le bucket.
+
+### Compatibilité
+
+- Sans variable, rien ne change : `STORAGE_DRIVER` vaut `local` par défaut, la recette reste sur le disque.
+- `PRIVATE_STORAGE_DRIVER=s3` et `PRIVATE_STORAGE_S3_*` (V5.1) restent lus tels quels, comme réglage déprécié des seuls fichiers privés, quand `STORAGE_DRIVER` ne vaut pas `s3` : mêmes objets, à la racine du bucket, avec la chaîne d'identifiants AWS. `scripts/qa-agents-s3.*` et `run-release-authenticated-e2e.mjs` ne changent pas. Avec `STORAGE_DRIVER=s3`, ce sont les `S3_*` qui s'appliquent.
+
+### Tests du retour (10/11/2026)
+
+| Suite | Résultat |
+| --- | --- |
+| Stockage objet sur serveur S3 réel (`phpunit.s3.xml`, SeaweedFS 4.48 épinglé, Windows) | 46 tests : les 39 de l'audit et les 7 de la copie hors site ; 44 réussis, 2 échecs propres à Windows (droits `0600` du journal, `stream_socket_pair`) |
+| `app:storage:check --create-bucket` sur le même serveur | lecture anonyme refusée, lecture signée 200, chiffrement `AES256` |
+| Unitaires `tests/Unit/File` (Linux, image PHP 8.2) | 49 tests, OK |
+| Unitaires `tests/Unit/Shared` (Linux) | 360 tests, OK (3 ignorés) |
+| Requêtes du contrôle d'accès sur MySQL (`StoredFileAccessQueryTest`) | 3 tests, OK (MySQL 8.4.10, base migrée à neuf) |
+
+Adaptation à la V5.1 : en mode d'accès `enforce` (défaut de la V5.1), un élément est partagé avec l'espace par une autorisation d'espace, plus seulement par sa visibilité ; `StoredFileAccessTest` crée cette autorisation.
+
+### Limites connues
+
+- Le contrôle d'accès de `/uploads/` connaît les références de la version auditée : éléments de bibliothèque, messages, sources, préréglages, imports. Les fichiers que seuls des objets ajoutés par la V5.1 référencent (missions des Agents, réunions, dossiers, Studio…) n'y sont lisibles que par un administrateur ou par une URL signée ; de même, les chemins V5.1 qui donnent à un fournisseur l'URL enregistrée d'un fichier (`getUrl`) plutôt qu'une URL signée. À couvrir avant de passer un serveur en `STORAGE_DRIVER=s3`.
+- Le job CI `object-storage-integration` de la version auditée n'est pas remis : la suite se lance à la main (`php vendor/bin/phpunit -c phpunit.s3.xml`).
+- Aucun bucket de production : la décision US-070 reste attendue.
 
 Date : 2026-09-29. Documentation :
 [docs/infrastructure/STORAGE.md](../../infrastructure/STORAGE.md). Journal

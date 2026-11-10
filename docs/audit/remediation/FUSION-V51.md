@@ -25,7 +25,7 @@ sont pas modifiés.
 | Scan Trivy, SBOM | [US-018-scan-report.md](US-018-scan-report.md) | dépendances et code différents ; la CI fusionnée ne scanne pas l'image Docker |
 | Empreintes SHA-256, diff d'arborescence | [US-170-delivery-package.md](US-170-delivery-package.md), [US-173-traceability-note.md](US-173-traceability-note.md), [US-174-reference-version-decision.md](US-174-reference-version-decision.md) | à régénérer sur le commit figé de `fusion/v51` |
 | Tests sur MySQL | [US-056-mysql-production.md](US-056-mysql-production.md) et notes liées | exécutés sur MySQL 8.0.46 ; la CI fusionnée et `docker-compose.yml` utilisent MySQL 8.4.10 |
-| Santé | [US-060-health-endpoints.md](US-060-health-endpoints.md) | `/health/version` reste public dans la version fusionnée (lu par le script de déploiement) ; sonde du stockage objet retirée |
+| Santé | [US-060-health-endpoints.md](US-060-health-endpoints.md) | `/health/version` reste public dans la version fusionnée (lu par le script de déploiement) ; la sonde du stockage objet est revenue sur `main` le 10/11 (C-103) |
 | Sauvegarde et restauration par la CI | [US-084-restoration-test.md](US-084-restoration-test.md) | le job `docker-stack` (C2-09) est revenu dans la CI fusionnée le 16/10 ; il ne vérifie plus le mode production à la place du script, il exige que `first-start.sh` l'écrive ; preuve verte à joindre |
 | Scan hebdomadaire (C2-12, US-016) | [CHECKLIST.md](CHECKLIST.md), point 1 | actif seulement quand le workflow est sur la branche par défaut (`main`) ; preuve d'une première exécution planifiée à joindre |
 | Preuves de la CI de Levi | exécution [37763876809](https://github.com/lagenceX/portia/actions/runs/37763876809) | ses artefacts expirent le 22/10/2026 : à télécharger et archiver hors du dépôt avant cette date |
@@ -39,8 +39,8 @@ imposés tant que la protection de `main` n'existe pas
 
 | Sujet | Stories | État dans la version fusionnée |
 | --- | --- | --- |
-| Stockage objet S3 | US-070 à US-076 | reporté après l'ouverture du 28/10 : stockage local seulement, code S3 et sonde de santé du bucket non repris |
-| Miroir des fichiers du bucket de l'application | US-081, C2-07 | la commande `app:backup:vault` est reprise (copie hors site du jeu de sauvegarde) ; `mirror-files` et `restore-files` n'ont rien à copier tant que les fichiers restent sur le disque local |
+| Stockage objet S3 | US-070 à US-076 | **revenu sur `main` le 10/11/2026 (C-103)** : code de la version auditée, adapté à la V5.1 ; stockage local par défaut. Tests et limites : [US-071-object-storage.md](US-071-object-storage.md) |
+| Miroir des fichiers du bucket de l'application | US-081, C2-07 | la commande `app:backup:vault` est reprise (copie hors site du jeu de sauvegarde) ; `mirror-files` et `restore-files` copient les fichiers du bucket dès que `STORAGE_DRIVER=s3` (C-103) ; rien à copier tant que les fichiers restent sur le disque local |
 
 ## Image Docker et Agents
 
