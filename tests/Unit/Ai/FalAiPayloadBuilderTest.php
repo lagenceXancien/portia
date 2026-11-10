@@ -862,6 +862,18 @@ final class FalAiPayloadBuilderTest extends TestCase
             self::assertSame(['https://cdn.test/beat.mp3'], $payload['reference_audio_urls']);
             self::assertSame('The man of Image 1 dances like in Video 1 to Audio 1', $payload['prompt']);
 
+            // Each kind of reference alone also moves the call to reference-to-video.
+            $alone = [
+                'reference_images' => ['reference_image_urls', 'https://cdn.test/man.png'],
+                'reference_videos' => ['reference_video_urls', 'https://cdn.test/dance.mp4'],
+                'reference_audios' => ['reference_audio_urls', 'https://cdn.test/beat.mp3'],
+            ];
+            foreach ($alone as $param => [$field, $url]) {
+                [$endpoint, $payload] = $this->buildVideoPayload($card, ['prompt' => 'A parade', $param => [$url]]);
+                self::assertSame("/{$key}/reference-to-video", $endpoint, "{$key}: {$param} alone");
+                self::assertSame([$url], $payload[$field]);
+            }
+
             [$endpoint, $payload] = $this->buildVideoPayload($card, ['prompt' => 'Dawn', 'frame_urls' => ['https://cdn.test/start.png']]);
             self::assertSame("/{$key}/image-to-video", $endpoint);
             self::assertArrayNotHasKey('reference_image_urls', $payload);

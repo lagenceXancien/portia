@@ -131,13 +131,18 @@ describe('Hailuo H3 references, refused before the request', () => {
         expect(studio.submitHint()).toBe('Use key frames or references, not both');
     });
 
-    it('H3 Max keeps its start frame next to references', () => {
+    it('H3 Max keeps its start frame next to references, the twelve still hold', () => {
         const studio = studioOn('minimax/h3-max');
         studio.frameItems = [frame(), frame()];
-        withReferences(studio, { images: 1 });
+        withReferences(studio, { images: 9, videos: 3 });
 
         expect(studio.referenceConflicts()).toEqual([]);
         expect(studio.canSubmit()).toBe(true);
+
+        // Frames do not count toward the twelve, and only the limit is said.
+        withReferences(studio, { images: 9, videos: 3, audios: 1 });
+        expect(studio.referenceConflicts()).toEqual(['Keep 12 references at most']);
+        expect(studio.canSubmit()).toBe(false);
     });
 
     it('a source video routed into the clips counts toward the twelve', () => {
