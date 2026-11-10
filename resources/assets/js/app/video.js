@@ -18,7 +18,7 @@ import { lastUsed } from './last-used';
 import { isInFlight, isSuccess } from './item-state';
 import { toolTemplates } from './templates';
 import { promptTools } from './prompt-tools';
-import { modelParamBindings, releaseReferencePreviewUrl, sendableAttachments } from './model-params';
+import { modelParamBindings, releaseReferencePreviewUrl, remixParams, sendableAttachments } from './model-params';
 import { studioBatchBindings } from './studio-batch';
 import {
     activeModelConfig as workflowActiveModelConfig,
@@ -1712,21 +1712,8 @@ export function videoView() {
                     .map(result => ({ source: 'file', file: result.file }));
             });
 
-            let params = { ...this.preview.params };
-            delete params.prompt;
-            delete params.negative_prompt;
-            delete params.frames;
             // A remix is a new creation, not one more of the old batch.
-            delete params.batch;
-            Object.keys(params)
-                .filter(key => key.startsWith('media_'))
-                .forEach(key => delete params[key]);
-            Object.keys(params)
-                .filter(key => key.startsWith('source_video_'))
-                .forEach(key => delete params[key]);
-            Object.keys(params)
-                .filter(key => key.startsWith('source_audio_'))
-                .forEach(key => delete params[key]);
+            const params = remixParams(this.preview.params);
 
             this.selectModel(this.preview.model);
 

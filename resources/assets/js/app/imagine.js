@@ -22,6 +22,7 @@ import {
     modelParamBindings,
     referencePreviewUrl,
     releaseReferencePreviewUrl,
+    remixParams,
     sendableAttachments,
 } from './model-params';
 import {
@@ -1631,15 +1632,8 @@ export function imagineView() {
             this.closeTargetEdit();
             this.targetEditPendingOpen = false;
 
-            let params = { ...this.preview.params };
-            delete params.prompt;
-            delete params.negative_prompt;
-            delete params.images;
             // A remix is a new creation, not one more of the old batch.
-            delete params.batch;
-            Object.keys(params)
-                .filter(key => key.startsWith('media_'))
-                .forEach(key => delete params[key]);
+            const params = remixParams(this.preview.params);
 
             this.selectModel(this.preview.model);
 
