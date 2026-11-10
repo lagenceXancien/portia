@@ -1479,6 +1479,15 @@ test('The folder list shows each folder\'s stage, process, tasks and people, and
   await expect(projectRow).toContainText('1 en retard');
   await page.screenshot({ path: 'test-results/processes/95-liste-dossiers.png' });
 
+  // Recette 09/11: the project the process works in shows it too, in its overview.
+  const shown = (await (await page.request.get(`/api/work-folders/${run.task_folder_id}/processes`)).json()).runs;
+  expect(shown.map((one: { id: string }) => one.id)).toContain(run.id);
+  await page.goto(`/app/work-folders/${run.task_folder_id}`);
+  await expect(page.getByTestId('folder-overview-run')).toContainText('Relire le brief', { timeout: 30000 });
+  await page.goto('/app/work-folders');
+  await expect(page.getByRole('button', { name: 'Liste', exact: true })).toHaveClass(/active/, { timeout: 30000 });
+  await page.getByPlaceholder('Rechercher...').fill(name);
+
   // The type, from the filter bar: the client leaves the list.
   await page.getByRole('button', { name: /Type$/ }).click();
   await page.getByRole('button', { name: 'Projets', exact: true }).click();
