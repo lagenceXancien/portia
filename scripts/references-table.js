@@ -6,18 +6,11 @@ const path = require('path');
 const root = path.resolve(__dirname, '..');
 // Read the reproducible catalogue only; the local override may contain encrypted secrets.
 const registryFile = path.join(root, 'config', 'registry', 'base.json');
-const args = new Set(process.argv.slice(2));
-const printJson = args.has('--json');
 
 const kindLabels = { image: 'image', video: 'vidéo', audio: 'audio' };
 
 function readRegistry() {
-  try {
-    return JSON.parse(fs.readFileSync(registryFile, 'utf8'));
-  } catch (error) {
-    console.error(`config/registry/base.json is not valid JSON: ${error.message}`);
-    process.exit(1);
-  }
+  return JSON.parse(fs.readFileSync(registryFile, 'utf8'));
 }
 
 function mimeKinds(mime) {
@@ -27,14 +20,20 @@ function mimeKinds(mime) {
   return Object.keys(kindLabels).filter((kind) => kinds.has(kind));
 }
 
-// Frames name their own use: a pair is a start and an end, a reference
-// endpoint or mode makes them references, anything else is keyframes.
+// Frames name their own use: one image is a start, a pair is a start and an
+// end, a reference endpoint or mode makes them references, more are keyframes.
 function framesMode(frames) {
   if (frames.mode === 'reference' || frames.endpoint_reference || frames.reference_mode) {
     return 'référence';
   }
 
-  return (frames.limit || 1) <= 2 ? 'départ/fin' : 'images clés';
+  const limit = frames.limit || 1;
+
+  if (limit === 1) {
+    return 'départ';
+  }
+
+  return limit === 2 ? 'départ/fin' : 'images clés';
 }
 
 function referencesOf(model) {
@@ -79,11 +78,11 @@ function describeReference(reference) {
   const kinds = reference.kinds.map((kind) => kindLabels[kind]).join('/');
 
   if (reference.source === 'images') {
-    return `Images${limit}`;
+    return `Images${limit}${kinds ? `, ${kinds}` : ''}`;
   }
 
   if (reference.source === 'frames') {
-    return `Frames${limit}, ${reference.mode}`;
+    return `Frames${limit}, ${reference.mode}${kinds ? `, ${kinds}` : ''}`;
   }
 
   return `${reference.label}${limit}${kinds ? `, ${kinds}` : ''}${reference.required ? ', requis' : ''}`;
@@ -99,7 +98,7 @@ function collectRows(registry) {
       }
 
       rows.push({
-        name: model.name || model.key,
+        name: model.name,
         key: model.key,
         type: model.type,
         service: service.key,
@@ -140,10 +139,4 @@ function printMarkdown(rows) {
   console.log(`${rows.length} modèles image/vidéo, ${none} sans aucune référence.`);
 }
 
-const rows = collectRows(readRegistry());
-
-if (printJson) {
-  console.log(JSON.stringify(rows, null, 2));
-} else {
-  printMarkdown(rows);
-}
+printMarkdown(collectRows(readRegistry()));

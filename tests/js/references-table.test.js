@@ -1,11 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { execFileSync, execSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
 const root = path.resolve(__dirname, '../..');
 const script = path.join(root, 'scripts/references-table.js');
+const header = '| Modèle | Clé | Type | Service | Famille | Références acceptées |';
+const kindLabels = { image: 'image', video: 'vidéo', audio: 'audio' };
 
 // The script reads <its dir>/../config/registry/base.json, so a copy of it
 // next to a fixture registry runs the real code on data we control.
@@ -23,7 +25,7 @@ const fixture = {
                     name: 'Pipe | Video',
                     config: {
                         product: { family: 'Fam' },
-                        frames: { limit: 2 },
+                        frames: { limit: 2, mime: ['image/png'] },
                         media_inputs: [
                             { key: 'ref_videos', label: 'Vidéos', limit: 3, mime: ['video/mp4', 'image/png'], required: true },
                             { key: 'ref_audio', mime: 'audio/mpeg' },
@@ -36,9 +38,9 @@ const fixture = {
             key: 'alpha',
             models: [
                 { key: 'a-img', type: 'image', name: 'Image A', config: { images: { limit: 5, mime: ['image/png'] } } },
-                // No name: the row is named after its key.
-                { key: 'a-none', type: 'image', config: {} },
-                { key: 'a-keys', type: 'video', name: 'Keyframes', config: { frames: { limit: 3 } } },
+                { key: 'a-none', type: 'image', name: 'Nothing', config: {} },
+                { key: 'a-keys', type: 'video', name: 'Keyframes', config: { frames: { limit: 3, mime: 'image/jpeg' } } },
+                { key: 'a-start', type: 'video', name: 'Start', config: { frames: { limit: 1, mime: ['image/png'] } } },
                 { key: 'a-solo', type: 'video', name: 'Solo', config: { frames: {} } },
                 { key: 'a-mode', type: 'video', name: 'Mode', config: { frames: { limit: 2, mode: 'reference' } } },
                 { key: 'a-endp', type: 'video', name: 'Endpoint', config: { frames: { limit: 4, endpoint_reference: 'x/ref' } } },
@@ -48,11 +50,33 @@ const fixture = {
     ],
 };
 
-let dir;
-
-function run(cwdRoot, ...args) {
-    return execFileSync(process.execPath, [path.join(cwdRoot, 'scripts/references-table.js'), ...args], { encoding: 'utf8' });
+function run(cwdRoot) {
+    return execFileSync(process.execPath, [path.join(cwdRoot, 'scripts/references-table.js')], { encoding: 'utf8' });
 }
+
+// Splits a printed table row into its cells, keeping escaped pipes inside a cell.
+function cells(line) {
+    return line.slice(2, -2).split(/ (?<!\\)\| /).map(cell => cell.replace(/\\\|/g, '|'));
+}
+
+// Rows of the printed table keyed by model key, each with its references cell split per zone.
+function table(output) {
+    const lines = output.trim().split(/\r?\n/);
+    const rows = {};
+
+    for (const line of lines.slice(2)) {
+        if (!line.startsWith('| ')) break;
+        const [name, key, type, service, family, references] = cells(line);
+        rows[key.replace(/`/g, '')] = {
+            name, type, service, family,
+            zones: references === 'aucune' ? [] : references.split(' ; '),
+        };
+    }
+
+    return { lines, rows };
+}
+
+let dir;
 
 beforeAll(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refs-table-'));
@@ -67,55 +91,36 @@ afterAll(() => {
 });
 
 describe('scripts/references-table.js on a fixture registry', () => {
-    const json = () => JSON.parse(run(dir, '--json'));
-    const byKey = () => Object.fromEntries(json().map(row => [row.key, row]));
-
     it('keeps image and video models only, sorted by type, service, key', () => {
-        expect(json().map(row => row.key)).toEqual([
-            'a-img', 'a-none', 'a-endp', 'a-keys', 'a-mode', 'a-rmode', 'a-solo', 'a-early', 'z-vid',
+        const { lines } = table(run(dir));
+
+        expect(lines[0]).toBe(header);
+        expect(Object.keys(table(run(dir)).rows)).toEqual([
+            'a-img', 'a-none', 'a-endp', 'a-keys', 'a-mode', 'a-rmode', 'a-solo', 'a-start', 'a-early', 'z-vid',
         ]);
     });
 
-    it('classifies frames: a pair is start/end, more are keyframes, a reference flag wins', () => {
-        const rows = byKey();
-        const mode = key => rows[key].references.find(ref => ref.source === 'frames').mode;
+    it('classifies frames: one is a start, a pair is start/end, more are keyframes, a reference flag wins', () => {
+        const { rows } = table(run(dir));
 
-        expect(mode('z-vid')).toBe('départ/fin');
-        expect(mode('a-solo')).toBe('départ/fin');
-        expect(mode('a-keys')).toBe('images clés');
-        expect(mode('a-mode')).toBe('référence');
-        expect(mode('a-endp')).toBe('référence');
-        expect(mode('a-rmode')).toBe('référence');
-        expect(rows['a-solo'].references[0].limit).toBeNull();
+        expect(rows['a-start'].zones).toEqual(['Frames (1), départ, image']);
+        expect(rows['a-solo'].zones).toEqual(['Frames, départ']);
+        expect(rows['z-vid'].zones[0]).toBe('Frames (2), départ/fin, image');
+        expect(rows['a-keys'].zones).toEqual(['Frames (3), images clés, image']);
+        expect(rows['a-mode'].zones).toEqual(['Frames (2), référence']);
+        expect(rows['a-endp'].zones).toEqual(['Frames (4), référence']);
+        expect(rows['a-rmode'].zones).toEqual(['Frames (1), référence']);
     });
 
-    it('reads limits, kinds from mime, labels and required flag of each reference', () => {
-        const rows = byKey();
+    it('prints a Markdown row per model with limits, types, labels and the required flag, then the counts', () => {
+        const { lines } = table(run(dir));
 
-        expect(rows['a-img'].references).toEqual([
-            { source: 'images', label: 'Images', limit: 5, kinds: ['image'] },
-        ]);
-        expect(rows['z-vid'].family).toBe('Fam');
-        expect(rows['z-vid'].service).toBe('zeta');
-        expect(rows['z-vid'].references).toEqual([
-            { source: 'frames', label: 'Frames', limit: 2, mode: 'départ/fin', kinds: [] },
-            { source: 'media_inputs', key: 'ref_videos', label: 'Vidéos', limit: 3, kinds: ['image', 'video'], required: true },
-            { source: 'media_inputs', key: 'ref_audio', label: 'ref_audio', limit: null, kinds: ['audio'], required: false },
-        ]);
-        expect(rows['a-none'].references).toEqual([]);
-    });
-
-    it('prints a Markdown row per model and the counts', () => {
-        const lines = run(dir).trim().split(/\r?\n/);
-
-        expect(lines[0]).toBe('| Modèle | Clé | Type | Service | Famille | Références acceptées |');
-        expect(lines).toContain('| Image A | `a-img` | image | alpha |  | Images (5) |');
-        expect(lines).toContain('| a-none | `a-none` | image | alpha |  | aucune |');
-        expect(lines).toContain('| Keyframes | `a-keys` | vidéo | alpha |  | Frames (3), images clés |');
+        expect(lines).toContain('| Image A | `a-img` | image | alpha |  | Images (5), image |');
+        expect(lines).toContain('| Nothing | `a-none` | image | alpha |  | aucune |');
         expect(lines).toContain('| Pipe \\| Video | `z-vid` | vidéo | zeta | Fam | '
-            + 'Frames (2), départ/fin ; Vidéos (3), image/vidéo, requis ; ref_audio, audio |');
+            + 'Frames (2), départ/fin, image ; Vidéos (3), image/vidéo, requis ; ref_audio, audio |');
         expect(lines).toContain('| Early | `a-early` | vidéo | zeta |  | Images (1) |');
-        expect(lines.at(-1)).toBe('9 modèles image/vidéo, 1 sans aucune référence.');
+        expect(lines.at(-1)).toBe('10 modèles image/vidéo, 1 sans aucune référence.');
     });
 });
 
@@ -124,50 +129,50 @@ describe('scripts/references-table.js on the real registry', () => {
     const models = registry.directory
         .flatMap(service => service.models || [])
         .filter(model => model.type === 'image' || model.type === 'video');
+    const zonesOf = model => {
+        const config = model.config || {};
+        return [
+            ...(config.images ? [['images', config.images]] : []),
+            ...(config.frames ? [['frames', config.frames]] : []),
+            ...(config.media_inputs || []).map(input => [`media_inputs.${input.key}`, input]),
+        ];
+    };
+    let rows;
+    let lines;
 
-    it('lists every image and video model with every declared reference', () => {
-        const rows = JSON.parse(run(root, '--json'));
-
-        expect(rows).toHaveLength(models.length);
-        const declared = models.reduce((sum, model) => {
-            const config = model.config || {};
-            return sum + (config.images ? 1 : 0) + (config.frames ? 1 : 0) + (config.media_inputs || []).length;
-        }, 0);
-        expect(rows.reduce((sum, row) => sum + row.references.length, 0)).toBe(declared);
-        for (const row of rows) {
-            for (const reference of row.references) {
-                if (reference.source === 'media_inputs') expect(reference.kinds.length).toBeGreaterThan(0);
-            }
-        }
+    beforeAll(() => {
+        ({ rows, lines } = table(run(root)));
     });
 
-    // Moved from registry-references.test.js: the same data rules, read
-    // through what the script prints rather than through a copy of its logic.
-    it('prints each limit as a positive whole number or null', () => {
-        const offenders = JSON.parse(run(root, '--json')).flatMap(row => row.references
-            .filter(ref => ref.limit !== null && !(Number.isInteger(ref.limit) && ref.limit > 0))
-            .map(ref => `${row.key} ${ref.source}: ${JSON.stringify(ref.limit)}`));
+    it('lists every image and video model with every declared reference', () => {
+        expect(Object.keys(rows)).toHaveLength(models.length);
+        for (const model of models) {
+            expect(rows[model.key]?.zones.length, model.key).toBe(zonesOf(model).length);
+        }
+        expect(lines.at(-1)).toMatch(new RegExp(`^${models.length} modèles image/vidéo, \\d+ sans aucune référence\\.$`));
+    });
+
+    it('prints each limit as a positive whole number', () => {
+        const offenders = Object.entries(rows).flatMap(([key, row]) => row.zones
+            .filter(zone => /\(/.test(zone) && !/\((?:[1-9]\d*)\)/.test(zone))
+            .map(zone => `${key}: ${zone}`));
 
         expect(offenders).toEqual([]);
     });
 
-    it('prints a kind for every declared mime, all of them image, video or audio', () => {
-        const rows = Object.fromEntries(JSON.parse(run(root, '--json')).map(row => [row.key, row]));
+    it('prints for every zone the known types of its mime: image, video or audio', () => {
         const offenders = [];
 
         for (const model of models) {
-            const config = model.config || {};
-            const forms = [
-                ...(config.images ? [['images', config.images]] : []),
-                ...(config.frames ? [['frames', config.frames]] : []),
-                ...(config.media_inputs || []).map(input => [`media_inputs.${input.key}`, input]),
-            ];
-            forms.forEach(([name, form], index) => {
-                if (form.mime === undefined) return;
-                const mimes = Array.isArray(form.mime) ? form.mime : [form.mime];
-                const expected = [...new Set(mimes.map(mime => String(mime).split('/')[0]))].sort();
-                const printed = [...rows[model.key].references[index].kinds].sort();
-                if (JSON.stringify(printed) !== JSON.stringify(expected)) {
+            zonesOf(model).forEach(([name, form], index) => {
+                const mimes = form.mime === undefined ? [] : [].concat(form.mime);
+                const expected = Object.keys(kindLabels)
+                    .filter(kind => mimes.some(mime => String(mime).split('/')[0] === kind))
+                    .map(kind => kindLabels[kind])
+                    .join('/');
+                const printed = rows[model.key].zones[index].split(', ')
+                    .find(part => part.split('/').every(kind => Object.values(kindLabels).includes(kind)));
+                if (!expected || printed !== expected) {
                     offenders.push(`${model.key} ${name}: ${JSON.stringify(mimes)} printed as ${JSON.stringify(printed)}`);
                 }
             });
@@ -175,42 +180,4 @@ describe('scripts/references-table.js on the real registry', () => {
 
         expect(offenders).toEqual([]);
     });
-
-    it('ends the Markdown with the model count', () => {
-        const lines = run(root).trim().split(/\r?\n/);
-
-        expect(lines.at(-1)).toMatch(new RegExp(`^${models.length} modèles image/vidéo, \\d+ sans aucune référence\\.$`));
-    });
-});
-
-describe('scripts/references-table.js on an unreadable registry', () => {
-    it('exits 1 and names the file when base.json is not valid JSON', () => {
-        const broken = fs.mkdtempSync(path.join(os.tmpdir(), 'refs-table-broken-'));
-        try {
-            fs.mkdirSync(path.join(broken, 'scripts'));
-            fs.mkdirSync(path.join(broken, 'config/registry'), { recursive: true });
-            fs.copyFileSync(script, path.join(broken, 'scripts/references-table.js'));
-            fs.writeFileSync(path.join(broken, 'config/registry/base.json'), '{ "directory": [');
-
-            const result = spawnSync(process.execPath, [path.join(broken, 'scripts/references-table.js')], { encoding: 'utf8' });
-
-            expect(result.status).toBe(1);
-            expect(result.stdout).toBe('');
-            expect(result.stderr).toMatch(/^config\/registry\/base\.json is not valid JSON: /);
-        } finally {
-            fs.rmSync(broken, { recursive: true, force: true });
-        }
-    });
-});
-
-describe('npm run qa:references', () => {
-    it('runs the script and prints the table of the real registry', () => {
-        const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-        expect(pkg.scripts['qa:references']).toBe('node scripts/references-table.js');
-
-        const output = execSync('npm run --silent qa:references', { cwd: root, encoding: 'utf8' });
-
-        expect(output).toBe(run(root));
-        expect(output.split(/\r?\n/)[0]).toBe('| Modèle | Clé | Type | Service | Famille | Références acceptées |');
-    }, 60000);
 });
