@@ -1207,6 +1207,14 @@ export function videoView() {
                 return;
             }
 
+            // The send button and Enter already hold back what the references
+            // endpoint refuses; any other caller of submit() gets the same hint.
+            const conflicts = this.referenceConflicts();
+            if (conflicts.length > 0) {
+                toast.error(conflicts[0]);
+                return;
+            }
+
             this.isProcessing = true;
             this.$nextTick(() => this.preview = null);
 
