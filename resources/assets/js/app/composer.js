@@ -10,6 +10,7 @@ import { __ } from '../base/translate';
 import { onBrainstormApply } from './brainstorm';
 import { lastUsed } from './last-used';
 import { modelParamBindings } from './model-params';
+import { reviseNotice } from './model-picker';
 import { studioBatchBindings } from './studio-batch';
 import {
     activeModelConfig as workflowActiveModelConfig,
@@ -475,6 +476,13 @@ export function composerView() {
             delete params.prompt;
 
             this.applyModel(this.preview?.model);
+
+            // A model gone or retired says so, as in the other studios.
+            const notice = reviseNotice(this.findAdapter(this.preview?.model), this.preview?.model, this.adapterDisplayName());
+            if (notice) {
+                toast.show(notice, 'ti ti-info-square-rounded');
+            }
+
             this.prompt = prompt;
             this.form = true;
             this.$nextTick(() => {

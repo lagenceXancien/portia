@@ -2,6 +2,9 @@
 
 import api from './api';
 
+/** The studio each kind of creation opens in. */
+const CREATION_STUDIOS = { images: 'imagine', videos: 'video', compositions: 'composer' };
+
 /**
  * Template, tab and shelf behaviour shared by the Imagine and Video tools,
  * and -- for the tab strip and the Créations feed only -- by Musique.
@@ -340,8 +343,10 @@ export const toolTemplates = {
 
     /** Opens a generation of the tool's own kind, as a Recents click does. */
     openCreation(item) {
-        if (this.creationKindOf(item) !== this._itemType) {
-            window.location = `app/imagine/${item.id}`;
+        const kind = this.creationKindOf(item);
+        if (kind !== this._itemType) {
+            // Each kind in its own studio: a video opened in Image was lost.
+            window.location = `app/${CREATION_STUDIOS[kind]}/${item.id}`;
             return;
         }
 
