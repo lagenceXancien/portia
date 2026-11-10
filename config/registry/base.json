@@ -15686,7 +15686,7 @@
                             ],
                             "optional_inputs": [
                                 "start_image",
-                                "references"
+                                "subject_reference"
                             ],
                             "badges": [],
                             "rank": 100
