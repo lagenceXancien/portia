@@ -1329,7 +1329,9 @@ export function modelParamBindings() {
                 return '';
             }
 
-            return __('This model accepts :n references: only the first :n will be sent.', { ':n': slot.limit });
+            return slot.limit === 1
+                ? __('This model accepts 1 reference: only the first will be sent.')
+                : __('This model accepts :n references: only the first :n will be sent.', { ':n': slot.limit });
         },
 
         /** A model with no references zone at all, while some are kept for another. */

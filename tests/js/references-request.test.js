@@ -115,9 +115,20 @@ describe('imagine: the request after a model switch', () => {
         expect(slot.items.map(item => !!item.held)).toEqual([false, true]);
         expect(slot.heldCount).toBe(1);
         expect(studio.inputCount()).toBe(1);
-        expect(studio.referenceZoneNotice(slot)).toContain('accepts 1 references');
+        expect(studio.referenceZoneNotice(slot)).toBe('This model accepts 1 reference: only the first will be sent.');
         // Said once, under the zone: no second word for the same references.
         expect(studio.referenceNotice()).toBe('');
+    });
+
+    it('names the number of references the zone sends', () => {
+        const two = adapter('image/two', { images: { limit: 2 } });
+        const studio = mount(imagineView, three, [two]);
+        studio.images = [png('a.png'), png('b.png'), png('c.png')];
+
+        studio.adapter = two;
+        const [slot] = studio.referenceSlots();
+
+        expect(studio.referenceZoneNotice(slot)).toBe('This model accepts 2 references: only the first 2 will be sent.');
     });
 
     it('marks the held items of a media zone too', async () => {
@@ -128,7 +139,7 @@ describe('imagine: the request after a model switch', () => {
 
         expect(style.items.map(item => !!item.held)).toEqual([false, true]);
         expect(style.heldCount).toBe(1);
-        expect(studio.referenceZoneNotice(style)).toContain('accepts 1 references');
+        expect(studio.referenceZoneNotice(style)).toBe('This model accepts 1 reference: only the first will be sent.');
         expect(names(await sent(studio), 'media_style[]')).toEqual(['s1.png']);
     });
 

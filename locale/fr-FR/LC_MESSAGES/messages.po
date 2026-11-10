@@ -49915,5 +49915,8 @@ msgstr "Les afficher"
 msgid "This model accepts :n references: only the first :n will be sent."
 msgstr "Ce modèle accepte :n références : seules les :n premières seront envoyées."
 
+msgid "This model accepts 1 reference: only the first will be sent."
+msgstr "Ce modèle accepte 1 référence : seule la première sera envoyée."
+
 msgid "This model uses no reference: they are kept for another model."
 msgstr "Ce modèle n’utilise pas de référence : elles sont gardées pour un autre modèle."

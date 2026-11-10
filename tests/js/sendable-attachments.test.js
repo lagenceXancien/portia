@@ -102,7 +102,7 @@ describe('a video model switch keeps the frames', () => {
 
         expect(slot.items.map(item => !!item.held)).toEqual([false, true, true]);
         expect(slot.heldCount).toBe(2);
-        expect(studio.referenceZoneNotice(slot)).toContain('accepts 1 references');
+        expect(studio.referenceZoneNotice(slot)).toBe('This model accepts 1 reference: only the first will be sent.');
         expect(studio.frameItems).toHaveLength(3);
     });
 
