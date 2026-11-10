@@ -802,7 +802,7 @@ conversation,
 			heading: __('Restore this version'),
 			message: __('Restore this document version?'),
 			details: ':title',
-			title: "`v${pendingRevision.version} · ${pendingRevision.title || ''}`",
+			title: "[`v${pendingRevision.version}`, pendingRevision.title].filter(Boolean).join(' · ')",
 			confirm_label: __('Restore this version')
 		} %}
 
