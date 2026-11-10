@@ -115,6 +115,17 @@ final class InputMediaSlotsTest extends TestCase
         self::assertSame([], $files);
     }
 
+    public function testAVideoDeclaredPastTheUploadLimitIsNotRead(): void
+    {
+        // The upload says more than fal's 128 MB for a video: refused unread.
+        $files = $this->store()->storeAll([
+            'media_reference_videos' => [$this->upload($this->mp4(), 'take.mp4', 'video/mp4', 128 * 1024 * 1024 + 1)],
+        ], ...$this->owner());
+
+        self::assertSame([], $files);
+        self::assertSame([], $this->written);
+    }
+
     public function testASoundJustUnderTheLimitIsKept(): void
     {
         $wav = $this->wav();
