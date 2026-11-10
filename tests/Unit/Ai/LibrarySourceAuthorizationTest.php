@@ -378,6 +378,221 @@ final class LibrarySourceAuthorizationTest extends TestCase
         $method->invoke($handler, $cmd, $payload, $workspace, $owner);
     }
 
+    /**
+     * R-A1: a forged object key with no id would make fal read another
+     * workspace's file. Only resolveSourceImage() may write it.
+     */
+    public function testImageHandlerDropsClientSuppliedSourceObjectKey(): void
+    {
+        [, $colleague, $workspace] = $this->sharedActors();
+        $repo = $this->createMock(LibraryItemRepositoryInterface::class);
+        $repo->expects(self::never())->method('ofId');
+
+        $cmd = $this->dispatchImage($repo, $this->request($workspace, $colleague, [
+            'model' => 'target-image',
+            'prompt' => 'a red bicycle',
+            'source_image_target' => 'images',
+            ...self::forged('image'),
+        ])->withUploadedFiles([
+            'source_image_object_key' => $this->upload('x.png', 'image/png'),
+        ]));
+
+        self::assertSame('a red bicycle', $cmd->params['prompt']);
+        self::assertSame('images', $cmd->params['source_image_target']);
+        self::assertSame([], array_intersect_key($cmd->params, self::forged('image')));
+    }
+
+    /** An id still resolves, and the file it names wins over a forged key. */
+    public function testImageHandlerResolvesTheIdAndIgnoresAForgedKeyBesideIt(): void
+    {
+        [$owner, , $workspace] = $this->sharedActors();
+        $source = new ImageEntity($workspace, $owner, new Model('source-image'));
+        $source->setOutputFile(new \File\Domain\Entities\ImageFileEntity(
+            new Storage('external'), new ObjectKey('ws-a/u/mine.png'), new Url('https://cdn.test/mine.png'),
+            new Size(100), new \File\Domain\ValueObjects\Width(1), new \File\Domain\ValueObjects\Height(1),
+            new \File\Domain\ValueObjects\BlurHash('LEHV6nWB2yk8pyo0adR*.7kCMdnj'),
+        ));
+
+        $cmd = $this->dispatchImage($this->repositoryReturning($source), $this->request($workspace, $owner, [
+            'model' => 'target-image',
+            'source_image_id' => (string) $source->getId(),
+            'source_image_target' => 'media:image_url',
+            ...self::forged('image'),
+        ]));
+
+        self::assertSame((string) $source->getId(), $cmd->params['source_image_id']);
+        self::assertSame('https://cdn.test/mine.png', $cmd->params['source_image_url']);
+        self::assertSame('media:image_url', $cmd->params['source_image_target']);
+        self::assertArrayNotHasKey('source_image_object_key', $cmd->params);
+        self::assertArrayNotHasKey('source_image_filename', $cmd->params);
+        self::assertArrayNotHasKey('source_image_content_type', $cmd->params);
+    }
+
+    /** A locked preset pins model settings, never a source file. */
+    public function testImageHandlerDropsASourceKeyPinnedByAPreset(): void
+    {
+        [, $colleague, $workspace] = $this->sharedActors();
+        $preset = (new \Preset\Domain\Entities\PresetEntity(
+            \Preset\Domain\ValueObjects\Type::IMAGE_GENERATION,
+            new \Preset\Domain\ValueObjects\Title('Pinned source')
+        ))
+            ->setModel(new Model('target-image'))
+            ->setTemplate(new \Preset\Domain\ValueObjects\Template('a poster'))
+            ->setSettings(new \Preset\Domain\ValueObjects\Settings(['params' => [
+                'strength' => '0.4',
+                'source_image_object_key' => 'ws-b/u/x.png',
+                'source_image_url' => 'https://cdn.test/ws-b/u/x.png',
+            ]]))
+            ->setLocked(true);
+        $presets = $this->createStub(PresetAccessControl::class);
+        $presets->method('denyUnlessPlanGrants')->willReturn($preset);
+
+        $cmd = $this->dispatchImage(
+            $this->createStub(LibraryItemRepositoryInterface::class),
+            $this->request($workspace, $colleague, ['preset' => (string) $preset->getId()]),
+            $presets,
+        );
+
+        self::assertSame('0.4', $cmd->params['strength']);
+        self::assertArrayNotHasKey('source_image_object_key', $cmd->params);
+        self::assertArrayNotHasKey('source_image_url', $cmd->params);
+    }
+
+    public function testVideoHandlerDropsClientSuppliedVideoAndAudioKeys(): void
+    {
+        [, $colleague, $workspace] = $this->sharedActors();
+        $repo = $this->createMock(LibraryItemRepositoryInterface::class);
+        $repo->expects(self::never())->method('ofId');
+        $forged = self::forged('video') + self::forged('audio');
+
+        $cmd = $this->dispatchVideo($repo, $this->request($workspace, $colleague, [
+            'model' => 'target-video',
+            'duration' => '5',
+            'source_video_target' => 'media:video',
+            'source_audio_target' => 'media:audio',
+            ...$forged,
+        ])->withUploadedFiles([
+            'source_video_object_key' => $this->upload('x.mp4', 'video/mp4'),
+        ]));
+
+        self::assertSame('5', $cmd->params['duration']);
+        self::assertSame('media:video', $cmd->params['source_video_target']);
+        self::assertSame('media:audio', $cmd->params['source_audio_target']);
+        self::assertSame([], array_intersect_key($cmd->params, $forged));
+    }
+
+    public function testVideoHandlerResolvesVideoAndAudioIdsAndIgnoresForgedKeysBesideThem(): void
+    {
+        [$owner, , $workspace] = $this->sharedActors();
+        $video = new VideoEntity($workspace, $owner, new Model('source-video'));
+        $video->setOutputFile(new FileEntity(
+            new Storage('external'), new ObjectKey('ws-a/u/mine.mp4'), new Url('https://cdn.test/mine.mp4'), new Size(10)
+        ));
+        $audio = new CompositionEntity(
+            $workspace, $owner, new Model('source-audio'), new Title('Mine'), new CompositionDetails(),
+            new FileEntity(new Storage('external'), new ObjectKey('ws-a/u/mine.mp3'), new Url('https://cdn.test/mine.mp3'), new Size(10)),
+        );
+        $repo = $this->createMock(LibraryItemRepositoryInterface::class);
+        $repo->method('ofId')->willReturnCallback(
+            fn($id) => (string) $id === (string) $video->getId() ? $video : $audio
+        );
+
+        $cmd = $this->dispatchVideo($repo, $this->request($workspace, $owner, [
+            'model' => 'target-video',
+            'source_video_id' => (string) $video->getId(),
+            'source_audio_id' => (string) $audio->getId(),
+            ...self::forged('video'),
+            ...self::forged('audio'),
+        ]));
+
+        self::assertSame('https://cdn.test/mine.mp4', $cmd->params['source_video_url']);
+        self::assertSame('https://cdn.test/mine.mp3', $cmd->params['source_audio_url']);
+        self::assertSame('media:video', $cmd->params['source_video_target']);
+        self::assertSame('media:audio', $cmd->params['source_audio_target']);
+        foreach (['video', 'audio'] as $kind) {
+            foreach (['object_key', 'filename', 'content_type'] as $suffix) {
+                self::assertArrayNotHasKey("source_{$kind}_{$suffix}", $cmd->params);
+            }
+        }
+    }
+
+    /** @return array<string,string> what a forged request would point at */
+    private static function forged(string $kind): array
+    {
+        return [
+            "source_{$kind}_object_key" => "ws-b/u/x.$kind",
+            "source_{$kind}_url" => "https://cdn.test/ws-b/u/x.$kind",
+            "source_{$kind}_filename" => "x.$kind",
+            "source_{$kind}_content_type" => "$kind/x",
+        ];
+    }
+
+    private function upload(string $name, string $type): \Psr\Http\Message\UploadedFileInterface
+    {
+        return (new UploadedFileFactory())->createUploadedFile(
+            (new StreamFactory())->createStream('bytes'),
+            5,
+            UPLOAD_ERR_OK,
+            $name,
+            $type
+        );
+    }
+
+    private function dispatchImage(
+        LibraryItemRepositoryInterface $repo,
+        ServerRequest $request,
+        ?PresetAccessControl $presets = null,
+    ): GenerateImageCommand {
+        [$dispatcher, $sent] = $this->capturingDispatcher();
+        $handler = new ImagesApi(
+            $this->validator(), $dispatcher, $repo, $this->createStub(CdnInterface::class),
+            $this->accessControl(), $this->createStub(FileService::class), new StreamFactory(),
+            new UploadedFileFactory(), $presets ?? $this->createStub(PresetAccessControl::class),
+            new PresetRequestComposer(),
+        );
+
+        return $this->sentCommand(fn() => $handler->handle($request), $sent);
+    }
+
+    private function dispatchVideo(LibraryItemRepositoryInterface $repo, ServerRequest $request): GenerateVideoCommand
+    {
+        [$dispatcher, $sent] = $this->capturingDispatcher();
+        $handler = new VideoApi(
+            $this->validator(), $dispatcher, $repo, $this->createStub(CdnInterface::class),
+            $this->accessControl(), $this->createStub(FileService::class), new StreamFactory(),
+            new UploadedFileFactory(), $this->createStub(PresetAccessControl::class),
+            new PresetRequestComposer(),
+        );
+
+        return $this->sentCommand(fn() => $handler->handle($request), $sent);
+    }
+
+    /** @return array{Dispatcher&MockObject, \ArrayObject<int,object>} */
+    private function capturingDispatcher(): array
+    {
+        $sent = new \ArrayObject();
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->expects(self::once())->method('dispatch')->willReturnCallback(
+            function (object $cmd) use ($sent): never {
+                $sent[] = $cmd;
+                throw new \OutOfRangeException('stop after dispatch');
+            }
+        );
+
+        return [$dispatcher, $sent];
+    }
+
+    private function sentCommand(callable $handle, \ArrayObject $sent): object
+    {
+        try {
+            $handle();
+        } catch (\OutOfRangeException) {
+        }
+        self::assertCount(1, $sent, 'the command reaches the dispatcher');
+
+        return $sent[0];
+    }
+
     private function assertVideoBoundaryRejects(
         AbstractLibraryItemEntity $source,
         string $field,
