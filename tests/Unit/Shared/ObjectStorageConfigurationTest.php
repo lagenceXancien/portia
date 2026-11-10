@@ -6,6 +6,7 @@ namespace Tests\Unit\Shared;
 
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Shared\Infrastructure\FileSystem\ObjectStorage\BucketInspector;
 use Shared\Infrastructure\FileSystem\ObjectStorage\ObjectStorageConfiguration;
 
 /**
@@ -65,6 +66,14 @@ final class ObjectStorageConfigurationTest extends TestCase
             (new ObjectStorageConfiguration($this->storage(['server_side_encryption' => $algorithm])))
                 ->assertUsable('prod');
         }
+    }
+
+    public function testTheStorageCheckFailsWhenTheRequestedEncryptionIsNotConfirmed(): void
+    {
+        self::assertSame(BucketInspector::FAILED, BucketInspector::encryptionStatus('', 'AES256'));
+        self::assertSame(BucketInspector::WARNING, BucketInspector::encryptionStatus('', ''));
+        self::assertSame(BucketInspector::OK, BucketInspector::encryptionStatus('AES256', 'AES256'));
+        self::assertSame(BucketInspector::OK, BucketInspector::encryptionStatus('aws:kms', ''));
     }
 
     public function testHttpEndpointIsAcceptedOutsideProduction(): void
