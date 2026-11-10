@@ -255,6 +255,24 @@ describe('Remix in the image studio sends again what the generation sent', () =>
         expect((await sent(studio)).getAll('media_mask[]').map(item => item.name)).toEqual(['drawn.png']);
     });
 
+    it('the mask put back goes with the image it was drawn on', async () => {
+        const first = await original();
+        first.append('media_mask[]', file('mask.png', 'image/png', 9));
+
+        const studio = mount(imagineView, editor, [plain]);
+        studio.workflow = 'image.edit';
+        studio.preview = await storedGeneration(first, 'image/editor', {});
+        await studio.actionRemix();
+        await settle();
+        expect(studio.sourceImage).toMatchObject({ id: 'src-1' });
+
+        // Another picture to edit: the old selection does not fit it.
+        studio.removeSourceImage();
+        studio.images = [...studio.images, file('other.png', 'image/png', 8)];
+
+        expect((await sent(studio)).getAll('media_mask[]')).toEqual([]);
+    });
+
     it('keeps the files of a zone the current model lacks, for when it comes back', async () => {
         const stored = await storedGeneration(await original(), 'image/retired', {});
 

@@ -1975,6 +1975,13 @@ export function imagineView() {
             this.targetEditHistory = [];
             this.targetEditHistoryIndex = -1;
 
+            // The mask a Remix put back is the selection too: it goes with it.
+            const maskInput = this.maskMediaInput();
+            const maskKey = maskInput?.key || maskInput?.field || 'mask';
+            if (this.media?.[maskKey]) {
+                this.media = { ...this.media, [maskKey]: [] };
+            }
+
             const canvas = this.$refs?.targetEditMaskCanvas;
             if (canvas) {
                 canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
