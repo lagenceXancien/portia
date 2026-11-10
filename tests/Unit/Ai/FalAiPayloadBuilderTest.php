@@ -2123,6 +2123,89 @@ final class FalAiPayloadBuilderTest extends TestCase
         );
     }
 
+    public function testWan30RoutesReferencesToReferenceToVideo(): void
+    {
+        // 10/11: Wan 3.0 and Wan 3.0 Prime take pictures, clips and sounds on their reference-to-video endpoint.
+        foreach (['alibaba/wan-3.0', 'alibaba/wan-3.0-prime'] as $key) {
+            $card = $this->falAiCard($key);
+
+            [$endpoint, $payload] = $this->buildVideoPayload($card, [
+                'prompt' => 'The man of Image 1 dances like in Video 1 to Audio 1',
+                'reference_images' => ['https://cdn.test/man.png', 'https://cdn.test/hat.png'],
+                'reference_videos' => ['https://cdn.test/dance.mp4'],
+                'reference_audios' => ['https://cdn.test/beat.mp3'],
+            ]);
+
+            self::assertSame("/{$key}/reference-to-video", $endpoint);
+            $pictures = ['https://cdn.test/man.png', 'https://cdn.test/hat.png'];
+            self::assertSame($pictures, $payload['reference_image_urls']);
+            self::assertSame(['https://cdn.test/dance.mp4'], $payload['reference_video_urls']);
+            self::assertSame(['https://cdn.test/beat.mp3'], $payload['reference_audio_urls']);
+            self::assertSame('The man of Image 1 dances like in Video 1 to Audio 1', $payload['prompt']);
+            self::assertArrayNotHasKey('start_image_url', $payload);
+
+            // Each kind of reference alone also moves the call to reference-to-video.
+            $alone = [
+                'reference_images' => ['reference_image_urls', 'https://cdn.test/man.png'],
+                'reference_videos' => ['reference_video_urls', 'https://cdn.test/dance.mp4'],
+                'reference_audios' => ['reference_audio_urls', 'https://cdn.test/beat.mp3'],
+            ];
+            foreach ($alone as $param => [$field, $url]) {
+                [$endpoint, $payload] = $this->buildVideoPayload($card, ['prompt' => 'A parade', $param => [$url]]);
+                self::assertSame("/{$key}/reference-to-video", $endpoint, "{$key}: {$param} alone");
+                self::assertSame([$url], $payload[$field], "{$key}: {$param} alone");
+            }
+
+            // Fal takes ten pictures, five clips and five sounds: that many are sent, no more.
+            $images = array_map(fn (int $i) => "https://cdn.test/ref-{$i}.png", range(1, 11));
+            $videos = array_map(fn (int $i) => "https://cdn.test/clip-{$i}.mp4", range(1, 6));
+            $audios = array_map(fn (int $i) => "https://cdn.test/beat-{$i}.mp3", range(1, 6));
+            [, $payload] = $this->buildVideoPayload($card, [
+                'prompt' => 'A parade',
+                'reference_images' => $images,
+                'reference_videos' => $videos,
+                'reference_audios' => $audios,
+            ]);
+            self::assertSame(array_slice($images, 0, 10), $payload['reference_image_urls']);
+            self::assertSame(array_slice($videos, 0, 5), $payload['reference_video_urls']);
+            self::assertSame(array_slice($audios, 0, 5), $payload['reference_audio_urls']);
+
+            // Key frames keep their image-to-video endpoint and fields.
+            [$endpoint, $payload] = $this->buildVideoPayload($card, [
+                'prompt' => 'From dawn to dusk',
+                'frame_urls' => ['https://cdn.test/dawn.png', 'https://cdn.test/dusk.png'],
+            ]);
+            self::assertSame("/{$key}/image-to-video", $endpoint);
+            self::assertSame('https://cdn.test/dawn.png', $payload['start_image_url']);
+            self::assertSame('https://cdn.test/dusk.png', $payload['end_image_url']);
+            self::assertArrayNotHasKey('reference_image_urls', $payload);
+
+            // A prompt alone still goes to text-to-video, with no reference field.
+            [$endpoint, $payload] = $this->buildVideoPayload($card, ['prompt' => 'A parade at dawn']);
+            self::assertSame("/{$key}/text-to-video", $endpoint);
+            foreach (['reference_image_urls', 'reference_video_urls', 'reference_audio_urls'] as $field) {
+                self::assertArrayNotHasKey($field, $payload);
+            }
+        }
+    }
+
+    public function testWan30RefusesAKeyFrameNextToReferences(): void
+    {
+        // Wan 3.0's reference-to-video has no start or end frame: fal would drop it without a word.
+        foreach (['alibaba/wan-3.0', 'alibaba/wan-3.0-prime'] as $key) {
+            try {
+                $this->buildVideoPayload($this->falAiCard($key), [
+                    'prompt' => 'Image 1 at dawn',
+                    'frame_urls' => ['https://cdn.test/dawn.png'],
+                    'reference_videos' => ['https://cdn.test/dance.mp4'],
+                ]);
+                self::fail("{$key}: a key frame was sent next to a reference video.");
+            } catch (DomainException $e) {
+                self::assertStringContainsString('key frames', $e->getMessage());
+            }
+        }
+    }
+
     /**
      * @return array{0:string,1:array<string,mixed>}
      */
