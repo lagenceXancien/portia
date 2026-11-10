@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { adapterLine, groupPickerAdapters, studioModelPickerBindings } from '../../resources/assets/js/app/model-picker.js';
 
 /*
@@ -41,9 +41,15 @@ describe('the line of a card', () => {
 });
 
 describe('the studios\' picker on the real video catalogue', () => {
-    const picker = groupPickerAdapters(videos, { open: allOpen(videos) });
-    const kuaishou = picker.groups.find(group => group.label === 'Kuaishou');
-    const kling = kuaishou.lines.find(line => line.label === 'Kling');
+    let picker;
+    let kuaishou;
+    let kling;
+
+    beforeEach(() => {
+        picker = groupPickerAdapters(videos, { open: allOpen(videos) });
+        kuaishou = picker.groups.find(group => group.label === 'Kuaishou');
+        kling = kuaishou?.lines.find(line => line.label === 'Kling');
+    });
 
     it('puts Kling 4.0 first under Kuaishou > Kling, its Edit beside it', () => {
         expect(kuaishou.lines[0].label).toBe('Kling');
@@ -77,6 +83,7 @@ describe('the studios\' picker on the real video catalogue', () => {
         const closed = groupPickerAdapters(videos);
         const labels = closed.groups.map(group => group.label);
 
+        expect(labels).toEqual(expect.arrayContaining(['Alibaba', 'ByteDance', 'Google', 'Kuaishou', 'xAI']));
         expect(labels).toEqual([...labels].sort((left, right) => left.localeCompare(right, 'fr')));
         expect(closed.groups.every(group => !group.open)).toBe(true);
         expect(closed.results).toEqual([]);

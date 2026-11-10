@@ -155,13 +155,16 @@ describe('the studios\' models modal', () => {
         expect(window.modal.close).toHaveBeenCalled();
     });
 
-    it('does not close on Enter with an empty search', async () => {
+    it('neither submits nor picks on Enter with an empty search', async () => {
         const { studio, search } = await mount();
         const before = studio.adapter?.model?.key;
+        const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
 
-        search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        search.dispatchEvent(enter);
         await Alpine.nextTick();
 
+        // A browser submits the form on an Enter left alone, and the form's submit closes the modal.
+        expect(enter.defaultPrevented).toBe(true);
         expect(studio.adapter?.model?.key).toBe(before);
         expect(window.modal.close).not.toHaveBeenCalled();
     });
