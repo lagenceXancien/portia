@@ -29,7 +29,7 @@ Adaptation à la V5.1 : en mode d'accès `enforce` (défaut de la V5.1), un él�
 ### Limites connues
 
 - Le contrôle d'accès de `/uploads/` connaît les références de la version auditée : éléments de bibliothèque, messages, sources, préréglages, imports. Les fichiers que seuls des objets ajoutés par la V5.1 référencent (missions des Agents, réunions, dossiers, Studio…) n'y sont lisibles que par un administrateur ou par une URL signée ; de même, les chemins V5.1 qui donnent à un fournisseur l'URL enregistrée d'un fichier (`getUrl`) plutôt qu'une URL signée. À couvrir avant de passer un serveur en `STORAGE_DRIVER=s3`.
-- Le job CI `object-storage-integration` de la version auditée n'est pas remis : la suite se lance à la main (`php vendor/bin/phpunit -c phpunit.s3.xml`).
+- Le job CI `object-storage-integration` de la version auditée est remis (commit 165352a36) et déclaré dans `main-protection.json` ; l'administrateur du dépôt doit mettre à jour la règle GitHub pour qu'il devienne requis.
 - Aucun bucket de production : la décision US-070 reste attendue.
 
 Date : 2026-09-29. Documentation :
