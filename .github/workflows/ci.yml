@@ -583,7 +583,7 @@ jobs:
           retention-days: 14
 
   vulnerability-scan:
-    name: Trivy CVE gate (dependencies, binaries, Docker image)
+    name: Trivy CVE gate (dependencies and binaries)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
