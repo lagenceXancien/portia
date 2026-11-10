@@ -3,6 +3,7 @@
 import Alpine from 'alpinejs';
 import api from './api';
 import { toast } from '../base/toast';
+import { confirmWindow } from '../base/confirm';
 import { __, p__ } from '../base/translate';
 import {
   WATCH_STATUS_LABELS,
@@ -485,7 +486,7 @@ export function workFolderView() {
         toast.error(__('Say why you refuse: the person who redoes the step will read it.'));
         return;
       }
-      if (action === 'cancel' && !window.confirm(__('Stop this process? The tasks already given stay.'))) return;
+      if (action === 'cancel' && !await confirmWindow({ heading: p__('heading', 'Stop the process'), message: __('Stop this process? The tasks already given stay.'), confirm: p__('button', 'Stop') })) return;
       this.busy = true;
       try {
         await api.post(`/processes/runs/${run.id}/${action}`, { node: nodeId, reason }, { errorHandler: false });
@@ -953,7 +954,7 @@ export function workFolderView() {
 
       if (this.view === 'stages') {
         this.isLoading = true;
-        return api.get('/work-folders/stages')
+        return api.get('/work-folders/stages', this.showUnstaged ? { unstaged: 1 } : {})
           .then((response) => {
             if (requestId === this.fetchRequestId) this.board = response.data;
           })
@@ -1201,7 +1202,17 @@ export function workFolderView() {
     unstaged() {
       return this.rootFolders
         .filter((folder) => folder.type === 'client' && !this.board.folders?.[folder.id] && this.onBoard(folder))
-        .map((folder) => ({ ...folder, href: `/app/work-folders/${folder.id}`, stats: {} }));
+        .map((folder) => ({ ...folder, href: `/app/work-folders/${folder.id}`, stats: this.board.others?.[folder.id] || {} }));
+    },
+
+    /** The « No stage » column, shown or hidden; its cards' figures are fetched the first time (10/11). */
+    toggleUnstaged() {
+      this.showUnstaged = !this.showUnstaged;
+      if (!this.showUnstaged || Object.keys(this.board.others || {}).length) return;
+      // Asked for quietly: the board stays in place while the figures come.
+      api.get('/work-folders/stages', { unstaged: 1 })
+        .then((response) => { this.board = { ...this.board, others: response.data.others || {} }; })
+        .catch(() => {});
     },
 
     /** Where a card may go from its menu: the other stages, or none. */
@@ -1224,6 +1235,8 @@ export function workFolderView() {
 
     /** A folder moved to another column, by hand (08/11): shown at once, put back if the server refuses. */
     async placeFolder(folderId, stage) {
+      // The card dropped is drawn again in its new column: its own « dragend » never comes (10/11).
+      this.dragging = null;
       if (!folderId || (this.board.folders?.[folderId]?.stage || '') === stage) return;
       const before = this.board.folders[folderId];
       const folders = { ...this.board.folders };

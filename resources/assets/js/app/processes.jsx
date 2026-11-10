@@ -14,6 +14,7 @@ import './processes.css';
 import api from './api';
 import agentApi from './agent-api.js';
 import { toast } from '../base/toast';
+import { confirmWindow } from '../base/confirm';
 import { __, p__ } from '../base/translate';
 import { BLOCKS, approvalModes, blockFamilies, blockHint, blockTitle, conditionText, leadStarter, operators, startsChoices, startsKey, startsText, waitEvents, whoText, eachModes } from './process-blocks.js';
 import { Notes, TagEditor, toText } from './process-text.jsx';
@@ -1108,9 +1109,9 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
         edit(move(graph, movingId, slot));
         setMovingId(null);
     };
-    const removeNode = (id) => {
+    const removeNode = async (id) => {
         const { process: next, dropped } = remove(graph, id);
-        if (dropped.length && !window.confirm(__('Its branches go with it: :count other blocks. Remove them all?', { ':count': dropped.length }))) return;
+        if (dropped.length && !await confirmWindow({ heading: p__('heading', 'Remove the block'), message: __('Its branches go with it: :count other blocks. Remove them all?', { ':count': dropped.length }), confirm: p__('button', 'Remove') })) return;
         edit(next);
         if (selectedId === id || dropped.includes(selectedId)) setSelectedId(null);
     };
@@ -1189,9 +1190,12 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
         const top = Math.min(...flow.nodes.map((node) => node.position.y));
         const box = canvas.current;
         const all = Math.min(box.clientWidth / ((right - left) * 1.2), box.clientHeight / ((bottom - top) * 1.2));
-        const zoom = Math.min(1, Math.max(whole ? 0.2 : 0.75, all));
+        // Squeezed between the text and a panel, the drawing shrinks to stay whole in width (10/11).
+        const floor = whole ? 0.2 : Math.max(0.2, Math.min(0.75, box.clientWidth / ((right - left) * 1.1)));
+        const zoom = Math.min(1, Math.max(floor, all));
         const y = whole || (bottom - top + 80) * zoom <= box.clientHeight ? (top + bottom) / 2 : top - 40 + box.clientHeight / 2 / zoom;
-        instance.setCenter((left + right) / 2, y, { zoom, duration: animate ? 250 : 0 });
+        // Placed from the canvas as it is now: React Flow's own measure lags a frame behind a panel that opens.
+        instance.setViewport({ x: box.clientWidth / 2 - ((left + right) / 2) * zoom, y: box.clientHeight / 2 - y * zoom, zoom }, { duration: animate ? 250 : 0 });
     };
 
     // Recette 09/11: the text and a panel side by side left the drawing out of sight; it is fitted again.
@@ -1199,7 +1203,7 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
         if (!view) return undefined;
         const frame = requestAnimationFrame(() => fit(view, true, false));
         return () => cancelAnimationFrame(frame);
-    }, [textOpen, settingsOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [textOpen, settingsOpen, Boolean(selectedId) && textOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // The block chosen stays in sight once the panel has narrowed the drawing (07/11).
     useEffect(() => {
@@ -1247,7 +1251,7 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
 
     const redraw = async () => {
         if (text.trim() === '' || redrawing) return;
-        if (stale && !window.confirm(__('The drawing was changed by hand since it was drawn. Redraw it from the text anyway?'))) return;
+        if (stale && !await confirmWindow({ heading: p__('heading', 'Redraw the process'), message: __('The drawing was changed by hand since it was drawn. Redraw it from the text anyway?'), confirm: p__('button', 'Redraw') })) return;
         setRedrawing(true);
         try {
             const body = { description: text, agents: agents.map((agent) => ({ id: agent.id, name: agent.name })) };
@@ -1410,7 +1414,7 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
             )}
             <div className="flex min-h-0 grow">
                 {textOpen && (
-                    <div className="flex overflow-y-auto flex-col gap-4 p-4 w-[30rem] max-w-[50%] border-e border-line-dimmed shrink-0">
+                    <div className={`flex overflow-y-auto flex-col gap-4 p-4 max-w-[50%] border-e border-line-dimmed shrink-0 ${selectedId || settingsOpen ? 'w-80' : 'w-[30rem]'}`}>
                         <TagEditor value={text} onChange={setText} choices={choices} agents={agents} rows={16} readOnly={!canManage} />
                         {canManage && (
                             <div className="flex gap-3 justify-end items-center">
@@ -1469,8 +1473,8 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
                     </ReactFlow>
                 </div>
                 {canManage && selected && selectedNode.type !== 'start' && (
-                    <div className="overflow-y-auto w-96 border-s border-line-dimmed shrink-0">
-                        <BlockPanel key={selectedId} node={selected} choices={{ ...choices, templates }} roles={roles} agents={agents} phases={[...new Set(graph.nodes.map((one) => (one.config?.phase || '').trim()).filter(Boolean))]} head={head} onHead={onHead} onChange={change} onRemove={() => removeNode(selectedId)} onRemoveOption={removeOption} onClose={() => setSelectedId(null)} />
+                    <div key={selectedId} className="overflow-y-auto w-96 border-s border-line-dimmed shrink-0">
+                        <BlockPanel node={selected} choices={{ ...choices, templates }} roles={roles} agents={agents} phases={[...new Set(graph.nodes.map((one) => (one.config?.phase || '').trim()).filter(Boolean))]} head={head} onHead={onHead} onChange={change} onRemove={() => removeNode(selectedId)} onRemoveOption={removeOption} onClose={() => setSelectedId(null)} />
                     </div>
                 )}
                 {canManage && !selected && settingsOpen && (
@@ -1528,7 +1532,7 @@ function ProcessesRoot() {
     const choices = useMemo(() => ({ positions: state.positions || [], people: state.people || [], teams: state.teams || [] }), [state.positions, state.people, state.teams]);
 
     const removeProcess = async (process) => {
-        if (!window.confirm(__('Remove “:name”? The runs already launched go on.', { ':name': process.name }))) return;
+        if (!await confirmWindow({ heading: p__('heading', 'Remove the process'), message: __('Remove “:name”? The runs already launched go on.', { ':name': process.name }), confirm: p__('button', 'Remove') })) return;
         try {
             await api.delete('/processes/' + process.id, quiet);
             load();
@@ -1576,14 +1580,14 @@ function ProcessesRoot() {
     // The page does not scroll (the drawing fills it): the list scrolls on its own (09/11).
     return (
         <div className="overflow-y-auto h-full" data-testid="processes-list">
-            <div className="flex flex-col gap-6 p-4 mx-auto w-full max-w-5xl lg:p-8">
-                <div className="flex flex-wrap gap-4 justify-between items-start">
-                    <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-6 p-4 mx-auto w-full max-w-4xl lg:px-6 lg:pt-10 lg:pb-8">
+                <div className="flex gap-4 justify-between items-start">
+                    <div className="flex flex-col gap-1 min-w-0">
                         <h1>{p__('heading', 'Processes')}</h1>
-                        <p className="text-sm text-content-dimmed">{__('A process lays out who does what, in what order: tasks, Agents, approvals, the client’s answer. Launch it from a folder’s Processes tab.')}</p>
+                        <p className="text-sm text-content-dimmed">{__('A process lays out who does what, in what order: tasks, Agents, approvals, the client’s answer. Launch it from a folder’s Activity tab.')}</p>
                     </div>
                     {state.can_manage && (
-                        <button type="button" className="button button-sm" onClick={() => setStarting(true)}>
+                        <button type="button" className="button button-sm shrink-0" onClick={() => setStarting(true)}>
                             <i className="ti ti-plus"></i> {p__('button', 'New process')}
                         </button>
                     )}
@@ -1639,9 +1643,9 @@ function ProcessesRoot() {
                                         <div className="flex gap-3 items-center min-w-0 md:col-span-5">
                                             <span className="flex justify-center items-center rounded-full size-9 shrink-0 bg-line-super-dimmed"><i className="text-lg ti ti-sitemap text-content-dimmed"></i></span>
                                             <button type="button" className="flex flex-col gap-0.5 min-w-0 text-start">
-                                                <span className="flex flex-wrap gap-2 items-center font-medium">
+                                                <span className="flex gap-2 items-center min-w-0 font-medium">
                                                     <span className="truncate">{process.name || p__('process', 'Unnamed')}</span>
-                                                    {process.published === false ? <span className="badge">{__('Draft')}</span> : process.draft && <span className="badge">{__('Changes not published')}</span>}
+                                                    {process.published === false ? <span className="badge shrink-0">{__('Draft')}</span> : process.draft && <span className="badge shrink-0">{__('Changes not published')}</span>}
                                                 </span>
                                                 <span className="text-xs text-content-dimmed">{row.meta}</span>
                                             </button>

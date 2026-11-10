@@ -352,10 +352,7 @@
 			</template>
 
 			<template x-if="!loading.documents && folderDocuments().length === 0">
-				{% include "sections/empty.twig" with {
-					title: p__('heading', 'No documents'),
-					message: __('Write the folder’s first page: it will be shared with the folder.')
-				} %}
+				{# At rest, one quiet line instead of the big illustrated empty state (finishing pass, 10/11). #}<p class="py-2 text-sm text-content-dimmed">{{ __('Write the folder’s first page: it will be shared with the folder.') }}</p>
 			</template>
 
 			<ul class="flex flex-col gap-1 text-sm">
@@ -403,10 +400,7 @@
 			</template>
 
 			<template x-if="!loading.visualStudioProjects && visualStudioProjects.length === 0">
-				{% include "sections/empty.twig" with {
-					title: p__('heading', 'No Canva designs'),
-					message: __('No Canva designs linked to this folder.')
-				} %}
+				{# At rest, one quiet line instead of the big illustrated empty state (finishing pass, 10/11). #}<p class="py-2 text-sm text-content-dimmed">{{ __('No Canva designs linked to this folder.') }}</p>
 			</template>
 
 			<ul class="flex flex-col gap-1 text-sm">
@@ -507,10 +501,7 @@
 				<template x-if="!loading.tasks && filteredTasks().length === 0 && !taskComposerOpen">
 					{# A captured block is markup, so the empty state renders the span instead of printing it. #}
 					{% set task_empty_message %}<span x-text="taskEmptyMessage()"></span>{% endset %}
-					{% include "sections/empty.twig" with {
-						title: p__('heading', 'No tasks'),
-						message: task_empty_message
-					} %}
+					{# At rest, one quiet line instead of the big illustrated empty state (finishing pass, 10/11). #}<p class="py-2 text-sm text-content-dimmed">{{ task_empty_message }}</p>
 				</template>
 
 				<ul class="flex flex-col gap-1 text-sm" x-show="!loading.tasks">
@@ -541,7 +532,6 @@
 									</span>
 									<span x-show="task.due_at"><i class="ti ti-calendar"></i> <span x-text="formatDate(task.due_at)"></span></span>
 									<span x-show="task.remind_at"><i class="ti ti-bell"></i> <span x-text="formatDateTime(task.remind_at)"></span></span>
-									<span x-show="task.document_id"><i class="ti ti-file-text"></i> {{ p__('label', 'Document') }}</span>
 									<template x-for="link in taskAttachedLinks(task)" :key="link.id">
 										<span class="max-w-full truncate"><i :class="linkItemIcon(link)"></i> <span x-text="link.title || link.resolved_title || link.resource_id"></span></span>
 									</template>
@@ -596,10 +586,7 @@
 			</template>
 
 			<template x-if="!loading.items && items.length === 0">
-				{% include "sections/empty.twig" with {
-					title: p__('heading', 'Memory is empty'),
-					message: __('Add a note, a decision or an AI output to feed the reusable context.')
-				} %}
+				{# At rest, one quiet line instead of the big illustrated empty state (finishing pass, 10/11). #}<p class="py-2 text-sm text-content-dimmed">{{ __('Add a note, a decision or an AI output to feed the reusable context.') }}</p>
 			</template>
 
 			<ul class="flex flex-col gap-1 text-sm">
@@ -654,10 +641,7 @@
 			</template>
 
 			<template x-if="!loading.watches && watches.length === 0">
-				{% include "sections/empty.twig" with {
-					title: p__('heading', 'No watches'),
-					message: __('No watches in this folder.')
-				} %}
+				{# At rest, one quiet line instead of the big illustrated empty state (finishing pass, 10/11). #}<p class="py-2 text-sm text-content-dimmed">{{ __('No watches in this folder.') }}</p>
 			</template>
 
 			<ul class="flex flex-col gap-1 text-sm">
@@ -702,10 +686,7 @@
 			</template>
 
 			<template x-if="!loading.links && links.length === 0">
-				{% include "sections/empty.twig" with {
-					title: p__('heading', 'No linked items'),
-					message: __('No linked items. Link documents, conversations or sources to consult and reuse as AI context.')
-				} %}
+				{# At rest, one quiet line instead of the big illustrated empty state (finishing pass, 10/11). #}<p class="py-2 text-sm text-content-dimmed">{{ __('No linked items. Link documents, conversations or sources to consult and reuse as AI context.') }}</p>
 			</template>
 
 			<div class="grid grid-cols-2 gap-1 md:grid-cols-3" x-show="!loading.links && links.length > 0">
