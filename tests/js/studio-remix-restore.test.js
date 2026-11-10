@@ -207,6 +207,21 @@ describe('Remix in the image studio sends again what the generation sent', () =>
         expect(snapshot(await sent(studio))).toEqual(snapshot(body));
     });
 
+    it('a mask drawn after the Remix is sent instead of the one put back', async () => {
+        const first = await original();
+        first.append('media_mask[]', file('mask.png', 'image/png', 9));
+
+        const studio = mount(imagineView, editor, [plain]);
+        studio.workflow = 'image.edit';
+        studio.preview = await storedGeneration(first, 'image/editor', {});
+        await studio.actionRemix();
+        await settle();
+        // The canvas the brush draws on is the browser's; its export is not.
+        studio.targetEditMaskFile = async () => file('drawn.png', 'image/png', 2);
+
+        expect((await sent(studio)).getAll('media_mask[]').map(item => item.name)).toEqual(['drawn.png']);
+    });
+
     it('keeps the files of a zone the current model lacks, for when it comes back', async () => {
         const stored = await storedGeneration(await original(), 'image/retired', {});
 
