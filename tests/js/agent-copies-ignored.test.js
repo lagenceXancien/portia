@@ -19,6 +19,7 @@ function checkout(name) {
         'scripts/install-local-cron.ps1',
         'var/cache/x.php',
         'vendor/autoload.php',
+        '.pnpm-store/v3/index.json',
         '.claude/settings.local.json',
         // A sibling sharing the prefix (Claude Code plugin manifests) is not a copy.
         '.claude-plugin/plugin.json',
@@ -82,6 +83,7 @@ describe('dev server watcher', () => {
         expect(watched).not.toContain('scripts');
         expect(watched).not.toContain('var/cache');
         expect(watched).not.toContain('vendor');
+        expect(watched.filter((directory) => directory.startsWith('.pnpm-store'))).toEqual([]);
     }, 30000);
 
     it('leaves them out when the checkout path holds glob characters', async () => {
@@ -171,7 +173,9 @@ describe('docker build context', () => {
     it('still sends what the image is built from', () => {
         for (const file of ['Dockerfile', 'composer.json', 'package.json', 'src/Ai/Domain/x.php',
             'resources/assets/js/app/index.js', 'docker/entrypoint.sh', 'public/index.php', 'packages/avatawork/x/composer.json',
-            'config/registry/base.json', 'var/.htaccess']) {
+            'config/registry/base.json', 'var/.htaccess',
+            // A sibling sharing the prefix is not Claude Code state.
+            '.claude-plugin/plugin.json']) {
             expect(excluded(file), file).toBe(false);
         }
         expect(excluded('node_modules/vite/package.json')).toBe(true);
