@@ -22,6 +22,8 @@ final class AgentDefinitions
 {
     private const KIND = 'agent_definition';
     private const SCOPE = 'platform';
+    /** The workspace that owns the Agent, when its owner made it (11/11); absent, it is the platform's. */
+    public const HOME = 'owner_workspace_id';
     private ?AgentAudience $audience = null;
 
     public function __construct(private MissionStore $store, private AgentComposition $composition,
@@ -211,7 +213,86 @@ final class AgentDefinitions
     public function save(UserEntity $user, array $input, string $key, ?string $id = null): array
     {
         $this->administrator($user);
+        // An Agent a workspace owns stays its own when an administrator repairs it.
+        $home = $id !== null ? ($this->store->get($id, self::SCOPE)['payload'][self::HOME] ?? null) : null;
+
+        return $this->keep($user, $input, $key, $id, is_string($home) ? $home : null);
+    }
+
+    /**
+     * The Agents the owner of a shared workspace made (11/11). They are kept beside the platform's
+     * own, tied to that one workspace: nobody else is offered them, and they go with it.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function ownedBy(UserEntity $user, WorkspaceEntity $workspace): array
+    {
+        $home = $this->home($user, $workspace);
+        $rows = array_filter(
+            iterator_to_array($this->store->all(self::KIND, self::SCOPE), false),
+            static fn (array $row): bool => ($row['payload'][self::HOME] ?? null) === $home,
+        );
+
+        return array_map($this->present(...), array_values($rows));
+    }
+
+    /** @return array<string,mixed> */
+    public function saveForWorkspace(UserEntity $user, WorkspaceEntity $workspace, array $input, string $key, ?string $id = null): array
+    {
+        $home = $this->home($user, $workspace);
+        if ($id !== null) { $this->owned($id, $home); }
+
+        return $this->keep($user, $input, $key, $id, $home);
+    }
+
+    /** @return array{deleted: true, missions: int, routines: int} */
+    public function deleteForWorkspace(UserEntity $user, WorkspaceEntity $workspace, string $id, bool $history): array
+    {
+        $this->owned($id, $this->home($user, $workspace));
+
+        return $this->erase($id, $history);
+    }
+
+    /** A workspace is removed: the Agents it owned go with it, their routines too. */
+    public function deleteAllOf(string $workspaceId): int
+    {
+        $removed = 0;
+        foreach (iterator_to_array($this->store->all(self::KIND, self::SCOPE), false) as $row) {
+            if (($row['payload'][self::HOME] ?? null) !== $workspaceId) { continue; }
+            $this->erase($row['id'], false);
+            ++$removed;
+        }
+
+        return $removed;
+    }
+
+    /** Only the owner of a shared workspace makes Agents for it; a personal one has none. */
+    private function home(UserEntity $user, WorkspaceEntity $workspace): string
+    {
+        if (!$workspace->isShared() || !$workspace->getOwner()->getId()->equals($user->getId())) {
+            throw new MissionException('workspace_owner_required', 403);
+        }
+
+        return (string) $workspace->getId();
+    }
+
+    private function owned(string $id, string $home): void
+    {
+        $row = $this->store->get($id, self::SCOPE);
+        if ($row['kind'] !== self::KIND || ($row['payload'][self::HOME] ?? null) !== $home) {
+            throw new MissionException('agent_definition_not_found', 404);
+        }
+    }
+
+    /** @return array<string,mixed> */
+    private function keep(UserEntity $user, array $input, string $key, ?string $id, ?string $home): array
+    {
         $payload = $this->definition($input);
+        if ($home !== null) {
+            // Never read from the form: where it lives is decided here.
+            $payload['workspace_ids'] = [$home];
+            $payload[self::HOME] = $home;
+        }
         if ($payload['status']) {
             $this->assertAvailableComposition($payload);
             $profile = self::withOutcome($this->composition->compileAdministrative($payload['model'], $payload['resources'], $payload['environment']), $payload);
@@ -261,6 +342,12 @@ final class AgentDefinitions
         $row = $this->store->get($id, self::SCOPE);
         if ($row['kind'] !== self::KIND) { throw new MissionException('agent_definition_not_found', 404); }
 
+        return $this->erase($id, $history);
+    }
+
+    /** @return array{deleted: true, missions: int, routines: int} */
+    private function erase(string $id, bool $history): array
+    {
         return $this->store->transaction(function () use ($id, $history) {
             $routines = 0;
             foreach ($this->store->referencing('trigger', $id) as $trigger) {
