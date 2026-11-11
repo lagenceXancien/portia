@@ -126,6 +126,8 @@ $showcaseFeatures = $showcase ? [
     'voiceover' => ['is_enabled' => true],
     'writer' => ['is_enabled' => true],
     'community' => ['is_enabled' => true],
+    // The REST API and its personal keys: what an MCP client signs with (studio-mcp).
+    'api' => ['is_enabled' => true],
 ] : [];
 $saveOption('features', $showcaseFeatures + [
     'chat' => [

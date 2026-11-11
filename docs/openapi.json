@@ -25366,6 +25366,60 @@
                     }
                 }
             }
+        },
+        "/mcp/studios": {
+            "post": {
+                "summary": "Studio Mcp",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-e044a7570251463d",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\StudioMcp\\StudioMcpRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "get": {
+                "summary": "Studio Mcp",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-3dc0799903716013",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\StudioMcp\\StudioMcpRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -29943,8 +29997,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 480,
-        "generated_operation_count": 441,
+        "operation_count": 482,
+        "generated_operation_count": 443,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }
