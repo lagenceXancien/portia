@@ -12,6 +12,8 @@ import {
 import { createIdempotencyKey } from './chat-utils.js';
 import { isLate, openTaskCard } from './task-pane.js';
 import { BLOCKS, blockTitle, waitEvents } from './process-blocks.js';
+import { readingOrder } from './process-layout.js';
+import { boardSheet, sheetText } from './folder-sheet.js';
 
 const blankFolder = () => ({
   type: 'client',
@@ -573,19 +575,9 @@ export function workFolderView() {
       }
     },
 
-    /** The blocks in the order of the drawing, from the start along its arrows. */
+    /** The blocks in the order a person reads them: along the arrows, each phase in one piece (11/11). */
     steps(run) {
-      const order = [];
-      const queue = [run.nodes.find((node) => node.type === 'start')?.id];
-      while (queue.length) {
-        const current = queue.shift();
-        if (!current || order.includes(current)) continue;
-        order.push(current);
-        run.edges.filter((edge) => edge.from === current).forEach((edge) => queue.push(edge.to));
-      }
-      const listed = order
-        .map((id) => run.nodes.find((node) => node.id === id))
-        .filter((node) => node && node.type !== 'start' && node.type !== 'end');
+      const listed = readingOrder(run);
       // « For each » (08/11): the blocks of one item kept together.
       const grouped = [];
       listed.forEach((node) => {
@@ -643,6 +635,26 @@ export function workFolderView() {
     canDesignate(run, item) {
       return run.status === 'active' && item.node.type === 'designate' && item.step?.status === 'active'
         && (item.step.assignee === this.me || this.stands(run, item));
+    },
+
+    canShare(run, item) {
+      return run.status === 'active' && item.node.type === 'share' && item.step?.status === 'active' && !item.step.shared
+        && (item.step.assignee === this.me || this.stands(run, item));
+    },
+
+    /** The tasks a « Share out » step hands out (11/11): the process goes on once all of them are done. */
+    async share(run, nodeId, rows) {
+      if (this.busy) return;
+      this.busy = true;
+      try {
+        const tasks = rows.filter((row) => row.title.trim() || row.person);
+        await api.post(`/processes/runs/${run.id}/share`, { node: nodeId, tasks }, { errorHandler: false });
+        await this.load();
+      } catch (error) {
+        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+      } finally {
+        this.busy = false;
+      }
     },
 
     /** The person a « Designate » step picks (05/11): the blocks given to its role go to them. */
@@ -718,16 +730,18 @@ export function workFolderView() {
       }
       // No answer in time (08/11): the way written for it.
       if (item.node.type === 'client' && step.silent) {
+        if (step.port === 'refused') return __('No answer in time: goes on as refused');
         return step.port === 'yes' ? __('No answer in time: goes on as approved') : __('No answer in time: goes on as changes asked');
       }
       // Noted by hand (08/11): say who.
       if (item.node.type === 'client' && step.answer) {
+        if (step.port === 'refused') return __('Refused, noted by :name', { ':name': step.answer.by });
         return step.port === 'yes'
           ? __('Approved, noted by :name', { ':name': step.answer.by })
           : __('Changes asked, noted by :name', { ':name': step.answer.by });
       }
       if (step.port === 'yes') return p__('process', 'Approved');
-      if (step.port === 'no') return p__('process', 'Refused');
+      if (step.port === 'no' || step.port === 'refused') return p__('process', 'Refused');
       return p__('process', 'Done');
     },
 
@@ -742,6 +756,7 @@ export function workFolderView() {
         no_choice: __('The task was closed without picking an answer.'),
         no_document: __('The task was closed but no document came into the folder.'),
         no_answer: __('The task was closed without the answers.'),
+        no_share: __('The task was closed without handing out any task.'),
         no_presentation: __('The task was closed but no presentation was sent to the client.'),
         folder_forbidden: __('Whoever launched may not add subfolders to this folder.'),
         team_missing: __('The team written in the block no longer exists.'),
@@ -1206,6 +1221,21 @@ export function workFolderView() {
       return this.rootFolders
         .filter((folder) => folder.type === 'client' && !this.board.folders?.[folder.id] && this.onBoard(folder))
         .map((folder) => ({ ...folder, href: `/app/work-folders/${folder.id}`, stats: this.board.others?.[folder.id] || {} }));
+    },
+
+    /** The board handed out as a sheet (11/11): the clients shown, their answers and the date of each stage. */
+    exportBoard() {
+      const named = Object.fromEntries(this.rootFolders.filter((folder) => folder.type === 'client' && this.onBoard(folder)).map((folder) => [folder.id, folder]));
+      const lines = boardSheet(this.board, named, {
+        head: [__('Folder'), __('Stage'), __('Since'), __('Process under way'), __('Step under way'), __('With')],
+        yes: p__('process', 'Yes'), no: p__('process', 'No'),
+        day: (at) => new Date(at * 1000).toLocaleDateString(document.documentElement.lang || undefined),
+      });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([sheetText(lines)], { type: 'text/csv;charset=utf-8' }));
+      link.download = __('folders-tracking') + '.csv';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     },
 
     /** The « No stage » column, shown or hidden; its cards' figures are fetched the first time (10/11). */

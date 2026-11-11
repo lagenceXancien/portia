@@ -7,10 +7,10 @@ import React, { useMemo, useRef, useState } from 'react';
 import { __, p__ } from '../base/translate';
 import { BLOCKS, blockTitle, startsText } from './process-blocks.js';
 
-const KINDS = ['task', 'meeting', 'document', 'present', 'ask', 'folder', 'milestone', 'agent', 'approval', 'choice', 'designate', 'if', 'client', 'notify', 'wait', 'race', 'together', 'each', 'end'];
+const KINDS = ['task', 'meeting', 'document', 'present', 'ask', 'folder', 'milestone', 'agent', 'approval', 'choice', 'designate', 'share', 'if', 'client', 'notify', 'wait', 'race', 'together', 'each', 'end'];
 const KIND_CLASS = {
     task: 'text-blue-600 bg-blue-500/10', meeting: 'text-cyan-700 bg-cyan-500/10', document: 'text-lime-700 bg-lime-500/15', folder: 'text-yellow-800 bg-yellow-500/15', present: 'text-teal-700 bg-teal-500/10', milestone: 'text-gray-700 bg-gray-500/10', ask: 'text-fuchsia-700 bg-fuchsia-500/10', agent: 'text-purple-600 bg-purple-500/10',
-    approval: 'text-amber-700 bg-amber-500/15', choice: 'text-amber-700 bg-amber-500/15', designate: 'text-amber-700 bg-amber-500/15', if: 'text-pink-700 bg-pink-500/10', client: 'text-teal-700 bg-teal-500/10',
+    approval: 'text-amber-700 bg-amber-500/15', choice: 'text-amber-700 bg-amber-500/15', designate: 'text-amber-700 bg-amber-500/15', share: 'text-amber-700 bg-amber-500/15', if: 'text-pink-700 bg-pink-500/10', client: 'text-teal-700 bg-teal-500/10',
     notify: 'text-content-dimmed bg-line-dimmed', wait: 'text-content-dimmed bg-line-dimmed', race: 'text-content-dimmed bg-line-dimmed',
     together: 'text-content-dimmed bg-line-dimmed', each: 'text-indigo-700 bg-indigo-500/10',
     end: 'text-content-dimmed bg-line-dimmed', process: 'text-content-dimmed bg-line-dimmed',
@@ -40,6 +40,7 @@ export function words() {
         waitAll: p__('process-tag', 'wait for all'),
         yes: p__('process-tag', 'if yes'),
         no: p__('process-tag', 'if no'),
+        refused: p__('process-tag', 'if refused'),
         if: p__('process-tag', 'if'),
         among: p__('process-tag', 'among'),
         becomes: p__('process-tag', 'becomes'),
@@ -59,9 +60,11 @@ export function words() {
         meetIn: (days, hour) => p__('process-tag', 'in :days days at :hour h').replace(':days', days).replace(':hour', hour),
         yesWord: p__('process-tag', 'yes'),
         team: p__('process-tag', 'put in'),
-        silentWays: { yes: p__('process-tag', 'approved'), no: p__('process-tag', 'changes asked') },
+        silentWays: { yes: p__('process-tag', 'approved'), no: p__('process-tag', 'changes asked'), refused: p__('process-tag', 'refused') },
         forbidden: p__('process-tag', 'forbidden'),
         stage: p__('process-tag', 'folder stage'),
+        deadlines: p__('process-tag', 'deadlines'),
+        workingDays: p__('process-tag', 'working days'),
         phase: p__('process-tag', 'Phase'),
         enough: (count) => p__('process-tag', 'once :count are over').replace(':count', count),
         eachModes: { together: p__('process-tag', 'at the same time'), one_by_one: p__('process-tag', 'one after the other') },
@@ -306,17 +309,24 @@ export function toText(process, choices, agents) {
     };
     const quote = (text) => `« ${(text || '').replace(/«\s*/g, '"').replace(/\s*»/g, '"')} »`;
 
+    // A question as written: « label », « label oui/non », or « label (A / B) » for a list (11/11).
+    const asQuestion = (question) => {
+        if (question.type === 'yesno') return `${question.label.trim()} ${w.yesNo}`;
+        if (question.type === 'choice' && question.options?.length) return `${question.label.trim()} (${question.options.join(' / ')})`;
+        return question.label.trim();
+    };
     const lines = [];
     const head = [`${w.process} : ${process.name || ''}`];
     if (process.description) head.push(`${w.description} : ${process.description}`);
     const alone = startsText(process.starts);
     if (alone) head.push(`${w.starts} : ${alone.charAt(0).toLowerCase()}${alone.slice(1)}`);
     if (process.stage?.trim()) head.push(`${w.stage} : ${process.stage.trim()}`);
+    if (process.working_days) head.push(`${w.deadlines} : ${w.workingDays}`);
     if (process.launched_by?.length) head.push(`${w.launchedBy} : ${process.launched_by.map(named).join(', ')}`);
     const next = process.then && (choices.processes || []).find((other) => other.id === process.then);
     if (next) head.push(`${w.then} : ${quote(next.name)}`);
     const asked = (process.ask || []).filter((question) => question.label?.trim());
-    if (asked.length) head.push(`${w.ask} : ${asked.map((question) => question.label.trim() + (question.type === 'yesno' ? ' ' + w.yesNo : '')).join(', ')}`);
+    if (asked.length) head.push(`${w.ask} : ${asked.map(asQuestion).join(', ')}`);
     lines.push(`[${head.join(' ; ')}]`, '');
     const tagOf = (node) => {
         if (node.type === 'todo') {
@@ -330,10 +340,11 @@ export function toText(process, choices, agents) {
         const parts = [title];
         const several = node.type === 'approval' && config.mode && config.mode !== 'one';
         if (several) parts.push(`${w.type} : ${w.modes[config.mode]}`);
-        if (['task', 'meeting', 'document', 'present', 'ask', 'approval', 'choice', 'designate', 'notify'].includes(node.type)) {
+        if (['task', 'meeting', 'document', 'present', 'ask', 'approval', 'choice', 'designate', 'share', 'notify'].includes(node.type)) {
             const others = several || node.type !== 'approval' ? config.others || [] : [];
             parts.push(`${w.who} : ${[config.who, ...others].map(named).join(', ')}`);
         }
+        if (node.type === 'share' && (config.among || []).length) parts.push(`${w.among} : ${config.among.map(named).join(', ')}`);
         if (node.type === 'designate') {
             parts.push(`${w.among} : ${(config.among || []).map(named).join(', ')}`);
             if (config.becomes) parts.push(`${w.becomes} : @${config.becomes}`);
@@ -349,7 +360,7 @@ export function toText(process, choices, agents) {
             if (agent) parts.push(`${w.agent} : @${agent.name}`);
             if (config.prompt) parts.push(`${w.instruction} : ${quote(config.prompt)}`);
         }
-        if (node.type === 'notify' && config.message) parts.push(`${w.message} : ${quote(config.message)}`);
+        if ((node.type === 'notify' || node.type === 'task') && config.message) parts.push(`${w.message} : ${quote(config.message)}`);
         if (node.type === 'meeting' && config.meet) parts.push(`${w.when} : ${w.meetIn(config.meet.days, config.meet.hour ?? 10)}`);
         if (node.type === 'document' && config.template) {
             const model = (choices.templates || []).find((template) => template.key === config.template);
@@ -357,7 +368,7 @@ export function toText(process, choices, agents) {
         }
         if (node.type === 'ask') {
             const asked = (config.questions || []).filter((question) => question.label?.trim());
-            if (asked.length) parts.push(`${w.questions} : ${asked.map((question) => question.label.trim() + (question.type === 'yesno' ? ' ' + w.yesNo : '')).join(', ')}`);
+            if (asked.length) parts.push(`${w.questions} : ${asked.map(asQuestion).join(', ')}`);
         }
         if (node.type === 'folder') {
             const names = (config.subfolders || []).map((name) => name.trim()).filter(Boolean);
@@ -381,6 +392,7 @@ export function toText(process, choices, agents) {
                 parts.push(`${w.if} ${quote(answer)}` + (mark[edge.to] ? ` → #${mark[edge.to]}` : ''));
             } else if (edge.port === 'yes') parts.push(`${w.yes} → #${mark[edge.to]}`);
             else if (edge.port === 'no') parts.push(`${w.no} → #${mark[edge.to]}`);
+            else if (edge.port === 'refused') parts.push(`${w.refused} → #${mark[edge.to]}`);
             else if (following[node.id] !== edge.to || inRace.has(node.id)) parts.push(`→ #${mark[edge.to]}`);
         });
         return `[${parts.join(' ; ')}]`;
