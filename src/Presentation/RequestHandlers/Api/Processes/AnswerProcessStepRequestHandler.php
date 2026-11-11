@@ -22,7 +22,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * « choose » an answer of a choice, « designate » a person (05/11), or « cancel » for the whole run,
  * by whoever launched it or a manager.
  */
-#[Route(path: '/runs/[uuid:id]/[approve|refuse|choose|designate|client|skip|ask|unask|add|fill|cancel:action]', method: RequestMethod::POST)]
+#[Route(path: '/runs/[uuid:id]/[approve|refuse|choose|designate|share|client|skip|ask|unask|add|fill|cancel:action]', method: RequestMethod::POST)]
 final class AnswerProcessStepRequestHandler extends ProcessesApi implements RequestHandlerInterface
 {
     public function __construct(
@@ -81,14 +81,22 @@ final class AnswerProcessStepRequestHandler extends ProcessesApi implements Requ
         if ($action === 'client') {
             // The client's answer received outside Portia (08/11): by whoever may work in the folder.
             $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $folder);
-            $approved = ($body['answer'] ?? '') === 'yes';
-            $run = $this->runs->clientAnswered($run, $nodeId, $user, $approved, (string) ($body['note'] ?? ''));
+            $answer = is_string($body['answer'] ?? null) ? $body['answer'] : '';
+            $run = $this->runs->clientAnswered($run, $nodeId, $user, $answer, (string) ($body['note'] ?? ''));
 
             return new JsonResponse($this->runs->view($run));
         }
         if ($action === 'choose') {
             $option = (int) ($body['option'] ?? -1);
             $run = $this->runs->choose($run, $nodeId, $user, $option, (string) ($body['reason'] ?? ''));
+
+            return new JsonResponse($this->runs->view($run));
+        }
+        if ($action === 'share') {
+            // « Share out » (11/11): the tasks handed to people chosen on the way.
+            $rows = json_decode((string) json_encode($body['tasks'] ?? []), true);
+            $rows = array_values(array_filter(is_array($rows) ? $rows : [], 'is_array'));
+            $run = $this->runs->share($run, $nodeId, $user, $rows);
 
             return new JsonResponse($this->runs->view($run));
         }

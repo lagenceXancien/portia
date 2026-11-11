@@ -1447,6 +1447,25 @@ export function modelParamBindings() {
                 : __('This model accepts :n references: only the first :n will be sent.', { ':n': slot.limit });
         },
 
+        /**
+         * Why a held thumbnail will not leave, for its « Not sent » label
+         * (A1, #227). The limit is what the plan sends for that zone, so a
+         * zone the model lacks, or one a source already fills, says so.
+         */
+        referenceHeldReason(slot) {
+            const zone = typeof this.referencePlan === 'function' ? this.referencePlan()[slot?.key] : null;
+            // sendableAttachments() gives a zone the model lacks a limit of 0.
+            const limit = zone ? zone.limit : (slot?.limit || 0);
+
+            if (limit < 1) {
+                return __('This model does not use this reference: it is kept for another model.');
+            }
+
+            return limit === 1
+                ? __('This model accepts 1 reference: this one will not be sent, it is kept for another model.')
+                : __('This model accepts :n references: this one will not be sent, it is kept for another model.', { ':n': limit });
+        },
+
         /** A model with no references zone at all, while some are kept for another. */
         referenceNotice() {
             if (typeof this.referenceZones !== 'function') {

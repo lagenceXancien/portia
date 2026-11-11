@@ -429,7 +429,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 						<x-avatar icon="list-check"></x-avatar>
 						<div class="min-w-0 grow">
 							<h2 class="text-base font-semibold">{{ p__('heading', 'Create the task') }}</h2>
-							<p class="flex gap-1 text-xs text-content-dimmed">
+							<p class="flex gap-1 text-sm text-content-dimmed">
 								<span class="truncate" x-text="`{{ __('From the meeting “:title”')|e('js') }}`.replace(':title', preview.title || '')"></span>
 								<span class="tabular-nums shrink-0" x-show="taskDraft.at" x-text="`· ${taskDraft.at}`"></span>
 							</p>
@@ -464,10 +464,10 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 						</div>
 					</template>
 
-					<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-						<button type="button" class="justify-center button button-outline" @click="window.modal.close()">{{ p__('button', 'Cancel') }}</button>
+					<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+						<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="window.modal.close()">{{ p__('button', 'Cancel') }}</button>
 
-						<button type="submit" class="justify-center button" :processing="isCreatingTask" :disabled="!taskDraft.folder_id || !taskDraft.title.trim()">
+						<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isCreatingTask" :disabled="!taskDraft.folder_id || !taskDraft.title.trim()">
 							{% include "/snippets/spinner.twig" %}
 							<span>{{ p__('button', 'Create the task') }}</span>
 						</button>
@@ -486,7 +486,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 						<x-avatar icon="list-check"></x-avatar>
 						<div class="min-w-0 grow">
 							<h2 class="text-base font-semibold">{{ p__('heading', 'Create all the tasks') }}</h2>
-							<p class="text-xs truncate text-content-dimmed" x-text="`{{ __('From the meeting “:title”')|e('js') }}`.replace(':title', preview.title || '')"></p>
+							<p class="text-sm truncate text-content-dimmed" x-text="`{{ __('From the meeting “:title”')|e('js') }}`.replace(':title', preview.title || '')"></p>
 						</div>
 
 						{% include "snippets/modal-close.twig" %}
@@ -500,7 +500,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 						<template x-for="row in taskDraft.rows" :key="row.action">
 							<li class="flex flex-wrap gap-x-3 gap-y-1 items-center py-1 sm:flex-nowrap">
 								<input type="checkbox" class="checkbox shrink-0" x-model="row.checked" :aria-label="row.title">
-								<input type="text" class="min-w-0 text-sm bg-transparent border-0 outline-hidden grow" maxlength="255" aria-label="{{ p__('label', 'Title')|e('html_attr') }}" x-model="row.title" :class="row.checked ? '' : 'text-content-dimmed'">
+								<input type="text" class="min-w-0 text-sm truncate bg-transparent border-0 outline-hidden grow" maxlength="255" aria-label="{{ p__('label', 'Title')|e('html_attr') }}" x-model="row.title" :class="row.checked ? '' : 'text-content-dimmed'">
 								<div class="relative shrink-0">
 									<button type="button" class="flex gap-2 items-center px-2 h-8 max-w-52 text-sm rounded-lg transition-colors hover:bg-line-dimmed disabled:opacity-50 disabled:pointer-events-none" :class="row.assignee_id ? '' : 'text-content-dimmed'" :disabled="!taskDraft.folder_id" aria-label="{{ p__('label', 'Assignee')|e('html_attr') }}" @click.stop="taskMenu = taskMenu === row.action ? null : row.action">
 										<template x-if="row.assignee_id">
@@ -538,10 +538,10 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 						<p>{{ __('Some of these people do not see the meeting: they will get their task, but its link to the meeting stays closed to them.') }}</p>
 					</div>
 
-					<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-						<button type="button" class="justify-center button button-outline" @click="window.modal.close()">{{ p__('button', 'Cancel') }}</button>
+					<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+						<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="window.modal.close()">{{ p__('button', 'Cancel') }}</button>
 
-						<button type="submit" class="justify-center button" :processing="isCreatingTask" :disabled="!taskDraft.folder_id || !chosenRows().length">
+						<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isCreatingTask" :disabled="!taskDraft.folder_id || !chosenRows().length">
 							{% include "/snippets/spinner.twig" %}
 							<span x-text="`{{ p__('button', 'Create the tasks (:count)')|e('js') }}`.replace(':count', chosenRows().length)"></span>
 						</button>
@@ -613,11 +613,11 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 					</div>
 
 					<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-						<a href="/app/work-folders" class="justify-center w-full button button-outline sm:w-auto">
+						<a href="/app/work-folders" class="button button-outline justify-center w-full sm:w-auto">
 							{{ p__('button', 'Folders') }}
 						</a>
 
-						<button type="submit" class="justify-center w-full button button-accent sm:w-auto" :processing="isLinkingWorkFolder" :disabled="isLoadingWorkFolders || workFolders.length === 0 || !workFolderLink.folder_id || !workFolderLink.title">
+						<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isLinkingWorkFolder" :disabled="isLoadingWorkFolders || workFolders.length === 0 || !workFolderLink.folder_id || !workFolderLink.title">
 							{% include "/snippets/spinner.twig" %}
 							<span>{{ p__('button', 'Link') }}</span>
 						</button>
@@ -666,11 +666,11 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 					</div>
 
 					<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-						<a href="/app/work-folders" class="justify-center w-full button button-outline sm:w-auto">
+						<a href="/app/work-folders" class="button button-outline justify-center w-full sm:w-auto">
 							{{ p__('button', 'Folders') }}
 						</a>
 
-						<button type="submit" class="justify-center w-full button button-accent sm:w-auto" :processing="isSavingWorkFolderMemory" :disabled="isLoadingWorkFolders || workFolders.length === 0 || !workFolderMemory.folder_id || !workFolderMemory.title">
+						<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isSavingWorkFolderMemory" :disabled="isLoadingWorkFolders || workFolders.length === 0 || !workFolderMemory.folder_id || !workFolderMemory.title">
 							{% include "/snippets/spinner.twig" %}
 							<span>{{ p__("button", "Summarize and save") }}</span>
 						</button>

@@ -1,8 +1,19 @@
+{% extends "@emails/layout.twig" %}
+
 {% block subject %}{{ option.site.name|default('Avatawork', true) }} — {% if exhausted %}compte {{ provider }} vide{% else %}solde {{ provider }} bas{% endif %}{% endblock %}
+
+{% block title %}{% if exhausted %}Compte {{ provider }} vide{% else %}Solde {{ provider }} bas{% endif %}{% endblock %}
+
+{% block content %}
 {% if exhausted %}
 <p>Le compte {{ provider }} de la plateforme n’a plus de crédit : les générations qui passent par lui échouent, et les travaux en cours s’arrêtent sur ces étapes.</p>
 {% else %}
 <p>Le solde du compte {{ provider }} de la plateforme passe sous le seuil d’alerte{% if balance %} : il reste {{ balance }}{% endif %}.</p>
 {% endif %}
 {% if detail %}<p>Réponse du fournisseur : {{ detail }}</p>{% endif %}
-<p>Rechargez le compte chez {{ provider }}, puis <a href="{{ url }}">ouvrez les soldes des fournisseurs</a> pour vérifier ou indiquer que c’est fait. Cet e-mail n’est envoyé qu’une fois par alerte.</p>
+<p>Rechargez le compte chez {{ provider }}, puis vérifiez ou indiquez que c’est fait dans les soldes des fournisseurs.</p>
+{% endblock %}
+
+{% block action %}<a class="button" href="{{ url }}">Ouvrir les soldes des fournisseurs</a>{% endblock %}
+
+{% block note %}Cet e-mail n’est envoyé qu’une fois par alerte.{% endblock %}

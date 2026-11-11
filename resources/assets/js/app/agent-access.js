@@ -72,8 +72,8 @@ export function agentAccess() {
 
         remove(position) {
             this.positions = this.positions.filter((item) => item.id !== position.id);
-            for (const [userId, positionId] of Object.entries(this.members)) {
-                if (positionId === position.id) delete this.members[userId];
+            for (const userId of Object.keys(this.members)) {
+                this.keep(userId, this.positionsOf(userId).filter((id) => id !== position.id));
             }
             for (const audience of Object.values(this.agents)) {
                 audience.positions = (audience.positions || []).filter((id) => id !== position.id);
@@ -81,13 +81,31 @@ export function agentAccess() {
             this.save();
         },
 
-        positionOf(userId) {
-            return this.members[userId] || '';
+        /** The positions a person holds (11/11): one was kept as a word, several are a list. */
+        positionsOf(userId) {
+            const held = this.members[userId];
+            return (Array.isArray(held) ? held : [held]).filter(Boolean);
         },
 
-        setPosition(userId, positionId) {
-            if (positionId) this.members[userId] = positionId;
+        holds(userId, positionId) {
+            return this.positionsOf(userId).includes(positionId);
+        },
+
+        /** Their names side by side, for the button that opens the list. */
+        positionNames(userId) {
+            const held = this.positionsOf(userId);
+            return this.positions.filter((position) => held.includes(position.id)).map((position) => position.name).join(', ');
+        },
+
+        keep(userId, held) {
+            if (held.length > 1) this.members[userId] = held;
+            else if (held.length === 1) [this.members[userId]] = held;
             else delete this.members[userId];
+        },
+
+        togglePosition(userId, positionId) {
+            const held = this.positionsOf(userId);
+            this.keep(userId, held.includes(positionId) ? held.filter((id) => id !== positionId) : [...held, positionId].slice(0, 8));
             this.save();
         },
 
@@ -147,7 +165,7 @@ export function agentAccess() {
         },
 
         countIn(positionId) {
-            return Object.values(this.members).filter((id) => id === positionId).length;
+            return Object.keys(this.members).filter((userId) => this.holds(userId, positionId)).length;
         },
     };
 }
