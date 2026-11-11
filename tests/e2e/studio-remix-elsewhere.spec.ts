@@ -1,0 +1,478 @@
+import { expect, test, type Page, type Route } from '@playwright/test';
+
+/**
+ * Ticket A3 (#229), « C'est fini quand » : la recette du retour 1 passe depuis
+ * la page de résultat, le fil des créations, l'éditeur de documents et la
+ * Musique. From each of these places the generation is opened, Remix is
+ * clicked, and the Studio's form holds the same prompt, model and references
+ * in the same order (the Music Studio: prompt, model and settings, it has no
+ * files). A video opened from the creations feed opens the Video Studio.
+ *
+ * Nothing is generated: the generations, their kept files and the document are
+ * answered from here, the way studio-batch.spec.ts answers the generation
+ * endpoint. The generation endpoints themselves are stubbed too, so a stray
+ * click spends nothing. The models are the ones this stack has enabled, read
+ * from the Studios at run time; a recipe whose model is not enabled is skipped
+ * and says which.
+ *
+ * Gated like studio-batch: AVATAWORK_E2E_SHOWCASE=1 (the showcase bench), or
+ * AVATAWORK_E2E_REMIX=1 against a running stack. Signed in by the storage state
+ * of the project when there is one, otherwise with AVATAWORK_E2E_EMAIL and
+ * AVATAWORK_E2E_PASSWORD through /api/auth/basic.
+ */
+
+const IMAGE_ID = '00000000-0000-4000-8000-0000000a3001';
+const VIDEO_ID = '00000000-0000-4000-8000-0000000a3002';
+const MUSIC_ID = '00000000-0000-4000-8000-0000000a3003';
+const DOCUMENT_ID = '00000000-0000-4000-8000-0000000a3004';
+
+const IMAGE_PROMPT = 'A3 recipe: a glass perfume bottle on black sand, three references';
+const VIDEO_PROMPT = 'A3 recipe: the bottle turns slowly, two key frames';
+const MUSIC_PROMPT = 'A3 recipe: a slow piano theme over soft rain';
+
+const FLUX_3 = 'blackforestlabs/flux-3/text-to-image';
+const REFERENCES = ['a3-ref-1.png', 'a3-ref-2.png', 'a3-ref-3.png'];
+const FRAMES = ['a3-frame-1.png', 'a3-frame-2.png'];
+
+/** The Studio of a full page: its x-data sits on the body. */
+const page$ = `Alpine.$data(document.body)`;
+/** The Studio a document hosts. */
+const island$ = `Alpine.$data(document.querySelector('[data-doc-studio-island]'))`;
+
+const gated = process.env.AVATAWORK_E2E_SHOWCASE === '1' || process.env.AVATAWORK_E2E_REMIX === '1';
+
+// A 1x1 PNG: the kept files only need to come back as files, by name.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+const SVG = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect width="1024" height="1024" fill="#8a9"/></svg>');
+
+/** A short silent WAV, so the track's player has something real to decode. */
+function wav(): Buffer {
+    const rate = 8000;
+    const samples = rate / 4;
+    const buffer = Buffer.alloc(44 + samples * 2);
+    buffer.write('RIFF', 0);
+    buffer.writeUInt32LE(36 + samples * 2, 4);
+    buffer.write('WAVEfmt ', 8);
+    buffer.writeUInt32LE(16, 16);
+    buffer.writeUInt16LE(1, 20);
+    buffer.writeUInt16LE(1, 22);
+    buffer.writeUInt32LE(rate, 24);
+    buffer.writeUInt32LE(rate * 2, 28);
+    buffer.writeUInt16LE(2, 32);
+    buffer.writeUInt16LE(16, 34);
+    buffer.write('data', 36);
+    buffer.writeUInt32LE(samples * 2, 40);
+    return buffer;
+}
+
+type Setting = { key: string, value: unknown } | null;
+type Recipe = { model: string, setting: Setting };
+
+function keptFile(name: string, slot: string, position: number) {
+    return { url: `/e2e-remix/${name}`, meta: { slot, position, name, mime: 'image/png' } };
+}
+
+function imageItem(recipe: Recipe) {
+    return {
+        id: IMAGE_ID, object: 'image', state: 3, model: recipe.model, progress: null, title: null,
+        params: { prompt: IMAGE_PROMPT, ...(recipe.setting ? { [recipe.setting.key]: recipe.setting.value } : {}) },
+        meta: {},
+        // Kept out of order on purpose: Remix puts them back by meta.position.
+        input_files: [keptFile(REFERENCES[2], 'images', 2), keptFile(REFERENCES[0], 'images', 0), keptFile(REFERENCES[1], 'images', 1)],
+        output_file: { url: SVG, width: 1024, height: 1024 }, output_files: [],
+        created_at: new Date().toISOString(),
+    };
+}
+
+function videoItem(recipe: Recipe) {
+    return {
+        id: VIDEO_ID, object: 'video', state: 3, model: recipe.model, progress: null, title: null,
+        params: { prompt: VIDEO_PROMPT, ...(recipe.setting ? { [recipe.setting.key]: recipe.setting.value } : {}) },
+        meta: {},
+        input_files: [keptFile(FRAMES[1], 'frames', 1), keptFile(FRAMES[0], 'frames', 0)],
+        output_file: { url: '/e2e-remix/a3-video.mp4', width: 1280, height: 720 }, output_files: [],
+        cover_image: null,
+        created_at: new Date().toISOString(),
+    };
+}
+
+function musicItem(recipe: Recipe) {
+    return {
+        id: MUSIC_ID, object: 'composition', state: 3, model: recipe.model, progress: null, title: 'A3 recipe',
+        params: { prompt: MUSIC_PROMPT, ...(recipe.setting ? { [recipe.setting.key]: recipe.setting.value } : {}) },
+        meta: {}, input_files: [], lyrics: null, cover_image: null, preset: null,
+        output_file: { url: '/e2e-remix/a3-track.wav' },
+        created_at: new Date().toISOString(),
+    };
+}
+
+/** Signed in already (a storage state), or with the bench's credentials. */
+async function signIn(page: Page) {
+    const account = await page.request.get('/api/account', { failOnStatusCode: false });
+    if (account.ok()) return;
+
+    const email = process.env.AVATAWORK_E2E_EMAIL;
+    const password = process.env.AVATAWORK_E2E_PASSWORD;
+    if (!email || !password) {
+        throw new Error(
+            'Not signed in on ' + (process.env.AVATAWORK_E2E_BASE_URL ?? 'the base URL')
+            + ': set AVATAWORK_E2E_EMAIL and AVATAWORK_E2E_PASSWORD (a member of a workspace with the Image, Video, Music and Documents features on),'
+            + ' or AVATAWORK_E2E_STORAGE_STATE with the release-authenticated project.',
+        );
+    }
+
+    const response = await page.request.post('/api/auth/basic', {
+        headers: { Origin: process.env.AVATAWORK_E2E_BASE_URL ?? '' },
+        data: { email, password, locale: 'fr-FR' },
+    });
+    expect(response.status(), 'POST /api/auth/basic signs the bench user in').toBe(200);
+    expect((await response.json()).authenticated).toBe(true);
+}
+
+/**
+ * The stubs every scenario needs: no generation reaches a provider, the
+ * fixtures answer the library, their kept files are served from here.
+ */
+async function stubbed(page: Page, fixtures: { images?: object[], videos?: object[], compositions?: object[] }) {
+    for (const endpoint of ['**/api/ai/images', '**/api/ai/videos', '**/api/ai/compositions', '**/api/ai/**/fal/**', '**/api/ai/**/xai/**']) {
+        await page.route(endpoint, route => route.fulfill({
+            status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'No generation on the A3 bench' }),
+        }));
+    }
+
+    await page.route('**/e2e-remix/**', route => {
+        const name = new URL(route.request().url()).pathname.split('/').pop() || '';
+        if (name.endsWith('.wav')) return route.fulfill({ status: 200, contentType: 'audio/wav', body: wav() });
+        if (name.endsWith('.mp4')) return route.fulfill({ status: 404, body: '' });
+        return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
+    });
+
+    // The library: the fixtures by id, and the feeds listing only them.
+    await page.route(/\/api\/library\/(images|videos|compositions)(\/[^/?]+)?(\?.*)?$/, async (route: Route) => {
+        if (route.request().method() !== 'GET') return route.continue();
+        const [, kind, id] = new URL(route.request().url()).pathname.match(/\/api\/library\/(images|videos|compositions)(?:\/([^/]+))?$/) || [];
+        const list = (fixtures as Record<string, object[] | undefined>)[kind] || [];
+        if (!id) {
+            return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ object: 'list', data: list }) });
+        }
+        const item = list.find(entry => (entry as { id: string }).id === id)
+            ?? Object.values(fixtures).flat().find(entry => (entry as { id: string }).id === id);
+        if (!item) return route.continue();
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(item) });
+    });
+
+    await page.route('**/api/generation-feedback/**', route => route.fulfill({
+        status: 200, contentType: 'application/json', body: JSON.stringify({ feedback: null }),
+    }));
+}
+
+const decode = (value: string) => value
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)))
+    .replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const encode = (value: string) => value
+    .replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/**
+ * The result page of a generation the bench's database does not hold: the
+ * Studio's own page, served by the stack, with the generation where the server
+ * puts it (the `image`, `video` or `composition` argument of the x-data, null
+ * on an empty Studio).
+ */
+async function resultPage(page: Page, studio: 'imagine' | 'video' | 'composer', item: { id: string }) {
+    await page.route(`**/app/${studio}/${item.id}`, async route => {
+        const origin = new URL(route.request().url()).origin;
+        const response = await route.fetch({ url: `${origin}/app/${studio}` });
+        const html = await response.text();
+        const body = html.match(/<body\b[^>]*?\sx-data="([^"]*)"/);
+        if (!body) throw new Error(`/app/${studio} has no x-data on its body (signed out?)`);
+        const xdata = decode(body[1]);
+        // services or adapters, then the generation: `null` on its own line.
+        const slot = xdata.match(/(\r?\n)null(,?\r?\n)/);
+        if (!slot) throw new Error(`/app/${studio}: the generation argument of the x-data was not found`);
+        const filled = xdata.replace(slot[0], `${slot[1]}${JSON.stringify(item)}${slot[2]}`);
+        await route.fulfill({
+            response,
+            body: html.replace(body[1], () => encode(filled)),
+            headers: Object.fromEntries(Object.entries({ ...response.headers(), 'content-type': 'text/html; charset=utf-8' })
+                .filter(([name]) => !['content-length', 'content-encoding'].includes(name))),
+        });
+    });
+}
+
+async function openStudio(page: Page, path: string) {
+    await page.goto(path, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('form [contenteditable]').first()).toBeVisible({ timeout: 20_000 });
+    await page.waitForFunction(`!!window.Alpine && !!${page$}?.adapters`);
+}
+
+/** The model a recipe is made with, read from the Studio, and one of its settings. */
+async function pickRecipe(page: Page, scope: string, pick: string): Promise<Recipe | null> {
+    return page.evaluate(`(() => {
+        const studio = ${scope};
+        const granted = studio.adapters.filter(adapter => adapter.model?.granted);
+        const adapter = (${pick})(granted);
+        if (!adapter) return null;
+        const config = adapter.model.config || {};
+        const fields = [...(config.params || []), ...(config.json_params || [])];
+        const field = fields.find(f => studio.paramOptions(f).length >= 2);
+        const options = field ? studio.paramOptions(field) : [];
+        return {
+            model: adapter.model.key,
+            // The last option: not the default, so it can only come from the recipe.
+            setting: field ? { key: field.key, value: options[options.length - 1].value } : null,
+        };
+    })()`) as Promise<Recipe | null>;
+}
+
+const pickImage = `granted => granted.find(a => a.model.key === ${JSON.stringify(FLUX_3)})
+    || granted.find(a => (a.model.config?.images?.limit || 0) >= 3)`;
+const pickVideo = `granted => granted.find(a => (a.model.config?.frames?.limit || 0) >= 2)
+    || granted.find(a => (a.model.config?.frames?.limit || 0) >= 1)`;
+const pickMusic = `granted => granted.find(a => (a.model.config?.params || []).some(f => (f.options || []).length >= 2)) || granted[0]`;
+
+async function remix(page: Page) {
+    const button = page.locator('main button:has(i.ti-blend-mode):visible').first();
+    await expect(button, 'Remix is on the opened generation').toBeVisible({ timeout: 20_000 });
+    await button.click();
+}
+
+async function expectImageRecipe(page: Page, scope: string, recipe: Recipe) {
+    await expect.poll(() => page.evaluate(`${scope}.prompt`), { message: 'same prompt' }).toBe(IMAGE_PROMPT);
+    await expect.poll(() => page.evaluate(`${scope}.adapter?.model?.key`), { message: 'same model' }).toBe(recipe.model);
+    await expect.poll(() => page.evaluate(`${scope}.images.map(file => file.name)`), { message: 'the three references, in the order sent' })
+        .toEqual(REFERENCES);
+    const setting = recipe.setting;
+    if (setting) {
+        await expect.poll(() => page.evaluate(`${scope}.params[${JSON.stringify(setting.key)}]`), { message: `same ${setting.key}` })
+            .toBe(setting.value);
+    }
+    expect(await page.evaluate(`${scope}.form`), 'the form is open').toBe(true);
+}
+
+async function expectVideoRecipe(page: Page, scope: string, recipe: Recipe, frames: string[]) {
+    await expect.poll(() => page.evaluate(`${scope}.prompt`), { message: 'same prompt' }).toBe(VIDEO_PROMPT);
+    await expect.poll(() => page.evaluate(`${scope}.adapter?.model?.key`), { message: 'same model' }).toBe(recipe.model);
+    await expect.poll(() => page.evaluate(`${scope}.frameItems.map(entry => entry.file?.name)`), { message: 'the key frames, in the order sent' })
+        .toEqual(frames);
+    const setting = recipe.setting;
+    if (setting) {
+        await expect.poll(() => page.evaluate(`${scope}.params[${JSON.stringify(setting.key)}]`), { message: `same ${setting.key}` })
+            .toBe(setting.value);
+    }
+    expect(await page.evaluate(`${scope}.form`), 'the form is open').toBe(true);
+}
+
+/** The recipe of the image, from the models this stack enabled. */
+async function imageRecipe(page: Page): Promise<Recipe> {
+    await openStudio(page, '/app/imagine');
+    const recipe = await pickRecipe(page, page$, pickImage);
+    test.skip(!recipe, `No image model taking 3 references is enabled on this stack (FLUX 3, ${FLUX_3}, preferred): enable one in the admin's models.`);
+    return recipe!;
+}
+
+async function videoRecipe(page: Page): Promise<Recipe> {
+    await openStudio(page, '/app/video');
+    const recipe = await pickRecipe(page, page$, pickVideo);
+    test.skip(!recipe, 'No video model taking key frames is enabled on this stack: enable one in the admin\'s models.');
+    return recipe!;
+}
+
+/** The video recipe sends as many frames as the model takes, two at most. */
+async function framesFor(page: Page, scope: string, recipe: Recipe) {
+    const limit = await page.evaluate(`${scope}.adapters.find(a => a.model.key === ${JSON.stringify(recipe.model)})?.model.config?.frames?.limit || 1`) as number;
+    return FRAMES.slice(0, Math.min(2, limit));
+}
+
+function videoItemFor(recipe: Recipe, frames: string[]) {
+    const item = videoItem(recipe);
+    item.input_files = item.input_files.filter(file => frames.includes(file.meta.name));
+    return item;
+}
+
+/** A document of one paragraph and one media card, answered from here. */
+function editorDocument(asset: { id: string, type: 'image' | 'video' }) {
+    return {
+        object: 'editor_document', id: DOCUMENT_ID, model: null, visibility: 0, cost: 0,
+        created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+        params: {}, title: 'A3 recipe', content: '', preset: null, user: null, work_folder: null,
+        editor: {
+            value: {
+                time: Date.now(), version: '2.0.0',
+                blocks: [
+                    { id: 'a3-text', type: 'paragraph', data: { text: 'The media of this page, remixed.' } },
+                    {
+                        id: 'a3-media', type: 'avataworkAsset', data: {
+                            asset_id: `library:${asset.id}`, library_item_id: asset.id, asset_type: asset.type,
+                            title: 'A3 recipe', preview_url: asset.type === 'image' ? '/e2e-remix/a3-card.png' : '/e2e-remix/a3-video.mp4',
+                        },
+                    },
+                ],
+            },
+            version: 1, authors: {}, updated_at: null,
+        },
+        review: { state: { comments: [], suggestions: [] }, version: 0, updated_at: null },
+        access: { capabilities: { read: true, comment: true, edit: true, share: true } },
+    };
+}
+
+async function stubbedDocument(page: Page, asset: { id: string, type: 'image' | 'video' }) {
+    const doc = editorDocument(asset);
+    await page.route(/\/api\/editor\/documents(\/.*)?(\?.*)?$/, async route => {
+        const url = new URL(route.request().url());
+        const method = route.request().method();
+        const json = (body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+        // /app/editor creates its document: this one, not one in the stack's database.
+        if (url.pathname === '/api/editor/documents' && method === 'POST') return json(doc);
+        if (!url.pathname.startsWith(`/api/editor/documents/${DOCUMENT_ID}`)) return route.continue();
+        if (url.pathname === `/api/editor/documents/${DOCUMENT_ID}`) return json(doc);
+        return json({ data: [], sessions: [] });
+    });
+}
+
+/** The card's « … » menu, then Remix: the Studio the page hosts opens on it. */
+async function remixFromDocument(page: Page, kind: 'image' | 'video') {
+    await page.goto('/app/editor', { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => new URL(page.url()).pathname, { timeout: 20_000 }).toBe(`/app/editor/${DOCUMENT_ID}`);
+    const card = page.locator('.avata-presentation-asset').first();
+    await expect(card, 'the media card is in the page').toBeVisible({ timeout: 20_000 });
+    await card.hover();
+    await card.locator('[data-asset-menu-toggle]').click();
+    await card.locator('[data-asset-action="remix"]').click();
+    await page.waitForFunction(`!!document.querySelector('[data-doc-studio-island]') && !!${island$}?.adapters?.length`, null, { timeout: 20_000 });
+    expect(await page.evaluate(`!!document.querySelector('[data-doc-studio-island][x-data^="${kind === 'image' ? 'imagine' : 'video'}("]')`),
+        `the ${kind === 'image' ? 'Image' : 'Video'} Studio opens in the page`).toBe(true);
+}
+
+test.describe('Remix from every place it is offered (A3, #229)', () => {
+    test.skip(!gated, 'Set AVATAWORK_E2E_REMIX=1 (or AVATAWORK_E2E_SHOWCASE=1) with AVATAWORK_E2E_BASE_URL pointing at a running stack');
+
+    let errors: string[] = [];
+
+    test.beforeEach(async ({ page }) => {
+        errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await signIn(page);
+    });
+
+    test.afterEach(async ({}, info) => {
+        if (info.status === 'passed') expect(errors, 'no script error on the way').toEqual([]);
+    });
+
+    test('result page, Image: Remix brings back the prompt, the model, the settings and the 3 references in order', async ({ page }) => {
+        const recipe = await imageRecipe(page);
+        const item = imageItem(recipe);
+        await stubbed(page, { images: [item] });
+        await resultPage(page, 'imagine', item);
+
+        await openStudio(page, `/app/imagine/${IMAGE_ID}`);
+        await expect.poll(() => page.evaluate(`${page$}.preview?.id || null`)).toBe(IMAGE_ID);
+        await remix(page);
+        await expectImageRecipe(page, page$, recipe);
+        expect(new URL(page.url()).pathname).toBe('/app/imagine/');
+    });
+
+    test('result page, Video: Remix brings back the prompt, the model, the settings and the key frames in order', async ({ page }) => {
+        const recipe = await videoRecipe(page);
+        const frames = await framesFor(page, page$, recipe);
+        const item = videoItemFor(recipe, frames);
+        await stubbed(page, { videos: [item] });
+        await resultPage(page, 'video', item);
+
+        await openStudio(page, `/app/video/${VIDEO_ID}`);
+        await expect.poll(() => page.evaluate(`${page$}.preview?.id || null`)).toBe(VIDEO_ID);
+        await remix(page);
+        await expectVideoRecipe(page, page$, recipe, frames);
+        expect(new URL(page.url()).pathname).toBe('/app/video/');
+    });
+
+    test('creations feed, Image: the image opened from the feed remixes like its result page', async ({ page }) => {
+        const recipe = await imageRecipe(page);
+        const item = imageItem(recipe);
+        await stubbed(page, { images: [item] });
+
+        await openStudio(page, '/app/imagine');
+        await page.locator('button[\\@click="selectTab(\'creations\')"]').click();
+        const row = page.locator('article').filter({ hasText: IMAGE_PROMPT });
+        await expect(row, 'the generation is in the feed').toHaveCount(1);
+        await row.getByRole('button', { name: IMAGE_PROMPT }).click();
+        await expect.poll(() => page.evaluate(`${page$}.preview?.id || null`)).toBe(IMAGE_ID);
+        expect(new URL(page.url()).pathname).toBe(`/app/imagine/${IMAGE_ID}`);
+
+        await remix(page);
+        await expectImageRecipe(page, page$, recipe);
+    });
+
+    test('creations feed, Video: a video opened from the Image feed opens the Video Studio, and remixes there', async ({ page }) => {
+        const recipe = await videoRecipe(page);
+        const frames = await framesFor(page, page$, recipe);
+        const item = videoItemFor(recipe, frames);
+        // The feed lists it among the images: openCreation sends each kind to its own Studio.
+        await stubbed(page, { images: [item], videos: [item] });
+        await resultPage(page, 'video', item);
+
+        await openStudio(page, '/app/imagine');
+        await page.locator('button[\\@click="selectTab(\'creations\')"]').click();
+        const row = page.locator('article').filter({ hasText: VIDEO_PROMPT });
+        await expect(row, 'the video is in the feed').toHaveCount(1);
+        await row.getByRole('button', { name: VIDEO_PROMPT }).click();
+
+        await expect.poll(() => new URL(page.url()).pathname, { timeout: 20_000, message: 'the Video Studio opens' }).toBe(`/app/video/${VIDEO_ID}`);
+        await expect(page.locator('form [contenteditable]').first()).toBeVisible({ timeout: 20_000 });
+        await page.waitForFunction(`!!window.Alpine && ${page$}?.preview?.id === ${JSON.stringify(VIDEO_ID)}`);
+        expect(await page.evaluate(`Array.isArray(${page$}.frameItems)`), 'it is the Video Studio').toBe(true);
+
+        await remix(page);
+        await expectVideoRecipe(page, page$, recipe, frames);
+    });
+
+    test('document editor, image: Remix from the card\'s menu fills the Image Studio of the page', async ({ page }) => {
+        const recipe = await imageRecipe(page);
+        const item = imageItem(recipe);
+        await stubbed(page, { images: [item] });
+        await stubbedDocument(page, { id: IMAGE_ID, type: 'image' });
+
+        await remixFromDocument(page, 'image');
+        await expectImageRecipe(page, island$, recipe);
+        // The box stays in the page: no Studio URL.
+        expect(new URL(page.url()).pathname).toBe(`/app/editor/${DOCUMENT_ID}`);
+    });
+
+    test('document editor, video: Remix from the card\'s menu fills the Video Studio of the page', async ({ page }) => {
+        const recipe = await videoRecipe(page);
+        const frames = await framesFor(page, page$, recipe);
+        const item = videoItemFor(recipe, frames);
+        await stubbed(page, { videos: [item] });
+        await stubbedDocument(page, { id: VIDEO_ID, type: 'video' });
+
+        await remixFromDocument(page, 'video');
+        await expectVideoRecipe(page, island$, recipe, frames);
+        expect(new URL(page.url()).pathname).toBe(`/app/editor/${DOCUMENT_ID}`);
+    });
+
+    test('Music: Remix brings back the prompt, the model and the settings', async ({ page }) => {
+        await openStudio(page, '/app/composer');
+        const recipe = await pickRecipe(page, page$, pickMusic);
+        test.skip(!recipe, 'No music model is enabled on this stack: enable one in the admin\'s models.');
+        const item = musicItem(recipe!);
+        await stubbed(page, { compositions: [item] });
+        await resultPage(page, 'composer', item);
+
+        await openStudio(page, `/app/composer/${MUSIC_ID}`);
+        await expect.poll(() => page.evaluate(`${page$}.preview?.id || null`)).toBe(MUSIC_ID);
+        // Another prompt in the box first: Remix has to put the recipe's back.
+        await page.evaluate(`${page$}.prompt = 'something else'`);
+        await remix(page);
+
+        await expect.poll(() => page.evaluate(`${page$}.prompt`), { message: 'same prompt' }).toBe(MUSIC_PROMPT);
+        await expect.poll(() => page.evaluate(`${page$}.adapter?.model?.key`), { message: 'same model' }).toBe(recipe!.model);
+        const setting = recipe!.setting;
+        if (setting) {
+            await expect.poll(() => page.evaluate(`${page$}.params[${JSON.stringify(setting.key)}]`), { message: `same ${setting.key}` })
+                .toBe(setting.value);
+        }
+        expect(await page.evaluate(`${page$}.form`), 'the form is open').toBe(true);
+        expect(new URL(page.url()).pathname).toBe('/app/composer/');
+    });
+});
