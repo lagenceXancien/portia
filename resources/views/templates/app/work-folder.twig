@@ -15,6 +15,7 @@
 	own_delete_modal: false,
 	actions: '/snippets/head/work-folder.twig',
 	buttons: '/snippets/head/work-folder-buttons.twig',
+	uuid: false,
 } %}
 
 {% set xdata %}workFolderDetail({{ folder|json_encode|raw }}, { visualStudioEnabled: {{ visual_studio_enabled|default(false) ? 'true' : 'false' }}, overviewEnabled: {{ work_folder_overview_enabled|default(true) ? 'true' : 'false' }}, watchEnabled: {{ watch_enabled|default(false) ? 'true' : 'false' }} }){% endset %}
@@ -429,15 +430,20 @@
 		<template x-if="folder.type === 'project'">
 			<section class="flex flex-col gap-4 min-w-0" x-show="activePanel === 'tasks'">
 				<div class="flex gap-4 justify-between items-center">
-					<div class="overflow-x-auto scrollbar-hairline">
+					{# Three states and « Mine only » (11/11): six sub-tabs made a second row of menus for a handful of tasks;
+					   the time view is Mes tâches'. #}
+					<div class="flex flex-wrap gap-3 items-center min-w-0">
 						<div class="tabs tabs-sm w-max">
 							<button type="button" :class="{ 'active': taskFilter === 'open' }" @click="taskFilter = 'open'">{{ p__('button', 'Still open') }}</button>
-							<button type="button" :class="{ 'active': taskFilter === 'mine' }" @click="taskFilter = 'mine'">{{ p__('button', 'My tasks') }}</button>
-							<button type="button" :class="{ 'active': taskFilter === 'today' }" @click="taskFilter = 'today'">{{ p__('button', 'Today') }}</button>
-							<button type="button" :class="{ 'active': taskFilter === 'upcoming' }" @click="taskFilter = 'upcoming'">{{ p__('button', 'Upcoming') }}</button>
 							<button type="button" :class="{ 'active': taskFilter === 'waiting' }" @click="taskFilter = 'waiting'">{{ p__('button', 'Pending') }}</button>
 							<button type="button" :class="{ 'active': taskFilter === 'done' }" @click="taskFilter = 'done'">{{ p__('button', 'Done') }}</button>
 						</div>
+
+						<label class="flex gap-2 items-center text-sm cursor-pointer text-content-dimmed">
+							<input type="checkbox" class="sr-only peer" x-model="taskMineOnly" data-testid="folder-tasks-mine">
+							<span class="block relative w-10 h-6 rounded-3xl transition-colors shrink-0 bg-line peer-checked:bg-success peer-focus-visible:ring-2 peer-focus-visible:ring-content/20 after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[left] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+							{{ p__('label', 'Mine only') }}
+						</label>
 					</div>
 
 					<button type="button" class="button button-sm pe-3 shrink-0" @click="openTaskComposer()">

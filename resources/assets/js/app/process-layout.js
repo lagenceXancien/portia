@@ -284,6 +284,13 @@ export function move(process, id, slot) {
 }
 
 /** Blocks that cannot run as they are: shown hatched, « to set ». */
+/** The blocks whose « No » leads nowhere (11/11): allowed, the process stops there, but said before publishing. */
+export function deadNo(process) {
+    const edges = process.edges || [];
+    return (process.nodes || []).filter((node) => ['approval', 'client', 'if'].includes(node.type)
+        && !edges.some((edge) => edge.from === node.id && edge.port === 'no'));
+}
+
 export function unfinished(node) {
     const config = node.config || {};
     const nobody = (who) => who && (who.type === 'position' || who.type === 'user' || who.type === 'role') && !who.id;

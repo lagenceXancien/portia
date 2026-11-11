@@ -49927,3 +49927,17 @@ msgstr "Supprimer le processus"
 msgctxt "heading"
 msgid "Stop the process"
 msgstr "Arrêter le processus"
+
+msgctxt "label"
+msgid "Mine only"
+msgstr "Seulement les miennes"
+
+msgctxt "heading"
+msgid "Publish the process"
+msgstr "Publier le processus"
+
+msgid "The « No » way of :blocks leads nowhere: the process stops there. Publish anyway?"
+msgstr "La sortie « Non » de :blocks ne mène nulle part : le processus s’arrêtera là. Publier quand même ?"
+
+msgid "Nothing open"
+msgstr "Rien en cours"

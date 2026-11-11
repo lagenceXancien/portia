@@ -229,7 +229,7 @@ function marks(nodes, preset) {
     const result = { ...preset };
     nodes.forEach((node) => {
         if (result[node.id]) return;
-        let base = plain(node.label || node.type).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').split('-').slice(0, 2).join('-') || node.type;
+        let base = plain(node.label || blockTitle(node.type)).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').split('-').slice(0, 2).join('-') || node.type;
         let name = base;
         for (let count = 2; taken.has(name); count += 1) name = base + '-' + count;
         taken.add(name);
