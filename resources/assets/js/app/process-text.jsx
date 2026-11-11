@@ -40,6 +40,7 @@ export function words() {
         waitAll: p__('process-tag', 'wait for all'),
         yes: p__('process-tag', 'if yes'),
         no: p__('process-tag', 'if no'),
+        refused: p__('process-tag', 'if refused'),
         if: p__('process-tag', 'if'),
         among: p__('process-tag', 'among'),
         becomes: p__('process-tag', 'becomes'),
@@ -59,9 +60,11 @@ export function words() {
         meetIn: (days, hour) => p__('process-tag', 'in :days days at :hour h').replace(':days', days).replace(':hour', hour),
         yesWord: p__('process-tag', 'yes'),
         team: p__('process-tag', 'put in'),
-        silentWays: { yes: p__('process-tag', 'approved'), no: p__('process-tag', 'changes asked') },
+        silentWays: { yes: p__('process-tag', 'approved'), no: p__('process-tag', 'changes asked'), refused: p__('process-tag', 'refused') },
         forbidden: p__('process-tag', 'forbidden'),
         stage: p__('process-tag', 'folder stage'),
+        deadlines: p__('process-tag', 'deadlines'),
+        workingDays: p__('process-tag', 'working days'),
         phase: p__('process-tag', 'Phase'),
         enough: (count) => p__('process-tag', 'once :count are over').replace(':count', count),
         eachModes: { together: p__('process-tag', 'at the same time'), one_by_one: p__('process-tag', 'one after the other') },
@@ -312,6 +315,7 @@ export function toText(process, choices, agents) {
     const alone = startsText(process.starts);
     if (alone) head.push(`${w.starts} : ${alone.charAt(0).toLowerCase()}${alone.slice(1)}`);
     if (process.stage?.trim()) head.push(`${w.stage} : ${process.stage.trim()}`);
+    if (process.working_days) head.push(`${w.deadlines} : ${w.workingDays}`);
     if (process.launched_by?.length) head.push(`${w.launchedBy} : ${process.launched_by.map(named).join(', ')}`);
     const next = process.then && (choices.processes || []).find((other) => other.id === process.then);
     if (next) head.push(`${w.then} : ${quote(next.name)}`);
@@ -381,6 +385,7 @@ export function toText(process, choices, agents) {
                 parts.push(`${w.if} ${quote(answer)}` + (mark[edge.to] ? ` → #${mark[edge.to]}` : ''));
             } else if (edge.port === 'yes') parts.push(`${w.yes} → #${mark[edge.to]}`);
             else if (edge.port === 'no') parts.push(`${w.no} → #${mark[edge.to]}`);
+            else if (edge.port === 'refused') parts.push(`${w.refused} → #${mark[edge.to]}`);
             else if (following[node.id] !== edge.to || inRace.has(node.id)) parts.push(`→ #${mark[edge.to]}`);
         });
         return `[${parts.join(' ; ')}]`;

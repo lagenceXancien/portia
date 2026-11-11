@@ -656,6 +656,20 @@ final class ProcessesTest extends TestCase
         $told = [];
         $steps->followUp($run, $node, $waiting + $kept, $folder, $owner);
         self::assertSame([], $told);
+
+        // 11/11, a rhythm: one reminder after each delay, then no more.
+        $rhythm = ['id' => 'r', 'type' => 'task', 'label' => 'Relancer', 'config' => [
+            'who' => ['type' => 'launcher'], 'remind_plan' => [1, 2],
+        ]];
+        $step = ['started_at' => time() - 90000, 'assignee' => $otherId];
+        $first = $steps->followUp($run, $rhythm, $step, $folder, $owner);
+        self::assertSame(1, $first['reminders']);
+        self::assertSame([], $steps->followUp($run, $rhythm, $first + $step, $folder, $owner));
+        $later = ['reminded_at' => time() - 2 * 86400 - 60] + $first + $step;
+        $second = $steps->followUp($run, $rhythm, $later, $folder, $owner);
+        self::assertSame(2, $second['reminders']);
+        $over = ['reminded_at' => time() - 30 * 86400] + $second + $step;
+        self::assertSame([], $steps->followUp($run, $rhythm, $over, $folder, $owner));
     }
 
     /** 06/11: a chain gives the next person their task after a yes, then the run goes on. */
@@ -1598,13 +1612,51 @@ final class ProcessesTest extends TestCase
         $run = $runs->launch($process['id'], $folder, $owner);
         $this->assertSame('active', $run['payload']['steps']['review']['status']);
 
-        $run = $runs->clientAnswered($run, 'review', $owner, false, ' Trop cher ');
+        // 11/11: a refusal is noted only when the process draws its way.
+        try {
+            $runs->clientAnswered($run, 'review', $owner, 'refused', '');
+            self::fail('A refusal was noted without a way for it.');
+        } catch (ValidationException) {
+        }
+        $run = $runs->clientAnswered($run, 'review', $owner, 'no', ' Trop cher ');
         $this->assertSame('no', $run['payload']['steps']['review']['port']);
         $this->assertSame('Trop cher', $run['payload']['steps']['review']['answer']['note']);
         $this->assertSame('done', $run['payload']['steps']['lost']['status']);
 
         $this->expectException(ValidationException::class);
-        $runs->clientAnswered($run, 'review', $owner, true, '');
+        $runs->clientAnswered($run, 'review', $owner, 'yes', '');
+    }
+
+    /** 11/11: the client's third answer, a refusal, goes its own way. */
+    public function testTheClientRefusalGoesItsOwnWay(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('start')->willReturn([]);
+        $steps->method('outcome')->willReturnCallback(static function (array $node, array $step): ?string {
+            return match ($node['type']) {
+                'end' => 'end',
+                'client' => $step['answer']['port'] ?? null,
+                default => 'next',
+            };
+        });
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Offre',
+            'nodes' => [
+                self::node('start', 'start'), self::node('review', 'client'), self::node('won', 'end'),
+                self::node('again', 'end'), self::node('lost', 'end'),
+            ],
+            'edges' => [
+                ['from' => 'start', 'to' => 'review'], ['from' => 'review', 'to' => 'won', 'port' => 'yes'],
+                ['from' => 'review', 'to' => 'again', 'port' => 'no'],
+                ['from' => 'review', 'to' => 'lost', 'port' => 'refused'],
+            ],
+        ]);
+        $run = $runs->launch($process['id'], $folder, $owner);
+        $run = $runs->clientAnswered($run, 'review', $owner, 'refused', 'Pas de budget');
+
+        $this->assertSame('refused', $run['payload']['steps']['review']['port']);
+        $this->assertSame('done', $run['payload']['steps']['lost']['status']);
+        $this->assertArrayNotHasKey('again', $run['payload']['steps']);
     }
 
     /** The real steps, on the engine's store, with these people and notices. */

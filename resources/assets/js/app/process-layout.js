@@ -33,7 +33,9 @@ function ways(node, edges) {
     const out = edges.filter((edge) => edge.from === node.id);
     const to = (port) => out.find((edge) => edge.port === port)?.to ?? null;
     if (node.type === 'end') return [];
-    if (node.type === 'approval' || node.type === 'client' || node.type === 'if') {
+    // The client may also refuse (11/11): a third way beside yes and no.
+    if (node.type === 'client') return [{ port: 'yes', to: to('yes') }, { port: 'no', to: to('no') }, { port: 'refused', to: to('refused') }];
+    if (node.type === 'approval' || node.type === 'if') {
         return [{ port: 'yes', to: to('yes') }, { port: 'no', to: to('no') }];
     }
     if (node.type === 'choice') {
@@ -338,4 +340,29 @@ export function fold(process, name) {
         }),
         edges,
     };
+}
+
+/**
+ * The blocks in the order a person reads them (11/11): from the start along the arrows, each phase
+ * kept in one piece. Following the arrows alone mixed the blocks of two ways side by side, one of
+ * each in turn.
+ */
+export function readingOrder(process) {
+    const order = [];
+    const queue = [process.nodes.find((node) => node.type === 'start')?.id];
+    while (queue.length) {
+        const current = queue.shift();
+        if (!current || order.includes(current)) continue;
+        order.push(current);
+        process.edges.filter((edge) => edge.from === current).forEach((edge) => queue.push(edge.to));
+    }
+    const listed = order
+        .map((id) => process.nodes.find((node) => node.id === id))
+        .filter((node) => node && node.type !== 'start' && node.type !== 'end');
+    const phases = new Map();
+    listed.forEach((node) => {
+        const key = (node.config?.phase || '').trim().toLowerCase();
+        phases.set(key, [...(phases.get(key) || []), node]);
+    });
+    return [...phases.values()].flat();
 }

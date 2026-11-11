@@ -99,6 +99,7 @@ class ProcessRuns
             'task_folder_id' => (string) $taskFolder->getId(), 'launcher_id' => (string) $launcher->getId(),
             'nodes' => $nodes, 'edges' => $process['edges'], 'steps' => [], 'history' => [], 'started_at' => time(),
             'phases' => (array) ($process['phases'] ?? []),
+            'working_days' => ($process['working_days'] ?? false) === true,
             'then' => (string) ($process['then'] ?? ''), 'chain' => $chain,
             'answers' => self::answered((array) ($process['ask'] ?? []), $answers, $chain === 0 && !$alone),
             'alone' => $alone,
@@ -463,8 +464,17 @@ class ProcessRuns
      * The client's answer received outside Portia (08/11), by e-mail or on the phone: noted on the step by
      * someone who works in the folder, with what the client said. The step then goes on by « yes » or « no ».
      */
-    public function clientAnswered(array $run, string $nodeId, UserEntity $person, bool $approved, string $note): array
+    public function clientAnswered(array $run, string $nodeId, UserEntity $person, string $answer, string $note): array
     {
+        $port = in_array($answer, ['yes', 'refused'], true) ? $answer : 'no';
+        $ways = array_column(array_filter(
+            (array) $run['payload']['edges'],
+            static fn (array $edge): bool => ($edge['from'] ?? '') === $nodeId,
+        ), 'port');
+        // A refusal goes its own way (11/11): noted only when the process draws one.
+        if ($port === 'refused' && !in_array('refused', $ways, true)) {
+            throw new ValidationException(__('This process has no way written for a refusal.'), 'answer');
+        }
         $waiting = $run['status'] === 'active'
             && ($run['payload']['nodes'][$nodeId]['type'] ?? '') === 'client'
             && ($run['payload']['steps'][$nodeId]['status'] ?? '') === 'active';
@@ -472,7 +482,7 @@ class ProcessRuns
             throw new ValidationException(__('This step no longer waits for an answer.'), 'node');
         }
         $run['payload']['steps'][$nodeId]['answer'] = [
-            'port' => $approved ? 'yes' : 'no', 'note' => mb_substr(trim($note), 0, 1000),
+            'port' => $port, 'note' => mb_substr(trim($note), 0, 1000),
             'by' => trim($person->getFirstName()->value . ' ' . $person->getLastName()->value), 'at' => time(),
         ];
 
@@ -756,7 +766,8 @@ class ProcessRuns
                     $waiting = $waiting || $step['status'] === 'active';
                 }
             }
-            if ($began !== null && $waiting && time() >= $began + 86400 * (int) $phase['due_days']) {
+            $falls = $began === null ? 0 : ProcessSteps::dueAt($began, (int) $phase['due_days'], ProcessSteps::countsWorkingDays($run));
+            if ($began !== null && $waiting && time() >= $falls) {
                 $this->steps->phaseLate($run, $phase, $taskFolder, $launcher);
                 $run['payload']['phases_told'][$name] = time();
             }
@@ -828,7 +839,7 @@ class ProcessRuns
                 $node['type'] === ProcessTemplates::EACH && self::enoughOver($run, $nodeId) => self::ENOUGH,
                 in_array($node['type'], [ProcessTemplates::TOGETHER, ProcessTemplates::EACH], true)
                     => self::allOver($run, $nodeId),
-                default => $this->steps->outcome($node, $step, [$folder, $taskFolder]),
+                default => $this->steps->outcome($node, $step, [$folder, $taskFolder], ProcessSteps::countsWorkingDays($run)),
             };
             if ($port !== null) {
                 $ended[$nodeId] = $port;

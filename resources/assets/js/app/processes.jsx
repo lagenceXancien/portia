@@ -233,7 +233,7 @@ const nodeTypes = { card: CardNode, add: AddNode, jump: JumpNode };
 
 function portLabel(port, node) {
     if (port?.startsWith('option-')) return node?.config?.options?.[Number(port.slice(7))] || '…';
-    return { yes: p__('process', 'Yes'), no: p__('process', 'No'), after: p__('process', 'Then') }[port];
+    return { yes: p__('process', 'Yes'), no: p__('process', 'No'), refused: p__('process', 'Refused'), after: p__('process', 'Then') }[port];
 }
 
 const foldersText = (count) => (count === 1 ? __('1 folder') : __(':count folders', { ':count': count }));
@@ -464,6 +464,24 @@ function DaysField({ label, value, none, presets = [1, 2, 7], max = 365, onChang
                     <span className="text-content-dimmed">{p__('unit', 'days')}</span>
                 </div>
             )}
+        </div>
+    );
+}
+
+/** Reminders on a rhythm (11/11): the days between two of them, « 3, 7, 14 »; one after each, then no more. */
+function RhythmField({ plan, onChange }) {
+    const [typed, setTyped] = useState((plan || []).join(', '));
+    return (
+        <div className="flex flex-col gap-2">
+            <label className="label">{__('Or a rhythm: days between reminders')}</label>
+            <input
+                className="input nodrag" value={typed} inputMode="numeric" placeholder="3, 7, 14"
+                onChange={(event) => {
+                    setTyped(event.target.value);
+                    onChange(event.target.value.split(/[^0-9]+/).map(Number).filter((days) => days > 0 && days <= 365).slice(0, 6));
+                }}
+            />
+            <p className="-mt-1 text-xs text-content-dimmed">{__('One reminder after each delay, then no more.')}</p>
         </div>
     );
 }
@@ -702,7 +720,10 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
     // In a folded value, whoever launches is « the launcher », as on the cards.
     const whoName = (who) => (!who ? nobody : who.type === 'launcher' ? p__('process', 'The launcher') : whoText(who, choices) || __('Someone'));
     const lateText = (who) => (who ? __('Tells :who', { ':who': whoName(who) }) : null);
-    const remindText = (days) => (days ? __('Reminder every :days', { ':days': daysText(days) }) : null);
+    const remindText = (days, plan) => {
+        if (plan?.length) return __('Reminders after :days days', { ':days': plan.join(', ') });
+        return days ? __('Reminder every :days', { ':days': daysText(days) }) : null;
+    };
     const phaseKey = (config.phase || '').trim().toLowerCase();
     const phaseRule = (head?.phases || []).find((one) => one.name.trim().toLowerCase() === phaseKey) || { name: (config.phase || '').trim(), due_days: 0 };
     const putPhase = (changes) => onHead({ phases: [...(head.phases || []).filter((one) => one.name.trim().toLowerCase() !== phaseKey), { ...phaseRule, ...changes }] });
@@ -808,6 +829,7 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                                 <option value="">{__('Keep waiting')}</option>
                                 <option value="yes">{__('Go on as approved')}</option>
                                 <option value="no">{__('Go on as changes asked')}</option>
+                                <option value="refused">{__('Go on as refused')}</option>
                             </select>
                         </div>
                     )}
@@ -858,17 +880,19 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
             )}
             <div className="flex flex-col">
                 {ANSWERED.includes(kind) && (
-                    <Fold label={__('If it drags')} value={[remindText(config.remind_days), config.due_days > 0 && lateText(config.late_who)].filter(Boolean).join(' · ') || __('Nothing')}>
+                    <Fold label={__('If it drags')} value={[remindText(config.remind_days, config.remind_plan), config.due_days > 0 && lateText(config.late_who)].filter(Boolean).join(' · ') || __('Nothing')}>
                         {config.due_days > 0 && <OptionalWho who={config.late_who} choices={choices} roles={roles} label={p__('label', 'If late, tell')} nobody={nobody} onChange={(late_who) => set({ late_who })} />}
-                        <DaysField label={p__('label', 'Remind every')} none={__('Never')} presets={[1, 2, 7]} max={30} value={config.remind_days} onChange={(value) => set({ remind_days: value })} />
-                        {config.remind_days > 0 && <p className="-mt-2 text-xs text-content-dimmed">{__('The reminder goes to the people it still waits for.')}</p>}
+                        <DaysField label={p__('label', 'Remind every')} none={__('Never')} presets={[1, 2, 7]} max={30} value={config.remind_days} onChange={(value) => set({ remind_days: value, ...(value ? { remind_plan: [] } : {}) })} />
+                        <RhythmField plan={config.remind_plan} onChange={(remind_plan) => set({ remind_plan, ...(remind_plan.length ? { remind_days: 0 } : {}) })} />
+                        {(config.remind_days > 0 || config.remind_plan?.length > 0) && <p className="-mt-2 text-xs text-content-dimmed">{__('The reminder goes to the people it still waits for.')}</p>}
                     </Fold>
                 )}
                 {(kind === 'wait' || kind === 'client') && (
-                    <Fold label={__('If it drags')} value={[remindText(config.remind_days), kind === 'client' && config.due_days > 0 && lateText(config.late_who)].filter(Boolean).join(' · ') || __('Nothing')}>
+                    <Fold label={__('If it drags')} value={[remindText(config.remind_days, config.remind_plan), kind === 'client' && config.due_days > 0 && lateText(config.late_who)].filter(Boolean).join(' · ') || __('Nothing')}>
                         {kind === 'client' && config.due_days > 0 && <OptionalWho who={config.late_who} choices={choices} roles={roles} label={p__('label', 'If late, tell')} nobody={nobody} onChange={(late_who) => set({ late_who })} />}
-                        <DaysField label={p__('label', 'Remind every')} none={__('Never')} presets={[1, 2, 7]} max={30} value={config.remind_days} onChange={(value) => set({ remind_days: value })} />
-                        {config.remind_days > 0 && <WhoField who={config.remind_who || { type: 'launcher' }} choices={choices} roles={roles} label={p__('label', 'Who is reminded')} onChange={(remind_who) => set({ remind_who })} />}
+                        <DaysField label={p__('label', 'Remind every')} none={__('Never')} presets={[1, 2, 7]} max={30} value={config.remind_days} onChange={(value) => set({ remind_days: value, ...(value ? { remind_plan: [] } : {}) })} />
+                        <RhythmField plan={config.remind_plan} onChange={(remind_plan) => set({ remind_plan, ...(remind_plan.length ? { remind_days: 0 } : {}) })} />
+                        {(config.remind_days > 0 || config.remind_plan?.length > 0) && <WhoField who={config.remind_who || { type: 'launcher' }} choices={choices} roles={roles} label={p__('label', 'Who is reminded')} onChange={(remind_who) => set({ remind_who })} />}
                     </Fold>
                 )}
                 {ADAPTIVE.includes(kind) && (
@@ -982,6 +1006,7 @@ function ProcessPanel({ head, description, choices, running = 0, onDescription, 
             <p className="-mt-2 text-xs text-content-dimmed">{head.launched_by.length ? __('Only they see this process in a folder.') : __('Anyone who works on the folder may launch it.')}</p>
             <AskField ask={head.ask} onChange={(ask) => onHead({ ask })} />
             <StageField label={p__('label', 'Folder stage at launch')} value={head.stage} onChange={(stage) => onHead({ stage })} />
+            <Switch label={__('Deadlines in working days')} hint={__('Saturdays and Sundays are not counted.')} checked={head.working_days} onChange={(working_days) => onHead({ working_days })} />
             <div className="flex flex-col gap-2">
                 <label className="label">{p__('label', 'Then')}</label>
                 <select className="input nodrag" value={head.then} onChange={(event) => onHead({ then: event.target.value })}>
@@ -1041,6 +1066,8 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
     const [then, setThen] = useState(process.then || '');
     const [starts, setStarts] = useState(process.starts || null);
     const [stage, setStage] = useState(process.stage || '');
+    // Deadlines counted in working days (11/11).
+    const [workingDays, setWorkingDays] = useState(process.working_days === true);
     const [ask, setAsk] = useState(process.ask || []);
     // A deadline for a whole phase (08/11).
     const [phaseRules, setPhaseRules] = useState(process.phases || []);
@@ -1052,6 +1079,7 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
         if ('then' in changes) setThen(changes.then);
         if ('starts' in changes) setStarts(changes.starts);
         if ('stage' in changes) setStage(changes.stage);
+        if ('working_days' in changes) setWorkingDays(changes.working_days);
         if ('ask' in changes) setAsk(changes.ask);
         if ('phases' in changes) setPhaseRules(changes.phases);
     };
@@ -1221,7 +1249,7 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
         return () => cancelAnimationFrame(frame);
     }, [selectedId, view]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const head = { launched_by: launchedBy, then, ask, asked: [...ask, ...graph.nodes.filter((one) => one.type === 'ask').flatMap((one) => one.config?.questions || [])], starts, stage, phases: phaseRules, processes: others };
+    const head = { launched_by: launchedBy, then, ask, asked: [...ask, ...graph.nodes.filter((one) => one.type === 'ask').flatMap((one) => one.config?.questions || [])], starts, stage, working_days: workingDays, phases: phaseRules, processes: others };
     const change = (changes) => edit({
         ...graph,
         nodes: graph.nodes.map((node) => (node.id === selectedId
@@ -1245,7 +1273,7 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
 
     // « See as text »: the text it was written with, or the drawing written back as tags.
     const openText = () => {
-        if (!textOpen) setText(source && !stale ? source : toText({ name, description, launched_by: launchedBy, then, ask, starts, stage, phases: phaseRules, ...graph }, { ...choices, processes, templates }, agents));
+        if (!textOpen) setText(source && !stale ? source : toText({ name, description, launched_by: launchedBy, then, ask, starts, stage, working_days: workingDays, phases: phaseRules, ...graph }, { ...choices, processes, templates }, agents));
         setTextOpen(!textOpen);
     };
 
@@ -1267,6 +1295,7 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
             setThen(drawing.then || '');
             setStarts(drawing.starts || null);
             setStage(drawing.stage || '');
+            setWorkingDays(drawing.working_days === true);
             setPhaseRules(drawing.phases || []);
             setNotes(drawing.notes || []);
             setSource(text);
@@ -1282,8 +1311,8 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
     // Lot 5 (09/11): the draft is kept at each change, a moment after the last one; « Publish » makes it the
     // version runs use. A process never published has no id until its first change is kept.
     const body = useMemo(() => ({
-        name, description, launched_by: launchedBy, then, starts, stage, phases: phaseRules, ask, source: stale ? '' : source, ...graph,
-    }), [name, description, launchedBy, then, starts, stage, phaseRules, ask, source, stale, graph]);
+        name, description, launched_by: launchedBy, then, starts, stage, working_days: workingDays, phases: phaseRules, ask, source: stale ? '' : source, ...graph,
+    }), [name, description, launchedBy, then, starts, stage, workingDays, phaseRules, ask, source, stale, graph]);
     const latest = useRef(body);
     latest.current = body;
     // A drawing brought by a model or by the AI is kept at once; an empty one once something is drawn.

@@ -6,6 +6,7 @@ namespace Tests\Unit\Presentation;
 
 use PHPUnit\Framework\TestCase;
 use Presentation\Services\ProcessDrafts;
+use Presentation\Services\ProcessSteps;
 use Presentation\Services\ProcessTags;
 use Presentation\Services\ProcessTemplates;
 use Presentation\Validation\ValidationException;
@@ -104,6 +105,62 @@ final class ProcessTagsTest extends TestCase
 
         self::assertSame('Head of Growth and Strategy', $step['who']);
         self::assertSame(['Recherche et Développement', 'BUM', 'Awa Koné'], $step['others']);
+    }
+
+    /** 11/11: deadlines in working days, said in the head or in any deadline; week-ends are skipped. */
+    public function testDeadlinesCountWorkingDays(): void
+    {
+        $head = ProcessTags::read('[Processus : Devis ; délais : jours ouvrés]' . "
+" . '[Tâche : Chiffrer ; délai : 3 jours]');
+        self::assertTrue($head['working_days']);
+        self::assertSame(3, $head['segments'][0]['step']['due_days']);
+
+        $block = ProcessTags::read('[Processus : Devis]' . "
+" . '[Tâche : Chiffrer ; délai : 1 semaine ouvrée]');
+        self::assertTrue($block['working_days']);
+        self::assertSame(5, $block['segments'][0]['step']['due_days']);
+        self::assertFalse(ProcessTags::read('[Tâche : Chiffrer ; délai : 1 semaine]')['working_days']);
+        self::assertSame([7, 0], ProcessTags::duration('1 semaine'));
+        self::assertSame([2, 0], ProcessTags::duration('2 working days'));
+
+        // Friday 13 November 2026, 10:00: one working day later is Monday, three are Wednesday.
+        $friday = (new \DateTime('2026-11-13 10:00:00'))->getTimestamp();
+        self::assertSame('2026-11-16 10:00', date('Y-m-d H:i', ProcessSteps::dueAt($friday, 1, true)));
+        self::assertSame('2026-11-18 10:00', date('Y-m-d H:i', ProcessSteps::dueAt($friday, 3, true)));
+        self::assertSame('2026-11-14 10:00', date('Y-m-d H:i', ProcessSteps::dueAt($friday, 1)));
+        self::assertTrue($this->drawn('[Processus : Devis ; délais : jours ouvrés]' . "
+" . '[Tâche : Chiffrer]' . "
+" . '[Fin]')['working_days']);
+    }
+
+    /** 11/11: the client may refuse, a third way; reminders may follow a rhythm, then stop. */
+    public function testTheClientRefusalAndARhythmOfRemindersAreRead(): void
+    {
+        $text = '[Processus : Devis]' . PHP_EOL
+            . '[Avis du client #avis : Réponse au devis ; relance : 3 jours, 7 jours, puis 14 jours → @BUM ; délai : 30 jours'
+            . ' ; si pas de réponse : refus ; si oui → #gagne ; si non → #revoir ; si refus → #perdu]' . PHP_EOL
+            . '[Tâche #gagne : Lancer ; qui : @BUM ; → #fin]' . PHP_EOL
+            . '[Tâche #revoir : Revoir le devis ; qui : @BUM ; → #avis]' . PHP_EOL
+            . '[Tâche #perdu : Archiver ; qui : @BUM]' . PHP_EOL
+            . '[Fin #fin]';
+        $drawing = $this->drawn($text);
+        $nodes = array_column($drawing['nodes'], null, 'label');
+        $client = $nodes['Réponse au devis'];
+
+        self::assertSame([3, 7, 14], $client['config']['remind_plan']);
+        self::assertArrayNotHasKey('remind_days', $client['config']);
+        self::assertSame('refused', $client['config']['silent']);
+        $ways = [];
+        foreach ($drawing['edges'] as $edge) {
+            if ($edge['from'] === $client['id']) {
+                $ways[$edge['port']] = $edge['to'];
+            }
+        }
+        self::assertSame($nodes['Archiver']['id'], $ways['refused']);
+        self::assertSame($nodes['Lancer']['id'], $ways['yes']);
+        self::assertFalse(ProcessTemplates::hasTodo(ProcessTemplates::checked($drawing)));
+        self::assertSame([], ProcessTags::rhythm('tous les 3 jours'));
+        self::assertSame([2, 5], ProcessTags::rhythm('après 2 jours, puis 1 semaine ouvrée'));
     }
 
     /** 07/11: « au lancement, demander » is the form filled at launch; « oui/non » asks yes or no. */
@@ -829,6 +886,7 @@ final class ProcessTagsTest extends TestCase
                 'name' => $read['name'], 'description' => $read['description'], 'steps' => $steps,
                 'launched_by' => $read['launched_by'], 'then' => $read['then'], 'ask' => $read['ask'],
                 'starts' => $read['starts'], 'stage' => $read['stage'], 'phases' => $read['phases'],
+                'working_days' => $read['working_days'],
             ],
             self::POSITIONS,
             self::AGENTS,

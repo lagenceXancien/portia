@@ -80,6 +80,7 @@ class ProcessDrafts
             'ask' => $read['ask'],
             'starts' => $read['starts'],
             'stage' => $read['stage'],
+            'working_days' => $read['working_days'],
             'phases' => $read['phases'],
         ];
         $processes = $this->templates?->all((string) $workspace->getId()) ?? [];
@@ -138,6 +139,7 @@ class ProcessDrafts
             'ask' => ProcessTemplates::questions($answer['ask'] ?? null),
             'starts' => ProcessTemplates::starts($answer['starts'] ?? null),
             'stage' => mb_substr(trim((string) ($answer['stage'] ?? '')), 0, 60),
+            'working_days' => ($answer['working_days'] ?? false) === true,
             'phases' => array_map(fn (array $phase): array => isset($phase['late_who']) && is_string($phase['late_who'])
                 ? ['late_who' => $this->who($phase['late_who'], $phase['name'], $positions, $people)] + $phase
                 : $phase, (array) ($answer['phases'] ?? [])),
@@ -206,7 +208,12 @@ class ProcessDrafts
     {
         $who = fn (mixed $name): array => $this->who((string) $name, $label, $positions, $people);
         $kept = [];
-        if ((int) ($step['remind_days'] ?? 0) > 0) {
+        if (!empty($step['remind_plan'])) {
+            $kept['remind_plan'] = array_values(array_map('intval', (array) $step['remind_plan']));
+            if (($step['remind_who'] ?? '') !== '') {
+                $kept['remind_who'] = $who($step['remind_who']);
+            }
+        } elseif ((int) ($step['remind_days'] ?? 0) > 0) {
             $kept['remind_days'] = min(30, (int) $step['remind_days']);
             if (($step['remind_who'] ?? '') !== '') {
                 $kept['remind_who'] = $who($step['remind_who']);
@@ -499,6 +506,13 @@ class ProcessDrafts
                     $edges[] = ['from' => $node['id'], 'to' => $goal, 'port' => $port];
                 }
             }
+            // The client's third answer (11/11): a refusal goes its own way, only when one is written.
+            if ($node['type'] === 'client' && ($step['refused'] ?? '') !== '') {
+                $goal = $target((string) $step['refused'], null, $node['label']);
+                if ($goal !== null && $goal !== $node['id']) {
+                    $edges[] = ['from' => $node['id'], 'to' => $goal, 'port' => 'refused'];
+                }
+            }
         }
 
         return $edges;
@@ -571,7 +585,7 @@ class ProcessDrafts
                 ? 'p' . $chunk . '-' . $ref
                 : (string) $ref;
             foreach ($drawn as $step) {
-                foreach (['id', 'then', 'yes', 'no'] as $key) {
+                foreach (['id', 'then', 'yes', 'no', 'refused'] as $key) {
                     if (isset($step[$key])) {
                         $step[$key] = $rename($step[$key]);
                     }

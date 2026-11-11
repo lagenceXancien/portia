@@ -49954,3 +49954,50 @@ msgstr "Rien en cours"
 
 msgid "Sign-in required."
 msgstr "Connexion requise."
+
+msgctxt "process-tag"
+msgid "deadlines"
+msgstr "délais"
+
+msgctxt "process-tag"
+msgid "working days"
+msgstr "jours ouvrés"
+
+msgid "Deadlines in working days"
+msgstr "Délais en jours ouvrés"
+
+msgid "Saturdays and Sundays are not counted."
+msgstr "Les samedis et dimanches ne comptent pas."
+
+msgctxt "process-tag"
+msgid "if refused"
+msgstr "si refus"
+
+msgctxt "process-tag"
+msgid "refused"
+msgstr "refus"
+
+msgctxt "button"
+msgid "Refused"
+msgstr "Refusée"
+
+msgid "Go on as refused"
+msgstr "Continuer comme refusée"
+
+msgid "Or a rhythm: days between reminders"
+msgstr "Ou un rythme : jours entre deux relances"
+
+msgid "One reminder after each delay, then no more."
+msgstr "Une relance après chaque délai, puis plus rien."
+
+msgid "Reminders after :days days"
+msgstr "Relances après :days jours"
+
+msgid "No answer in time: goes on as refused"
+msgstr "Pas de réponse à temps : continue comme refusée"
+
+msgid "Refused, noted by :name"
+msgstr "Refusée, noté par :name"
+
+msgid "This process has no way written for a refusal."
+msgstr "Ce processus n’a pas de sortie prévue pour un refus."

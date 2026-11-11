@@ -12,6 +12,7 @@ import {
 import { createIdempotencyKey } from './chat-utils.js';
 import { isLate, openTaskCard } from './task-pane.js';
 import { BLOCKS, blockTitle, waitEvents } from './process-blocks.js';
+import { readingOrder } from './process-layout.js';
 
 const blankFolder = () => ({
   type: 'client',
@@ -573,19 +574,9 @@ export function workFolderView() {
       }
     },
 
-    /** The blocks in the order of the drawing, from the start along its arrows. */
+    /** The blocks in the order a person reads them: along the arrows, each phase in one piece (11/11). */
     steps(run) {
-      const order = [];
-      const queue = [run.nodes.find((node) => node.type === 'start')?.id];
-      while (queue.length) {
-        const current = queue.shift();
-        if (!current || order.includes(current)) continue;
-        order.push(current);
-        run.edges.filter((edge) => edge.from === current).forEach((edge) => queue.push(edge.to));
-      }
-      const listed = order
-        .map((id) => run.nodes.find((node) => node.id === id))
-        .filter((node) => node && node.type !== 'start' && node.type !== 'end');
+      const listed = readingOrder(run);
       // « For each » (08/11): the blocks of one item kept together.
       const grouped = [];
       listed.forEach((node) => {
@@ -718,16 +709,18 @@ export function workFolderView() {
       }
       // No answer in time (08/11): the way written for it.
       if (item.node.type === 'client' && step.silent) {
+        if (step.port === 'refused') return __('No answer in time: goes on as refused');
         return step.port === 'yes' ? __('No answer in time: goes on as approved') : __('No answer in time: goes on as changes asked');
       }
       // Noted by hand (08/11): say who.
       if (item.node.type === 'client' && step.answer) {
+        if (step.port === 'refused') return __('Refused, noted by :name', { ':name': step.answer.by });
         return step.port === 'yes'
           ? __('Approved, noted by :name', { ':name': step.answer.by })
           : __('Changes asked, noted by :name', { ':name': step.answer.by });
       }
       if (step.port === 'yes') return p__('process', 'Approved');
-      if (step.port === 'no') return p__('process', 'Refused');
+      if (step.port === 'no' || step.port === 'refused') return p__('process', 'Refused');
       return p__('process', 'Done');
     },
 
