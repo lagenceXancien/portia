@@ -110,7 +110,7 @@
 						<span x-text="item.positionLabel || (slot.orderable ? (slot.referenceTag ? `@${slot.referenceTag}${index + 1}` : `${index + 1}`) : slot.shortLabel)"></span>
 
 						<template x-if="item.held">
-							<span class="whitespace-nowrap text-alert" role="note" :aria-label="referenceHeldReason(slot)">{{ __('Not sent') }}</span>
+							<span class="whitespace-nowrap" role="note" :aria-label="referenceHeldReason(slot)">{{ __('Not sent') }}</span>
 						</template>
 					</span>
 					</div>
