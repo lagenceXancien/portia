@@ -560,7 +560,9 @@ class ProcessSteps
     ): WorkFolderTaskEntity {
         $title = $node['label'] !== '' ? $node['label'] : $run['payload']['name'];
         $document = new DocumentEntity($folder->getWorkspace(), $launcher, new Model(null), new Title($title));
-        $document->setContent(new Content(''));
+        // The message to send (11/11) is the task's note: read, copied, changed there.
+        $note = $node['type'] === 'task' ? (string) ($node['config']['message'] ?? '') : '';
+        $document->setContent(new Content($note));
         $document->setVisibility(Visibility::WORKSPACE);
         $document->setWorkFolder($folder);
         $task = new WorkFolderTaskEntity($folder, $title, $document, $launcher);

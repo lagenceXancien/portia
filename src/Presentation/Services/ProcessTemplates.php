@@ -544,6 +544,10 @@ class ProcessTemplates
             // Several people (07/11): a task for each of them.
             'task', 'meeting', 'document', 'present' => ['who' => self::who($config['who'] ?? null, $label)]
                 + ['due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0)))]
+                // A message to send (11/11): written in the task, ready to copy, its {questions} answered.
+                + ($type === 'task' && trim((string) ($config['message'] ?? '')) !== ''
+                    ? ['message' => mb_substr(trim((string) $config['message']), 0, 4000)]
+                    : [])
                 // « Meeting » on a date (08/11): so many days after the block starts, at an hour.
                 + ($type === 'meeting' && isset($config['meet']['days'])
                     ? ['meet' => [

@@ -853,6 +853,13 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                     )}
                 </>
             )}
+            {kind === 'task' && (
+                <div className="flex flex-col gap-2">
+                    <label className="label">{p__('label', 'Message to send (optional)')}</label>
+                    <textarea className="input nodrag" rows={4} maxLength={4000} value={config.message || ''} onChange={(event) => set({ message: event.target.value })} />
+                    <p className="-mt-1 text-xs text-content-dimmed">{__('It is written in the task, ready to copy. {A question} becomes its answer.')}</p>
+                </div>
+            )}
             {kind === 'notify' && (
                 <div className="flex flex-col gap-2">
                     <label className="label">{p__('label', 'Message')}</label>

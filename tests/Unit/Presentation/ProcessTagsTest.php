@@ -184,6 +184,21 @@ final class ProcessTagsTest extends TestCase
         );
     }
 
+    /** 11/11: a task may carry the message to send, its {questions} answered when the task is given. */
+    public function testATaskCarriesTheMessageToSend(): void
+    {
+        $drawing = $this->drawn(
+            '[Processus : Brief ; au lancement, demander : Prospect]' . PHP_EOL
+            . '[Tâche : Envoyer le mail ; qui : @BUM ; message : « Bonjour {Prospect}, voici notre template ; à compléter. »]'
+            . PHP_EOL . '[Fin]',
+        );
+        $task = array_column(ProcessTemplates::checked($drawing)['nodes'], null, 'label')['Envoyer le mail'];
+
+        self::assertSame('Bonjour {Prospect}, voici notre template ; à compléter.', $task['config']['message']);
+        $filled = ProcessSteps::filled($task, [['label' => 'Prospect', 'type' => 'text', 'value' => 'Orange']]);
+        self::assertSame('Bonjour Orange, voici notre template ; à compléter.', $filled['config']['message']);
+    }
+
     /** 07/11: « au lancement, demander » is the form filled at launch; « oui/non » asks yes or no. */
     public function testTheFormAtLaunchIsReadFromTheHead(): void
     {

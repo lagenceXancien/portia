@@ -359,7 +359,7 @@ export function toText(process, choices, agents) {
             if (agent) parts.push(`${w.agent} : @${agent.name}`);
             if (config.prompt) parts.push(`${w.instruction} : ${quote(config.prompt)}`);
         }
-        if (node.type === 'notify' && config.message) parts.push(`${w.message} : ${quote(config.message)}`);
+        if ((node.type === 'notify' || node.type === 'task') && config.message) parts.push(`${w.message} : ${quote(config.message)}`);
         if (node.type === 'meeting' && config.meet) parts.push(`${w.when} : ${w.meetIn(config.meet.days, config.meet.hour ?? 10)}`);
         if (node.type === 'document' && config.template) {
             const model = (choices.templates || []).find((template) => template.key === config.template);
