@@ -12,6 +12,7 @@ import {
 import { createIdempotencyKey } from './chat-utils.js';
 import { isLate, openTaskCard } from './task-pane.js';
 import { BLOCKS, blockTitle, waitEvents } from './process-blocks.js';
+import { readingOrder } from './process-layout.js';
 
 const blankFolder = () => ({
   type: 'client',
@@ -573,19 +574,9 @@ export function workFolderView() {
       }
     },
 
-    /** The blocks in the order of the drawing, from the start along its arrows. */
+    /** The blocks in the order a person reads them: along the arrows, each phase in one piece (11/11). */
     steps(run) {
-      const order = [];
-      const queue = [run.nodes.find((node) => node.type === 'start')?.id];
-      while (queue.length) {
-        const current = queue.shift();
-        if (!current || order.includes(current)) continue;
-        order.push(current);
-        run.edges.filter((edge) => edge.from === current).forEach((edge) => queue.push(edge.to));
-      }
-      const listed = order
-        .map((id) => run.nodes.find((node) => node.id === id))
-        .filter((node) => node && node.type !== 'start' && node.type !== 'end');
+      const listed = readingOrder(run);
       // « For each » (08/11): the blocks of one item kept together.
       const grouped = [];
       listed.forEach((node) => {
