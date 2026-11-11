@@ -409,6 +409,8 @@ class ProcessTemplates
             $options = $type === 'choice' ? self::choices($question['options'] ?? null) : [];
             $type = match (true) {
                 $type === 'yesno' => 'yesno',
+                // A date (11/11): picked on a calendar, so that folders sort by it.
+                $type === 'date' => 'date',
                 count($options) >= 2 => 'choice',
                 default => 'text',
             };

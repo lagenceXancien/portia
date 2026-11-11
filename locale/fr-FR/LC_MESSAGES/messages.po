@@ -50079,3 +50079,25 @@ msgstr "Chez"
 
 msgid "folders-tracking"
 msgstr "suivi-dossiers"
+
+msgid "A date"
+msgstr "Une date"
+
+msgctxt "label"
+msgid "Workload"
+msgstr "Charge"
+
+msgctxt "label"
+msgid "Read the board as"
+msgstr "Lire le tableau en"
+
+msgctxt "tab"
+msgid "Columns"
+msgstr "Colonnes"
+
+msgctxt "tab"
+msgid "Table"
+msgstr "Tableau"
+
+msgid "No client at a stage yet."
+msgstr "Aucun client n’a encore d’étape."

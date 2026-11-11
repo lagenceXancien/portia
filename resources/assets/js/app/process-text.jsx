@@ -313,6 +313,7 @@ export function toText(process, choices, agents) {
     const asQuestion = (question) => {
         if (question.type === 'yesno') return `${question.label.trim()} ${w.yesNo}`;
         if (question.type === 'choice' && question.options?.length) return `${question.label.trim()} (${question.options.join(' / ')})`;
+        if (question.type === 'date') return `${question.label.trim()} (date)`;
         return question.label.trim();
     };
     const lines = [];

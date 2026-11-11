@@ -795,6 +795,11 @@ final class ProcessTags
             $question = trim($question, " \t\n{}");
             $yesNo = preg_match(self::YES_NO, $question, $match) === 1;
             $label = trim($yesNo ? $match[1] : $question);
+            // « Date de livraison (date) » (11/11): a day picked on a calendar.
+            if (!$yesNo && preg_match('#^(.+?)\s*\(\s*date\s*\)\s*\??$#iu', $question, $dated)) {
+                $questions[] = ['label' => trim($dated[1]), 'type' => 'date'];
+                continue;
+            }
             // « Secteur (Banque / Retail / Santé) » (11/11): a list of choices.
             if (!$yesNo && preg_match('#^(.+?)\s*\(\s*([^()]*[/|][^()]*)\)\s*\??$#u', $question, $listed)) {
                 $options = array_values(array_filter(array_map('trim', preg_split('#[/|]#u', $listed[2]) ?: [])));

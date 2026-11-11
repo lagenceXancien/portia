@@ -13,7 +13,7 @@ import { createIdempotencyKey } from './chat-utils.js';
 import { isLate, openTaskCard } from './task-pane.js';
 import { BLOCKS, blockTitle, waitEvents } from './process-blocks.js';
 import { readingOrder } from './process-layout.js';
-import { boardSheet, sheetText } from './folder-sheet.js';
+import { boardSheet, boardTable, dayOfStamp, dayText, sheetText, sortRows, stampOfDay } from './folder-sheet.js';
 
 const blankFolder = () => ({
   type: 'client',
@@ -594,6 +594,15 @@ export function workFolderView() {
       }));
     },
 
+    /** A date answered on the calendar (11/11): kept as a day, shown day first. */
+    stampDay: (stamp) => dayOfStamp(stamp),
+    dayStamp: (day) => stampOfDay(day),
+
+    answerText(answer) {
+      if (answer.type === 'yesno') return { yes: p__('process', 'Yes'), no: p__('process', 'No') }[answer.value] || '';
+      return answer.type === 'date' ? dayText(answer.value) : answer.value;
+    },
+
     icon(node) {
       // A task under way in a run (11/11): an empty box, since the editor's checkbox reads as done.
       if (node.type === 'task') return 'ti ti-square-rounded';
@@ -904,6 +913,15 @@ export function workFolderView() {
     stageMenu: null,
     // The clients with no stage yet (pipeline, 10/11): a count under the board; shown as a column on demand.
     showUnstaged: false,
+    // The board read as columns or as a table (11/11); the choice is kept on this browser.
+    boardMode: (() => {
+      try {
+        return localStorage.getItem('portia.board-mode') === 'table' ? 'table' : 'columns';
+      } catch (_) {
+        return 'columns';
+      }
+    })(),
+    boardSort: { index: -1, down: false },
     expanded: {},
     sort: 'recent',
     isLoading: true,
@@ -1223,14 +1241,41 @@ export function workFolderView() {
         .map((folder) => ({ ...folder, href: `/app/work-folders/${folder.id}`, stats: this.board.others?.[folder.id] || {} }));
     },
 
-    /** The board handed out as a sheet (11/11): the clients shown, their answers and the date of each stage. */
-    exportBoard() {
-      const named = Object.fromEntries(this.rootFolders.filter((folder) => folder.type === 'client' && this.onBoard(folder)).map((folder) => [folder.id, folder]));
-      const lines = boardSheet(this.board, named, {
+    /** The clients the board shows, by id, and the words of its table and of its sheet. */
+    boardNamed() {
+      return Object.fromEntries(this.rootFolders.filter((folder) => folder.type === 'client' && this.onBoard(folder)).map((folder) => [folder.id, folder]));
+    },
+
+    boardWords() {
+      return {
         head: [__('Folder'), __('Stage'), __('Since'), __('Process under way'), __('Step under way'), __('With')],
         yes: p__('process', 'Yes'), no: p__('process', 'No'),
         day: (at) => new Date(at * 1000).toLocaleDateString(document.documentElement.lang || undefined),
-      });
+      };
+    },
+
+    setBoardMode(mode) {
+      this.boardMode = mode;
+      try {
+        localStorage.setItem('portia.board-mode', mode);
+      } catch (_) {
+        // A private window keeps nothing: the choice lasts the page.
+      }
+    },
+
+    /** The board as a table (11/11): its columns, and its lines sorted by the column clicked. */
+    trackingTable() {
+      const table = boardTable(this.board, this.boardNamed(), this.boardWords());
+      return { columns: table.columns, rows: sortRows(table.rows, this.boardSort.index, this.boardSort.down) };
+    },
+
+    sortBoard(index) {
+      this.boardSort = this.boardSort.index === index ? { index, down: !this.boardSort.down } : { index, down: false };
+    },
+
+    /** The board handed out as a sheet (11/11): the clients shown, their answers and the date of each stage. */
+    exportBoard() {
+      const lines = boardSheet(this.board, this.boardNamed(), this.boardWords());
       const link = document.createElement('a');
       link.href = URL.createObjectURL(new Blob([sheetText(lines)], { type: 'text/csv;charset=utf-8' }));
       link.download = __('folders-tracking') + '.csv';
