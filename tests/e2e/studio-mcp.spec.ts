@@ -1,18 +1,41 @@
+import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
+
 import { expect, test } from '@playwright/test';
 
 /**
- * The studios' MCP endpoint, as an MCP client such as Claude Code reaches it: a personal API key in
- * `X-Api-Key`, no browser session. No creation is made here: the bench has no image provider.
+ * The studios' MCP endpoint and its guide (settings, API keys), learnt by doing: the key is made from
+ * the guide, then an MCP client such as Claude Code reaches the endpoint with it (`X-Api-Key`, no browser
+ * session) and each step ticks itself on the page. No creation is made here: the bench has no image
+ * provider, so the last step stays open.
  */
+const outputDir = path.join('test-results', 'studio-mcp');
+
 test.describe('studio mcp', () => {
     test.skip(process.env.AVATAWORK_E2E_SHOWCASE !== '1', 'showcase bench only');
 
-    test('a key opens the endpoint, lists its tools and the models', async ({ page, playwright, baseURL }) => {
-        await page.goto('/app', { waitUntil: 'domcontentloaded' });
-        const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
-        const created = await page.request.post('/api/account/rest-api-keys', { headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf } });
-        expect(created.status(), await created.text()).toBe(200);
-        const key = (await created.json()).api_key as string;
+    test('the guide makes the key, and ticks each step the client really does', async ({ page, playwright, baseURL }) => {
+        await mkdir(outputDir, { recursive: true });
+        const errors: string[] = [];
+        page.on('pageerror', error => errors.push(error.message));
+
+        await page.goto('/app/settings/api-keys', { waitUntil: 'domcontentloaded' });
+        const guide = page.locator('section', { hasText: 'Create from Claude' });
+        await expect(guide.getByText('0 / 4')).toBeVisible({ timeout: 20_000 });
+        await page.screenshot({ path: path.join(outputDir, '1-start.png'), fullPage: true });
+
+        // The account's first key was never shown: the guide has a new one made, after the usual warning.
+        await guide.getByRole('button', { name: 'Generate my key' }).click();
+        await page.getByRole('button', { name: 'Generate new key' }).click();
+        const shown = page.locator('modal-element[name="api-modal"] input');
+        await expect(shown).toHaveValue(/^[0-9a-f]{64}$/);
+        const key = await shown.inputValue();
+        await page.getByRole('button', { name: 'I copied the key, close' }).click();
+
+        // The command carries the key just made, and the address of this very site.
+        await expect(guide.getByText('1 / 4')).toBeVisible();
+        await expect(guide.getByText(`claude mcp add --transport http portia-studios ${baseURL}/api/mcp/studios --header "X-Api-Key: ${key}"`)).toBeVisible();
+        await page.screenshot({ path: path.join(outputDir, '2-command.png'), fullPage: true });
 
         // Clients of their own, without the session's cookies (the runner would hand them over): only the key speaks.
         const blank = { baseURL, storageState: { cookies: [], origins: [] } };
@@ -31,13 +54,23 @@ test.describe('studio mcp', () => {
         expect((await rpc('initialize')).serverInfo.name).toBe('Portia Studios');
         expect((await rpc('tools/list')).tools.map((tool: { name: string }) => tool.name))
             .toEqual(['list_models', 'create_image', 'create_video', 'get_creation']);
+        await expect(guide.getByText('2 / 4')).toBeVisible({ timeout: 15_000 });
+        await page.screenshot({ path: path.join(outputDir, '3-connected.png'), fullPage: true });
 
         const models = await rpc('tools/call', { name: 'list_models', arguments: { type: 'image' } });
         expect(models.isError, models.content[0].text).toBe(false);
         expect(JSON.parse(models.content[0].text).map((model: { model: string }) => model.model)).toContain('fal-ai/nano-banana-pro');
+        await expect(guide.getByText('3 / 4')).toBeVisible({ timeout: 15_000 });
+        await expect(guide.getByText('Waiting for your first creation…')).toBeVisible();
+        await page.screenshot({ path: path.join(outputDir, '4-listed.png'), fullPage: true });
 
         // The studio's own refusal comes back as a tool error, not as a broken call.
         const missing = await rpc('tools/call', { name: 'get_creation', arguments: { id: '01a0d4e9-fa3b-7000-8000-000000000000' } });
         expect(missing.isError).toBe(true);
+
+        // Back later, the key is masked: the steps done stay ticked, nothing asks to start again.
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await expect(guide.getByText('3 / 4')).toBeVisible({ timeout: 20_000 });
+        expect(errors).toEqual([]);
     });
 });
