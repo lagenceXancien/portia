@@ -33,7 +33,9 @@ function ways(node, edges) {
     const out = edges.filter((edge) => edge.from === node.id);
     const to = (port) => out.find((edge) => edge.port === port)?.to ?? null;
     if (node.type === 'end') return [];
-    if (node.type === 'approval' || node.type === 'client' || node.type === 'if') {
+    // The client may also refuse (11/11): a third way beside yes and no.
+    if (node.type === 'client') return [{ port: 'yes', to: to('yes') }, { port: 'no', to: to('no') }, { port: 'refused', to: to('refused') }];
+    if (node.type === 'approval' || node.type === 'if') {
         return [{ port: 'yes', to: to('yes') }, { port: 'no', to: to('no') }];
     }
     if (node.type === 'choice') {

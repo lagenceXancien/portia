@@ -208,7 +208,12 @@ class ProcessDrafts
     {
         $who = fn (mixed $name): array => $this->who((string) $name, $label, $positions, $people);
         $kept = [];
-        if ((int) ($step['remind_days'] ?? 0) > 0) {
+        if (!empty($step['remind_plan'])) {
+            $kept['remind_plan'] = array_values(array_map('intval', (array) $step['remind_plan']));
+            if (($step['remind_who'] ?? '') !== '') {
+                $kept['remind_who'] = $who($step['remind_who']);
+            }
+        } elseif ((int) ($step['remind_days'] ?? 0) > 0) {
             $kept['remind_days'] = min(30, (int) $step['remind_days']);
             if (($step['remind_who'] ?? '') !== '') {
                 $kept['remind_who'] = $who($step['remind_who']);
@@ -501,6 +506,13 @@ class ProcessDrafts
                     $edges[] = ['from' => $node['id'], 'to' => $goal, 'port' => $port];
                 }
             }
+            // The client's third answer (11/11): a refusal goes its own way, only when one is written.
+            if ($node['type'] === 'client' && ($step['refused'] ?? '') !== '') {
+                $goal = $target((string) $step['refused'], null, $node['label']);
+                if ($goal !== null && $goal !== $node['id']) {
+                    $edges[] = ['from' => $node['id'], 'to' => $goal, 'port' => 'refused'];
+                }
+            }
         }
 
         return $edges;
@@ -573,7 +585,7 @@ class ProcessDrafts
                 ? 'p' . $chunk . '-' . $ref
                 : (string) $ref;
             foreach ($drawn as $step) {
-                foreach (['id', 'then', 'yes', 'no'] as $key) {
+                foreach (['id', 'then', 'yes', 'no', 'refused'] as $key) {
                     if (isset($step[$key])) {
                         $step[$key] = $rename($step[$key]);
                     }

@@ -464,8 +464,17 @@ class ProcessRuns
      * The client's answer received outside Portia (08/11), by e-mail or on the phone: noted on the step by
      * someone who works in the folder, with what the client said. The step then goes on by « yes » or « no ».
      */
-    public function clientAnswered(array $run, string $nodeId, UserEntity $person, bool $approved, string $note): array
+    public function clientAnswered(array $run, string $nodeId, UserEntity $person, string $answer, string $note): array
     {
+        $port = in_array($answer, ['yes', 'refused'], true) ? $answer : 'no';
+        $ways = array_column(array_filter(
+            (array) $run['payload']['edges'],
+            static fn (array $edge): bool => ($edge['from'] ?? '') === $nodeId,
+        ), 'port');
+        // A refusal goes its own way (11/11): noted only when the process draws one.
+        if ($port === 'refused' && !in_array('refused', $ways, true)) {
+            throw new ValidationException(__('This process has no way written for a refusal.'), 'answer');
+        }
         $waiting = $run['status'] === 'active'
             && ($run['payload']['nodes'][$nodeId]['type'] ?? '') === 'client'
             && ($run['payload']['steps'][$nodeId]['status'] ?? '') === 'active';
@@ -473,7 +482,7 @@ class ProcessRuns
             throw new ValidationException(__('This step no longer waits for an answer.'), 'node');
         }
         $run['payload']['steps'][$nodeId]['answer'] = [
-            'port' => $approved ? 'yes' : 'no', 'note' => mb_substr(trim($note), 0, 1000),
+            'port' => $port, 'note' => mb_substr(trim($note), 0, 1000),
             'by' => trim($person->getFirstName()->value . ' ' . $person->getLastName()->value), 'at' => time(),
         ];
 

@@ -81,8 +81,8 @@ final class AnswerProcessStepRequestHandler extends ProcessesApi implements Requ
         if ($action === 'client') {
             // The client's answer received outside Portia (08/11): by whoever may work in the folder.
             $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $folder);
-            $approved = ($body['answer'] ?? '') === 'yes';
-            $run = $this->runs->clientAnswered($run, $nodeId, $user, $approved, (string) ($body['note'] ?? ''));
+            $answer = is_string($body['answer'] ?? null) ? $body['answer'] : '';
+            $run = $this->runs->clientAnswered($run, $nodeId, $user, $answer, (string) ($body['note'] ?? ''));
 
             return new JsonResponse($this->runs->view($run));
         }

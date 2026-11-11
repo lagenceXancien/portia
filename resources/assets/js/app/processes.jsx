@@ -233,7 +233,7 @@ const nodeTypes = { card: CardNode, add: AddNode, jump: JumpNode };
 
 function portLabel(port, node) {
     if (port?.startsWith('option-')) return node?.config?.options?.[Number(port.slice(7))] || '…';
-    return { yes: p__('process', 'Yes'), no: p__('process', 'No'), after: p__('process', 'Then') }[port];
+    return { yes: p__('process', 'Yes'), no: p__('process', 'No'), refused: p__('process', 'Refused'), after: p__('process', 'Then') }[port];
 }
 
 const foldersText = (count) => (count === 1 ? __('1 folder') : __(':count folders', { ':count': count }));
@@ -464,6 +464,24 @@ function DaysField({ label, value, none, presets = [1, 2, 7], max = 365, onChang
                     <span className="text-content-dimmed">{p__('unit', 'days')}</span>
                 </div>
             )}
+        </div>
+    );
+}
+
+/** Reminders on a rhythm (11/11): the days between two of them, « 3, 7, 14 »; one after each, then no more. */
+function RhythmField({ plan, onChange }) {
+    const [typed, setTyped] = useState((plan || []).join(', '));
+    return (
+        <div className="flex flex-col gap-2">
+            <label className="label">{__('Or a rhythm: days between reminders')}</label>
+            <input
+                className="input nodrag" value={typed} inputMode="numeric" placeholder="3, 7, 14"
+                onChange={(event) => {
+                    setTyped(event.target.value);
+                    onChange(event.target.value.split(/[^0-9]+/).map(Number).filter((days) => days > 0 && days <= 365).slice(0, 6));
+                }}
+            />
+            <p className="-mt-1 text-xs text-content-dimmed">{__('One reminder after each delay, then no more.')}</p>
         </div>
     );
 }
@@ -702,7 +720,10 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
     // In a folded value, whoever launches is « the launcher », as on the cards.
     const whoName = (who) => (!who ? nobody : who.type === 'launcher' ? p__('process', 'The launcher') : whoText(who, choices) || __('Someone'));
     const lateText = (who) => (who ? __('Tells :who', { ':who': whoName(who) }) : null);
-    const remindText = (days) => (days ? __('Reminder every :days', { ':days': daysText(days) }) : null);
+    const remindText = (days, plan) => {
+        if (plan?.length) return __('Reminders after :days days', { ':days': plan.join(', ') });
+        return days ? __('Reminder every :days', { ':days': daysText(days) }) : null;
+    };
     const phaseKey = (config.phase || '').trim().toLowerCase();
     const phaseRule = (head?.phases || []).find((one) => one.name.trim().toLowerCase() === phaseKey) || { name: (config.phase || '').trim(), due_days: 0 };
     const putPhase = (changes) => onHead({ phases: [...(head.phases || []).filter((one) => one.name.trim().toLowerCase() !== phaseKey), { ...phaseRule, ...changes }] });
@@ -808,6 +829,7 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                                 <option value="">{__('Keep waiting')}</option>
                                 <option value="yes">{__('Go on as approved')}</option>
                                 <option value="no">{__('Go on as changes asked')}</option>
+                                <option value="refused">{__('Go on as refused')}</option>
                             </select>
                         </div>
                     )}
@@ -858,17 +880,19 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
             )}
             <div className="flex flex-col">
                 {ANSWERED.includes(kind) && (
-                    <Fold label={__('If it drags')} value={[remindText(config.remind_days), config.due_days > 0 && lateText(config.late_who)].filter(Boolean).join(' · ') || __('Nothing')}>
+                    <Fold label={__('If it drags')} value={[remindText(config.remind_days, config.remind_plan), config.due_days > 0 && lateText(config.late_who)].filter(Boolean).join(' · ') || __('Nothing')}>
                         {config.due_days > 0 && <OptionalWho who={config.late_who} choices={choices} roles={roles} label={p__('label', 'If late, tell')} nobody={nobody} onChange={(late_who) => set({ late_who })} />}
-                        <DaysField label={p__('label', 'Remind every')} none={__('Never')} presets={[1, 2, 7]} max={30} value={config.remind_days} onChange={(value) => set({ remind_days: value })} />
-                        {config.remind_days > 0 && <p className="-mt-2 text-xs text-content-dimmed">{__('The reminder goes to the people it still waits for.')}</p>}
+                        <DaysField label={p__('label', 'Remind every')} none={__('Never')} presets={[1, 2, 7]} max={30} value={config.remind_days} onChange={(value) => set({ remind_days: value, ...(value ? { remind_plan: [] } : {}) })} />
+                        <RhythmField plan={config.remind_plan} onChange={(remind_plan) => set({ remind_plan, ...(remind_plan.length ? { remind_days: 0 } : {}) })} />
+                        {(config.remind_days > 0 || config.remind_plan?.length > 0) && <p className="-mt-2 text-xs text-content-dimmed">{__('The reminder goes to the people it still waits for.')}</p>}
                     </Fold>
                 )}
                 {(kind === 'wait' || kind === 'client') && (
-                    <Fold label={__('If it drags')} value={[remindText(config.remind_days), kind === 'client' && config.due_days > 0 && lateText(config.late_who)].filter(Boolean).join(' · ') || __('Nothing')}>
+                    <Fold label={__('If it drags')} value={[remindText(config.remind_days, config.remind_plan), kind === 'client' && config.due_days > 0 && lateText(config.late_who)].filter(Boolean).join(' · ') || __('Nothing')}>
                         {kind === 'client' && config.due_days > 0 && <OptionalWho who={config.late_who} choices={choices} roles={roles} label={p__('label', 'If late, tell')} nobody={nobody} onChange={(late_who) => set({ late_who })} />}
-                        <DaysField label={p__('label', 'Remind every')} none={__('Never')} presets={[1, 2, 7]} max={30} value={config.remind_days} onChange={(value) => set({ remind_days: value })} />
-                        {config.remind_days > 0 && <WhoField who={config.remind_who || { type: 'launcher' }} choices={choices} roles={roles} label={p__('label', 'Who is reminded')} onChange={(remind_who) => set({ remind_who })} />}
+                        <DaysField label={p__('label', 'Remind every')} none={__('Never')} presets={[1, 2, 7]} max={30} value={config.remind_days} onChange={(value) => set({ remind_days: value, ...(value ? { remind_plan: [] } : {}) })} />
+                        <RhythmField plan={config.remind_plan} onChange={(remind_plan) => set({ remind_plan, ...(remind_plan.length ? { remind_days: 0 } : {}) })} />
+                        {(config.remind_days > 0 || config.remind_plan?.length > 0) && <WhoField who={config.remind_who || { type: 'launcher' }} choices={choices} roles={roles} label={p__('label', 'Who is reminded')} onChange={(remind_who) => set({ remind_who })} />}
                     </Fold>
                 )}
                 {ADAPTIVE.includes(kind) && (

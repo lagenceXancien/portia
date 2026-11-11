@@ -40,6 +40,7 @@ export function words() {
         waitAll: p__('process-tag', 'wait for all'),
         yes: p__('process-tag', 'if yes'),
         no: p__('process-tag', 'if no'),
+        refused: p__('process-tag', 'if refused'),
         if: p__('process-tag', 'if'),
         among: p__('process-tag', 'among'),
         becomes: p__('process-tag', 'becomes'),
@@ -59,7 +60,7 @@ export function words() {
         meetIn: (days, hour) => p__('process-tag', 'in :days days at :hour h').replace(':days', days).replace(':hour', hour),
         yesWord: p__('process-tag', 'yes'),
         team: p__('process-tag', 'put in'),
-        silentWays: { yes: p__('process-tag', 'approved'), no: p__('process-tag', 'changes asked') },
+        silentWays: { yes: p__('process-tag', 'approved'), no: p__('process-tag', 'changes asked'), refused: p__('process-tag', 'refused') },
         forbidden: p__('process-tag', 'forbidden'),
         stage: p__('process-tag', 'folder stage'),
         deadlines: p__('process-tag', 'deadlines'),
@@ -384,6 +385,7 @@ export function toText(process, choices, agents) {
                 parts.push(`${w.if} ${quote(answer)}` + (mark[edge.to] ? ` → #${mark[edge.to]}` : ''));
             } else if (edge.port === 'yes') parts.push(`${w.yes} → #${mark[edge.to]}`);
             else if (edge.port === 'no') parts.push(`${w.no} → #${mark[edge.to]}`);
+            else if (edge.port === 'refused') parts.push(`${w.refused} → #${mark[edge.to]}`);
             else if (following[node.id] !== edge.to || inRace.has(node.id)) parts.push(`→ #${mark[edge.to]}`);
         });
         return `[${parts.join(' ; ')}]`;

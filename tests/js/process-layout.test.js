@@ -157,3 +157,17 @@ describe('readingOrder (11/11)', () => {
         expect(readingOrder(process).map((node) => node.id)).toEqual(['a', 'b']);
     });
 });
+
+describe('the client may refuse (11/11)', () => {
+    it('draws a third way beside yes and no', () => {
+        const process = {
+            nodes: [{ id: 'start', type: 'start' }, { id: 'avis', type: 'client', config: {} }, { id: 'lost', type: 'task', config: {} }, { id: 'end', type: 'end' }],
+            edges: [
+                { from: 'start', to: 'avis', port: 'next' }, { from: 'avis', to: 'end', port: 'yes' },
+                { from: 'avis', to: 'lost', port: 'refused' }, { from: 'lost', to: 'end', port: 'next' },
+            ],
+        };
+        const drawn = layout(process);
+        expect(drawn.cards.map((card) => card.id)).toContain('lost');
+    });
+});

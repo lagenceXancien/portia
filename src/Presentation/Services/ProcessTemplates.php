@@ -485,7 +485,16 @@ class ProcessTemplates
         }
         if (in_array($type, [...self::ANSWERED, 'wait', 'client'], true)) {
             $days = max(0, min(30, (int) ($config['remind_days'] ?? 0)));
-            if ($days > 0) {
+            // A rhythm (11/11): the days between two reminders, one after each, then no more.
+            $plan = array_slice(array_values(array_filter(
+                array_map(static fn (mixed $one): int => max(0, min(365, (int) $one)), (array) ($config['remind_plan'] ?? [])),
+            )), 0, 6);
+            if ($plan !== []) {
+                $kept['remind_plan'] = $plan;
+                if (!empty($config['remind_who'])) {
+                    $kept['remind_who'] = self::who($config['remind_who'], $label);
+                }
+            } elseif ($days > 0) {
                 $kept['remind_days'] = $days;
                 if (!empty($config['remind_who'])) {
                     $kept['remind_who'] = self::who($config['remind_who'], $label);
@@ -733,6 +742,8 @@ class ProcessTemplates
                 static fn (int $index): string => 'option-' . $index,
                 array_keys($node['config']['options']),
             ),
+            // The client may also refuse (11/11): a third way, followed only when one is drawn.
+            $node['type'] === 'client' => ['yes', 'no', 'refused'],
             in_array($node['type'], [...self::GATES, self::IF], true) => ['yes', 'no'],
             in_array($node['type'], [self::TOGETHER, self::EACH], true) => ['next', 'after'],
             default => ['next'],
@@ -751,7 +762,7 @@ class ProcessTemplates
         }
         $silent = (string) ($config['silent'] ?? '');
 
-        return ['due_days' => $due] + (in_array($silent, ['yes', 'no'], true) ? ['silent' => $silent] : []);
+        return ['due_days' => $due] + (in_array($silent, ['yes', 'no', 'refused'], true) ? ['silent' => $silent] : []);
     }
 
     private static function askConfig(array $config, string $label): array

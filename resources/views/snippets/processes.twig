@@ -219,6 +219,10 @@
 									x-model="reasons[run.id + item.node.id]">
 								<button type="button" class="button button-sm button-outline" :disabled="busy" @click="clientAnswered(run, item.node.id, 'yes')">{{ p__('button', 'Approved') }}</button>
 								<button type="button" class="button button-sm button-outline" :disabled="busy" @click="clientAnswered(run, item.node.id, 'no')">{{ p__('button', 'Changes asked') }}</button>
+								{# A refusal (11/11): offered only when the process draws its way. #}
+								<template x-if="run.edges.some((edge) => edge.from === item.node.id && edge.port === 'refused')">
+									<button type="button" class="button button-sm button-outline" :disabled="busy" @click="clientAnswered(run, item.node.id, 'refused')">{{ p__('button', 'Refused') }}</button>
+								</template>
 							</div>
 						</div>
 					</template>

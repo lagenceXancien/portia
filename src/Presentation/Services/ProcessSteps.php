@@ -449,13 +449,18 @@ class ProcessSteps
         $process = (string) $run['payload']['name'];
         $label = $node['label'] !== '' ? $node['label'] : $process;
         $kept = [];
-        $days = (int) ($config['remind_days'] ?? 0);
-        if ($days > 0 && $now >= (int) ($step['reminded_at'] ?? $started) + 86400 * $days) {
+        // A rhythm (11/11): one reminder after each of its delays, then no more; else every so many days.
+        $plan = array_values(array_filter(array_map('intval', (array) ($config['remind_plan'] ?? []))));
+        $sent = (int) ($step['reminders'] ?? 0);
+        $days = $plan !== [] ? ($plan[$sent] ?? 0) : (int) ($config['remind_days'] ?? 0);
+        $since = (int) ($step['reminded_at'] ?? $started);
+        if ($days > 0 && $now >= self::dueAt($since, $days, self::countsWorkingDays($run))) {
             $this->tellAll($run, self::reminded($config, $step), $folder, $launcher, static fn (): string => __(
                 'Reminder: “:step” of the process “:name” is still waiting.',
                 [':step' => $label, ':name' => $process],
             ));
             $kept['reminded_at'] = $now;
+            $kept['reminders'] = $sent + 1;
         }
         $due = (int) ($config['due_days'] ?? 0);
         $falls = self::dueAt($started, $due, self::countsWorkingDays($run));

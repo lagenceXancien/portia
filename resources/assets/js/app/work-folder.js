@@ -709,16 +709,18 @@ export function workFolderView() {
       }
       // No answer in time (08/11): the way written for it.
       if (item.node.type === 'client' && step.silent) {
+        if (step.port === 'refused') return __('No answer in time: goes on as refused');
         return step.port === 'yes' ? __('No answer in time: goes on as approved') : __('No answer in time: goes on as changes asked');
       }
       // Noted by hand (08/11): say who.
       if (item.node.type === 'client' && step.answer) {
+        if (step.port === 'refused') return __('Refused, noted by :name', { ':name': step.answer.by });
         return step.port === 'yes'
           ? __('Approved, noted by :name', { ':name': step.answer.by })
           : __('Changes asked, noted by :name', { ':name': step.answer.by });
       }
       if (step.port === 'yes') return p__('process', 'Approved');
-      if (step.port === 'no') return p__('process', 'Refused');
+      if (step.port === 'no' || step.port === 'refused') return p__('process', 'Refused');
       return p__('process', 'Done');
     },
 

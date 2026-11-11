@@ -178,6 +178,33 @@ final class ProcessTags
         return self::length($text);
     }
 
+    /**
+     * Several delays in a row, « 3 jours, 7 jours, puis 14 jours » (11/11): the days between two reminders.
+     * One delay alone is not a rhythm; a piece that is not a length of time gives none.
+     *
+     * @return list<int>
+     */
+    public static function rhythm(string $text): array
+    {
+        $pieces = array_values(array_filter(array_map(
+            static fn (string $piece): string => trim((string) preg_replace('/^(?:apres|after)\s+/u', '', trim($piece))),
+            preg_split('/,|\bpuis\b|\bthen\b/u', self::plain($text)) ?: [],
+        )));
+        if (count($pieces) < 2) {
+            return [];
+        }
+        $plan = [];
+        foreach ($pieces as $piece) {
+            $length = self::duration($piece);
+            if ($length === null || $length[0] < 1) {
+                return [];
+            }
+            $plan[] = min(365, $length[0]);
+        }
+
+        return array_slice($plan, 0, 6);
+    }
+
     /** Whether a length of time is said in working days: « ouvrés », « ouvrables », « working ». */
     public static function working(string $text): bool
     {
@@ -385,10 +412,16 @@ final class ProcessTags
             if ($part === '') {
                 continue;
             }
-            $answer = '/^(?:si|if)\s+(oui|non|yes|no)\s*' . self::ARROW . '\s*#(' . self::REF . ')$/iu';
+            // « si refus → #x » (11/11): the third answer of the client, a refusal.
+            $answer = '/^(?:si|if)\s+(oui|non|yes|no|refus\p{L}*)\s*' . self::ARROW . '\s*#(' . self::REF . ')$/iu';
             $named = '/^(?:si|if)\s+«\s*(.+?)\s*»\s*(?:' . self::ARROW . '\s*#(' . self::REF . '))?$/su';
             if (preg_match($answer, $part, $match)) {
-                $step[in_array(mb_strtolower($match[1]), ['oui', 'yes'], true) ? 'yes' : 'no'] = $match[2];
+                $said = mb_strtolower($match[1]);
+                $step[match (true) {
+                    in_array($said, ['oui', 'yes'], true) => 'yes',
+                    in_array($said, ['non', 'no'], true) => 'no',
+                    default => 'refused',
+                }] = $match[2];
             } elseif (preg_match('/^' . self::ARROW . '\s*#(' . self::REF . ')$/u', $part, $match)) {
                 $step['then'] = $match[1];
             } elseif (preg_match($named, $part, $match)) {
@@ -681,12 +714,19 @@ final class ProcessTags
                     '',
                     self::plain($every),
                 );
-                $length = self::duration($every) ?? (in_array($every, ['jour', 'day'], true) ? [1, 0] : null);
-                if ($length === null || $length[0] < 1) {
-                    self::warn($read, __('“:value” is not a number of days: no reminder.', [':value' => $value]));
-                    break;
+                $read['working_days'] = $read['working_days'] || self::working($every);
+                // « 3 jours, 7 jours, puis 14 jours » (11/11): one reminder after each delay, then no more.
+                $plan = self::rhythm($every);
+                if ($plan !== []) {
+                    $step['remind_plan'] = $plan;
+                } else {
+                    $length = self::duration($every) ?? (in_array($every, ['jour', 'day'], true) ? [1, 0] : null);
+                    if ($length === null || $length[0] < 1) {
+                        self::warn($read, __('“:value” is not a number of days: no reminder.', [':value' => $value]));
+                        break;
+                    }
+                    $step['remind_days'] = $length[0];
                 }
-                $step['remind_days'] = $length[0];
                 $whom = trim(ltrim(trim((string) $whom), '@'));
                 if ($whom !== '') {
                     $step['remind_who'] = self::launched([$whom])[0];
@@ -697,7 +737,8 @@ final class ProcessTags
                 $said = self::plain($value);
                 $step['silent'] = match (true) {
                     (bool) preg_match('/^(oui|yes|approuve|accept)/u', $said) => 'yes',
-                    (bool) preg_match('/^(non|no\b|modif|refus|change)/u', $said) => 'no',
+                    (bool) preg_match('/^(refus|reject|decline)/u', $said) => 'refused',
+                    (bool) preg_match('/^(non|no\b|modif|change)/u', $said) => 'no',
                     (bool) preg_match('/^(attendre|wait)/u', $said) => '',
                     default => null,
                 };
