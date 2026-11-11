@@ -180,7 +180,36 @@
 						</div>
 					</div>
 
-					<div class="justify-self-end"></div>
+					{# The owner holds a position too (11/11): a process may be launched by one, or give it tasks. #}
+					<template x-if="$store.user.id == $store.workspace.owner.id">
+						<div class="order-last col-span-4 justify-self-end md:order-none md:col-span-1 md:w-40">
+							<div class="relative" @click.outside="$refs.positions.removeAttribute('data-open')">
+								<button type="button" class="flex gap-2 justify-between items-center w-full input text-start"
+									aria-label="{{ p__('label', 'Positions')|e('html_attr') }}"
+									:disabled="!$store.agentAccess.loaded || $store.agentAccess.failed"
+									@click="$refs.positions.toggleAttribute('data-open')">
+									<span class="truncate" :class="{ 'text-content-dimmed': !$store.agentAccess.positionsOf($store.workspace.owner.id).length }"
+										x-text="$store.agentAccess.positionNames($store.workspace.owner.id) || '{{ __('No position')|e('js') }}'"></span>
+									<i class="ti ti-chevron-down text-content-dimmed"></i>
+								</button>
+								<div class="w-64 menu" x-ref="positions">
+									<ul>
+										<template x-for="p in $store.agentAccess.positions" :key="p.id">
+											<li>
+												<label class="cursor-pointer menu-item">
+													<input type="checkbox" class="checkbox" :checked="$store.agentAccess.holds($store.workspace.owner.id, p.id)" @change="$store.agentAccess.togglePosition($store.workspace.owner.id, p.id)">
+													<span class="truncate" x-text="p.name"></span>
+												</label>
+											</li>
+										</template>
+										<template x-if="!$store.agentAccess.positions.length">
+											<li class="px-4 py-2 text-sm text-content-dimmed">{{ __('No position yet.') }}</li>
+										</template>
+									</ul>
+								</div>
+							</div>
+						</div>
+					</template>
 				</li>
 
 				<template x-for="u in $store.workspace.users" :key="u.id">
@@ -217,7 +246,7 @@
 							</div>
 						</div>
 
-						{# The owner gives each member one position (trou n°3). #}
+						{# The owner gives each member their positions, one or several (trou n°3, 11/11). #}
 						<template x-if="$store.user.id == $store.workspace.owner.id">
 							<div class="grid grid-cols-2 order-last col-span-4 gap-2 md:order-none md:col-span-1 md:w-80">
 								<select class="input" aria-label="{{ p__('label', 'Role')|e('html_attr') }}"
@@ -228,14 +257,31 @@
 									<option value="editor" :selected="($store.agentAccess.member(u.id).role || 'editor') === 'editor'">{{ p__('input-value', 'Editor') }}</option>
 									<option value="manager" :selected="$store.agentAccess.member(u.id).role === 'manager'">{{ p__('input-value', 'Manager') }}</option>
 								</select>
-								<select class="input" aria-label="{{ p__('label', 'Position')|e('html_attr') }}"
-									:disabled="!$store.agentAccess.loaded || $store.agentAccess.failed"
-									@change="$store.agentAccess.setPosition(u.id, $event.target.value)">
-									<option value="" :selected="!$store.agentAccess.positionOf(u.id)">{{ __('No position') }}</option>
-									<template x-for="p in $store.agentAccess.positions" :key="p.id">
-										<option :value="p.id" x-text="p.name" :selected="$store.agentAccess.positionOf(u.id) === p.id"></option>
-									</template>
-								</select>
+								<div class="relative" @click.outside="$refs.positions.removeAttribute('data-open')">
+									<button type="button" class="flex gap-2 justify-between items-center w-full input text-start"
+										aria-label="{{ p__('label', 'Positions')|e('html_attr') }}"
+										:disabled="!$store.agentAccess.loaded || $store.agentAccess.failed"
+										@click="$refs.positions.toggleAttribute('data-open')">
+										<span class="truncate" :class="{ 'text-content-dimmed': !$store.agentAccess.positionsOf(u.id).length }"
+											x-text="$store.agentAccess.positionNames(u.id) || '{{ __('No position')|e('js') }}'"></span>
+										<i class="ti ti-chevron-down text-content-dimmed"></i>
+									</button>
+									<div class="w-64 menu" x-ref="positions">
+										<ul>
+											<template x-for="p in $store.agentAccess.positions" :key="p.id">
+												<li>
+													<label class="cursor-pointer menu-item">
+														<input type="checkbox" class="checkbox" :checked="$store.agentAccess.holds(u.id, p.id)" @change="$store.agentAccess.togglePosition(u.id, p.id)">
+														<span class="truncate" x-text="p.name"></span>
+													</label>
+												</li>
+											</template>
+											<template x-if="!$store.agentAccess.positions.length">
+												<li class="px-4 py-2 text-sm text-content-dimmed">{{ __('No position yet.') }}</li>
+											</template>
+										</ul>
+									</div>
+								</div>
 							</div>
 						</template>
 
@@ -391,7 +437,7 @@
 					<div class="flex justify-between items-center gap-4">
 						<div>
 							<h2>{{ p__('heading', 'Positions') }}</h2>
-							<div class="text-sm text-content-dimmed">{{ __('Give each member one position. Agents open to a position, or to a person.') }}</div>
+							<div class="text-sm text-content-dimmed">{{ __('Give each member their positions, one or several. Agents open to a position, or to a person.') }}</div>
 						</div>
 
 						<button type="button" class="w-9 h-9 rounded-full md:rounded-md md:w-auto button button-sm button-accent" @click="$store.agentAccess.edit()" :disabled="!$store.agentAccess.loaded || $store.agentAccess.failed">
@@ -976,7 +1022,7 @@
 
 	<modal-element name="workspace-name" x-data="workspace">
 		<x-form>
-			<form class="flex flex-col gap-8 modal" @submit.prevent="rename($store.workspace.id, $refs.name.value)">
+			<form class="flex flex-col gap-6 modal" @submit.prevent="rename($store.workspace.id, $refs.name.value)">
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl">{{ p__('heading', 'Rename workspace') }}</h2>
 
@@ -988,12 +1034,12 @@
 					<input type="text" class="mt-2 input" id="workspace-name" required x-ref="name" :value.trim="$store.workspace.name">
 				</div>
 
-				<div class="flex gap-4 justify-end">
-					<button type="button" class="button button-outline" @click="modal.close()" type="button">
+				<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+					<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()" type="button">
 						{{ p__('button', 'Cancel') }}
 					</button>
 
-					<button type="submit" class="button button-accent" :processing="isProcessing">
+					<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isProcessing">
 						{% include "/snippets/spinner.twig" %}
 
 						{{ p__('button', 'Save changes') }}
@@ -1005,7 +1051,7 @@
 
 	<modal-element name="workspace-invite" x-data="workspace">
 		<x-form>
-			<form class="flex flex-col gap-8 modal" @submit.prevent="inviteMember($store.workspace.id, $refs.email.value)">
+			<form class="flex flex-col gap-6 modal" @submit.prevent="inviteMember($store.workspace.id, $refs.email.value)">
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl">{{ p__('heading', 'Invite member') }}</h2>
 
@@ -1020,12 +1066,12 @@
 					<input type="email" class="mt-2 input" id="workspace-member-email" required x-ref="email" placeholder="">
 				</div>
 
-				<div class="flex gap-4 justify-end">
-					<button type="button" class="button button-outline" type="button" @click="modal.close()">
+				<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+					<button type="button" class="button button-outline justify-center w-full sm:w-auto" type="button" @click="modal.close()">
 						{{ p__('button', 'Cancel') }}
 					</button>
 
-					<button type="submit" class="button button-accent" :processing="isProcessing">
+					<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isProcessing">
 						{% include "/snippets/spinner.twig" %}
 
 						{{ p__('button', 'Send invitation') }}
