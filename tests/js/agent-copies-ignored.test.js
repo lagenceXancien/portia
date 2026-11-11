@@ -1,68 +1,94 @@
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
-import picomatch from 'picomatch';
-import { normalizePath } from 'vite';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createServer, normalizePath } from 'vite';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import viteConfig from '../../vite.config.mjs';
 
 // Agents build in full copies of the repo under .claude/worktrees (issue #272).
 
-const mainRoot = path.resolve('/srv/portia');
-const copyRoot = path.join(mainRoot, '.claude', 'worktrees', 'agent-copy');
+const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'portia-watch-')));
+afterAll(() => fs.rmSync(scratch, { recursive: true, force: true }));
 
-// The config as Vite resolves it for `npm run dev`, started from `root`.
-function devConfig(root) {
+// A checkout with an agent's copy of the repo in it.
+function checkout(name) {
+    const root = path.join(scratch, name);
+    for (const file of [
+        'resources/assets/js/app/index.js',
+        'resources/views/layouts/app.twig',
+        'scripts/install-local-cron.ps1',
+        'var/cache/x.php',
+        'vendor/autoload.php',
+        '.claude/settings.local.json',
+        '.claude/worktrees/agent-copy/resources/assets/js/app/index.js',
+        '.claude/worktrees/agent-copy/resources/views/layouts/app.twig',
+        '.claude/worktrees/agent-copy/public/assets/favicon-192.abc123.png',
+        '.claude/worktrees/agent-copy/.claude/worktrees/nested/resources/x.js',
+    ]) {
+        fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+        fs.writeFileSync(path.join(root, file), '');
+    }
+    return root;
+}
+
+// `npm run dev` started from `root`: the real config, as Vite calls it, and
+// Vite's own file watcher. Returns the directories it watches, relative to
+// root, once the scan has reached the `expected` ones and settled.
+async function watchedDirectories(root, expected) {
     vi.spyOn(process, 'cwd').mockReturnValue(root);
+    let config;
     try {
-        return viteConfig({ command: 'serve', mode: 'development' });
+        config = viteConfig({ command: 'serve', mode: 'development' });
     } finally {
         vi.restoreAllMocks();
     }
-}
 
-// Vite hands server.watch.ignored to chokidar, which normalises each entry,
-// adds "<entry>/**" for plain paths and tests absolute file paths with
-// anymatch/picomatch in dot mode.
-function watcherIgnores(root) {
-    const ignored = devConfig(root).server.watch.ignored.map((entry) => normalizePath(path.join('', entry)));
-    const matchers = ignored
-        .concat(ignored.filter((entry) => !picomatch.scan(entry).isGlob).map((entry) => entry + '/**'))
-        .map((entry) => picomatch(entry, { dot: true }));
-
-    return (file) => matchers.some((match) => match(normalizePath(path.join(root, file))));
+    const server = await createServer({
+        ...config,
+        configFile: false,
+        root,
+        logLevel: 'silent',
+        cacheDir: path.join(root, 'node_modules/.vite'),
+        optimizeDeps: { noDiscovery: true, include: [] },
+        server: { ...config.server, middlewareMode: true, hmr: false, ws: false },
+    });
+    try {
+        // chokidar's "ready" fires early when some watched paths are missing
+        // (the .env files here): wait for the scan to settle instead.
+        let watched = [];
+        for (let stable = 0, deadline = Date.now() + 15000; stable < 6 && Date.now() < deadline;) {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            const now = Object.keys(server.watcher.getWatched())
+                .map((directory) => normalizePath(path.relative(root, directory))).sort();
+            stable = expected.every((directory) => now.includes(directory)) && now.join() === watched.join() ? stable + 1 : 0;
+            watched = now;
+        }
+        return watched;
+    } finally {
+        await server.close();
+    }
 }
 
 describe('dev server watcher', () => {
-    afterEach(() => vi.restoreAllMocks());
+    it('leaves out the agents\' copies and still watches the sources', async () => {
+        const sources = ['resources/assets/js/app', 'resources/views/layouts'];
+        const watched = await watchedDirectories(checkout('main'), sources);
 
-    it('ignores the agents\' copies of the repo', () => {
-        const ignores = watcherIgnores(mainRoot);
+        expect(watched).toEqual(expect.arrayContaining(sources));
+        expect(watched.filter((directory) => directory === '.claude' || directory.startsWith('.claude/'))).toEqual([]);
+        // The earlier ignores still hold.
+        expect(watched).not.toContain('scripts');
+        expect(watched).not.toContain('var/cache');
+        expect(watched).not.toContain('vendor');
+    }, 30000);
 
-        expect(ignores('.claude/worktrees/agent-copy/public/assets/favicon-192.abc123.png')).toBe(true);
-        expect(ignores('.claude/worktrees/agent-copy/resources/assets/js/app/index.js')).toBe(true);
-        expect(ignores('.claude/worktrees/agent-copy')).toBe(true);
-        expect(ignores('.claude/settings.local.json')).toBe(true);
-    });
+    it('still watches its own sources when started inside an agent copy', async () => {
+        const sources = ['resources/assets/js/app', 'resources/views/layouts', 'public/assets'];
+        const watched = await watchedDirectories(path.join(checkout('copy'), '.claude/worktrees/agent-copy'), sources);
 
-    it('still watches the sources and keeps the earlier ignores', () => {
-        const ignores = watcherIgnores(mainRoot);
-
-        expect(ignores('resources/assets/js/app/index.js')).toBe(false);
-        expect(ignores('resources/views/layouts/app.twig')).toBe(false);
-        expect(ignores('resources/assets/css/index.css')).toBe(false);
-        expect(ignores('scripts/install-local-cron.ps1')).toBe(true);
-        expect(ignores('var/cache/x.php')).toBe(true);
-        expect(ignores('vendor/autoload.php')).toBe(true);
-        expect(ignores('.pnpm-store/v3/x')).toBe(true);
-    });
-
-    it('still watches its own sources when started inside an agent copy', () => {
-        const ignores = watcherIgnores(copyRoot);
-
-        expect(ignores('resources/assets/js/app/index.js')).toBe(false);
-        expect(ignores('resources/views/layouts/app.twig')).toBe(false);
-        expect(ignores('.claude/worktrees/nested/resources/x.js')).toBe(true);
-    });
+        expect(watched).toEqual(expect.arrayContaining(sources));
+        expect(watched.filter((directory) => directory === '.claude' || directory.startsWith('.claude/'))).toEqual([]);
+    }, 30000);
 });
 
 // Docker's .dockerignore semantics (moby/patternmatcher): patterns are
