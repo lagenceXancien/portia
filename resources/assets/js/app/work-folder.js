@@ -1248,7 +1248,7 @@ export function workFolderView() {
 
     boardWords() {
       return {
-        head: [__('Folder'), __('Stage'), __('Since'), __('Process under way'), __('Step under way'), __('With')],
+        head: [__('Folder'), p__('tracking', 'Stage'), __('Since'), __('Process under way'), __('Step under way'), __('With')],
         yes: p__('process', 'Yes'), no: p__('process', 'No'),
         day: (at) => new Date(at * 1000).toLocaleDateString(document.documentElement.lang || undefined),
       };
