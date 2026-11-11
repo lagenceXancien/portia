@@ -42,6 +42,7 @@ use Ai\Infrastructure\Services\Tools\EditorDocumentContext;
 use Ai\Infrastructure\Services\Tools\EditorDocumentEdit;
 use Ai\Infrastructure\Services\Tools\MeetingTranscript;
 use Ai\Infrastructure\Services\Tools\SideDiscussionContext;
+use Ai\Infrastructure\Services\Tools\ProcessDrawingContext;
 use Ai\Infrastructure\Services\Tools\KnowledgeBase;
 use Ai\Infrastructure\Services\Tools\PickVoice;
 use Ai\Infrastructure\Services\Tools\EmbeddingSearch;
@@ -344,6 +345,11 @@ class AiModuleBootstrapper implements BootstrapperInterface
         $collection->add(
             SideDiscussionContext::LOOKUP_KEY,
             SideDiscussionContext::class
+        );
+
+        $collection->add(
+            ProcessDrawingContext::LOOKUP_KEY,
+            ProcessDrawingContext::class
         );
 
         $collection->add(
