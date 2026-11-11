@@ -590,13 +590,13 @@ assistant(
 	} %}
 
 	<modal-element name="assistant-public-sources-modal">
-		<form class="flex flex-col gap-8 modal" @submit.prevent="confirmPublicSources()">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="confirmPublicSources()">
 			<div class="flex flex-col gap-2">
 				<h2 class="text-xl">{{ p__('heading', 'Publish assistant') }}</h2>
 				<p class="text-content-dimmed">{{ __('This assistant has sources. Do you want to publish it?') }}</p>
 			</div>
 
-			<div class="flex gap-2 items-center">
+			<div class="flex flex-wrap-reverse gap-2 items-center">
 				<button class="grow button button-outline" type="button" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
 				<button class="grow button" type="submit" :processing="isProcessing">
 					{% include "/snippets/spinner.twig" %}

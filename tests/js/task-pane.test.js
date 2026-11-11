@@ -103,6 +103,8 @@ describe('a folder in four tabs (lot 3, 09/11)', async () => {
         expect(panelFromAddress('overview', '')).toBe('overview');
         expect(panelFromAddress('overview', '?panel=tracking')).toBe('overview');
         expect(panelFromAddress('overview', '?panel=consumption')).toBe('overview');
+        expect(panelFromAddress('overview', '?panel=activity')).toBe('processes');
+        expect(panelFromAddress('overview', '?panel=contents')).toBe('documents');
         expect(panelFromAddress('overview', '?panel=links')).toBe('links');
     });
 

@@ -115,6 +115,15 @@ class Preferences implements JsonSerializable
      *
      * @var array<string>
      */
+    /**
+     * The steps of the « Create from Claude » guide the user has really done, each recorded by the
+     * studios' MCP endpoint when it happens: `connected`, `listed`, `created`.
+     *
+     * @var list<string>
+     */
+    public readonly array $studioMcp;
+    public const STUDIO_MCP_STEPS = ['connected', 'listed', 'created'];
+
     private readonly array $defined;
 
     /**
@@ -173,6 +182,11 @@ class Preferences implements JsonSerializable
             $data['color_palettes'] ?? []
         );
 
+        $this->studioMcp = array_values(array_intersect(
+            self::STUDIO_MCP_STEPS,
+            (array) ($data['studio_mcp'] ?? [])
+        ));
+
         $this->defined = array_values(array_intersect(
             array_keys(self::defaults()),
             array_keys($data)
@@ -207,6 +221,7 @@ class Preferences implements JsonSerializable
             'marketing' => $this->marketing,
             'template_source_defaults' => $this->templateSourceDefaults,
             'color_palettes' => $this->colorPalettes,
+            'studio_mcp' => $this->studioMcp,
         ];
     }
 
@@ -291,6 +306,7 @@ class Preferences implements JsonSerializable
             'marketing' => false,
             'template_source_defaults' => [],
             'color_palettes' => [],
+            'studio_mcp' => [],
         ];
     }
 

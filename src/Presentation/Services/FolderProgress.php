@@ -7,6 +7,7 @@ namespace Presentation\Services;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Ramsey\Uuid\Uuid;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
@@ -78,6 +79,8 @@ final class FolderProgress
                 'tasks_count' => $tasks[$id]['open'] ?? 0,
                 'late_tasks_count' => $tasks[$id]['late'] ?? 0,
                 'people' => self::busiest($tasks[$id]['people'] ?? []),
+                // Everyone holding an open task there (11/11), with how many and how many late: the workload.
+                'load' => array_values($tasks[$id]['people'] ?? []),
             ];
         }
 
@@ -121,6 +124,43 @@ final class FolderProgress
             'current' => $current,
             'blocked' => ($run['status'] ?? '') === 'blocked',
         ];
+    }
+
+    /**
+     * Where a step stands among the run's real steps, as « step 2 of 5 » (finishing pass, 10/11).
+     *
+     * @return array{process_step: int, process_steps: int}|array{}
+     */
+    public static function position(array $run, string $nodeId): array
+    {
+        $ids = [];
+        foreach ((array) ($run['payload']['nodes'] ?? []) as $node) {
+            if (!in_array($node['type'] ?? '', self::MARKS, true)) {
+                $ids[] = (string) ($node['id'] ?? '');
+            }
+        }
+        $place = array_search($nodeId, $ids, true);
+
+        return $place === false ? [] : ['process_step' => $place + 1, 'process_steps' => count($ids)];
+    }
+
+    /**
+     * The workspace's clients that are not in the trash: the board's « No stage » column (10/11).
+     *
+     * @SuppressWarnings(PHPMD.StaticAccess)
+     *
+     * @return list<string>
+     */
+    public function clientIds(string $workspaceId): array
+    {
+        $rows = $this->connection->fetchFirstColumn(
+            "SELECT id FROM work_folder WHERE workspace_id = :workspace AND type = 'client' AND deleted_at IS NULL",
+            ['workspace' => Uuid::fromString($workspaceId)->getBytes()],
+            // Typed as binary: SQLite never matches a binary id sent as text.
+            ['workspace' => ParameterType::BINARY],
+        );
+
+        return array_map(static fn (mixed $bytes): string => Uuid::fromBytes((string) $bytes)->toString(), $rows);
     }
 
     /**
@@ -180,8 +220,13 @@ final class FolderProgress
         }
         if ($row['user_id'] !== null) {
             $user = Uuid::fromBytes($row['user_id'])->toString();
-            $figures['people'][$user] ??= ['id' => $user, 'name' => trim($row['first_name'] . ' ' . $row['last_name']), 'total' => 0];
+            $figures['people'][$user] ??= [
+                'id' => $user, 'name' => trim($row['first_name'] . ' ' . $row['last_name']), 'total' => 0, 'late' => 0,
+            ];
             $figures['people'][$user]['total']++;
+            if ($row['due_at'] !== null && (string) $row['due_at'] < $today) {
+                $figures['people'][$user]['late']++;
+            }
         }
 
         return $figures;

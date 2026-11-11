@@ -62,7 +62,7 @@ list("/sources",
 	   menu or by the /app/sources?add=sharepoint deep link. #}
 	<template x-if="!$store.workspace.is_personal && $store.user.id == $store.workspace.owner.id">
 		<modal-element name="sharepoint-source-modal">
-			<div x-data="sharePointSourcePicker()" @sharepoint-source-open.window="show()" class="flex flex-col gap-8 modal">
+			<div x-data="sharePointSourcePicker()" @sharepoint-source-open.window="show()" class="flex flex-col gap-6 modal">
 				<div class="flex gap-4 justify-between items-start">
 					<div>
 						<h2 class="text-xl">{{ __('Add a SharePoint source') }}</h2>
@@ -595,7 +595,7 @@ list("/sources",
 		<template x-if="currentResource">
 			<div x-data="source({source: currentResource})">
 				<x-form>
-					<form class="flex flex-col gap-8 modal" @submit.prevent="edit">
+					<form class="flex flex-col gap-6 modal" @submit.prevent="edit">
 						<div class="flex justify-between items-center">
 							<h2 class="text-xl">{{ p__('heading', 'Edit source') }}</h2>
 
@@ -650,12 +650,12 @@ list("/sources",
 							</div>
 						</div>
 
-						<div class="flex gap-4 justify-end">
-							<button type="button" class="button button-outline" @click="modal.close(); currentResource = null" type="button">
+						<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+							<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close(); currentResource = null" type="button">
 								{{ p__('button', 'Cancel') }}
 							</button>
 
-							<button type="submit" class="button" :processing="isProcessing">
+							<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isProcessing">
 								{% include "/snippets/spinner.twig" %}
 
 								<span>{{ p__('button', 'Save') }}</span>

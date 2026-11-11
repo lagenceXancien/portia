@@ -206,6 +206,26 @@ export function accountView() {
             toast.error(this.loginMethodError);
         },
 
+        /**
+         * The « Create from Claude » guide: the steps Claude has really done (recorded by the studios'
+         * MCP endpoint) tick themselves while the page is open. Only the preferences are taken from the
+         * answer: its key is masked, and would hide the one just generated.
+         */
+        watchStudioMcp() {
+            const read = () => api.get('/account')
+                .then(response => this.user.preferences = response.data.preferences)
+                .catch(() => { });
+            const timer = setInterval(() => {
+                if ((this.user.preferences?.studio_mcp || []).length >= 3) {
+                    clearInterval(timer);
+                } else if (!document.hidden && this.user.api_key) {
+                    read();
+                }
+            }, 4000);
+
+            read();
+        },
+
         revokeApiKey() {
             if (this.revokingApiKey) {
                 return;

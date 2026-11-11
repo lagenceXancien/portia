@@ -19,7 +19,8 @@ test('The owner creates a team, files a client in it and moves another one there
   const form = page.locator('form', { has: page.locator('#work-folder-name') });
   const create = async (type: string, name: string, unit?: string) => {
     await page.getByRole('button', { name: 'Nouveau dossier' }).first().click();
-    await form.locator(`input[name="work-folder-type"][value="${type}"]`).check({ force: true });
+    // A visually hidden radio may sit outside the window's scroll: clicked as the browser would, not by position.
+    await form.locator(`input[name="work-folder-type"][value="${type}"]`).dispatchEvent('click');
     await form.locator('#work-folder-name').fill(name);
     if (unit) {
       await expect(form.locator('label[for="work-folder-unit"]')).toBeVisible();

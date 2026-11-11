@@ -8,7 +8,7 @@ customCredits({
 {% endset %}
 
 <modal-element name="custom-credits">
-	<form class="flex flex-col gap-8 modal" method="GET" action="/app/billing/checkout/custom" x-data="{{ xdata|e('html_attr') }}" @submit="isProcessing = true">
+	<form class="flex flex-col gap-6 modal" method="GET" action="/app/billing/checkout/custom" x-data="{{ xdata|e('html_attr') }}" @submit="isProcessing = true">
 		<div class="flex justify-between items-center">
 			<h2 class="text-xl">{{ p__('heading', 'Purchase add-on credits') }}</h2>
 
