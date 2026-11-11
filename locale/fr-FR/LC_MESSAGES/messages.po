@@ -50013,3 +50013,10 @@ msgstr "Il est écrit dans la tâche, prêt à copier. {Une question} devient sa
 
 msgid "The answer to “:question”"
 msgstr "La réponse à « :question »"
+
+msgid "Give each member their positions, one or several. Agents open to a position, or to a person."
+msgstr "Donnez à chaque membre son ou ses postes. Un Agent s’ouvre à un poste, ou à une personne."
+
+msgctxt "label"
+msgid "Positions"
+msgstr "Postes"

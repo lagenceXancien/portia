@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\Services;
 
+use AgentWork\Application\AgentAudience;
 use AgentWork\Application\AgentDefinitions;
 use AgentWork\Application\MissionService;
 use AgentWork\Domain\AuthorizationMode;
@@ -279,7 +280,7 @@ class ProcessSteps
             foreach ($this->assignees->candidates($folder) as $candidate) {
                 $candidateId = (string) $candidate->getId();
                 $match = $who['type'] === 'position'
-                    ? ($members[$candidateId] ?? null) === $wanted
+                    ? in_array($wanted, AgentAudience::held($members, $candidateId), true)
                     : $candidateId === $wanted;
                 if ($match) {
                     $found[$candidateId] = $candidate;
