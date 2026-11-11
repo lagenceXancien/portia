@@ -109,36 +109,16 @@ const FINDER = `window.__studio = (kind) => {
     return null;
 }`;
 
-/**
- * A send clears the open item (`preview = null`) while the header and the
- * Details pane still show it through x-modelable: their bindings run once more
- * on a null item before their x-if drops them, and an x-for inside them runs on
- * a torn-down element. Not Remix's doing: any send from an open item does it,
- * on main too. Kept apart, logged, and allowed only at the second send.
- */
-const SEND_TEARDOWN = 'sent again after Remix';
-const isSendTeardown = (step: string, message: string) => step === SEND_TEARDOWN
-    && (/^Cannot read properties of null \(reading '\w+'\)$/.test(message)
-        || message === "Cannot read properties of undefined (reading 'forEach')");
-
 /** The page's errors, each with the step it happened in. */
 function watchErrors(page: Page) {
     const errors: string[] = [];
-    const teardown: string[] = [];
     let current = 'setup';
     // An Alpine error names the expression it ran: kept, so a report says which binding threw.
     page.on('pageerror', error => {
         const expression = /\[Alpine\] (.*?) \(eval at/.exec(error.stack || '')?.[1];
-        const line = `${current}: ${error.message}${expression ? ` [${expression.slice(0, 80)}]` : ''}`;
-        (isSendTeardown(current, error.message) ? teardown : errors).push(line);
+        errors.push(`${current}: ${error.message}${expression ? ` [${expression.slice(0, 80)}]` : ''}`);
     });
-    return {
-        errors,
-        step: (name: string) => { current = name; },
-        teardown: () => {
-            if (teardown.length) console.log(`${teardown.length} errors of the closed item's header and Details at the send (not Remix): ${teardown.slice(0, 3).join(' | ')}`);
-        },
-    };
+    return { errors, step: (name: string) => { current = name; } };
 }
 
 /**
@@ -414,7 +394,7 @@ test.describe('studio remix sends the original again', () => {
     }
 
     test('image: three references, one from the Library, same request after Remix', async ({ page, baseURL }) => {
-        const { errors, step, teardown } = watchErrors(page);
+        const { errors, step } = watchErrors(page);
         const blocked = await guardPaidCalls(page);
 
         await signIn(page, baseURL);
@@ -534,12 +514,11 @@ test.describe('studio remix sends the original again', () => {
         expect(again.filter(part => part.name === 'images[]')).toHaveLength(3);
 
         expect(blocked, 'no paid call left the page').toEqual([]);
-        teardown();
         expect(errors).toEqual([]);
     });
 
     test('video: key frames, one from the Library, same request after Remix', async ({ page, baseURL }) => {
-        const { errors, step, teardown } = watchErrors(page);
+        const { errors, step } = watchErrors(page);
         const blocked = await guardPaidCalls(page);
 
         await signIn(page, baseURL);
@@ -657,7 +636,6 @@ test.describe('studio remix sends the original again', () => {
         expect(again.filter(part => part.name.startsWith('frame_library_item_')).map(part => part.name)).toEqual([]);
 
         expect(blocked, 'no paid call left the page').toEqual([]);
-        teardown();
         expect(errors).toEqual([]);
     });
 
@@ -665,7 +643,7 @@ test.describe('studio remix sends the original again', () => {
     // and swap need a second file besides the video: left out.
     for (const tool of ['video.edit', 'video.upscale']) {
         test(`video: a source video from the Library (${tool}), same request after Remix`, async ({ page, baseURL }) => {
-            const { errors, step, teardown } = watchErrors(page);
+            const { errors, step } = watchErrors(page);
             const blocked = await guardPaidCalls(page);
 
             await signIn(page, baseURL);
@@ -756,7 +734,6 @@ test.describe('studio remix sends the original again', () => {
             if (moved) expect(settings(again, [])[moved.key]).toEqual([String(moved.value)]);
 
             expect(blocked, 'no paid call left the page').toEqual([]);
-            teardown();
             expect(errors).toEqual([]);
         });
     }
