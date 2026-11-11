@@ -11,7 +11,8 @@ import { expect, test, type Page } from '@playwright/test';
  * one; back on FLUX 3. The prompt and the four references are intact, in the
  * same order. On the one-reference model the warning shows, the three held
  * thumbnails have the amber border and the « Non envoyée » label (owner
- * decisions of 10-11/11), and the request sent holds a single image.
+ * decisions of 10-11/11), and the request sent holds a single image. Back on
+ * FLUX 3 the next request holds the four again, in order.
  *
  * Nothing is generated: the generation endpoints answer from here, as in
  * studio-batch.spec.ts. The references are local files picked in the
@@ -98,14 +99,29 @@ test.describe.serial('studio keeps the references across a model switch (A1, #22
         const errors: string[] = [];
         page.on('pageerror', error => errors.push(error.message));
 
-        // Nothing paid leaves the browser: every generation endpoint answers from here.
-        const sent: Array<{ images: string[]; ids: number; prompt: string | null }> = [];
+        // Nothing paid leaves the browser. Registered first, so the routes below
+        // take precedence: any other write to the AI or library API is stopped
+        // here and fails the test at the end.
+        const unexpected: string[] = [];
+        await page.route(/\/api\/(ai|library)\//, async route => {
+            if (route.request().method() === 'GET') {
+                await route.fallback();
+                return;
+            }
+            unexpected.push(`${route.request().method()} ${route.request().url()}`);
+            await route.abort();
+        });
+
+        // Every generation endpoint answers from here.
+        const sent: Array<{ images: string[]; files: string[]; ids: number; prompt: string | null }> = [];
         await page.route('**/api/ai/images', async route => {
             const body = (route.request().postDataBuffer() || Buffer.alloc(0)).toString('latin1');
             const images = [...body.matchAll(/name="images\[\]"; filename="([^"]*)"/g)].map(match => match[1]);
+            // Every file part, whatever its field: a reference sent as media_*[] counts too.
+            const files = [...body.matchAll(/; filename="([^"]*)"/g)].map(match => match[1]);
             const ids = [...body.matchAll(/name="source_image_ids\[\]"/g)].length;
             const prompt = body.match(/name="prompt"\r\n\r\n([^\r]*)/)?.[1] ?? null;
-            sent.push({ images, ids, prompt });
+            sent.push({ images, files, ids, prompt });
             await route.fulfill({
                 status: 200,
                 contentType: 'application/json',
@@ -205,6 +221,9 @@ test.describe.serial('studio keeps the references across a model switch (A1, #22
             await expect(pileLabels.nth(i)).toHaveText(/^(Non envoyée|Not sent)$/);
             await expect(pileLabels.nth(i)).toHaveAttribute('aria-label', /(1 référence|1 reference)/);
         }
+        const pileThumbs = composer.locator('span.group.rounded-\\[0\\.625rem\\]');
+        await expect(pileThumbs).toHaveCount(4);
+        expect(await pileThumbs.evaluateAll(spans => spans.map(span => span.classList.contains('border-alert'))), 'the first is sent, the three after it held').toEqual([false, true, true, true]);
         const pileBorder = await pile.first().evaluate(el => getComputedStyle(el).borderTopColor);
         const plainBorder = await composer.locator('span.border-line.rounded-\\[0\\.625rem\\]').first().evaluate(el => getComputedStyle(el).borderTopColor);
         expect(pileBorder, 'the held border is not the plain one').not.toBe(plainBorder);
@@ -235,6 +254,7 @@ test.describe.serial('studio keeps the references across a model switch (A1, #22
         await page.locator('form button[type="submit"].size-8').click();
         await expect.poll(() => sent.length, { timeout: 20_000 }).toBe(1);
         expect(sent[0].images, 'one image in the request, the first').toEqual([NAMES[0]]);
+        expect(sent[0].files, 'no other file in the request').toEqual([NAMES[0]]);
         expect(sent[0].ids, 'no library reference sent').toBe(0);
         expect(sent[0].prompt).toBe(PROMPT);
 
@@ -251,9 +271,19 @@ test.describe.serial('studio keeps the references across a model switch (A1, #22
         await expect(back).toHaveCount(4);
         expect(await back.locator('img').evaluateAll(imgs => imgs.map(img => img.getAttribute('alt'))), 'thumbnails in order on FLUX 3').toEqual(NAMES);
         await expect(page.locator('modal-element[name="options"] div.w-28.h-36.border-alert')).toHaveCount(0);
+        await expect(page.locator('modal-element[name="options"]').getByText(/(seule la première sera envoyée|only the first will be sent)/)).toHaveCount(0);
         await page.screenshot({ path: path.join(outputDir, '04-back-on-flux3.png') });
+        await page.evaluate(`modal.close()`);
 
-        expect(sent.length, 'only the one stubbed request was sent').toBe(1);
+        // And FLUX 3 sends the four again, in the same order.
+        await page.locator('form button[type="submit"].size-8').click();
+        await expect.poll(() => sent.length, { timeout: 20_000 }).toBe(2);
+        expect(sent[1].images, 'the four references sent on FLUX 3, same order').toEqual(NAMES);
+        expect(sent[1].files).toEqual(NAMES);
+        expect(sent[1].prompt).toBe(PROMPT);
+
+        expect(sent.length, 'only the two stubbed requests were sent').toBe(2);
+        expect(unexpected, 'no other write reached the AI or library API').toEqual([]);
         expect(errors).toEqual([]);
     });
 });
