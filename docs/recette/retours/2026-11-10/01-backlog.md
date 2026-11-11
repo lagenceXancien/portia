@@ -308,6 +308,8 @@ Côté fournisseur, vérifié le 11/11 sur la page API de `bytedance/seedance-2.
 
 ### Choisir le rôle de chaque image : départ, fin ou référence
 
+> **Mise à jour du 11/11, après les nouveaux commits de `main` (le `main` prime).** Le point d'accès MCP des Studios (a18af72b, `StudioMcpRequestHandler.php:110` et `:213`) envoie déjà les images d'une vidéo comme images clés, dans l'ordre, et dit aux clients « la première est l'image de départ ». Ce comportement sans rôle ne doit pas changer : un test le vérifie, MCP compris. L'outil MCP `create_video` s'ajoute aux clients à mettre à jour, à côté du Studio visuel : soit il passe les rôles, soit sa description est corrigée (elle est fausse pour Seedance 2.5 avec 3 images ou plus, qui partent en références).
+
 #### Constat
 
 En « Créer » avec Seedance 2.5, il n'y a pas d'emplacement pour l'image de départ, et les détails de la génération affichent « Frame type : auto » sans contrôle. Contournement : charger l'image de départ en premier et l'écrire dans le prompt. Attendu : choisir sur chaque vignette « image de départ », « image de fin » ou « référence », selon ce que le modèle accepte.
