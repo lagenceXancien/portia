@@ -2126,6 +2126,7 @@ export function workFolderView() {
     taskComposerOpen: false,
     taskMenu: null,
     taskFilter: 'open',
+    taskMineOnly: false,
     // Who a task can be given to: members who see this folder (trou n°8).
     taskAssignees: [],
     taskAssigneesRequest: null,
@@ -3728,7 +3729,7 @@ export function workFolderView() {
     },
 
     filteredTasks() {
-      return this.tasks.filter((task) => {
+      return this.tasks.filter((task) => !this.taskMineOnly || task.assignee?.id === this.myId()).filter((task) => {
         if (this.taskFilter === 'done') {
           return task.status === 'done';
         }
@@ -3763,6 +3764,7 @@ export function workFolderView() {
         done: __('Completed tasks will remain available here.'),
       };
 
+      if (this.taskMineOnly && this.taskFilter === 'open') return messages.mine;
       return messages[this.taskFilter] || messages.open;
     },
 
