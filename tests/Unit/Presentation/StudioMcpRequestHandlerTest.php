@@ -18,6 +18,7 @@ use Presentation\Services\StudioModels;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\NullLogger;
 use ReflectionClass;
+use User\Domain\Entities\UserEntity;
 
 /** The studios' MCP endpoint speaks the protocol and hands each tool to the studio's own handler. */
 final class StudioMcpRequestHandlerTest extends TestCase
@@ -84,9 +85,31 @@ final class StudioMcpRequestHandlerTest extends TestCase
         self::assertTrue($this->rpc('tools/call', ['name' => 'get_creation', 'arguments' => ['id' => 'nope']])['result']['isError']);
     }
 
-    private function rpc(string $method, array $params = [], ?StudioMcpRequestHandler $handler = null): array
+    public function testAStepReallyDoneIsTickedOnceInTheGuide(): void
+    {
+        $preferences = new \User\Domain\ValueObjects\Preferences(['studio_mcp' => ['connected']]);
+        $user = $this->createMock(UserEntity::class);
+        $user->method('getPreferences')->willReturnCallback(function () use (&$preferences) { return $preferences; });
+        $user->expects(self::once())->method('setPreferences')->willReturnCallback(function (array $patch) use (&$preferences, $user) {
+            $preferences = $preferences->mergeWith(new \User\Domain\ValueObjects\Preferences($patch));
+
+            return $user;
+        });
+        $handler = $this->handler();
+        $this->videos->method('handle')->willReturn(new JsonResponse(['object' => 'video', 'id' => 'v1']));
+        $create = ['name' => 'create_video', 'arguments' => ['model' => 'm', 'prompt' => 'p']];
+
+        $this->rpc('initialize', [], $handler, $user); // already ticked
+        $this->rpc('tools/call', $create, $handler, $user);
+        $this->rpc('tools/call', $create, $handler, $user);
+
+        self::assertSame(['connected', 'created'], $preferences->studioMcp);
+    }
+
+    private function rpc(string $method, array $params = [], ?StudioMcpRequestHandler $handler = null, ?UserEntity $user = null): array
     {
         $request = (new ServerRequest(method: 'POST'))
+            ->withAttribute(UserEntity::class, $user)
             ->withParsedBody(json_decode(json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => $method, 'params' => $params])));
 
         return json_decode((string) ($handler ?? $this->handler())->handle($request)->getBody(), true);
@@ -101,6 +124,7 @@ final class StudioMcpRequestHandlerTest extends TestCase
             $this->videos = $this->createMock(VideoApi::class),
             $this->items = $this->createMock(ReadItemRequestHandler::class),
             new ExceptionMiddleware(new UriFactory(), new NullLogger(), false),
+            $this->createMock(\Doctrine\ORM\EntityManagerInterface::class),
         );
     }
 }
