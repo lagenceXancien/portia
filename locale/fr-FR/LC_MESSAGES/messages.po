@@ -49920,3 +49920,15 @@ msgstr "Ce modèle accepte 1 référence : seule la première sera envoyée."
 
 msgid "This model uses no reference: they are kept for another model."
 msgstr "Ce modèle n’utilise pas de référence : elles sont gardées pour un autre modèle."
+
+msgid "Not sent"
+msgstr "Non envoyée"
+
+msgid "This model accepts 1 reference: this one will not be sent, it is kept for another model."
+msgstr "Ce modèle accepte 1 référence : celle-ci ne sera pas envoyée, elle est gardée pour un autre modèle."
+
+msgid "This model accepts :n references: this one will not be sent, it is kept for another model."
+msgstr "Ce modèle accepte :n références : celle-ci ne sera pas envoyée, elle est gardée pour un autre modèle."
+
+msgid "This model does not use this reference: it is kept for another model."
+msgstr "Ce modèle n’utilise pas cette référence : elle est gardée pour un autre modèle."

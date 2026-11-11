@@ -129,14 +129,16 @@ describe('a reference the model will not send is bordered in amber', () => {
         studio.images = [png('sent.png'), png('held.png')];
         await settle();
 
-        const [sent, held] = [...host.querySelectorAll('button span')];
+        const [sent, held] = [...host.querySelectorAll('button > span')];
 
         expect(held.querySelector('img').getAttribute('src')).toBe('blob:held.png');
         expect(held.classList).toContain('border-alert');
-        expect(held.classList).toContain('opacity-50');
+        // Greyed inside its border, so its « Not sent » label is not (A1, #227).
+        expect(held.firstElementChild.classList).toContain('opacity-50');
+        expect(held.firstElementChild.contains(held.querySelector('img'))).toBe(true);
         expect(held.classList).not.toContain('border-line');
         expect(sent.querySelector('img').getAttribute('src')).toBe('blob:sent.png');
-        expect(sent.classList).not.toContain('opacity-50');
+        expect(sent.firstElementChild.classList).not.toContain('opacity-50');
         expect(sent.classList).toContain('border-line');
         expect(sent.classList).not.toContain('border-alert');
     });
@@ -151,10 +153,11 @@ describe('a reference the model will not send is bordered in amber', () => {
 
         expect(held.querySelector('img').getAttribute('src')).toBe('blob:held.png');
         expect(held.classList).toContain('border-alert');
-        expect(held.classList).toContain('opacity-50');
+        expect(held.querySelector('button').classList).toContain('opacity-50');
         expect(held.classList).not.toContain('border-line');
         expect(sent.classList).toContain('border-line');
         expect(sent.classList).not.toContain('border-alert');
+        expect(sent.querySelector('button').classList).not.toContain('opacity-50');
     });
 
     it('loses the border once a model takes it', async () => {
@@ -191,7 +194,7 @@ describe('a reference the model will not send is bordered in amber', () => {
         pile.studio.frameItems = frames();
         await settle();
 
-        const [sentChip, heldChip] = [...pile.host.querySelectorAll('button span')];
+        const [sentChip, heldChip] = [...pile.host.querySelectorAll('button > span')];
         expect(heldChip.querySelector('img').getAttribute('src')).toBe('blob:end.png');
         expect(heldChip.classList).toContain('border-alert');
         expect(sentChip.classList).toContain('border-line');
