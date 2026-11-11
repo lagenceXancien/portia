@@ -123,7 +123,7 @@ export default defineConfig(({ mode }) => {
             },
             // Scripts Windows verrouillés (install-local-cron.ps1) faisaient
             // tomber le serveur au démarrage ; le front n'en dépend pas.
-            watch: { ignored: ['**/scripts/**', '**/var/**', '**/vendor/**', '**/.pnpm-store/**'] },
+            watch: { ignored: ['**/scripts/**', '**/var/**', '**/vendor/**', '**/.pnpm-store/**', '**/.claude/**'] },
         },
         css: {
             devSourcemap: true,
