@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // A1 (#227) : une référence que le modèle courant n'enverra pas porte, en bas
 // de sa vignette, l'étiquette « Non envoyée », lisible malgré le grisé, et son
-// infobulle dit pourquoi (limite 1, limite n, zone absente du modèle). Les
+// infobulle dit pourquoi (limite 1, limite n, zone absente du modèle). La pile
+// repliée du composer, trop petite pour l'étiquette, garde seulement la raison
+// (infobulle et aria-label) ; la rangée dépliée et les options l'affichent. Les
 // vrais gabarits Twig sont montés par le vrai Alpine, avec le vrai plugin
 // d'infobulles, sur le vrai Studio Image et le vrai Studio Vidéo.
 vi.mock('../../resources/assets/js/app/api.js', () => ({
@@ -182,25 +184,44 @@ describe('a held reference says « Not sent », and why', () => {
         expect(labels(host)).toHaveLength(0);
     });
 
-    it('in the Image Studio composer pile, collapsed', async () => {
+    it('in the Image Studio composer pile, collapsed, only through the tooltip', async () => {
         const { host, studio } = await mount(composer(), 'imagine', imageServices(1));
         studio.images = [png('sent.png'), png('held.png')];
+        await settle();
+
+        // The pile's chips are too small for the label: no text is drawn.
+        const pile = host.querySelector('img[src="blob:held.png"]').closest('button');
+        expect(pile).not.toBeNull();
+        expect(labels(host)).toHaveLength(0);
+        expect(pile.textContent).not.toContain('Not sent');
+
+        // The held chip still says why, on its tooltip and to a screen reader.
+        const notes = [...pile.querySelectorAll('[role="note"]')];
+        expect(notes).toHaveLength(1);
+        expect(notes[0].textContent.trim()).toBe('');
+        expect(notes[0].__x_tippy?.props.content).toBe(ONE);
+        expect(notes[0].getAttribute('aria-label')).toBe(ONE);
+
+        // It sits on the held chip, amber and greyed; the sent one has neither.
+        const chip = notes[0].parentElement;
+        expect(chip.classList).toContain('border-alert');
+        expect(chip.querySelector('img').getAttribute('src')).toBe('blob:held.png');
+        expect(dimmed(chip.querySelector('img'), host)).toBe(true);
+
+        const sentChip = host.querySelector('img[src="blob:sent.png"]').closest('button > span');
+        expect(sentChip.querySelector('[role="note"]')).toBeNull();
+        expect(sentChip.classList).not.toContain('border-alert');
+        expect(dimmed(sentChip.querySelector('img'), host)).toBe(false);
+
+        // Expanding the same pile shows the label again.
+        studio.attachmentsExpanded = true;
         await settle();
 
         const found = labels(host);
         expect(found).toHaveLength(1);
         expect(found[0].tooltip).toBe(ONE);
         expect(found[0].aria).toBe(ONE);
-        expect(dimmed(found[0].el, host)).toBe(false);
-
-        // The label sits on the held chip; its image is greyed, the sent one is not.
-        const chip = found[0].el.parentElement;
-        expect(chip.classList).toContain('border-alert');
-        expect(chip.querySelector('img').getAttribute('src')).toBe('blob:held.png');
-        expect(dimmed(chip.querySelector('img'), host)).toBe(true);
-
-        const sentImg = host.querySelector('img[src="blob:sent.png"]');
-        expect(dimmed(sentImg, host)).toBe(false);
+        expect(found[0].el.parentElement.querySelector('img').getAttribute('src')).toBe('blob:held.png');
     });
 
     it('in the Video Studio composer row, expanded, limit 2', async () => {

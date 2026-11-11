@@ -133,7 +133,9 @@ describe('a reference the model will not send is bordered in amber', () => {
 
         expect(held.querySelector('img').getAttribute('src')).toBe('blob:held.png');
         expect(held.classList).toContain('border-alert');
-        // Greyed inside its border, so its « Not sent » label is not (A1, #227).
+        // Greyed inside its border. The pile draws no « Not sent » label, too
+        // small for it, and gives the reason on the chip's tooltip (A1, #227).
+        expect(held.textContent).not.toContain('Not sent');
         expect(held.firstElementChild.classList).toContain('opacity-50');
         expect(held.firstElementChild.contains(held.querySelector('img'))).toBe(true);
         expect(held.classList).not.toContain('border-line');
