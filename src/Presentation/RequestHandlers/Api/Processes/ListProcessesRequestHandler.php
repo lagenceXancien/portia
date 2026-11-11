@@ -60,7 +60,7 @@ final class ListProcessesRequestHandler extends ProcessesApi implements RequestH
         $figures = $this->runs->figures((string) $workspace->getId());
         $processes = array_map(
             static fn (array $process): array => $process + ($figures[$process['id']] ?? ['running' => 0, 'last_run_at' => null]),
-            $this->templates->all((string) $workspace->getId(), $canManage),
+            $this->templates->all((string) $workspace->getId(), $canManage, (string) $user->getId()),
         );
 
         return new JsonResponse([

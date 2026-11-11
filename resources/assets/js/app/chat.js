@@ -4081,6 +4081,13 @@ export function chat() {
             }
 
             const promptText = this.prompt || '';
+            // A host page hands the panel what it shows now (the process being drawn, 12/11): asked
+            // at each send, since the person may have changed it by hand since the last answer.
+            if (this.brainstorm && !this.quote) {
+                const asked = { quote: '' };
+                window.dispatchEvent(new CustomEvent('brainstorm-context', { detail: asked }));
+                this.quote = String(asked.quote || '').trim() || null;
+            }
             const quote = this.quote;
             // Comments staged in the Canvas panel ride on this message rather
             // than each firing one of their own.

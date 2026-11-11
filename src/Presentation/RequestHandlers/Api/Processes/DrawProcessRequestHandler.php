@@ -5,10 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Processes;
 
 use Easy\Http\Message\RequestMethod;
-use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
-use Presentation\AccessControls\WorkspaceAccessControl;
-use Presentation\Exceptions\HttpException;
 use Presentation\Response\JsonResponse;
 use Presentation\Services\ProcessDrafts;
 use Presentation\Validation\ValidationException;
@@ -19,14 +16,12 @@ use Throwable;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
-/** The AI draws a process from a sentence (trou n°13, lot 4); nothing is saved. */
+/** The AI draws a process from a sentence (trou n°13, lot 4); nothing is saved. Any member, since 12/11. */
 #[Route(path: '/drafts', method: RequestMethod::POST)]
 final class DrawProcessRequestHandler extends ProcessesApi implements RequestHandlerInterface
 {
-    public function __construct(
-        private ProcessDrafts $drafts,
-        private WorkspaceAccessControl $access,
-    ) {
+    public function __construct(private ProcessDrafts $drafts)
+    {
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -35,9 +30,6 @@ final class DrawProcessRequestHandler extends ProcessesApi implements RequestHan
         $workspace = $request->getAttribute(WorkspaceEntity::class);
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
-        if (!$this->access->canManageWorkspace($user, $workspace)) {
-            throw new HttpException(statusCode: StatusCode::FORBIDDEN);
-        }
         $body = json_decode(json_encode($request->getParsedBody() ?? []), true);
         $description = mb_substr(trim((string) ($body['description'] ?? '')), 0, 8000);
         if ($description === '') {
