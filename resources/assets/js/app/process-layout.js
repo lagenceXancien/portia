@@ -355,7 +355,9 @@ export function readingOrder(process) {
         const current = queue.shift();
         if (!current || order.includes(current)) continue;
         order.push(current);
-        process.edges.filter((edge) => edge.from === current).forEach((edge) => queue.push(edge.to));
+        // The blocks started together come before what follows them, « Then » (11/11).
+        const leaving = process.edges.filter((edge) => edge.from === current);
+        [...leaving.filter((edge) => edge.port !== 'after'), ...leaving.filter((edge) => edge.port === 'after')].forEach((edge) => queue.push(edge.to));
     }
     const listed = order
         .map((id) => process.nodes.find((node) => node.id === id))
