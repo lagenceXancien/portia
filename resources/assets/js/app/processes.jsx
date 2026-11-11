@@ -1080,6 +1080,8 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, can
     const [textOpen, setTextOpen] = useState(Boolean(process.notes?.length));
     const [text, setText] = useState(process.notes?.length ? process.source || '' : '');
     const [redrawing, setRedrawing] = useState(false);
+    // What the side chat last changed (12/11): the state before it, and the blocks to ring.
+    const [chatChange, setChatChange] = useState(null);
     // The Editor's models (08/11), for a « Document » made from one.
     const [templates, setTemplates] = useState([]);
     useEffect(() => {
@@ -1358,7 +1360,6 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, can
     // stands with each message; « Redraw » under an answer draws what the answer wrote, through the
     // same reader as « Text ». What it changed is ringed, and one click takes it back.
     const chat = useMemo(() => Boolean(document.querySelector('[data-testid="brainstorm-panel"]')), []);
-    const [chatChange, setChatChange] = useState(null);
     const openChat = () => window.dispatchEvent(new CustomEvent('brainstorm-open', {
         detail: { target: 'process', label: name, dock: true, stay: true, applyText: p__('button', 'Redraw') },
     }));
