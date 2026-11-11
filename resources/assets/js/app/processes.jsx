@@ -1082,6 +1082,7 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, can
     const [redrawing, setRedrawing] = useState(false);
     // What the side chat last changed (12/11): the state before it, and the blocks to ring.
     const [chatChange, setChatChange] = useState(null);
+    const [chatOpen, setChatOpen] = useState(false);
     // The Editor's models (08/11), for a « Document » made from one.
     const [templates, setTemplates] = useState([]);
     useEffect(() => {
@@ -1271,7 +1272,7 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, can
         if (!view) return undefined;
         const frame = requestAnimationFrame(() => fit(view, true, false));
         return () => cancelAnimationFrame(frame);
-    }, [textOpen, settingsOpen, Boolean(selectedId) && textOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [textOpen, settingsOpen, Boolean(selectedId) && textOpen, chatOpen, chatChange]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // The block chosen stays in sight once the panel has narrowed the drawing (07/11).
     useEffect(() => {
@@ -1360,9 +1361,12 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, can
     // stands with each message; « Redraw » under an answer draws what the answer wrote, through the
     // same reader as « Text ». What it changed is ringed, and one click takes it back.
     const chat = useMemo(() => Boolean(document.querySelector('[data-testid="brainstorm-panel"]')), []);
-    const openChat = () => window.dispatchEvent(new CustomEvent('brainstorm-open', {
-        detail: { target: 'process', label: name, dock: true, stay: true, applyText: p__('button', 'Redraw') },
-    }));
+    const openChat = () => {
+        window.dispatchEvent(new CustomEvent('brainstorm-open', {
+            detail: { target: 'process', label: name, dock: true, stay: true, applyText: p__('button', 'Redraw') },
+        }));
+        setChatOpen(true);
+    };
     const applyChat = async (content) => {
         const answer = answerText(content);
         if (!answer) {
@@ -1399,11 +1403,14 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, can
         if (!chat || !canManage) return undefined;
         const onContext = (event) => { if (event.detail) event.detail.quote = chatHost.current.quote(); };
         const onApply = (event) => { if (event.detail?.target === 'process') chatHost.current.apply(event.detail.content); };
+        const onClosed = () => setChatOpen(false);
         window.addEventListener('brainstorm-context', onContext);
         window.addEventListener('brainstorm-apply', onApply);
+        window.addEventListener('brainstorm-closed', onClosed);
         return () => {
             window.removeEventListener('brainstorm-context', onContext);
             window.removeEventListener('brainstorm-apply', onApply);
+            window.removeEventListener('brainstorm-closed', onClosed);
             window.dispatchEvent(new CustomEvent('brainstorm-dismiss'));
         };
     }, [chat, canManage]);

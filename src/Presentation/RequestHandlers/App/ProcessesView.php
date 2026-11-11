@@ -31,10 +31,11 @@ class ProcessesView extends AppView implements RequestHandlerInterface
 
         // The side chat (12/11): the panel the studios already have, where the plan sells it.
         $workspace = $request->getAttribute(WorkspaceEntity::class);
+        $chat = $this->brainstorm->forModule('processes', __('Process assistant'), $workspace);
+        if ($chat !== []) {
+            $chat['brainstorm_hint'] = __('Describe the process, or the change you want. The assistant rewrites it; “Redraw” shows it on the drawing.');
+        }
 
-        return new ViewResponse(
-            '/templates/app/processes.twig',
-            $this->brainstorm->forModule('processes', __('Process assistant'), $workspace),
-        );
+        return new ViewResponse('/templates/app/processes.twig', $chat);
     }
 }

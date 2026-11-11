@@ -50204,3 +50204,6 @@ msgstr "Annuler"
 
 msgid "Processes"
 msgstr "Processus"
+
+msgid "Describe the process, or the change you want. The assistant rewrites it; “Redraw” shows it on the drawing."
+msgstr "Décrivez le processus, ou le changement voulu. L’assistant le réécrit ; « Redessiner » l’affiche sur le dessin."
