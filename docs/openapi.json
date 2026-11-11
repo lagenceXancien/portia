@@ -25524,6 +25524,44 @@
                     }
                 }
             }
+        },
+        "/mcp/upload/{ticket}": {
+            "post": {
+                "summary": "Studio Mcp Upload",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-9afb20830e8b6bb2",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\StudioMcp\\StudioMcpUploadRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "ticket",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -30101,8 +30139,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 485,
-        "generated_operation_count": 446,
+        "operation_count": 486,
+        "generated_operation_count": 447,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }
