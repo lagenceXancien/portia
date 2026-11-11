@@ -185,14 +185,20 @@ account({{ user|json_encode|raw }})
 						<div class="font-medium">{{ __('Claude now creates in your studios') }}</div>
 
 						<p class="text-sm">
-							{{ __('Ask it for images or videos in your own words. To go further, try a video:') }}
+							{{ __('Ask it for images or videos in your own words. It can also start from your own files and creations, and read your folders and tasks. To go further, try:') }}
 						</p>
 
-						{% set video_prompt = __('With portia-studios, create a 5-second video of a sunrise over the sea, and follow it until it is ready.') %}
-						<x-copy class="flex gap-3 justify-between items-start p-3 text-sm rounded-lg cursor-pointer bg-main text-content" data-msg="{{ __('Copied to clipboard') }}" data-copy="{{ video_prompt }}">
-							<span>{{ video_prompt }}</span>
-							<i class="text-lg ti ti-copy shrink-0"></i>
-						</x-copy>
+						{% for further in [
+							__('With portia-studios, create a 5-second video of a sunrise over the sea, and follow it until it is ready.'),
+							__('With portia-studios, add the image logo.png of this folder to my library, then create a poster that uses it.'),
+							__('With portia-studios, find my latest images and animate the best one into a video.'),
+							__('With portia-studios, show me my folders and what is in progress.'),
+						] %}
+							<x-copy class="flex gap-3 justify-between items-start p-3 text-sm rounded-lg cursor-pointer bg-main text-content" data-msg="{{ __('Copied to clipboard') }}" data-copy="{{ further }}">
+								<span>{{ further }}</span>
+								<i class="text-lg ti ti-copy shrink-0"></i>
+							</x-copy>
+						{% endfor %}
 
 						<div>
 							<a href="app/library/images" class="button button-outline button-sm">{{ p__('button', 'See my creations') }}</a>

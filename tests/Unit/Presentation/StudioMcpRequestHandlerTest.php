@@ -12,7 +12,11 @@ use Presentation\Middlewares\ExceptionMiddleware;
 use Presentation\RequestHandlers\Api\Ai\ImagesApi;
 use Presentation\RequestHandlers\Api\Ai\VideoApi;
 use Presentation\RequestHandlers\Api\Library\ReadItemRequestHandler;
+use Presentation\RequestHandlers\Api\Library\ListItemsRequestHandler;
 use Presentation\RequestHandlers\Api\StudioMcp\StudioMcpRequestHandler;
+use Presentation\RequestHandlers\Api\StudioMcp\UploadTicket;
+use Presentation\Security\CanonicalPublicUrl;
+use Psr\Container\ContainerInterface;
 use Presentation\Response\JsonResponse;
 use Presentation\Services\StudioModels;
 use Psr\Http\Message\ServerRequestInterface;
@@ -25,15 +29,70 @@ final class StudioMcpRequestHandlerTest extends TestCase
 {
     private VideoApi $videos;
     private ReadItemRequestHandler $items;
+    private ListItemsRequestHandler $library;
+
+    public function testListCreationsAsksTheLibraryAndKeepsWhatHelpsToChoose(): void
+    {
+        $handler = $this->handler();
+        $asked = null;
+        $this->library->method('handle')->willReturnCallback(function (ServerRequestInterface $request) use (&$asked) {
+            $asked = [$request->getAttribute('type'), $request->getQueryParams()];
+
+            return new JsonResponse(['object' => 'list', 'data' => [
+                ['object' => 'image', 'id' => 'i1', 'title' => 'Logo', 'params' => ['prompt' => 'a logo'], 'output_file' => ['url' => 'https://cdn.test/i1.png']],
+            ]]);
+        });
+
+        $result = $this->rpc('tools/call', ['name' => 'list_creations', 'arguments' => ['type' => 'image', 'query' => 'logo', 'limit' => 500]], $handler)['result'];
+
+        self::assertSame(['images', ['query' => 'logo', 'limit' => 50, 'sort' => 'created_at:desc']], $asked);
+        self::assertSame(
+            [['id' => 'i1', 'type' => 'image', 'title' => 'Logo', 'prompt' => 'a logo', 'url' => 'https://cdn.test/i1.png']],
+            json_decode($result['content'][0]['text'], true),
+        );
+    }
 
     public function testItAnswersTheHandshakeAndListsItsTools(): void
     {
         self::assertSame('Portia Studios', $this->rpc('initialize')['result']['serverInfo']['name']);
         self::assertSame(
-            ['list_models', 'create_image', 'create_video', 'get_creation'],
+            ['list_models', 'create_image', 'create_video', 'list_creations', 'upload_file', 'find_data', 'read_data', 'get_creation'],
             array_column($this->rpc('tools/list')['result']['tools'], 'name'),
         );
         self::assertSame(-32601, $this->rpc('resources/list')['error']['code']);
+    }
+
+    public function testAnUploadTicketOpensOnlyUntilItExpiresAndOnlyAsIssued(): void
+    {
+        $_ENV['JWT_TOKEN'] = $_SERVER['JWT_TOKEN'] = 'unit-test-secret';
+        putenv('JWT_TOKEN=unit-test-secret');
+        $ticket = UploadTicket::issue('user-1', 'workspace-1', 1000);
+
+        self::assertSame(['user' => 'user-1', 'workspace' => 'workspace-1'], UploadTicket::verify($ticket, 1000 + UploadTicket::LIFETIME));
+        self::assertNull(UploadTicket::verify($ticket, 1001 + UploadTicket::LIFETIME));
+        // Another person's id under the same signature opens nothing.
+        $forged = rtrim(strtr(base64_encode('user-2.workspace-1.' . (1000 + UploadTicket::LIFETIME)), '+/', '-_'), '=');
+        self::assertNull(UploadTicket::verify(substr($ticket, 0, 64) . $forged, 1000));
+        self::assertStringNotContainsString('.', $ticket);
+        self::assertNull(UploadTicket::verify('nonsense', 1000));
+    }
+
+    public function testReadDataOnlyReadsUnderTheApiAndNeverItself(): void
+    {
+        foreach (['/admin/api/users', '/api/../admin/api/users', '/api/mcp/studios', 'https://elsewhere.test/api/x', '/api/x?y=1'] as $path) {
+            $result = $this->rpc('tools/call', ['name' => 'read_data', 'arguments' => ['path' => $path]])['result'];
+            self::assertTrue($result['isError'], $path);
+        }
+    }
+
+    public function testFindDataSearchesTheReadableAddresses(): void
+    {
+        $found = json_decode($this->rpc('tools/call', ['name' => 'find_data', 'arguments' => ['query' => 'work folders']])['result']['content'][0]['text'], true);
+
+        self::assertNotEmpty($found);
+        foreach ($found as $entry) {
+            self::assertStringStartsWith('/api/work-folders', $entry['path']);
+        }
     }
 
     public function testANotificationIsAcceptedAndAGetIsRefused(): void
@@ -125,6 +184,10 @@ final class StudioMcpRequestHandlerTest extends TestCase
             $this->items = $this->createMock(ReadItemRequestHandler::class),
             new ExceptionMiddleware(new UriFactory(), new NullLogger(), false),
             $this->createMock(\Doctrine\ORM\EntityManagerInterface::class),
+            $this->library = $this->createMock(ListItemsRequestHandler::class),
+            new CanonicalPublicUrl('portia.test'),
+            $this->createMock(ContainerInterface::class),
+            dirname(__DIR__, 3),
         );
     }
 }

@@ -53,7 +53,7 @@ test.describe('studio mcp', () => {
 
         expect((await rpc('initialize')).serverInfo.name).toBe('Portia Studios');
         expect((await rpc('tools/list')).tools.map((tool: { name: string }) => tool.name))
-            .toEqual(['list_models', 'create_image', 'create_video', 'get_creation']);
+            .toEqual(['list_models', 'create_image', 'create_video', 'list_creations', 'upload_file', 'find_data', 'read_data', 'get_creation']);
         await expect(guide.getByText('2 / 4')).toBeVisible({ timeout: 15_000 });
         await page.screenshot({ path: path.join(outputDir, '3-connected.png'), fullPage: true });
 
@@ -67,6 +67,36 @@ test.describe('studio mcp', () => {
         // The studio's own refusal comes back as a tool error, not as a broken call.
         const missing = await rpc('tools/call', { name: 'get_creation', arguments: { id: '01a0d4e9-fa3b-7000-8000-000000000000' } });
         expect(missing.isError).toBe(true);
+
+        // A local file reaches the library with the address upload_file gives: no key, no session, only that ticket.
+        const upload = JSON.parse((await rpc('tools/call', { name: 'upload_file', arguments: {} })).content[0].text);
+        const address = upload.command.match(/"(https?:\/\/[^"]+\/api\/mcp\/upload\/[^"]+)"/)?.[1] as string;
+        expect(address, upload.command).toBeTruthy();
+        const ticketPath = new URL(address).pathname;
+        const file = {
+            name: 'reference.png',
+            mimeType: 'image/png',
+            buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64'),
+        };
+        const uploaded = await anonymous.post(ticketPath, { multipart: { file } });
+        expect(uploaded.status(), await uploaded.text()).toBe(201);
+        const reference = await uploaded.json();
+        expect(reference.type).toBe('image');
+        expect((await anonymous.post(ticketPath.slice(0, -1) + (ticketPath.endsWith('a') ? 'b' : 'a'), { multipart: { file } })).status()).toBe(401);
+
+        // Claude finds it again in the library, by its name.
+        const library = await rpc('tools/call', { name: 'list_creations', arguments: { type: 'image', query: 'reference' } });
+        expect(library.isError, library.content[0].text).toBe(false);
+        expect(JSON.parse(library.content[0].text).map((item: { id: string }) => item.id)).toContain(reference.id);
+
+        // The rest of Portia can be read, with the account's rights, and only read.
+        const found = JSON.parse((await rpc('tools/call', { name: 'find_data', arguments: { query: 'work folders' } })).content[0].text);
+        expect(found.map((entry: { path: string }) => entry.path)).toContain('/api/work-folders');
+        const folders = await rpc('tools/call', { name: 'read_data', arguments: { path: '/api/work-folders', query: { limit: 5 } } });
+        expect(folders.isError, folders.content[0].text).toBe(false);
+        expect(JSON.parse(folders.content[0].text)).toBeTruthy();
+        expect((await rpc('tools/call', { name: 'read_data', arguments: { path: '/admin/api/users' } })).isError).toBe(true);
+        expect((await rpc('tools/call', { name: 'read_data', arguments: { path: '/api/nothing-here' } })).isError).toBe(true);
 
         // Back later, the key is masked: the steps done stay ticked, nothing asks to start again.
         await page.reload({ waitUntil: 'domcontentloaded' });

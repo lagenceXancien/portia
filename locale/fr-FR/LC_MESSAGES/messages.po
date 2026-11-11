@@ -50005,8 +50005,17 @@ msgstr "En attente de votre première création…"
 msgid "Claude now creates in your studios"
 msgstr "Claude crée maintenant dans vos studios"
 
-msgid "Ask it for images or videos in your own words. To go further, try a video:"
-msgstr "Demandez-lui des images ou des vidéos avec vos mots. Pour aller plus loin, essayez une vidéo :"
+msgid "Ask it for images or videos in your own words. It can also start from your own files and creations, and read your folders and tasks. To go further, try:"
+msgstr "Demandez-lui des images ou des vidéos avec vos mots. Il peut aussi partir de vos fichiers et de vos créations, et lire vos dossiers et vos tâches. Pour aller plus loin, essayez :"
+
+msgid "With portia-studios, add the image logo.png of this folder to my library, then create a poster that uses it."
+msgstr "Avec portia-studios, ajoute l’image logo.png de ce dossier à ma bibliothèque, puis crée une affiche qui l’utilise."
+
+msgid "With portia-studios, find my latest images and animate the best one into a video."
+msgstr "Avec portia-studios, retrouve mes dernières images et anime la meilleure en vidéo."
+
+msgid "With portia-studios, show me my folders and what is in progress."
+msgstr "Avec portia-studios, montre-moi mes dossiers et ce qui est en cours."
 
 msgid "With portia-studios, create a 5-second video of a sunrise over the sea, and follow it until it is ready."
 msgstr "Avec portia-studios, crée une vidéo de 5 secondes d’un lever de soleil sur la mer, et suis-la jusqu’à ce qu’elle soit prête."
