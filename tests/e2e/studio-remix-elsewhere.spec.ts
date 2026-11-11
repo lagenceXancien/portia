@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { expect, test, type Page, type Request, type Route } from '@playwright/test';
 
 /**
@@ -22,7 +24,9 @@ import { expect, test, type Page, type Request, type Route } from '@playwright/t
  * Gated like studio-batch: AVATAWORK_E2E_SHOWCASE=1 (the showcase bench), or
  * AVATAWORK_E2E_REMIX=1 against a running stack. Signed in by the storage state
  * of the project when there is one, otherwise with AVATAWORK_E2E_EMAIL and
- * AVATAWORK_E2E_PASSWORD through /api/auth/basic.
+ * AVATAWORK_E2E_PASSWORD through /api/auth/basic, once: the session is kept in
+ * test-results/. On a stack with HMR on whose Vite server is too slow, set
+ * AVATAWORK_E2E_ASSETS_SERVER to another one started from the same sources.
  */
 
 const IMAGE_ID = '00000000-0000-4000-8000-0000000a3001';
@@ -46,6 +50,22 @@ const page$ = `Alpine.$data(document.body)`;
 const island$ = `Alpine.$data(document.querySelector('[data-doc-studio-island]'))`;
 
 const gated = process.env.AVATAWORK_E2E_SHOWCASE === '1' || process.env.AVATAWORK_E2E_REMIX === '1';
+
+/**
+ * A stack running with HMR on loads its scripts from its Vite server. When that
+ * one is too busy to serve a page in time, AVATAWORK_E2E_ASSETS_SERVER names
+ * another, started from the same sources, and the page takes them from there.
+ */
+const ASSETS_SERVER = process.env.AVATAWORK_E2E_ASSETS_SERVER;
+const ASSETS_FROM = process.env.AVATAWORK_E2E_ASSETS_FROM ?? 'http://127.0.0.1:5173';
+
+async function assetsFromBench(page: Page) {
+    if (!ASSETS_SERVER) return;
+    await page.context().route(`${ASSETS_FROM}/**`, async route => {
+        const url = ASSETS_SERVER.replace(/\/$/, '') + route.request().url().slice(ASSETS_FROM.length);
+        await route.fulfill({ response: await route.fetch({ url }) });
+    });
+}
 
 // A 1x1 PNG: the kept files only need to come back as files, by name.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
@@ -121,8 +141,22 @@ function musicItem(recipe: Recipe) {
     };
 }
 
+/**
+ * The session the bench signed in with, kept between tests and runs: the login
+ * is rate limited (5 tries in 5 minutes per account and address), and other
+ * benches sign the same account in.
+ */
+const SESSION_FILE = path.join('test-results', 'studio-remix-elsewhere', 'session.json');
+
 /** Signed in already (a storage state), or with the bench's credentials. */
 async function signIn(page: Page) {
+    if (fs.existsSync(SESSION_FILE)) {
+        try {
+            await page.context().addCookies(JSON.parse(fs.readFileSync(SESSION_FILE, 'utf8')).cookies);
+        } catch {
+            // A broken file: signed in again below.
+        }
+    }
     const account = await page.request.get('/api/account', { failOnStatusCode: false });
     if (account.ok()) return;
 
@@ -140,8 +174,10 @@ async function signIn(page: Page) {
         headers: { Origin: process.env.AVATAWORK_E2E_BASE_URL ?? '' },
         data: { email, password, locale: 'fr-FR' },
     });
-    expect(response.status(), 'POST /api/auth/basic signs the bench user in').toBe(200);
+    expect(response.status(), `POST /api/auth/basic signs the bench user in (retry after ${response.headers()['retry-after'] ?? '?'} s)`).toBe(200);
     expect((await response.json()).authenticated).toBe(true);
+    fs.mkdirSync(path.dirname(SESSION_FILE), { recursive: true });
+    fs.writeFileSync(SESSION_FILE, JSON.stringify(await page.context().storageState()));
 }
 
 /**
@@ -294,9 +330,11 @@ async function resultPage(page: Page, studio: 'imagine' | 'video' | 'composer', 
 }
 
 async function openStudio(page: Page, path: string) {
-    await page.goto(path, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('form [contenteditable]').first()).toBeVisible({ timeout: 20_000 });
-    await page.waitForFunction(`!!window.Alpine && !!${page$}?.adapters`);
+    const response = await page.goto(path, { waitUntil: 'domcontentloaded', timeout: 90_000 });
+    expect(response?.status(), `GET ${path} serves the Studio`).toBeLessThan(400);
+    // A result page shows the generation, not the form: Remix opens it.
+    await expect(page.locator('form [contenteditable], main button:has(i.ti-blend-mode)').first()).toBeVisible({ timeout: 60_000 });
+    await page.waitForFunction(`!!window.Alpine && !!${page$}?.adapters`, null, { timeout: 30_000 });
 }
 
 /** The model a recipe is made with, read from the Studio, and one of its settings. */
@@ -442,17 +480,25 @@ test.describe('Remix from every place it is offered (A3, #229)', () => {
     // The public project carries no session: the one the variable names, when set.
     if (process.env.AVATAWORK_E2E_STORAGE_STATE) test.use({ storageState: process.env.AVATAWORK_E2E_STORAGE_STATE });
 
+    // The local stack serves a Studio in tens of seconds on a cold cache.
+    test.setTimeout(240_000);
+
     let errors: string[] = [];
 
     test.beforeEach(async ({ page }) => {
         errors = [];
-        page.on('pageerror', error => errors.push(error.message));
+        // Vite's HMR client, on a stack running with HMR on, when a navigation
+        // drops its socket: the bench's dev server, not the page.
+        page.on('pageerror', error => { if (error.message !== 'WebSocket closed without opened.') errors.push(error.message); });
         await page.setViewportSize({ width: 1440, height: 900 });
+        await assetsFromBench(page);
         await signIn(page);
     });
 
-    test.afterEach(async ({}, info) => {
-        if (info.status === 'passed') expect(errors, 'no script error on the way').toEqual([]);
+    test.afterEach(async ({ page }, info) => {
+        if (info.status !== 'passed') return;
+        if (errors.length) await page.screenshot({ path: info.outputPath('script-errors.png') });
+        expect(errors, 'no script error on the way').toEqual([]);
     });
 
     test('result page, Image: Remix brings back the prompt, the model, the settings and the 3 references in order', async ({ page }) => {
@@ -493,7 +539,8 @@ test.describe('Remix from every place it is offered (A3, #229)', () => {
         await page.locator('button[\\@click="selectTab(\'creations\')"]').click();
         const row = page.locator('article').filter({ hasText: IMAGE_PROMPT });
         await expect(row, 'the generation is in the feed').toHaveCount(1);
-        await row.getByRole('button', { name: IMAGE_PROMPT }).click();
+        // The row's title: its thumbnail is a button of the same name.
+        await row.getByRole('button', { name: IMAGE_PROMPT }).first().click();
         await expect.poll(() => page.evaluate(`${page$}.preview?.id || null`)).toBe(IMAGE_ID);
         expect(new URL(page.url()).pathname).toBe(`/app/imagine/${IMAGE_ID}`);
 
@@ -514,11 +561,10 @@ test.describe('Remix from every place it is offered (A3, #229)', () => {
         await page.locator('button[\\@click="selectTab(\'creations\')"]').click();
         const row = page.locator('article').filter({ hasText: VIDEO_PROMPT });
         await expect(row, 'the video is in the feed').toHaveCount(1);
-        await row.getByRole('button', { name: VIDEO_PROMPT }).click();
+        await row.getByRole('button', { name: VIDEO_PROMPT }).first().click();
 
         await expect.poll(() => new URL(page.url()).pathname, { timeout: 20_000, message: 'the Video Studio opens' }).toBe(`/app/video/${VIDEO_ID}`);
-        await expect(page.locator('form [contenteditable]').first()).toBeVisible({ timeout: 20_000 });
-        await page.waitForFunction(`!!window.Alpine && ${page$}?.preview?.id === ${JSON.stringify(VIDEO_ID)}`);
+        await page.waitForFunction(`!!window.Alpine && ${page$}?.preview?.id === ${JSON.stringify(VIDEO_ID)}`, null, { timeout: 60_000 });
         expect(await page.evaluate(`Array.isArray(${page$}.frameItems)`), 'it is the Video Studio').toBe(true);
 
         await remix(page);
