@@ -302,6 +302,8 @@ export function brainstormView() {
         close() {
             this.isOpen = false;
             document.documentElement.style.removeProperty('--brainstorm-dock');
+            // A host that made room for the docked panel takes it back.
+            window.dispatchEvent(new CustomEvent('brainstorm-closed'));
         },
 
         /**
