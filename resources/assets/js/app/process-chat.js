@@ -3,6 +3,9 @@
  * and what it reads back from an answer. The chat itself is the app's own panel (brainstorm.js).
  */
 
+/** Opens « Your Agents » on a new Agent that may work alone, as a block of a process needs. */
+export const MAKE_AGENT = '/app/workspace?agent=new&alone=1';
+
 const names = (list) => (list || []).map((one) => (typeof one === 'string' ? one : one?.name)).filter(Boolean).join(', ') || '—';
 
 /** The names the workspace has, then the process as it stands: the assistant uses only these. */
@@ -12,6 +15,8 @@ export function chatQuote(text, choices = {}, agents = []) {
         `People: ${names(choices.people)}`,
         `Teams: ${names(choices.teams)}`,
         `AI Agents that may work alone: ${names(agents)}`,
+        // Lot 4 (11/11): only the owner of a shared workspace with room in its plan is offered to make one.
+        choices.canMakeAgents ? `The person may make an Agent of their own. Address: ${MAKE_AGENT}` : 'The person may not make an Agent themself.',
         '',
         text.trim() ? `The process as it stands:\n${text.trim()}` : 'The process is empty: nothing is drawn yet.',
     ].join('\n');

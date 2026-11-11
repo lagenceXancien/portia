@@ -30,6 +30,7 @@ final class ProcessChatTest extends TestCase
         $guide = (string) (new ProcessDrawingContext())->getSystemInstructions();
         self::assertStringContainsString('```processus', $guide);
         self::assertStringContainsString('Never invent an Agent', $guide);
+        self::assertStringContainsString('Never write that link when the quote does not give the address', $guide);
 
         $text = <<<'TEXT'
             [Processus : Devis ; description : Du brief au devis signé. ; lancé par : @Direction ; au lancement, demander : Client, Urgent oui/non, Taille (A / B / C), Livraison (date) ; délais : jours ouvrés]
