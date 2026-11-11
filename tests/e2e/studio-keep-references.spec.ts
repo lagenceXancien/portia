@@ -96,6 +96,9 @@ test.describe.serial('studio keeps the references across a model switch (A1, #22
     });
 
     test('prompt + 4 references on FLUX 3, a 1-reference model, back on FLUX 3', async ({ page }) => {
+        // Three model switches, two windows and two sends take about 35 s on a
+        // local stack, past the 30 s of the public project.
+        test.setTimeout(120_000);
         const errors: string[] = [];
         page.on('pageerror', error => errors.push(error.message));
 
