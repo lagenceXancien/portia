@@ -6,6 +6,7 @@ namespace Tests\Unit\Presentation;
 
 use PHPUnit\Framework\TestCase;
 use Presentation\Services\ProcessDrafts;
+use Presentation\Services\ProcessSteps;
 use Presentation\Services\ProcessTags;
 use Presentation\Services\ProcessTemplates;
 use Presentation\Validation\ValidationException;
@@ -104,6 +105,32 @@ final class ProcessTagsTest extends TestCase
 
         self::assertSame('Head of Growth and Strategy', $step['who']);
         self::assertSame(['Recherche et Développement', 'BUM', 'Awa Koné'], $step['others']);
+    }
+
+    /** 11/11: deadlines in working days, said in the head or in any deadline; week-ends are skipped. */
+    public function testDeadlinesCountWorkingDays(): void
+    {
+        $head = ProcessTags::read('[Processus : Devis ; délais : jours ouvrés]' . "
+" . '[Tâche : Chiffrer ; délai : 3 jours]');
+        self::assertTrue($head['working_days']);
+        self::assertSame(3, $head['segments'][0]['step']['due_days']);
+
+        $block = ProcessTags::read('[Processus : Devis]' . "
+" . '[Tâche : Chiffrer ; délai : 1 semaine ouvrée]');
+        self::assertTrue($block['working_days']);
+        self::assertSame(5, $block['segments'][0]['step']['due_days']);
+        self::assertFalse(ProcessTags::read('[Tâche : Chiffrer ; délai : 1 semaine]')['working_days']);
+        self::assertSame([7, 0], ProcessTags::duration('1 semaine'));
+        self::assertSame([2, 0], ProcessTags::duration('2 working days'));
+
+        // Friday 13 November 2026, 10:00: one working day later is Monday, three are Wednesday.
+        $friday = (new \DateTime('2026-11-13 10:00:00'))->getTimestamp();
+        self::assertSame('2026-11-16 10:00', date('Y-m-d H:i', ProcessSteps::dueAt($friday, 1, true)));
+        self::assertSame('2026-11-18 10:00', date('Y-m-d H:i', ProcessSteps::dueAt($friday, 3, true)));
+        self::assertSame('2026-11-14 10:00', date('Y-m-d H:i', ProcessSteps::dueAt($friday, 1)));
+        self::assertTrue($this->drawn('[Processus : Devis ; délais : jours ouvrés]' . "
+" . '[Tâche : Chiffrer]' . "
+" . '[Fin]')['working_days']);
     }
 
     /** 07/11: « au lancement, demander » is the form filled at launch; « oui/non » asks yes or no. */
@@ -829,6 +856,7 @@ final class ProcessTagsTest extends TestCase
                 'name' => $read['name'], 'description' => $read['description'], 'steps' => $steps,
                 'launched_by' => $read['launched_by'], 'then' => $read['then'], 'ask' => $read['ask'],
                 'starts' => $read['starts'], 'stage' => $read['stage'], 'phases' => $read['phases'],
+                'working_days' => $read['working_days'],
             ],
             self::POSITIONS,
             self::AGENTS,

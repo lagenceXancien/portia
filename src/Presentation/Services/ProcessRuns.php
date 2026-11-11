@@ -99,6 +99,7 @@ class ProcessRuns
             'task_folder_id' => (string) $taskFolder->getId(), 'launcher_id' => (string) $launcher->getId(),
             'nodes' => $nodes, 'edges' => $process['edges'], 'steps' => [], 'history' => [], 'started_at' => time(),
             'phases' => (array) ($process['phases'] ?? []),
+            'working_days' => ($process['working_days'] ?? false) === true,
             'then' => (string) ($process['then'] ?? ''), 'chain' => $chain,
             'answers' => self::answered((array) ($process['ask'] ?? []), $answers, $chain === 0 && !$alone),
             'alone' => $alone,
@@ -756,7 +757,8 @@ class ProcessRuns
                     $waiting = $waiting || $step['status'] === 'active';
                 }
             }
-            if ($began !== null && $waiting && time() >= $began + 86400 * (int) $phase['due_days']) {
+            $falls = $began === null ? 0 : ProcessSteps::dueAt($began, (int) $phase['due_days'], ProcessSteps::countsWorkingDays($run));
+            if ($began !== null && $waiting && time() >= $falls) {
                 $this->steps->phaseLate($run, $phase, $taskFolder, $launcher);
                 $run['payload']['phases_told'][$name] = time();
             }
@@ -828,7 +830,7 @@ class ProcessRuns
                 $node['type'] === ProcessTemplates::EACH && self::enoughOver($run, $nodeId) => self::ENOUGH,
                 in_array($node['type'], [ProcessTemplates::TOGETHER, ProcessTemplates::EACH], true)
                     => self::allOver($run, $nodeId),
-                default => $this->steps->outcome($node, $step, [$folder, $taskFolder]),
+                default => $this->steps->outcome($node, $step, [$folder, $taskFolder], ProcessSteps::countsWorkingDays($run)),
             };
             if ($port !== null) {
                 $ended[$nodeId] = $port;

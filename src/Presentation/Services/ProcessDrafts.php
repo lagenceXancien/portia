@@ -80,6 +80,7 @@ class ProcessDrafts
             'ask' => $read['ask'],
             'starts' => $read['starts'],
             'stage' => $read['stage'],
+            'working_days' => $read['working_days'],
             'phases' => $read['phases'],
         ];
         $processes = $this->templates?->all((string) $workspace->getId()) ?? [];
@@ -138,6 +139,7 @@ class ProcessDrafts
             'ask' => ProcessTemplates::questions($answer['ask'] ?? null),
             'starts' => ProcessTemplates::starts($answer['starts'] ?? null),
             'stage' => mb_substr(trim((string) ($answer['stage'] ?? '')), 0, 60),
+            'working_days' => ($answer['working_days'] ?? false) === true,
             'phases' => array_map(fn (array $phase): array => isset($phase['late_who']) && is_string($phase['late_who'])
                 ? ['late_who' => $this->who($phase['late_who'], $phase['name'], $positions, $people)] + $phase
                 : $phase, (array) ($answer['phases'] ?? [])),

@@ -62,6 +62,8 @@ export function words() {
         silentWays: { yes: p__('process-tag', 'approved'), no: p__('process-tag', 'changes asked') },
         forbidden: p__('process-tag', 'forbidden'),
         stage: p__('process-tag', 'folder stage'),
+        deadlines: p__('process-tag', 'deadlines'),
+        workingDays: p__('process-tag', 'working days'),
         phase: p__('process-tag', 'Phase'),
         enough: (count) => p__('process-tag', 'once :count are over').replace(':count', count),
         eachModes: { together: p__('process-tag', 'at the same time'), one_by_one: p__('process-tag', 'one after the other') },
@@ -312,6 +314,7 @@ export function toText(process, choices, agents) {
     const alone = startsText(process.starts);
     if (alone) head.push(`${w.starts} : ${alone.charAt(0).toLowerCase()}${alone.slice(1)}`);
     if (process.stage?.trim()) head.push(`${w.stage} : ${process.stage.trim()}`);
+    if (process.working_days) head.push(`${w.deadlines} : ${w.workingDays}`);
     if (process.launched_by?.length) head.push(`${w.launchedBy} : ${process.launched_by.map(named).join(', ')}`);
     const next = process.then && (choices.processes || []).find((other) => other.id === process.then);
     if (next) head.push(`${w.then} : ${quote(next.name)}`);

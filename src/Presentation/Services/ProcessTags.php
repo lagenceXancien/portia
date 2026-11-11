@@ -75,6 +75,7 @@ final class ProcessTags
         'etape du dossier' => 'stage', 'etape' => 'stage', 'folder stage' => 'stage', 'stage' => 'stage',
         'demarre' => 'starts', 'starts' => 'starts', 'starts when' => 'starts',
         'interdit' => 'forbidden', 'interdits' => 'forbidden', 'forbidden' => 'forbidden', 'sauf' => 'forbidden',
+        'delais' => 'working', 'les delais' => 'working', 'deadlines' => 'working',
     ];
     /** Settings that change what a block does: without them the block would do something else. */
     private const CHANGES_MEANING = [
@@ -97,6 +98,7 @@ final class ProcessTags
         'tache' => 'task.completed', 'task' => 'task.completed',
         'dossier' => 'folder.created', 'folder' => 'folder.created',
     ];
+    private const WORKING = '/\b(?:ouvre{1,2}s?|ouvrables?|working|business)\b/u';
     private const REF = '[\p{L}\p{N}_-]+';
     private const SETTING = '/^([^:«]{1,40}?)\s*:\s*(.*)$/su';
     /** Settings planned for later lots: read as settings, noted, left out. */
@@ -124,7 +126,7 @@ final class ProcessTags
     {
         $read = [
             'name' => '', 'description' => '', 'launched_by' => [], 'then' => '', 'ask' => [], 'starts' => null,
-            'stage' => '', 'phases' => [],
+            'stage' => '', 'phases' => [], 'working_days' => false,
             'segments' => [], 'notes' => [],
         ];
         $prose = '';
@@ -173,13 +175,30 @@ final class ProcessTags
     /** « 3 jours », « 2 weeks », « 4 h »: [days, hours], or null when it is not a length of time. */
     public static function duration(string $text): ?array
     {
+        return self::length($text);
+    }
+
+    /** Whether a length of time is said in working days: « ouvrés », « ouvrables », « working ». */
+    public static function working(string $text): bool
+    {
+        return preg_match(self::WORKING, self::plain($text)) === 1;
+    }
+
+    private static function length(string $text): ?array
+    {
         $units = [
             'jours?' => [1, 0], 'j' => [1, 0], 'days?' => [1, 0], 'd' => [1, 0],
             'semaines?' => [7, 0], 'weeks?' => [7, 0], 'mois' => [30, 0], 'months?' => [30, 0],
             'heures?' => [0, 1], 'h' => [0, 1], 'hours?' => [0, 1],
         ];
+        // « 5 jours ouvrés », « 1 semaine ouvrée » (11/11): a working week is five days, a month twenty-one.
+        $working = self::working($text);
+        $plain = trim((string) preg_replace('/\s+/u', ' ', (string) preg_replace(self::WORKING, '', self::plain($text))));
+        if ($working) {
+            $units = ['semaines?' => [5, 0], 'weeks?' => [5, 0], 'mois' => [21, 0], 'months?' => [21, 0]] + $units;
+        }
         foreach ($units as $unit => [$days, $hours]) {
-            if (preg_match('/^(\d{1,3})\s*' . $unit . '$/u', self::plain($text), $match)) {
+            if (preg_match('/^(\d{1,3})\s*' . $unit . '$/u', $plain, $match)) {
                 $count = (int) $match[1];
 
                 return [$count * $days + intdiv($count * $hours, 24), ($count * $hours) % 24];
@@ -277,6 +296,7 @@ final class ProcessTags
             $key = self::KEYS[self::plain($key)] ?? '';
             if ($key === 'due') {
                 $phase['due_days'] = (self::duration($value) ?? [0])[0];
+                $read['working_days'] = $read['working_days'] || self::working($value);
             } elseif ($key === 'late') {
                 $whom = (string) preg_replace('/^' . self::ARROW . '/u', '', $value);
                 $phase['late_who'] = self::launched([trim(ltrim(trim($whom), '@'))])[0];
@@ -390,6 +410,7 @@ final class ProcessTags
             $read['ask'] = $step['ask'] ?? $read['ask'];
             $read['starts'] = $step['starts'] ?? $read['starts'];
             $read['stage'] = $step['stage'] ?? $read['stage'];
+            $read['working_days'] = $read['working_days'] || ($step['working_days'] ?? false);
 
             return null;
         }
@@ -567,6 +588,8 @@ final class ProcessTags
             case 'due':
                 $length = self::duration($value);
                 $step['due_days'] = $length === null ? 0 : $length[0];
+                // Said once in working days, the whole process counts them (11/11).
+                $read['working_days'] = $read['working_days'] || self::working($value);
                 if ($length === null) {
                     self::warn($read, __('“:value” is not a length of time: no due date.', [':value' => $value]));
                 }
@@ -591,6 +614,9 @@ final class ProcessTags
                 break;
             case 'stage':
                 $step['stage'] = mb_substr($value, 0, 60);
+                break;
+            case 'working':
+                $step['working_days'] = self::working($value);
                 break;
             case 'phase':
                 $step['phase'] = mb_substr($value, 0, 60);

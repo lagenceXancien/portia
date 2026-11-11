@@ -49944,3 +49944,17 @@ msgstr "Rien en cours"
 
 msgid "Sign-in required."
 msgstr "Connexion requise."
+
+msgctxt "process-tag"
+msgid "deadlines"
+msgstr "délais"
+
+msgctxt "process-tag"
+msgid "working days"
+msgstr "jours ouvrés"
+
+msgid "Deadlines in working days"
+msgstr "Délais en jours ouvrés"
+
+msgid "Saturdays and Sundays are not counted."
+msgstr "Les samedis et dimanches ne comptent pas."

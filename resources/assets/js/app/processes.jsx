@@ -982,6 +982,7 @@ function ProcessPanel({ head, description, choices, running = 0, onDescription, 
             <p className="-mt-2 text-xs text-content-dimmed">{head.launched_by.length ? __('Only they see this process in a folder.') : __('Anyone who works on the folder may launch it.')}</p>
             <AskField ask={head.ask} onChange={(ask) => onHead({ ask })} />
             <StageField label={p__('label', 'Folder stage at launch')} value={head.stage} onChange={(stage) => onHead({ stage })} />
+            <Switch label={__('Deadlines in working days')} hint={__('Saturdays and Sundays are not counted.')} checked={head.working_days} onChange={(working_days) => onHead({ working_days })} />
             <div className="flex flex-col gap-2">
                 <label className="label">{p__('label', 'Then')}</label>
                 <select className="input nodrag" value={head.then} onChange={(event) => onHead({ then: event.target.value })}>
@@ -1041,6 +1042,8 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
     const [then, setThen] = useState(process.then || '');
     const [starts, setStarts] = useState(process.starts || null);
     const [stage, setStage] = useState(process.stage || '');
+    // Deadlines counted in working days (11/11).
+    const [workingDays, setWorkingDays] = useState(process.working_days === true);
     const [ask, setAsk] = useState(process.ask || []);
     // A deadline for a whole phase (08/11).
     const [phaseRules, setPhaseRules] = useState(process.phases || []);
@@ -1052,6 +1055,7 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
         if ('then' in changes) setThen(changes.then);
         if ('starts' in changes) setStarts(changes.starts);
         if ('stage' in changes) setStage(changes.stage);
+        if ('working_days' in changes) setWorkingDays(changes.working_days);
         if ('ask' in changes) setAsk(changes.ask);
         if ('phases' in changes) setPhaseRules(changes.phases);
     };
@@ -1221,7 +1225,7 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
         return () => cancelAnimationFrame(frame);
     }, [selectedId, view]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const head = { launched_by: launchedBy, then, ask, asked: [...ask, ...graph.nodes.filter((one) => one.type === 'ask').flatMap((one) => one.config?.questions || [])], starts, stage, phases: phaseRules, processes: others };
+    const head = { launched_by: launchedBy, then, ask, asked: [...ask, ...graph.nodes.filter((one) => one.type === 'ask').flatMap((one) => one.config?.questions || [])], starts, stage, working_days: workingDays, phases: phaseRules, processes: others };
     const change = (changes) => edit({
         ...graph,
         nodes: graph.nodes.map((node) => (node.id === selectedId
@@ -1245,7 +1249,7 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
 
     // « See as text »: the text it was written with, or the drawing written back as tags.
     const openText = () => {
-        if (!textOpen) setText(source && !stale ? source : toText({ name, description, launched_by: launchedBy, then, ask, starts, stage, phases: phaseRules, ...graph }, { ...choices, processes, templates }, agents));
+        if (!textOpen) setText(source && !stale ? source : toText({ name, description, launched_by: launchedBy, then, ask, starts, stage, working_days: workingDays, phases: phaseRules, ...graph }, { ...choices, processes, templates }, agents));
         setTextOpen(!textOpen);
     };
 
@@ -1267,6 +1271,7 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
             setThen(drawing.then || '');
             setStarts(drawing.starts || null);
             setStage(drawing.stage || '');
+            setWorkingDays(drawing.working_days === true);
             setPhaseRules(drawing.phases || []);
             setNotes(drawing.notes || []);
             setSource(text);
@@ -1282,8 +1287,8 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
     // Lot 5 (09/11): the draft is kept at each change, a moment after the last one; « Publish » makes it the
     // version runs use. A process never published has no id until its first change is kept.
     const body = useMemo(() => ({
-        name, description, launched_by: launchedBy, then, starts, stage, phases: phaseRules, ask, source: stale ? '' : source, ...graph,
-    }), [name, description, launchedBy, then, starts, stage, phaseRules, ask, source, stale, graph]);
+        name, description, launched_by: launchedBy, then, starts, stage, working_days: workingDays, phases: phaseRules, ask, source: stale ? '' : source, ...graph,
+    }), [name, description, launchedBy, then, starts, stage, workingDays, phaseRules, ask, source, stale, graph]);
     const latest = useRef(body);
     latest.current = body;
     // A drawing brought by a model or by the AI is kept at once; an empty one once something is drawn.

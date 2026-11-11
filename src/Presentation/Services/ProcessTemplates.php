@@ -190,6 +190,7 @@ class ProcessTemplates
             $draft[$key] = is_array($input[$key] ?? null) ? array_values($input[$key]) : [];
         }
         $draft['starts'] = is_array($input['starts'] ?? null) ? $input['starts'] : null;
+        $draft['working_days'] = ($input['working_days'] ?? false) === true;
         if (count($draft['nodes']) > self::MAX_NODES || strlen((string) json_encode($draft)) > self::DRAFT_BYTES) {
             throw new ValidationException(__('The process is too large: :count blocks at most.', [':count' => self::MAX_NODES]), 'nodes');
         }
@@ -248,6 +249,8 @@ class ProcessTemplates
             'starts' => self::starts($input['starts'] ?? null),
             // The stage of the folder (07/11): set at launch; a block may change it once it is over.
             'stage' => mb_substr(trim((string) ($input['stage'] ?? '')), 0, 60),
+            // Deadlines counted in working days (11/11): Saturdays and Sundays skipped.
+            'working_days' => ($input['working_days'] ?? false) === true,
             // A deadline for a whole phase (08/11), and who is told once it is late.
             'phases' => self::phases($input['phases'] ?? null, $nodes),
         ];
