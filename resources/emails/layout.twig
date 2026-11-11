@@ -28,9 +28,10 @@
 				padding: 24px 12px;
 			}
 
+			/* Mail clients paint every link in their own blue (Gmail, 11/11): the colours are forced. */
 			a {
 				font-weight: 500;
-				color: #3F4246;
+				color: #3F4246 !important;
 				text-decoration: underline;
 			}
 
@@ -70,7 +71,7 @@
 			}
 
 			.logo a {
-				text-decoration: none;
+				text-decoration: none !important;
 			}
 
 			.logo img {
@@ -82,7 +83,7 @@
 			.logo .wordmark {
 				font-size: 18px;
 				font-weight: 600;
-				color: #1F2123;
+				color: #1F2123 !important;
 				letter-spacing: -0.01em;
 			}
 
@@ -109,7 +110,12 @@
 			.note a,
 			.muted a,
 			.address a {
-				color: #8A8D90;
+				color: #8A8D90 !important;
+			}
+
+			.footer a {
+				color: #ACAEAF !important;
+				text-decoration: none !important;
 			}
 
 			.footer {
@@ -128,16 +134,17 @@
 			a.button {
 				display: inline-block;
 				background: #3F4246;
-				color: #ffffff;
+				color: #ffffff !important;
 				padding: 12px 24px;
 				border-radius: 12px;
-				text-decoration: none;
+				text-decoration: none !important;
 				font-weight: 600;
 			}
 
 			.button:hover,
 			a.button:hover {
-				text-decoration: none;
+				color: #ffffff !important;
+				text-decoration: none !important;
 			}
 
 			@media(min-width: 600px) {
@@ -197,7 +204,7 @@
 			</div>
 
 			<div class="footer">
-				{% if site_url %}<a href="{{ site_url }}" style="color:#ACAEAF;text-decoration:none;font-weight:500;">{{ site_name }}</a>{% else %}{{ site_name }}{% endif %}
+				{% if site_url %}<a href="{{ site_url }}">{{ site_name }}</a>{% else %}{{ site_name }}{% endif %}
 				{% if option.business.address is defined and option.business.address is not empty %}
 					<div class="address">
 						{% if option.business.name is defined and option.business.name is not empty %}{{ option.business.name }} · {% endif %}{{ option.business.address }}
