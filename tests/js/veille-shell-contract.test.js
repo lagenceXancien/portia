@@ -240,7 +240,7 @@ describe('veille responsive and accessibility shell', () => {
   });
 
   it('renders an opaque modal and unblocks workspaces without folders', () => {
-    expect(template).toContain('class="flex flex-col gap-8 modal"');
+    expect(template).toContain('class="flex flex-col gap-6 modal"');
     expect(template).not.toContain('data-select-native');
     // x-if, so V5's modal focuses the watch name when folders exist.
     expect(template).toContain('x-if="!folderLoading && !folders.length"');

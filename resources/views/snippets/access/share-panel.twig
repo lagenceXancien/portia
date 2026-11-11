@@ -43,7 +43,7 @@
 
 <div x-data="resourceAccessPanel('', null)" @resource-access-open.window="openFor($event.detail?.type, $event.detail?.id)">
 	<modal-element :name="`resource-access-${resourceType}-${resourceId}`">
-		<div class="flex flex-col gap-8 modal">
+		<div class="flex flex-col gap-6 modal">
 			<div class="flex gap-4 justify-between items-start">
 				<div>
 					<h2 class="text-xl">{{ p__('heading', 'Who has access') }}</h2>
