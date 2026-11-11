@@ -195,6 +195,11 @@ describe('options panel: one caption box, « Not sent » on its second line', ()
         expect([...held.cover.classList]).toEqual(expect.arrayContaining(['absolute', 'inset-0']));
         expect(held.cover.parentElement).toBe(held.frame);
         expect(held.caption.classList).toContain('pointer-events-none');
+        // Drawn after the image (a hover scales it, which lifts it above what
+        // comes before) and before the remove button, which stays clickable.
+        const after = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+        expect(after(held.frame.querySelector('img'), held.cover)).toBe(true);
+        expect(after(held.cover, held.frame.querySelector('button[aria-label="Remove"]'))).toBe(true);
 
         // One tooltip there: the frame drops its title, the caption has none.
         expect(tooltipsOver(held.cover, held.box)).toEqual([ONE]);

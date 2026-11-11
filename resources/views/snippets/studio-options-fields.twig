@@ -69,11 +69,6 @@
 					{# One caption box: a held reference adds « Not sent » under its name, in the same box. The box sits beside the greyed thumbnail, not in it, so it stays readable; the reason's tooltip covers the whole thumbnail, which then drops its title so only one tooltip shows (A1, #227, #268). #}
 					<div class="relative">
 					<div class="overflow-hidden relative w-28 h-36 rounded-lg border group bg-line-dimmed" :class="item.held ? 'opacity-50 border-2 border-alert' : 'border-line'" :title="item.held ? null : (item.positionTitle || item.name || slot.label)">
-						{# The tooltip lives inside an x-if, not on the thumbnail: there, a model switch could leave the reason on a thumbnail now sent, its binding read before the row took the new item. The buttons, drawn later, stay above it; the caption lets the pointer through. #}
-						<template x-if="item.held">
-							<span class="absolute inset-0" x-tooltip="referenceHeldReason(slot)"></span>
-						</template>
-
 						<template x-if="referenceItemUrl(item) && !referenceItemIsVideo(item)">
 							<img :src="referenceItemUrl(item)" :alt="item.name || slot.label" class="object-cover w-full h-full rounded-lg transition-all duration-1000 group-hover:scale-105">
 						</template>
@@ -87,6 +82,11 @@
 								<i class="text-2xl ti" :class="slot.icon"></i>
 								<span class="text-xs line-clamp-3" x-text="item.name"></span>
 							</div>
+						</template>
+
+						{# The reason's layer covers the whole thumbnail. It comes after the image, which a hover scales and so lifts above anything drawn before it, and before the buttons, which stay above it; the caption lets the pointer through. It lives inside an x-if, not on the thumbnail: there, a model switch could leave the reason on a thumbnail now sent, its binding read before the row took the new item. #}
+						<template x-if="item.held">
+							<span class="absolute inset-0" x-tooltip="referenceHeldReason(slot)"></span>
 						</template>
 
 						<template x-if="slot.orderable && slot.items.length > 1">
