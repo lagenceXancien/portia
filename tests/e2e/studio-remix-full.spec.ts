@@ -19,6 +19,9 @@ import { expect, test, type Page, type Request } from '@playwright/test';
  *   AVATAWORK_E2E_EMAIL=... AVATAWORK_E2E_PASSWORD=... \
  *   npx playwright test tests/e2e/studio-remix-full.spec.ts
  * (or with AVATAWORK_E2E_STORAGE_STATE / a project storageState already signed in).
+ * A bench in HMR mode (HMR=1) needs its Vite server up, or the studio never
+ * starts. Sign-ins are limited to 5 per 5 minutes: on repeated runs, sign in
+ * once and pass the saved state through AVATAWORK_E2E_STORAGE_STATE.
  */
 
 const PROMPT_IMAGE = 'A glass perfume bottle on black sand, remix check';
@@ -110,8 +113,27 @@ const FINDER = `window.__studio = (kind) => {
 function watchErrors(page: Page) {
     const errors: string[] = [];
     let current = 'setup';
-    page.on('pageerror', error => errors.push(`${current}: ${error.message}`));
+    // An Alpine error names the expression it ran: kept, so a report says which binding threw.
+    page.on('pageerror', error => {
+        const expression = /\[Alpine\] (.*?) \(eval at/.exec(error.stack || '')?.[1];
+        errors.push(`${current}: ${error.message}${expression ? ` [${expression.slice(0, 80)}]` : ''}`);
+    });
     return { errors, step: (name: string) => { current = name; } };
+}
+
+/**
+ * Nothing paid leaves the page: any write to /api/ai/* that no stub below
+ * answers is refused here and fails the test. Set before the first page.
+ */
+async function guardPaidCalls(page: Page) {
+    const blocked: string[] = [];
+    await page.context().route(/\/api\/ai\//, async route => {
+        const request = route.request();
+        if (request.method() === 'GET') return route.fallback();
+        blocked.push(`${request.method()} ${new URL(request.url()).pathname}`);
+        await route.fulfill({ status: 418, contentType: 'application/json', body: '{"message":"stub: no paid call"}' });
+    });
+    return blocked;
 }
 
 async function signIn(page: Page, baseURL: string | undefined) {
@@ -302,12 +324,37 @@ async function remix(page: Page, kind: 'image' | 'video', items: Map<string, any
  * send writes anyway (the model, the frame mode): listed, and the requests
  * compared below say they change nothing.
  */
-async function sameOptions(page: Page, kind: 'image' | 'video', before: Record<string, unknown>) {
-    const after = await page.evaluate(`JSON.parse(JSON.stringify(__studio('${kind}').params))`) as Record<string, unknown>;
-    const echoed = Object.keys(after).filter(key => !(key in before));
+type Options = { params: Record<string, unknown>; shown: Array<[string, string]> };
+
+/** The settings held, and each visible field as its chip or row reads it. */
+async function optionsNow(page: Page, kind: 'image' | 'video') {
+    return page.evaluate(`(() => {
+        const d = __studio('${kind}');
+        return {
+            params: JSON.parse(JSON.stringify(d.params)),
+            shown: d.visibleModelParams().map(field => [field.key, String(d.paramLabel(field))]),
+        };
+    })()`) as Promise<Options>;
+}
+
+/**
+ * A setting as the form sends it: a multipart field is text, and the server
+ * keeps the recipe as sent, so a Remix brings 0 back as "0". The page reads
+ * both alike (isParamOptionActive compares loosely) and sends the same bytes.
+ */
+const asSent = (value: unknown) => (typeof value === 'number' || typeof value === 'boolean' ? String(value) : value);
+
+async function sameOptions(page: Page, kind: 'image' | 'video', before: Options) {
+    const now = await optionsNow(page, kind);
+    const after = now.params;
+    const echoed = Object.keys(after).filter(key => !(key in before.params));
     if (echoed.length) console.log(`${kind} settings echoed from the stored recipe: ${JSON.stringify(Object.fromEntries(echoed.map(key => [key, after[key]])))}`);
     expect.soft(echoed.filter(key => !['model', 'frame_type'].includes(key)), 'nothing else than the model and the frame mode comes back extra').toEqual([]);
-    expect.soft(Object.fromEntries(Object.keys(before).map(key => [key, after[key]])), 'the same options').toEqual(before);
+    const retyped = Object.keys(before.params).filter(key => after[key] !== before.params[key] && asSent(after[key]) === asSent(before.params[key]));
+    if (retyped.length) console.log(`${kind} settings back as text, as stored: ${JSON.stringify(Object.fromEntries(retyped.map(key => [key, [before.params[key], after[key]]])))}`);
+    const sent = (params: Record<string, unknown>) => Object.fromEntries(Object.keys(before.params).map(key => [key, asSent(params[key])]));
+    expect.soft(sent(after), 'the same options').toEqual(sent(before.params));
+    expect.soft(now.shown, 'the same options on screen, field by field').toEqual(before.shown);
 }
 
 /** What the zones show, in order: name and where it comes from. */
@@ -317,12 +364,15 @@ const zonesShown = (kind: 'image' | 'video') => `__studio('${kind}').referenceSl
 
 test.describe('studio remix sends the original again', () => {
     test.skip(process.env.AVATAWORK_E2E_STUDIO_REMIX !== '1', 'set AVATAWORK_E2E_STUDIO_REMIX=1 on a bench (see the header)');
+    // Two studio loads, two sends and a Remix: more than the default 30 s on a dev stack.
+    test.describe.configure({ timeout: 120_000 });
     if (process.env.AVATAWORK_E2E_STORAGE_STATE) {
         test.use({ storageState: process.env.AVATAWORK_E2E_STORAGE_STATE });
     }
 
     test('image: three references, one from the Library, same request after Remix', async ({ page, baseURL }) => {
         const { errors, step } = watchErrors(page);
+        const blocked = await guardPaidCalls(page);
 
         await signIn(page, baseURL);
         await openStudio(page, 'image');
@@ -387,7 +437,7 @@ test.describe('studio remix sends the original again', () => {
         })()`);
 
         const shownBefore = await page.evaluate(zonesShown('image'));
-        const paramsBefore = await page.evaluate(`JSON.parse(JSON.stringify(__studio('image').params))`);
+        const optionsBefore = await optionsNow(page, 'image');
         expect(shownBefore, 'three references in the main zone, none held').toEqual([{
             zone: 'images',
             items: [
@@ -410,7 +460,7 @@ test.describe('studio remix sends the original again', () => {
         await expect(page.locator('form [contenteditable]').first()).toContainText(PROMPT_IMAGE);
         expect(await page.evaluate(`__studio('image').adapter.model.key`)).toBe(model);
         expect(await page.evaluate(zonesShown('image')), 'the same three references, in the same order').toEqual(shownBefore);
-        await sameOptions(page, 'image', paramsBefore);
+        await sameOptions(page, 'image', optionsBefore);
 
         step('sent again after Remix');
         await submit(page, 'image');
@@ -436,11 +486,13 @@ test.describe('studio remix sends the original again', () => {
         expect(again.filter(part => part.name.startsWith('source_image_')).map(part => part.name)).toEqual([]);
         expect(again.filter(part => part.name === 'images[]')).toHaveLength(3);
 
+        expect(blocked, 'no paid call left the page').toEqual([]);
         expect(errors).toEqual([]);
     });
 
     test('video: key frames, one from the Library, same request after Remix', async ({ page, baseURL }) => {
         const { errors, step } = watchErrors(page);
+        const blocked = await guardPaidCalls(page);
 
         await signIn(page, baseURL);
         await openStudio(page, 'video');
@@ -508,7 +560,7 @@ test.describe('studio remix sends the original again', () => {
         })()`);
 
         const shownBefore = await page.evaluate(zonesShown('video'));
-        const paramsBefore = await page.evaluate(`JSON.parse(JSON.stringify(__studio('video').params))`);
+        const optionsBefore = await optionsNow(page, 'video');
         expect(shownBefore, 'two key frames, start then end, none held').toEqual([{
             zone: 'frames',
             items: [{ name: 'orange.png', held: false }, { name: 'Library purple', held: false }],
@@ -525,7 +577,7 @@ test.describe('studio remix sends the original again', () => {
         expect(await page.evaluate(`__studio('video').prompt`)).toBe(PROMPT_VIDEO);
         expect(await page.evaluate(`__studio('video').adapter.model.key`)).toBe(model);
         expect(await page.evaluate(zonesShown('video')), 'the same key frames, in the same order').toEqual(shownBefore);
-        await sameOptions(page, 'video', paramsBefore);
+        await sameOptions(page, 'video', optionsBefore);
 
         step('sent again after Remix');
         await submit(page, 'video');
@@ -552,6 +604,7 @@ test.describe('studio remix sends the original again', () => {
         expect(framesOf(again), 'the same frames in the same order').toEqual(framesOf(original));
         expect(again.filter(part => part.name.startsWith('frame_library_item_')).map(part => part.name)).toEqual([]);
 
+        expect(blocked, 'no paid call left the page').toEqual([]);
         expect(errors).toEqual([]);
     });
 
@@ -560,6 +613,7 @@ test.describe('studio remix sends the original again', () => {
     for (const tool of ['video.edit', 'video.upscale']) {
         test(`video: a source video from the Library (${tool}), same request after Remix`, async ({ page, baseURL }) => {
             const { errors, step } = watchErrors(page);
+            const blocked = await guardPaidCalls(page);
 
             await signIn(page, baseURL);
             await openStudio(page, 'video');
@@ -618,7 +672,7 @@ test.describe('studio remix sends the original again', () => {
                 d.confirmReferenceLibrary();
             })()`);
             expect(await page.evaluate(`__studio('video').sourceVideo?.id`)).toBe(LIBRARY_VIDEO_ID);
-            const paramsBefore = await page.evaluate(`JSON.parse(JSON.stringify(__studio('video').params))`);
+            const optionsBefore = await optionsNow(page, 'video');
 
             step('original sent');
             await submit(page, 'video');
@@ -635,7 +689,7 @@ test.describe('studio remix sends the original again', () => {
             expect.soft(await page.evaluate(`__studio('video').workflow`), 'the same tool').toBe(pick!.workflow);
             expect.soft(await page.evaluate(`__studio('video').adapter.model.key`), 'the same model').toBe(pick!.key);
             if (pick!.prompt) expect.soft(await page.evaluate(`__studio('video').prompt`), 'the same prompt').toBe(PROMPT_EDIT);
-            await sameOptions(page, 'video', paramsBefore);
+            await sameOptions(page, 'video', optionsBefore);
 
             step('sent again after Remix');
             await submit(page, 'video');
@@ -648,6 +702,7 @@ test.describe('studio remix sends the original again', () => {
             expect(again.some(part => part.name === 'source_video_url')).toBe(false);
             if (moved) expect(settings(again, [])[moved.key]).toEqual([String(moved.value)]);
 
+            expect(blocked, 'no paid call left the page').toEqual([]);
             expect(errors).toEqual([]);
         });
     }
