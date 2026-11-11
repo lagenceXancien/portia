@@ -56,6 +56,8 @@ export function planView() {
                 classifier: {},
                 composer: {},
                 models: null,
+                // Agents the owner of a shared workspace may make (11/11): none until the plan says so.
+                owned_agents: 0,
                 tools: {},
                 connectors: {
                     catalogue: null,

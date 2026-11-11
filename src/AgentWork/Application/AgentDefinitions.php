@@ -24,6 +24,11 @@ final class AgentDefinitions
     private const SCOPE = 'platform';
     /** The workspace that owns the Agent, when its owner made it (11/11); absent, it is the platform's. */
     public const HOME = 'owner_workspace_id';
+    /** What an owner's Agent takes from its starting model, never from the owner's form (11/11). */
+    private const FROM_MODEL = [
+        'provider', 'model', 'resources', 'environment', 'modes', 'default_mode', 'asks_budget', 'connectors',
+        'mcp', 'outcome', 'allowed_hosts', 'portia_access',
+    ];
     private ?AgentAudience $audience = null;
 
     public function __construct(private MissionStore $store, private AgentComposition $composition,
@@ -214,9 +219,11 @@ final class AgentDefinitions
     {
         $this->administrator($user);
         // An Agent a workspace owns stays its own when an administrator repairs it.
-        $home = $id !== null ? ($this->store->get($id, self::SCOPE)['payload'][self::HOME] ?? null) : null;
+        $before = $id !== null ? $this->store->get($id, self::SCOPE)['payload'] : [];
+        $home = $before[self::HOME] ?? null;
 
-        return $this->keep($user, $input, $key, $id, is_string($home) ? $home : null);
+        return $this->keep($user, $input, $key, $id, is_string($home) ? $home : null,
+            array_intersect_key($before, array_flip(['template_id', 'own_instructions'])));
     }
 
     /**
@@ -240,9 +247,101 @@ final class AgentDefinitions
     public function saveForWorkspace(UserEntity $user, WorkspaceEntity $workspace, array $input, string $key, ?string $id = null): array
     {
         $home = $this->home($user, $workspace);
-        if ($id !== null) { $this->owned($id, $home); }
+        if ($id !== null) {
+            // Its starting model is the one it was made from: it does not change afterwards.
+            $modelId = (string) ($this->owned($id, $home)['payload']['template_id'] ?? '');
+        } else {
+            $cap = self::cap($workspace);
+            if ($cap !== null && count($this->ownedBy($user, $workspace)) >= $cap) {
+                throw new MissionException('agent_cap_reached', 403);
+            }
+            $modelId = (string) ($input['template_id'] ?? '');
+        }
+        $model = $this->startingModel($modelId);
+        // The owner writes on top of the model's own instructions, never in their place.
+        $own = trim((string) ($input['instructions'] ?? ''));
+        if (mb_strlen($own) > 8000) { throw new MissionException('invalid_agent_definition', 422); }
+        $composed = array_intersect_key($input, array_flip(['name', 'usage', 'avoid', 'description', 'role', 'avatar', 'revision']))
+            + array_intersect_key($model, array_flip(self::FROM_MODEL)) + [
+                'instructions' => trim($model['instructions'] . "\n\n" . $own),
+                'tools' => self::chosenActions($model['tools'] ?? null, $input['tools'] ?? null),
+                'status' => $input['status'] ?? true,
+            ];
+        $composed['automation'] = self::ownedAutomation($model, $input['automation'] ?? null);
 
-        return $this->keep($user, $input, $key, $id, $home);
+        return $this->keep($user, $composed, $key, $id, $home, ['template_id' => $modelId, 'own_instructions' => $own]);
+    }
+
+    /**
+     * The starting models an owner picks from (11/11): the platform's active Agents an administrator
+     * marked so. Only what the owner needs to choose: no engine, no resource, no instruction.
+     *
+     * @return list<array{id:string,name:string,description:string,usage:string,role:string,avatar:mixed,tools:null|list<string>,automation:bool}>
+     */
+    public function startingModels(): array
+    {
+        $models = [];
+        foreach ($this->store->all(self::KIND, self::SCOPE) as $row) {
+            $payload = $row['payload'];
+            if ($row['status'] !== 'active' || ($payload['client_template'] ?? false) !== true || isset($payload[self::HOME])) { continue; }
+            $models[] = [
+                'id' => $row['id'], 'name' => (string) $payload['name'], 'description' => (string) ($payload['description'] ?? ''),
+                'usage' => (string) ($payload['usage'] ?? ''), 'role' => (string) ($payload['role'] ?? ''), 'avatar' => $payload['avatar'] ?? null,
+                'tools' => $payload['tools'] ?? array_keys($payload['execution_profile']['profile']['tools'] ?? []),
+                'automation' => self::automation($payload)['enabled'],
+            ];
+        }
+
+        return $models;
+    }
+
+    /** How many Agents the plan of a workspace lets its owner make: null = no limit, 0 without a plan. */
+    public static function cap(WorkspaceEntity $workspace): ?int
+    {
+        $config = $workspace->getSubscription()?->getPlan()->getConfig();
+
+        return $config === null ? 0 : $config->ownedAgents;
+    }
+
+    private function startingModel(string $id): array
+    {
+        try { $row = $id !== '' ? $this->store->get($id, self::SCOPE) : null; }
+        catch (\Throwable) { $row = null; }
+        if ($row === null || $row['kind'] !== self::KIND || $row['status'] !== 'active'
+            || ($row['payload']['client_template'] ?? false) !== true || isset($row['payload'][self::HOME])) {
+            throw new MissionException('agent_template_not_found', 404);
+        }
+
+        return $row['payload'];
+    }
+
+    /** The actions the owner keeps: a part of the model's, never one more. */
+    private static function chosenActions(?array $offered, mixed $asked): ?array
+    {
+        if ($asked === null) { return $offered; }
+        if (!is_array($asked) || ($offered !== null && array_diff($asked, $offered))) {
+            throw new MissionException('agent_tool_unavailable', 422);
+        }
+
+        return array_values($asked);
+    }
+
+    /**
+     * Working alone (routines, processes): only when the model allows it, and always under a budget
+     * per run, at most the model's own.
+     */
+    private static function ownedAutomation(array $model, mixed $asked): array
+    {
+        $allowed = self::automation($model);
+        if (!$allowed['enabled'] || !is_array($asked) || !filter_var($asked['enabled'] ?? false, FILTER_VALIDATE_BOOL)) {
+            // Said in full: left unsaid, an Agent that may « decide alone » would work unattended without a cap.
+            return ['enabled' => false, 'max_credits' => null, 'hourly' => false];
+        }
+        $max = $asked['max_credits'] ?? null;
+        if (!is_numeric($max) || (float) $max <= 0) { throw new MissionException('agent_budget_required', 422); }
+        $ceiling = $allowed['max_credits'] ?? null;
+
+        return ['enabled' => true, 'max_credits' => $ceiling !== null ? min((float) $max, (float) $ceiling) : (float) $max, 'hourly' => $allowed['hourly'] ?? false];
     }
 
     /** @return array{deleted: true, missions: int, routines: int} */
@@ -276,22 +375,27 @@ final class AgentDefinitions
         return (string) $workspace->getId();
     }
 
-    private function owned(string $id, string $home): void
+    private function owned(string $id, string $home): array
     {
         $row = $this->store->get($id, self::SCOPE);
         if ($row['kind'] !== self::KIND || ($row['payload'][self::HOME] ?? null) !== $home) {
             throw new MissionException('agent_definition_not_found', 404);
         }
+
+        return $row;
     }
 
     /** @return array<string,mixed> */
-    private function keep(UserEntity $user, array $input, string $key, ?string $id, ?string $home): array
+    private function keep(UserEntity $user, array $input, string $key, ?string $id, ?string $home, array $made = []): array
     {
         $payload = $this->definition($input);
         if ($home !== null) {
-            // Never read from the form: where it lives is decided here.
+            // Never read from the form: where it lives is decided here, and an Agent of a workspace
+            // is never itself a starting model.
             $payload['workspace_ids'] = [$home];
             $payload[self::HOME] = $home;
+            unset($payload['client_template']);
+            $payload += $made;
         }
         if ($payload['status']) {
             $this->assertAvailableComposition($payload);
@@ -314,7 +418,9 @@ final class AgentDefinitions
 
         if ($id === null) {
             $row = $this->store->create(self::KIND, self::SCOPE, (string) $user->getId(), $user->getId() . ':' . $key, $payload, status: $payload['status'] ? 'active' : 'inactive');
-            if ($row['payload'] !== $payload) { throw new MissionException('idempotency_payload_mismatch', 409); }
+            // Compared as kept: a whole budget (200.0) comes back from the store as 200, and an Agent made
+            // with a routine budget at once was refused as « another request ».
+            if ($row['payload'] !== json_decode((string) json_encode($payload), true)) { throw new MissionException('idempotency_payload_mismatch', 409); }
         } else {
             $row = $this->store->get($id, self::SCOPE);
             if ($row['kind'] !== self::KIND) { throw new MissionException('agent_definition_not_found', 404); }
@@ -502,7 +608,9 @@ final class AgentDefinitions
                 ? ['allowed_hosts' => $hosts] : [])
             // What it may open and change inside Portia (trou n°10); absent, everything stays open.
             + (is_array($input['portia_access'] ?? null)
-                ? ['portia_access' => (new PortiaAccess($input['portia_access']))->toArray()] : []) + [
+                ? ['portia_access' => (new PortiaAccess($input['portia_access']))->toArray()] : [])
+            // A starting model for the Agents the owners of workspaces make (11/11).
+            + (filter_var($input['client_template'] ?? false, FILTER_VALIDATE_BOOL) ? ['client_template' => true] : []) + [
             'status' => filter_var($input['status'] ?? true, FILTER_VALIDATE_BOOL),
         ];
     }
