@@ -94,6 +94,18 @@ final class ProcessTagsTest extends TestCase
         self::assertFalse(ProcessTemplates::hasTodo(ProcessTemplates::checked($drawing)));
     }
 
+    /** 11/11: a name that holds « et » or « and » stays one name; the word parts names only before an « @ ». */
+    public function testANameMayHoldAnd(): void
+    {
+        $read = ProcessTags::read(
+            '[Tâche : Lire ; qui : @Head of Growth and Strategy et @Recherche et Développement, @BUM and @Awa Koné]',
+        );
+        $step = $read['segments'][0]['step'];
+
+        self::assertSame('Head of Growth and Strategy', $step['who']);
+        self::assertSame(['Recherche et Développement', 'BUM', 'Awa Koné'], $step['others']);
+    }
+
     /** 07/11: « au lancement, demander » is the form filled at launch; « oui/non » asks yes or no. */
     public function testTheFormAtLaunchIsReadFromTheHead(): void
     {

@@ -547,7 +547,9 @@ final class ProcessTags
         $key = self::KEYS[$plainKey] ?? null;
         $names = array_values(array_filter(array_map(
             static fn (string $name): string => trim(ltrim(trim($name), '@')),
-            preg_split('/,|\bet\b|\band\b/u', $value) ?: [],
+            // « et » / « and » part two names only before an « @ »: a name may hold the word itself
+            // (« Head of Growth and Strategy », 11/11).
+            preg_split('/,|\s(?:et|and)\s+(?=@)/u', $value) ?: [],
         )));
         switch ($key) {
             case 'who':
