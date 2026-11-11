@@ -293,21 +293,45 @@ final class AgentDefinitionsTest extends TestCase
         self::assertSame($first['workspace_ids'], $second['workspace_ids']);
     }
 
-    /** 11/11: the owner of a shared workspace makes Agents that live in that workspace only. */
-    public function testTheOwnerOfASharedWorkspaceKeepsAgentsOfItsOwn(): void
+    /** A shared workspace whose plan lets its owner make $cap Agents, and a starting model to make them from. */
+    private function sharedWorkspace(?int $cap = 3): array
     {
         [$owner] = Fixtures::userAndWorkspace();
         $shared = $owner->createWorkspace(new \Workspace\Domain\ValueObjects\Name('Agence'));
+        $plan = new \Billing\Domain\Entities\PlanEntity(new \Billing\Domain\ValueObjects\Title('Équipe'), new \Billing\Domain\ValueObjects\Price(0), \Billing\Domain\ValueObjects\BillingCycle::MONTHLY);
+        $plan->setConfig(new \Billing\Domain\ValueObjects\PlanConfig(['owned_agents' => $cap]));
+        $shared->subscribe(new \Billing\Domain\Entities\SubscriptionEntity($shared, $plan->getSnapshot()));
+        $model = $this->agents->save($this->admin, [
+            'name' => 'Rédacteur', 'description' => 'Écrit des textes.', 'provider' => Provider::OPENAI, 'model' => 'gpt-agent',
+            'instructions' => 'Règles de la maison.', 'resources' => [], 'client_template' => true, 'status' => 1,
+            'environment' => 'environment:' . MissionStore::fingerprint([Provider::OPENAI, ['type' => 'none']]),
+            'automation' => ['enabled' => true, 'max_credits' => 200],
+        ], 'starting-model');
+
+        return [$owner, $shared, $model];
+    }
+
+    /** 11/11: the owner of a shared workspace makes Agents that live in that workspace only. */
+    public function testTheOwnerOfASharedWorkspaceKeepsAgentsOfItsOwn(): void
+    {
+        [$owner, $shared, $model] = $this->sharedWorkspace();
         $input = [
-            'name' => 'Relecteur', 'provider' => Provider::OPENAI, 'model' => 'gpt-agent', 'instructions' => 'Relis.',
-            'resources' => [], 'environment' => 'environment:' . MissionStore::fingerprint([Provider::OPENAI, ['type' => 'none']]),
-            // What the form says of where it lives is never believed.
-            'workspace_ids' => [], AgentDefinitions::HOME => 'elsewhere', 'status' => 1,
+            'template_id' => $model['id'], 'name' => 'Relecteur', 'instructions' => 'Relis.',
+            // What the form says of where it lives, or of its engine, is never believed.
+            'workspace_ids' => [], AgentDefinitions::HOME => 'elsewhere', 'model' => 'another', 'client_template' => true,
         ];
         $agent = $this->agents->saveForWorkspace($owner, $shared, $input, 'own-agent');
 
         self::assertSame([(string) $shared->getId()], $agent['workspace_ids']);
         self::assertSame((string) $shared->getId(), $agent[AgentDefinitions::HOME]);
+        self::assertSame('gpt-agent', $agent['model']);
+        self::assertArrayNotHasKey('client_template', $agent);
+        // Its own words come after the model's, which it cannot take out.
+        self::assertSame("Règles de la maison.\n\nRelis.", $agent['instructions']);
+        self::assertSame('Relis.', $agent['own_instructions']);
+        self::assertSame($model['id'], $agent['template_id']);
+        // Not asked for, working alone is off, said in full.
+        self::assertSame(['enabled' => false, 'max_credits' => null, 'hourly' => false], $agent['automation']);
         self::assertSame(['Relecteur'], array_column($this->agents->ownedBy($owner, $shared), 'name'));
         // Offered in its workspace, nowhere else.
         self::assertSame($agent['id'], $this->agents->resolveForMission($agent['id'], $shared)['id']);
@@ -318,16 +342,15 @@ final class AgentDefinitionsTest extends TestCase
             self::assertSame('agent_not_available', $error->reason);
         }
 
-        // An administrator repairs it: it stays its workspace's.
-        $repaired = $this->agents->save($this->admin, ['name' => 'Relecteur 2', 'workspace_ids' => [], 'revision' => $agent['revision']] + $input, 'repair', $agent['id']);
+        // An administrator repairs it: it stays its workspace's, made from the same model.
+        $repaired = $this->agents->save($this->admin, ['name' => 'Relecteur 2', 'workspace_ids' => [], 'revision' => $agent['revision']] + $agent, 'repair', $agent['id']);
         self::assertSame((string) $shared->getId(), $repaired[AgentDefinitions::HOME]);
         self::assertSame([(string) $shared->getId()], $repaired['workspace_ids']);
+        self::assertSame($model['id'], $repaired['template_id']);
 
-        // The platform's own Agents are not the owner's to change, nor another workspace's.
-        $platform = $this->agents->save($this->admin, $input, 'platform-agent');
-        self::assertArrayNotHasKey(AgentDefinitions::HOME, $platform);
-        foreach ([fn () => $this->agents->saveForWorkspace($owner, $shared, ['revision' => $platform['revision']] + $input, 'steal', $platform['id']),
-            fn () => $this->agents->deleteForWorkspace($owner, $shared, $platform['id'], false)] as $attempt) {
+        // The platform's own Agents are not the owner's to change or remove.
+        foreach ([fn () => $this->agents->saveForWorkspace($owner, $shared, ['revision' => $model['revision']] + $input, 'steal', $model['id']),
+            fn () => $this->agents->deleteForWorkspace($owner, $shared, $model['id'], false)] as $attempt) {
             try {
                 $attempt();
                 self::fail('a platform Agent changed by a workspace owner');
@@ -338,16 +361,15 @@ final class AgentDefinitionsTest extends TestCase
 
         // The workspace goes: its Agents go with it, the platform's stay.
         self::assertSame(1, $this->agents->deleteAllOf((string) $shared->getId()));
-        self::assertSame(['Relecteur'], array_column($this->agents->all($this->admin), 'name'));
+        self::assertSame(['Rédacteur'], array_column($this->agents->all($this->admin), 'name'));
     }
 
     public function testOnlyTheOwnerOfASharedWorkspaceMakesAgents(): void
     {
-        [$owner, $personal] = Fixtures::userAndWorkspace();
-        [$member] = Fixtures::userAndWorkspace();
-        $shared = $owner->createWorkspace(new \Workspace\Domain\ValueObjects\Name('Agence'));
+        [$owner, $shared] = $this->sharedWorkspace();
+        [$member, $personal] = Fixtures::userAndWorkspace();
 
-        foreach ([[$owner, $personal], [$member, $shared]] as [$user, $workspace]) {
+        foreach ([[$member, $personal], [$member, $shared]] as [$user, $workspace]) {
             try {
                 $this->agents->ownedBy($user, $workspace);
                 self::fail('Agents made outside a shared workspace one owns');
@@ -355,6 +377,58 @@ final class AgentDefinitionsTest extends TestCase
                 self::assertSame('workspace_owner_required', $error->reason);
             }
         }
+        self::assertSame([], $this->agents->ownedBy($owner, $shared));
+    }
+
+    /** 11/11: an owner starts from a model an administrator marked, within what the plan allows. */
+    public function testAnOwnersAgentStartsFromAModelWithinThePlan(): void
+    {
+        [$owner, $shared, $model] = $this->sharedWorkspace(1);
+        // A model says what an owner needs to choose, nothing of its engine or its instructions.
+        self::assertSame([[
+            'id' => $model['id'], 'name' => 'Rédacteur', 'description' => 'Écrit des textes.', 'usage' => '', 'role' => '', 'avatar' => null,
+            'tools' => [], 'automation' => true,
+        ]], $this->agents->startingModels());
+
+        $refused = function (array $input, string $reason, string $key): void {
+            try {
+                $this->agents->saveForWorkspace(...$input);
+                self::fail($key);
+            } catch (MissionException $error) {
+                self::assertSame($reason, $error->reason, $key);
+            }
+        };
+        $form = ['template_id' => $model['id'], 'name' => 'Relecteur', 'instructions' => 'Relis.'];
+        // Not a starting model: an ordinary Agent of the platform, or nothing.
+        $plain = $this->agents->save($this->admin, ['client_template' => false, 'name' => 'Interne'] + $model, 'plain');
+        $refused([$owner, $shared, ['template_id' => $plain['id']] + $form, 'k1'], 'agent_template_not_found', 'an ordinary Agent taken as a model');
+        $refused([$owner, $shared, ['template_id' => ''] + $form, 'k2'], 'agent_template_not_found', 'no model');
+        // An action the model does not have; working alone without a budget.
+        $refused([$owner, $shared, ['tools' => ['delete_everything']] + $form, 'k3'], 'agent_tool_unavailable', 'an action added');
+        $refused([$owner, $shared, ['automation' => ['enabled' => true]] + $form, 'k4'], 'agent_budget_required', 'alone without a budget');
+
+        // Working alone under a budget, never above the model's.
+        $agent = $this->agents->saveForWorkspace($owner, $shared, ['automation' => ['enabled' => true, 'max_credits' => 5000]] + $form, 'k5');
+        self::assertSame(['enabled' => true, 'max_credits' => 200, 'hourly' => false], $agent['automation']);
+        // The plan allows one: a second is refused, the first still changes.
+        $refused([$owner, $shared, ['name' => 'Second'] + $form, 'k6'], 'agent_cap_reached', 'above the plan');
+        $changed = $this->agents->saveForWorkspace($owner, $shared, ['name' => 'Relecteur 2', 'revision' => $agent['revision']] + $form, 'k7', $agent['id']);
+        self::assertSame('Relecteur 2', $changed['name']);
+    }
+
+    public function testThePlanSaysHowManyAgentsAnOwnerMakes(): void
+    {
+        $config = static fn (array $data): ?int => (new \Billing\Domain\ValueObjects\PlanConfig($data))->ownedAgents;
+
+        // A plan kept before the setting allows none; an empty field means no limit.
+        self::assertSame(0, $config([]));
+        self::assertSame(3, $config(['owned_agents' => '3']));
+        self::assertSame(0, $config(['owned_agents' => -2]));
+        self::assertNull($config(['owned_agents' => null]));
+        self::assertNull($config(['owned_agents' => '']));
+        self::assertSame(3, (new \Billing\Domain\ValueObjects\PlanConfig(['owned_agents' => 3]))->jsonSerialize()['owned_agents']);
+        // Without a plan, none.
+        self::assertSame(0, AgentDefinitions::cap($this->workspace));
     }
 
     public function testNonAdministratorCannotManageAgents(): void
