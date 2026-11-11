@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page, type Request, type Route } from '@playwright/test';
 
 /**
  * Ticket A3 (#229), « C'est fini quand » : la recette du retour 1 passe depuis
@@ -7,6 +7,10 @@ import { expect, test, type Page, type Route } from '@playwright/test';
  * clicked, and the Studio's form holds the same prompt, model and references
  * in the same order (the Music Studio: prompt, model and settings, it has no
  * files). A video opened from the creations feed opens the Video Studio.
+ * Then Generate, with nothing changed, sends the original request again: the
+ * same prompt, model and setting, the same files in the same order in the same
+ * field, and no library id in the form the server refuses (recette 02/11: one
+ * of the three references and one key frame were picked from the library).
  *
  * Nothing is generated: the generations, their kept files and the document are
  * answered from here, the way studio-batch.spec.ts answers the generation
@@ -25,6 +29,8 @@ const IMAGE_ID = '00000000-0000-4000-8000-0000000a3001';
 const VIDEO_ID = '00000000-0000-4000-8000-0000000a3002';
 const MUSIC_ID = '00000000-0000-4000-8000-0000000a3003';
 const DOCUMENT_ID = '00000000-0000-4000-8000-0000000a3004';
+/** The library image the original picked as one of its references or key frames. */
+const LIBRARY_PICK_ID = '00000000-0000-4000-8000-0000000a3005';
 
 const IMAGE_PROMPT = 'A3 recipe: a glass perfume bottle on black sand, three references';
 const VIDEO_PROMPT = 'A3 recipe: the bottle turns slowly, two key frames';
@@ -75,7 +81,12 @@ function keptFile(name: string, slot: string, position: number) {
 function imageItem(recipe: Recipe) {
     return {
         id: IMAGE_ID, object: 'image', state: 3, model: recipe.model, progress: null, title: null,
-        params: { prompt: IMAGE_PROMPT, ...(recipe.setting ? { [recipe.setting.key]: recipe.setting.value } : {}) },
+        params: {
+            prompt: IMAGE_PROMPT, ...(recipe.setting ? { [recipe.setting.key]: recipe.setting.value } : {}),
+            // One of the three was picked from the library: the server kept its
+            // file with the others, and its id in the recipe.
+            source_image_ids: [LIBRARY_PICK_ID], source_image_targets: ['images'],
+        },
         meta: {},
         // Kept out of order on purpose: Remix puts them back by meta.position.
         input_files: [keptFile(REFERENCES[2], 'images', 2), keptFile(REFERENCES[0], 'images', 0), keptFile(REFERENCES[1], 'images', 1)],
@@ -87,7 +98,11 @@ function imageItem(recipe: Recipe) {
 function videoItem(recipe: Recipe) {
     return {
         id: VIDEO_ID, object: 'video', state: 3, model: recipe.model, progress: null, title: null,
-        params: { prompt: VIDEO_PROMPT, ...(recipe.setting ? { [recipe.setting.key]: recipe.setting.value } : {}) },
+        params: {
+            prompt: VIDEO_PROMPT, ...(recipe.setting ? { [recipe.setting.key]: recipe.setting.value } : {}),
+            // The first key frame was picked from the library.
+            frame_library_item_ids: [LIBRARY_PICK_ID], frame_library_item_positions: [0],
+        },
         meta: {},
         input_files: [keptFile(FRAMES[1], 'frames', 1), keptFile(FRAMES[0], 'frames', 0)],
         output_file: { url: '/e2e-remix/a3-video.mp4', width: 1280, height: 720 }, output_files: [],
@@ -133,11 +148,18 @@ async function signIn(page: Page) {
  * The stubs every scenario needs: no generation reaches a provider, the
  * fixtures answer the library, their kept files are served from here.
  */
-async function stubbed(page: Page, fixtures: { images?: object[], videos?: object[], compositions?: object[] }) {
-    for (const endpoint of ['**/api/ai/images', '**/api/ai/videos', '**/api/ai/compositions', '**/api/ai/**/fal/**', '**/api/ai/**/xai/**']) {
-        await page.route(endpoint, route => route.fulfill({
+async function stubbed(page: Page, fixtures: { images?: object[], videos?: object[], compositions?: object[] }): Promise<Sent[]> {
+    const sent: Sent[] = [];
+    const refuse = (route: Route) => {
+        sent.push(multipart(route.request()));
+        return route.fulfill({
             status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'No generation on the A3 bench' }),
-        }));
+        });
+    };
+    // Anything written to the AI API, whatever the endpoint: nothing reaches a provider.
+    await page.route('**/api/ai/**', route => (route.request().method() === 'GET' ? route.continue() : refuse(route)));
+    for (const endpoint of ['**/api/ai/images', '**/api/ai/videos', '**/api/ai/compositions', '**/api/ai/**/fal/**', '**/api/ai/**/xai/**']) {
+        await page.route(endpoint, refuse);
     }
 
     await page.route('**/e2e-remix/**', route => {
@@ -164,6 +186,77 @@ async function stubbed(page: Page, fixtures: { images?: object[], videos?: objec
     await page.route('**/api/generation-feedback/**', route => route.fulfill({
         status: 200, contentType: 'application/json', body: JSON.stringify({ feedback: null }),
     }));
+
+    return sent;
+}
+
+/** A generation request as sent: its fields, and the names of its files, by field. */
+type Sent = { path: string, fields: Record<string, string[]>, files: Record<string, string[]> };
+
+function multipart(request: Request): Sent {
+    const sent: Sent = { path: new URL(request.url()).pathname, fields: {}, files: {} };
+    const boundary = (request.headers()['content-type'] || '').match(/boundary=(?:"([^"]+)"|([^;]+))/);
+    const body = request.postDataBuffer()?.toString('latin1') || '';
+    if (!boundary) return sent;
+
+    for (const part of body.split(`--${boundary[1] || boundary[2]}`)) {
+        const head = part.indexOf('\r\n\r\n');
+        if (head < 0) continue;
+        const headers = part.slice(0, head);
+        const name = headers.match(/name="([^"]*)"/)?.[1];
+        if (!name) continue;
+        const filename = headers.match(/filename="([^"]*)"/)?.[1];
+        if (filename !== undefined) {
+            (sent.files[name] ??= []).push(filename);
+        } else {
+            (sent.fields[name] ??= []).push(Buffer.from(part.slice(head + 4).replace(/\r\n$/, ''), 'latin1').toString('utf8'));
+        }
+    }
+
+    return sent;
+}
+
+/**
+ * Generate, with nothing changed since Remix: one request, the original's.
+ * The balance is raised in the page only, so the button is not held back by
+ * the bench's credits; the request itself is answered by stubbed().
+ */
+async function generateAgain(page: Page, root: string, sent: Sent[], path: string) {
+    sent.length = 0;
+    await page.evaluate(`(() => { const workspace = Alpine.store('workspace'); if (workspace) workspace.total_credit_count = 1000000; })()`);
+    const button = page.locator(`${root} form button[type="submit"].size-8:visible`).first();
+    await expect(button, 'Generate can be clicked after Remix').toBeEnabled({ timeout: 20_000 });
+    await button.click();
+    const generations = () => sent.filter(request => request.path === path);
+    await expect.poll(() => generations().length, { message: `Generate sends one request to ${path}`, timeout: 20_000 }).toBe(1);
+    return generations()[0];
+}
+
+function expectSameSetting(request: Sent, recipe: Recipe) {
+    const setting = recipe.setting;
+    if (!setting) return;
+    const value = typeof setting.value === 'object' ? JSON.stringify(setting.value) : String(setting.value);
+    expect(request.fields[setting.key], `the same ${setting.key} is sent`).toEqual([value]);
+}
+
+async function expectImageSentAgain(page: Page, root: string, sent: Sent[], recipe: Recipe) {
+    const request = await generateAgain(page, root, sent, '/api/ai/images');
+    expect(request.fields.prompt, 'the same prompt is sent').toEqual([IMAGE_PROMPT]);
+    expect(request.fields.model, 'the same model is sent').toEqual([recipe.model]);
+    expectSameSetting(request, recipe);
+    expect(request.files['images[]'], 'the three references are sent as references, in the order sent').toEqual(REFERENCES);
+    // The library pick came back as its kept file. Its id sent again, as the
+    // one JSON string the recipe holds, is refused by the server.
+    expect(Object.keys(request.fields).filter(key => key.startsWith('source_image')), 'no library id sent again').toEqual([]);
+}
+
+async function expectVideoSentAgain(page: Page, root: string, sent: Sent[], recipe: Recipe, frames: string[]) {
+    const request = await generateAgain(page, root, sent, '/api/ai/videos');
+    expect(request.fields.prompt, 'the same prompt is sent').toEqual([VIDEO_PROMPT]);
+    expect(request.fields.model, 'the same model is sent').toEqual([recipe.model]);
+    expectSameSetting(request, recipe);
+    expect(request.files['frames[]'], 'the key frames are sent as key frames, in the order sent').toEqual(frames);
+    expect(Object.keys(request.fields).filter(key => key.startsWith('frame_library_item')), 'no library id sent again').toEqual([]);
 }
 
 const decode = (value: string) => value
@@ -346,6 +439,8 @@ async function remixFromDocument(page: Page, kind: 'image' | 'video') {
 
 test.describe('Remix from every place it is offered (A3, #229)', () => {
     test.skip(!gated, 'Set AVATAWORK_E2E_REMIX=1 (or AVATAWORK_E2E_SHOWCASE=1) with AVATAWORK_E2E_BASE_URL pointing at a running stack');
+    // The public project carries no session: the one the variable names, when set.
+    if (process.env.AVATAWORK_E2E_STORAGE_STATE) test.use({ storageState: process.env.AVATAWORK_E2E_STORAGE_STATE });
 
     let errors: string[] = [];
 
@@ -363,7 +458,7 @@ test.describe('Remix from every place it is offered (A3, #229)', () => {
     test('result page, Image: Remix brings back the prompt, the model, the settings and the 3 references in order', async ({ page }) => {
         const recipe = await imageRecipe(page);
         const item = imageItem(recipe);
-        await stubbed(page, { images: [item] });
+        const sent = await stubbed(page, { images: [item] });
         await resultPage(page, 'imagine', item);
 
         await openStudio(page, `/app/imagine/${IMAGE_ID}`);
@@ -371,13 +466,14 @@ test.describe('Remix from every place it is offered (A3, #229)', () => {
         await remix(page);
         await expectImageRecipe(page, page$, recipe);
         expect(new URL(page.url()).pathname).toBe('/app/imagine/');
+        await expectImageSentAgain(page, '', sent, recipe);
     });
 
     test('result page, Video: Remix brings back the prompt, the model, the settings and the key frames in order', async ({ page }) => {
         const recipe = await videoRecipe(page);
         const frames = await framesFor(page, page$, recipe);
         const item = videoItemFor(recipe, frames);
-        await stubbed(page, { videos: [item] });
+        const sent = await stubbed(page, { videos: [item] });
         await resultPage(page, 'video', item);
 
         await openStudio(page, `/app/video/${VIDEO_ID}`);
@@ -385,12 +481,13 @@ test.describe('Remix from every place it is offered (A3, #229)', () => {
         await remix(page);
         await expectVideoRecipe(page, page$, recipe, frames);
         expect(new URL(page.url()).pathname).toBe('/app/video/');
+        await expectVideoSentAgain(page, '', sent, recipe, frames);
     });
 
     test('creations feed, Image: the image opened from the feed remixes like its result page', async ({ page }) => {
         const recipe = await imageRecipe(page);
         const item = imageItem(recipe);
-        await stubbed(page, { images: [item] });
+        const sent = await stubbed(page, { images: [item] });
 
         await openStudio(page, '/app/imagine');
         await page.locator('button[\\@click="selectTab(\'creations\')"]').click();
@@ -402,6 +499,7 @@ test.describe('Remix from every place it is offered (A3, #229)', () => {
 
         await remix(page);
         await expectImageRecipe(page, page$, recipe);
+        await expectImageSentAgain(page, '', sent, recipe);
     });
 
     test('creations feed, Video: a video opened from the Image feed opens the Video Studio, and remixes there', async ({ page }) => {
@@ -409,7 +507,7 @@ test.describe('Remix from every place it is offered (A3, #229)', () => {
         const frames = await framesFor(page, page$, recipe);
         const item = videoItemFor(recipe, frames);
         // The feed lists it among the images: openCreation sends each kind to its own Studio.
-        await stubbed(page, { images: [item], videos: [item] });
+        const sent = await stubbed(page, { images: [item], videos: [item] });
         await resultPage(page, 'video', item);
 
         await openStudio(page, '/app/imagine');
@@ -425,30 +523,33 @@ test.describe('Remix from every place it is offered (A3, #229)', () => {
 
         await remix(page);
         await expectVideoRecipe(page, page$, recipe, frames);
+        await expectVideoSentAgain(page, '', sent, recipe, frames);
     });
 
     test('document editor, image: Remix from the card\'s menu fills the Image Studio of the page', async ({ page }) => {
         const recipe = await imageRecipe(page);
         const item = imageItem(recipe);
-        await stubbed(page, { images: [item] });
+        const sent = await stubbed(page, { images: [item] });
         await stubbedDocument(page, { id: IMAGE_ID, type: 'image' });
 
         await remixFromDocument(page, 'image');
         await expectImageRecipe(page, island$, recipe);
         // The box stays in the page: no Studio URL.
         expect(new URL(page.url()).pathname).toBe(`/app/editor/${DOCUMENT_ID}`);
+        await expectImageSentAgain(page, '[data-doc-studio-island]', sent, recipe);
     });
 
     test('document editor, video: Remix from the card\'s menu fills the Video Studio of the page', async ({ page }) => {
         const recipe = await videoRecipe(page);
         const frames = await framesFor(page, page$, recipe);
         const item = videoItemFor(recipe, frames);
-        await stubbed(page, { videos: [item] });
+        const sent = await stubbed(page, { videos: [item] });
         await stubbedDocument(page, { id: VIDEO_ID, type: 'video' });
 
         await remixFromDocument(page, 'video');
         await expectVideoRecipe(page, island$, recipe, frames);
         expect(new URL(page.url()).pathname).toBe(`/app/editor/${DOCUMENT_ID}`);
+        await expectVideoSentAgain(page, '[data-doc-studio-island]', sent, recipe, frames);
     });
 
     test('Music: Remix brings back the prompt, the model and the settings', async ({ page }) => {
