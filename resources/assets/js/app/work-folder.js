@@ -188,7 +188,8 @@ export function folderTabOf(panel) {
 
 export function panelFromAddress(fallback, search = typeof window === 'undefined' ? '' : window.location?.search) {
   // Tracking and consumption had tabs until 09/11: the overview and the Details pane hold them now.
-  const panel = { tracking: 'overview', consumption: 'overview' }[new URLSearchParams(search || '').get('panel')]
+  // A tab's own name opens its first panel (11/11): « ?panel=activity » showed the overview.
+  const panel = { tracking: 'overview', consumption: 'overview', activity: 'processes', contents: 'documents' }[new URLSearchParams(search || '').get('panel')]
     ?? new URLSearchParams(search || '').get('panel');
 
   return FOLDER_PANELS.includes(panel) ? panel : fallback;
@@ -602,6 +603,8 @@ export function workFolderView() {
     },
 
     icon(node) {
+      // A task under way in a run (11/11): an empty box, since the editor's checkbox reads as done.
+      if (node.type === 'task') return 'ti ti-square-rounded';
       return 'ti ti-' + (BLOCKS[node.type]?.icon || 'point');
     },
 
