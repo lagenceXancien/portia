@@ -33,10 +33,14 @@ final class SaveProcessDraftRequestHandler extends ProcessesApi implements Reque
         $workspace = $request->getAttribute(WorkspaceEntity::class);
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
-        if (!$this->access->canManageWorkspace($user, $workspace)) {
+        $input = json_decode(json_encode($request->getParsedBody() ?? []), true);
+        // 12/11: a member keeps the draft they started; the others are the managers'.
+        $manages = $this->access->canManageWorkspace($user, $workspace);
+        $processId = (string) ($input['id'] ?? '');
+        $row = $processId !== '' ? $this->templates->get($processId, (string) $workspace->getId(), true) : null;
+        if (!$manages && $row !== null && !ProcessTemplates::mayEdit($row, (string) $user->getId(), false)) {
             throw new HttpException(statusCode: StatusCode::FORBIDDEN);
         }
-        $input = json_decode(json_encode($request->getParsedBody() ?? []), true);
 
         return new JsonResponse($this->templates->saveDraft((string) $workspace->getId(), (string) $user->getId(), (array) $input));
     }

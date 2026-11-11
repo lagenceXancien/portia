@@ -31,10 +31,16 @@ final class DeleteProcessRequestHandler extends ProcessesApi implements RequestH
     {
         /** @var WorkspaceEntity $workspace */
         $workspace = $request->getAttribute(WorkspaceEntity::class);
-        if (!$this->access->canManageWorkspace($request->getAttribute(UserEntity::class), $workspace)) {
+        /** @var UserEntity $user */
+        $user = $request->getAttribute(UserEntity::class);
+        $processId = (string) $request->getAttribute('id');
+        // 12/11: a member removes the draft they started; the rest is the managers'.
+        $row = $this->templates->get($processId, (string) $workspace->getId(), true);
+        $manages = $this->access->canManageWorkspace($user, $workspace);
+        if (!ProcessTemplates::mayEdit($row, (string) $user->getId(), $manages)) {
             throw new HttpException(statusCode: StatusCode::FORBIDDEN);
         }
-        $this->templates->delete((string) $request->getAttribute('id'), (string) $workspace->getId());
+        $this->templates->delete($processId, (string) $workspace->getId());
 
         return new EmptyResponse();
     }

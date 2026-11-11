@@ -103,15 +103,17 @@ class ProcessTemplates
      *
      * @return list<array<string, mixed>>
      */
-    public function all(string $workspaceId, bool $drafts = false): array
+    public function all(string $workspaceId, bool $drafts = false, string $ownDraftsOf = ''): array
     {
         $rows = [];
         foreach ($this->store->all(self::KIND, $workspaceId) as $row) {
-            if ($row['status'] === 'deleted' || (!$drafts && $row['status'] === self::DRAFT)) {
+            // 12/11: a member sees the drafts they started, never published yet, beside what is published.
+            $own = self::mayEdit($row, $ownDraftsOf, false);
+            if ($row['status'] === 'deleted' || (!$drafts && !$own && $row['status'] === self::DRAFT)) {
                 continue;
             }
-            $view = self::view($row);
-            if (!$drafts) {
+            $view = self::view($row) + ['editable' => $drafts || $own];
+            if (!$drafts && !$own) {
                 unset($view['draft']);
             }
             $rows[] = $view;
@@ -215,6 +217,16 @@ class ProcessTemplates
     {
         return ['id' => $row['id'], 'updated_at' => (int) $row['updated_at'], 'published' => ($row['status'] ?? '') !== self::DRAFT]
             + $row['payload'];
+    }
+
+    /**
+     * Who may change a process (12/11): the workspace's managers, and a member for the draft they
+     * started as long as it was never published. Publishing stays the managers'.
+     */
+    public static function mayEdit(array $row, string $userId, bool $manages): bool
+    {
+        return $manages
+            || (($row['status'] ?? '') === self::DRAFT && $userId !== '' && ($row['owner_id'] ?? '') === $userId);
     }
 
     /** The drawing as it will be kept, or a ValidationException that says what to fix. */

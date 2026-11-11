@@ -244,6 +244,7 @@ class ToolCollection implements IteratorAggregate
             EditorDocumentEdit::LOOKUP_KEY,
             MeetingTranscript::LOOKUP_KEY,
             SideDiscussionContext::LOOKUP_KEY,
+            ProcessDrawingContext::LOOKUP_KEY,
             'search_workspace_knowledge',
 
             /**
@@ -467,6 +468,15 @@ class ToolCollection implements IteratorAggregate
             if (
                 $key === SideDiscussionContext::LOOKUP_KEY
                 && $this->hasSideDiscussionContext($message)
+                && !isset($yielded[$key])
+            ) {
+                $yielded[$key] = true;
+                yield $key => $tool;
+            }
+
+            if (
+                $key === ProcessDrawingContext::LOOKUP_KEY
+                && $this->hasProcessDrawingContext($message)
                 && !isset($yielded[$key])
             ) {
                 $yielded[$key] = true;
@@ -936,6 +946,7 @@ class ToolCollection implements IteratorAggregate
             EditorDocumentEdit::LOOKUP_KEY,
             MeetingTranscript::LOOKUP_KEY,
             SideDiscussionContext::LOOKUP_KEY,
+            ProcessDrawingContext::LOOKUP_KEY,
         ];
     }
 
@@ -1002,6 +1013,12 @@ class ToolCollection implements IteratorAggregate
         $sourceId = $message->getConversation()->getMeta('brainstorm_context_id');
 
         return is_string($sourceId) && trim($sourceId) !== '';
+    }
+
+    /** The side chat of the Processes page (12/11) writes processes as tagged text. */
+    private function hasProcessDrawingContext(MessageEntity $message): bool
+    {
+        return $message->getConversation()->getMeta('brainstorm_module') === ProcessDrawingContext::MODULE;
     }
 
     private function hasEditorDocumentContext(MessageEntity $message): bool

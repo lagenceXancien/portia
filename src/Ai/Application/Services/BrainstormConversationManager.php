@@ -25,6 +25,7 @@ final class BrainstormConversationManager
         'video' => 'Videos',
         'composer' => 'Music tracks',
         'chat' => 'Side conversation',
+        'processes' => 'Processes',
     ];
 
     /** Labels of titles written before English became the source text. */

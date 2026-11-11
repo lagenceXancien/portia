@@ -18,6 +18,7 @@ import { confirmWindow } from '../base/confirm';
 import { __, p__ } from '../base/translate';
 import { BLOCKS, approvalModes, blockFamilies, blockHint, blockTitle, conditionText, leadStarter, operators, startsChoices, startsKey, startsText, waitEvents, whoText, eachModes } from './process-blocks.js';
 import { Notes, TagEditor, toText } from './process-text.jsx';
+import { answerText, chatQuote, freshIds } from './process-chat.js';
 import { framing, CARD, LEAF, copy, deadNo, fold, goTo, insert, isLinear, layout, move, remove, removeArrow, unfinished } from './process-layout.js';
 
 const quiet = { errorHandler: false };
@@ -89,7 +90,7 @@ function CardNode({ data }) {
     const kind = node.type;
     if (data.compact) {
         return (
-            <div className={`process-pill text-sm ${selected ? 'process-selected' : ''}`} data-kind={kind}>
+            <div className={`process-pill text-sm ${selected ? 'process-selected' : ''} ${data.fresh ? 'process-fresh' : ''}`} data-kind={kind}>
                 <Ends />
                 <KindIcon kind={kind} small />
                 <span className="font-medium">{node.label || blockTitle(kind)}</span>
@@ -98,7 +99,7 @@ function CardNode({ data }) {
         );
     }
     return (
-        <div className={`process-card ${todo ? 'process-card-todo' : ''} ${selected ? 'process-selected' : ''} ${moving ? 'process-moving' : ''}`} data-kind={todo ? 'todo' : kind}>
+        <div className={`process-card ${todo ? 'process-card-todo' : ''} ${selected ? 'process-selected' : ''} ${moving ? 'process-moving' : ''} ${data.fresh ? 'process-fresh' : ''}`} data-kind={todo ? 'todo' : kind}>
             <Ends />
             <div className="flex gap-2.5 items-center px-3.5 pt-3 pb-1 process-card-head">
                 <KindIcon kind={todo ? 'todo' : kind} />
@@ -1064,7 +1065,7 @@ function ProcessPanel({ head, description, choices, running = 0, onDescription, 
     );
 }
 
-function Editor({ process: kept, processes = [], choices, agents, canManage, onClose, onSaved }) {
+function Editor({ process: kept, processes = [], choices, agents, canManage, canPublish, onClose, onSaved }) {
     // Lot 5 (09/11): the draft opens when there is one; the version published goes on running meanwhile.
     const process = useMemo(() => (kept.draft ? { ...kept, ...kept.draft } : kept), [kept]);
     // The process as it is kept: blocks and arrows. The drawing is laid out from it (07/11).
@@ -1206,7 +1207,7 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
                 handles: card.compact ? handles(LEAF.width, LEAF.height) : handles(CARD.width, CARD.height),
                 data: {
                     node: card.node, compact: card.compact, line: withStage(card.id === 'start' && (starts || launchedBy.length || ask.length) ? [startsText(starts), launchedBy.some((who) => whoText(who, choices)) && __('Launched by :who', { ':who': launchedBy.map((who) => whoText(who, choices)).filter(Boolean).join(', ') }), ask.length && (ask.length === 1 ? __('Form: 1 question') : __('Form: :count questions', { ':count': ask.length }))].filter(Boolean).join(' · ') : card.node.type === 'end' && then ? '→ ' + (others.find((other) => other.id === then)?.name || '') : adaptive(summary(card.node, choices, agents), card.node.config), card.id === 'start' ? stage : card.node.config?.stage), todo: unfinished(card.node),
-                    selected: selectedId === card.id, moving: movingId === card.id, menuOpen: menuId === card.id, canManage: canManage && card.node.type !== 'phase',
+                    selected: selectedId === card.id, moving: movingId === card.id, menuOpen: menuId === card.id, canManage: canManage && card.node.type !== 'phase', fresh: Boolean(chatChange?.fresh.includes(card.id)),
                     onMenu: () => { setPickerKey(null); setMenuId(menuId === card.id ? null : card.id); },
                     onAct: (action) => act(card.id, action),
                 },
@@ -1243,7 +1244,7 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
             selectable: false, focusable: false,
         }));
         return { nodes, edges };
-    }, [graph, shownGraph, choices, agents, selectedId, menuId, pickerKey, movingId, canManage, byId, view, launchedBy, then, others, ask, starts, stage]);
+    }, [graph, shownGraph, choices, agents, selectedId, menuId, pickerKey, movingId, canManage, byId, view, launchedBy, then, others, ask, starts, stage, chatChange]);
 
     // The whole drawing in view, from its laid-out bounds: nothing on the canvas is measured.
     // « See all » shows the whole drawing; on opening, a long one stays readable and starts from its top (07/11).
@@ -1309,14 +1310,20 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
     };
 
     // « See as text »: the text it was written with, or the drawing written back as tags.
+    const written = () => (source && !stale ? source : toText({ name, description, launched_by: launchedBy, then, ask, starts, stage, working_days: workingDays, phases: phaseRules, ...graph }, { ...choices, processes, templates }, agents));
     const openText = () => {
-        if (!textOpen) setText(source && !stale ? source : toText({ name, description, launched_by: launchedBy, then, ask, starts, stage, working_days: workingDays, phases: phaseRules, ...graph }, { ...choices, processes, templates }, agents));
+        if (!textOpen) setText(written());
         setTextOpen(!textOpen);
     };
 
     const redraw = async () => {
         if (text.trim() === '' || redrawing) return;
         if (stale && !await confirmWindow({ heading: p__('heading', 'Redraw the process'), message: __('The drawing was changed by hand since it was drawn. Redraw it from the text anyway?'), confirm: p__('button', 'Redraw') })) return;
+        await drawFrom(text);
+    };
+
+    /** Draws the process a text writes; answers its blocks, or null when it could not be drawn. */
+    const drawFrom = async (text) => {
         setRedrawing(true);
         try {
             const body = { description: text, agents: agents.map((agent) => ({ id: agent.id, name: agent.name })) };
@@ -1338,12 +1345,67 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
             setSource(text);
             setStale(false);
             setSelectedId(null);
+            return drawing.nodes;
         } catch (error) {
             toast.error(errorText(error));
+            return null;
         } finally {
             setRedrawing(false);
         }
     };
+
+    // The side chat (12/11): the app's own panel, docked to the right. It is handed the process as it
+    // stands with each message; « Redraw » under an answer draws what the answer wrote, through the
+    // same reader as « Text ». What it changed is ringed, and one click takes it back.
+    const chat = useMemo(() => Boolean(document.querySelector('[data-testid="brainstorm-panel"]')), []);
+    const [chatChange, setChatChange] = useState(null);
+    const openChat = () => window.dispatchEvent(new CustomEvent('brainstorm-open', {
+        detail: { target: 'process', label: name, dock: true, stay: true, applyText: p__('button', 'Redraw') },
+    }));
+    const applyChat = async (content) => {
+        const answer = answerText(content);
+        if (!answer) {
+            toast.error(__('This answer holds no process to draw.'));
+            return;
+        }
+        const before = { graph, name, description, launchedBy, then, starts, stage, workingDays, ask, phaseRules, notes, source, stale, text };
+        const nodes = await drawFrom(answer);
+        if (!nodes) return;
+        setText(answer);
+        setChatChange({ before, fresh: freshIds(graph.nodes, nodes) });
+    };
+    const undoChat = () => {
+        const { before } = chatChange;
+        setGraph(before.graph);
+        setName(before.name);
+        setDescription(before.description);
+        setLaunchedBy(before.launchedBy);
+        setThen(before.then);
+        setStarts(before.starts);
+        setStage(before.stage);
+        setWorkingDays(before.workingDays);
+        setAsk(before.ask);
+        setPhaseRules(before.phaseRules);
+        setNotes(before.notes);
+        setSource(before.source);
+        setStale(before.stale);
+        setText(before.text);
+        setChatChange(null);
+    };
+    const chatHost = useRef({});
+    chatHost.current = { quote: () => chatQuote(written(), choices, agents), apply: applyChat };
+    useEffect(() => {
+        if (!chat || !canManage) return undefined;
+        const onContext = (event) => { if (event.detail) event.detail.quote = chatHost.current.quote(); };
+        const onApply = (event) => { if (event.detail?.target === 'process') chatHost.current.apply(event.detail.content); };
+        window.addEventListener('brainstorm-context', onContext);
+        window.addEventListener('brainstorm-apply', onApply);
+        return () => {
+            window.removeEventListener('brainstorm-context', onContext);
+            window.removeEventListener('brainstorm-apply', onApply);
+            window.dispatchEvent(new CustomEvent('brainstorm-dismiss'));
+        };
+    }, [chat, canManage]);
 
     // Lot 5 (09/11): the draft is kept at each change, a moment after the last one; « Publish » makes it the
     // version runs use. A process never published has no id until its first change is kept.
@@ -1423,7 +1485,7 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
     const count = suggestions?.length || 0;
 
     return (
-        <div className="flex flex-col h-full min-h-0">
+        <div className="flex flex-col h-full min-h-0" data-brainstorm-dock style={{ paddingInlineEnd: 'var(--brainstorm-dock, 0px)' }}>
             {/* Lot 5 (09/11): the V5 head bar. The name renamed in place, its state under it; « Drawing | Text »
                 in the middle; one main action, « Publish ». */}
             <div className="flex gap-3 items-center px-4 h-16 border-b border-line-dimmed shrink-0" data-testid="process-head">
@@ -1468,10 +1530,18 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
                             <i className="text-lg ti ti-adjustments-horizontal"></i>
                         </button>
                     )}
-                    {canManage && (
+                    {canManage && chat && (
+                        <button type="button" className="ms-2 button button-sm button-outline" data-testid="process-assistant" onClick={openChat}>
+                            <i className="ti ti-sparkles"></i> {p__('button', 'Assistant')}
+                        </button>
+                    )}
+                    {canManage && canPublish && (
                         <button type="button" className="ms-2 button button-sm" disabled={publishing || (published && !unpublished)} onClick={publish}>
                             {publishing ? __('Publishing…') : p__('button', 'Publish')}
                         </button>
+                    )}
+                    {canManage && !canPublish && (
+                        <span className="text-xs ms-2 text-content-dimmed" data-testid="process-publish-note">{__('A manager of the workspace publishes it.')}</span>
                     )}
                 </div>
             </div>
@@ -1509,6 +1579,14 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
                                     {folded.includes(name) ? __('Unfold “:name”', { ':name': name }) : __('Fold “:name”', { ':name': name })}
                                 </button>
                             ))}
+                        </div>
+                    )}
+                    {chatChange && !movingId && (
+                        <div className="flex absolute top-3 left-1/2 z-10 gap-2 items-center py-1.5 ps-4 pe-1.5 text-sm -translate-x-1/2 box" role="status" data-testid="process-chat-change">
+                            <i className="ti ti-sparkles text-content-dimmed"></i>
+                            <span>{chatChange.fresh.length === 0 ? __('The assistant redrew the process.') : chatChange.fresh.length === 1 ? __('The assistant redrew the process: 1 block changed.') : __('The assistant redrew the process: :count blocks changed.', { ':count': chatChange.fresh.length })}</span>
+                            <button type="button" className="button button-sm button-outline" onClick={undoChat}>{p__('button', 'Undo')}</button>
+                            <button type="button" className="flex justify-center items-center rounded-lg size-8 hover:bg-intermediate" aria-label={p__('button', 'Close')} onClick={() => setChatChange(null)}><i className="ti ti-x"></i></button>
                         </div>
                     )}
                     {movingId && (
@@ -1596,11 +1674,10 @@ function ProcessesRoot() {
 
     useEffect(() => { load(); }, [load]);
     useEffect(() => {
-        if (!state.can_manage) return;
         agentApi.get('/missions/catalogue')
             .then((response) => setAgents((response.data?.agents || []).filter((agent) => (agent.automation ? agent.automation.enabled : (agent.modes || []).includes('bypass')))))
             .catch(() => setAgents([]));
-    }, [state.can_manage]);
+    }, []);
 
     const choices = useMemo(() => ({ positions: state.positions || [], people: state.people || [], teams: state.teams || [] }), [state.positions, state.people, state.teams]);
 
@@ -1643,7 +1720,7 @@ function ProcessesRoot() {
     if (open) {
         return (
             <Editor
-                key={open.id || 'new'} process={open} processes={state.data} choices={choices} agents={agents} canManage={state.can_manage}
+                key={open.id || 'new'} process={open} processes={state.data} choices={choices} agents={agents} canManage={state.can_manage || !open.id || open.editable === true} canPublish={state.can_manage}
                 onClose={() => { setOpen(null); load(); }}
                 onSaved={(saved) => { setOpen(saved); load(); }}
             />
@@ -1659,20 +1736,16 @@ function ProcessesRoot() {
                         <h1>{p__('heading', 'Processes')}</h1>
                         <p className="text-sm text-content-dimmed">{__('A process lays out who does what, in what order: tasks, Agents, approvals, the client’s answer. Launch it from a folder’s Activity tab.')}</p>
                     </div>
-                    {state.can_manage && (
-                        <button type="button" className="button button-sm shrink-0" onClick={() => setStarting(true)}>
-                            <i className="ti ti-plus"></i> {p__('button', 'New process')}
-                        </button>
-                    )}
+                    <button type="button" className="button button-sm shrink-0" onClick={() => setStarting(true)}>
+                        <i className="ti ti-plus"></i> {p__('button', 'New process')}
+                    </button>
                 </div>
-                {state.can_manage && (
-                    <CreateWindow
-                        open={starting} brief={brief} drawing={drawing} choices={choices} agents={agents}
-                        onBrief={setBrief} onDraw={draw} onClose={closeWindow}
-                        onEmpty={() => { setStarting(false); setOpen(blank()); }}
-                        onModel={() => { setStarting(false); setOpen(leadStarter(agents)); }}
-                    />
-                )}
+                <CreateWindow
+                    open={starting} brief={brief} drawing={drawing} choices={choices} agents={agents}
+                    onBrief={setBrief} onDraw={draw} onClose={closeWindow}
+                    onEmpty={() => { setStarting(false); setOpen(blank()); }}
+                    onModel={() => { setStarting(false); setOpen(leadStarter(agents)); }}
+                />
                 {!state.loading && state.data.length > 0 && (
                     <div className="flex flex-wrap gap-3 items-center p-2 box">
                         <div className="flex gap-2 items-center px-2 min-w-48 grow">
@@ -1693,7 +1766,7 @@ function ProcessesRoot() {
                         <i className="text-3xl ti ti-sitemap text-content-dimmed"></i>
                         <span className="font-medium">{p__('heading', 'No process yet')}</span>
                         <span className="text-sm text-content-dimmed">
-                            {state.can_manage ? __('Draw the first one: from a new lead to the project’s kick-off, for instance.') : __('The workspace’s managers draw them.')}
+                            {__('Draw the first one: from a new lead to the project’s kick-off, for instance.')}
                         </span>
                     </div>
                 )}
@@ -1734,7 +1807,7 @@ function ProcessesRoot() {
                                         </div>
                                         <div className="hidden justify-between items-center md:flex md:col-span-2">
                                             <span className={last ? '' : 'text-content-dimmed'}>{last || __('Never launched')}</span>
-                                            {state.can_manage && (
+                                            {(state.can_manage || process.editable === true) && (
                                                 <div className="relative" onClick={(event) => event.stopPropagation()}>
                                                     <button type="button" className="flex justify-center items-center rounded-lg size-8 text-content-dimmed hover:bg-intermediate" aria-label={p__('button', 'Options')} onClick={(event) => { event.nativeEvent.stopImmediatePropagation(); setMenuId(menuId === process.id ? null : process.id); }}>
                                                         <i className="text-xl ti ti-dots-vertical"></i>

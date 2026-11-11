@@ -112,7 +112,7 @@
 			</template>
 
 			<template x-if="!editing && {{ ref }}.quote && !{{ ref }}.comments?.length">
-				<div class="flex gap-1 items-start text-sm text-content-dimmed">
+				<div class="flex gap-1 items-start text-sm text-content-dimmed avata-message-quote">
 					<i class="text-sm ti ti-corner-down-right"></i>
 
 					<div class="grow" x-text="{{ ref }}.quote"></div>
@@ -1144,8 +1144,9 @@
 									   (`apply` comes from brainstormWidget); the editor side
 									   chat inserts into, or replaces, the document selection. #}
 									<template x-if="brainstorm">
-										<button type="button" @click="apply(messagePlainText({{ ref }}))" class="transition-all hover:text-content" x-tooltip.raw="{{ __('Use this text') }}">
-											<i class="text-xl ti ti-arrow-bar-to-down"></i>
+										<button type="button" @click="apply(messagePlainText({{ ref }}))" class="flex gap-1 items-center transition-all hover:text-content" :class="applyText ? 'button button-xs button-outline' : ''" data-testid="brainstorm-apply" :aria-label="applyText || '{{ __('Use this text')|e('js') }}'" x-tooltip="applyText ? '' : '{{ __('Use this text')|e('js') }}'">
+											<i class="ti" :class="applyText ? 'ti-refresh' : 'text-xl ti-arrow-bar-to-down'"></i>
+											<span x-show="applyText" x-text="applyText"></span>
 										</button>
 									</template>
 

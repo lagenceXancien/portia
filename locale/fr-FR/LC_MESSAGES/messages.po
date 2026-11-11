@@ -50193,3 +50193,32 @@ msgstr "Aucun client n’a encore d’étape."
 msgctxt "tracking"
 msgid "Stage"
 msgstr "Étape"
+
+msgid "Process assistant"
+msgstr "Assistant des processus"
+
+msgid "This answer holds no process to draw."
+msgstr "Cette réponse ne contient pas de processus à dessiner."
+
+msgid "The assistant redrew the process."
+msgstr "L’assistant a redessiné le processus."
+
+msgid "The assistant redrew the process: 1 block changed."
+msgstr "L’assistant a redessiné le processus : 1 bloc modifié."
+
+msgid "The assistant redrew the process: :count blocks changed."
+msgstr "L’assistant a redessiné le processus : :count blocs modifiés."
+
+msgid "A manager of the workspace publishes it."
+msgstr "Un responsable de l’espace le publie."
+
+msgctxt "button"
+msgid "Assistant"
+msgstr "Assistant"
+
+msgctxt "button"
+msgid "Undo"
+msgstr "Annuler"
+
+msgid "Processes"
+msgstr "Processus"

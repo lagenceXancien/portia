@@ -237,3 +237,9 @@
 
 /* The phase a block belongs to (07/11): beside its kind, quieter. */
 .process-phase { text-transform: none; letter-spacing: normal; color: var(--color-content-dimmed); font-weight: 500; }
+
+/* 12/11: a block the assistant just changed or added, until the note is closed. */
+.process-canvas .process-fresh {
+  outline: 2px solid var(--color-content);
+  outline-offset: 3px;
+}
