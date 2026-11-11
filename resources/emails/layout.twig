@@ -1,28 +1,59 @@
+{# The one dress of every e-mail (11/11): the brand at the top, an optional title, the content, an
+   optional main button, then who sends it. A template fills « title », « content », « action » and
+   « note »; « subject » is read apart by EmailService and never printed here. #}
+{% set site_name = option.site.name|default('Avatawork', true) %}
+{% set site_url = option.site.domain is defined and option.site.domain is not empty ? ((option.site.is_secure is defined and option.site.is_secure ? 'https://' : 'http://') ~ option.site.domain) : '' %}
 <!DOCTYPE html>
 <html lang="{{ locale ?? 'en-US' }}">
 	<head>
 		<meta charset="UTF-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1.0">
+		<meta name="color-scheme" content="light">
 
 		<style>
 			body {
 				font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-				line-height: 1.5;
+				line-height: 1.55;
 				font-size: 16px;
 				color: #3F4246;
 				margin: 0;
 				padding: 0;
 				font-weight: normal;
+				background-color: #F5F6F6;
+				-webkit-font-smoothing: antialiased;
+			}
+
+			.page {
+				background-color: #F5F6F6;
+				padding: 24px 12px;
 			}
 
 			a {
 				font-weight: 500;
-				color: #00A6FB;
-				text-decoration: none;
+				color: #3F4246;
+				text-decoration: underline;
 			}
 
-			a:hover {
-				text-decoration: underline;
+			p {
+				margin: 0 0 16px;
+			}
+
+			h1 {
+				margin: 0 0 20px;
+				font-size: 20px;
+				line-height: 1.35;
+				font-weight: 600;
+				color: #1F2123;
+				letter-spacing: -0.01em;
+			}
+
+			blockquote {
+				margin: 0 0 16px;
+				padding: 12px 16px;
+				border-left: 3px solid #E3E4E4;
+				background-color: #FAFAFA;
+				border-radius: 0 8px 8px 0;
+				color: #3F4246;
 			}
 
 			.container {
@@ -35,7 +66,11 @@
 			}
 
 			.logo {
-				margin-bottom: 24px;
+				margin-bottom: 28px;
+			}
+
+			.logo a {
+				text-decoration: none;
 			}
 
 			.logo img {
@@ -44,17 +79,50 @@
 				height: auto;
 			}
 
-			.footer {
-				margin-top: 18px;
+			.logo .wordmark {
+				font-size: 18px;
+				font-weight: 600;
+				color: #1F2123;
+				letter-spacing: -0.01em;
 			}
 
-			.address {
-				padding-top: 18px;
-				border-top: 1px solid #F5F6F6;
+			.meta {
+				margin: -12px 0 20px;
+				font-size: 14px;
+				color: #8A8D90;
+			}
+
+			.action {
+				margin: 24px 0 0;
+			}
+
+			.note,
+			.muted {
+				font-size: 13px;
+				color: #8A8D90;
+			}
+
+			.note {
+				margin: 16px 0 0;
+			}
+
+			.note a,
+			.muted a,
+			.address a {
+				color: #8A8D90;
+			}
+
+			.footer {
+				max-width: 512px;
+				margin: 16px auto 0;
+				padding: 0 32px;
 				font-size: 12px;
 				color: #ACAEAF;
 			}
 
+			.address {
+				margin-top: 4px;
+			}
 
 			.button,
 			a.button {
@@ -62,9 +130,9 @@
 				background: #3F4246;
 				color: #ffffff;
 				padding: 12px 24px;
-				border-radius: 8px;
+				border-radius: 12px;
 				text-decoration: none;
-				font-weight: 500;
+				font-weight: 600;
 			}
 
 			.button:hover,
@@ -73,63 +141,69 @@
 			}
 
 			@media(min-width: 600px) {
-				logo img {
+				.page {
+					padding: 48px 24px;
+				}
+
+				.logo img {
 					max-width: 136px;
 				}
 
 				.container {
-					padding: 64px;
+					padding: 48px;
 					border-radius: 24px;
 				}
 
 				.logo {
-					margin-bottom: 56px;
+					margin-bottom: 36px;
 				}
 
 				.footer {
-					margin-top: 24px;
-				}
-
-				.address {
-					padding-top: 24px;
-				}
-
-				.button,
-				a.button {
-					border-radius: 12px;
+					padding: 0 48px;
 				}
 			}
 		</style>
 	</head>
 
 	<body>
-		<div class="container">
-			{% if option.brand.alternative_logo is defined and option.brand.alternative_logo is not empty %}
-				{% set link = option.site.domain is defined and option.site.domain is not empty ? ((option.site.is_secure is defined and option.site.is_secure ? 'https://' : 'http://') ~ option.site.domain) : '#' %}
-
+		<div class="page">
+			<div class="container">
 				<div class="logo">
-					<a href="{{ link }}">
-						<img src="{{ link ~ option.brand.alternative_logo }}" alt="{{ option.site.name|default('Avatawork', true) }}">
-					</a>
+					{% if option.brand.alternative_logo is defined and option.brand.alternative_logo is not empty and site_url %}
+						<a href="{{ site_url }}">
+							<img src="{{ site_url ~ option.brand.alternative_logo }}" alt="{{ site_name }}">
+						</a>
+					{% else %}
+						{# No logo set: the name stands for it, never an empty top. #}
+						<a href="{{ site_url ?: '#' }}" class="wordmark">{{ site_name }}</a>
+					{% endif %}
 				</div>
-			{% endif %}
 
-			{% block content %}
-				{# Email content #}
-			{% endblock %}
+				{% if block('title') is defined and block('title')|trim is not empty %}
+					<h1>{{ block('title')|raw }}</h1>
+				{% endif %}
 
-			{% if option.business.address is defined and option.business.address is not empty %}
-				<footer class="footer">
+				{% block content %}
+					{# Email content #}
+				{% endblock %}
+
+				{% if block('action') is defined and block('action')|trim is not empty %}
+					<p class="action">{{ block('action')|raw }}</p>
+				{% endif %}
+
+				{% if block('note') is defined and block('note')|trim is not empty %}
+					<p class="note">{{ block('note')|raw }}</p>
+				{% endif %}
+			</div>
+
+			<div class="footer">
+				{% if site_url %}<a href="{{ site_url }}" style="color:#ACAEAF;text-decoration:none;font-weight:500;">{{ site_name }}</a>{% else %}{{ site_name }}{% endif %}
+				{% if option.business.address is defined and option.business.address is not empty %}
 					<div class="address">
-						{% if option.business.name is defined and option.business.name is not empty %}
-							<strong>{{ option.business.name }}</strong>
-							<br/>
-						{% endif %}
-
-						{{ option.business.address }}
+						{% if option.business.name is defined and option.business.name is not empty %}{{ option.business.name }} · {% endif %}{{ option.business.address }}
 					</div>
-				</footer>
-			{% endif %}
+				{% endif %}
+			</div>
 		</div>
 	</body>
 </html>
