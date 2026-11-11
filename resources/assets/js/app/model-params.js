@@ -1372,11 +1372,17 @@ export function modelParamBindings() {
                 || (entry.slot.referenceTag ? `@${entry.slot.referenceTag}${entry.index + 1}` : entry.slot.shortLabel);
         },
 
-        /** The expanded row's tooltip: a held reference also says why it will not leave (#268). */
+        /**
+         * The expanded row's caption, in the thumbnail's tooltip: a held
+         * reference adds « Not sent » on the next line, then why, in that
+         * same box (#268). The tooltip keeps line breaks (whitespace-pre-line).
+         */
         referenceItemTooltip(entry) {
             const label = this.referenceItemLabel(entry);
 
-            return entry.item.held ? `${label} — ${this.referenceHeldReason(entry.slot)}` : label;
+            return entry.item.held
+                ? [label, __('Not sent'), this.referenceHeldReason(entry.slot)].join('\n')
+                : label;
         },
 
         /**
