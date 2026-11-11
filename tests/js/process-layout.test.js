@@ -149,6 +149,17 @@ describe('readingOrder (11/11)', () => {
         expect(readingOrder(process).map((node) => node.id)).toEqual(['if', 'offre1', 'offre2', 'devis1', 'devis2', 'reco']);
     });
 
+    it('lists the blocks started together before what follows them', () => {
+        const process = {
+            nodes: [{ id: 'start', type: 'start' }, { id: 'fork', type: 'together' }, { id: 'after', type: 'task' }, { id: 'a', type: 'task' }, { id: 'b', type: 'task' }],
+            edges: [
+                { from: 'start', to: 'fork', port: 'next' }, { from: 'fork', to: 'after', port: 'after' },
+                { from: 'fork', to: 'a', port: 'next' }, { from: 'fork', to: 'b', port: 'next' },
+            ],
+        };
+        expect(readingOrder(process).map((node) => node.id)).toEqual(['fork', 'a', 'b', 'after']);
+    });
+
     it('leaves a process without phases in the order of its arrows', () => {
         const process = {
             nodes: [{ id: 'start', type: 'start' }, { id: 'a', type: 'task' }, { id: 'b', type: 'task' }, { id: 'end', type: 'end' }],
