@@ -293,6 +293,70 @@ final class AgentDefinitionsTest extends TestCase
         self::assertSame($first['workspace_ids'], $second['workspace_ids']);
     }
 
+    /** 11/11: the owner of a shared workspace makes Agents that live in that workspace only. */
+    public function testTheOwnerOfASharedWorkspaceKeepsAgentsOfItsOwn(): void
+    {
+        [$owner] = Fixtures::userAndWorkspace();
+        $shared = $owner->createWorkspace(new \Workspace\Domain\ValueObjects\Name('Agence'));
+        $input = [
+            'name' => 'Relecteur', 'provider' => Provider::OPENAI, 'model' => 'gpt-agent', 'instructions' => 'Relis.',
+            'resources' => [], 'environment' => 'environment:' . MissionStore::fingerprint([Provider::OPENAI, ['type' => 'none']]),
+            // What the form says of where it lives is never believed.
+            'workspace_ids' => [], AgentDefinitions::HOME => 'elsewhere', 'status' => 1,
+        ];
+        $agent = $this->agents->saveForWorkspace($owner, $shared, $input, 'own-agent');
+
+        self::assertSame([(string) $shared->getId()], $agent['workspace_ids']);
+        self::assertSame((string) $shared->getId(), $agent[AgentDefinitions::HOME]);
+        self::assertSame(['Relecteur'], array_column($this->agents->ownedBy($owner, $shared), 'name'));
+        // Offered in its workspace, nowhere else.
+        self::assertSame($agent['id'], $this->agents->resolveForMission($agent['id'], $shared)['id']);
+        try {
+            $this->agents->resolveForMission($agent['id'], $this->workspace);
+            self::fail('offered to another workspace');
+        } catch (MissionException $error) {
+            self::assertSame('agent_not_available', $error->reason);
+        }
+
+        // An administrator repairs it: it stays its workspace's.
+        $repaired = $this->agents->save($this->admin, ['name' => 'Relecteur 2', 'workspace_ids' => [], 'revision' => $agent['revision']] + $input, 'repair', $agent['id']);
+        self::assertSame((string) $shared->getId(), $repaired[AgentDefinitions::HOME]);
+        self::assertSame([(string) $shared->getId()], $repaired['workspace_ids']);
+
+        // The platform's own Agents are not the owner's to change, nor another workspace's.
+        $platform = $this->agents->save($this->admin, $input, 'platform-agent');
+        self::assertArrayNotHasKey(AgentDefinitions::HOME, $platform);
+        foreach ([fn () => $this->agents->saveForWorkspace($owner, $shared, ['revision' => $platform['revision']] + $input, 'steal', $platform['id']),
+            fn () => $this->agents->deleteForWorkspace($owner, $shared, $platform['id'], false)] as $attempt) {
+            try {
+                $attempt();
+                self::fail('a platform Agent changed by a workspace owner');
+            } catch (MissionException $error) {
+                self::assertSame('agent_definition_not_found', $error->reason);
+            }
+        }
+
+        // The workspace goes: its Agents go with it, the platform's stay.
+        self::assertSame(1, $this->agents->deleteAllOf((string) $shared->getId()));
+        self::assertSame(['Relecteur'], array_column($this->agents->all($this->admin), 'name'));
+    }
+
+    public function testOnlyTheOwnerOfASharedWorkspaceMakesAgents(): void
+    {
+        [$owner, $personal] = Fixtures::userAndWorkspace();
+        [$member] = Fixtures::userAndWorkspace();
+        $shared = $owner->createWorkspace(new \Workspace\Domain\ValueObjects\Name('Agence'));
+
+        foreach ([[$owner, $personal], [$member, $shared]] as [$user, $workspace]) {
+            try {
+                $this->agents->ownedBy($user, $workspace);
+                self::fail('Agents made outside a shared workspace one owns');
+            } catch (MissionException $error) {
+                self::assertSame('workspace_owner_required', $error->reason);
+            }
+        }
+    }
+
     public function testNonAdministratorCannotManageAgents(): void
     {
         [$user] = Fixtures::userAndWorkspace();
