@@ -89,7 +89,65 @@
 					reset: __('No folders match your search.')
 				} %}
 			</template>
-			<div class="grid overflow-x-auto relative grid-flow-col auto-cols-[minmax(11.5rem,1fr)] gap-2 pb-2 scrollbar-hairline lg:left-1/2 lg:w-[min(110rem,calc(100vw-19rem))] lg:-translate-x-1/2" x-show="isLoading || board.stages.length" data-testid="pipeline" @dragend.window="dragging = null; dropOn = null">
+			{# The same board read two ways (11/11): columns to move the folders, a table to compare them. Above, the workload. #}
+			<div class="flex flex-wrap gap-x-4 gap-y-2 justify-between items-center" x-show="!isLoading && board.stages.length">
+				<div class="flex flex-wrap gap-2 items-center min-w-0 text-xs text-content-dimmed" data-testid="workload">
+					<template x-if="(board.load || []).length">
+						<span class="font-semibold">{{ p__('label', 'Workload') }}</span>
+					</template>
+					<template x-for="person in (board.load || [])" :key="person.id">
+						<span class="gap-1 badge">
+							<span class="text-content" x-text="person.name"></span>
+							<span x-text="person.open === 1 ? `{{ __('1 task')|e('js') }}` : `{{ __(':count tasks')|e('js') }}`.replace(':count', person.open)"></span>
+							<span class="text-failure" x-show="person.late > 0" x-text="`{{ __(':count late')|e('js') }}`.replace(':count', person.late)"></span>
+						</span>
+					</template>
+				</div>
+				<div class="tabs shrink-0" role="radiogroup" aria-label="{{ p__('label', 'Read the board as')|e('html_attr') }}">
+					<button type="button" role="radio" :class="{ 'active': boardMode === 'columns' }" :aria-checked="boardMode === 'columns'" @click="setBoardMode('columns')">
+						<i class="ti ti-layout-kanban"></i>{{ p__('tab', 'Columns') }}
+					</button>
+					<button type="button" role="radio" data-testid="board-as-table" :class="{ 'active': boardMode === 'table' }" :aria-checked="boardMode === 'table'" @click="setBoardMode('table')">
+						<i class="ti ti-table"></i>{{ p__('tab', 'Table') }}
+					</button>
+				</div>
+			</div>
+			<template x-if="boardMode === 'table' && !isLoading && board.stages.length">
+				<div class="overflow-x-auto box scrollbar-hairline" data-testid="tracking-table">
+					<table class="w-full text-sm">
+						<thead>
+							<tr class="border-b border-line-dimmed">
+								<template x-for="(column, index) in trackingTable().columns" :key="index">
+									<th scope="col" class="px-3 py-2.5 text-xs font-semibold whitespace-nowrap text-start text-content-dimmed">
+										<button type="button" class="flex gap-1 items-center hover:text-content" @click="sortBoard(index)">
+											<span x-text="column"></span>
+											<i class="ti" :class="boardSort.index === index ? (boardSort.down ? 'ti-arrow-down' : 'ti-arrow-up') : 'ti-arrows-sort opacity-40'" aria-hidden="true"></i>
+										</button>
+									</th>
+								</template>
+							</tr>
+						</thead>
+						<tbody>
+							<template x-for="row in trackingTable().rows" :key="row.id">
+								<tr class="border-b last:border-0 border-line-super-dimmed hover:bg-line-super-dimmed">
+									<template x-for="(cell, index) in row.cells" :key="index">
+										<td class="px-3 py-2.5 whitespace-nowrap max-w-64 truncate" :title="cell.text">
+											<template x-if="index === 0">
+												<a :href="row.href" class="font-medium hover:underline" x-text="cell.text"></a>
+											</template>
+											<template x-if="index !== 0">
+												<span :class="cell.text ? null : 'text-content-super-dimmed'" x-text="cell.text || '—'"></span>
+											</template>
+										</td>
+									</template>
+								</tr>
+							</template>
+						</tbody>
+					</table>
+					<p class="px-3 py-6 text-sm text-center text-content-dimmed" x-show="!trackingTable().rows.length">{{ __('No client at a stage yet.') }}</p>
+				</div>
+			</template>
+			<div class="grid overflow-x-auto relative grid-flow-col auto-cols-[minmax(11.5rem,1fr)] gap-2 pb-2 scrollbar-hairline lg:left-1/2 lg:w-[min(110rem,calc(100vw-19rem))] lg:-translate-x-1/2" x-show="boardMode === 'columns' && (isLoading || board.stages.length)" data-testid="pipeline" @dragend.window="dragging = null; dropOn = null">
 				<template x-if="isLoading">
 					<div class="h-40 rounded-xl loading"></div>
 				</template>
@@ -161,9 +219,9 @@
 			</div>
 			{# The clients with no stage: counted, shown as a last column on demand. #}
 			<div class="flex flex-wrap gap-3 items-center px-3 text-xs text-content-dimmed" x-show="!isLoading && board.stages.length">
-				<button type="button" class="font-medium text-content hover:underline" x-show="unstaged().length" @click="toggleUnstaged()"
+				<button type="button" class="font-medium text-content hover:underline" x-show="boardMode === 'columns' && unstaged().length" @click="toggleUnstaged()"
 					x-text="(unstaged().length === 1 ? `{{ __('1 client without a stage')|e('js') }}` : `{{ __(':count clients without a stage')|e('js') }}`.replace(':count', unstaged().length)) + ' · ' + (showUnstaged ? `{{ __('Hide them')|e('js') }}` : `{{ __('Show them')|e('js') }}`)"></button>
-				<span>{{ __('Drag a folder to another column, or use its arrows, to change its stage by hand. A process that moves on sets it again.') }}</span>
+				<span x-show="boardMode === 'columns'">{{ __('Drag a folder to another column, or use its arrows, to change its stage by hand. A process that moves on sets it again.') }}</span>
 				{# The board as a sheet (11/11): answers and the date of each stage, for a spreadsheet. #}
 				<button type="button" class="flex gap-1 items-center font-medium ms-auto text-content hover:underline" data-testid="export-board" @click="exportBoard()">
 					<i class="ti ti-download"></i>{{ p__('button', 'Export the tracking sheet') }}
