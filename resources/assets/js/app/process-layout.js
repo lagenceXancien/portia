@@ -366,3 +366,22 @@ export function readingOrder(process) {
     });
     return [...phases.values()].flat();
 }
+
+/**
+ * Where the canvas looks: the zoom and the point at its centre. « See all » shows the whole drawing.
+ * On opening, a drawing that fits in width shrinks to stay whole (10/11); one too wide for that stays
+ * readable instead, from its start at the top (11/11): forty-five blocks shrunk to fit could not be read.
+ */
+export function framing(bounds, box, whole, startX = null) {
+    const { left, right, top, bottom } = bounds;
+    const all = Math.min(box.width / ((right - left) * 1.2), box.height / ((bottom - top) * 1.2));
+    const wide = box.width / ((right - left) * 1.1);
+    const tooWide = !whole && wide < READABLE;
+    const floor = whole ? 0.2 : (tooWide ? READABLE : Math.max(0.2, Math.min(0.75, wide)));
+    const zoom = Math.min(1, Math.max(floor, all));
+    const y = whole || (bottom - top + 80) * zoom <= box.height ? (top + bottom) / 2 : top - 40 + box.height / 2 / zoom;
+    return { zoom, x: tooWide && startX !== null ? startX : (left + right) / 2, y };
+}
+
+/** The smallest zoom at which a card's words are still read. */
+const READABLE = 0.6;

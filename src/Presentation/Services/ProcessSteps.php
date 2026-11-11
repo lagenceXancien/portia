@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\Services;
 
+use AgentWork\Application\AgentAudience;
 use AgentWork\Application\AgentDefinitions;
 use AgentWork\Application\MissionService;
 use AgentWork\Domain\AuthorizationMode;
@@ -148,7 +149,8 @@ class ProcessSteps
             $text,
         );
         $node['label'] = $fill((string) $node['label']);
-        foreach (['message', 'prompt'] as $key) {
+        // « ranger dans : {Équipe} » (11/11): the team is an answer, chosen while the process runs.
+        foreach (['message', 'prompt', 'team'] as $key) {
             if (is_string($node['config'][$key] ?? null)) {
                 $node['config'][$key] = $fill($node['config'][$key]);
             }
@@ -278,7 +280,7 @@ class ProcessSteps
             foreach ($this->assignees->candidates($folder) as $candidate) {
                 $candidateId = (string) $candidate->getId();
                 $match = $who['type'] === 'position'
-                    ? ($members[$candidateId] ?? null) === $wanted
+                    ? in_array($wanted, AgentAudience::held($members, $candidateId), true)
                     : $candidateId === $wanted;
                 if ($match) {
                     $found[$candidateId] = $candidate;
@@ -560,7 +562,9 @@ class ProcessSteps
     ): WorkFolderTaskEntity {
         $title = $node['label'] !== '' ? $node['label'] : $run['payload']['name'];
         $document = new DocumentEntity($folder->getWorkspace(), $launcher, new Model(null), new Title($title));
-        $document->setContent(new Content(''));
+        // The message to send (11/11) is the task's note: read, copied, changed there.
+        $note = $node['type'] === 'task' ? (string) ($node['config']['message'] ?? '') : '';
+        $document->setContent(new Content($note));
         $document->setVisibility(Visibility::WORKSPACE);
         $document->setWorkFolder($folder);
         $task = new WorkFolderTaskEntity($folder, $title, $document, $launcher);

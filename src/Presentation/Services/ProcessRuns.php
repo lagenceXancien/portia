@@ -353,7 +353,12 @@ class ProcessRuns
         $kept = [];
         foreach ($questions as $question) {
             $value = mb_substr($given[mb_strtolower($question['label'])] ?? '', 0, 500);
-            $wrong = $question['type'] === 'yesno' ? !in_array($value, ['yes', 'no'], true) : $value === '';
+            $wrong = match ($question['type']) {
+                'yesno' => !in_array($value, ['yes', 'no'], true),
+                // One of its choices (11/11), as written.
+                'choice' => !in_array($value, (array) ($question['options'] ?? []), true),
+                default => $value === '',
+            };
             if ($byHand && $wrong) {
                 $message = __('Answer “:label” to launch the process.', [':label' => $question['label']]);
                 throw new ValidationException($message, 'answers');

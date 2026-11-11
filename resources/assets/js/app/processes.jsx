@@ -18,7 +18,7 @@ import { confirmWindow } from '../base/confirm';
 import { __, p__ } from '../base/translate';
 import { BLOCKS, approvalModes, blockFamilies, blockHint, blockTitle, conditionText, leadStarter, operators, startsChoices, startsKey, startsText, waitEvents, whoText, eachModes } from './process-blocks.js';
 import { Notes, TagEditor, toText } from './process-text.jsx';
-import { CARD, LEAF, copy, deadNo, fold, goTo, insert, isLinear, layout, move, remove, removeArrow, unfinished } from './process-layout.js';
+import { framing, CARD, LEAF, copy, deadNo, fold, goTo, insert, isLinear, layout, move, remove, removeArrow, unfinished } from './process-layout.js';
 
 const quiet = { errorHandler: false };
 const errorText = (error) => error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.');
@@ -585,15 +585,19 @@ function AskField({ ask, onChange, label = p__('label', 'Asked at launch') }) {
         <div className="flex flex-col gap-2">
             <label className="label">{label}</label>
             {ask.map((question, index) => (
-                <div key={index} className="flex gap-2 items-center">
-                    <input className="input nodrag grow" value={question.label} maxLength={60} placeholder={__('A question, e.g. sector')} onChange={(event) => set(index, { label: event.target.value })} />
-                    <select className="input nodrag w-32 shrink-0" value={question.type} onChange={(event) => set(index, { type: event.target.value })}>
-                        <option value="text">{__('Words')}</option>
-                        <option value="yesno">{__('Yes / no')}</option>
-                    </select>
-                    <button type="button" className="flex justify-center items-center rounded-lg size-8 shrink-0 hover:bg-intermediate" aria-label={p__('button', 'Remove')} onClick={() => onChange(ask.filter((_, at) => at !== index))}>
-                        <i className="ti ti-x"></i>
-                    </button>
+                <div key={index} className="flex flex-col gap-2">
+                    <div className="flex gap-2 items-center">
+                        <input className="input nodrag grow" value={question.label} maxLength={60} placeholder={__('A question, e.g. sector')} onChange={(event) => set(index, { label: event.target.value })} />
+                        <select className="input nodrag w-32 shrink-0" value={question.type} onChange={(event) => set(index, { type: event.target.value, ...(event.target.value === 'choice' ? { options: question.options || [] } : {}) })}>
+                            <option value="text">{__('Words')}</option>
+                            <option value="yesno">{__('Yes / no')}</option>
+                            <option value="choice">{__('A list')}</option>
+                        </select>
+                        <button type="button" className="flex justify-center items-center rounded-lg size-8 shrink-0 hover:bg-intermediate" aria-label={p__('button', 'Remove')} onClick={() => onChange(ask.filter((_, at) => at !== index))}>
+                            <i className="ti ti-x"></i>
+                        </button>
+                    </div>
+                    {question.type === 'choice' && <ChoicesField options={question.options || []} onChange={(options) => set(index, { options })} />}
                 </div>
             ))}
             {ask.length < 12 && (
@@ -603,6 +607,20 @@ function AskField({ ask, onChange, label = p__('label', 'Asked at launch') }) {
             )}
             <p className="text-xs text-content-dimmed">{ask.length ? __('Write {the question} in a block: it becomes the answer.') : __('Nothing is asked: the process starts at once.')}</p>
         </div>
+    );
+}
+
+/** The choices of a question (11/11): typed on one line, a slash between two. */
+function ChoicesField({ options, onChange }) {
+    const [typed, setTyped] = useState(options.join(' / '));
+    return (
+        <input
+            className="input nodrag" value={typed} placeholder={__('The choices, e.g. Bank / Retail / Health')} aria-label={__('The choices')}
+            onChange={(event) => {
+                setTyped(event.target.value);
+                onChange(event.target.value.split(/[/|\n]+/).map((option) => option.trim()).filter(Boolean).slice(0, 40));
+            }}
+        />
     );
 }
 
@@ -813,7 +831,11 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                         <label className="label">{p__('label', 'Put in the team')}</label>
                         <select className="input nodrag" value={config.team || ''} onChange={(event) => set({ team: event.target.value })}>
                             <option value="">{__('None')}</option>
-                            {[...new Set([...(choices.teams || []), config.team].filter(Boolean))].map((team) => <option key={team} value={team}>{team}</option>)}
+                            {[...new Set([...(choices.teams || []), config.team].filter((team) => team && !team.startsWith('{')))].map((team) => <option key={team} value={team}>{team}</option>)}
+                            {/* The team given as an answer (11/11): chosen while the process runs. */}
+                            {[...new Set([...((head?.asked || head?.ask || []).filter((question) => question.label.trim()).map((question) => `{${question.label.trim()}}`)), config.team].filter((team) => team?.startsWith('{')))].map((team) => (
+                                <option key={team} value={team}>{__('The answer to “:question”', { ':question': team.slice(1, -1) })}</option>
+                            ))}
                         </select>
                         {config.team && <p className="text-xs text-content-dimmed">{__('Only a client folder goes in a team. Who sees it changes as when it is moved by hand.')}</p>}
                     </div>
@@ -834,6 +856,13 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                         </div>
                     )}
                 </>
+            )}
+            {kind === 'task' && (
+                <div className="flex flex-col gap-2">
+                    <label className="label">{p__('label', 'Message to send (optional)')}</label>
+                    <textarea className="input nodrag" rows={4} maxLength={4000} value={config.message || ''} onChange={(event) => set({ message: event.target.value })} />
+                    <p className="-mt-1 text-xs text-content-dimmed">{__('It is written in the task, ready to copy. {A question} becomes its answer.')}</p>
+                </div>
             )}
             {kind === 'notify' && (
                 <div className="flex flex-col gap-2">
@@ -1217,13 +1246,13 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
         const left = Math.min(...flow.nodes.map((node) => node.position.x));
         const top = Math.min(...flow.nodes.map((node) => node.position.y));
         const box = canvas.current;
-        const all = Math.min(box.clientWidth / ((right - left) * 1.2), box.clientHeight / ((bottom - top) * 1.2));
-        // Squeezed between the text and a panel, the drawing shrinks to stay whole in width (10/11).
-        const floor = whole ? 0.2 : Math.max(0.2, Math.min(0.75, box.clientWidth / ((right - left) * 1.1)));
-        const zoom = Math.min(1, Math.max(floor, all));
-        const y = whole || (bottom - top + 80) * zoom <= box.clientHeight ? (top + bottom) / 2 : top - 40 + box.clientHeight / 2 / zoom;
+        const begins = flow.nodes.find((node) => node.data?.node?.type === 'start');
+        const { zoom, x, y } = framing(
+            { left, right, top, bottom }, { width: box.clientWidth, height: box.clientHeight }, whole,
+            begins ? begins.position.x + begins.width / 2 : null,
+        );
         // Placed from the canvas as it is now: React Flow's own measure lags a frame behind a panel that opens.
-        instance.setViewport({ x: box.clientWidth / 2 - ((left + right) / 2) * zoom, y: box.clientHeight / 2 - y * zoom, zoom }, { duration: animate ? 250 : 0 });
+        instance.setViewport({ x: box.clientWidth / 2 - x * zoom, y: box.clientHeight / 2 - y * zoom, zoom }, { duration: animate ? 250 : 0 });
     };
 
     // Recette 09/11: the text and a panel side by side left the drawing out of sight; it is fitted again.

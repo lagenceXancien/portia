@@ -163,6 +163,56 @@ final class ProcessTagsTest extends TestCase
         self::assertSame([2, 5], ProcessTags::rhythm('après 2 jours, puis 1 semaine ouvrée'));
     }
 
+    /** 11/11: a question answered from a list of choices, written between brackets. */
+    public function testAQuestionMayOfferAListOfChoices(): void
+    {
+        $read = ProcessTags::read(
+            '[Processus : Prospect ; au lancement, demander : Nom, Taille (Start up / PME / Multinationale), Brief (oui/non)]',
+        );
+
+        self::assertSame([
+            ['label' => 'Nom', 'type' => 'text'],
+            ['label' => 'Taille', 'type' => 'choice', 'options' => ['Start up', 'PME', 'Multinationale']],
+            ['label' => 'Brief', 'type' => 'yesno'],
+        ], $read['ask']);
+        self::assertSame(
+            [['label' => 'Taille', 'type' => 'choice', 'options' => ['PME', 'Start up']], ['label' => 'Seul', 'type' => 'text']],
+            ProcessTemplates::questions([
+                ['label' => 'Taille', 'type' => 'choice', 'options' => ['PME', ' pme ', 'Start up', '']],
+                ['label' => 'Seul', 'type' => 'choice', 'options' => ['Un']],
+            ]),
+        );
+    }
+
+    /** 11/11: a task may carry the message to send, its {questions} answered when the task is given. */
+    public function testATaskCarriesTheMessageToSend(): void
+    {
+        $drawing = $this->drawn(
+            '[Processus : Brief ; au lancement, demander : Prospect]' . PHP_EOL
+            . '[Tâche : Envoyer le mail ; qui : @BUM ; message : « Bonjour {Prospect}, voici notre template ; à compléter. »]'
+            . PHP_EOL . '[Fin]',
+        );
+        $task = array_column(ProcessTemplates::checked($drawing)['nodes'], null, 'label')['Envoyer le mail'];
+
+        self::assertSame('Bonjour {Prospect}, voici notre template ; à compléter.', $task['config']['message']);
+        $filled = ProcessSteps::filled($task, [['label' => 'Prospect', 'type' => 'text', 'value' => 'Orange']]);
+        self::assertSame('Bonjour Orange, voici notre template ; à compléter.', $filled['config']['message']);
+    }
+
+    /** 11/11: the team a folder goes in may be an answer, chosen while the process runs. */
+    public function testTheTeamOfAFolderMayBeAnAnswer(): void
+    {
+        $drawing = $this->drawn(
+            '[Processus : Passation ; au lancement, demander : Équipe (BU Essai / BU ENOSIS)]' . PHP_EOL
+            . '[Dossier : Ranger le client ; ranger dans : {Équipe}]' . PHP_EOL . '[Fin]',
+        );
+        $folder = array_column(ProcessTemplates::checked($drawing)['nodes'], null, 'label')['Ranger le client'];
+
+        self::assertSame('{Équipe}', $folder['config']['team']);
+        $filled = ProcessSteps::filled($folder, [['label' => 'Équipe', 'type' => 'choice', 'value' => 'BU Essai']]);
+        self::assertSame('BU Essai', $filled['config']['team']);
+    }
+
     /** 07/11: « au lancement, demander » is the form filled at launch; « oui/non » asks yes or no. */
     public function testTheFormAtLaunchIsReadFromTheHead(): void
     {

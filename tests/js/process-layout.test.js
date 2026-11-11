@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { copy, deadNo, fold, goTo, insert, layout, move, readingOrder, remove, unfinished } from '../../resources/assets/js/app/process-layout.js';
+import { copy, deadNo, fold, framing, goTo, insert, layout, move, readingOrder, remove, unfinished } from '../../resources/assets/js/app/process-layout.js';
 
 const node = (id, type, config = {}) => ({ id, type, label: id, config });
 const loop = {
@@ -169,5 +169,29 @@ describe('the client may refuse (11/11)', () => {
         };
         const drawn = layout(process);
         expect(drawn.cards.map((card) => card.id)).toContain('lost');
+    });
+});
+
+describe('framing (11/11)', () => {
+    const box = { width: 900, height: 600 };
+
+    it('keeps a narrow drawing whole in width on opening, from its top', () => {
+        const seen = framing({ left: 0, right: 600, top: 0, bottom: 3000 }, box, false, 300);
+        expect(seen.zoom).toBe(0.75);
+        expect(seen.x).toBe(300);
+        expect(seen.y).toBe(-40 + 300 / 0.75);
+    });
+
+    it('keeps a very wide drawing readable on opening, from its start', () => {
+        const seen = framing({ left: 0, right: 6000, top: 0, bottom: 3000 }, box, false, 2400);
+        expect(seen.zoom).toBe(0.6);
+        expect(seen.x).toBe(2400);
+    });
+
+    it('shows the whole drawing when asked', () => {
+        const seen = framing({ left: 0, right: 6000, top: 0, bottom: 3000 }, box, true, 2400);
+        expect(seen.zoom).toBe(0.2);
+        expect(seen.x).toBe(3000);
+        expect(seen.y).toBe(1500);
     });
 });
