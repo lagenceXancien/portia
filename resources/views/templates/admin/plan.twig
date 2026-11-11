@@ -1236,6 +1236,12 @@ plan(
 							</div>
 
 							<div>
+								<label for="owned-agents">{{ p__('label', 'Agents made by the workspace’s owner') }}</label>
+								<input type="number" id="owned-agents" class="mt-2 input" autocomplete="off" min="0" step="1" placeholder="{{ __('Unlimited') }}" x-model="model.config.owned_agents"/>
+								<ul class="info mt-2"><li>{{ __('How many Agents the owner of a shared workspace may make from the starting models. Zero: none. Blank: no limit.') }}</li></ul>
+							</div>
+
+							<div>
 								<label for="routines-max-runs">{{ p__('label', 'Routine runs per day') }}</label>
 								<input type="number" id="routines-max-runs" class="mt-2 input" autocomplete="off" min="0" step="1" x-model="model.config.routines.max_runs_per_day"/>
 								<ul class="info mt-2"><li>{{ __('Beyond this, over the last 24 hours, the workspace’s routines wait: a scheduled run is skipped and the person is notified.') }}</li></ul>

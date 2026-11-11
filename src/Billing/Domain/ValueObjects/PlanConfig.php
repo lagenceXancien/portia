@@ -47,6 +47,9 @@ class PlanConfig implements JsonSerializable
     /** Whether private mode — temporary, session-scoped generations — is allowed */
     public readonly bool $privateMode;
 
+    /** How many Agents the owner of a shared workspace may make (11/11): 0 = none, null = no limit. */
+    public readonly ?int $ownedAgents;
+
     /** @var null|array<string,bool> null = all models allowed */
     public readonly ?array $models;
 
@@ -178,6 +181,9 @@ class PlanConfig implements JsonSerializable
             ),
         ]);
         $this->privateMode = (bool) ($data['private_mode'] ?? false);
+        // A plan saved before this setting allows none; an empty field in the form means no limit.
+        $owned = array_key_exists('owned_agents', $data) ? $data['owned_agents'] : 0;
+        $this->ownedAgents = $owned === null || $owned === '' ? null : max(0, (int) $owned);
 
         if (array_key_exists('models', $data) && $data['models'] === null) {
             $this->models = null;
@@ -311,6 +317,7 @@ class PlanConfig implements JsonSerializable
             'routines' => $this->routines,
             'memory' => $this->memory,
             'private_mode' => $this->privateMode,
+            'owned_agents' => $this->ownedAgents,
             'models' => $this->models,
             'tools' => $this->tools,
             'connectors' => $this->connectors,

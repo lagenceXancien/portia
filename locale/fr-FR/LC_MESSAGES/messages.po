@@ -50216,3 +50216,16 @@ msgstr "Processus"
 
 msgid "Describe the process, or the change you want. The assistant rewrites it; “Redraw” shows it on the drawing."
 msgstr "Décrivez le processus, ou le changement voulu. L’assistant le réécrit ; « Redessiner » l’affiche sur le dessin."
+
+msgctxt "label"
+msgid "Agents made by the workspace’s owner"
+msgstr "Agents créés par le propriétaire de l’espace"
+
+msgid "How many Agents the owner of a shared workspace may make from the starting models. Zero: none. Blank: no limit."
+msgstr "Nombre d’Agents que le propriétaire d’un espace partagé peut créer à partir des modèles d’Agents. Zéro : aucun. Vide : sans limite."
+
+msgid "Starting model for workspace owners"
+msgstr "Modèle d’Agent pour les propriétaires d’espaces"
+
+msgid "The owners of shared workspaces make their own Agents from it: they choose a name, a role, their instructions and its actions. Its engine, its model, its resources and these instructions stay yours."
+msgstr "Les propriétaires d’espaces partagés créent leurs propres Agents à partir de lui : ils choisissent un nom, un rôle, leurs consignes et ses actions. Son moteur, son modèle, ses ressources et ces consignes restent les vôtres."

@@ -196,6 +196,14 @@
 						</label>
 					</div>
 
+					{# 11/11: a starting model for the Agents the owners of shared workspaces make. #}
+					<div class="py-6">
+						<label class="flex gap-4 items-center cursor-pointer">
+							<span class="min-w-0 grow"><span class="block text-sm font-semibold">{{ __('Starting model for workspace owners') }}</span><span class="block mt-1 max-w-prose text-xs text-content-dimmed">{{ __('The owners of shared workspaces make their own Agents from it: they choose a name, a role, their instructions and its actions. Its engine, its model, its resources and these instructions stay yours.') }}</span></span>
+							<input type="checkbox" class="hidden peer" x-model="form.client_template" data-testid="agent-client-template" aria-label="{{ __('Starting model for workspace owners') }}"><span class="block relative w-9 h-5 rounded-full transition-colors shrink-0 bg-line peer-checked:bg-success after:size-4 after:top-0.5 after:absolute after:left-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-[1.125rem]" aria-hidden="true"></span>
+						</label>
+					</div>
+
 					{# Routines: whether this Agent may work unattended, and within what. #}
 					<div class="py-6">
 						<label class="flex gap-4 items-center cursor-pointer">
