@@ -159,9 +159,11 @@ describe('the Details pane when the open item is cleared', () => {
         const studio = await mount();
         studio.preview = item();
         await ticks();
-        studio.preview = item({ title: 'A lighthouse at night' });
+        studio.preview = item({ title: 'A lighthouse at night', access: { scope: 'WORKSPACE' } });
         await ticks();
         expect(details().querySelector('h3').textContent).toContain('A lighthouse at night');
+        // The chip under its own x-if still follows the open item.
+        expect(details().querySelector('[x-data^="audience("] button').textContent).toContain('Workspace');
 
         studio.preview = null;
         await ticks();
