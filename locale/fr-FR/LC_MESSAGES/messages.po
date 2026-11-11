@@ -50014,3 +50014,138 @@ msgstr "Avec portia-studios, crée une vidéo de 5 secondes d’un lever de sole
 msgctxt "button"
 msgid "See my creations"
 msgstr "Voir mes créations"
+
+msgctxt "process-tag"
+msgid "deadlines"
+msgstr "délais"
+
+msgctxt "process-tag"
+msgid "working days"
+msgstr "jours ouvrés"
+
+msgid "Deadlines in working days"
+msgstr "Délais en jours ouvrés"
+
+msgid "Saturdays and Sundays are not counted."
+msgstr "Les samedis et dimanches ne comptent pas."
+
+msgctxt "process-tag"
+msgid "if refused"
+msgstr "si refus"
+
+msgctxt "process-tag"
+msgid "refused"
+msgstr "refus"
+
+msgctxt "button"
+msgid "Refused"
+msgstr "Refusée"
+
+msgid "Go on as refused"
+msgstr "Continuer comme refusée"
+
+msgid "Or a rhythm: days between reminders"
+msgstr "Ou un rythme : jours entre deux relances"
+
+msgid "One reminder after each delay, then no more."
+msgstr "Une relance après chaque délai, puis plus rien."
+
+msgid "Reminders after :days days"
+msgstr "Relances après :days jours"
+
+msgid "No answer in time: goes on as refused"
+msgstr "Pas de réponse à temps : continue comme refusée"
+
+msgid "Refused, noted by :name"
+msgstr "Refusée, noté par :name"
+
+msgid "This process has no way written for a refusal."
+msgstr "Ce processus n’a pas de sortie prévue pour un refus."
+
+msgid "A list"
+msgstr "Une liste"
+
+msgid "The choices, e.g. Bank / Retail / Health"
+msgstr "Les choix, ex. Banque / Retail / Santé"
+
+msgid "The choices"
+msgstr "Les choix"
+
+msgid "Waits for the client’s answer to a presentation of the folder: approved, changes asked for, or refused."
+msgstr "Attend la réponse du client à une présentation du dossier : approuvée, modifications demandées, ou refusée."
+
+msgctxt "label"
+msgid "Message to send (optional)"
+msgstr "Message à envoyer (facultatif)"
+
+msgid "It is written in the task, ready to copy. {A question} becomes its answer."
+msgstr "Il est écrit dans la tâche, prêt à copier. {Une question} devient sa réponse."
+
+msgid "The answer to “:question”"
+msgstr "La réponse à « :question »"
+
+msgid "Give each member their positions, one or several. Agents open to a position, or to a person."
+msgstr "Donnez à chaque membre son ou ses postes. Un Agent s’ouvre à un poste, ou à une personne."
+
+msgctxt "label"
+msgid "Positions"
+msgstr "Postes"
+
+msgctxt "process-block"
+msgid "Share out"
+msgstr "Répartir"
+
+msgid "A person hands out tasks to people chosen on the way. The process goes on once all of them are done."
+msgstr "Une personne distribue des tâches aux personnes qu’elle choisit en cours de route. Le processus continue quand elles sont toutes faites."
+
+msgid "Hand out tasks on the way"
+msgstr "Distribuer des tâches en cours de route"
+
+msgctxt "label"
+msgid "Hands tasks to"
+msgstr "Distribue à"
+
+msgid "They choose among these people, on the way."
+msgstr "Elle choisit parmi ces personnes, en cours de route."
+
+msgid "Nobody named: they choose among everyone who works on the folder."
+msgstr "Personne de nommé : elle choisit parmi tous ceux qui travaillent sur le dossier."
+
+msgid "The task was closed without handing out any task."
+msgstr "La tâche a été fermée sans distribuer de tâche."
+
+msgid "A task to hand out"
+msgstr "Une tâche à confier"
+
+msgctxt "label"
+msgid "Person"
+msgstr "Personne"
+
+msgctxt "button"
+msgid "Hand out"
+msgstr "Répartir"
+
+msgid "Each task needs a name and a person of the step."
+msgstr "Chaque tâche demande un nom et une personne de l’étape."
+
+msgid "Add at least one task to hand out."
+msgstr "Ajoutez au moins une tâche à distribuer."
+
+msgctxt "button"
+msgid "Export the tracking sheet"
+msgstr "Exporter le suivi"
+
+msgid "Since"
+msgstr "Depuis le"
+
+msgid "Process under way"
+msgstr "Processus en cours"
+
+msgid "Step under way"
+msgstr "Étape en cours"
+
+msgid "With"
+msgstr "Chez"
+
+msgid "folders-tracking"
+msgstr "suivi-dossiers"

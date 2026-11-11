@@ -33,7 +33,9 @@ function ways(node, edges) {
     const out = edges.filter((edge) => edge.from === node.id);
     const to = (port) => out.find((edge) => edge.port === port)?.to ?? null;
     if (node.type === 'end') return [];
-    if (node.type === 'approval' || node.type === 'client' || node.type === 'if') {
+    // The client may also refuse (11/11): a third way beside yes and no.
+    if (node.type === 'client') return [{ port: 'yes', to: to('yes') }, { port: 'no', to: to('no') }, { port: 'refused', to: to('refused') }];
+    if (node.type === 'approval' || node.type === 'if') {
         return [{ port: 'yes', to: to('yes') }, { port: 'no', to: to('no') }];
     }
     if (node.type === 'choice') {
@@ -194,6 +196,7 @@ export function blankConfig(kind) {
         notify: launcher,
         choice: { ...launcher, options: ['', ''] },
         designate: { ...launcher, among: [{ type: 'launcher' }], becomes: '' },
+        share: { ...launcher, among: [] },
         if: { question: '', op: '=', value: '' },
         each: { list: '', mode: 'together' },
     }[kind] || {};
@@ -301,7 +304,7 @@ export function unfinished(node) {
     case 'designate': return !config.becomes || nobody(config.who);
     case 'if': return !config.question;
     case 'each': return !config.list;
-    case 'task': case 'meeting': case 'document': case 'present': case 'ask': case 'approval': case 'notify': return nobody(config.who);
+    case 'task': case 'meeting': case 'document': case 'present': case 'ask': case 'approval': case 'notify': case 'share': return nobody(config.who);
     default: return false;
     }
 }
@@ -339,3 +342,49 @@ export function fold(process, name) {
         edges,
     };
 }
+
+/**
+ * The blocks in the order a person reads them (11/11): from the start along the arrows, each phase
+ * kept in one piece. Following the arrows alone mixed the blocks of two ways side by side, one of
+ * each in turn.
+ */
+export function readingOrder(process) {
+    const order = [];
+    const queue = [process.nodes.find((node) => node.type === 'start')?.id];
+    while (queue.length) {
+        const current = queue.shift();
+        if (!current || order.includes(current)) continue;
+        order.push(current);
+        // The blocks started together come before what follows them, « Then » (11/11).
+        const leaving = process.edges.filter((edge) => edge.from === current);
+        [...leaving.filter((edge) => edge.port !== 'after'), ...leaving.filter((edge) => edge.port === 'after')].forEach((edge) => queue.push(edge.to));
+    }
+    const listed = order
+        .map((id) => process.nodes.find((node) => node.id === id))
+        .filter((node) => node && node.type !== 'start' && node.type !== 'end');
+    const phases = new Map();
+    listed.forEach((node) => {
+        const key = (node.config?.phase || '').trim().toLowerCase();
+        phases.set(key, [...(phases.get(key) || []), node]);
+    });
+    return [...phases.values()].flat();
+}
+
+/**
+ * Where the canvas looks: the zoom and the point at its centre. « See all » shows the whole drawing.
+ * On opening, a drawing that fits in width shrinks to stay whole (10/11); one too wide for that stays
+ * readable instead, from its start at the top (11/11): forty-five blocks shrunk to fit could not be read.
+ */
+export function framing(bounds, box, whole, startX = null) {
+    const { left, right, top, bottom } = bounds;
+    const all = Math.min(box.width / ((right - left) * 1.2), box.height / ((bottom - top) * 1.2));
+    const wide = box.width / ((right - left) * 1.1);
+    const tooWide = !whole && wide < READABLE;
+    const floor = whole ? 0.2 : (tooWide ? READABLE : Math.max(0.2, Math.min(0.75, wide)));
+    const zoom = Math.min(1, Math.max(floor, all));
+    const y = whole || (bottom - top + 80) * zoom <= box.height ? (top + bottom) / 2 : top - 40 + box.height / 2 / zoom;
+    return { zoom, x: tooWide && startX !== null ? startX : (left + right) / 2, y };
+}
+
+/** The smallest zoom at which a card's words are still read. */
+const READABLE = 0.6;
