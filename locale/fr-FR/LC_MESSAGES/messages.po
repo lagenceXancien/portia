@@ -50101,3 +50101,7 @@ msgstr "Tableau"
 
 msgid "No client at a stage yet."
 msgstr "Aucun client n’a encore d’étape."
+
+msgctxt "tracking"
+msgid "Stage"
+msgstr "Étape"
