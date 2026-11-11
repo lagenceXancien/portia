@@ -203,6 +203,16 @@ class ProcessRuns
             return;
         }
         $payload = ['stage' => $stage, 'process' => $run['payload']['name'], 'at' => time()];
+        // The answers of the form go with the stage (11/11): they stay once the run is over, for the tracking sheet.
+        $answers = array_values(array_map(
+            static fn (array $answer): array => [
+                'label' => (string) $answer['label'], 'type' => (string) $answer['type'], 'value' => (string) $answer['value'],
+            ],
+            array_filter((array) ($run['payload']['answers'] ?? []), static fn (array $answer): bool => ($answer['value'] ?? '') !== ''),
+        ));
+        if ($answers !== []) {
+            $payload['answers'] = $answers;
+        }
         $this->placed($run['workspace_id'], $run['owner_id'], (string) $run['payload']['folder_id'], $payload);
     }
 
@@ -231,11 +241,24 @@ class ProcessRuns
     private function placed(string $workspaceId, string $ownerId, string $folderId, array $payload): void
     {
         $key = 'folder-stage:' . $folderId;
-        $record = $this->store->create(self::STAGE, $workspaceId, $ownerId, $key, $payload, $folderId, 'active');
-        if ($record['payload'] !== $payload) {
-            $record['payload'] = $payload;
-            $this->store->save($record);
+        $mark = $payload['stage'] === '' ? [] : [['stage' => $payload['stage'], 'at' => $payload['at']]];
+        $first = $payload + ['history' => $mark];
+        $record = $this->store->create(self::STAGE, $workspaceId, $ownerId, $key, $first, $folderId, 'active');
+        $kept = $record['payload'];
+        if ($kept === $first) {
+            return;
         }
+        // The date of each stage reached (11/11), in order; a folder placed before that starts from where it stood.
+        $before = ($kept['stage'] ?? '') === '' ? [] : [['stage' => $kept['stage'], 'at' => (int) ($kept['at'] ?? 0)]];
+        $history = array_values((array) ($kept['history'] ?? $before));
+        $last = $history === [] ? null : $history[array_key_last($history)]['stage'];
+        if ($mark !== [] && $last !== $payload['stage']) {
+            $history[] = $mark[0];
+        }
+        $record['payload'] = $payload
+            + (isset($kept['answers']) ? ['answers' => $kept['answers']] : [])
+            + ['history' => array_slice($history, -40)];
+        $this->store->save($record);
     }
 
     /** @return array{stage: string, process: string, at: int}|null where the folder stands, if anyone said */
@@ -461,6 +484,91 @@ class ProcessRuns
         $this->missionEvents?->taskCompleted($task);
         $role = mb_strtolower((string) $run['payload']['nodes'][$nodeId]['config']['becomes']);
         $run['payload']['roles'][$role] = $personId;
+
+        return $this->advance($run);
+    }
+
+    /**
+     * « Share out » (11/11): the tasks a person hands to people chosen on the way. They become blocks of this
+     * run: one task goes in line, several start together, and what follows waits for all of them.
+     *
+     * @param list<array<string, mixed>> $rows each a title, a person and, if any, days to do it
+     */
+    public function share(array $run, string $nodeId, UserEntity $user, array $rows): array
+    {
+        $task = $this->waitingTask($run, $nodeId, 'share', $user);
+        $offered = array_column((array) ((array) $task->getMetadata())['process_candidates'], 'id');
+        $given = [];
+        foreach (array_slice($rows, 0, 12) as $row) {
+            $title = mb_substr(trim((string) ($row['title'] ?? '')), 0, 120);
+            $personId = (string) ($row['person'] ?? '');
+            if ($title === '' && $personId === '') {
+                continue;
+            }
+            if ($title === '' || !in_array($personId, $offered, true)) {
+                throw new ValidationException(__('Each task needs a name and a person of the step.'), 'tasks');
+            }
+            $given[] = ['label' => $title, 'config' => [
+                'who' => ['type' => 'user', 'id' => $personId],
+                'due_days' => max(0, min(365, (int) ($row['due_days'] ?? 0))),
+            ]];
+        }
+        if ($given === []) {
+            throw new ValidationException(__('Add at least one task to hand out.'), 'tasks');
+        }
+        $tag = bin2hex(random_bytes(4));
+        $several = count($given) > 1;
+        $nodes = [['id' => 's', 'type' => 'start']];
+        $edges = [];
+        if ($several) {
+            $nodes[] = ['id' => 'fork', 'type' => ProcessTemplates::TOGETHER];
+            $edges[] = ['from' => 's', 'to' => 'fork'];
+            $edges[] = ['from' => 'fork', 'to' => 'e', 'port' => 'after'];
+        }
+        foreach ($given as $index => $one) {
+            $nodes[] = ['id' => 't' . $index, 'type' => 'task'] + $one;
+            $edges[] = $several
+                ? ['from' => 'fork', 'to' => 't' . $index, 'port' => 'next']
+                : ['from' => 's', 'to' => 't' . $index];
+        }
+        if (!$several) {
+            $edges[] = ['from' => 't0', 'to' => 'e'];
+        }
+        $nodes[] = ['id' => 'e', 'type' => 'end'];
+        // The new blocks checked as any block drawn, alone between a start and an end.
+        $checked = ProcessTemplates::checked(['name' => (string) $run['payload']['name'], 'nodes' => $nodes, 'edges' => $edges]);
+        $phase = (string) ($run['payload']['nodes'][$nodeId]['config']['phase'] ?? '');
+        $name = static fn (string $nodeId): string => 'shared-' . $tag . '-' . $nodeId;
+        $first = $several ? $name('fork') : $name('t0');
+        // What followed the block now follows the tasks handed out.
+        foreach ($run['payload']['edges'] as $index => $edge) {
+            if ($edge['from'] === $nodeId) {
+                $run['payload']['edges'][$index] = $several
+                    ? ['from' => $first, 'port' => 'after'] + $edge
+                    : ['from' => $first] + $edge;
+            }
+        }
+        foreach ($checked['nodes'] as $node) {
+            if (in_array($node['type'], ['start', 'end'], true)) {
+                continue;
+            }
+            $node['id'] = $name((string) $node['id']);
+            $node['added'] = ['by' => self::nameOf($user), 'at' => time()];
+            if ($phase !== '') {
+                $node['config']['phase'] = $phase;
+            }
+            $run['payload']['nodes'][$node['id']] = $node;
+        }
+        $run['payload']['edges'][] = ['from' => $nodeId, 'to' => $first, 'port' => 'next'];
+        if ($several) {
+            foreach (array_keys($given) as $index) {
+                $run['payload']['edges'][] = ['from' => $first, 'to' => $name('t' . $index), 'port' => 'next'];
+            }
+        }
+        $run['payload']['steps'][$nodeId]['shared'] = ['by' => self::nameOf($user), 'at' => time(), 'count' => count($given)];
+        $task->setStatus(WorkFolderTaskStatus::DONE);
+        $this->tasks->flush();
+        $this->missionEvents?->taskCompleted($task);
 
         return $this->advance($run);
     }

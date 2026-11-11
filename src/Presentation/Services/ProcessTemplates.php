@@ -29,7 +29,7 @@ class ProcessTemplates
     public const KIND = 'process';
     public const TYPES = [
         'start', 'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate',
-        'race', 'together', 'if', 'each', 'meeting', 'document', 'folder', 'present', 'milestone', 'ask',
+        'race', 'together', 'if', 'each', 'meeting', 'document', 'folder', 'present', 'milestone', 'ask', 'share',
     ];
     /** The blocks a run may skip or leave out (08/11): those with one way on. */
     public const ADAPTIVE = ['task', 'meeting', 'document', 'present', 'agent', 'notify', 'wait', 'folder'];
@@ -91,7 +91,7 @@ class ProcessTemplates
     private const WHO = ['position', 'user', 'launcher', 'role'];
     /** The blocks a person answers with a task. */
     private const ANSWERED = [
-        'task', 'approval', self::CHOICE, self::DESIGNATE, 'meeting', 'document', 'present', 'ask',
+        'task', 'approval', self::CHOICE, self::DESIGNATE, 'meeting', 'document', 'present', 'ask', 'share',
     ];
 
     public function __construct(private MissionStore $store)
@@ -567,6 +567,7 @@ class ProcessTemplates
             'folder' => self::folderConfig($config, $label),
             self::CHOICE => self::choiceConfig($config, $label),
             self::DESIGNATE => self::designateConfig($config, $label),
+            'share' => self::shareConfig($config, $label),
             self::IF => self::ifConfig($config),
             self::EACH => self::eachConfig($config),
             'agent' => self::agentConfig($config, $label),
@@ -630,6 +631,27 @@ class ProcessTemplates
         return [
             'who' => $who, 'due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0))),
             'mode' => $mode, 'others' => $others,
+        ];
+    }
+
+    /**
+     * « Share out » (11/11): a person hands tasks to people chosen on the way. « Among » narrows whom they
+     * may choose; nobody named, anyone who works on the folder.
+     */
+    private static function shareConfig(array $config, string $label): array
+    {
+        $among = [];
+        foreach (array_slice((array) ($config['among'] ?? []), 0, self::MAX_CANDIDATES) as $who) {
+            $who = self::who($who, $label);
+            if (!in_array($who, $among, true)) {
+                $among[] = $who;
+            }
+        }
+
+        return [
+            'who' => self::who($config['who'] ?? null, $label),
+            'due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0))),
+            'among' => $among,
         ];
     }
 

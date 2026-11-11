@@ -13,6 +13,7 @@ import { createIdempotencyKey } from './chat-utils.js';
 import { isLate, openTaskCard } from './task-pane.js';
 import { BLOCKS, blockTitle, waitEvents } from './process-blocks.js';
 import { readingOrder } from './process-layout.js';
+import { boardSheet, sheetText } from './folder-sheet.js';
 
 const blankFolder = () => ({
   type: 'client',
@@ -636,6 +637,26 @@ export function workFolderView() {
         && (item.step.assignee === this.me || this.stands(run, item));
     },
 
+    canShare(run, item) {
+      return run.status === 'active' && item.node.type === 'share' && item.step?.status === 'active' && !item.step.shared
+        && (item.step.assignee === this.me || this.stands(run, item));
+    },
+
+    /** The tasks a « Share out » step hands out (11/11): the process goes on once all of them are done. */
+    async share(run, nodeId, rows) {
+      if (this.busy) return;
+      this.busy = true;
+      try {
+        const tasks = rows.filter((row) => row.title.trim() || row.person);
+        await api.post(`/processes/runs/${run.id}/share`, { node: nodeId, tasks }, { errorHandler: false });
+        await this.load();
+      } catch (error) {
+        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+      } finally {
+        this.busy = false;
+      }
+    },
+
     /** The person a « Designate » step picks (05/11): the blocks given to its role go to them. */
     async designate(run, nodeId, person) {
       if (this.busy) return;
@@ -735,6 +756,7 @@ export function workFolderView() {
         no_choice: __('The task was closed without picking an answer.'),
         no_document: __('The task was closed but no document came into the folder.'),
         no_answer: __('The task was closed without the answers.'),
+        no_share: __('The task was closed without handing out any task.'),
         no_presentation: __('The task was closed but no presentation was sent to the client.'),
         folder_forbidden: __('Whoever launched may not add subfolders to this folder.'),
         team_missing: __('The team written in the block no longer exists.'),
@@ -1199,6 +1221,21 @@ export function workFolderView() {
       return this.rootFolders
         .filter((folder) => folder.type === 'client' && !this.board.folders?.[folder.id] && this.onBoard(folder))
         .map((folder) => ({ ...folder, href: `/app/work-folders/${folder.id}`, stats: this.board.others?.[folder.id] || {} }));
+    },
+
+    /** The board handed out as a sheet (11/11): the clients shown, their answers and the date of each stage. */
+    exportBoard() {
+      const named = Object.fromEntries(this.rootFolders.filter((folder) => folder.type === 'client' && this.onBoard(folder)).map((folder) => [folder.id, folder]));
+      const lines = boardSheet(this.board, named, {
+        head: [__('Folder'), __('Stage'), __('Since'), __('Process under way'), __('Step under way'), __('With')],
+        yes: p__('process', 'Yes'), no: p__('process', 'No'),
+        day: (at) => new Date(at * 1000).toLocaleDateString(document.documentElement.lang || undefined),
+      });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([sheetText(lines)], { type: 'text/csv;charset=utf-8' }));
+      link.download = __('folders-tracking') + '.csv';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     },
 
     /** The « No stage » column, shown or hidden; its cards' figures are fetched the first time (10/11). */

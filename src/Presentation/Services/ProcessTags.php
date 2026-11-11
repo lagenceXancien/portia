@@ -24,6 +24,7 @@ final class ProcessTags
         'validation' => 'approval', 'approval' => 'approval', 'approbation' => 'approval',
         'choix' => 'choice', 'choice' => 'choice', 'decision' => 'choice',
         'designer' => 'designate', 'designate' => 'designate', 'assign' => 'designate',
+        'repartir' => 'share', 'distribuer' => 'share', 'share out' => 'share', 'hand out' => 'share',
         'avis du client' => 'client', 'client' => 'client', "client's answer" => 'client',
         'prevenir' => 'notify', 'notifier' => 'notify', 'notify' => 'notify',
         'attendre' => 'wait', 'wait' => 'wait',

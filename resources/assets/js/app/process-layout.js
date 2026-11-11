@@ -196,6 +196,7 @@ export function blankConfig(kind) {
         notify: launcher,
         choice: { ...launcher, options: ['', ''] },
         designate: { ...launcher, among: [{ type: 'launcher' }], becomes: '' },
+        share: { ...launcher, among: [] },
         if: { question: '', op: '=', value: '' },
         each: { list: '', mode: 'together' },
     }[kind] || {};
@@ -303,7 +304,7 @@ export function unfinished(node) {
     case 'designate': return !config.becomes || nobody(config.who);
     case 'if': return !config.question;
     case 'each': return !config.list;
-    case 'task': case 'meeting': case 'document': case 'present': case 'ask': case 'approval': case 'notify': return nobody(config.who);
+    case 'task': case 'meeting': case 'document': case 'present': case 'ask': case 'approval': case 'notify': case 'share': return nobody(config.who);
     default: return false;
     }
 }

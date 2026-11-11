@@ -44,6 +44,7 @@ function summary(node, choices, agents) {
     case 'ask': return [who, (config.questions || []).map((question) => question.label).filter(Boolean).join(', ')].filter(Boolean).join(' · ');
     case 'task': case 'meeting': case 'document': case 'present': return [who && who + others, node.type === 'meeting' && config.meet ? __('in :days days at :hour h', { ':days': config.meet.days, ':hour': config.meet.hour ?? 10 }) : due, node.type === 'document' && config.template && __('from a model')].filter(Boolean).join(' · ');
     case 'notify': return who ? who + others : '';
+    case 'share': return [who, due].filter(Boolean).join(' · ');
     case 'approval': return [who && who + others, config.mode && config.mode !== 'one' ? approvalModes()[config.mode][0] : null, due].filter(Boolean).join(' · ');
     case 'choice': return (config.options || []).filter((option) => option.trim()).join(' · ');
     case 'designate': return config.becomes ? '→ @' + config.becomes : '';
@@ -711,7 +712,7 @@ function EachField({ config, ask, onChange }) {
 }
 
 /** The blocks a person answers with a task, and those a folder may skip or ask for (08/11). */
-const ANSWERED = ['task', 'meeting', 'document', 'present', 'ask', 'approval', 'choice', 'designate'];
+const ANSWERED = ['task', 'meeting', 'document', 'present', 'ask', 'approval', 'choice', 'designate', 'share'];
 const ADAPTIVE = ['task', 'meeting', 'document', 'present', 'agent', 'notify', 'wait', 'folder'];
 
 /** A panel's head: what it is about, and the way out. */
@@ -790,6 +791,12 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                 </>
             )}
             {kind === 'choice' && <OptionsField options={config.options || []} onChange={(options) => set({ options })} onRemove={onRemoveOption} />}
+            {kind === 'share' && (
+                <>
+                    <AmongField among={config.among || []} choices={choices} min={0} label={p__('label', 'Hands tasks to')} onChange={(among) => set({ among })} />
+                    <p className="-mt-2 text-xs text-content-dimmed">{(config.among || []).length ? __('They choose among these people, on the way.') : __('Nobody named: they choose among everyone who works on the folder.')}</p>
+                </>
+            )}
             {kind === 'designate' && (
                 <>
                     <AmongField among={config.among || []} choices={choices} onChange={(among) => set({ among })} />
