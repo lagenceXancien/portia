@@ -79,6 +79,8 @@ final class FolderProgress
                 'tasks_count' => $tasks[$id]['open'] ?? 0,
                 'late_tasks_count' => $tasks[$id]['late'] ?? 0,
                 'people' => self::busiest($tasks[$id]['people'] ?? []),
+                // Everyone holding an open task there (11/11), with how many and how many late: the workload.
+                'load' => array_values($tasks[$id]['people'] ?? []),
             ];
         }
 
@@ -218,8 +220,13 @@ final class FolderProgress
         }
         if ($row['user_id'] !== null) {
             $user = Uuid::fromBytes($row['user_id'])->toString();
-            $figures['people'][$user] ??= ['id' => $user, 'name' => trim($row['first_name'] . ' ' . $row['last_name']), 'total' => 0];
+            $figures['people'][$user] ??= [
+                'id' => $user, 'name' => trim($row['first_name'] . ' ' . $row['last_name']), 'total' => 0, 'late' => 0,
+            ];
             $figures['people'][$user]['total']++;
+            if ($row['due_at'] !== null && (string) $row['due_at'] < $today) {
+                $figures['people'][$user]['late']++;
+            }
         }
 
         return $figures;

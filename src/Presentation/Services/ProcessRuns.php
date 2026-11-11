@@ -380,6 +380,8 @@ class ProcessRuns
                 'yesno' => !in_array($value, ['yes', 'no'], true),
                 // One of its choices (11/11), as written.
                 'choice' => !in_array($value, (array) ($question['options'] ?? []), true),
+                // A day (11/11), kept as 2026-11-30.
+                'date' => preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value) !== 1,
                 default => $value === '',
             };
             if ($byHand && $wrong) {

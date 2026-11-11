@@ -43,7 +43,10 @@
 							</template>
 						</select>
 					</template>
-					<template x-if="question.type !== 'yesno' && question.type !== 'choice'">
+					<template x-if="question.type === 'date'">
+						<x-datepicker class="block" placeholder="{{ __('Choose a date')|e('html_attr') }}" :data-value="dayStamp(answers[question.label])" @change="answers[question.label] = stampDay($el.getValue())"></x-datepicker>
+					</template>
+					<template x-if="!['yesno', 'choice', 'date'].includes(question.type)">
 						<input type="text" class="input" maxlength="500" x-model="answers[question.label]">
 					</template>
 				</div>
@@ -94,7 +97,7 @@
 				<template x-for="answer in run.answers" :key="answer.label">
 					<div class="flex gap-1">
 						<dt class="text-content-dimmed" x-text="answer.label + ' :'"></dt>
-						<dd x-text="answer.type === 'yesno' ? (answer.value === 'yes' ? '{{ p__('process', 'Yes')|e('js') }}' : (answer.value === 'no' ? '{{ p__('process', 'No')|e('js') }}' : '')) : answer.value"></dd>
+						<dd x-text="answerText(answer)"></dd>
 					</div>
 				</template>
 			</dl>
@@ -179,7 +182,10 @@
 											</template>
 										</select>
 									</template>
-									<template x-if="question.type !== 'yesno' && question.type !== 'choice'">
+									<template x-if="question.type === 'date'">
+										<x-datepicker class="block" placeholder="{{ __('Choose a date')|e('html_attr') }}" :data-value="dayStamp(values[question.label])" @change="values[question.label] = stampDay($el.getValue())"></x-datepicker>
+									</template>
+									<template x-if="!['yesno', 'choice', 'date'].includes(question.type)">
 										<input type="text" class="input" maxlength="500" x-model="values[question.label]">
 									</template>
 								</div>

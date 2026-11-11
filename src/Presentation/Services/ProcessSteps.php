@@ -138,6 +138,10 @@ class ProcessSteps
             if ($answer['type'] === 'yesno') {
                 $value = $value === 'yes' ? __('Yes') : ($value === 'no' ? __('No') : '');
             }
+            // A date (11/11) reads day first, as people write it.
+            if ($answer['type'] === 'date' && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $value, $day)) {
+                $value = $day[3] . '/' . $day[2] . '/' . $day[1];
+            }
             $values[ProcessTags::plain((string) $answer['label'])] = $value;
         }
         if ($values === []) {

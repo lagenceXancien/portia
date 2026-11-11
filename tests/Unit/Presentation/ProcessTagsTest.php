@@ -233,6 +233,21 @@ final class ProcessTagsTest extends TestCase
         self::assertFalse(ProcessTemplates::hasTodo(ProcessTemplates::checked($drawing)));
     }
 
+    /** 11/11: a question answered with a date, picked on a calendar and read day first. */
+    public function testAQuestionMayAskADate(): void
+    {
+        $read = ProcessTags::read('[Processus : Reco ; au lancement, demander : Prospect, Date de livraison (date)]');
+
+        self::assertSame(
+            [['label' => 'Prospect', 'type' => 'text'], ['label' => 'Date de livraison', 'type' => 'date']],
+            $read['ask'],
+        );
+        self::assertSame($read['ask'], ProcessTemplates::questions($read['ask']));
+        $node = ['id' => 't', 'type' => 'task', 'label' => 'Livrer le {Date de livraison}', 'config' => []];
+        $answers = [['label' => 'Date de livraison', 'type' => 'date', 'value' => '2026-11-30']];
+        self::assertSame('Livrer le 30/11/2026', ProcessSteps::filled($node, $answers)['label']);
+    }
+
     /** 07/11: « au lancement, demander » is the form filled at launch; « oui/non » asks yes or no. */
     public function testTheFormAtLaunchIsReadFromTheHead(): void
     {

@@ -593,6 +593,7 @@ function AskField({ ask, onChange, label = p__('label', 'Asked at launch') }) {
                             <option value="text">{__('Words')}</option>
                             <option value="yesno">{__('Yes / no')}</option>
                             <option value="choice">{__('A list')}</option>
+                            <option value="date">{__('A date')}</option>
                         </select>
                         <button type="button" className="flex justify-center items-center rounded-lg size-8 shrink-0 hover:bg-intermediate" aria-label={p__('button', 'Remove')} onClick={() => onChange(ask.filter((_, at) => at !== index))}>
                             <i className="ti ti-x"></i>

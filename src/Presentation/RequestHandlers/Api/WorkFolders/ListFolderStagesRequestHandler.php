@@ -58,6 +58,18 @@ final class ListFolderStagesRequestHandler extends Api implements RequestHandler
             $board['folders'][$id] = $where + array_diff_key($figures[$id] ?? [], ['stage' => true]);
         }
 
+        // The workload (11/11): the open tasks of each person over the folders shown, the most loaded first.
+        $load = [];
+        foreach ($board['folders'] as $id => $where) {
+            foreach ((array) ($where['load'] ?? []) as $person) {
+                $load[$person['id']] ??= ['id' => $person['id'], 'name' => $person['name'], 'open' => 0, 'late' => 0];
+                $load[$person['id']]['open'] += (int) $person['total'];
+                $load[$person['id']]['late'] += (int) ($person['late'] ?? 0);
+            }
+            unset($board['folders'][$id]['load']);
+        }
+        usort($load, static fn (array $one, array $other): int => $other['open'] <=> $one['open']);
+
         // Finishing pass (10/11): the clients with no stage say as much on their cards, when that column is shown.
         $others = [];
         if (($request->getQueryParams()['unstaged'] ?? '') === '1') {
@@ -71,6 +83,7 @@ final class ListFolderStagesRequestHandler extends Api implements RequestHandler
 
         return new JsonResponse([
             'stages' => $board['stages'], 'folders' => (object) $board['folders'], 'others' => (object) $others,
+            'load' => array_slice($load, 0, 12),
         ]);
     }
 }
