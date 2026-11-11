@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { copy, fold, goTo, insert, layout, move, remove, unfinished } from '../../resources/assets/js/app/process-layout.js';
+import { copy, deadNo, fold, goTo, insert, layout, move, remove, unfinished } from '../../resources/assets/js/app/process-layout.js';
 
 const node = (id, type, config = {}) => ({ id, type, label: id, config });
 const loop = {
@@ -117,5 +117,15 @@ describe('fold', () => {
         const branching = { ...process, nodes: process.nodes.map((one) => (one.id === 'b' ? { ...one, type: 'approval' } : one)) };
         expect(fold(branching, 'Reco')).toBeNull();
         expect(fold(process, 'Nowhere')).toBeNull();
+    });
+});
+
+describe('deadNo (11/11)', () => {
+    it('names the yes/no blocks whose « No » leads nowhere', () => {
+        const process = {
+            nodes: [{ id: 'a', type: 'approval' }, { id: 'b', type: 'if' }, { id: 'c', type: 'task' }],
+            edges: [{ from: 'a', to: 'c', port: 'yes' }, { from: 'b', to: 'c', port: 'no' }],
+        };
+        expect(deadNo(process).map((node) => node.id)).toEqual(['a']);
     });
 });

@@ -99,7 +99,7 @@
 						<span class="text-xs font-semibold tracking-wide uppercase text-content-dimmed" x-text="item.phase"></span>
 					</template>
 					<div class="flex gap-3 items-center">
-						<i class="text-lg" :class="item.step?.status === 'done' ? 'ti ti-circle-check text-success' : (item.step?.status === 'blocked' ? 'ti ti-alert-triangle text-failure' : icon(item.node))"></i>
+						<i class="text-lg" :class="!item.step ? 'ti ti-circle-dashed text-content-dimmed' : item.step.status === 'done' ? 'ti ti-circle-check text-success' : (item.step.status === 'blocked' ? 'ti ti-alert-triangle text-failure' : icon(item.node))"></i>
 						{# A step with a task opens it in the card on the right (lot 1, 09/11). #}
 						<template x-if="stepTask(item)">
 							<button type="button" class="grow min-w-0 break-words text-start hover:underline" data-testid="process-step-task" @click="openStepTask(item)" x-text="title(item.node)"></button>

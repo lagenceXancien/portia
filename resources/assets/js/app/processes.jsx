@@ -18,7 +18,7 @@ import { confirmWindow } from '../base/confirm';
 import { __, p__ } from '../base/translate';
 import { BLOCKS, approvalModes, blockFamilies, blockHint, blockTitle, conditionText, leadStarter, operators, startsChoices, startsKey, startsText, waitEvents, whoText, eachModes } from './process-blocks.js';
 import { Notes, TagEditor, toText } from './process-text.jsx';
-import { CARD, LEAF, copy, fold, goTo, insert, isLinear, layout, move, remove, removeArrow, unfinished } from './process-layout.js';
+import { CARD, LEAF, copy, deadNo, fold, goTo, insert, isLinear, layout, move, remove, removeArrow, unfinished } from './process-layout.js';
 
 const quiet = { errorHandler: false };
 const errorText = (error) => error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.');
@@ -1325,6 +1325,13 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
 
     const publish = async () => {
         if (publishing) return;
+        const dead = deadNo(latest.current);
+        if (dead.length && !await confirmWindow({
+            heading: p__('heading', 'Publish the process'),
+            message: __('The « No » way of :blocks leads nowhere: the process stops there. Publish anyway?', { ':blocks': dead.map((node) => '« ' + (node.label || blockTitle(node.type)) + ' »').join(', ') }),
+            confirm: p__('button', 'Publish'),
+            danger: false,
+        })) return;
         setPublishing(true);
         try {
             await keepDraft(latest.current);
