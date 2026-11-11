@@ -50238,3 +50238,106 @@ msgstr "Modèle d’Agent pour les propriétaires d’espaces"
 
 msgid "The owners of shared workspaces make their own Agents from it: they choose a name, a role, their instructions and its actions. Its engine, its model, its resources and these instructions stay yours."
 msgstr "Les propriétaires d’espaces partagés créent leurs propres Agents à partir de lui : ils choisissent un nom, un rôle, leurs consignes et ses actions. Son moteur, son modèle, ses ressources et ces consignes restent les vôtres."
+
+msgctxt "heading"
+msgid "Your Agents"
+msgstr "Vos Agents"
+
+msgid "Agents you make for this workspace, from a starting model. No other workspace sees them."
+msgstr "Les Agents que vous créez pour cet espace, à partir d’un modèle d’Agent. Aucun autre espace ne les voit."
+
+msgid ":count more allowed by your plan."
+msgstr "Votre forfait en permet encore :count."
+
+msgid "Your plan’s number of Agents is reached."
+msgstr "Le nombre d’Agents de votre forfait est atteint."
+
+msgctxt "button"
+msgid "Make an Agent"
+msgstr "Créer un Agent"
+
+msgctxt "label"
+msgid "Starting model"
+msgstr "Modèle d’Agent"
+
+msgid "E.g. Brief reader"
+msgstr "Ex. : Lecteur de brief"
+
+msgid "E.g. Analyst"
+msgstr "Ex. : Analyste"
+
+msgctxt "label"
+msgid "When to call it"
+msgstr "Quand faire appel à lui"
+
+msgid "What it is for. The chat reads this to choose the right Agent."
+msgstr "À quoi il sert. Le chat lit ce texte pour choisir le bon Agent."
+
+msgctxt "label"
+msgid "Your instructions"
+msgstr "Vos consignes"
+
+msgid "How it must work for you: your rules, your tone, what it must never do."
+msgstr "Comment il doit travailler pour vous : vos règles, votre ton, ce qu’il ne doit jamais faire."
+
+msgid "They come after the rules of the starting model, which stay."
+msgstr "Elles s’ajoutent aux règles du modèle d’Agent, qui restent."
+
+msgid "May work alone"
+msgstr "Peut travailler seul"
+
+msgid "In routines and processes, with nobody in front of the screen."
+msgstr "Dans les routines et les processus, sans personne devant l’écran."
+
+msgctxt "label"
+msgid "Budget per run, in credits"
+msgstr "Budget par exécution, en crédits"
+
+msgid "No run goes beyond it. The starting model may set a lower ceiling."
+msgstr "Aucune exécution ne le dépasse. Le modèle d’Agent peut fixer un plafond plus bas."
+
+msgid "Paused, nobody is offered it and its routines wait."
+msgstr "En pause, il n’est proposé à personne et ses routines attendent."
+
+msgctxt "button"
+msgid "Make the Agent"
+msgstr "Créer l’Agent"
+
+msgid "Your plan does not include Agents of your own yet."
+msgstr "Votre forfait ne comprend pas encore d’Agents à vous."
+
+msgid "No Agent of your own yet."
+msgstr "Aucun Agent à vous pour l’instant."
+
+msgid "Made from “:name”"
+msgstr "Créé à partir de « :name »"
+
+msgid "works alone, :count credits per run"
+msgstr "travaille seul, :count crédits par exécution"
+
+msgid "Remove for good?"
+msgstr "Supprimer pour de bon ?"
+
+msgid "Give a budget per run: an Agent that works alone always has one."
+msgstr "Donnez un budget par exécution : un Agent qui travaille seul en a toujours un."
+
+msgid "This starting model is no longer offered. Choose another."
+msgstr "Ce modèle d’Agent n’est plus proposé. Choisissez-en un autre."
+
+msgid "This Agent was changed elsewhere. Reload the page and try again."
+msgstr "Cet Agent a été modifié ailleurs. Rechargez la page et réessayez."
+
+msgid "Give the Agent a name, and keep its instructions under 8,000 characters."
+msgstr "Donnez un nom à l’Agent, et gardez ses consignes sous 8 000 caractères."
+
+msgid "Only the owner of a shared workspace makes Agents."
+msgstr "Seul le propriétaire d’un espace partagé crée des Agents."
+
+msgid "The Agent couldn’t be saved. Reload the page and try again."
+msgstr "L’Agent n’a pas pu être enregistré. Rechargez la page et réessayez."
+
+msgid "The Agent is saved."
+msgstr "L’Agent est enregistré."
+
+msgid "The Agent is made. Open it to members below."
+msgstr "L’Agent est créé. Ouvrez-le aux membres ci-dessous."
