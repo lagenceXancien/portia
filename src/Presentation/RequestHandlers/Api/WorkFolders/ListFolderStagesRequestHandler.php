@@ -45,9 +45,11 @@ final class ListFolderStagesRequestHandler extends Api implements RequestHandler
         $board = $this->runs->board((string) $workspace->getId());
         $user = $request->getAttribute(UserEntity::class);
         $enforced = AccessPolicyMode::current() === AccessPolicyMode::ENFORCE;
+        $readable = null;
         if ($enforced && $this->accessScope && $user instanceof UserEntity) {
-            $readable = array_map('strval', $this->accessScope->ids(ResourceType::WORK_FOLDER, $user, $workspace));
-            $board['folders'] = array_intersect_key($board['folders'], array_flip($readable));
+            $ids = $this->accessScope->ids(ResourceType::WORK_FOLDER, $user, $workspace);
+            $readable = array_flip(array_map('strval', $ids));
+            $board['folders'] = array_intersect_key($board['folders'], $readable);
         }
 
         // The pipeline (10/11): each card says how far its process has gone, what is under way, who holds it.
@@ -56,6 +58,32 @@ final class ListFolderStagesRequestHandler extends Api implements RequestHandler
             $board['folders'][$id] = $where + array_diff_key($figures[$id] ?? [], ['stage' => true]);
         }
 
-        return new JsonResponse(['stages' => $board['stages'], 'folders' => (object) $board['folders']]);
+        // The workload (11/11): the open tasks of each person over the folders shown, the most loaded first.
+        $load = [];
+        foreach ($board['folders'] as $id => $where) {
+            foreach ((array) ($where['load'] ?? []) as $person) {
+                $load[$person['id']] ??= ['id' => $person['id'], 'name' => $person['name'], 'open' => 0, 'late' => 0];
+                $load[$person['id']]['open'] += (int) $person['total'];
+                $load[$person['id']]['late'] += (int) ($person['late'] ?? 0);
+            }
+            unset($board['folders'][$id]['load']);
+        }
+        usort($load, static fn (array $one, array $other): int => $other['open'] <=> $one['open']);
+
+        // Finishing pass (10/11): the clients with no stage say as much on their cards, when that column is shown.
+        $others = [];
+        if (($request->getQueryParams()['unstaged'] ?? '') === '1') {
+            $clients = $this->progress?->clientIds((string) $workspace->getId()) ?? [];
+            $unstaged = array_filter(
+                array_diff($clients, array_map('strval', array_keys($board['folders']))),
+                static fn (string $client): bool => $readable === null || isset($readable[$client]),
+            );
+            $others = $this->progress?->forIds(array_values($unstaged), (string) $workspace->getId()) ?? [];
+        }
+
+        return new JsonResponse([
+            'stages' => $board['stages'], 'folders' => (object) $board['folders'], 'others' => (object) $others,
+            'load' => array_slice($load, 0, 12),
+        ]);
     }
 }

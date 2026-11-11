@@ -297,7 +297,7 @@ order({{ (order is defined ? order : {})|json_encode|raw }})
 	</div>
 
 	<modal-element name="confirm-modal">
-		<form class="flex flex-col gap-8 modal" @submit.prevent="submit">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="submit">
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'Confirmation') }}</h2>
 
