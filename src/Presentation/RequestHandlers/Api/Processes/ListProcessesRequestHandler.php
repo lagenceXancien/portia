@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\Processes;
 
 use AgentWork\Application\AgentAudience;
+use AgentWork\Application\AgentDefinitions;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\WorkspaceAccessControl;
@@ -29,6 +30,7 @@ final class ListProcessesRequestHandler extends ProcessesApi implements RequestH
         private AgentAudience $audience,
         private WorkFolderRepositoryInterface $folders,
         private ProcessRuns $runs,
+        private AgentDefinitions $agents,
     ) {
     }
 
@@ -66,6 +68,8 @@ final class ListProcessesRequestHandler extends ProcessesApi implements RequestH
         return new JsonResponse([
             'data' => $processes,
             'can_manage' => $canManage,
+            // 11/11, lot 4: the editor and its chat offer the owner to make the Agent a process lacks.
+            'can_make_agents' => $this->agents->mayMake($user, $workspace),
             'positions' => $this->audience->settings($workspace)['positions'] ?? [],
             'people' => array_values($people),
             'teams' => array_values(array_unique($teams)),

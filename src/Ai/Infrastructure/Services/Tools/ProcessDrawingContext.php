@@ -106,7 +106,12 @@ class ProcessDrawingContext extends AbstractTool implements ToolInterface
               quoted, settings you do not know included.
             - Use only the positions, people, teams and Agents listed in the quote. Never invent an Agent.
               When the person wants an AI to do something and no listed Agent fits, write a Tâche for a
-              person instead and say that no Agent does this yet: an administrator can create one.
+              person instead and say that no Agent does this yet.
+              If the quote says the person may make an Agent, offer it with one Markdown link, its text in
+              their language (« Créer cet Agent »), to the address the quote gives, adding a short name
+              and what the Agent is for, URL-encoded: (address)&name=...&usage=...
+              Otherwise say that the owner of the workspace, or an administrator, can make one.
+              Never write that link when the quote does not give the address.
             - When a position or a person is not in the list, use @lanceur and say so.
             - Nothing is saved or published by you: the person presses « Redraw » under your answer, reads
               the drawing, and publishes it themself.

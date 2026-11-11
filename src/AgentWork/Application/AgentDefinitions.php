@@ -295,6 +295,19 @@ final class AgentDefinitions
         return $models;
     }
 
+    /** Whether this person may make one more Agent here: the owner, a starting model, room in the plan. */
+    public function mayMake(UserEntity $user, WorkspaceEntity $workspace): bool
+    {
+        try {
+            $made = count($this->ownedBy($user, $workspace));
+        } catch (MissionException) {
+            return false;
+        }
+        $cap = self::cap($workspace);
+
+        return ($cap === null || $made < $cap) && $this->startingModels() !== [];
+    }
+
     /** How many Agents the plan of a workspace lets its owner make: null = no limit, 0 without a plan. */
     public static function cap(WorkspaceEntity $workspace): ?int
     {

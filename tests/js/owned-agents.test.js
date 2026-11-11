@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../resources/assets/js/app/agent-api.js', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
-import { bodyOf, draftOf, left, refusal } from '../../resources/assets/js/app/owned-agents.js';
+import { asked, bodyOf, draftOf, left, refusal } from '../../resources/assets/js/app/owned-agents.js';
 
 describe('the Agents a workspace owner makes (11/11, lot 3)', () => {
     it('counts what the plan still allows', () => {
@@ -29,6 +29,14 @@ describe('the Agents a workspace owner makes (11/11, lot 3)', () => {
         expect(bodyOf({ ...draft, automation: true }).automation).toEqual({ enabled: true, max_credits: 150 });
         // Changing one says which version it changes.
         expect(bodyOf({ ...draft, id: 'a1', revision: 7 }).revision).toBe(7);
+    });
+
+    it('reads what a link from the Processes chat asks for', () => {
+        expect(asked('?agent=new&alone=1&name=Relecteur&usage=Relire%20le%20livrable')).toEqual({ name: 'Relecteur', usage: 'Relire le livrable', alone: true });
+        expect(asked('?agent=new')).toEqual({ name: '', usage: '', alone: false });
+        expect(asked('?agent=new&name=' + 'x'.repeat(300)).name).toHaveLength(120);
+        expect(asked('?tab=team')).toBeNull();
+        expect(asked('')).toBeNull();
     });
 
     it('says a refusal in plain words, whatever the code', () => {

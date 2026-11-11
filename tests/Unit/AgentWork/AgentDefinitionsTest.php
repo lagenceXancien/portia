@@ -390,6 +390,7 @@ final class AgentDefinitionsTest extends TestCase
             'tools' => [], 'automation' => true,
         ]], $this->agents->startingModels());
 
+        self::assertTrue($this->agents->mayMake($owner, $shared));
         $refused = function (array $input, string $reason, string $key): void {
             try {
                 $this->agents->saveForWorkspace(...$input);
@@ -410,6 +411,9 @@ final class AgentDefinitionsTest extends TestCase
         // Working alone under a budget, never above the model's.
         $agent = $this->agents->saveForWorkspace($owner, $shared, ['automation' => ['enabled' => true, 'max_credits' => 5000]] + $form, 'k5');
         self::assertSame(['enabled' => true, 'max_credits' => 200, 'hourly' => false], $agent['automation']);
+        // Lot 4: who may make one more, as the Processes chat is told.
+        self::assertFalse($this->agents->mayMake($owner, $shared));
+        self::assertFalse($this->agents->mayMake($this->admin, $shared));
         // The plan allows one: a second is refused, the first still changes.
         $refused([$owner, $shared, ['name' => 'Second'] + $form, 'k6'], 'agent_cap_reached', 'above the plan');
         $changed = $this->agents->saveForWorkspace($owner, $shared, ['name' => 'Relecteur 2', 'revision' => $agent['revision']] + $form, 'k7', $agent['id']);
