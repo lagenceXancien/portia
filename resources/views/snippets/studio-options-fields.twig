@@ -66,7 +66,9 @@
 
 			<div class="flex flex-wrap gap-1" :required="slot.required">
 				<template x-for="(item, index) in slot.items" :key="item.key">
-					<div class="overflow-hidden relative w-28 h-36 rounded-lg border group border-line bg-line-dimmed" :class="item.held && 'opacity-50'" :title="item.positionTitle || item.name || slot.label">
+					{# The « Not sent » label sits beside the greyed thumbnail, not in it, so it stays readable (A1, #227). #}
+					<div class="relative">
+					<div class="overflow-hidden relative w-28 h-36 rounded-lg border group bg-line-dimmed" :class="item.held ? 'opacity-50 border-2 border-alert' : 'border-line'" :title="item.positionTitle || item.name || slot.label">
 						<template x-if="referenceItemUrl(item) && !referenceItemIsVideo(item)">
 							<img :src="referenceItemUrl(item)" :alt="item.name || slot.label" class="object-cover w-full h-full rounded-lg transition-all duration-1000 group-hover:scale-105">
 						</template>
@@ -99,6 +101,11 @@
 						<button type="button" class="hidden absolute top-2 justify-center items-center rounded-full group-hover:flex end-2 size-6 bg-button text-button-content" @click="removeReferenceItem(slot, item)" aria-label="{{ __('Remove') }}">
 							<i class="ti ti-x"></i>
 						</button>
+					</div>
+
+					<template x-if="item.held">
+						<span class="absolute bottom-9 px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap rounded ring-1 start-2 bg-main/90 text-content ring-alert" role="note" :aria-label="referenceHeldReason(slot)" x-tooltip="referenceHeldReason(slot)">{{ __('Not sent') }}</span>
+					</template>
 					</div>
 				</template>
 

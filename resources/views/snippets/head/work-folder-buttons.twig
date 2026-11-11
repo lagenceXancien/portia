@@ -9,3 +9,17 @@
 		<span class="hidden sm:inline">{{ p__('button', 'Present') }}</span>
 	</button>
 </template>
+
+{# The folder's profile, one click away (11/11): it was hidden among a dozen entries of « … ». #}
+<template x-if="item">
+	<button
+		type="button"
+		class="flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium transition-colors hover:bg-intermediate"
+		:class="isPaneOpen('details') ? 'bg-intermediate text-content' : ''"
+		data-testid="folder-details-button"
+		:aria-pressed="isPaneOpen('details')"
+		@click="togglePane('details')">
+		<i class="ti ti-layout-sidebar-right text-lg"></i>
+		<span class="hidden sm:inline">{{ p__('button', 'Details') }}</span>
+	</button>
+</template>

@@ -46,7 +46,8 @@
 	</template>
 
 	<template x-if="item">
-		<div class="min-h-0 grow overflow-y-auto scrollbar-hairline flex flex-col gap-6">
+		{# The scrollbar sits in the pane's margin (11/11), no longer against « Edit » and « Add ». #}
+		<div class="min-h-0 grow overflow-y-auto scrollbar-hairline flex flex-col gap-6 -me-3 pe-3">
 
 			{# Identity: what this item is. #}
 			<div class="flex flex-col gap-4">
@@ -56,7 +57,10 @@
 						x-text="{{ item_title }} || `{{ __('Untitled resource') }}`">
 					</h3>
 
-					<x-uuid class="text-sm hover:text-content" x-text="item.id"></x-uuid>
+					{# `head.uuid: false` (11/11): a work folder is named, its id means nothing to the people using it. #}
+					{% if head_config.uuid is not defined or head_config.uuid is not same as(false) %}
+						<x-uuid class="text-sm hover:text-content" x-text="item.id"></x-uuid>
+					{% endif %}
 				</div>
 
 				{# Chip only: the modal has to sit outside this pane, which is
