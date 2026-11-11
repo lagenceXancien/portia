@@ -50060,3 +50060,22 @@ msgstr "Chaque tâche demande un nom et une personne de l’étape."
 
 msgid "Add at least one task to hand out."
 msgstr "Ajoutez au moins une tâche à distribuer."
+
+msgctxt "button"
+msgid "Export the tracking sheet"
+msgstr "Exporter le suivi"
+
+msgid "Since"
+msgstr "Depuis le"
+
+msgid "Process under way"
+msgstr "Processus en cours"
+
+msgid "Step under way"
+msgstr "Étape en cours"
+
+msgid "With"
+msgstr "Chez"
+
+msgid "folders-tracking"
+msgstr "suivi-dossiers"

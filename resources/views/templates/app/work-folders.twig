@@ -164,6 +164,10 @@
 				<button type="button" class="font-medium text-content hover:underline" x-show="unstaged().length" @click="toggleUnstaged()"
 					x-text="(unstaged().length === 1 ? `{{ __('1 client without a stage')|e('js') }}` : `{{ __(':count clients without a stage')|e('js') }}`.replace(':count', unstaged().length)) + ' · ' + (showUnstaged ? `{{ __('Hide them')|e('js') }}` : `{{ __('Show them')|e('js') }}`)"></button>
 				<span>{{ __('Drag a folder to another column, or use its arrows, to change its stage by hand. A process that moves on sets it again.') }}</span>
+				{# The board as a sheet (11/11): answers and the date of each stage, for a spreadsheet. #}
+				<button type="button" class="flex gap-1 items-center font-medium ms-auto text-content hover:underline" data-testid="export-board" @click="exportBoard()">
+					<i class="ti ti-download"></i>{{ p__('button', 'Export the tracking sheet') }}
+				</button>
 			</div>
 		</div>
 	</template>

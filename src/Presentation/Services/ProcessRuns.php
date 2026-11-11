@@ -203,6 +203,16 @@ class ProcessRuns
             return;
         }
         $payload = ['stage' => $stage, 'process' => $run['payload']['name'], 'at' => time()];
+        // The answers of the form go with the stage (11/11): they stay once the run is over, for the tracking sheet.
+        $answers = array_values(array_map(
+            static fn (array $answer): array => [
+                'label' => (string) $answer['label'], 'type' => (string) $answer['type'], 'value' => (string) $answer['value'],
+            ],
+            array_filter((array) ($run['payload']['answers'] ?? []), static fn (array $answer): bool => ($answer['value'] ?? '') !== ''),
+        ));
+        if ($answers !== []) {
+            $payload['answers'] = $answers;
+        }
         $this->placed($run['workspace_id'], $run['owner_id'], (string) $run['payload']['folder_id'], $payload);
     }
 
@@ -231,11 +241,24 @@ class ProcessRuns
     private function placed(string $workspaceId, string $ownerId, string $folderId, array $payload): void
     {
         $key = 'folder-stage:' . $folderId;
-        $record = $this->store->create(self::STAGE, $workspaceId, $ownerId, $key, $payload, $folderId, 'active');
-        if ($record['payload'] !== $payload) {
-            $record['payload'] = $payload;
-            $this->store->save($record);
+        $mark = $payload['stage'] === '' ? [] : [['stage' => $payload['stage'], 'at' => $payload['at']]];
+        $first = $payload + ['history' => $mark];
+        $record = $this->store->create(self::STAGE, $workspaceId, $ownerId, $key, $first, $folderId, 'active');
+        $kept = $record['payload'];
+        if ($kept === $first) {
+            return;
         }
+        // The date of each stage reached (11/11), in order; a folder placed before that starts from where it stood.
+        $before = ($kept['stage'] ?? '') === '' ? [] : [['stage' => $kept['stage'], 'at' => (int) ($kept['at'] ?? 0)]];
+        $history = array_values((array) ($kept['history'] ?? $before));
+        $last = $history === [] ? null : $history[array_key_last($history)]['stage'];
+        if ($mark !== [] && $last !== $payload['stage']) {
+            $history[] = $mark[0];
+        }
+        $record['payload'] = $payload
+            + (isset($kept['answers']) ? ['answers' => $kept['answers']] : [])
+            + ['history' => array_slice($history, -40)];
+        $this->store->save($record);
     }
 
     /** @return array{stage: string, process: string, at: int}|null where the folder stands, if anyone said */

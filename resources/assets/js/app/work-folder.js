@@ -13,6 +13,7 @@ import { createIdempotencyKey } from './chat-utils.js';
 import { isLate, openTaskCard } from './task-pane.js';
 import { BLOCKS, blockTitle, waitEvents } from './process-blocks.js';
 import { readingOrder } from './process-layout.js';
+import { boardSheet, sheetText } from './folder-sheet.js';
 
 const blankFolder = () => ({
   type: 'client',
@@ -1220,6 +1221,21 @@ export function workFolderView() {
       return this.rootFolders
         .filter((folder) => folder.type === 'client' && !this.board.folders?.[folder.id] && this.onBoard(folder))
         .map((folder) => ({ ...folder, href: `/app/work-folders/${folder.id}`, stats: this.board.others?.[folder.id] || {} }));
+    },
+
+    /** The board handed out as a sheet (11/11): the clients shown, their answers and the date of each stage. */
+    exportBoard() {
+      const named = Object.fromEntries(this.rootFolders.filter((folder) => folder.type === 'client' && this.onBoard(folder)).map((folder) => [folder.id, folder]));
+      const lines = boardSheet(this.board, named, {
+        head: [__('Folder'), __('Stage'), __('Since'), __('Process under way'), __('Step under way'), __('With')],
+        yes: p__('process', 'Yes'), no: p__('process', 'No'),
+        day: (at) => new Date(at * 1000).toLocaleDateString(document.documentElement.lang || undefined),
+      });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([sheetText(lines)], { type: 'text/csv;charset=utf-8' }));
+      link.download = __('folders-tracking') + '.csv';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     },
 
     /** The « No stage » column, shown or hidden; its cards' figures are fetched the first time (10/11). */
