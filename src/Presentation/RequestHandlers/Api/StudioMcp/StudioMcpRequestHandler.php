@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Api\StudioMcp;
 
+use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Path;
@@ -18,6 +19,8 @@ use Presentation\Services\StudioModels;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Throwable;
+use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -38,6 +41,7 @@ class StudioMcpRequestHandler extends Api implements RequestHandlerInterface
         private VideoApi $videos,
         private ReadItemRequestHandler $items,
         private ExceptionMiddleware $errors,
+        private EntityManagerInterface $em,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -71,6 +75,10 @@ class StudioMcpRequestHandler extends Api implements RequestHandlerInterface
             default => null,
         };
 
+        if ($method === 'initialize') {
+            $this->done($request, 'connected');
+        }
+
         return $result === null
             ? $this->error($id, -32601, 'Method not found.')
             : new JsonResponse(['jsonrpc' => '2.0', 'id' => $id, 'result' => $result], headers: ['Cache-Control' => 'no-store']);
@@ -84,6 +92,8 @@ class StudioMcpRequestHandler extends Api implements RequestHandlerInterface
             if (!$workspace instanceof WorkspaceEntity || !in_array($type, ['image', 'video'], true)) {
                 return self::text(['message' => 'type must be "image" or "video".'], true);
             }
+
+            $this->done($request, 'listed');
 
             return self::text(self::models($this->models->services($workspace, $type)));
         }
@@ -113,8 +123,29 @@ class StudioMcpRequestHandler extends Api implements RequestHandlerInterface
         $response = $this->errors->process($sub->withUploadedFiles([]), $handler);
         $data = json_decode((string) $response->getBody(), true);
         $failed = $response->getStatusCode() >= 400;
+        if (!$failed && $name !== 'get_creation') {
+            $this->done($request, 'created');
+        }
 
         return self::text($failed || !is_array($data) ? $data : self::creation($data), $failed);
+    }
+
+    /**
+     * A step of the « Create from Claude » guide (settings, API keys) really done: the page ticks it.
+     * Written once per step; never worth failing a tool call for.
+     */
+    private function done(ServerRequestInterface $request, string $step): void
+    {
+        $user = $request->getAttribute(UserEntity::class);
+        if (!$user instanceof UserEntity || in_array($step, $user->getPreferences()->studioMcp, true)) {
+            return;
+        }
+
+        try {
+            $user->setPreferences(['studio_mcp' => [...$user->getPreferences()->studioMcp, $step]]);
+            $this->em->flush();
+        } catch (Throwable) {
+        }
     }
 
     /** What a client needs of a creation, out of the page's full resource. */

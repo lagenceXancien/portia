@@ -50089,3 +50089,73 @@ msgstr "Chez"
 
 msgid "folders-tracking"
 msgstr "suivi-dossiers"
+
+msgctxt "heading"
+msgid "Create from Claude"
+msgstr "Créer depuis Claude"
+
+msgid "Connect Claude Code to your Image and Video studios, one step at a time. Each step ticks itself once you have really done it."
+msgstr "Branchez Claude Code sur vos studios Image et Vidéo, une étape à la fois. Chaque étape se coche toute seule dès que vous l’avez vraiment faite."
+
+msgid "Generate your secret key"
+msgstr "Générez votre clé secrète"
+
+msgid "It acts in your name and uses your credits: keep it to yourself."
+msgstr "Elle agit en votre nom et utilise vos crédits : gardez-la pour vous."
+
+msgctxt "button"
+msgid "Generate my key"
+msgstr "Générer ma clé"
+
+msgid "Connect Claude Code"
+msgstr "Branchez Claude Code"
+
+msgid "Paste this command in a terminal. This step ticks itself as soon as Claude Code reaches your studios."
+msgstr "Collez cette commande dans un terminal. L’étape se coche dès que Claude Code atteint vos studios."
+
+msgid "Waiting for Claude Code to connect…"
+msgstr "En attente du branchement de Claude Code…"
+
+msgid "Your current key can no longer be shown: a new one replaces it."
+msgstr "Votre clé actuelle ne peut plus être affichée : une nouvelle la remplace."
+
+msgctxt "placeholder"
+msgid "YOUR_KEY"
+msgstr "VOTRE_CLE"
+
+msgid "Ask Claude for your models"
+msgstr "Demandez vos modèles à Claude"
+
+msgid "Open a new Claude Code conversation and paste this request. It is free."
+msgstr "Ouvrez une nouvelle conversation Claude Code et collez cette demande. C’est gratuit."
+
+msgid "With portia-studios, list the image models and their price."
+msgstr "Avec portia-studios, liste les modèles d’image et leur prix."
+
+msgid "Waiting for Claude to list your models…"
+msgstr "En attente : Claude n’a pas encore listé vos modèles…"
+
+msgid "Create your first image"
+msgstr "Créez votre première image"
+
+msgid "Paste this request. Claude asks for your agreement before creating; the image uses your credits and arrives in your library."
+msgstr "Collez cette demande. Claude vous demande votre accord avant de créer ; l’image utilise vos crédits et arrive dans votre bibliothèque."
+
+msgid "With portia-studios, create an image of an astronaut cat with the cheapest model."
+msgstr "Avec portia-studios, crée une image d’un chat astronaute avec le modèle le moins cher."
+
+msgid "Waiting for your first creation…"
+msgstr "En attente de votre première création…"
+
+msgid "Claude now creates in your studios"
+msgstr "Claude crée maintenant dans vos studios"
+
+msgid "Ask it for images or videos in your own words. To go further, try a video:"
+msgstr "Demandez-lui des images ou des vidéos avec vos mots. Pour aller plus loin, essayez une vidéo :"
+
+msgid "With portia-studios, create a 5-second video of a sunrise over the sea, and follow it until it is ready."
+msgstr "Avec portia-studios, crée une vidéo de 5 secondes d’un lever de soleil sur la mer, et suis-la jusqu’à ce qu’elle soit prête."
+
+msgctxt "button"
+msgid "See my creations"
+msgstr "Voir mes créations"
