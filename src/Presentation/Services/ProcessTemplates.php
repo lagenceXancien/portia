@@ -29,7 +29,7 @@ class ProcessTemplates
     public const KIND = 'process';
     public const TYPES = [
         'start', 'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate',
-        'race', 'together', 'if', 'each', 'meeting', 'document', 'folder', 'present', 'milestone', 'ask',
+        'race', 'together', 'if', 'each', 'meeting', 'document', 'folder', 'present', 'milestone', 'ask', 'share',
     ];
     /** The blocks a run may skip or leave out (08/11): those with one way on. */
     public const ADAPTIVE = ['task', 'meeting', 'document', 'present', 'agent', 'notify', 'wait', 'folder'];
@@ -91,7 +91,7 @@ class ProcessTemplates
     private const WHO = ['position', 'user', 'launcher', 'role'];
     /** The blocks a person answers with a task. */
     private const ANSWERED = [
-        'task', 'approval', self::CHOICE, self::DESIGNATE, 'meeting', 'document', 'present', 'ask',
+        'task', 'approval', self::CHOICE, self::DESIGNATE, 'meeting', 'document', 'present', 'ask', 'share',
     ];
 
     public function __construct(private MissionStore $store)
@@ -190,6 +190,7 @@ class ProcessTemplates
             $draft[$key] = is_array($input[$key] ?? null) ? array_values($input[$key]) : [];
         }
         $draft['starts'] = is_array($input['starts'] ?? null) ? $input['starts'] : null;
+        $draft['working_days'] = ($input['working_days'] ?? false) === true;
         if (count($draft['nodes']) > self::MAX_NODES || strlen((string) json_encode($draft)) > self::DRAFT_BYTES) {
             throw new ValidationException(__('The process is too large: :count blocks at most.', [':count' => self::MAX_NODES]), 'nodes');
         }
@@ -248,6 +249,8 @@ class ProcessTemplates
             'starts' => self::starts($input['starts'] ?? null),
             // The stage of the folder (07/11): set at launch; a block may change it once it is over.
             'stage' => mb_substr(trim((string) ($input['stage'] ?? '')), 0, 60),
+            // Deadlines counted in working days (11/11): Saturdays and Sundays skipped.
+            'working_days' => ($input['working_days'] ?? false) === true,
             // A deadline for a whole phase (08/11), and who is told once it is late.
             'phases' => self::phases($input['phases'] ?? null, $nodes),
         ];
@@ -400,13 +403,38 @@ class ProcessTemplates
         $kept = [];
         foreach (array_slice(is_array($asked) ? $asked : [], 0, 12) as $question) {
             $label = is_array($question) ? mb_substr(trim((string) ($question['label'] ?? '')), 0, 60) : '';
-            $type = is_array($question) && ($question['type'] ?? '') === 'yesno' ? 'yesno' : 'text';
+            $type = is_array($question) ? (string) ($question['type'] ?? '') : '';
+            // A list of choices (11/11): answers that compare from one folder to the next. Fewer than two
+            // choices is no list: the question takes words.
+            $options = $type === 'choice' ? self::choices($question['options'] ?? null) : [];
+            $type = match (true) {
+                $type === 'yesno' => 'yesno',
+                // A date (11/11): picked on a calendar, so that folders sort by it.
+                $type === 'date' => 'date',
+                count($options) >= 2 => 'choice',
+                default => 'text',
+            };
             if ($label !== '' && !isset($kept[mb_strtolower($label)])) {
-                $kept[mb_strtolower($label)] = ['label' => $label, 'type' => $type];
+                $kept[mb_strtolower($label)] = ['label' => $label, 'type' => $type]
+                    + ($type === 'choice' ? ['options' => $options] : []);
             }
         }
 
         return array_values($kept);
+    }
+
+    /** @return list<string> the choices of a question, each once, forty at most */
+    private static function choices(mixed $options): array
+    {
+        $kept = [];
+        foreach (is_array($options) ? $options : [] as $option) {
+            $option = is_scalar($option) ? mb_substr(trim((string) $option), 0, 60) : '';
+            if ($option !== '') {
+                $kept[mb_strtolower($option)] ??= $option;
+            }
+        }
+
+        return array_slice(array_values($kept), 0, 40);
     }
 
     /** @return list<array{type: string, id: string}> positions or members, each once */
@@ -482,7 +510,16 @@ class ProcessTemplates
         }
         if (in_array($type, [...self::ANSWERED, 'wait', 'client'], true)) {
             $days = max(0, min(30, (int) ($config['remind_days'] ?? 0)));
-            if ($days > 0) {
+            // A rhythm (11/11): the days between two reminders, one after each, then no more.
+            $plan = array_slice(array_values(array_filter(
+                array_map(static fn (mixed $one): int => max(0, min(365, (int) $one)), (array) ($config['remind_plan'] ?? [])),
+            )), 0, 6);
+            if ($plan !== []) {
+                $kept['remind_plan'] = $plan;
+                if (!empty($config['remind_who'])) {
+                    $kept['remind_who'] = self::who($config['remind_who'], $label);
+                }
+            } elseif ($days > 0) {
                 $kept['remind_days'] = $days;
                 if (!empty($config['remind_who'])) {
                     $kept['remind_who'] = self::who($config['remind_who'], $label);
@@ -509,6 +546,10 @@ class ProcessTemplates
             // Several people (07/11): a task for each of them.
             'task', 'meeting', 'document', 'present' => ['who' => self::who($config['who'] ?? null, $label)]
                 + ['due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0)))]
+                // A message to send (11/11): written in the task, ready to copy, its {questions} answered.
+                + ($type === 'task' && trim((string) ($config['message'] ?? '')) !== ''
+                    ? ['message' => mb_substr(trim((string) $config['message']), 0, 4000)]
+                    : [])
                 // « Meeting » on a date (08/11): so many days after the block starts, at an hour.
                 + ($type === 'meeting' && isset($config['meet']['days'])
                     ? ['meet' => [
@@ -528,6 +569,7 @@ class ProcessTemplates
             'folder' => self::folderConfig($config, $label),
             self::CHOICE => self::choiceConfig($config, $label),
             self::DESIGNATE => self::designateConfig($config, $label),
+            'share' => self::shareConfig($config, $label),
             self::IF => self::ifConfig($config),
             self::EACH => self::eachConfig($config),
             'agent' => self::agentConfig($config, $label),
@@ -591,6 +633,27 @@ class ProcessTemplates
         return [
             'who' => $who, 'due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0))),
             'mode' => $mode, 'others' => $others,
+        ];
+    }
+
+    /**
+     * « Share out » (11/11): a person hands tasks to people chosen on the way. « Among » narrows whom they
+     * may choose; nobody named, anyone who works on the folder.
+     */
+    private static function shareConfig(array $config, string $label): array
+    {
+        $among = [];
+        foreach (array_slice((array) ($config['among'] ?? []), 0, self::MAX_CANDIDATES) as $who) {
+            $who = self::who($who, $label);
+            if (!in_array($who, $among, true)) {
+                $among[] = $who;
+            }
+        }
+
+        return [
+            'who' => self::who($config['who'] ?? null, $label),
+            'due_days' => max(0, min(365, (int) ($config['due_days'] ?? 0))),
+            'among' => $among,
         ];
     }
 
@@ -730,6 +793,8 @@ class ProcessTemplates
                 static fn (int $index): string => 'option-' . $index,
                 array_keys($node['config']['options']),
             ),
+            // The client may also refuse (11/11): a third way, followed only when one is drawn.
+            $node['type'] === 'client' => ['yes', 'no', 'refused'],
             in_array($node['type'], [...self::GATES, self::IF], true) => ['yes', 'no'],
             in_array($node['type'], [self::TOGETHER, self::EACH], true) => ['next', 'after'],
             default => ['next'],
@@ -748,7 +813,7 @@ class ProcessTemplates
         }
         $silent = (string) ($config['silent'] ?? '');
 
-        return ['due_days' => $due] + (in_array($silent, ['yes', 'no'], true) ? ['silent' => $silent] : []);
+        return ['due_days' => $due] + (in_array($silent, ['yes', 'no', 'refused'], true) ? ['silent' => $silent] : []);
     }
 
     private static function askConfig(array $config, string $label): array

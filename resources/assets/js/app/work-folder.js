@@ -3,6 +3,7 @@
 import Alpine from 'alpinejs';
 import api from './api';
 import { toast } from '../base/toast';
+import { confirmWindow } from '../base/confirm';
 import { __, p__ } from '../base/translate';
 import {
   WATCH_STATUS_LABELS,
@@ -11,6 +12,8 @@ import {
 import { createIdempotencyKey } from './chat-utils.js';
 import { isLate, openTaskCard } from './task-pane.js';
 import { BLOCKS, blockTitle, waitEvents } from './process-blocks.js';
+import { readingOrder } from './process-layout.js';
+import { boardSheet, boardTable, dayOfStamp, dayText, sheetText, sortRows, stampOfDay } from './folder-sheet.js';
 
 const blankFolder = () => ({
   type: 'client',
@@ -187,7 +190,8 @@ export function folderTabOf(panel) {
 
 export function panelFromAddress(fallback, search = typeof window === 'undefined' ? '' : window.location?.search) {
   // Tracking and consumption had tabs until 09/11: the overview and the Details pane hold them now.
-  const panel = { tracking: 'overview', consumption: 'overview' }[new URLSearchParams(search || '').get('panel')]
+  // A tab's own name opens its first panel (11/11): « ?panel=activity » showed the overview.
+  const panel = { tracking: 'overview', consumption: 'overview', activity: 'processes', contents: 'documents' }[new URLSearchParams(search || '').get('panel')]
     ?? new URLSearchParams(search || '').get('panel');
 
   return FOLDER_PANELS.includes(panel) ? panel : fallback;
@@ -485,7 +489,7 @@ export function workFolderView() {
         toast.error(__('Say why you refuse: the person who redoes the step will read it.'));
         return;
       }
-      if (action === 'cancel' && !window.confirm(__('Stop this process? The tasks already given stay.'))) return;
+      if (action === 'cancel' && !await confirmWindow({ heading: p__('heading', 'Stop the process'), message: __('Stop this process? The tasks already given stay.'), confirm: p__('button', 'Stop') })) return;
       this.busy = true;
       try {
         await api.post(`/processes/runs/${run.id}/${action}`, { node: nodeId, reason }, { errorHandler: false });
@@ -571,19 +575,9 @@ export function workFolderView() {
       }
     },
 
-    /** The blocks in the order of the drawing, from the start along its arrows. */
+    /** The blocks in the order a person reads them: along the arrows, each phase in one piece (11/11). */
     steps(run) {
-      const order = [];
-      const queue = [run.nodes.find((node) => node.type === 'start')?.id];
-      while (queue.length) {
-        const current = queue.shift();
-        if (!current || order.includes(current)) continue;
-        order.push(current);
-        run.edges.filter((edge) => edge.from === current).forEach((edge) => queue.push(edge.to));
-      }
-      const listed = order
-        .map((id) => run.nodes.find((node) => node.id === id))
-        .filter((node) => node && node.type !== 'start' && node.type !== 'end');
+      const listed = readingOrder(run);
       // « For each » (08/11): the blocks of one item kept together.
       const grouped = [];
       listed.forEach((node) => {
@@ -600,7 +594,18 @@ export function workFolderView() {
       }));
     },
 
+    /** A date answered on the calendar (11/11): kept as a day, shown day first. */
+    stampDay: (stamp) => dayOfStamp(stamp),
+    dayStamp: (day) => stampOfDay(day),
+
+    answerText(answer) {
+      if (answer.type === 'yesno') return { yes: p__('process', 'Yes'), no: p__('process', 'No') }[answer.value] || '';
+      return answer.type === 'date' ? dayText(answer.value) : answer.value;
+    },
+
     icon(node) {
+      // A task under way in a run (11/11): an empty box, since the editor's checkbox reads as done.
+      if (node.type === 'task') return 'ti ti-square-rounded';
       return 'ti ti-' + (BLOCKS[node.type]?.icon || 'point');
     },
 
@@ -639,6 +644,26 @@ export function workFolderView() {
     canDesignate(run, item) {
       return run.status === 'active' && item.node.type === 'designate' && item.step?.status === 'active'
         && (item.step.assignee === this.me || this.stands(run, item));
+    },
+
+    canShare(run, item) {
+      return run.status === 'active' && item.node.type === 'share' && item.step?.status === 'active' && !item.step.shared
+        && (item.step.assignee === this.me || this.stands(run, item));
+    },
+
+    /** The tasks a « Share out » step hands out (11/11): the process goes on once all of them are done. */
+    async share(run, nodeId, rows) {
+      if (this.busy) return;
+      this.busy = true;
+      try {
+        const tasks = rows.filter((row) => row.title.trim() || row.person);
+        await api.post(`/processes/runs/${run.id}/share`, { node: nodeId, tasks }, { errorHandler: false });
+        await this.load();
+      } catch (error) {
+        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+      } finally {
+        this.busy = false;
+      }
     },
 
     /** The person a « Designate » step picks (05/11): the blocks given to its role go to them. */
@@ -714,16 +739,18 @@ export function workFolderView() {
       }
       // No answer in time (08/11): the way written for it.
       if (item.node.type === 'client' && step.silent) {
+        if (step.port === 'refused') return __('No answer in time: goes on as refused');
         return step.port === 'yes' ? __('No answer in time: goes on as approved') : __('No answer in time: goes on as changes asked');
       }
       // Noted by hand (08/11): say who.
       if (item.node.type === 'client' && step.answer) {
+        if (step.port === 'refused') return __('Refused, noted by :name', { ':name': step.answer.by });
         return step.port === 'yes'
           ? __('Approved, noted by :name', { ':name': step.answer.by })
           : __('Changes asked, noted by :name', { ':name': step.answer.by });
       }
       if (step.port === 'yes') return p__('process', 'Approved');
-      if (step.port === 'no') return p__('process', 'Refused');
+      if (step.port === 'no' || step.port === 'refused') return p__('process', 'Refused');
       return p__('process', 'Done');
     },
 
@@ -738,6 +765,7 @@ export function workFolderView() {
         no_choice: __('The task was closed without picking an answer.'),
         no_document: __('The task was closed but no document came into the folder.'),
         no_answer: __('The task was closed without the answers.'),
+        no_share: __('The task was closed without handing out any task.'),
         no_presentation: __('The task was closed but no presentation was sent to the client.'),
         folder_forbidden: __('Whoever launched may not add subfolders to this folder.'),
         team_missing: __('The team written in the block no longer exists.'),
@@ -885,6 +913,15 @@ export function workFolderView() {
     stageMenu: null,
     // The clients with no stage yet (pipeline, 10/11): a count under the board; shown as a column on demand.
     showUnstaged: false,
+    // The board read as columns or as a table (11/11); the choice is kept on this browser.
+    boardMode: (() => {
+      try {
+        return localStorage.getItem('portia.board-mode') === 'table' ? 'table' : 'columns';
+      } catch (_) {
+        return 'columns';
+      }
+    })(),
+    boardSort: { index: -1, down: false },
     expanded: {},
     sort: 'recent',
     isLoading: true,
@@ -953,7 +990,7 @@ export function workFolderView() {
 
       if (this.view === 'stages') {
         this.isLoading = true;
-        return api.get('/work-folders/stages')
+        return api.get('/work-folders/stages', this.showUnstaged ? { unstaged: 1 } : {})
           .then((response) => {
             if (requestId === this.fetchRequestId) this.board = response.data;
           })
@@ -1201,7 +1238,59 @@ export function workFolderView() {
     unstaged() {
       return this.rootFolders
         .filter((folder) => folder.type === 'client' && !this.board.folders?.[folder.id] && this.onBoard(folder))
-        .map((folder) => ({ ...folder, href: `/app/work-folders/${folder.id}`, stats: {} }));
+        .map((folder) => ({ ...folder, href: `/app/work-folders/${folder.id}`, stats: this.board.others?.[folder.id] || {} }));
+    },
+
+    /** The clients the board shows, by id, and the words of its table and of its sheet. */
+    boardNamed() {
+      return Object.fromEntries(this.rootFolders.filter((folder) => folder.type === 'client' && this.onBoard(folder)).map((folder) => [folder.id, folder]));
+    },
+
+    boardWords() {
+      return {
+        head: [__('Folder'), p__('tracking', 'Stage'), __('Since'), __('Process under way'), __('Step under way'), __('With')],
+        yes: p__('process', 'Yes'), no: p__('process', 'No'),
+        day: (at) => new Date(at * 1000).toLocaleDateString(document.documentElement.lang || undefined),
+      };
+    },
+
+    setBoardMode(mode) {
+      this.boardMode = mode;
+      try {
+        localStorage.setItem('portia.board-mode', mode);
+      } catch (_) {
+        // A private window keeps nothing: the choice lasts the page.
+      }
+    },
+
+    /** The board as a table (11/11): its columns, and its lines sorted by the column clicked. */
+    trackingTable() {
+      const table = boardTable(this.board, this.boardNamed(), this.boardWords());
+      return { columns: table.columns, rows: sortRows(table.rows, this.boardSort.index, this.boardSort.down) };
+    },
+
+    sortBoard(index) {
+      this.boardSort = this.boardSort.index === index ? { index, down: !this.boardSort.down } : { index, down: false };
+    },
+
+    /** The board handed out as a sheet (11/11): the clients shown, their answers and the date of each stage. */
+    exportBoard() {
+      const lines = boardSheet(this.board, this.boardNamed(), this.boardWords());
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([sheetText(lines)], { type: 'text/csv;charset=utf-8' }));
+      link.download = __('folders-tracking') + '.csv';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    },
+
+    /** The « No stage » column, shown or hidden; its cards' figures are fetched the first time (10/11). */
+    toggleUnstaged() {
+      this.showUnstaged = !this.showUnstaged;
+      if (!this.showUnstaged || Object.keys(this.board.others || {}).length) return;
+      // Asked for quietly: the board stays in place while the figures come.
+      api.get('/work-folders/stages', { unstaged: 1 })
+        .then((response) => { this.board = { ...this.board, others: response.data.others || {} }; })
+        .catch(() => {});
     },
 
     /** Where a card may go from its menu: the other stages, or none. */
@@ -1224,6 +1313,8 @@ export function workFolderView() {
 
     /** A folder moved to another column, by hand (08/11): shown at once, put back if the server refuses. */
     async placeFolder(folderId, stage) {
+      // The card dropped is drawn again in its new column: its own « dragend » never comes (10/11).
+      this.dragging = null;
       if (!folderId || (this.board.folders?.[folderId]?.stage || '') === stage) return;
       const before = this.board.folders[folderId];
       const folders = { ...this.board.folders };
@@ -2113,6 +2204,7 @@ export function workFolderView() {
     taskComposerOpen: false,
     taskMenu: null,
     taskFilter: 'open',
+    taskMineOnly: false,
     // Who a task can be given to: members who see this folder (trou n°8).
     taskAssignees: [],
     taskAssigneesRequest: null,
@@ -3715,7 +3807,7 @@ export function workFolderView() {
     },
 
     filteredTasks() {
-      return this.tasks.filter((task) => {
+      return this.tasks.filter((task) => !this.taskMineOnly || task.assignee?.id === this.myId()).filter((task) => {
         if (this.taskFilter === 'done') {
           return task.status === 'done';
         }
@@ -3750,6 +3842,7 @@ export function workFolderView() {
         done: __('Completed tasks will remain available here.'),
       };
 
+      if (this.taskMineOnly && this.taskFilter === 'open') return messages.mine;
       return messages[this.taskFilter] || messages.open;
     },
 
