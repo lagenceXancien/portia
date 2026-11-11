@@ -50010,3 +50010,6 @@ msgstr "Message à envoyer (facultatif)"
 
 msgid "It is written in the task, ready to copy. {A question} becomes its answer."
 msgstr "Il est écrit dans la tâche, prêt à copier. {Une question} devient sa réponse."
+
+msgid "The answer to “:question”"
+msgstr "La réponse à « :question »"

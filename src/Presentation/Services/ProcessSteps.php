@@ -148,7 +148,8 @@ class ProcessSteps
             $text,
         );
         $node['label'] = $fill((string) $node['label']);
-        foreach (['message', 'prompt'] as $key) {
+        // « ranger dans : {Équipe} » (11/11): the team is an answer, chosen while the process runs.
+        foreach (['message', 'prompt', 'team'] as $key) {
             if (is_string($node['config'][$key] ?? null)) {
                 $node['config'][$key] = $fill($node['config'][$key]);
             }

@@ -831,7 +831,11 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                         <label className="label">{p__('label', 'Put in the team')}</label>
                         <select className="input nodrag" value={config.team || ''} onChange={(event) => set({ team: event.target.value })}>
                             <option value="">{__('None')}</option>
-                            {[...new Set([...(choices.teams || []), config.team].filter(Boolean))].map((team) => <option key={team} value={team}>{team}</option>)}
+                            {[...new Set([...(choices.teams || []), config.team].filter((team) => team && !team.startsWith('{')))].map((team) => <option key={team} value={team}>{team}</option>)}
+                            {/* The team given as an answer (11/11): chosen while the process runs. */}
+                            {[...new Set([...((head?.asked || head?.ask || []).filter((question) => question.label.trim()).map((question) => `{${question.label.trim()}}`)), config.team].filter((team) => team?.startsWith('{')))].map((team) => (
+                                <option key={team} value={team}>{__('The answer to “:question”', { ':question': team.slice(1, -1) })}</option>
+                            ))}
                         </select>
                         {config.team && <p className="text-xs text-content-dimmed">{__('Only a client folder goes in a team. Who sees it changes as when it is moved by hand.')}</p>}
                     </div>

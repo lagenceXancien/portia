@@ -199,6 +199,20 @@ final class ProcessTagsTest extends TestCase
         self::assertSame('Bonjour Orange, voici notre template ; à compléter.', $filled['config']['message']);
     }
 
+    /** 11/11: the team a folder goes in may be an answer, chosen while the process runs. */
+    public function testTheTeamOfAFolderMayBeAnAnswer(): void
+    {
+        $drawing = $this->drawn(
+            '[Processus : Passation ; au lancement, demander : Équipe (BU Essai / BU ENOSIS)]' . PHP_EOL
+            . '[Dossier : Ranger le client ; ranger dans : {Équipe}]' . PHP_EOL . '[Fin]',
+        );
+        $folder = array_column(ProcessTemplates::checked($drawing)['nodes'], null, 'label')['Ranger le client'];
+
+        self::assertSame('{Équipe}', $folder['config']['team']);
+        $filled = ProcessSteps::filled($folder, [['label' => 'Équipe', 'type' => 'choice', 'value' => 'BU Essai']]);
+        self::assertSame('BU Essai', $filled['config']['team']);
+    }
+
     /** 07/11: « au lancement, demander » is the form filled at launch; « oui/non » asks yes or no. */
     public function testTheFormAtLaunchIsReadFromTheHead(): void
     {
