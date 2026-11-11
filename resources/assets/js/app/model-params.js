@@ -1341,9 +1341,10 @@ export function modelParamBindings() {
          */
         referenceHeldReason(slot) {
             const zone = typeof this.referencePlan === 'function' ? this.referencePlan()[slot?.key] : null;
+            // sendableAttachments() gives a zone the model lacks a limit of 0.
             const limit = zone ? zone.limit : (slot?.limit || 0);
 
-            if ((zone && !zone.present) || limit < 1) {
+            if (limit < 1) {
                 return __('This model does not use this reference: it is kept for another model.');
             }
 
