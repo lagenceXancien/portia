@@ -1372,6 +1372,39 @@ export function modelParamBindings() {
                 || (entry.slot.referenceTag ? `@${entry.slot.referenceTag}${entry.index + 1}` : entry.slot.shortLabel);
         },
 
+        /** The expanded row's tooltip: a held reference also says why it will not leave (#268). */
+        referenceItemTooltip(entry) {
+            const label = this.referenceItemLabel(entry);
+
+            return entry.item.held ? `${label} — ${this.referenceHeldReason(entry.slot)}` : label;
+        },
+
+        /**
+         * A held chip of the collapsed pile gives its reason alone: the pile's
+         * own « Images » tooltip steps aside while the pointer is on the chip,
+         * and comes back when it moves on to the rest of the pile (#268).
+         */
+        pauseReferencePileTooltip(event, paused) {
+            const pile = event.currentTarget.closest('button');
+            const tooltip = pile?.__x_tippy;
+
+            if (!tooltip) {
+                return;
+            }
+
+            if (paused) {
+                tooltip.disable();
+
+                return;
+            }
+
+            tooltip.enable();
+
+            if (event.relatedTarget instanceof Node && pile.contains(event.relatedTarget)) {
+                tooltip.show();
+            }
+        },
+
         previewReference(entry) {
             window.preview?.open(entry.item.file || {
                 src: this.referenceItemUrl(entry.item),

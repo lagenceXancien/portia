@@ -95,6 +95,8 @@ async function mount(html, studioName = 'imagine', catalog = services()) {
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 const png = name => new File(['x'], name, { type: 'image/png' });
+/** The options-panel thumbnail that shows this file. */
+const thumb = (host, name) => host.querySelector(`img[src="blob:${name}"]`).parentElement;
 
 afterEach(() => {
     document.body.innerHTML = '';
@@ -107,10 +109,10 @@ describe('a reference the model will not send is bordered in amber', () => {
         studio.images = [png('sent.png'), png('held.png')];
         await settle();
 
-        const [sent, held] = [...host.querySelectorAll('div[title]')]
-            .filter(el => el.querySelector('img'));
+        const [sent, held] = [thumb(host, 'sent.png'), thumb(host, 'held.png')];
 
-        expect(held.getAttribute('title')).toBe('held.png');
+        // A held thumbnail drops its title: its tooltip gives the reason alone (#268).
+        expect(held.hasAttribute('title')).toBe(false);
         expect(held.classList).toContain('border-alert');
         expect(held.classList).toContain('opacity-50');
         expect(held.classList).not.toContain('border-line');
@@ -166,14 +168,14 @@ describe('a reference the model will not send is bordered in amber', () => {
         const { host, studio } = await mount(options());
         studio.images = [png('sent.png'), png('held.png')];
         await settle();
-        expect(host.querySelector('div[title="held.png"]').classList).toContain('border-alert');
+        expect(thumb(host, 'held.png').classList).toContain('border-alert');
 
         studio.adapter.model.config.images.limit = 2;
         studio.images = [...studio.images];
         await settle();
 
-        const thumbs = [...host.querySelectorAll('div[title]')].filter(el => el.querySelector('img'));
-        expect(thumbs).toHaveLength(2);
+        const thumbs = [thumb(host, 'sent.png'), thumb(host, 'held.png')];
+        expect(thumbs.map(el => el.getAttribute('title'))).toEqual(['sent.png', 'held.png']);
         thumbs.forEach(el => expect(el.classList).not.toContain('border-alert'));
     });
 
@@ -184,8 +186,8 @@ describe('a reference the model will not send is bordered in amber', () => {
         panel.studio.frameItems = frames();
         await settle();
 
-        const [sent, held] = [...panel.host.querySelectorAll('div[title]')].filter(el => el.querySelector('img'));
-        expect(held.querySelector('img').getAttribute('src')).toBe('blob:end.png');
+        const [sent, held] = [thumb(panel.host, 'start.png'), thumb(panel.host, 'end.png')];
+        expect(held.hasAttribute('title')).toBe(false);
         expect(held.classList).toContain('border-alert');
         expect(held.classList).toContain('opacity-50');
         expect(sent.classList).toContain('border-line');

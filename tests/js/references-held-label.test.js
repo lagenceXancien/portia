@@ -3,11 +3,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// A1 (#227) : une référence que le modèle courant n'enverra pas porte, en bas
-// de sa vignette, l'étiquette « Non envoyée », lisible malgré le grisé, et son
-// infobulle dit pourquoi (limite 1, limite n, zone absente du modèle). La pile
-// repliée du composer, trop petite pour l'étiquette, garde seulement la raison
-// (infobulle et aria-label) ; la rangée dépliée et les options l'affichent. Les
+// A1 (#227, #268) : une référence que le modèle courant n'enverra pas ajoute
+// « Non envoyée » en seconde ligne de la boîte de légende de sa vignette (une
+// seule boîte, lisible malgré le grisé), et l'infobulle de toute la vignette
+// dit pourquoi (limite 1, limite n, zone absente du modèle). La pile repliée du
+// composer, trop petite pour le texte, garde seulement la raison (infobulle et
+// aria-label), seule : l'infobulle « Images » de la pile s'efface sur une
+// pastille retenue. La rangée dépliée garde sa petite étiquette. Les
 // vrais gabarits Twig sont montés par le vrai Alpine, avec le vrai plugin
 // d'infobulles, sur le vrai Studio Image et le vrai Studio Vidéo.
 vi.mock('../../resources/assets/js/app/api.js', () => ({
