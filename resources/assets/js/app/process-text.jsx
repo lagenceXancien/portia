@@ -309,6 +309,12 @@ export function toText(process, choices, agents) {
     };
     const quote = (text) => `« ${(text || '').replace(/«\s*/g, '"').replace(/\s*»/g, '"')} »`;
 
+    // A question as written: « label », « label oui/non », or « label (A / B) » for a list (11/11).
+    const asQuestion = (question) => {
+        if (question.type === 'yesno') return `${question.label.trim()} ${w.yesNo}`;
+        if (question.type === 'choice' && question.options?.length) return `${question.label.trim()} (${question.options.join(' / ')})`;
+        return question.label.trim();
+    };
     const lines = [];
     const head = [`${w.process} : ${process.name || ''}`];
     if (process.description) head.push(`${w.description} : ${process.description}`);
@@ -320,7 +326,7 @@ export function toText(process, choices, agents) {
     const next = process.then && (choices.processes || []).find((other) => other.id === process.then);
     if (next) head.push(`${w.then} : ${quote(next.name)}`);
     const asked = (process.ask || []).filter((question) => question.label?.trim());
-    if (asked.length) head.push(`${w.ask} : ${asked.map((question) => question.label.trim() + (question.type === 'yesno' ? ' ' + w.yesNo : '')).join(', ')}`);
+    if (asked.length) head.push(`${w.ask} : ${asked.map(asQuestion).join(', ')}`);
     lines.push(`[${head.join(' ; ')}]`, '');
     const tagOf = (node) => {
         if (node.type === 'todo') {
@@ -361,7 +367,7 @@ export function toText(process, choices, agents) {
         }
         if (node.type === 'ask') {
             const asked = (config.questions || []).filter((question) => question.label?.trim());
-            if (asked.length) parts.push(`${w.questions} : ${asked.map((question) => question.label.trim() + (question.type === 'yesno' ? ' ' + w.yesNo : '')).join(', ')}`);
+            if (asked.length) parts.push(`${w.questions} : ${asked.map(asQuestion).join(', ')}`);
         }
         if (node.type === 'folder') {
             const names = (config.subfolders || []).map((name) => name.trim()).filter(Boolean);

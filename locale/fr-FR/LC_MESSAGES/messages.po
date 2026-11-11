@@ -49991,3 +49991,12 @@ msgstr "Refusée, noté par :name"
 
 msgid "This process has no way written for a refusal."
 msgstr "Ce processus n’a pas de sortie prévue pour un refus."
+
+msgid "A list"
+msgstr "Une liste"
+
+msgid "The choices, e.g. Bank / Retail / Health"
+msgstr "Les choix, ex. Banque / Retail / Santé"
+
+msgid "The choices"
+msgstr "Les choix"

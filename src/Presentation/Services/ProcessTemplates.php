@@ -403,13 +403,36 @@ class ProcessTemplates
         $kept = [];
         foreach (array_slice(is_array($asked) ? $asked : [], 0, 12) as $question) {
             $label = is_array($question) ? mb_substr(trim((string) ($question['label'] ?? '')), 0, 60) : '';
-            $type = is_array($question) && ($question['type'] ?? '') === 'yesno' ? 'yesno' : 'text';
+            $type = is_array($question) ? (string) ($question['type'] ?? '') : '';
+            // A list of choices (11/11): answers that compare from one folder to the next. Fewer than two
+            // choices is no list: the question takes words.
+            $options = $type === 'choice' ? self::choices($question['options'] ?? null) : [];
+            $type = match (true) {
+                $type === 'yesno' => 'yesno',
+                count($options) >= 2 => 'choice',
+                default => 'text',
+            };
             if ($label !== '' && !isset($kept[mb_strtolower($label)])) {
-                $kept[mb_strtolower($label)] = ['label' => $label, 'type' => $type];
+                $kept[mb_strtolower($label)] = ['label' => $label, 'type' => $type]
+                    + ($type === 'choice' ? ['options' => $options] : []);
             }
         }
 
         return array_values($kept);
+    }
+
+    /** @return list<string> the choices of a question, each once, forty at most */
+    private static function choices(mixed $options): array
+    {
+        $kept = [];
+        foreach (is_array($options) ? $options : [] as $option) {
+            $option = is_scalar($option) ? mb_substr(trim((string) $option), 0, 60) : '';
+            if ($option !== '') {
+                $kept[mb_strtolower($option)] ??= $option;
+            }
+        }
+
+        return array_slice(array_values($kept), 0, 40);
     }
 
     /** @return list<array{type: string, id: string}> positions or members, each once */

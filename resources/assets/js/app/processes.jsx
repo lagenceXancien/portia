@@ -585,15 +585,19 @@ function AskField({ ask, onChange, label = p__('label', 'Asked at launch') }) {
         <div className="flex flex-col gap-2">
             <label className="label">{label}</label>
             {ask.map((question, index) => (
-                <div key={index} className="flex gap-2 items-center">
-                    <input className="input nodrag grow" value={question.label} maxLength={60} placeholder={__('A question, e.g. sector')} onChange={(event) => set(index, { label: event.target.value })} />
-                    <select className="input nodrag w-32 shrink-0" value={question.type} onChange={(event) => set(index, { type: event.target.value })}>
-                        <option value="text">{__('Words')}</option>
-                        <option value="yesno">{__('Yes / no')}</option>
-                    </select>
-                    <button type="button" className="flex justify-center items-center rounded-lg size-8 shrink-0 hover:bg-intermediate" aria-label={p__('button', 'Remove')} onClick={() => onChange(ask.filter((_, at) => at !== index))}>
-                        <i className="ti ti-x"></i>
-                    </button>
+                <div key={index} className="flex flex-col gap-2">
+                    <div className="flex gap-2 items-center">
+                        <input className="input nodrag grow" value={question.label} maxLength={60} placeholder={__('A question, e.g. sector')} onChange={(event) => set(index, { label: event.target.value })} />
+                        <select className="input nodrag w-32 shrink-0" value={question.type} onChange={(event) => set(index, { type: event.target.value, ...(event.target.value === 'choice' ? { options: question.options || [] } : {}) })}>
+                            <option value="text">{__('Words')}</option>
+                            <option value="yesno">{__('Yes / no')}</option>
+                            <option value="choice">{__('A list')}</option>
+                        </select>
+                        <button type="button" className="flex justify-center items-center rounded-lg size-8 shrink-0 hover:bg-intermediate" aria-label={p__('button', 'Remove')} onClick={() => onChange(ask.filter((_, at) => at !== index))}>
+                            <i className="ti ti-x"></i>
+                        </button>
+                    </div>
+                    {question.type === 'choice' && <ChoicesField options={question.options || []} onChange={(options) => set(index, { options })} />}
                 </div>
             ))}
             {ask.length < 12 && (
@@ -603,6 +607,20 @@ function AskField({ ask, onChange, label = p__('label', 'Asked at launch') }) {
             )}
             <p className="text-xs text-content-dimmed">{ask.length ? __('Write {the question} in a block: it becomes the answer.') : __('Nothing is asked: the process starts at once.')}</p>
         </div>
+    );
+}
+
+/** The choices of a question (11/11): typed on one line, a slash between two. */
+function ChoicesField({ options, onChange }) {
+    const [typed, setTyped] = useState(options.join(' / '));
+    return (
+        <input
+            className="input nodrag" value={typed} placeholder={__('The choices, e.g. Bank / Retail / Health')} aria-label={__('The choices')}
+            onChange={(event) => {
+                setTyped(event.target.value);
+                onChange(event.target.value.split(/[/|\n]+/).map((option) => option.trim()).filter(Boolean).slice(0, 40));
+            }}
+        />
     );
 }
 

@@ -789,10 +789,19 @@ final class ProcessTags
     private static function questions(string $value): array
     {
         $questions = [];
-        foreach (preg_split('/[,;]/u', $value) ?: [] as $question) {
+        // Commas part the questions, never the choices written between brackets.
+        foreach (preg_split('/[,;](?![^()]*\))/u', $value) ?: [] as $question) {
             $question = trim($question, " \t\n{}");
             $yesNo = preg_match(self::YES_NO, $question, $match) === 1;
             $label = trim($yesNo ? $match[1] : $question);
+            // « Secteur (Banque / Retail / Santé) » (11/11): a list of choices.
+            if (!$yesNo && preg_match('#^(.+?)\s*\(\s*([^()]*[/|][^()]*)\)\s*\??$#u', $question, $listed)) {
+                $options = array_values(array_filter(array_map('trim', preg_split('#[/|]#u', $listed[2]) ?: [])));
+                if (count($options) >= 2) {
+                    $questions[] = ['label' => trim($listed[1]), 'type' => 'choice', 'options' => $options];
+                    continue;
+                }
+            }
             if ($label !== '') {
                 $questions[] = ['label' => $label, 'type' => $yesNo ? 'yesno' : 'text'];
             }

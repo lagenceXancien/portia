@@ -34,7 +34,16 @@
 							</template>
 						</div>
 					</template>
-					<template x-if="question.type !== 'yesno'">
+					{# A list of choices (11/11). #}
+					<template x-if="question.type === 'choice'">
+						<select class="input" x-model="answers[question.label]" :aria-label="question.label">
+							<option value="">{{ __('Choose…') }}</option>
+							<template x-for="option in (question.options || [])" :key="option">
+								<option :value="option" x-text="option"></option>
+							</template>
+						</select>
+					</template>
+					<template x-if="question.type !== 'yesno' && question.type !== 'choice'">
 						<input type="text" class="input" maxlength="500" x-model="answers[question.label]">
 					</template>
 				</div>
@@ -137,7 +146,15 @@
 											</template>
 										</div>
 									</template>
-									<template x-if="question.type !== 'yesno'">
+									<template x-if="question.type === 'choice'">
+										<select class="input" x-model="values[question.label]" :aria-label="question.label">
+											<option value="">{{ __('Choose…') }}</option>
+											<template x-for="option in (question.options || [])" :key="option">
+												<option :value="option" x-text="option"></option>
+											</template>
+										</select>
+									</template>
+									<template x-if="question.type !== 'yesno' && question.type !== 'choice'">
 										<input type="text" class="input" maxlength="500" x-model="values[question.label]">
 									</template>
 								</div>
