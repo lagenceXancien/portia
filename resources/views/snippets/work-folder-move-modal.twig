@@ -42,7 +42,7 @@
 				<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()">
 					{{ p__('button', 'Cancel') }}
 				</button>
-				<button type="button" class="button button-accent justify-center w-full sm:w-auto" :disabled="!movePreview || moveIsNoop() || moveProcessing" :processing="moveProcessing" @click="confirmMove()">
+				<button type="button" class="button justify-center w-full sm:w-auto" :disabled="!movePreview || moveIsNoop() || moveProcessing" :processing="moveProcessing" @click="confirmMove()">
 					{% include "/snippets/spinner.twig" %}
 					{{ p__('button', 'Move') }}
 				</button>
