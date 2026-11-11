@@ -46,7 +46,8 @@
 	</template>
 
 	<template x-if="item">
-		<div class="min-h-0 grow overflow-y-auto scrollbar-hairline flex flex-col gap-6">
+		{# The scrollbar sits in the pane's margin (11/11), no longer against « Edit » and « Add ». #}
+		<div class="min-h-0 grow overflow-y-auto scrollbar-hairline flex flex-col gap-6 -me-3 pe-3">
 
 			{# Identity: what this item is. #}
 			<div class="flex flex-col gap-4">
