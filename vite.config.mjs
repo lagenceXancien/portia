@@ -62,7 +62,14 @@ export default defineConfig(({ mode }) => {
     // their locked files made the watcher die with EBUSY. Anchored to this
     // checkout so a dev server started inside one of those copies still
     // watches its own sources ("**/.claude/**" would ignore all of them).
-    const agentCopies = normalizePath(path.resolve('.claude')).replace(/[()[\]{}*?!+@|]/g, '\\$&') + '/**';
+    // A function, not a glob: chokidar turns the backslashes that escape a
+    // glob into slashes, so a checkout path such as "Projets (2)" never
+    // matched itself on Windows.
+    const agentCopies = normalizePath(path.resolve('.claude'));
+    const isAgentCopy = (file) => {
+        const target = normalizePath(file);
+        return target === agentCopies || target.startsWith(agentCopies + '/');
+    };
 
     return {
         root: './', // Source files directory
@@ -129,7 +136,7 @@ export default defineConfig(({ mode }) => {
             },
             // Scripts Windows verrouillés (install-local-cron.ps1) faisaient
             // tomber le serveur au démarrage ; le front n'en dépend pas.
-            watch: { ignored: ['**/scripts/**', '**/var/**', '**/vendor/**', '**/.pnpm-store/**', agentCopies] },
+            watch: { ignored: ['**/scripts/**', '**/var/**', '**/vendor/**', '**/.pnpm-store/**', isAgentCopy] },
         },
         css: {
             devSourcemap: true,

@@ -82,6 +82,14 @@ describe('dev server watcher', () => {
         expect(watched).not.toContain('vendor');
     }, 30000);
 
+    it('leaves them out when the checkout path holds glob characters', async () => {
+        const sources = ['resources/assets/js/app', 'resources/views/layouts'];
+        const watched = await watchedDirectories(checkout('Projets (2) [old]'), sources);
+
+        expect(watched).toEqual(expect.arrayContaining(sources));
+        expect(watched.filter((directory) => directory === '.claude' || directory.startsWith('.claude/'))).toEqual([]);
+    }, 30000);
+
     it('still watches its own sources when started inside an agent copy', async () => {
         const sources = ['resources/assets/js/app', 'resources/views/layouts', 'public/assets'];
         const watched = await watchedDirectories(path.join(checkout('copy'), '.claude/worktrees/agent-copy'), sources);
