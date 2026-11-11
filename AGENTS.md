@@ -11,6 +11,7 @@ Avatawork (product name in recent work: "Portia") is a multi-workspace AI SaaS: 
 - Any other production action happens only on explicit request.
 - Commit message style in recent history: `Area: plain sentence describing the behaviour` (e.g. `Audio: seek by time, a recording has no length until decoded`); `ci:`/`fix:`/`feat:` prefixes are also used.
 - PR descriptions state what changes, why, how it was verified, and risks. If a check could not be run, say so.
+- Acceptance-testing waves (« retours de recette »): follow `.claude/skills/recette/SKILL.md` — verify ticket claims in the code first, one PR per ticket, tests that fail without the feature, an independent check of each branch. Notes go in `docs/recette/retours/AAAA-MM-JJ/`.
 
 ## Commands
 
