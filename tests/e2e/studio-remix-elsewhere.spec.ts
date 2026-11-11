@@ -231,6 +231,14 @@ type Sent = { path: string, fields: Record<string, string[]>, files: Record<stri
 
 function multipart(request: Request): Sent {
     const sent: Sent = { path: new URL(request.url()).pathname, fields: {}, files: {} };
+    // The Music Studio sends JSON: its fields read as a form's would.
+    if ((request.headers()['content-type'] || '').includes('application/json')) {
+        const json = (request.postDataJSON() || {}) as Record<string, unknown>;
+        for (const [name, value] of Object.entries(json)) {
+            sent.fields[name] = [typeof value === 'object' ? JSON.stringify(value) : String(value)];
+        }
+        return sent;
+    }
     const boundary = (request.headers()['content-type'] || '').match(/boundary=(?:"([^"]+)"|([^;]+))/);
     const body = request.postDataBuffer()?.toString('latin1') || '';
     if (!boundary) return sent;
@@ -603,7 +611,7 @@ test.describe('Remix from every place it is offered (A3, #229)', () => {
         const recipe = await pickRecipe(page, page$, pickMusic);
         test.skip(!recipe, 'No music model is enabled on this stack: enable one in the admin\'s models.');
         const item = musicItem(recipe!);
-        await stubbed(page, { compositions: [item] });
+        const sent = await stubbed(page, { compositions: [item] });
         await resultPage(page, 'composer', item);
 
         await openStudio(page, `/app/composer/${MUSIC_ID}`);
@@ -621,5 +629,11 @@ test.describe('Remix from every place it is offered (A3, #229)', () => {
         }
         expect(await page.evaluate(`${page$}.form`), 'the form is open').toBe(true);
         expect(new URL(page.url()).pathname).toBe('/app/composer/');
+
+        // The recipe again, as Image and Video: Generate sends the original's request.
+        const request = await generateAgain(page, '', sent, '/api/ai/compositions');
+        expect(request.fields.prompt, 'the same prompt is sent').toEqual([MUSIC_PROMPT]);
+        expect(request.fields.model, 'the same model is sent').toEqual([recipe!.model]);
+        expectSameSetting(request, recipe!);
     });
 });
