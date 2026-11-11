@@ -116,7 +116,7 @@ models({{ services|json_encode|raw }})
 
 	<modal-element name="model">
 		<template x-if="adapter">
-			<div @submit.prevent="modal.close()" class="flex flex-col gap-8 modal">
+			<div @submit.prevent="modal.close()" class="flex flex-col gap-6 modal">
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl">{{ p__('heading', 'Model details') }}</h2>
 

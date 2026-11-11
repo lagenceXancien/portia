@@ -1,5 +1,5 @@
 <modal-element name="generation-feedback">
-  <form class="flex flex-col gap-8 modal" @submit.prevent="submitGenerationFeedback()">
+  <form class="flex flex-col gap-6 modal" @submit.prevent="submitGenerationFeedback()">
     <div class="flex items-start justify-between gap-4">
       <div>
         <h2 class="text-xl">{{ p__('heading', 'Your feedback on this result') }}</h2>
@@ -19,7 +19,7 @@
       </button>
     </div>
 
-    <label class="flex flex-col gap-2">
+    <label class="flex flex-col gap-2 items-stretch">
       <span class="text-sm font-medium">{{ __('Category') }}</span>
       <select class="input" x-model="feedback.category" required>
         <template x-for="category in generationFeedbackCategories" :key="category">
@@ -28,15 +28,15 @@
       </select>
     </label>
 
-    <label class="flex flex-col gap-2">
+    <label class="flex flex-col gap-2 items-stretch">
       <span class="text-sm font-medium">{{ __('Comment') }} <span class="font-normal text-content-dimmed">({{ __('optional') }})</span></span>
       <textarea class="input min-h-28" x-model="feedback.comment" maxlength="1000" placeholder="{{ __('Briefly describe what you noticed…') }}"></textarea>
       <span class="text-xs text-end text-content-dimmed" x-text="`${feedback.comment.length}/1000`"></span>
     </label>
 
-    <div class="flex justify-end gap-3">
-      <button type="button" class="button button-outline" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
-      <button type="submit" class="button" :disabled="feedback.saving || !feedback.category">
+    <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+      <button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
+      <button type="submit" class="button justify-center w-full sm:w-auto" :disabled="feedback.saving || !feedback.category">
         <i class="ti ti-send"></i>
         {{ p__('button', 'Send feedback') }}
       </button>

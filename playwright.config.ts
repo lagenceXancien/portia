@@ -70,7 +70,7 @@ if (releaseAuthenticated) {
       // The screenshot pass only means something on a showcase bench, and a
       // skipped test fails the release reporter, so it joins only then.
       testMatch: process.env.AVATAWORK_E2E_SHOWCASE === '1'
-        ? /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|task-assignee|alert-recipients|team-tracking|monthly-routines|routine-triggers|processes|watch-every-change|alert-positions|fusion-v5-screens|connectors-screens|v51-screens|studio-batch|studio-remix-header|share-members)\.spec\.ts/
+        ? /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|task-assignee|alert-recipients|team-tracking|monthly-routines|routine-triggers|processes|watch-every-change|alert-positions|fusion-v5-screens|connectors-screens|v51-screens|studio-batch|studio-remix-header|share-members|studio-mcp)\.spec\.ts/
         : /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|task-assignee|alert-recipients|team-tracking|monthly-routines|routine-triggers|processes|watch-every-change|alert-positions)\.spec\.ts/,
       dependencies: ['release-authenticated-setup'],
       use: {

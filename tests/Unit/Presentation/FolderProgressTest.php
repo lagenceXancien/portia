@@ -85,4 +85,41 @@ class FolderProgressTest extends TestCase
         self::assertSame(['Bloqué', 'En cours'], $names);
         self::assertSame([], $store->underWay(ProcessRuns::KIND, 'ws', []));
     }
+
+    /** Finishing pass (10/11): a task says « step 2 of 3 », counted as the progress counts. */
+    /** 11/11: the workload: each person's open tasks, and how many of them are late. */
+    public function testTheOpenTasksOfAPersonCountTheLateOnes(): void
+    {
+        $count = new \ReflectionMethod(FolderProgress::class, 'count');
+        $userId = \Ramsey\Uuid\Uuid::uuid4();
+        $row = [
+            'user_id' => $userId->getBytes(), 'first_name' => 'Awa', 'last_name' => 'Koné',
+            'due_at' => '2026-11-01 00:00:00',
+        ];
+        $figures = ['open' => 0, 'late' => 0, 'people' => []];
+        $figures = $count->invoke(null, $figures, $row, '2026-11-11 00:00:00');
+        $figures = $count->invoke(null, $figures, ['due_at' => null] + $row, '2026-11-11 00:00:00');
+
+        self::assertSame(
+            ['id' => $userId->toString(), 'name' => 'Awa Koné', 'total' => 2, 'late' => 1],
+            $figures['people'][$userId->toString()],
+        );
+        self::assertSame(2, $figures['open']);
+        self::assertSame(1, $figures['late']);
+    }
+
+    public function testAStepKnowsItsPlaceAmongTheRealSteps(): void
+    {
+        $run = ['payload' => ['nodes' => [
+            ['id' => 'start', 'type' => 'start'],
+            ['id' => 'a', 'type' => 'task'],
+            ['id' => 'mark', 'type' => 'milestone'],
+            ['id' => 'b', 'type' => 'approval'],
+            ['id' => 'c', 'type' => 'task'],
+            ['id' => 'end', 'type' => 'end'],
+        ]]];
+
+        $this->assertSame(['process_step' => 2, 'process_steps' => 3], FolderProgress::position($run, 'b'));
+        $this->assertSame([], FolderProgress::position($run, 'mark'));
+    }
 }
