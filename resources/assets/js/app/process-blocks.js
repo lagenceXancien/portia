@@ -22,7 +22,7 @@ export const BLOCKS = {
     designate: { icon: 'user-check', help: () => __('A person picks who does what follows, among the people you name. The blocks given to the role then go to that person.') },
     // 07/11: yes or no, decided alone from an answer of the form at launch.
     if: { icon: 'git-branch', help: () => __('Decides alone, from an answer of the form at launch: « Yes » or « No », each with its own arrow.') },
-    client: { icon: 'message-circle', help: () => __('Waits for the client’s answer to a presentation of the folder: approved, or changes asked for.') },
+    client: { icon: 'message-circle', help: () => __('Waits for the client’s answer to a presentation of the folder: approved, changes asked for, or refused.') },
     notify: { icon: 'bell', help: () => __('Tells one or several people, in the bell and by e-mail, then goes on at once.') },
     wait: { icon: 'clock', help: () => __('Waits the time set, or an event in the folder, then goes on.') },
     // 06/11: two waits racing, for example a signed document or seven days, whichever comes first.

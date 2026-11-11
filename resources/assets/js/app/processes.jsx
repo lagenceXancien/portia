@@ -18,7 +18,7 @@ import { confirmWindow } from '../base/confirm';
 import { __, p__ } from '../base/translate';
 import { BLOCKS, approvalModes, blockFamilies, blockHint, blockTitle, conditionText, leadStarter, operators, startsChoices, startsKey, startsText, waitEvents, whoText, eachModes } from './process-blocks.js';
 import { Notes, TagEditor, toText } from './process-text.jsx';
-import { CARD, LEAF, copy, deadNo, fold, goTo, insert, isLinear, layout, move, remove, removeArrow, unfinished } from './process-layout.js';
+import { framing, CARD, LEAF, copy, deadNo, fold, goTo, insert, isLinear, layout, move, remove, removeArrow, unfinished } from './process-layout.js';
 
 const quiet = { errorHandler: false };
 const errorText = (error) => error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.');
@@ -1235,13 +1235,13 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
         const left = Math.min(...flow.nodes.map((node) => node.position.x));
         const top = Math.min(...flow.nodes.map((node) => node.position.y));
         const box = canvas.current;
-        const all = Math.min(box.clientWidth / ((right - left) * 1.2), box.clientHeight / ((bottom - top) * 1.2));
-        // Squeezed between the text and a panel, the drawing shrinks to stay whole in width (10/11).
-        const floor = whole ? 0.2 : Math.max(0.2, Math.min(0.75, box.clientWidth / ((right - left) * 1.1)));
-        const zoom = Math.min(1, Math.max(floor, all));
-        const y = whole || (bottom - top + 80) * zoom <= box.clientHeight ? (top + bottom) / 2 : top - 40 + box.clientHeight / 2 / zoom;
+        const begins = flow.nodes.find((node) => node.data?.node?.type === 'start');
+        const { zoom, x, y } = framing(
+            { left, right, top, bottom }, { width: box.clientWidth, height: box.clientHeight }, whole,
+            begins ? begins.position.x + begins.width / 2 : null,
+        );
         // Placed from the canvas as it is now: React Flow's own measure lags a frame behind a panel that opens.
-        instance.setViewport({ x: box.clientWidth / 2 - ((left + right) / 2) * zoom, y: box.clientHeight / 2 - y * zoom, zoom }, { duration: animate ? 250 : 0 });
+        instance.setViewport({ x: box.clientWidth / 2 - x * zoom, y: box.clientHeight / 2 - y * zoom, zoom }, { duration: animate ? 250 : 0 });
     };
 
     // Recette 09/11: the text and a panel side by side left the drawing out of sight; it is fitted again.

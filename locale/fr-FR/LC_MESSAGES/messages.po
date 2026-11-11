@@ -50000,3 +50000,6 @@ msgstr "Les choix, ex. Banque / Retail / Santé"
 
 msgid "The choices"
 msgstr "Les choix"
+
+msgid "Waits for the client’s answer to a presentation of the folder: approved, changes asked for, or refused."
+msgstr "Attend la réponse du client à une présentation du dossier : approuvée, modifications demandées, ou refusée."
