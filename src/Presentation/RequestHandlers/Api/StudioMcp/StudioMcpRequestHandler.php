@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Presentation\RequestHandlers\Api\StudioMcp;
 
 use Doctrine\ORM\EntityManagerInterface;
+use Easy\Container\Attributes\Inject;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Path;
@@ -13,9 +14,13 @@ use Presentation\Middlewares\ExceptionMiddleware;
 use Presentation\RequestHandlers\Api\Ai\ImagesApi;
 use Presentation\RequestHandlers\Api\Ai\VideoApi;
 use Presentation\RequestHandlers\Api\Api;
+use Presentation\RequestHandlers\Api\Library\ListItemsRequestHandler;
 use Presentation\RequestHandlers\Api\Library\ReadItemRequestHandler;
 use Presentation\Response\JsonResponse;
+use Presentation\Security\CanonicalPublicUrl;
+use Presentation\ServerRequestHandler;
 use Presentation\Services\StudioModels;
+use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -42,6 +47,12 @@ class StudioMcpRequestHandler extends Api implements RequestHandlerInterface
         private ReadItemRequestHandler $items,
         private ExceptionMiddleware $errors,
         private EntityManagerInterface $em,
+        private ListItemsRequestHandler $library,
+        private CanonicalPublicUrl $urls,
+        // The whole application, asked for only when read_data runs: it routes to this very handler too.
+        private ContainerInterface $container,
+        #[Inject('config.dirs.root')]
+        private string $rootDir = '',
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -67,7 +78,7 @@ class StudioMcpRequestHandler extends Api implements RequestHandlerInterface
                 'protocolVersion' => '2025-03-26',
                 'capabilities' => ['tools' => (object) []],
                 'serverInfo' => ['name' => 'Portia Studios', 'version' => '1.0.0'],
-                'instructions' => 'Creations spend the credits of the account that owns the key. Call list_models first: it gives the models, their settings and their price. A video is made in the background: poll get_creation until its state is no longer pending.',
+                'instructions' => 'You act in Portia for the account that owns the key, with its rights; creations spend its credits. To create: list_models first (models, settings, price), then create_image or create_video; a video is made in the background, poll get_creation until its state is no longer pending. To start from what exists: list_creations finds images and videos of the library, upload_file adds a local file to it, and their ids go in image_ids. For the rest of Portia (folders, tasks, processes, meetings, agents...): find_data then read_data, read only.',
             ],
             'ping' => (object) [],
             'tools/list' => ['tools' => self::tools()],
@@ -98,6 +109,28 @@ class StudioMcpRequestHandler extends Api implements RequestHandlerInterface
             return self::text(self::models($this->models->services($workspace, $type)));
         }
 
+        if ($name === 'upload_file') {
+            $user = $request->getAttribute(UserEntity::class);
+            $workspace = $request->getAttribute(WorkspaceEntity::class);
+            if (!$user instanceof UserEntity || !$workspace instanceof WorkspaceEntity) {
+                return self::text(['message' => 'No workspace to upload to.'], true);
+            }
+            $url = $this->urls->forPath('/api/mcp/upload/' . UploadTicket::issue((string) $user->getId()->getValue(), (string) $workspace->getId()->getValue()));
+
+            return self::text([
+                'command' => 'curl -sS -F "file=@PATH_TO_THE_FILE" "' . $url . '"',
+                'how' => 'Run the command in a shell with the path of the local file (image or video). It answers with the id of the library item, to use in image_ids. The address works for ' . (UploadTicket::LIFETIME / 60) . ' minutes and for several files.',
+            ]);
+        }
+
+        if ($name === 'find_data') {
+            return self::text($this->readable((string) ($arguments['query'] ?? '')));
+        }
+
+        if ($name === 'read_data') {
+            return $this->read($request, (string) ($arguments['path'] ?? ''), is_array($arguments['query'] ?? null) ? $arguments['query'] : []);
+        }
+
         // The body the studio's page would have posted. Named arguments win over `settings`.
         $settings = is_array($arguments['settings'] ?? null) ? $arguments['settings'] : [];
         $body = array_filter(['model' => $arguments['model'] ?? null, 'prompt' => $arguments['prompt'] ?? null], 'is_string') + $settings;
@@ -110,6 +143,14 @@ class StudioMcpRequestHandler extends Api implements RequestHandlerInterface
             ])))],
             'create_video' => [$this->videos, $request->withParsedBody((object) ($body + ($ids === [] ? [] : ['frame_library_item_ids' => $ids])))],
             'get_creation' => [$this->items, $request->withAttribute('id', (string) ($arguments['id'] ?? ''))],
+            'list_creations' => [$this->library, $request
+                ->withAttribute('type', ($arguments['type'] ?? '') === 'video' ? 'videos' : 'images')
+                ->withQueryParams(array_filter([
+                    'query' => is_string($arguments['query'] ?? null) ? $arguments['query'] : null,
+                    'limit' => min(50, max(1, (int) ($arguments['limit'] ?? 20))),
+                    'starting_after' => is_string($arguments['after'] ?? null) ? $arguments['after'] : null,
+                    'sort' => 'created_at:desc',
+                ]))],
             default => [null, null],
         };
         if ($handler === null) {
@@ -123,11 +164,17 @@ class StudioMcpRequestHandler extends Api implements RequestHandlerInterface
         $response = $this->errors->process($sub->withUploadedFiles([]), $handler);
         $data = json_decode((string) $response->getBody(), true);
         $failed = $response->getStatusCode() >= 400;
-        if (!$failed && $name !== 'get_creation') {
+        if ($failed || !is_array($data)) {
+            return self::text($data, true);
+        }
+        if ($name === 'list_creations') {
+            return self::text(array_map(self::creation(...), $data['data'] ?? []));
+        }
+        if ($name !== 'get_creation') {
             $this->done($request, 'created');
         }
 
-        return self::text($failed || !is_array($data) ? $data : self::creation($data), $failed);
+        return self::text(self::creation($data));
     }
 
     /**
@@ -148,8 +195,68 @@ class StudioMcpRequestHandler extends Api implements RequestHandlerInterface
         }
     }
 
+    /**
+     * What may be read in Portia: the GET addresses of its own API inventory (docs/openapi.json) whose
+     * address or name holds every word asked for. An address with {braces} wants an id found by another.
+     */
+    private function readable(string $query): array
+    {
+        $words = array_filter(preg_split('/[^a-z0-9]+/', strtolower($query)) ?: []);
+        $found = [];
+        foreach (json_decode((string) @file_get_contents($this->rootDir . '/docs/openapi.json'), true)['paths'] ?? [] as $path => $operations) {
+            $summary = $operations['get']['summary'] ?? null;
+            $text = strtolower($path . ' ' . $summary);
+            if ($summary === null || str_starts_with($path, '/mcp') || array_filter($words, fn ($word) => !str_contains($text, $word)) !== []) {
+                continue;
+            }
+            $found[] = ['path' => '/api' . $path, 'what' => $summary];
+        }
+
+        return array_slice($found, 0, 40);
+    }
+
+    /**
+     * One GET of Portia's own API, run through the whole application as if the client had asked for it
+     * with its key: the route's own access checks answer. Read only, and never the admin API.
+     */
+    private function read(ServerRequestInterface $request, string $path, array $query): array
+    {
+        if (preg_match('#^/api/[A-Za-z0-9/_.-]+$#D', $path) !== 1 || str_contains($path, '..') || str_starts_with($path, '/api/mcp')) {
+            return self::text(['message' => 'path must be an address under /api/, as find_data gives them.'], true);
+        }
+
+        $query = array_filter($query, 'is_scalar');
+        try {
+            // A request of its own, carrying only who asks: what the middlewares left on this one (its
+            // language, its route, its body) belongs to the MCP call, and misled the next route.
+            $response = $this->container->get(ServerRequestHandler::class)->handle(new \Laminas\Diactoros\ServerRequest(
+                serverParams: $request->getServerParams(),
+                uri: $request->getUri()->withPath($path)->withQuery(http_build_query($query)),
+                method: 'GET',
+                headers: array_filter([
+                    'X-Api-Key' => $request->getHeaderLine('X-Api-Key'),
+                    'X-Workspace-Id' => $request->getHeaderLine('X-Workspace-Id'),
+                    'Accept' => 'application/json',
+                ]),
+                queryParams: $query,
+            ));
+        } catch (Throwable) {
+            return self::text(['message' => 'Nothing can be read at this address.'], true);
+        }
+
+        $body = (string) $response->getBody();
+        // A page, a redirect or nothing at all is not data to read.
+        if ($body === '' || $response->getStatusCode() >= 300 || !str_contains($response->getHeaderLine('Content-Type'), 'json')) {
+            return self::text(['message' => 'Nothing can be read at this address.', 'status' => $response->getStatusCode()], true);
+        }
+        // ponytail: a long answer is cut, not paged; add a cursor argument if lists outgrow it.
+        $cut = strlen($body) > 60000;
+
+        return ['content' => [['type' => 'text', 'text' => $cut ? substr($body, 0, 60000) . "\n[cut: narrow the request with query]" : $body]], 'isError' => false];
+    }
+
     /** What a client needs of a creation, out of the page's full resource. */
-    private static function creation(array $item): array
+    public static function creation(array $item): array
     {
         return array_filter([
             'id' => $item['id'] ?? null,
@@ -159,6 +266,8 @@ class StudioMcpRequestHandler extends Api implements RequestHandlerInterface
             'credits' => $item['cost'] ?? null,
             'model' => $item['model'] ?? null,
             'title' => $item['title'] ?? null,
+            'prompt' => $item['params']['prompt'] ?? null,
+            'created_at' => $item['created_at'] ?? null,
             'url' => $item['output_file']['url'] ?? null,
             'urls' => array_column($item['output_files'] ?? [], 'url'),
             'cover_url' => $item['cover_image']['url'] ?? null,
@@ -211,6 +320,25 @@ class StudioMcpRequestHandler extends Api implements RequestHandlerInterface
                 'inputSchema' => $creation('Ids of library images to use as references.')],
             ['name' => 'create_video', 'description' => 'Create a video in the Video studio. Spends credits. Made in the background: follow it with get_creation.',
                 'inputSchema' => $creation('Ids of library images to use as frames, in order (first = start image).')],
+            ['name' => 'list_creations', 'description' => 'The images or videos of the library, newest first, optionally searched by words. Gives their ids, to reuse in image_ids.',
+                'annotations' => ['readOnlyHint' => true],
+                'inputSchema' => ['type' => 'object', 'required' => ['type'], 'properties' => [
+                    'type' => ['type' => 'string', 'enum' => ['image', 'video']],
+                    'query' => ['type' => 'string', 'description' => 'Words to search for.'],
+                    'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 50],
+                    'after' => ['type' => 'string', 'description' => 'Id of the last item of the previous page.'],
+                ]]],
+            ['name' => 'upload_file', 'description' => 'Add a local image or video to the library, to use it as a reference. Gives a shell command to run with the path of the file; the command answers with the id of the library item.',
+                'inputSchema' => ['type' => 'object', 'properties' => (object) []]],
+            ['name' => 'find_data', 'description' => 'What can be read in the rest of Portia (folders, tasks, processes, meetings, agents, routines...): the addresses matching the words given, for read_data.',
+                'annotations' => ['readOnlyHint' => true],
+                'inputSchema' => ['type' => 'object', 'required' => ['query'], 'properties' => ['query' => ['type' => 'string', 'description' => 'One or two English words, e.g. "folders", "tasks", "processes".']]]],
+            ['name' => 'read_data', 'description' => 'Read one address given by find_data, with the rights of the account. Read only.',
+                'annotations' => ['readOnlyHint' => true],
+                'inputSchema' => ['type' => 'object', 'required' => ['path'], 'properties' => [
+                    'path' => ['type' => 'string', 'description' => 'An address under /api/, its {braces} replaced by real ids.'],
+                    'query' => ['type' => 'object', 'description' => 'Query parameters (limit, query, sort...).'],
+                ]]],
             ['name' => 'get_creation', 'description' => 'The state of an image or a video and, once ready, its URL.',
                 'annotations' => ['readOnlyHint' => true],
                 'inputSchema' => ['type' => 'object', 'required' => ['id'], 'properties' => ['id' => ['type' => 'string']]]],
