@@ -214,7 +214,9 @@ test.describe.serial('studio keeps the references across a model switch (A1, #22
         expect(await heldNames(page), 'the three past the limit are held').toEqual(NAMES.slice(1));
         await expect(page.getByText('The added images were removed')).toHaveCount(0);
 
-        // The composer pile, expanded: amber border and « Non envoyée » on the three held.
+        // The composer pile, expanded: amber border on the three held, and no
+        // separate « Non envoyée » label: the note is for a screen reader, the
+        // thumbnail's own tooltip is the one box (owner's decision on #268).
         await page.evaluate(`${data}.attachmentsExpanded = true`);
         const pile = composer.locator('span.border-alert');
         await expect(pile).toHaveCount(3);
@@ -223,7 +225,17 @@ test.describe.serial('studio keeps the references across a model switch (A1, #22
         for (let i = 0; i < 3; i++) {
             await expect(pileLabels.nth(i)).toHaveText(/^(Non envoyée|Not sent)$/);
             await expect(pileLabels.nth(i)).toHaveAttribute('aria-label', /(1 référence|1 reference)/);
+            await expect(pileLabels.nth(i)).toHaveClass(/\bsr-only\b/);
         }
+        await pile.nth(0).locator('button').first().hover();
+        const rowTip = page.locator('.tippy-box .tippy-content').filter({ hasText: /(Non envoyée|Not sent)/ });
+        await expect(rowTip).toHaveCount(1);
+        expect((await rowTip.innerText()).split('\n'), 'one box: the caption, Not sent, the reason').toEqual([
+            expect.stringMatching(/^(Référence|Reference)$/),
+            expect.stringMatching(/^(Non envoyée|Not sent)$/),
+            expect.stringMatching(/(1 référence|1 reference)/),
+        ]);
+        await page.mouse.move(0, 0);
         const pileThumbs = composer.locator('span.group.rounded-\\[0\\.625rem\\]');
         await expect(pileThumbs).toHaveCount(4);
         expect(await pileThumbs.evaluateAll(spans => spans.map(span => span.classList.contains('border-alert'))), 'the first is sent, the three after it held').toEqual([false, true, true, true]);
@@ -244,11 +256,23 @@ test.describe.serial('studio keeps the references across a model switch (A1, #22
             await expect(thumbs.nth(i)).toHaveClass(/border-alert/);
             await expect(thumbs.nth(i)).toHaveClass(/opacity-50/);
         }
+        // One caption box per thumbnail: a held one reads its caption, then « Non envoyée » under it.
         const optionLabels = options.locator('span[role="note"]');
         await expect(optionLabels).toHaveCount(3);
+        const captions = thumbs.locator('xpath=following-sibling::span[1]');
+        await expect(captions).toHaveCount(4);
+        expect((await captions.nth(0).innerText()).trim().split('\n')).toHaveLength(1);
         for (let i = 0; i < 3; i++) {
             await expect(optionLabels.nth(i)).toHaveText(/^(Non envoyée|Not sent)$/);
+            expect((await captions.nth(i + 1).innerText()).trim().split('\n'), `held caption ${i + 1}: two lines in one box`).toEqual([
+                (await captions.nth(0).innerText()).trim(),
+                expect.stringMatching(/^(Non envoyée|Not sent)$/),
+            ]);
         }
+        // The reason shows from the middle of a held thumbnail, not only from its caption.
+        await thumbs.nth(1).hover();
+        await expect(page.locator('.tippy-box .tippy-content').filter({ hasText: /(1 référence|1 reference)/ })).toHaveCount(1);
+        await page.mouse.move(0, 0);
         await page.screenshot({ path: path.join(outputDir, '03-one-reference-options.png') });
         await page.evaluate(`modal.close()`);
 
