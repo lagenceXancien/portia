@@ -49,8 +49,8 @@ test('The owner gives a task to a member who sees the folder, then finds their o
   await expect(row.getByText('member Validation')).toBeVisible();
   await page.screenshot({ path: 'test-results/task-assignee/2-tache-confiee.png' });
 
-  // « Mes tâches » in the folder: not the owner's.
-  await page.getByRole('button', { name: 'Mes tâches', exact: true }).click();
+  // « Seulement les miennes » in the folder (11/11, once a sub-tab): not the owner's.
+  await page.getByText('Seulement les miennes', { exact: true }).click();
   await expect(row).toHaveCount(0);
   await expect(page.getByText('Aucune tâche ouverte ne vous est confiée dans ce dossier.')).toBeVisible();
 

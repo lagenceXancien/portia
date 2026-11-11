@@ -261,8 +261,11 @@ export function taskPaneView() {
 
         processLabel() {
             const kind = this.kind();
+            const { process_name: name, process_step: step, process_steps: steps } = this.task?.metadata || {};
+            // Where the task stands in its process (10/11); the tasks given before only know their kind.
+            const where = step ? __('Step :current of :total', { ':current': step, ':total': steps }) : (kind ? blockTitle(kind) : '');
 
-            return [this.task?.metadata?.process_name, kind ? blockTitle(kind) : ''].filter(Boolean).join(' · ');
+            return [name, where].filter(Boolean).join(' · ');
         },
 
         // The process behind the task, in its folder's « Processes » tab: switched to when the folder is the page.

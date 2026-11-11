@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\Services;
 
+use AgentWork\Application\AgentAudience;
 use AgentWork\Application\AgentDefinitions;
 use AgentWork\Application\MissionService;
 use AgentWork\Domain\AuthorizationMode;
@@ -108,7 +109,7 @@ class ProcessSteps
                 : $this->task($run, $node, $folder, $launcher),
             'meeting' => $this->task($run, $node, $folder, $launcher)
                 + (isset($node['config']['meet']) ? ['meet_at' => self::meetAt($node['config']['meet'])] : []),
-            'task', 'choice', 'designate', 'present', 'ask' => $this->task($run, $node, $folder, $launcher),
+            'task', 'choice', 'designate', 'present', 'ask', 'share' => $this->task($run, $node, $folder, $launcher),
             'agent' => ['mission_id' => $this->mission($run, $node, $folder, $launcher)],
             'notify' => $this->notify($run, $node, $folder, $launcher),
             'folder' => $this->folderWork?->apply($node['config'], $folder, $launcher)
@@ -137,6 +138,10 @@ class ProcessSteps
             if ($answer['type'] === 'yesno') {
                 $value = $value === 'yes' ? __('Yes') : ($value === 'no' ? __('No') : '');
             }
+            // A date (11/11) reads day first, as people write it.
+            if ($answer['type'] === 'date' && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $value, $day)) {
+                $value = $day[3] . '/' . $day[2] . '/' . $day[1];
+            }
             $values[ProcessTags::plain((string) $answer['label'])] = $value;
         }
         if ($values === []) {
@@ -148,7 +153,8 @@ class ProcessSteps
             $text,
         );
         $node['label'] = $fill((string) $node['label']);
-        foreach (['message', 'prompt'] as $key) {
+        // « ranger dans : {Équipe} » (11/11): the team is an answer, chosen while the process runs.
+        foreach (['message', 'prompt', 'team'] as $key) {
             if (is_string($node['config'][$key] ?? null)) {
                 $node['config'][$key] = $fill($node['config'][$key]);
             }
@@ -205,7 +211,7 @@ class ProcessSteps
      *
      * @SuppressWarnings(PHPMD.CyclomaticComplexity)
      */
-    public function outcome(array $node, array $step, array $folders): ?string
+    public function outcome(array $node, array $step, array $folders, bool $working = false): ?string
     {
         // Skipped by hand, or on demand and never asked for (08/11).
         if (isset($step['skipped']) || !empty($step['not_asked'])) {
@@ -235,11 +241,17 @@ class ProcessSteps
             // An answer received outside Portia (08/11) counts as the client's own.
             'client' => $step['answer']['port']
                 ?? $this->clientOutcome($folders, (int) $step['started_at'])
-                ?? self::silence($node['config'], $step),
+                ?? self::silence($node['config'], $step, $working),
             'wait' => isset($node['config']['event'])
                 ? $this->eventOutcome($node['config']['event'], $folders, (int) $step['started_at'])
                 : (time() >= (int) ($step['until'] ?? 0) ? 'next' : null),
             'if' => $step['result'] ?? 'no',
+            // « Share out » (11/11): over once its tasks are handed out; its own task closed without that stops it.
+            'share' => isset($step['shared']) ? 'next' : (
+                $this->eachOutcome('task', (array) ($step['task_ids'] ?? [$step['task_id'] ?? ''])) === 'next'
+                    ? '!no_share'
+                    : null
+            ),
             'end' => 'end',
             default => 'next',
         };
@@ -278,7 +290,7 @@ class ProcessSteps
             foreach ($this->assignees->candidates($folder) as $candidate) {
                 $candidateId = (string) $candidate->getId();
                 $match = $who['type'] === 'position'
-                    ? ($members[$candidateId] ?? null) === $wanted
+                    ? in_array($wanted, AgentAudience::held($members, $candidateId), true)
                     : $candidateId === $wanted;
                 if ($match) {
                     $found[$candidateId] = $candidate;
@@ -312,6 +324,22 @@ class ProcessSteps
                     'id' => (string) $person->getId(), 'name' => self::name($person),
                 ],
                 $people,
+            )];
+        }
+        // « Share out » (11/11): the people a task may be handed to, « among » or anyone who works on the folder.
+        if ($node['type'] === 'share') {
+            $among = (array) ($node['config']['among'] ?? []);
+            $offered = $among === []
+                ? $this->assignees->candidates($folder)
+                : $this->people($among, $folder, $launcher, $roles);
+            if ($offered === []) {
+                throw new RuntimeException('no_one');
+            }
+            $kind = ['process_candidates' => array_map(
+                static fn (UserEntity $person): array => [
+                    'id' => (string) $person->getId(), 'name' => self::name($person),
+                ],
+                $offered,
             )];
         }
         $candidates = isset($kind['process_candidates']) ? ['candidates' => $kind['process_candidates']] : [];
@@ -449,16 +477,22 @@ class ProcessSteps
         $process = (string) $run['payload']['name'];
         $label = $node['label'] !== '' ? $node['label'] : $process;
         $kept = [];
-        $days = (int) ($config['remind_days'] ?? 0);
-        if ($days > 0 && $now >= (int) ($step['reminded_at'] ?? $started) + 86400 * $days) {
+        // A rhythm (11/11): one reminder after each of its delays, then no more; else every so many days.
+        $plan = array_values(array_filter(array_map('intval', (array) ($config['remind_plan'] ?? []))));
+        $sent = (int) ($step['reminders'] ?? 0);
+        $days = $plan !== [] ? ($plan[$sent] ?? 0) : (int) ($config['remind_days'] ?? 0);
+        $since = (int) ($step['reminded_at'] ?? $started);
+        if ($days > 0 && $now >= self::dueAt($since, $days, self::countsWorkingDays($run))) {
             $this->tellAll($run, self::reminded($config, $step), $folder, $launcher, static fn (): string => __(
                 'Reminder: “:step” of the process “:name” is still waiting.',
                 [':step' => $label, ':name' => $process],
             ));
             $kept['reminded_at'] = $now;
+            $kept['reminders'] = $sent + 1;
         }
-        $due = (int) ($config['due_days'] ?? 0) * 86400;
-        if (isset($config['late_who']) && $due > 0 && !isset($step['late_told']) && $now >= $started + $due) {
+        $due = (int) ($config['due_days'] ?? 0);
+        $falls = self::dueAt($started, $due, self::countsWorkingDays($run));
+        if (isset($config['late_who']) && $due > 0 && !isset($step['late_told']) && $now >= $falls) {
             $this->tellAll($run, [$config['late_who']], $folder, $launcher, static fn (): string => __(
                 '“:step” of the process “:name” is late.',
                 [':step' => $label, ':name' => $process],
@@ -558,15 +592,20 @@ class ProcessSteps
         $document->setVisibility(Visibility::WORKSPACE);
         $document->setWorkFolder($folder);
         $task = new WorkFolderTaskEntity($folder, $title, $document, $launcher);
+        // The message to send (11/11) is the task's note: read, copied, changed in its card.
+        if ($node['type'] === 'task' && ($node['config']['message'] ?? '') !== '') {
+            $task->setDescription((string) $node['config']['message']);
+        }
         $task->setAssignee($assignee)->setMetadata([
             'process_run' => $run['id'], 'process_node' => $node['id'], 'process_kind' => $node['type'],
             'process_name' => $run['payload']['name'],
-        ] + $kind);
+        ] + FolderProgress::position($run, (string) $node['id']) + $kind);
         if (isset($node['config']['meet'])) {
             // The meeting's date is the task's (08/11).
             $task->setDueAt((new DateTime())->setTimestamp(self::meetAt($node['config']['meet'])));
         } elseif ($node['config']['due_days'] > 0) {
-            $task->setDueAt(new DateTime('+' . $node['config']['due_days'] . ' days'));
+            $falls = self::dueAt(time(), (int) $node['config']['due_days'], self::countsWorkingDays($run));
+            $task->setDueAt((new DateTime())->setTimestamp($falls));
         }
         $document->setExternalId(new ExternalId('work-folder-task:' . (string) $task->getId() . ':document'));
         $document->addMeta('work_folder_id', (string) $folder->getId())
@@ -843,12 +882,39 @@ class ProcessSteps
     }
 
     /** No answer from the client by the due date (08/11): the way written for it, if any. */
-    private static function silence(array $config, array $step): ?string
+    private static function silence(array $config, array $step, bool $working = false): ?string
     {
-        $due = (int) ($config['due_days'] ?? 0) * 86400;
+        $due = (int) ($config['due_days'] ?? 0);
         $silent = (string) ($config['silent'] ?? '');
+        $falls = self::dueAt((int) $step['started_at'], $due, $working);
 
-        return $due > 0 && $silent !== '' && time() >= (int) $step['started_at'] + $due ? self::SILENT . $silent : null;
+        return $due > 0 && $silent !== '' && time() >= $falls ? self::SILENT . $silent : null;
+    }
+
+    /** Whether the run counts its deadlines in working days (11/11). */
+    public static function countsWorkingDays(array $run): bool
+    {
+        return ($run['payload']['working_days'] ?? false) === true;
+    }
+
+    /**
+     * The moment a deadline falls (11/11): so many days after its start; in working days, Saturdays and
+     * Sundays are skipped. Public holidays are not known: a deadline may fall on one.
+     */
+    public static function dueAt(int $from, int $days, bool $working = false): int
+    {
+        if (!$working) {
+            return $from + 86400 * $days;
+        }
+        $date = (new DateTime())->setTimestamp($from);
+        while ($days > 0) {
+            $date->modify('+1 day');
+            if ((int) $date->format('N') < 6) {
+                --$days;
+            }
+        }
+
+        return $date->getTimestamp();
     }
 
     /** A presentation of the folder sent for the client's review since then (08/11), whatever came of it. */

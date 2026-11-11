@@ -172,7 +172,7 @@
   {% include "snippets/script-tags/body.twig" %}
 
   <toast-message
-    class="{{ view_namespace in ['app', 'admin'] ? 'lg:ms-[7.5rem]' : '' }} fixed start-1/2 z-50 -bottom-20 opacity-0 invisible data-open:bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] md:data-open:bottom-12 mb-1 data-open:opacity-100 data-open:visible flex items-center gap-3 rounded-lg -translate-x-1/2 rtl:translate-x-1/2 px-4 py-3 bg-content text-main transition-all group/toast md:max-w-[28rem] max-w-max w-[90%] md:w-auto">
+    class="{{ view_namespace in ['app', 'admin'] ? 'lg:ms-[7.5rem]' : '' }} fixed start-1/2 z-50 -bottom-20 opacity-0 invisible data-open:bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] md:data-open:bottom-12 mb-1 data-open:opacity-100 data-open:visible flex items-center gap-3 rounded-xl shadow-lg shadow-content/15 -translate-x-1/2 rtl:translate-x-1/2 px-4 py-3 bg-content text-main transition-all group/toast md:max-w-[28rem] max-w-max w-[90%] md:w-auto">
   </toast-message>
 
   {% block layout %}{% endblock %}
