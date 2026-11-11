@@ -50,14 +50,6 @@ const fixture = {
     ],
 };
 
-// The script and the module it reads references with, at their places under `into`.
-function copyScript(into) {
-    fs.mkdirSync(path.join(into, 'scripts'));
-    fs.copyFileSync(script, path.join(into, 'scripts/references-table.js'));
-    fs.mkdirSync(path.join(into, 'resources/assets/js/app'), { recursive: true });
-    fs.copyFileSync(path.join(root, 'resources/assets/js/app/model-references.mjs'), path.join(into, 'resources/assets/js/app/model-references.mjs'));
-}
-
 function run(cwdRoot) {
     return execFileSync(process.execPath, [path.join(cwdRoot, 'scripts/references-table.js')], { encoding: 'utf8' });
 }
@@ -88,8 +80,9 @@ let dir;
 
 beforeAll(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refs-table-'));
-    copyScript(dir);
+    fs.mkdirSync(path.join(dir, 'scripts'));
     fs.mkdirSync(path.join(dir, 'config/registry'), { recursive: true });
+    fs.copyFileSync(script, path.join(dir, 'scripts/references-table.js'));
     fs.writeFileSync(path.join(dir, 'config/registry/base.json'), JSON.stringify(fixture));
 });
 

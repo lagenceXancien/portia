@@ -1,12 +1,10 @@
 /**
  * The references a model card accepts, read from its registry config.
  *
- * One reading for two readers: `scripts/references-table.js` prints the table
- * of the catalogue, and the studios' model picker shows « Réfs 9 » on a row.
- * Had each kept its own copy, the picker could have said a model takes
- * references that the table, and the studio's own form, do not offer.
- *
- * `.mjs` so that the Node script can require it as well as Vite import it.
+ * The studios' model picker reads it to show « Réfs 9 » on a row. It follows
+ * the reading of `scripts/references-table.js` (ticket B1), and adds what the
+ * picker needs to count one generation: the provider field of each zone and
+ * the tools it belongs to. A change to how a zone is read goes in both.
  */
 
 /** The media kinds a reference zone takes, from its mime list. */
