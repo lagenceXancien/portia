@@ -1313,6 +1313,8 @@ test('A task opens in the card on the right, from My tasks, a folder and a proce
   await page.locator('li', { hasText: 'Préparer le devis' }).filter({ hasText: name }).getByText('Préparer le devis').click();
   await expect(card.locator('#task-pane-title')).toHaveValue('Préparer le devis', { timeout: 30000 });
   await expect(card.getByTestId('task-pane-process')).toContainText(name);
+  // Finishing pass (10/11): the card says where the task stands in its process.
+  await expect(card.getByTestId('task-pane-process')).toContainText('Étape 1 sur 2');
   await expect(page).toHaveURL(/\/app\/tasks$/);
   await page.screenshot({ path: 'test-results/processes/70-fiche-mes-taches.png' });
 
@@ -1627,9 +1629,48 @@ test('The list of processes says how each one starts, where it runs and when it 
   await page.getByRole('button', { name: 'Réglages du processus' }).click();
   await expect(page.getByTestId('process-settings')).toContainText('1 dossier');
 
+  // Finishing pass (10/11): removing asks in a V5 window, not in the browser's own box.
+  await page.getByRole('button', { name: 'Retour' }).click();
+  const line = page.getByTestId('process-row').filter({ hasText: name });
+  await line.getByRole('button', { name: 'Options' }).click({ timeout: 30000 });
+  await line.getByRole('menuitem', { name: 'Supprimer' }).click();
+  const ask = page.getByRole('alertdialog');
+  await expect(ask).toContainText('Supprimer le processus');
+  await page.screenshot({ path: 'test-results/processes/102-supprimer-processus.png' });
+  await ask.getByRole('button', { name: 'Annuler' }).click();
+  await expect(line).toBeVisible();
+  await line.getByRole('button', { name: 'Options' }).click();
+  await line.getByRole('menuitem', { name: 'Supprimer' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Supprimer' }).click();
+  await expect(line).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+// Yves, 10/11: a client sent to the trash takes its projects with it, and brings them back once restored.
+test('A client in the trash takes its projects with it, and brings back only those', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const stamp = Date.now();
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Corbeille ${stamp}`, type: 'client' });
+  const kept = await api(page, baseURL, 'post', '/api/work-folders', { name: `Projet suivi ${stamp}`, type: 'project', parent_id: client.id });
+  const before = await api(page, baseURL, 'post', '/api/work-folders', { name: `Projet déjà jeté ${stamp}`, type: 'project', parent_id: client.id });
   const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
-  const removed = await page.request.delete(`/api/processes/${process.id}`, { headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf } });
-  expect(removed.ok()).toBe(true);
+  const headers = { Origin: baseURL ?? '', 'X-CSRF-Token': csrf };
+  const names = async () => ((await (await page.request.get(`/api/work-folders?view=all&query=${stamp}&limit=50`)).json()).data || [])
+    .map((folder: { name: string }) => folder.name).sort();
+
+  expect((await page.request.delete(`/api/work-folders/${before.id}`, { headers })).ok()).toBe(true);
+  // The trash tells its batches apart by the second: the two are a second apart, as two gestures are.
+  await page.waitForTimeout(1100);
+  expect((await page.request.delete(`/api/work-folders/${client.id}`, { headers })).ok()).toBe(true);
+  expect(await names()).toEqual([]);
+
+  // Restored: the client and the project that left with it; the one thrown away before stays in the trash.
+  expect((await page.request.post(`/api/access/work_folder/${client.id}/restore`, { headers })).ok()).toBe(true);
+  expect(await names()).toEqual([`Corbeille ${stamp}`, `Projet suivi ${stamp}`]);
+  expect(kept.id).toBeTruthy();
   expect(errors).toEqual([]);
 });
 
@@ -1907,5 +1948,51 @@ test('A meeting is planned a few days after its block starts, written and shown 
   const run = page.locator('section', { hasText: 'Lancé le' }).first();
   await expect(run).toContainText('réunion prévue', { timeout: 30000 });
   await run.screenshot({ path: 'test-results/processes/64-reunion-prevue.png' });
+  expect(errors).toEqual([]);
+});
+
+// 10/11: one look for every window. A long one keeps its actions in reach, at the bottom of the card.
+test('The windows share one look, and a long one keeps its actions in sight', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 1280, height: 620 });
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Fenêtres ${Date.now()}`, type: 'client' });
+  const project = await api(page, baseURL, 'post', '/api/work-folders', { name: 'Projet fenêtres', type: 'project', parent_id: client.id });
+  await page.goto(`/app/work-folders/${project.id}`);
+  await expect(page.getByRole('heading', { name: 'Projet fenêtres' })).toBeVisible({ timeout: 30000 });
+
+  const show = async (name: string) => {
+    await page.evaluate((wanted) => {
+      document.querySelectorAll('modal-element').forEach((modal) => modal.classList.toggle('open', modal.getAttribute('name') === wanted));
+    }, name);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `test-results/modals/${name}.png` });
+  };
+  for (const name of ['work-folder-profile', 'work-folder-move', 'work-folder-item', 'work-folder-web-import', 'work-folder-link', 'work-folder-trash-modal', 'new-workspace', 'shortcuts', 'usage-credits']) {
+    await show(name);
+  }
+
+  // The note's window is taller than the screen: « Enregistrer » is in sight without scrolling.
+  await show('work-folder-person');
+  const save = page.locator('modal-element[name="work-folder-person"]').getByRole('button', { name: 'Enregistrer' });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  // Its two actions sit on the right, the main one last.
+  const cancel = page.locator('modal-element[name="work-folder-person"]').getByRole('button', { name: 'Annuler' });
+  expect((await cancel.boundingBox())!.x).toBeLessThan((await save.boundingBox())!.x);
+  expect((await save.boundingBox())!.width).toBeLessThan(260);
+
+  // The same card in the dark, then as a sheet on a phone: the actions stack, the main one on top.
+  await page.evaluate(() => { document.documentElement.dataset.mode = 'dark'; });
+  await page.screenshot({ path: 'test-results/modals/dark-work-folder-person.png' });
+  await show('work-folder-trash-modal');
+  await page.screenshot({ path: 'test-results/modals/dark-work-folder-trash-modal.png' });
+  await page.evaluate(() => { document.documentElement.dataset.mode = 'light'; });
+  await page.setViewportSize({ width: 390, height: 760 });
+  await show('work-folder-person');
+  await page.screenshot({ path: 'test-results/modals/phone-work-folder-person.png' });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  expect((await save.boundingBox())!.y).toBeLessThan((await cancel.boundingBox())!.y);
   expect(errors).toEqual([]);
 });

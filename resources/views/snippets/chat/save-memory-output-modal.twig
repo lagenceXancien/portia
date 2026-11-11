@@ -1,6 +1,6 @@
 <modal-element :name="modalName('save-memory-output')">
 	<template x-if="memorySaveDraft">
-		<form class="flex flex-col gap-8 modal" @submit.prevent="saveMemoryOutput()">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="saveMemoryOutput()">
 			<div class="flex justify-between items-center">
 				<div class="min-w-0">
 					<h2 class="text-xl" x-text="memorySaveModalTitle()">{{ p__('heading', 'Save to folder memory') }}</h2>
@@ -45,12 +45,12 @@
 				</div>
 			</div>
 
-			<div class="flex gap-4 justify-end items-center">
-				<button class="button button-outline" @click="modal.close()" type="button">
+			<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+				<button class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()" type="button">
 					{{ p__('button', 'Cancel') }}
 				</button>
 
-				<button class="button" type="submit" :processing="memorySaveDraft.isSaving">
+				<button class="button justify-center w-full sm:w-auto" type="submit" :processing="memorySaveDraft.isSaving">
 					{% include "/snippets/spinner.twig" %}
 					<span class="inline-flex items-center gap-2">
 						<i class="ti ti-database-plus"></i>

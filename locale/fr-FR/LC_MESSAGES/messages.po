@@ -47570,8 +47570,8 @@ msgstr "À quoi il sert (facultatif)"
 msgid "Remove “:name”? The runs already launched go on."
 msgstr "Retirer « :name » ? Les processus déjà lancés continuent."
 
-msgid "A process lays out who does what, in what order: tasks, Agents, approvals, the client’s answer. Launch it from a folder’s Processes tab."
-msgstr "Un processus dit qui fait quoi, et dans quel ordre : tâches, Agents, validations, réponse du client. Lancez-le depuis l’onglet Processus d’un dossier."
+msgid "A process lays out who does what, in what order: tasks, Agents, approvals, the client’s answer. Launch it from a folder’s Activity tab."
+msgstr "Un processus dit qui fait quoi, et dans quel ordre : tâches, Agents, validations, réponse du client. Lancez-le depuis l’onglet Activité d’un dossier."
 
 msgctxt "button"
 msgid "New process"
@@ -49923,3 +49923,276 @@ msgstr "Les masquer"
 
 msgid "Show them"
 msgstr "Les afficher"
+
+msgctxt "heading"
+msgid "Remove the block"
+msgstr "Retirer le bloc"
+
+msgctxt "heading"
+msgid "Redraw the process"
+msgstr "Redessiner le processus"
+
+msgctxt "heading"
+msgid "Remove the process"
+msgstr "Supprimer le processus"
+
+msgctxt "heading"
+msgid "Stop the process"
+msgstr "Arrêter le processus"
+
+msgctxt "label"
+msgid "Mine only"
+msgstr "Seulement les miennes"
+
+msgctxt "heading"
+msgid "Publish the process"
+msgstr "Publier le processus"
+
+msgid "The « No » way of :blocks leads nowhere: the process stops there. Publish anyway?"
+msgstr "La sortie « Non » de :blocks ne mène nulle part : le processus s’arrêtera là. Publier quand même ?"
+
+msgid "Nothing open"
+msgstr "Rien en cours"
+
+msgid "Sign-in required."
+msgstr "Connexion requise."
+
+msgctxt "heading"
+msgid "Create from Claude"
+msgstr "Créer depuis Claude"
+
+msgid "Connect Claude Code to your Image and Video studios, one step at a time. Each step ticks itself once you have really done it."
+msgstr "Branchez Claude Code sur vos studios Image et Vidéo, une étape à la fois. Chaque étape se coche toute seule dès que vous l’avez vraiment faite."
+
+msgid "Generate your secret key"
+msgstr "Générez votre clé secrète"
+
+msgid "It acts in your name and uses your credits: keep it to yourself."
+msgstr "Elle agit en votre nom et utilise vos crédits : gardez-la pour vous."
+
+msgctxt "button"
+msgid "Generate my key"
+msgstr "Générer ma clé"
+
+msgid "Connect Claude Code"
+msgstr "Branchez Claude Code"
+
+msgid "Paste this command in a terminal. This step ticks itself as soon as Claude Code reaches your studios."
+msgstr "Collez cette commande dans un terminal. L’étape se coche dès que Claude Code atteint vos studios."
+
+msgid "Waiting for Claude Code to connect…"
+msgstr "En attente du branchement de Claude Code…"
+
+msgid "Your current key can no longer be shown: a new one replaces it."
+msgstr "Votre clé actuelle ne peut plus être affichée : une nouvelle la remplace."
+
+msgctxt "placeholder"
+msgid "YOUR_KEY"
+msgstr "VOTRE_CLE"
+
+msgid "Ask Claude for your models"
+msgstr "Demandez vos modèles à Claude"
+
+msgid "Open a new Claude Code conversation and paste this request. It is free."
+msgstr "Ouvrez une nouvelle conversation Claude Code et collez cette demande. C’est gratuit."
+
+msgid "With portia-studios, list the image models and their price."
+msgstr "Avec portia-studios, liste les modèles d’image et leur prix."
+
+msgid "Waiting for Claude to list your models…"
+msgstr "En attente : Claude n’a pas encore listé vos modèles…"
+
+msgid "Create your first image"
+msgstr "Créez votre première image"
+
+msgid "Paste this request. Claude asks for your agreement before creating; the image uses your credits and arrives in your library."
+msgstr "Collez cette demande. Claude vous demande votre accord avant de créer ; l’image utilise vos crédits et arrive dans votre bibliothèque."
+
+msgid "With portia-studios, create an image of an astronaut cat with the cheapest model."
+msgstr "Avec portia-studios, crée une image d’un chat astronaute avec le modèle le moins cher."
+
+msgid "Waiting for your first creation…"
+msgstr "En attente de votre première création…"
+
+msgid "Claude now creates in your studios"
+msgstr "Claude crée maintenant dans vos studios"
+
+msgid "Ask it for images or videos in your own words. It can also start from your own files and creations, and read your folders and tasks. To go further, try:"
+msgstr "Demandez-lui des images ou des vidéos avec vos mots. Il peut aussi partir de vos fichiers et de vos créations, et lire vos dossiers et vos tâches. Pour aller plus loin, essayez :"
+
+msgid "With portia-studios, add the image logo.png of this folder to my library, then create a poster that uses it."
+msgstr "Avec portia-studios, ajoute l’image logo.png de ce dossier à ma bibliothèque, puis crée une affiche qui l’utilise."
+
+msgid "With portia-studios, find my latest images and animate the best one into a video."
+msgstr "Avec portia-studios, retrouve mes dernières images et anime la meilleure en vidéo."
+
+msgid "With portia-studios, show me my folders and what is in progress."
+msgstr "Avec portia-studios, montre-moi mes dossiers et ce qui est en cours."
+
+msgid "With portia-studios, create a 5-second video of a sunrise over the sea, and follow it until it is ready."
+msgstr "Avec portia-studios, crée une vidéo de 5 secondes d’un lever de soleil sur la mer, et suis-la jusqu’à ce qu’elle soit prête."
+
+msgctxt "button"
+msgid "See my creations"
+msgstr "Voir mes créations"
+
+msgctxt "process-tag"
+msgid "deadlines"
+msgstr "délais"
+
+msgctxt "process-tag"
+msgid "working days"
+msgstr "jours ouvrés"
+
+msgid "Deadlines in working days"
+msgstr "Délais en jours ouvrés"
+
+msgid "Saturdays and Sundays are not counted."
+msgstr "Les samedis et dimanches ne comptent pas."
+
+msgctxt "process-tag"
+msgid "if refused"
+msgstr "si refus"
+
+msgctxt "process-tag"
+msgid "refused"
+msgstr "refus"
+
+msgctxt "button"
+msgid "Refused"
+msgstr "Refusée"
+
+msgid "Go on as refused"
+msgstr "Continuer comme refusée"
+
+msgid "Or a rhythm: days between reminders"
+msgstr "Ou un rythme : jours entre deux relances"
+
+msgid "One reminder after each delay, then no more."
+msgstr "Une relance après chaque délai, puis plus rien."
+
+msgid "Reminders after :days days"
+msgstr "Relances après :days jours"
+
+msgid "No answer in time: goes on as refused"
+msgstr "Pas de réponse à temps : continue comme refusée"
+
+msgid "Refused, noted by :name"
+msgstr "Refusée, noté par :name"
+
+msgid "This process has no way written for a refusal."
+msgstr "Ce processus n’a pas de sortie prévue pour un refus."
+
+msgid "A list"
+msgstr "Une liste"
+
+msgid "The choices, e.g. Bank / Retail / Health"
+msgstr "Les choix, ex. Banque / Retail / Santé"
+
+msgid "The choices"
+msgstr "Les choix"
+
+msgid "Waits for the client’s answer to a presentation of the folder: approved, changes asked for, or refused."
+msgstr "Attend la réponse du client à une présentation du dossier : approuvée, modifications demandées, ou refusée."
+
+msgctxt "label"
+msgid "Message to send (optional)"
+msgstr "Message à envoyer (facultatif)"
+
+msgid "It is written in the task, ready to copy. {A question} becomes its answer."
+msgstr "Il est écrit dans la tâche, prêt à copier. {Une question} devient sa réponse."
+
+msgid "The answer to “:question”"
+msgstr "La réponse à « :question »"
+
+msgid "Give each member their positions, one or several. Agents open to a position, or to a person."
+msgstr "Donnez à chaque membre son ou ses postes. Un Agent s’ouvre à un poste, ou à une personne."
+
+msgctxt "label"
+msgid "Positions"
+msgstr "Postes"
+
+msgctxt "process-block"
+msgid "Share out"
+msgstr "Répartir"
+
+msgid "A person hands out tasks to people chosen on the way. The process goes on once all of them are done."
+msgstr "Une personne distribue des tâches aux personnes qu’elle choisit en cours de route. Le processus continue quand elles sont toutes faites."
+
+msgid "Hand out tasks on the way"
+msgstr "Distribuer des tâches en cours de route"
+
+msgctxt "label"
+msgid "Hands tasks to"
+msgstr "Distribue à"
+
+msgid "They choose among these people, on the way."
+msgstr "Elle choisit parmi ces personnes, en cours de route."
+
+msgid "Nobody named: they choose among everyone who works on the folder."
+msgstr "Personne de nommé : elle choisit parmi tous ceux qui travaillent sur le dossier."
+
+msgid "The task was closed without handing out any task."
+msgstr "La tâche a été fermée sans distribuer de tâche."
+
+msgid "A task to hand out"
+msgstr "Une tâche à confier"
+
+msgctxt "label"
+msgid "Person"
+msgstr "Personne"
+
+msgctxt "button"
+msgid "Hand out"
+msgstr "Répartir"
+
+msgid "Each task needs a name and a person of the step."
+msgstr "Chaque tâche demande un nom et une personne de l’étape."
+
+msgid "Add at least one task to hand out."
+msgstr "Ajoutez au moins une tâche à distribuer."
+
+msgctxt "button"
+msgid "Export the tracking sheet"
+msgstr "Exporter le suivi"
+
+msgid "Since"
+msgstr "Depuis le"
+
+msgid "Process under way"
+msgstr "Processus en cours"
+
+msgid "Step under way"
+msgstr "Étape en cours"
+
+msgid "With"
+msgstr "Chez"
+
+msgid "folders-tracking"
+msgstr "suivi-dossiers"
+
+msgid "A date"
+msgstr "Une date"
+
+msgctxt "label"
+msgid "Workload"
+msgstr "Charge"
+
+msgctxt "label"
+msgid "Read the board as"
+msgstr "Lire le tableau en"
+
+msgctxt "tab"
+msgid "Columns"
+msgstr "Colonnes"
+
+msgctxt "tab"
+msgid "Table"
+msgstr "Tableau"
+
+msgid "No client at a stage yet."
+msgstr "Aucun client n’a encore d’étape."
+
+msgctxt "tracking"
+msgid "Stage"
+msgstr "Étape"

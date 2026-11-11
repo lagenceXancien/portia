@@ -14,10 +14,11 @@ import './processes.css';
 import api from './api';
 import agentApi from './agent-api.js';
 import { toast } from '../base/toast';
+import { confirmWindow } from '../base/confirm';
 import { __, p__ } from '../base/translate';
 import { BLOCKS, approvalModes, blockFamilies, blockHint, blockTitle, conditionText, leadStarter, operators, startsChoices, startsKey, startsText, waitEvents, whoText, eachModes } from './process-blocks.js';
 import { Notes, TagEditor, toText } from './process-text.jsx';
-import { CARD, LEAF, copy, fold, goTo, insert, isLinear, layout, move, remove, removeArrow, unfinished } from './process-layout.js';
+import { framing, CARD, LEAF, copy, deadNo, fold, goTo, insert, isLinear, layout, move, remove, removeArrow, unfinished } from './process-layout.js';
 
 const quiet = { errorHandler: false };
 const errorText = (error) => error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.');
@@ -43,6 +44,7 @@ function summary(node, choices, agents) {
     case 'ask': return [who, (config.questions || []).map((question) => question.label).filter(Boolean).join(', ')].filter(Boolean).join(' · ');
     case 'task': case 'meeting': case 'document': case 'present': return [who && who + others, node.type === 'meeting' && config.meet ? __('in :days days at :hour h', { ':days': config.meet.days, ':hour': config.meet.hour ?? 10 }) : due, node.type === 'document' && config.template && __('from a model')].filter(Boolean).join(' · ');
     case 'notify': return who ? who + others : '';
+    case 'share': return [who, due].filter(Boolean).join(' · ');
     case 'approval': return [who && who + others, config.mode && config.mode !== 'one' ? approvalModes()[config.mode][0] : null, due].filter(Boolean).join(' · ');
     case 'choice': return (config.options || []).filter((option) => option.trim()).join(' · ');
     case 'designate': return config.becomes ? '→ @' + config.becomes : '';
@@ -232,7 +234,7 @@ const nodeTypes = { card: CardNode, add: AddNode, jump: JumpNode };
 
 function portLabel(port, node) {
     if (port?.startsWith('option-')) return node?.config?.options?.[Number(port.slice(7))] || '…';
-    return { yes: p__('process', 'Yes'), no: p__('process', 'No'), after: p__('process', 'Then') }[port];
+    return { yes: p__('process', 'Yes'), no: p__('process', 'No'), refused: p__('process', 'Refused'), after: p__('process', 'Then') }[port];
 }
 
 const foldersText = (count) => (count === 1 ? __('1 folder') : __(':count folders', { ':count': count }));
@@ -291,14 +293,14 @@ function CreateWindow({ open, brief, drawing, choices, agents, onBrief, onDraw, 
     const choice = 'flex gap-3 items-start p-3 rounded-xl border text-start border-line-dimmed hover:border-line';
     return (
         <modal-element ref={ref} class={`group/modal ${open ? 'open' : ''}`}>
-            <div className="flex flex-col gap-5 modal" role="dialog" aria-modal="true" aria-labelledby="process-create-title">
+            <div className="flex flex-col gap-6 modal" role="dialog" aria-modal="true" aria-labelledby="process-create-title">
                 <div className="flex gap-4 justify-between items-start">
                     <div className="flex flex-col gap-1">
                         <h2 id="process-create-title">{p__('heading', 'New process')}</h2>
                         <p className="text-sm text-content-dimmed">{__('Start from an empty drawing or from a model, or describe it and the AI draws it.')}</p>
                     </div>
-                    <button type="button" className="flex justify-center items-center rounded-lg size-8 shrink-0 text-content-dimmed hover:bg-intermediate" aria-label={p__('button', 'Close')} onClick={onClose}>
-                        <i className="text-lg ti ti-x"></i>
+                    <button type="button" className="flex justify-center items-center rounded-full border border-transparent size-8 shrink-0 bg-line-dimmed hover:border-line" aria-label={p__('button', 'Close')} onClick={onClose}>
+                        <i className="text-xl ti ti-x"></i>
                     </button>
                 </div>
                 <div className="grid gap-2">
@@ -467,6 +469,24 @@ function DaysField({ label, value, none, presets = [1, 2, 7], max = 365, onChang
     );
 }
 
+/** Reminders on a rhythm (11/11): the days between two of them, « 3, 7, 14 »; one after each, then no more. */
+function RhythmField({ plan, onChange }) {
+    const [typed, setTyped] = useState((plan || []).join(', '));
+    return (
+        <div className="flex flex-col gap-2">
+            <label className="label">{__('Or a rhythm: days between reminders')}</label>
+            <input
+                className="input nodrag" value={typed} inputMode="numeric" placeholder="3, 7, 14"
+                onChange={(event) => {
+                    setTyped(event.target.value);
+                    onChange(event.target.value.split(/[^0-9]+/).map(Number).filter((days) => days > 0 && days <= 365).slice(0, 6));
+                }}
+            />
+            <p className="-mt-1 text-xs text-content-dimmed">{__('One reminder after each delay, then no more.')}</p>
+        </div>
+    );
+}
+
 /** A V5 switch (lot 5), as in the settings: on or off, said in words. */
 function Switch({ label, hint, checked, onChange }) {
     return (
@@ -566,15 +586,20 @@ function AskField({ ask, onChange, label = p__('label', 'Asked at launch') }) {
         <div className="flex flex-col gap-2">
             <label className="label">{label}</label>
             {ask.map((question, index) => (
-                <div key={index} className="flex gap-2 items-center">
-                    <input className="input nodrag grow" value={question.label} maxLength={60} placeholder={__('A question, e.g. sector')} onChange={(event) => set(index, { label: event.target.value })} />
-                    <select className="input nodrag w-32 shrink-0" value={question.type} onChange={(event) => set(index, { type: event.target.value })}>
-                        <option value="text">{__('Words')}</option>
-                        <option value="yesno">{__('Yes / no')}</option>
-                    </select>
-                    <button type="button" className="flex justify-center items-center rounded-lg size-8 shrink-0 hover:bg-intermediate" aria-label={p__('button', 'Remove')} onClick={() => onChange(ask.filter((_, at) => at !== index))}>
-                        <i className="ti ti-x"></i>
-                    </button>
+                <div key={index} className="flex flex-col gap-2">
+                    <div className="flex gap-2 items-center">
+                        <input className="input nodrag grow" value={question.label} maxLength={60} placeholder={__('A question, e.g. sector')} onChange={(event) => set(index, { label: event.target.value })} />
+                        <select className="input nodrag w-32 shrink-0" value={question.type} onChange={(event) => set(index, { type: event.target.value, ...(event.target.value === 'choice' ? { options: question.options || [] } : {}) })}>
+                            <option value="text">{__('Words')}</option>
+                            <option value="yesno">{__('Yes / no')}</option>
+                            <option value="choice">{__('A list')}</option>
+                            <option value="date">{__('A date')}</option>
+                        </select>
+                        <button type="button" className="flex justify-center items-center rounded-lg size-8 shrink-0 hover:bg-intermediate" aria-label={p__('button', 'Remove')} onClick={() => onChange(ask.filter((_, at) => at !== index))}>
+                            <i className="ti ti-x"></i>
+                        </button>
+                    </div>
+                    {question.type === 'choice' && <ChoicesField options={question.options || []} onChange={(options) => set(index, { options })} />}
                 </div>
             ))}
             {ask.length < 12 && (
@@ -584,6 +609,20 @@ function AskField({ ask, onChange, label = p__('label', 'Asked at launch') }) {
             )}
             <p className="text-xs text-content-dimmed">{ask.length ? __('Write {the question} in a block: it becomes the answer.') : __('Nothing is asked: the process starts at once.')}</p>
         </div>
+    );
+}
+
+/** The choices of a question (11/11): typed on one line, a slash between two. */
+function ChoicesField({ options, onChange }) {
+    const [typed, setTyped] = useState(options.join(' / '));
+    return (
+        <input
+            className="input nodrag" value={typed} placeholder={__('The choices, e.g. Bank / Retail / Health')} aria-label={__('The choices')}
+            onChange={(event) => {
+                setTyped(event.target.value);
+                onChange(event.target.value.split(/[/|\n]+/).map((option) => option.trim()).filter(Boolean).slice(0, 40));
+            }}
+        />
     );
 }
 
@@ -674,7 +713,7 @@ function EachField({ config, ask, onChange }) {
 }
 
 /** The blocks a person answers with a task, and those a folder may skip or ask for (08/11). */
-const ANSWERED = ['task', 'meeting', 'document', 'present', 'ask', 'approval', 'choice', 'designate'];
+const ANSWERED = ['task', 'meeting', 'document', 'present', 'ask', 'approval', 'choice', 'designate', 'share'];
 const ADAPTIVE = ['task', 'meeting', 'document', 'present', 'agent', 'notify', 'wait', 'folder'];
 
 /** A panel's head: what it is about, and the way out. */
@@ -701,7 +740,10 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
     // In a folded value, whoever launches is « the launcher », as on the cards.
     const whoName = (who) => (!who ? nobody : who.type === 'launcher' ? p__('process', 'The launcher') : whoText(who, choices) || __('Someone'));
     const lateText = (who) => (who ? __('Tells :who', { ':who': whoName(who) }) : null);
-    const remindText = (days) => (days ? __('Reminder every :days', { ':days': daysText(days) }) : null);
+    const remindText = (days, plan) => {
+        if (plan?.length) return __('Reminders after :days days', { ':days': plan.join(', ') });
+        return days ? __('Reminder every :days', { ':days': daysText(days) }) : null;
+    };
     const phaseKey = (config.phase || '').trim().toLowerCase();
     const phaseRule = (head?.phases || []).find((one) => one.name.trim().toLowerCase() === phaseKey) || { name: (config.phase || '').trim(), due_days: 0 };
     const putPhase = (changes) => onHead({ phases: [...(head.phases || []).filter((one) => one.name.trim().toLowerCase() !== phaseKey), { ...phaseRule, ...changes }] });
@@ -750,6 +792,12 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                 </>
             )}
             {kind === 'choice' && <OptionsField options={config.options || []} onChange={(options) => set({ options })} onRemove={onRemoveOption} />}
+            {kind === 'share' && (
+                <>
+                    <AmongField among={config.among || []} choices={choices} min={0} label={p__('label', 'Hands tasks to')} onChange={(among) => set({ among })} />
+                    <p className="-mt-2 text-xs text-content-dimmed">{(config.among || []).length ? __('They choose among these people, on the way.') : __('Nobody named: they choose among everyone who works on the folder.')}</p>
+                </>
+            )}
             {kind === 'designate' && (
                 <>
                     <AmongField among={config.among || []} choices={choices} onChange={(among) => set({ among })} />
@@ -791,7 +839,11 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                         <label className="label">{p__('label', 'Put in the team')}</label>
                         <select className="input nodrag" value={config.team || ''} onChange={(event) => set({ team: event.target.value })}>
                             <option value="">{__('None')}</option>
-                            {[...new Set([...(choices.teams || []), config.team].filter(Boolean))].map((team) => <option key={team} value={team}>{team}</option>)}
+                            {[...new Set([...(choices.teams || []), config.team].filter((team) => team && !team.startsWith('{')))].map((team) => <option key={team} value={team}>{team}</option>)}
+                            {/* The team given as an answer (11/11): chosen while the process runs. */}
+                            {[...new Set([...((head?.asked || head?.ask || []).filter((question) => question.label.trim()).map((question) => `{${question.label.trim()}}`)), config.team].filter((team) => team?.startsWith('{')))].map((team) => (
+                                <option key={team} value={team}>{__('The answer to “:question”', { ':question': team.slice(1, -1) })}</option>
+                            ))}
                         </select>
                         {config.team && <p className="text-xs text-content-dimmed">{__('Only a client folder goes in a team. Who sees it changes as when it is moved by hand.')}</p>}
                     </div>
@@ -807,10 +859,18 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                                 <option value="">{__('Keep waiting')}</option>
                                 <option value="yes">{__('Go on as approved')}</option>
                                 <option value="no">{__('Go on as changes asked')}</option>
+                                <option value="refused">{__('Go on as refused')}</option>
                             </select>
                         </div>
                     )}
                 </>
+            )}
+            {kind === 'task' && (
+                <div className="flex flex-col gap-2">
+                    <label className="label">{p__('label', 'Message to send (optional)')}</label>
+                    <textarea className="input nodrag" rows={4} maxLength={4000} value={config.message || ''} onChange={(event) => set({ message: event.target.value })} />
+                    <p className="-mt-1 text-xs text-content-dimmed">{__('It is written in the task, ready to copy. {A question} becomes its answer.')}</p>
+                </div>
             )}
             {kind === 'notify' && (
                 <div className="flex flex-col gap-2">
@@ -857,17 +917,19 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
             )}
             <div className="flex flex-col">
                 {ANSWERED.includes(kind) && (
-                    <Fold label={__('If it drags')} value={[remindText(config.remind_days), config.due_days > 0 && lateText(config.late_who)].filter(Boolean).join(' · ') || __('Nothing')}>
+                    <Fold label={__('If it drags')} value={[remindText(config.remind_days, config.remind_plan), config.due_days > 0 && lateText(config.late_who)].filter(Boolean).join(' · ') || __('Nothing')}>
                         {config.due_days > 0 && <OptionalWho who={config.late_who} choices={choices} roles={roles} label={p__('label', 'If late, tell')} nobody={nobody} onChange={(late_who) => set({ late_who })} />}
-                        <DaysField label={p__('label', 'Remind every')} none={__('Never')} presets={[1, 2, 7]} max={30} value={config.remind_days} onChange={(value) => set({ remind_days: value })} />
-                        {config.remind_days > 0 && <p className="-mt-2 text-xs text-content-dimmed">{__('The reminder goes to the people it still waits for.')}</p>}
+                        <DaysField label={p__('label', 'Remind every')} none={__('Never')} presets={[1, 2, 7]} max={30} value={config.remind_days} onChange={(value) => set({ remind_days: value, ...(value ? { remind_plan: [] } : {}) })} />
+                        <RhythmField plan={config.remind_plan} onChange={(remind_plan) => set({ remind_plan, ...(remind_plan.length ? { remind_days: 0 } : {}) })} />
+                        {(config.remind_days > 0 || config.remind_plan?.length > 0) && <p className="-mt-2 text-xs text-content-dimmed">{__('The reminder goes to the people it still waits for.')}</p>}
                     </Fold>
                 )}
                 {(kind === 'wait' || kind === 'client') && (
-                    <Fold label={__('If it drags')} value={[remindText(config.remind_days), kind === 'client' && config.due_days > 0 && lateText(config.late_who)].filter(Boolean).join(' · ') || __('Nothing')}>
+                    <Fold label={__('If it drags')} value={[remindText(config.remind_days, config.remind_plan), kind === 'client' && config.due_days > 0 && lateText(config.late_who)].filter(Boolean).join(' · ') || __('Nothing')}>
                         {kind === 'client' && config.due_days > 0 && <OptionalWho who={config.late_who} choices={choices} roles={roles} label={p__('label', 'If late, tell')} nobody={nobody} onChange={(late_who) => set({ late_who })} />}
-                        <DaysField label={p__('label', 'Remind every')} none={__('Never')} presets={[1, 2, 7]} max={30} value={config.remind_days} onChange={(value) => set({ remind_days: value })} />
-                        {config.remind_days > 0 && <WhoField who={config.remind_who || { type: 'launcher' }} choices={choices} roles={roles} label={p__('label', 'Who is reminded')} onChange={(remind_who) => set({ remind_who })} />}
+                        <DaysField label={p__('label', 'Remind every')} none={__('Never')} presets={[1, 2, 7]} max={30} value={config.remind_days} onChange={(value) => set({ remind_days: value, ...(value ? { remind_plan: [] } : {}) })} />
+                        <RhythmField plan={config.remind_plan} onChange={(remind_plan) => set({ remind_plan, ...(remind_plan.length ? { remind_days: 0 } : {}) })} />
+                        {(config.remind_days > 0 || config.remind_plan?.length > 0) && <WhoField who={config.remind_who || { type: 'launcher' }} choices={choices} roles={roles} label={p__('label', 'Who is reminded')} onChange={(remind_who) => set({ remind_who })} />}
                     </Fold>
                 )}
                 {ADAPTIVE.includes(kind) && (
@@ -981,6 +1043,7 @@ function ProcessPanel({ head, description, choices, running = 0, onDescription, 
             <p className="-mt-2 text-xs text-content-dimmed">{head.launched_by.length ? __('Only they see this process in a folder.') : __('Anyone who works on the folder may launch it.')}</p>
             <AskField ask={head.ask} onChange={(ask) => onHead({ ask })} />
             <StageField label={p__('label', 'Folder stage at launch')} value={head.stage} onChange={(stage) => onHead({ stage })} />
+            <Switch label={__('Deadlines in working days')} hint={__('Saturdays and Sundays are not counted.')} checked={head.working_days} onChange={(working_days) => onHead({ working_days })} />
             <div className="flex flex-col gap-2">
                 <label className="label">{p__('label', 'Then')}</label>
                 <select className="input nodrag" value={head.then} onChange={(event) => onHead({ then: event.target.value })}>
@@ -1040,6 +1103,8 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
     const [then, setThen] = useState(process.then || '');
     const [starts, setStarts] = useState(process.starts || null);
     const [stage, setStage] = useState(process.stage || '');
+    // Deadlines counted in working days (11/11).
+    const [workingDays, setWorkingDays] = useState(process.working_days === true);
     const [ask, setAsk] = useState(process.ask || []);
     // A deadline for a whole phase (08/11).
     const [phaseRules, setPhaseRules] = useState(process.phases || []);
@@ -1051,6 +1116,7 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
         if ('then' in changes) setThen(changes.then);
         if ('starts' in changes) setStarts(changes.starts);
         if ('stage' in changes) setStage(changes.stage);
+        if ('working_days' in changes) setWorkingDays(changes.working_days);
         if ('ask' in changes) setAsk(changes.ask);
         if ('phases' in changes) setPhaseRules(changes.phases);
     };
@@ -1108,9 +1174,9 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
         edit(move(graph, movingId, slot));
         setMovingId(null);
     };
-    const removeNode = (id) => {
+    const removeNode = async (id) => {
         const { process: next, dropped } = remove(graph, id);
-        if (dropped.length && !window.confirm(__('Its branches go with it: :count other blocks. Remove them all?', { ':count': dropped.length }))) return;
+        if (dropped.length && !await confirmWindow({ heading: p__('heading', 'Remove the block'), message: __('Its branches go with it: :count other blocks. Remove them all?', { ':count': dropped.length }), confirm: p__('button', 'Remove') })) return;
         edit(next);
         if (selectedId === id || dropped.includes(selectedId)) setSelectedId(null);
     };
@@ -1188,10 +1254,13 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
         const left = Math.min(...flow.nodes.map((node) => node.position.x));
         const top = Math.min(...flow.nodes.map((node) => node.position.y));
         const box = canvas.current;
-        const all = Math.min(box.clientWidth / ((right - left) * 1.2), box.clientHeight / ((bottom - top) * 1.2));
-        const zoom = Math.min(1, Math.max(whole ? 0.2 : 0.75, all));
-        const y = whole || (bottom - top + 80) * zoom <= box.clientHeight ? (top + bottom) / 2 : top - 40 + box.clientHeight / 2 / zoom;
-        instance.setCenter((left + right) / 2, y, { zoom, duration: animate ? 250 : 0 });
+        const begins = flow.nodes.find((node) => node.data?.node?.type === 'start');
+        const { zoom, x, y } = framing(
+            { left, right, top, bottom }, { width: box.clientWidth, height: box.clientHeight }, whole,
+            begins ? begins.position.x + begins.width / 2 : null,
+        );
+        // Placed from the canvas as it is now: React Flow's own measure lags a frame behind a panel that opens.
+        instance.setViewport({ x: box.clientWidth / 2 - x * zoom, y: box.clientHeight / 2 - y * zoom, zoom }, { duration: animate ? 250 : 0 });
     };
 
     // Recette 09/11: the text and a panel side by side left the drawing out of sight; it is fitted again.
@@ -1199,7 +1268,7 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
         if (!view) return undefined;
         const frame = requestAnimationFrame(() => fit(view, true, false));
         return () => cancelAnimationFrame(frame);
-    }, [textOpen, settingsOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [textOpen, settingsOpen, Boolean(selectedId) && textOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // The block chosen stays in sight once the panel has narrowed the drawing (07/11).
     useEffect(() => {
@@ -1217,7 +1286,7 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
         return () => cancelAnimationFrame(frame);
     }, [selectedId, view]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const head = { launched_by: launchedBy, then, ask, asked: [...ask, ...graph.nodes.filter((one) => one.type === 'ask').flatMap((one) => one.config?.questions || [])], starts, stage, phases: phaseRules, processes: others };
+    const head = { launched_by: launchedBy, then, ask, asked: [...ask, ...graph.nodes.filter((one) => one.type === 'ask').flatMap((one) => one.config?.questions || [])], starts, stage, working_days: workingDays, phases: phaseRules, processes: others };
     const change = (changes) => edit({
         ...graph,
         nodes: graph.nodes.map((node) => (node.id === selectedId
@@ -1241,13 +1310,13 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
 
     // « See as text »: the text it was written with, or the drawing written back as tags.
     const openText = () => {
-        if (!textOpen) setText(source && !stale ? source : toText({ name, description, launched_by: launchedBy, then, ask, starts, stage, phases: phaseRules, ...graph }, { ...choices, processes, templates }, agents));
+        if (!textOpen) setText(source && !stale ? source : toText({ name, description, launched_by: launchedBy, then, ask, starts, stage, working_days: workingDays, phases: phaseRules, ...graph }, { ...choices, processes, templates }, agents));
         setTextOpen(!textOpen);
     };
 
     const redraw = async () => {
         if (text.trim() === '' || redrawing) return;
-        if (stale && !window.confirm(__('The drawing was changed by hand since it was drawn. Redraw it from the text anyway?'))) return;
+        if (stale && !await confirmWindow({ heading: p__('heading', 'Redraw the process'), message: __('The drawing was changed by hand since it was drawn. Redraw it from the text anyway?'), confirm: p__('button', 'Redraw') })) return;
         setRedrawing(true);
         try {
             const body = { description: text, agents: agents.map((agent) => ({ id: agent.id, name: agent.name })) };
@@ -1263,6 +1332,7 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
             setThen(drawing.then || '');
             setStarts(drawing.starts || null);
             setStage(drawing.stage || '');
+            setWorkingDays(drawing.working_days === true);
             setPhaseRules(drawing.phases || []);
             setNotes(drawing.notes || []);
             setSource(text);
@@ -1278,8 +1348,8 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
     // Lot 5 (09/11): the draft is kept at each change, a moment after the last one; « Publish » makes it the
     // version runs use. A process never published has no id until its first change is kept.
     const body = useMemo(() => ({
-        name, description, launched_by: launchedBy, then, starts, stage, phases: phaseRules, ask, source: stale ? '' : source, ...graph,
-    }), [name, description, launchedBy, then, starts, stage, phaseRules, ask, source, stale, graph]);
+        name, description, launched_by: launchedBy, then, starts, stage, working_days: workingDays, phases: phaseRules, ask, source: stale ? '' : source, ...graph,
+    }), [name, description, launchedBy, then, starts, stage, workingDays, phaseRules, ask, source, stale, graph]);
     const latest = useRef(body);
     latest.current = body;
     // A drawing brought by a model or by the AI is kept at once; an empty one once something is drawn.
@@ -1321,6 +1391,13 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
 
     const publish = async () => {
         if (publishing) return;
+        const dead = deadNo(latest.current);
+        if (dead.length && !await confirmWindow({
+            heading: p__('heading', 'Publish the process'),
+            message: __('The « No » way of :blocks leads nowhere: the process stops there. Publish anyway?', { ':blocks': dead.map((node) => '« ' + (node.label || blockTitle(node.type)) + ' »').join(', ') }),
+            confirm: p__('button', 'Publish'),
+            danger: false,
+        })) return;
         setPublishing(true);
         try {
             await keepDraft(latest.current);
@@ -1410,7 +1487,7 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
             )}
             <div className="flex min-h-0 grow">
                 {textOpen && (
-                    <div className="flex overflow-y-auto flex-col gap-4 p-4 w-[30rem] max-w-[50%] border-e border-line-dimmed shrink-0">
+                    <div className={`flex overflow-y-auto flex-col gap-4 p-4 max-w-[50%] border-e border-line-dimmed shrink-0 ${selectedId || settingsOpen ? 'w-80' : 'w-[30rem]'}`}>
                         <TagEditor value={text} onChange={setText} choices={choices} agents={agents} rows={16} readOnly={!canManage} />
                         {canManage && (
                             <div className="flex gap-3 justify-end items-center">
@@ -1469,8 +1546,8 @@ function Editor({ process: kept, processes = [], choices, agents, canManage, onC
                     </ReactFlow>
                 </div>
                 {canManage && selected && selectedNode.type !== 'start' && (
-                    <div className="overflow-y-auto w-96 border-s border-line-dimmed shrink-0">
-                        <BlockPanel key={selectedId} node={selected} choices={{ ...choices, templates }} roles={roles} agents={agents} phases={[...new Set(graph.nodes.map((one) => (one.config?.phase || '').trim()).filter(Boolean))]} head={head} onHead={onHead} onChange={change} onRemove={() => removeNode(selectedId)} onRemoveOption={removeOption} onClose={() => setSelectedId(null)} />
+                    <div key={selectedId} className="overflow-y-auto w-96 border-s border-line-dimmed shrink-0">
+                        <BlockPanel node={selected} choices={{ ...choices, templates }} roles={roles} agents={agents} phases={[...new Set(graph.nodes.map((one) => (one.config?.phase || '').trim()).filter(Boolean))]} head={head} onHead={onHead} onChange={change} onRemove={() => removeNode(selectedId)} onRemoveOption={removeOption} onClose={() => setSelectedId(null)} />
                     </div>
                 )}
                 {canManage && !selected && settingsOpen && (
@@ -1528,7 +1605,7 @@ function ProcessesRoot() {
     const choices = useMemo(() => ({ positions: state.positions || [], people: state.people || [], teams: state.teams || [] }), [state.positions, state.people, state.teams]);
 
     const removeProcess = async (process) => {
-        if (!window.confirm(__('Remove “:name”? The runs already launched go on.', { ':name': process.name }))) return;
+        if (!await confirmWindow({ heading: p__('heading', 'Remove the process'), message: __('Remove “:name”? The runs already launched go on.', { ':name': process.name }), confirm: p__('button', 'Remove') })) return;
         try {
             await api.delete('/processes/' + process.id, quiet);
             load();
@@ -1576,14 +1653,14 @@ function ProcessesRoot() {
     // The page does not scroll (the drawing fills it): the list scrolls on its own (09/11).
     return (
         <div className="overflow-y-auto h-full" data-testid="processes-list">
-            <div className="flex flex-col gap-6 p-4 mx-auto w-full max-w-5xl lg:p-8">
-                <div className="flex flex-wrap gap-4 justify-between items-start">
-                    <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-6 p-4 mx-auto w-full max-w-4xl lg:px-6 lg:pt-10 lg:pb-8">
+                <div className="flex gap-4 justify-between items-start">
+                    <div className="flex flex-col gap-1 min-w-0">
                         <h1>{p__('heading', 'Processes')}</h1>
-                        <p className="text-sm text-content-dimmed">{__('A process lays out who does what, in what order: tasks, Agents, approvals, the client’s answer. Launch it from a folder’s Processes tab.')}</p>
+                        <p className="text-sm text-content-dimmed">{__('A process lays out who does what, in what order: tasks, Agents, approvals, the client’s answer. Launch it from a folder’s Activity tab.')}</p>
                     </div>
                     {state.can_manage && (
-                        <button type="button" className="button button-sm" onClick={() => setStarting(true)}>
+                        <button type="button" className="button button-sm shrink-0" onClick={() => setStarting(true)}>
                             <i className="ti ti-plus"></i> {p__('button', 'New process')}
                         </button>
                     )}
@@ -1639,9 +1716,9 @@ function ProcessesRoot() {
                                         <div className="flex gap-3 items-center min-w-0 md:col-span-5">
                                             <span className="flex justify-center items-center rounded-full size-9 shrink-0 bg-line-super-dimmed"><i className="text-lg ti ti-sitemap text-content-dimmed"></i></span>
                                             <button type="button" className="flex flex-col gap-0.5 min-w-0 text-start">
-                                                <span className="flex flex-wrap gap-2 items-center font-medium">
+                                                <span className="flex gap-2 items-center min-w-0 font-medium">
                                                     <span className="truncate">{process.name || p__('process', 'Unnamed')}</span>
-                                                    {process.published === false ? <span className="badge">{__('Draft')}</span> : process.draft && <span className="badge">{__('Changes not published')}</span>}
+                                                    {process.published === false ? <span className="badge shrink-0">{__('Draft')}</span> : process.draft && <span className="badge shrink-0">{__('Changes not published')}</span>}
                                                 </span>
                                                 <span className="text-xs text-content-dimmed">{row.meta}</span>
                                             </button>
