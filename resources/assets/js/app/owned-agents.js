@@ -33,6 +33,21 @@ export function draftOf(agent, models) {
     };
 }
 
+/**
+ * A link from elsewhere (the Processes chat, lot 4) asks for a new Agent: ?agent=new, with a name, what
+ * it is for, and « alone » when a process needs it to work unattended. Null when the link asks nothing.
+ */
+export function asked(search) {
+    const params = new URLSearchParams(search || '');
+    if (params.get('agent') !== 'new') return null;
+
+    return {
+        name: (params.get('name') || '').trim().slice(0, 120),
+        usage: (params.get('usage') || '').trim().slice(0, 500),
+        alone: params.get('alone') === '1',
+    };
+}
+
 /** What is sent: where the Agent lives and what it runs on are never the owner's to say. */
 export function bodyOf(draft) {
     return {
@@ -66,6 +81,20 @@ export function ownedAgents() {
                 this.available = false;
             }
             this.loaded = true;
+            this.openAsked();
+        },
+
+        /** Once: the form opens on what the link asked, and the address is cleaned so a reload asks nothing. */
+        openAsked() {
+            const link = asked(window.location.search);
+            if (!link) return;
+            window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+            if (!this.available || !this.canCreate) return;
+            this.edit();
+            this.draft.name = link.name;
+            this.draft.usage = link.usage;
+            this.draft.automation = link.alone && this.modelOf(this.draft.template_id)?.automation === true;
+            requestAnimationFrame(() => document.querySelector('[data-testid="owned-agents"]')?.scrollIntoView({ block: 'start' }));
         },
 
         apply(data) {

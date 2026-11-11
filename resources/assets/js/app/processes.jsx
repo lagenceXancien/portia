@@ -18,7 +18,7 @@ import { confirmWindow } from '../base/confirm';
 import { __, p__ } from '../base/translate';
 import { BLOCKS, approvalModes, blockFamilies, blockHint, blockTitle, conditionText, leadStarter, operators, startsChoices, startsKey, startsText, waitEvents, whoText, eachModes } from './process-blocks.js';
 import { Notes, TagEditor, toText } from './process-text.jsx';
-import { answerText, chatQuote, freshIds } from './process-chat.js';
+import { MAKE_AGENT, answerText, chatQuote, freshIds } from './process-chat.js';
 import { framing, CARD, LEAF, copy, deadNo, fold, goTo, insert, isLinear, layout, move, remove, removeArrow, unfinished } from './process-layout.js';
 
 const quiet = { errorHandler: false };
@@ -888,6 +888,7 @@ function BlockPanel({ node, choices, roles, agents, head, phases = [], onHead, o
                             {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
                         </select>
                         {agents.length === 0 && <p className="text-xs text-content-dimmed">{__('No Agent may work on its own yet. An admin allows it in the Agent’s settings.')}</p>}
+                        {choices.canMakeAgents && <a className="text-xs underline" href={MAKE_AGENT} data-testid="process-make-agent">{__('Make an Agent for this workspace')}</a>}
                     </div>
                     <div className="flex flex-col gap-2">
                         <label className="label">{p__('label', 'Instruction')}</label>
@@ -1687,7 +1688,7 @@ function ProcessesRoot() {
             .catch(() => setAgents([]));
     }, []);
 
-    const choices = useMemo(() => ({ positions: state.positions || [], people: state.people || [], teams: state.teams || [] }), [state.positions, state.people, state.teams]);
+    const choices = useMemo(() => ({ positions: state.positions || [], people: state.people || [], teams: state.teams || [], canMakeAgents: state.can_make_agents === true }), [state.positions, state.people, state.teams, state.can_make_agents]);
 
     const removeProcess = async (process) => {
         if (!await confirmWindow({ heading: p__('heading', 'Remove the process'), message: __('Remove “:name”? The runs already launched go on.', { ':name': process.name }), confirm: p__('button', 'Remove') })) return;

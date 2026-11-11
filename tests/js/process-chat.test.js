@@ -11,6 +11,9 @@ describe('the side chat of the Processes page (12/11)', () => {
         expect(quote).toContain('AI Agents that may work alone: Lecteur de brief');
         expect(quote.endsWith('[Processus : Devis]\n[Tâche : Chiffrer]')).toBe(true);
         expect(chatQuote('', {}, [])).toContain('AI Agents that may work alone: —');
+        // Lot 4: the address to make an Agent is given only to who may.
+        expect(chatQuote('', {}, [])).toContain('The person may not make an Agent themself.');
+        expect(chatQuote('', { canMakeAgents: true }, [])).toContain('Address: /app/workspace?agent=new&alone=1');
         expect(chatQuote('  ', {}, [])).toContain('The process is empty');
     });
 
