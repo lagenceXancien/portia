@@ -27,6 +27,7 @@ import { expect, test, type Page, type Request, type Route } from '@playwright/t
  * AVATAWORK_E2E_PASSWORD through /api/auth/basic, once: the session is kept in
  * test-results/. On a stack with HMR on whose Vite server is too slow, set
  * AVATAWORK_E2E_ASSETS_SERVER to another one started from the same sources.
+ * With Vite HMR on, the result-page tests need AVATAWORK_E2E_ASSETS_SERVER set.
  */
 
 const IMAGE_ID = '00000000-0000-4000-8000-0000000a3001';
