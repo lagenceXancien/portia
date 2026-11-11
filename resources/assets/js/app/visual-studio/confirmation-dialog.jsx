@@ -69,7 +69,7 @@ export function ConfirmationDialog({ request, cancelLabel, settle }) {
     return createPortal(
         <modal-element ref={scrim}>
             <form
-                className="flex flex-col gap-8 modal"
+                className="flex flex-col gap-6 modal"
                 ref={panel}
                 role="alertdialog"
                 aria-modal="true"

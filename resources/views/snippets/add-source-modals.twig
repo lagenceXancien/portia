@@ -1,6 +1,6 @@
 <modal-element name="new-file-source-modal">
 	<div x-data="source">
-		<form class="flex flex-col gap-8 modal" @submit.prevent="create">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="create">
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'Add files') }}</h2>
 
@@ -93,15 +93,15 @@
 					</div>
 				</template>
 
-				<div class="flex flex-col gap-2">
-					<button type="submit" class="button" :processing="isProcessing" :disabled="resources.filter(r => r.type === 'file' && r.status === 'pending').length === 0">
+				<div class="flex flex-col gap-3 sm:flex-row-reverse">
+					<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isProcessing" :disabled="resources.filter(r => r.type === 'file' && r.status === 'pending').length === 0">
 						{% include "/snippets/spinner.twig" %}
 
 						<span>{{ p__('button', 'Upload') }}</span>
 					</button>
 
 					<template x-if="!isProcessing">
-						<button type="button" class="button button-outline" @click="modal.close();" type="button">
+						<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close();">
 							{{ p__('button', 'Cancel') }}
 						</button>
 					</template>
@@ -113,7 +113,7 @@
 
 <modal-element name="new-link-source-modal">
 	<div x-data="source">
-		<div class="flex flex-col gap-8 modal">
+		<div class="flex flex-col gap-6 modal">
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'Add links') }}</h2>
 
@@ -174,15 +174,15 @@
 					</div>
 				</template>
 
-				<form class="flex flex-col gap-2" @submit.prevent="create">
-					<button type="submit" class="button" :processing="isProcessing" :disabled="resources.filter(r => r.type === 'page' && r.status === 'pending').length === 0">
+				<form class="flex flex-col gap-3 sm:flex-row-reverse" @submit.prevent="create">
+					<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isProcessing" :disabled="resources.filter(r => r.type === 'page' && r.status === 'pending').length === 0">
 						{% include "/snippets/spinner.twig" %}
 
 						<span>{{ p__('button', 'Import') }}</span>
 					</button>
 
 					<template x-if="!isProcessing">
-						<button type="button" class="button button-outline" @click="modal.close();" type="button">
+						<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close();">
 							{{ p__('button', 'Cancel') }}
 						</button>
 					</template>
@@ -194,7 +194,7 @@
 
 <modal-element name="select-source-modal">
 	<div x-data="source({ fetch: true })">
-		<div class="flex flex-col gap-8 modal" @submit.prevent="create">
+		<div class="flex flex-col gap-6 modal" @submit.prevent="create">
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'Select documents') }}</h2>
 
@@ -267,7 +267,7 @@
 				</template>
 
 				<div class="flex flex-col gap-2">
-					<button type="button" class="button button-outline" @click="modal.close();" type="button">
+					<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close();">
 						{{ p__('button', 'Close') }}
 					</button>
 				</div>

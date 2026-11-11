@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { copy, fold, goTo, insert, layout, move, remove, unfinished } from '../../resources/assets/js/app/process-layout.js';
+import { copy, deadNo, fold, framing, goTo, insert, layout, move, readingOrder, remove, unfinished } from '../../resources/assets/js/app/process-layout.js';
 
 const node = (id, type, config = {}) => ({ id, type, label: id, config });
 const loop = {
@@ -117,5 +117,92 @@ describe('fold', () => {
         const branching = { ...process, nodes: process.nodes.map((one) => (one.id === 'b' ? { ...one, type: 'approval' } : one)) };
         expect(fold(branching, 'Reco')).toBeNull();
         expect(fold(process, 'Nowhere')).toBeNull();
+    });
+});
+
+describe('deadNo (11/11)', () => {
+    it('names the yes/no blocks whose « No » leads nowhere', () => {
+        const process = {
+            nodes: [{ id: 'a', type: 'approval' }, { id: 'b', type: 'if' }, { id: 'c', type: 'task' }],
+            edges: [{ from: 'a', to: 'c', port: 'yes' }, { from: 'b', to: 'c', port: 'no' }],
+        };
+        expect(deadNo(process).map((node) => node.id)).toEqual(['a']);
+    });
+});
+
+describe('readingOrder (11/11)', () => {
+    it('keeps each phase in one piece when two ways run side by side', () => {
+        const step = (id, phase) => ({ id, type: 'task', config: { phase } });
+        const process = {
+            nodes: [
+                { id: 'start', type: 'start' }, { id: 'if', type: 'if', config: { phase: 'Accueil' } },
+                step('devis1', 'Devis'), step('offre1', 'Offre'), step('devis2', 'Devis'), step('offre2', 'Offre'),
+                step('reco', 'Reco'), { id: 'end', type: 'end' },
+            ],
+            edges: [
+                { from: 'start', to: 'if', port: 'next' }, { from: 'if', to: 'offre1', port: 'yes' },
+                { from: 'if', to: 'devis1', port: 'no' }, { from: 'offre1', to: 'offre2', port: 'next' },
+                { from: 'devis1', to: 'devis2', port: 'next' }, { from: 'offre2', to: 'reco', port: 'next' },
+                { from: 'devis2', to: 'reco', port: 'next' }, { from: 'reco', to: 'end', port: 'next' },
+            ],
+        };
+        expect(readingOrder(process).map((node) => node.id)).toEqual(['if', 'offre1', 'offre2', 'devis1', 'devis2', 'reco']);
+    });
+
+    it('lists the blocks started together before what follows them', () => {
+        const process = {
+            nodes: [{ id: 'start', type: 'start' }, { id: 'fork', type: 'together' }, { id: 'after', type: 'task' }, { id: 'a', type: 'task' }, { id: 'b', type: 'task' }],
+            edges: [
+                { from: 'start', to: 'fork', port: 'next' }, { from: 'fork', to: 'after', port: 'after' },
+                { from: 'fork', to: 'a', port: 'next' }, { from: 'fork', to: 'b', port: 'next' },
+            ],
+        };
+        expect(readingOrder(process).map((node) => node.id)).toEqual(['fork', 'a', 'b', 'after']);
+    });
+
+    it('leaves a process without phases in the order of its arrows', () => {
+        const process = {
+            nodes: [{ id: 'start', type: 'start' }, { id: 'a', type: 'task' }, { id: 'b', type: 'task' }, { id: 'end', type: 'end' }],
+            edges: [{ from: 'start', to: 'a', port: 'next' }, { from: 'a', to: 'b', port: 'next' }, { from: 'b', to: 'end', port: 'next' }],
+        };
+        expect(readingOrder(process).map((node) => node.id)).toEqual(['a', 'b']);
+    });
+});
+
+describe('the client may refuse (11/11)', () => {
+    it('draws a third way beside yes and no', () => {
+        const process = {
+            nodes: [{ id: 'start', type: 'start' }, { id: 'avis', type: 'client', config: {} }, { id: 'lost', type: 'task', config: {} }, { id: 'end', type: 'end' }],
+            edges: [
+                { from: 'start', to: 'avis', port: 'next' }, { from: 'avis', to: 'end', port: 'yes' },
+                { from: 'avis', to: 'lost', port: 'refused' }, { from: 'lost', to: 'end', port: 'next' },
+            ],
+        };
+        const drawn = layout(process);
+        expect(drawn.cards.map((card) => card.id)).toContain('lost');
+    });
+});
+
+describe('framing (11/11)', () => {
+    const box = { width: 900, height: 600 };
+
+    it('keeps a narrow drawing whole in width on opening, from its top', () => {
+        const seen = framing({ left: 0, right: 600, top: 0, bottom: 3000 }, box, false, 300);
+        expect(seen.zoom).toBe(0.75);
+        expect(seen.x).toBe(300);
+        expect(seen.y).toBe(-40 + 300 / 0.75);
+    });
+
+    it('keeps a very wide drawing readable on opening, from its start', () => {
+        const seen = framing({ left: 0, right: 6000, top: 0, bottom: 3000 }, box, false, 2400);
+        expect(seen.zoom).toBe(0.6);
+        expect(seen.x).toBe(2400);
+    });
+
+    it('shows the whole drawing when asked', () => {
+        const seen = framing({ left: 0, right: 6000, top: 0, bottom: 3000 }, box, true, 2400);
+        expect(seen.zoom).toBe(0.2);
+        expect(seen.x).toBe(3000);
+        expect(seen.y).toBe(1500);
     });
 });
