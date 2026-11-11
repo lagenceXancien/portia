@@ -20,6 +20,8 @@ function checkout(name) {
         'var/cache/x.php',
         'vendor/autoload.php',
         '.claude/settings.local.json',
+        // A sibling sharing the prefix (Claude Code plugin manifests) is not a copy.
+        '.claude-plugin/plugin.json',
         '.claude/worktrees/agent-copy/resources/assets/js/app/index.js',
         '.claude/worktrees/agent-copy/resources/views/layouts/app.twig',
         '.claude/worktrees/agent-copy/public/assets/favicon-192.abc123.png',
@@ -71,7 +73,7 @@ async function watchedDirectories(root, expected) {
 
 describe('dev server watcher', () => {
     it('leaves out the agents\' copies and still watches the sources', async () => {
-        const sources = ['resources/assets/js/app', 'resources/views/layouts'];
+        const sources = ['resources/assets/js/app', 'resources/views/layouts', '.claude-plugin'];
         const watched = await watchedDirectories(checkout('main'), sources);
 
         expect(watched).toEqual(expect.arrayContaining(sources));
