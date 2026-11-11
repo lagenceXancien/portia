@@ -213,6 +213,26 @@ final class ProcessTagsTest extends TestCase
         self::assertSame('BU Essai', $filled['config']['team']);
     }
 
+    /** 11/11: « Répartir » is read with whom tasks may be handed to. */
+    public function testShareOutIsRead(): void
+    {
+        $drawing = $this->drawn(
+            '[Processus : Reco]' . PHP_EOL
+            . '[Répartir : Attribuer les tâches ; qui : @BUM ; parmi : @Strategic Planner, @Awa Koné ; délai : 2 jours]'
+            . PHP_EOL . '[Fin]',
+        );
+        $share = array_column(ProcessTemplates::checked($drawing)['nodes'], null, 'label')['Attribuer les tâches'];
+
+        self::assertSame('share', $share['type']);
+        self::assertSame(['type' => 'position', 'id' => 'pos-bum'], $share['config']['who']);
+        self::assertSame(
+            [['type' => 'position', 'id' => 'pos-sp'], ['type' => 'user', 'id' => 'user-awa']],
+            $share['config']['among'],
+        );
+        self::assertSame(2, $share['config']['due_days']);
+        self::assertFalse(ProcessTemplates::hasTodo(ProcessTemplates::checked($drawing)));
+    }
+
     /** 07/11: « au lancement, demander » is the form filled at launch; « oui/non » asks yes or no. */
     public function testTheFormAtLaunchIsReadFromTheHead(): void
     {

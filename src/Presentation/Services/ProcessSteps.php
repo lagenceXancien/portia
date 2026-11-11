@@ -109,7 +109,7 @@ class ProcessSteps
                 : $this->task($run, $node, $folder, $launcher),
             'meeting' => $this->task($run, $node, $folder, $launcher)
                 + (isset($node['config']['meet']) ? ['meet_at' => self::meetAt($node['config']['meet'])] : []),
-            'task', 'choice', 'designate', 'present', 'ask' => $this->task($run, $node, $folder, $launcher),
+            'task', 'choice', 'designate', 'present', 'ask', 'share' => $this->task($run, $node, $folder, $launcher),
             'agent' => ['mission_id' => $this->mission($run, $node, $folder, $launcher)],
             'notify' => $this->notify($run, $node, $folder, $launcher),
             'folder' => $this->folderWork?->apply($node['config'], $folder, $launcher)
@@ -242,6 +242,12 @@ class ProcessSteps
                 ? $this->eventOutcome($node['config']['event'], $folders, (int) $step['started_at'])
                 : (time() >= (int) ($step['until'] ?? 0) ? 'next' : null),
             'if' => $step['result'] ?? 'no',
+            // « Share out » (11/11): over once its tasks are handed out; its own task closed without that stops it.
+            'share' => isset($step['shared']) ? 'next' : (
+                $this->eachOutcome('task', (array) ($step['task_ids'] ?? [$step['task_id'] ?? ''])) === 'next'
+                    ? '!no_share'
+                    : null
+            ),
             'end' => 'end',
             default => 'next',
         };
@@ -314,6 +320,22 @@ class ProcessSteps
                     'id' => (string) $person->getId(), 'name' => self::name($person),
                 ],
                 $people,
+            )];
+        }
+        // « Share out » (11/11): the people a task may be handed to, « among » or anyone who works on the folder.
+        if ($node['type'] === 'share') {
+            $among = (array) ($node['config']['among'] ?? []);
+            $offered = $among === []
+                ? $this->assignees->candidates($folder)
+                : $this->people($among, $folder, $launcher, $roles);
+            if ($offered === []) {
+                throw new RuntimeException('no_one');
+            }
+            $kind = ['process_candidates' => array_map(
+                static fn (UserEntity $person): array => [
+                    'id' => (string) $person->getId(), 'name' => self::name($person),
+                ],
+                $offered,
             )];
         }
         $candidates = isset($kind['process_candidates']) ? ['candidates' => $kind['process_candidates']] : [];

@@ -7,10 +7,10 @@ import React, { useMemo, useRef, useState } from 'react';
 import { __, p__ } from '../base/translate';
 import { BLOCKS, blockTitle, startsText } from './process-blocks.js';
 
-const KINDS = ['task', 'meeting', 'document', 'present', 'ask', 'folder', 'milestone', 'agent', 'approval', 'choice', 'designate', 'if', 'client', 'notify', 'wait', 'race', 'together', 'each', 'end'];
+const KINDS = ['task', 'meeting', 'document', 'present', 'ask', 'folder', 'milestone', 'agent', 'approval', 'choice', 'designate', 'share', 'if', 'client', 'notify', 'wait', 'race', 'together', 'each', 'end'];
 const KIND_CLASS = {
     task: 'text-blue-600 bg-blue-500/10', meeting: 'text-cyan-700 bg-cyan-500/10', document: 'text-lime-700 bg-lime-500/15', folder: 'text-yellow-800 bg-yellow-500/15', present: 'text-teal-700 bg-teal-500/10', milestone: 'text-gray-700 bg-gray-500/10', ask: 'text-fuchsia-700 bg-fuchsia-500/10', agent: 'text-purple-600 bg-purple-500/10',
-    approval: 'text-amber-700 bg-amber-500/15', choice: 'text-amber-700 bg-amber-500/15', designate: 'text-amber-700 bg-amber-500/15', if: 'text-pink-700 bg-pink-500/10', client: 'text-teal-700 bg-teal-500/10',
+    approval: 'text-amber-700 bg-amber-500/15', choice: 'text-amber-700 bg-amber-500/15', designate: 'text-amber-700 bg-amber-500/15', share: 'text-amber-700 bg-amber-500/15', if: 'text-pink-700 bg-pink-500/10', client: 'text-teal-700 bg-teal-500/10',
     notify: 'text-content-dimmed bg-line-dimmed', wait: 'text-content-dimmed bg-line-dimmed', race: 'text-content-dimmed bg-line-dimmed',
     together: 'text-content-dimmed bg-line-dimmed', each: 'text-indigo-700 bg-indigo-500/10',
     end: 'text-content-dimmed bg-line-dimmed', process: 'text-content-dimmed bg-line-dimmed',
@@ -340,10 +340,11 @@ export function toText(process, choices, agents) {
         const parts = [title];
         const several = node.type === 'approval' && config.mode && config.mode !== 'one';
         if (several) parts.push(`${w.type} : ${w.modes[config.mode]}`);
-        if (['task', 'meeting', 'document', 'present', 'ask', 'approval', 'choice', 'designate', 'notify'].includes(node.type)) {
+        if (['task', 'meeting', 'document', 'present', 'ask', 'approval', 'choice', 'designate', 'share', 'notify'].includes(node.type)) {
             const others = several || node.type !== 'approval' ? config.others || [] : [];
             parts.push(`${w.who} : ${[config.who, ...others].map(named).join(', ')}`);
         }
+        if (node.type === 'share' && (config.among || []).length) parts.push(`${w.among} : ${config.among.map(named).join(', ')}`);
         if (node.type === 'designate') {
             parts.push(`${w.among} : ${(config.among || []).map(named).join(', ')}`);
             if (config.becomes) parts.push(`${w.becomes} : @${config.becomes}`);

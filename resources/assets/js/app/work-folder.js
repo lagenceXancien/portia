@@ -636,6 +636,26 @@ export function workFolderView() {
         && (item.step.assignee === this.me || this.stands(run, item));
     },
 
+    canShare(run, item) {
+      return run.status === 'active' && item.node.type === 'share' && item.step?.status === 'active' && !item.step.shared
+        && (item.step.assignee === this.me || this.stands(run, item));
+    },
+
+    /** The tasks a « Share out » step hands out (11/11): the process goes on once all of them are done. */
+    async share(run, nodeId, rows) {
+      if (this.busy) return;
+      this.busy = true;
+      try {
+        const tasks = rows.filter((row) => row.title.trim() || row.person);
+        await api.post(`/processes/runs/${run.id}/share`, { node: nodeId, tasks }, { errorHandler: false });
+        await this.load();
+      } catch (error) {
+        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+      } finally {
+        this.busy = false;
+      }
+    },
+
     /** The person a « Designate » step picks (05/11): the blocks given to its role go to them. */
     async designate(run, nodeId, person) {
       if (this.busy) return;
@@ -735,6 +755,7 @@ export function workFolderView() {
         no_choice: __('The task was closed without picking an answer.'),
         no_document: __('The task was closed but no document came into the folder.'),
         no_answer: __('The task was closed without the answers.'),
+        no_share: __('The task was closed without handing out any task.'),
         no_presentation: __('The task was closed but no presentation was sent to the client.'),
         folder_forbidden: __('Whoever launched may not add subfolders to this folder.'),
         team_missing: __('The team written in the block no longer exists.'),

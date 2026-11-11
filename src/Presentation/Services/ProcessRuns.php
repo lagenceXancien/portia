@@ -466,6 +466,91 @@ class ProcessRuns
     }
 
     /**
+     * « Share out » (11/11): the tasks a person hands to people chosen on the way. They become blocks of this
+     * run: one task goes in line, several start together, and what follows waits for all of them.
+     *
+     * @param list<array<string, mixed>> $rows each a title, a person and, if any, days to do it
+     */
+    public function share(array $run, string $nodeId, UserEntity $user, array $rows): array
+    {
+        $task = $this->waitingTask($run, $nodeId, 'share', $user);
+        $offered = array_column((array) ((array) $task->getMetadata())['process_candidates'], 'id');
+        $given = [];
+        foreach (array_slice($rows, 0, 12) as $row) {
+            $title = mb_substr(trim((string) ($row['title'] ?? '')), 0, 120);
+            $personId = (string) ($row['person'] ?? '');
+            if ($title === '' && $personId === '') {
+                continue;
+            }
+            if ($title === '' || !in_array($personId, $offered, true)) {
+                throw new ValidationException(__('Each task needs a name and a person of the step.'), 'tasks');
+            }
+            $given[] = ['label' => $title, 'config' => [
+                'who' => ['type' => 'user', 'id' => $personId],
+                'due_days' => max(0, min(365, (int) ($row['due_days'] ?? 0))),
+            ]];
+        }
+        if ($given === []) {
+            throw new ValidationException(__('Add at least one task to hand out.'), 'tasks');
+        }
+        $tag = bin2hex(random_bytes(4));
+        $several = count($given) > 1;
+        $nodes = [['id' => 's', 'type' => 'start']];
+        $edges = [];
+        if ($several) {
+            $nodes[] = ['id' => 'fork', 'type' => ProcessTemplates::TOGETHER];
+            $edges[] = ['from' => 's', 'to' => 'fork'];
+            $edges[] = ['from' => 'fork', 'to' => 'e', 'port' => 'after'];
+        }
+        foreach ($given as $index => $one) {
+            $nodes[] = ['id' => 't' . $index, 'type' => 'task'] + $one;
+            $edges[] = $several
+                ? ['from' => 'fork', 'to' => 't' . $index, 'port' => 'next']
+                : ['from' => 's', 'to' => 't' . $index];
+        }
+        if (!$several) {
+            $edges[] = ['from' => 't0', 'to' => 'e'];
+        }
+        $nodes[] = ['id' => 'e', 'type' => 'end'];
+        // The new blocks checked as any block drawn, alone between a start and an end.
+        $checked = ProcessTemplates::checked(['name' => (string) $run['payload']['name'], 'nodes' => $nodes, 'edges' => $edges]);
+        $phase = (string) ($run['payload']['nodes'][$nodeId]['config']['phase'] ?? '');
+        $name = static fn (string $nodeId): string => 'shared-' . $tag . '-' . $nodeId;
+        $first = $several ? $name('fork') : $name('t0');
+        // What followed the block now follows the tasks handed out.
+        foreach ($run['payload']['edges'] as $index => $edge) {
+            if ($edge['from'] === $nodeId) {
+                $run['payload']['edges'][$index] = $several
+                    ? ['from' => $first, 'port' => 'after'] + $edge
+                    : ['from' => $first] + $edge;
+            }
+        }
+        foreach ($checked['nodes'] as $node) {
+            if (in_array($node['type'], ['start', 'end'], true)) {
+                continue;
+            }
+            $node['id'] = $name((string) $node['id']);
+            $node['added'] = ['by' => self::nameOf($user), 'at' => time()];
+            if ($phase !== '') {
+                $node['config']['phase'] = $phase;
+            }
+            $run['payload']['nodes'][$node['id']] = $node;
+        }
+        $run['payload']['edges'][] = ['from' => $nodeId, 'to' => $first, 'port' => 'next'];
+        if ($several) {
+            foreach (array_keys($given) as $index) {
+                $run['payload']['edges'][] = ['from' => $first, 'to' => $name('t' . $index), 'port' => 'next'];
+            }
+        }
+        $run['payload']['steps'][$nodeId]['shared'] = ['by' => self::nameOf($user), 'at' => time(), 'count' => count($given)];
+        $task->setStatus(WorkFolderTaskStatus::DONE);
+        $this->tasks->flush();
+        $this->missionEvents?->taskCompleted($task);
+
+        return $this->advance($run);
+    }
+
+    /**
      * The client's answer received outside Portia (08/11), by e-mail or on the phone: noted on the step by
      * someone who works in the folder, with what the client said. The step then goes on by « yes » or « no ».
      */

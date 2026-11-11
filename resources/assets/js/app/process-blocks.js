@@ -20,6 +20,8 @@ export const BLOCKS = {
     approval: { icon: 'circle-check', help: () => __('One or several people approve or refuse, with a reason. Each answer has its own arrow.') },
     choice: { icon: 'arrows-split', help: () => __('A person picks one of the answers you name. Each answer has its own arrow.') },
     designate: { icon: 'user-check', help: () => __('A person picks who does what follows, among the people you name. The blocks given to the role then go to that person.') },
+    // 11/11: a person hands tasks to people chosen on the way; what follows waits for all of them.
+    share: { icon: 'users', help: () => __('A person hands out tasks to people chosen on the way. The process goes on once all of them are done.') },
     // 07/11: yes or no, decided alone from an answer of the form at launch.
     if: { icon: 'git-branch', help: () => __('Decides alone, from an answer of the form at launch: « Yes » or « No », each with its own arrow.') },
     client: { icon: 'message-circle', help: () => __('Waits for the client’s answer to a presentation of the folder: approved, changes asked for, or refused.') },
@@ -43,7 +45,7 @@ export const BLOCKS = {
 export function blockFamilies() {
     return [
         [__('People do'), ['task', 'meeting', 'document', 'present', 'ask']],
-        [__('Someone decides'), ['approval', 'choice', 'designate', 'client']],
+        [__('Someone decides'), ['approval', 'choice', 'designate', 'share', 'client']],
         [__('Portia does'), ['agent', 'notify', 'folder']],
         [__('Chain'), ['if', 'each', 'together', 'race', 'wait']],
         [__('Organise'), ['milestone', 'end']],
@@ -61,6 +63,7 @@ export function blockHint(kind) {
         approval: __('Yes or no, before going on'),
         choice: __('Pick one of several ways on'),
         designate: __('Pick who does what follows'),
+        share: __('Hand out tasks on the way'),
         client: __('The client answers'),
         agent: __('An Agent does the work'),
         notify: __('Send a message'),
@@ -90,6 +93,7 @@ export function blockTitle(kind) {
         approval: p__('process-block', 'Approval'),
         choice: p__('process-block', 'Choice'),
         designate: p__('process-block', 'Designate'),
+        share: p__('process-block', 'Share out'),
         if: p__('process-block', 'If'),
         client: p__('process-block', 'Client’s answer'),
         notify: p__('process-block', 'Notify'),

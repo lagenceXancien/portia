@@ -24,7 +24,7 @@ class ProcessDrafts
 {
     private const TYPES = [
         'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate', 'race',
-        'together', 'if', 'each', 'meeting', 'document', 'folder', 'present', 'milestone', 'ask',
+        'together', 'if', 'each', 'meeting', 'document', 'folder', 'present', 'milestone', 'ask', 'share',
     ];
     private const WAIT_EVENTS = ['task.completed', 'meeting.transcribed', 'folder.document_added', 'folder.created'];
 
@@ -296,6 +296,15 @@ class ProcessDrafts
                     array_slice((array) ($step['among'] ?? []), 0, 12),
                 ),
                 'becomes' => mb_substr(trim(ltrim(trim((string) ($step['becomes'] ?? '')), '@')), 0, 60),
+            ],
+            // « Share out » (11/11): among whom the person may hand tasks; nobody named, anyone on the folder.
+            'share' => [
+                'who' => $this->who($named, $label, $positions, $people),
+                'due_days' => max(0, min(365, (int) ($step['due_days'] ?? 0))),
+                'among' => array_map(
+                    fn (mixed $name): array => $this->who((string) $name, $label, $positions, $people),
+                    array_slice((array) ($step['among'] ?? []), 0, 12),
+                ),
             ],
             'agent' => $this->agent($step, $label, $agents),
             'ask' => [
