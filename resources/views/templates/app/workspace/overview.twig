@@ -180,7 +180,19 @@
 						</div>
 					</div>
 
-					<div class="justify-self-end"></div>
+					{# The owner holds a position too (11/11): a process may be launched by one, or give it tasks. #}
+					<template x-if="$store.user.id == $store.workspace.owner.id">
+						<div class="order-last col-span-4 justify-self-end md:order-none md:col-span-1 md:w-40">
+							<select class="input" aria-label="{{ p__('label', 'Position')|e('html_attr') }}"
+								:disabled="!$store.agentAccess.loaded || $store.agentAccess.failed"
+								@change="$store.agentAccess.setPosition($store.workspace.owner.id, $event.target.value)">
+								<option value="" :selected="!$store.agentAccess.positionOf($store.workspace.owner.id)">{{ __('No position') }}</option>
+								<template x-for="p in $store.agentAccess.positions" :key="p.id">
+									<option :value="p.id" x-text="p.name" :selected="$store.agentAccess.positionOf($store.workspace.owner.id) === p.id"></option>
+								</template>
+							</select>
+						</div>
+					</template>
 				</li>
 
 				<template x-for="u in $store.workspace.users" :key="u.id">
