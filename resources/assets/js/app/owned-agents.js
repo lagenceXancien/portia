@@ -94,7 +94,21 @@ export function ownedAgents() {
             this.draft.name = link.name;
             this.draft.usage = link.usage;
             this.draft.automation = link.alone && this.modelOf(this.draft.template_id)?.automation === true;
-            requestAnimationFrame(() => document.querySelector('[data-testid="owned-agents"]')?.scrollIntoView({ block: 'start' }));
+            this.reveal();
+        },
+
+        /**
+         * Brings the block into view once it is drawn: it sits far down the page, and is still hidden
+         * at the moment the link is read (seen on screen, 12/11: the page stayed at its top).
+         */
+        reveal(tries = 20) {
+            const block = document.querySelector('[data-testid="owned-agents"]');
+            if (block?.offsetParent) {
+                block.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                document.getElementById('owned-agent-name')?.focus({ preventScroll: true });
+            } else if (tries > 0) {
+                setTimeout(() => this.reveal(tries - 1), 150);
+            }
         },
 
         apply(data) {
