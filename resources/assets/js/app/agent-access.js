@@ -181,6 +181,8 @@ export function adminAccessLog() {
         entries: [],
         folders: [],
         folder: '',
+        // 12/11: the last five lines; the whole journal on demand.
+        all: false,
 
         async load() {
             const query = this.folder ? `?folder=${encodeURIComponent(this.folder)}` : '';
