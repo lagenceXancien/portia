@@ -27,6 +27,7 @@ use User\Domain\Entities\UserEntity;
 use Voice\Domain\Entities\VoiceEntity;
 use Workspace\Domain\Exceptions\InvitationEmailMismatchException;
 use Workspace\Domain\Exceptions\PersonalWorkspaceMembersException;
+use Workspace\Domain\Exceptions\WorkspacePlanRequiredException;
 use Workspace\Domain\Exceptions\InvitationNotFoundException;
 use Workspace\Domain\Exceptions\MemberAlreadyJoinedException;
 use Workspace\Domain\Exceptions\MemberCapExceededException;
@@ -599,8 +600,13 @@ class WorkspaceEntity
             }
         }
 
-        $plan = $this->getSubscription()?->getPlan();
-        $cap = $plan?->getMemberCap()->value;
+        // 12/11: the plan says how many members; without one the screen hid the button, the server let it pass.
+        if ($this->getSubscription() === null) {
+            throw new WorkspacePlanRequiredException();
+        }
+
+        $plan = $this->getSubscription()->getPlan();
+        $cap = $plan->getMemberCap()->value;
 
         if (
             $cap !== null

@@ -17,6 +17,7 @@ use User\Domain\ValueObjects\Role;
 use User\Domain\ValueObjects\WorkspaceCap;
 use Workspace\Application\SharedWorkspaceAllowance;
 use Workspace\Domain\Exceptions\PersonalWorkspaceMembersException;
+use Workspace\Domain\Exceptions\WorkspacePlanRequiredException;
 use Workspace\Domain\ValueObjects\Name;
 
 /** 12/11: shared workspaces come with the plan of the personal one; a personal one holds nobody else. */
@@ -85,7 +86,16 @@ final class SharedWorkspaceAllowanceTest extends TestCase
             self::assertCount(0, iterator_to_array($personal->getInvitations()));
         }
 
+        // A shared workspace takes members under a plan of its own.
         $shared = $user->createWorkspace(new Name('Agence'));
+        try {
+            $shared->invite(new Email('awa@example.test'));
+            self::fail('someone invited into a workspace without a plan');
+        } catch (WorkspacePlanRequiredException) {
+            self::assertCount(0, iterator_to_array($shared->getInvitations()));
+        }
+        $plan = new PlanEntity(new Title('Équipe'), new Price(0), BillingCycle::MONTHLY);
+        $shared->subscribe(new SubscriptionEntity($shared, $plan->getSnapshot()));
         self::assertSame('awa@example.test', $shared->invite(new Email('awa@example.test'))->getEmail()->value);
     }
 }
