@@ -50,6 +50,12 @@ class PlanConfig implements JsonSerializable
     /** How many Agents the owner of a shared workspace may make (11/11): 0 = none, null = no limit. */
     public readonly ?int $ownedAgents;
 
+    /**
+     * How many shared workspaces this plan, on a personal workspace, lets its owner create (12/11):
+     * 0 = none, null = no limit. A plan kept before the setting puts no limit: what was allowed stays.
+     */
+    public readonly ?int $sharedWorkspaces;
+
     /** @var null|array<string,bool> null = all models allowed */
     public readonly ?array $models;
 
@@ -184,6 +190,8 @@ class PlanConfig implements JsonSerializable
         // A plan saved before this setting allows none; an empty field in the form means no limit.
         $owned = array_key_exists('owned_agents', $data) ? $data['owned_agents'] : 0;
         $this->ownedAgents = $owned === null || $owned === '' ? null : max(0, (int) $owned);
+        $shared = $data['shared_workspaces'] ?? null;
+        $this->sharedWorkspaces = $shared === null || $shared === '' ? null : max(0, (int) $shared);
 
         if (array_key_exists('models', $data) && $data['models'] === null) {
             $this->models = null;
@@ -318,6 +326,7 @@ class PlanConfig implements JsonSerializable
             'memory' => $this->memory,
             'private_mode' => $this->privateMode,
             'owned_agents' => $this->ownedAgents,
+            'shared_workspaces' => $this->sharedWorkspaces,
             'models' => $this->models,
             'tools' => $this->tools,
             'connectors' => $this->connectors,

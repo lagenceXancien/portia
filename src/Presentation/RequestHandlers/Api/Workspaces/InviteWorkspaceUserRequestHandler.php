@@ -49,6 +49,13 @@ class InviteWorkspaceUserRequestHandler extends WorkspaceApi implements
             $invitation = $this->dispatcher->dispatch($cmd);
         } catch (WorkspaceNotFoundException $th) {
             throw new NotFoundException(previous: $th);
+        } catch (\Workspace\Domain\Exceptions\PersonalWorkspaceMembersException $th) {
+            throw new \Presentation\Exceptions\HttpException(
+                message: $th->getMessage(),
+                statusCode: \Easy\Http\Message\StatusCode::UNPROCESSABLE_ENTITY,
+                previous: $th,
+                errorCode: 'personal_workspace_members',
+            );
         }
 
         return new JsonResponse(

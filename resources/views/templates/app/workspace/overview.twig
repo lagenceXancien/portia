@@ -152,7 +152,7 @@
 					</div>
 				</div>
 
-				<template x-if="$store.user.id == $store.workspace.owner.id == 1">
+				<template x-if="$store.user.id == $store.workspace.owner.id && !$store.workspace.is_personal">
 					<div class="relative">
 						<button type="button" class="w-9 h-9 rounded-full md:rounded-md md:w-auto button button-sm button-accent" @click="modal.open('workspace-invite')" :disabled="!$store.workspace.subscription || ($store.workspace.subscription.plan.member_cap !== null && $store.workspace.users.length + $store.workspace.invitations.length >= $store.workspace.subscription.plan.member_cap)">
 							<i class="ti ti-plus"></i>
@@ -172,6 +172,9 @@
 					</div>
 				</template>
 			</div>
+
+			{# 12/11: a personal workspace holds nobody but its owner. #}
+			<p class="text-sm text-content-dimmed" x-show="$store.workspace.is_personal" data-testid="personal-no-members">{{ __('A personal workspace has no members. Create a shared workspace to work together.') }}</p>
 
 			{# 12/11: a dozen people are searched, not scrolled: by name, e-mail or position. #}
 			<div class="relative" x-show="count + $store.workspace.invitations.length > 5">
