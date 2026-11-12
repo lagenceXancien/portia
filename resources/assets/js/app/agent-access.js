@@ -174,6 +174,19 @@ export function agentAccess() {
  * « Accès des administrateurs » (trou n°6): what platform administrators opened
  * in this workspace without their own access, read from the sealed journal.
  */
+const plain = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** The lines of the journal a search keeps: every word typed must be found in the line. */
+export function searchEntries(entries, query, kind = () => '') {
+    const words = plain(query).split(/\s+/).filter(Boolean);
+    if (!words.length) return entries;
+
+    return entries.filter((entry) => {
+        const line = plain([entry.item, entry.folder, entry.admin, kind(entry)].join(' '));
+        return words.every((word) => line.includes(word));
+    });
+}
+
 export function adminAccessLog() {
     return {
         loaded: false,
@@ -181,6 +194,13 @@ export function adminAccessLog() {
         entries: [],
         folders: [],
         folder: '',
+        // 12/11: the last five lines; the whole journal on demand.
+        all: false,
+        // Searched as read: without accents or capitals, over the folder, the item, the person and the kind.
+        query: '',
+        get shown() {
+            return searchEntries(this.entries, this.query, (entry) => this.kind(entry));
+        },
 
         async load() {
             const query = this.folder ? `?folder=${encodeURIComponent(this.folder)}` : '';
@@ -213,7 +233,7 @@ export function adminAccessLog() {
 
         when(entry) {
             const date = new Date(entry.at);
-            return Number.isNaN(date.getTime()) ? entry.at : date.toLocaleString(document.documentElement.lang || undefined);
+            return Number.isNaN(date.getTime()) ? entry.at : date.toLocaleString(document.documentElement.lang || undefined, { dateStyle: 'short', timeStyle: 'short' });
         },
     };
 }
