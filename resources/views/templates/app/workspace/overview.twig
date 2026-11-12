@@ -1053,6 +1053,13 @@
 					</a>
 				</div>
 
+				{# 12/11: a hundred lines are searched, not scrolled: by folder, document or person. #}
+				<div class="flex gap-2 items-center px-3 box md:w-80" x-cloak x-show="entries.length > 5 || query">
+					<i class="ti ti-search text-content-dimmed" aria-hidden="true"></i>
+					<input type="search" class="p-0 h-10 text-sm bg-transparent border-0 grow focus:ring-0" data-testid="admin-access-search" x-model.debounce.150ms="query"
+						placeholder="{{ __('Search a folder, a document, a person…')|e('html_attr') }}" aria-label="{{ __('Search a folder, a document, a person…')|e('html_attr') }}">
+				</div>
+
 				<div class="md:w-80" x-show="folders.length">
 					<label for="admin-access-folder">{{ p__('label', 'Folder') }}</label>
 					<select class="mt-2 input" id="admin-access-folder" x-model="folder" @change="load()">
@@ -1067,8 +1074,10 @@
 				<p class="text-sm text-content-dimmed" x-cloak x-show="loaded && failed">{{ __('The journal couldn’t be read. Reload the page.') }}</p>
 				<p class="text-sm text-content-dimmed" x-cloak x-show="loaded && !failed && !entries.length">{{ __('No administrator access recorded.') }}</p>
 
+				<p class="text-sm text-content-dimmed" x-cloak x-show="query && !shown.length">{{ __('Nothing in the journal matches this search.') }}</p>
+
 				<ul class="flex flex-col gap-1" x-cloak x-show="entries.length">
-					<template x-for="(e, i) in (all ? entries : entries.slice(0, 5))" :key="i">
+					<template x-for="(e, i) in (all || query ? shown : shown.slice(0, 5))" :key="i">
 						<li class="flex flex-wrap gap-x-3 gap-y-1 justify-between items-center p-3 box">
 							<div class="min-w-0">
 								<div class="flex gap-2 items-center">
@@ -1084,7 +1093,7 @@
 						</li>
 					</template>
 				</ul>
-				<button type="button" class="self-start button button-sm button-outline w-fit" data-testid="admin-access-more" x-cloak x-show="entries.length > 5" @click="all = !all"
+				<button type="button" class="self-start button button-sm button-outline w-fit" data-testid="admin-access-more" x-cloak x-show="!query && entries.length > 5" @click="all = !all"
 					x-text="all ? '{{ p__('button', 'Show less')|e('js') }}' : '{{ __('See all (:count)')|e('js') }}'.replace(':count', entries.length)"></button>
 			</section>
 		</template>
