@@ -1048,14 +1048,14 @@
 				</div>
 
 				{# 12/11: search, folder and export on one row; a hundred lines are searched, not scrolled. #}
-				<div class="flex flex-wrap gap-2 items-center" data-testid="admin-access-bar">
-					<div class="relative min-w-48 grow">
+				<div class="flex flex-wrap gap-2 items-center md:flex-nowrap" data-testid="admin-access-bar">
+					<div class="relative w-full min-w-0 md:w-auto md:grow">
 						<label class="sr-only" for="admin-access-search">{{ p__('label', 'Search') }}</label>
 						<i class="absolute left-3.5 top-1/2 -translate-y-1/2 ti ti-search text-content-dimmed" aria-hidden="true"></i>
 						<input type="search" class="ps-10 input" id="admin-access-search" data-testid="admin-access-search" x-model.debounce.150ms="query" autocomplete="off"
 							placeholder="{{ __('Search a folder, a document, a person…')|e('html_attr') }}">
 					</div>
-					<div class="w-full md:w-64" x-show="folders.length">
+					<div class="w-full md:w-56 md:shrink-0" x-show="folders.length">
 						<label class="sr-only" for="admin-access-folder">{{ p__('label', 'Folder') }}</label>
 						<select class="input" id="admin-access-folder" x-model="folder" @change="load()">
 							<option value="">{{ __('All folders') }}</option>
