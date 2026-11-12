@@ -56,6 +56,13 @@ class InviteWorkspaceUserRequestHandler extends WorkspaceApi implements
                 previous: $th,
                 errorCode: 'personal_workspace_members',
             );
+        } catch (\Workspace\Domain\Exceptions\WorkspacePlanRequiredException $th) {
+            throw new \Presentation\Exceptions\HttpException(
+                message: $th->getMessage(),
+                statusCode: \Easy\Http\Message\StatusCode::UNPROCESSABLE_ENTITY,
+                previous: $th,
+                errorCode: 'workspace_plan_required',
+            );
         }
 
         return new JsonResponse(
