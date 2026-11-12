@@ -423,8 +423,6 @@
 												</button>
 											</li>
 										</ul>
-
-			<p class="text-sm text-content-dimmed" x-cloak x-show="q && !has($store.workspace.owner.first_name, $store.workspace.owner.last_name, $store.workspace.owner.email, $store.agentAccess.positionNames($store.workspace.owner.id)) && !$store.workspace.users.some((u) => has(u.first_name, u.last_name, u.email, $store.agentAccess.positionNames(u.id))) && !$store.workspace.invitations.some((u) => has(u.email))">{{ __('Nobody matches this search.') }}</p>
 									</div>
 								</div>
 							</template>
@@ -432,6 +430,8 @@
 					</li>
 				</template>
 			</ul>
+
+			<p class="text-sm text-content-dimmed" x-cloak x-show="q && !has($store.workspace.owner.first_name, $store.workspace.owner.last_name, $store.workspace.owner.email, $store.agentAccess.positionNames($store.workspace.owner.id)) && !$store.workspace.users.some((u) => has(u.first_name, u.last_name, u.email, $store.agentAccess.positionNames(u.id))) && !$store.workspace.invitations.some((u) => has(u.email))">{{ __('Nobody matches this search.') }}</p>
 		</section>
 
 		{# What this workspace calls its teams, e.g. « BU » (trou n°7): the owner's alone. #}
