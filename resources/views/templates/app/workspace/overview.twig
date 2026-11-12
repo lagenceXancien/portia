@@ -543,7 +543,7 @@
 												<i class="mt-0.5 text-lg ti" :class="$store.ownedAgents.draft.template_id === model.id ? 'ti-circle-check-filled' : 'ti-circle text-content-dimmed'" aria-hidden="true"></i>
 												<span class="min-w-0">
 													<span class="block font-bold" x-text="model.name"></span>
-													<span class="block text-xs text-content-dimmed" x-show="model.description" x-text="model.description"></span>
+													<span class="block text-xs font-normal text-content-dimmed" x-show="model.description" x-text="model.description"></span>
 												</span>
 											</label>
 										</template>
@@ -571,10 +571,13 @@
 							</div>
 							<template x-if="$store.ownedAgents.modelOf($store.ownedAgents.draft.template_id)?.automation">
 								<div class="flex flex-col gap-3">
-									<label class="flex gap-4 items-center cursor-pointer">
-										<span class="min-w-0 grow"><span class="block text-sm font-semibold">{{ __('May work alone') }}</span><span class="block mt-1 text-xs text-content-dimmed">{{ __('In routines and processes, with nobody in front of the screen.') }}</span></span>
-										<input type="checkbox" class="hidden peer" x-model="$store.ownedAgents.draft.automation" aria-label="{{ __('May work alone') }}"><span class="block relative w-9 h-5 rounded-full transition-colors shrink-0 bg-line peer-checked:bg-success after:size-4 after:top-0.5 after:absolute after:left-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-[1.125rem]" aria-hidden="true"></span>
-									</label>
+									{# In a block of its own: a label right before a required field takes its star (base.css). #}
+									<div>
+										<label class="flex gap-4 items-center cursor-pointer">
+											<span class="min-w-0 grow"><span class="block text-sm font-semibold">{{ __('May work alone') }}</span><span class="block mt-1 text-xs font-normal text-content-dimmed">{{ __('In routines and processes, with nobody in front of the screen.') }}</span></span>
+											<input type="checkbox" class="hidden peer" x-model="$store.ownedAgents.draft.automation" aria-label="{{ __('May work alone') }}"><span class="block relative w-9 h-5 rounded-full transition-colors shrink-0 bg-line peer-checked:bg-success after:size-4 after:top-0.5 after:absolute after:left-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-[1.125rem]" aria-hidden="true"></span>
+										</label>
+									</div>
 									<div x-show="$store.ownedAgents.draft.automation">
 										<label for="owned-agent-budget">{{ p__('label', 'Budget per run, in credits') }}</label>
 										<input type="number" class="mt-2 input" id="owned-agent-budget" min="1" step="1" :required="$store.ownedAgents.draft.automation" x-model="$store.ownedAgents.draft.max_credits">
@@ -584,7 +587,7 @@
 							</template>
 							<template x-if="$store.ownedAgents.draft.id">
 								<label class="flex gap-4 items-center cursor-pointer">
-									<span class="min-w-0 grow"><span class="block text-sm font-semibold">{{ __('Active') }}</span><span class="block mt-1 text-xs text-content-dimmed">{{ __('Paused, nobody is offered it and its routines wait.') }}</span></span>
+									<span class="min-w-0 grow"><span class="block text-sm font-semibold">{{ __('Active') }}</span><span class="block mt-1 text-xs font-normal text-content-dimmed">{{ __('Paused, nobody is offered it and its routines wait.') }}</span></span>
 									<input type="checkbox" class="hidden peer" x-model="$store.ownedAgents.draft.status" aria-label="{{ __('Active') }}"><span class="block relative w-9 h-5 rounded-full transition-colors shrink-0 bg-line peer-checked:bg-success after:size-4 after:top-0.5 after:absolute after:left-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-[1.125rem]" aria-hidden="true"></span>
 								</label>
 							</template>
