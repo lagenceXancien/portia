@@ -1042,32 +1042,32 @@
 		{# What platform administrators opened here without their own access (trou n°6): the owner's alone. #}
 		<template x-if="$store.user.id == $store.workspace.owner.id">
 			<section class="grid grid-cols-1 gap-6 box" data-density="comfortable" x-data="adminAccessLog()" x-init="load()">
-				<div class="flex flex-wrap gap-4 justify-between items-start">
-					<div>
-						<h2>{{ p__('heading', 'Administrator access') }}</h2>
-						<div class="text-sm text-content-dimmed">{{ __('What the platform administrators opened in this workspace without access of their own. The journal is sealed and cannot be altered.') }}</div>
+				<div>
+					<h2>{{ p__('heading', 'Administrator access') }}</h2>
+					<div class="text-sm text-content-dimmed">{{ __('What the platform administrators opened in this workspace without access of their own. The journal is sealed and cannot be altered.') }}</div>
+				</div>
+
+				{# 12/11: search, folder and export on one row; a hundred lines are searched, not scrolled. #}
+				<div class="flex flex-wrap gap-2 items-center" data-testid="admin-access-bar">
+					<div class="relative min-w-48 grow">
+						<label class="sr-only" for="admin-access-search">{{ p__('label', 'Search') }}</label>
+						<i class="absolute left-3.5 top-1/2 -translate-y-1/2 ti ti-search text-content-dimmed" aria-hidden="true"></i>
+						<input type="search" class="ps-10 input" id="admin-access-search" data-testid="admin-access-search" x-model.debounce.150ms="query" autocomplete="off"
+							placeholder="{{ __('Search a folder, a document, a person…')|e('html_attr') }}">
 					</div>
-					<a class="button button-sm button-outline" :href="csvHref()" download>
+					<div class="w-full md:w-64" x-show="folders.length">
+						<label class="sr-only" for="admin-access-folder">{{ p__('label', 'Folder') }}</label>
+						<select class="input" id="admin-access-folder" x-model="folder" @change="load()">
+							<option value="">{{ __('All folders') }}</option>
+							<template x-for="f in folders" :key="f.id">
+								<option :value="f.id" x-text="f.name"></option>
+							</template>
+						</select>
+					</div>
+					<a class="button button-outline shrink-0" :href="csvHref()" download>
 						<i class="ti ti-download"></i>
 						<span>{{ p__('button', 'Export as CSV') }}</span>
 					</a>
-				</div>
-
-				{# 12/11: a hundred lines are searched, not scrolled: by folder, document or person. #}
-				<div class="flex gap-2 items-center px-3 box md:w-80" x-cloak x-show="entries.length > 5 || query">
-					<i class="ti ti-search text-content-dimmed" aria-hidden="true"></i>
-					<input type="search" class="p-0 h-10 text-sm bg-transparent border-0 grow focus:ring-0" data-testid="admin-access-search" x-model.debounce.150ms="query"
-						placeholder="{{ __('Search a folder, a document, a person…')|e('html_attr') }}" aria-label="{{ __('Search a folder, a document, a person…')|e('html_attr') }}">
-				</div>
-
-				<div class="md:w-80" x-show="folders.length">
-					<label for="admin-access-folder">{{ p__('label', 'Folder') }}</label>
-					<select class="mt-2 input" id="admin-access-folder" x-model="folder" @change="load()">
-						<option value="">{{ __('All folders') }}</option>
-						<template x-for="f in folders" :key="f.id">
-							<option :value="f.id" x-text="f.name"></option>
-						</template>
-					</select>
 				</div>
 
 				<div x-show="!loaded" class="h-12 loading" aria-hidden="true"></div>
@@ -1076,19 +1076,20 @@
 
 				<p class="text-sm text-content-dimmed" x-cloak x-show="query && !shown.length">{{ __('Nothing in the journal matches this search.') }}</p>
 
-				<ul class="flex flex-col gap-1" x-cloak x-show="entries.length">
+				{# 12/11: one list with thin lines, not a card per line: a long title no longer pushes the person and the date under it. #}
+				<ul class="flex overflow-hidden flex-col divide-y box divide-line-dimmed" data-testid="admin-access-list" x-cloak x-show="shown.length">
 					<template x-for="(e, i) in (all || query ? shown : shown.slice(0, 5))" :key="i">
-						<li class="flex flex-wrap gap-x-3 gap-y-1 justify-between items-center p-3 box">
-							<div class="min-w-0">
-								<div class="flex gap-2 items-center">
-									<span class="badge" x-text="kind(e)"></span>
-									<span class="font-bold truncate" x-text="e.item || '—'"></span>
+						<li class="flex gap-3 items-center px-4 py-2.5">
+							<i class="text-lg ti shrink-0 text-content-dimmed" :class="e.kind === 'work_folder' ? 'ti-folder' : 'ti-file-text'" :title="kind(e)" aria-hidden="true"></i>
+							<div class="min-w-0 grow">
+								<div class="text-sm font-medium truncate" x-text="e.item || '—'" :title="e.item"></div>
+								<div class="text-xs truncate text-content-dimmed">
+									<span x-text="kind(e)"></span><span x-show="e.folder && e.folder !== e.item" x-text="' · ' + e.folder"></span>
 								</div>
-								<div class="text-xs text-content-dimmed" x-show="e.folder" x-text="e.folder"></div>
 							</div>
-							<div class="text-xs text-right text-content-dimmed">
-								<div x-text="e.admin || '—'"></div>
-								<div x-text="when(e)"></div>
+							<div class="text-xs text-right whitespace-nowrap shrink-0 text-content-dimmed">
+								<div class="text-content" x-text="e.admin || '—'"></div>
+								<div x-text="when(e)" :title="e.at"></div>
 							</div>
 						</li>
 					</template>

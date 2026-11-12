@@ -233,7 +233,7 @@ export function adminAccessLog() {
 
         when(entry) {
             const date = new Date(entry.at);
-            return Number.isNaN(date.getTime()) ? entry.at : date.toLocaleString(document.documentElement.lang || undefined);
+            return Number.isNaN(date.getTime()) ? entry.at : date.toLocaleString(document.documentElement.lang || undefined, { dateStyle: 'short', timeStyle: 'short' });
         },
     };
 }
