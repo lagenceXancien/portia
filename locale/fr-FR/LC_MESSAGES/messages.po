@@ -50389,3 +50389,16 @@ msgstr "Rechercher un nom, un e-mail, un poste…"
 
 msgid "Nobody matches this search."
 msgstr "Personne ne correspond à cette recherche."
+
+msgctxt "label"
+msgid "Shared workspaces"
+msgstr "Espaces partagés"
+
+msgid "On a personal workspace: how many shared workspaces its owner may create. Each shared workspace then takes its own plan. Zero: none. Blank: no limit."
+msgstr "Sur un espace personnel : nombre d’espaces partagés que son propriétaire peut créer. Chaque espace partagé prend ensuite son propre forfait. Zéro : aucun. Vide : sans limite."
+
+msgid "Your plan allows no more shared workspaces."
+msgstr "Votre forfait ne permet pas d’autre espace partagé."
+
+msgid "A personal workspace has no members. Create a shared workspace to work together."
+msgstr "Un espace personnel n’a pas de membres. Créez un espace partagé pour travailler à plusieurs."

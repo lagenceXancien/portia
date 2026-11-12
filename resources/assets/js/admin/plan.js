@@ -58,6 +58,8 @@ export function planView() {
                 models: null,
                 // Agents the owner of a shared workspace may make (11/11): none until the plan says so.
                 owned_agents: 0,
+                // Shared workspaces the owner of a personal workspace may create (12/11): no limit until set.
+                shared_workspaces: null,
                 tools: {},
                 connectors: {
                     catalogue: null,
