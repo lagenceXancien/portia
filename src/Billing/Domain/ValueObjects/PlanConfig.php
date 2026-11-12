@@ -56,6 +56,12 @@ class PlanConfig implements JsonSerializable
      */
     public readonly ?int $sharedWorkspaces;
 
+    /**
+     * Which workspace the plan is for (12/11): « personal », « shared », or null for both (plans kept
+     * before the setting, and packs of credits).
+     */
+    public readonly ?string $workspaceKind;
+
     /** @var null|array<string,bool> null = all models allowed */
     public readonly ?array $models;
 
@@ -192,6 +198,8 @@ class PlanConfig implements JsonSerializable
         $this->ownedAgents = $owned === null || $owned === '' ? null : max(0, (int) $owned);
         $shared = $data['shared_workspaces'] ?? null;
         $this->sharedWorkspaces = $shared === null || $shared === '' ? null : max(0, (int) $shared);
+        $kind = $data['workspace_kind'] ?? null;
+        $this->workspaceKind = in_array($kind, ['personal', 'shared'], true) ? $kind : null;
 
         if (array_key_exists('models', $data) && $data['models'] === null) {
             $this->models = null;
@@ -327,6 +335,7 @@ class PlanConfig implements JsonSerializable
             'private_mode' => $this->privateMode,
             'owned_agents' => $this->ownedAgents,
             'shared_workspaces' => $this->sharedWorkspaces,
+            'workspace_kind' => $this->workspaceKind,
             'models' => $this->models,
             'tools' => $this->tools,
             'connectors' => $this->connectors,
@@ -348,5 +357,11 @@ class PlanConfig implements JsonSerializable
         }
 
         return (int) $value;
+    }
+
+    /** Whether a workspace of this kind may take the plan: one made for both takes any. */
+    public function fits(\Workspace\Domain\Entities\WorkspaceEntity $workspace): bool
+    {
+        return $this->workspaceKind === null || $this->workspaceKind === $workspace->getKind()->value;
     }
 }

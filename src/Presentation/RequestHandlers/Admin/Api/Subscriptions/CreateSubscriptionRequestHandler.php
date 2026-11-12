@@ -65,6 +65,13 @@ class CreateSubscriptionRequestHandler extends SubscriptionApi implements
                 'plan_id',
                 $th,
             );
+        } catch (\Billing\Domain\Exceptions\PlanNotForWorkspaceException $th) {
+            throw new HttpException(
+                $th->getMessage(),
+                StatusCode::UNPROCESSABLE_ENTITY,
+                'plan_id',
+                $th,
+            );
         }
 
         return new JsonResponse(
