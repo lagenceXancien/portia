@@ -50344,3 +50344,36 @@ msgstr "L’Agent est créé. Ouvrez-le aux membres ci-dessous."
 
 msgid "Make an Agent for this workspace"
 msgstr "Créer un Agent pour cet espace"
+
+msgctxt "workspace-tab"
+msgid "General"
+msgstr "Général"
+
+msgctxt "workspace-tab"
+msgid "Members"
+msgstr "Membres"
+
+msgctxt "workspace-tab"
+msgid "Agents"
+msgstr "Agents"
+
+msgctxt "workspace-tab"
+msgid "Usage"
+msgstr "Consommation"
+
+msgctxt "workspace-tab"
+msgid "Security"
+msgstr "Sécurité"
+
+msgctxt "heading"
+msgid "Workspace identifier"
+msgstr "Identifiant de l’espace"
+
+msgid "Useful when you contact support."
+msgstr "Utile quand vous contactez le support."
+
+msgid "Made by you"
+msgstr "Créé par vous"
+
+msgid "See all (:count)"
+msgstr "Voir tout (:count)"

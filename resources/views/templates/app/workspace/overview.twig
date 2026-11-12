@@ -15,8 +15,8 @@
 			</a>
 
 			<div class="flex flex-col gap-1">
-				<h1>{{ p__('heading', 'Workspace') }}</h1>
-				<x-uuid x-text="$store.workspace.id"></x-uuid>
+				<h1 x-text="$store.workspace.name">{{ p__('heading', 'Workspace') }}</h1>
+				<div class="text-sm text-content-dimmed">{{ p__('heading', 'Workspace') }}</div>
 			</div>
 		</div>
 
@@ -29,7 +29,25 @@
 		</button>
 	</div>
 
-	<div class="flex flex-col gap-2">
+	{#
+		12/11: the page was one column of twelve blocks, fourteen thousand pixels tall. Five tabs, each a
+		screen or two; the tab is kept in the address (#agents) so a link or a reload lands on it.
+	#}
+	<div class="flex flex-col gap-2" data-testid="workspace-tabs"
+		x-data="{ tab: (window.location.hash.match(/^#(general|members|agents|usage|security)$/) || [])[1] || 'general', go(name) { this.tab = name; window.history.replaceState(null, '', '#' + name); } }"
+		@workspace-tab.window="go($event.detail)">
+		<div class="overflow-x-auto pb-1">
+		<div class="tabs w-fit" role="tablist" aria-label="{{ p__('heading', 'Workspace')|e('html_attr') }}">
+			<button type="button" role="tab" data-tab="general" :aria-selected="tab === 'general'" :class="{ active: tab === 'general' }" @click="go('general')"><i class="ti ti-building" aria-hidden="true"></i><span>{{ p__('workspace-tab', 'General') }}</span></button>
+			<button type="button" role="tab" data-tab="members" :aria-selected="tab === 'members'" :class="{ active: tab === 'members' }" @click="go('members')"><i class="ti ti-users" aria-hidden="true"></i><span>{{ p__('workspace-tab', 'Members') }}</span></button>
+			<button type="button" role="tab" data-tab="agents" :aria-selected="tab === 'agents'" :class="{ active: tab === 'agents' }" x-show="$store.user.id == $store.workspace.owner.id" @click="go('agents')"><i class="ti ti-robot" aria-hidden="true"></i><span>{{ p__('workspace-tab', 'Agents') }}</span></button>
+			<button type="button" role="tab" data-tab="usage" :aria-selected="tab === 'usage'" :class="{ active: tab === 'usage' }" x-show="$store.user.id == $store.workspace.owner.id{{ user.role == 'admin' ? ' || true' : '' }}" @click="go('usage')"><i class="ti ti-chart-bar" aria-hidden="true"></i><span>{{ p__('workspace-tab', 'Usage') }}</span></button>
+			<button type="button" role="tab" data-tab="security" :aria-selected="tab === 'security'" :class="{ active: tab === 'security' }" @click="go('security')"><i class="ti ti-shield-lock" aria-hidden="true"></i><span>{{ p__('workspace-tab', 'Security') }}</span></button>
+		</div>
+		</div>
+
+		{# Tab « general » #}
+		<div class="contents" data-tab-panel="general" x-show="tab === 'general'">
 		<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
 			<h2>{{ p__('heading', 'General') }}</h2>
 
@@ -106,16 +124,16 @@
 			</section>
 		</template>
 
-		<section class="flex flex-wrap items-center justify-between gap-4 box" data-density="comfortable">
-			<div>
-				<h2>{{ p__('mcp', 'MCP connections') }}</h2>
-				<p class="mt-1 text-sm text-content-dimmed">{{ p__('mcp', "Connect MCP servers so this workspace's Agents can use their tools.") }}</p>
-			</div>
-			<a href="/app/settings/connections" class="button button-sm button-outline">{{ p__('mcp', 'Manage connections') }}</a>
-		</section>
+		{# Plugin-injected sections #}
+		{% for section in nav.app.workspace.sections.items|default([]) %}
+			{% if section.template is defined %}
+				{% include section.template %}
+			{% endif %}
+		{% endfor %}
+		</div>
 
-		{% include "snippets/missions/privacy-reviews.twig" %}
-
+		{# Tab « members » #}
+		<div class="contents" data-tab-panel="members" x-show="tab === 'members'" x-cloak>
 		<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
 			<div class="flex justify-between items-center">
 				<div>
@@ -429,100 +447,26 @@
 				</form>
 			</section>
 		</template>
+		</div>
 
+		{# Tab « agents » #}
+		<div class="contents" data-tab-panel="agents" x-show="tab === 'agents'" x-cloak>
 		{# Positions and who sees which Agent (trou n°3): the owner's alone. #}
 		<template x-if="$store.user.id == $store.workspace.owner.id">
 			<div class="contents" x-init="$store.agentAccess.load()">
-				<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
-					<div class="flex justify-between items-center gap-4">
-						<div>
-							<h2>{{ p__('heading', 'Positions') }}</h2>
-							<div class="text-sm text-content-dimmed">{{ __('Give each member their positions, one or several. Agents open to a position, or to a person.') }}</div>
-						</div>
-
-						<button type="button" class="w-9 h-9 rounded-full md:rounded-md md:w-auto button button-sm button-accent" @click="$store.agentAccess.edit()" :disabled="!$store.agentAccess.loaded || $store.agentAccess.failed">
-							<i class="ti ti-plus"></i>
-							<span class="hidden md:inline">{{ p__('button', 'Add position') }}</span>
-						</button>
-					</div>
-
-					<div x-show="!$store.agentAccess.loaded" class="h-12 loading" aria-hidden="true"></div>
-					<p class="text-sm text-content-dimmed" x-cloak x-show="$store.agentAccess.failed">{{ __('Positions couldn’t be loaded. Reload the page.') }}</p>
-
-					<template x-if="$store.agentAccess.draft">
-						<form class="flex flex-col gap-4 p-4 rounded-2xl bg-intermediate" @submit.prevent="$store.agentAccess.submitDraft()">
-							<div>
-								<label for="position-name">{{ p__('label', 'Position name') }}</label>
-								<input type="text" class="mt-2 input" id="position-name" required maxlength="80" x-model="$store.agentAccess.draft.name" x-init="$nextTick(() => $el.focus())" placeholder="{{ __('E.g. Media buyer')|e('html_attr') }}">
-							</div>
-							<div>
-								<label for="position-description">{{ p__('label', 'Description') }}</label>
-								<textarea class="mt-2 input" id="position-description" rows="3" maxlength="1000" x-model="$store.agentAccess.draft.description" placeholder="{{ __('What this person does. The Agents they launch read it.')|e('html_attr') }}"></textarea>
-							</div>
-							<div class="flex gap-2 justify-end">
-								<button type="button" class="button button-sm button-outline" @click="$store.agentAccess.draft = null">{{ p__('button', 'Cancel') }}</button>
-								<button type="submit" class="button button-sm button-accent" x-text="$store.agentAccess.draft.isNew ? '{{ p__('button', 'Add')|e('js') }}' : '{{ p__('button', 'Save changes')|e('js') }}'"></button>
-							</div>
-						</form>
-					</template>
-
-					<template x-if="$store.agentAccess.loaded && !$store.agentAccess.failed && !$store.agentAccess.positions.length && !$store.agentAccess.draft">
-						<p class="text-sm text-content-dimmed">{{ __('No position yet.') }}</p>
-					</template>
-
-					<ul class="flex flex-col gap-1" x-show="$store.agentAccess.positions.length">
-						<template x-for="p in $store.agentAccess.positions" :key="p.id">
-							<li class="flex gap-3 justify-between items-start p-3 box">
-								<div class="min-w-0">
-									<div class="flex gap-2 items-center">
-										<div class="font-bold" x-text="p.name"></div>
-										<span class="badge" x-text="'{{ __(':count member(s)')|e('js') }}'.replace(':count', $store.agentAccess.countIn(p.id))"></span>
-									</div>
-									<div class="text-xs text-content-dimmed" x-show="p.description" x-text="p.description"></div>
-								</div>
-
-								<div class="relative shrink-0" @click.outside="$refs.context.removeAttribute('data-open')">
-									{% include "snippets/context-menu-trigger.twig" with {
-										menu_ref: 'context',
-										label: __('Actions')
-									} only %}
-
-									<div class="menu" x-ref="context">
-										<ul>
-											<li>
-												<button class="menu-item" @click.prevent="$refs.context.removeAttribute('data-open'); $store.agentAccess.edit(p)">
-													<i class="ti ti-pencil"></i>
-													{{ p__('button', 'Edit') }}
-												</button>
-											</li>
-											<li>
-												<button class="menu-item" @click.prevent="$refs.context.removeAttribute('data-open'); $store.agentAccess.remove(p)">
-													<i class="ti ti-x"></i>
-													{{ p__('button', 'Delete') }}
-												</button>
-											</li>
-										</ul>
-									</div>
-								</div>
-							</li>
-						</template>
-					</ul>
-				</section>
-
-				{# 11/11, lot 3: the Agents the owner makes for this workspace, from the starting models. #}
-				<section class="grid grid-cols-1 gap-6 box" data-density="comfortable" data-testid="owned-agents"
-					x-init="$store.ownedAgents.load()" x-cloak
-					x-show="$store.ownedAgents.loaded && $store.ownedAgents.available && ($store.ownedAgents.agents.length || $store.ownedAgents.models.length)">
+				{# 12/11: one place for the Agents of the workspace: the platform's and the owner's own, as cards. #}
+				<section class="grid grid-cols-1 gap-6 box" data-density="comfortable" data-testid="owned-agents" x-init="$store.ownedAgents.load()">
 					<div class="flex gap-4 justify-between items-center">
 						<div>
-							<h2>{{ p__('heading', 'Your Agents') }}</h2>
+							<h2>{{ p__('heading', 'Agents') }}</h2>
 							<div class="text-sm text-content-dimmed">
-								{{ __('Agents you make for this workspace, from a starting model. No other workspace sees them.') }}
-								<span x-show="$store.ownedAgents.left !== null" x-text="'{{ __(':count more allowed by your plan.')|e('js') }}'.replace(':count', $store.ownedAgents.left)"></span>
+								{{ __('An Agent stays hidden from members until you open it. You always see every Agent.') }}
+								<span x-show="$store.ownedAgents.models.length && $store.ownedAgents.left !== null" x-text="'{{ __(':count more allowed by your plan.')|e('js') }}'.replace(':count', $store.ownedAgents.left)"></span>
 							</div>
 						</div>
 
 						<button type="button" class="w-9 h-9 rounded-full md:rounded-md md:w-auto button button-sm button-accent shrink-0" data-testid="owned-agent-new"
+							x-show="$store.ownedAgents.available && $store.ownedAgents.models.length"
 							@click="$store.ownedAgents.edit()" :disabled="!$store.ownedAgents.canCreate || $store.ownedAgents.draft !== null"
 							:title="$store.ownedAgents.left === 0 ? '{{ __('Your plan’s number of Agents is reached.')|e('js') }}' : ''">
 							<i class="ti ti-plus"></i>
@@ -598,66 +542,45 @@
 						</form>
 					</template>
 
-					<template x-if="!$store.ownedAgents.agents.length && !$store.ownedAgents.draft">
-						<p class="text-sm text-content-dimmed" x-text="$store.ownedAgents.left === 0 ? '{{ __('Your plan does not include Agents of your own yet.')|e('js') }}' : '{{ __('No Agent of your own yet.')|e('js') }}'"></p>
-					</template>
-
-					<ul class="flex flex-col gap-1" x-show="$store.ownedAgents.agents.length">
-						<template x-for="a in $store.ownedAgents.agents" :key="a.id">
-							<li class="flex gap-3 justify-between items-center p-3 box" data-testid="owned-agent">
-								<div class="min-w-0">
-									<div class="flex flex-wrap gap-2 items-center">
-										<div class="font-bold" x-text="a.name"></div>
-										<span class="badge" x-show="a.role" x-text="a.role"></span>
-										<span class="badge" x-show="!a.status">{{ __('Paused') }}</span>
-									</div>
-									<div class="text-xs text-content-dimmed">
-										<span x-show="a.template_name" x-text="'{{ __('Made from “:name”')|e('js') }}'.replace(':name', a.template_name)"></span>
-										<span x-show="a.automation" x-text="'· ' + '{{ __('works alone, :count credits per run')|e('js') }}'.replace(':count', a.max_credits)"></span>
-									</div>
-								</div>
-								<div class="flex gap-2 items-center shrink-0">
-									<button type="button" class="button button-sm button-outline" @click="$store.ownedAgents.edit(a)">
-										<i class="ti ti-pencil"></i>
-										<span class="hidden md:inline">{{ p__('button', 'Edit') }}</span>
-									</button>
-									<button type="button" class="button button-sm button-outline" :class="{ 'text-failure border-failure': $store.ownedAgents.removing === a.id }"
-										@click="$store.ownedAgents.remove(a)" @click.outside="if ($store.ownedAgents.removing === a.id) $store.ownedAgents.removing = null">
-										<i class="ti ti-trash"></i>
-										<span x-text="$store.ownedAgents.removing === a.id ? '{{ __('Remove for good?')|e('js') }}' : '{{ p__('button', 'Delete')|e('js') }}'" :class="{ 'hidden md:inline': $store.ownedAgents.removing !== a.id }"></span>
-									</button>
-								</div>
-							</li>
-						</template>
-					</ul>
-				</section>
-
-				<section class="grid grid-cols-1 gap-6 box" data-density="comfortable" x-show="$store.agentAccess.loaded && !$store.agentAccess.failed">
-					<div>
-						<h2>{{ p__('heading', 'Agents') }}</h2>
-						<div class="text-sm text-content-dimmed">{{ __('An Agent stays hidden from members until you open it. You always see every Agent.') }}</div>
-					</div>
-
-					<template x-if="!$store.agentAccess.agentList.length">
+					<div x-show="!$store.agentAccess.loaded" class="h-24 loading" aria-hidden="true"></div>
+					<template x-if="$store.agentAccess.loaded && !$store.agentAccess.agentList.length && !$store.ownedAgents.draft">
 						<p class="text-sm text-content-dimmed">{{ __('No Agent is open to this workspace yet.') }}</p>
 					</template>
 
-					<ul class="flex flex-col gap-1">
+					<ul class="grid gap-2 md:grid-cols-2" x-show="$store.agentAccess.agentList.length">
 						<template x-for="a in $store.agentAccess.agentList" :key="a.id">
-							<li class="flex flex-col gap-3 p-3 box">
-								<div class="flex gap-3 justify-between items-center">
-									<div class="min-w-0">
-										<div class="font-bold" x-text="a.name"></div>
-										<div class="text-xs text-content-dimmed" x-show="$store.agentAccess.audienceOf(a.id)">
-											{{ __('Open to:') }} <span x-text="$store.agentAccess.audienceOf(a.id)"></span>
+							<li class="flex flex-col gap-3 p-4 box" data-testid="agent-card" :class="{ 'md:col-span-2': $store.agentAccess.open === a.id }">
+								<div class="flex gap-3 items-start">
+									<span class="flex justify-center items-center rounded-full size-9 shrink-0 bg-intermediate" aria-hidden="true"><i class="text-lg ti ti-robot"></i></span>
+									<div class="min-w-0 grow">
+										<div class="flex flex-wrap gap-2 items-center">
+											<span class="font-bold" x-text="a.name"></span>
+											<span class="badge" x-show="$store.ownedAgents.mine(a.id)">{{ __('Made by you') }}</span>
 										</div>
-										<div class="mt-1 badge w-fit" x-show="!$store.agentAccess.audienceOf(a.id)">{{ __('Hidden from all members') }}</div>
+										<div class="text-xs text-content-dimmed line-clamp-2" x-show="a.usage" x-text="a.usage"></div>
 									</div>
-
-									<button type="button" class="shrink-0 button button-sm button-outline" @click="$store.agentAccess.open = $store.agentAccess.open === a.id ? null : a.id" :aria-expanded="$store.agentAccess.open === a.id">
+								</div>
+								<div class="text-xs text-content-dimmed" x-show="$store.agentAccess.audienceOf(a.id)">
+									{{ __('Open to:') }} <span class="text-content" x-text="$store.agentAccess.audienceOf(a.id)"></span>
+								</div>
+								<div class="badge w-fit" x-show="!$store.agentAccess.audienceOf(a.id)">{{ __('Hidden from all members') }}</div>
+								<div class="flex gap-2 items-center mt-auto">
+									<button type="button" class="button button-sm button-outline grow" @click="$store.agentAccess.open = $store.agentAccess.open === a.id ? null : a.id" :aria-expanded="$store.agentAccess.open === a.id">
 										<i class="ti ti-users"></i>
-										<span class="hidden md:inline">{{ p__('button', 'Choose who') }}</span>
+										<span>{{ p__('button', 'Choose who') }}</span>
 									</button>
+									<template x-if="$store.ownedAgents.mine(a.id)">
+										<div class="flex gap-2 items-center">
+											<button type="button" class="button button-sm button-outline" aria-label="{{ p__('button', 'Edit') }}" x-tooltip.raw="{{ p__('button', 'Edit') }}" @click="$store.ownedAgents.edit($store.ownedAgents.mine(a.id)); $nextTick(() => $store.ownedAgents.reveal())">
+												<i class="ti ti-pencil"></i>
+											</button>
+											<button type="button" class="button button-sm button-outline" :class="{ 'text-failure border-failure': $store.ownedAgents.removing === a.id }" aria-label="{{ p__('button', 'Delete') }}"
+												@click="$store.ownedAgents.remove($store.ownedAgents.mine(a.id))" @click.outside="if ($store.ownedAgents.removing === a.id) $store.ownedAgents.removing = null">
+												<i class="ti ti-trash"></i>
+												<span x-show="$store.ownedAgents.removing === a.id">{{ __('Remove for good?') }}</span>
+											</button>
+										</div>
+									</template>
 								</div>
 
 								<template x-if="$store.agentAccess.open === a.id">
@@ -705,58 +628,117 @@
 							</li>
 						</template>
 					</ul>
+
+					{# An Agent of the owner's put on pause is offered to nobody: it is kept here, to wake or remove. #}
+					<template x-if="$store.ownedAgents.paused.length">
+						<div class="flex flex-col gap-2">
+							<div class="text-xs font-semibold text-content-dimmed">{{ __('Paused') }}</div>
+							<ul class="flex flex-col gap-1">
+								<template x-for="a in $store.ownedAgents.paused" :key="a.id">
+									<li class="flex gap-3 justify-between items-center p-3 box" data-testid="owned-agent">
+										<div class="min-w-0">
+											<div class="font-bold" x-text="a.name"></div>
+											<div class="text-xs text-content-dimmed" x-show="a.template_name" x-text="'{{ __('Made from “:name”')|e('js') }}'.replace(':name', a.template_name)"></div>
+										</div>
+										<div class="flex gap-2 items-center shrink-0">
+											<button type="button" class="button button-sm button-outline" @click="$store.ownedAgents.edit(a); $nextTick(() => $store.ownedAgents.reveal())">
+												<i class="ti ti-pencil"></i>
+												<span class="hidden md:inline">{{ p__('button', 'Edit') }}</span>
+											</button>
+											<button type="button" class="button button-sm button-outline" :class="{ 'text-failure border-failure': $store.ownedAgents.removing === a.id }"
+												@click="$store.ownedAgents.remove(a)" @click.outside="if ($store.ownedAgents.removing === a.id) $store.ownedAgents.removing = null">
+												<i class="ti ti-trash"></i>
+												<span x-text="$store.ownedAgents.removing === a.id ? '{{ __('Remove for good?')|e('js') }}' : '{{ p__('button', 'Delete')|e('js') }}'" :class="{ 'hidden md:inline': $store.ownedAgents.removing !== a.id }"></span>
+											</button>
+										</div>
+									</li>
+								</template>
+							</ul>
+						</div>
+					</template>
+				</section>
+
+				<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
+					<div class="flex justify-between items-center gap-4">
+						<div>
+							<h2>{{ p__('heading', 'Positions') }}</h2>
+							<div class="text-sm text-content-dimmed">{{ __('Give each member their positions, one or several. Agents open to a position, or to a person.') }}</div>
+						</div>
+
+						<button type="button" class="w-9 h-9 rounded-full md:rounded-md md:w-auto button button-sm button-accent" @click="$store.agentAccess.edit()" :disabled="!$store.agentAccess.loaded || $store.agentAccess.failed">
+							<i class="ti ti-plus"></i>
+							<span class="hidden md:inline">{{ p__('button', 'Add position') }}</span>
+						</button>
+					</div>
+
+					<div x-show="!$store.agentAccess.loaded" class="h-12 loading" aria-hidden="true"></div>
+					<p class="text-sm text-content-dimmed" x-cloak x-show="$store.agentAccess.failed">{{ __('Positions couldn’t be loaded. Reload the page.') }}</p>
+
+					<template x-if="$store.agentAccess.draft">
+						<form class="flex flex-col gap-4 p-4 rounded-2xl bg-intermediate" @submit.prevent="$store.agentAccess.submitDraft()">
+							<div>
+								<label for="position-name">{{ p__('label', 'Position name') }}</label>
+								<input type="text" class="mt-2 input" id="position-name" required maxlength="80" x-model="$store.agentAccess.draft.name" x-init="$nextTick(() => $el.focus())" placeholder="{{ __('E.g. Media buyer')|e('html_attr') }}">
+							</div>
+							<div>
+								<label for="position-description">{{ p__('label', 'Description') }}</label>
+								<textarea class="mt-2 input" id="position-description" rows="3" maxlength="1000" x-model="$store.agentAccess.draft.description" placeholder="{{ __('What this person does. The Agents they launch read it.')|e('html_attr') }}"></textarea>
+							</div>
+							<div class="flex gap-2 justify-end">
+								<button type="button" class="button button-sm button-outline" @click="$store.agentAccess.draft = null">{{ p__('button', 'Cancel') }}</button>
+								<button type="submit" class="button button-sm button-accent" x-text="$store.agentAccess.draft.isNew ? '{{ p__('button', 'Add')|e('js') }}' : '{{ p__('button', 'Save changes')|e('js') }}'"></button>
+							</div>
+						</form>
+					</template>
+
+					<template x-if="$store.agentAccess.loaded && !$store.agentAccess.failed && !$store.agentAccess.positions.length && !$store.agentAccess.draft">
+						<p class="text-sm text-content-dimmed">{{ __('No position yet.') }}</p>
+					</template>
+
+					<ul class="flex flex-col gap-1" x-show="$store.agentAccess.positions.length">
+						<template x-for="p in $store.agentAccess.positions" :key="p.id">
+							<li class="flex gap-3 justify-between items-start p-3 box">
+								<div class="min-w-0">
+									<div class="flex gap-2 items-center">
+										<div class="font-bold" x-text="p.name"></div>
+										<span class="badge" x-text="'{{ __(':count member(s)')|e('js') }}'.replace(':count', $store.agentAccess.countIn(p.id))"></span>
+									</div>
+									<div class="text-xs text-content-dimmed" x-show="p.description" x-text="p.description"></div>
+								</div>
+
+								<div class="relative shrink-0" @click.outside="$refs.context.removeAttribute('data-open')">
+									{% include "snippets/context-menu-trigger.twig" with {
+										menu_ref: 'context',
+										label: __('Actions')
+									} only %}
+
+									<div class="menu" x-ref="context">
+										<ul>
+											<li>
+												<button class="menu-item" @click.prevent="$refs.context.removeAttribute('data-open'); $store.agentAccess.edit(p)">
+													<i class="ti ti-pencil"></i>
+													{{ p__('button', 'Edit') }}
+												</button>
+											</li>
+											<li>
+												<button class="menu-item" @click.prevent="$refs.context.removeAttribute('data-open'); $store.agentAccess.remove(p)">
+													<i class="ti ti-x"></i>
+													{{ p__('button', 'Delete') }}
+												</button>
+											</li>
+										</ul>
+									</div>
+								</div>
+							</li>
+						</template>
+					</ul>
 				</section>
 			</div>
 		</template>
+		</div>
 
-		{# What platform administrators opened here without their own access (trou n°6): the owner's alone. #}
-		<template x-if="$store.user.id == $store.workspace.owner.id">
-			<section class="grid grid-cols-1 gap-6 box" data-density="comfortable" x-data="adminAccessLog()" x-init="load()">
-				<div class="flex flex-wrap gap-4 justify-between items-start">
-					<div>
-						<h2>{{ p__('heading', 'Administrator access') }}</h2>
-						<div class="text-sm text-content-dimmed">{{ __('What the platform administrators opened in this workspace without access of their own. The journal is sealed and cannot be altered.') }}</div>
-					</div>
-					<a class="button button-sm button-outline" :href="csvHref()" download>
-						<i class="ti ti-download"></i>
-						<span>{{ p__('button', 'Export as CSV') }}</span>
-					</a>
-				</div>
-
-				<div class="md:w-80" x-show="folders.length">
-					<label for="admin-access-folder">{{ p__('label', 'Folder') }}</label>
-					<select class="mt-2 input" id="admin-access-folder" x-model="folder" @change="load()">
-						<option value="">{{ __('All folders') }}</option>
-						<template x-for="f in folders" :key="f.id">
-							<option :value="f.id" x-text="f.name"></option>
-						</template>
-					</select>
-				</div>
-
-				<div x-show="!loaded" class="h-12 loading" aria-hidden="true"></div>
-				<p class="text-sm text-content-dimmed" x-cloak x-show="loaded && failed">{{ __('The journal couldn’t be read. Reload the page.') }}</p>
-				<p class="text-sm text-content-dimmed" x-cloak x-show="loaded && !failed && !entries.length">{{ __('No administrator access recorded.') }}</p>
-
-				<ul class="flex flex-col gap-1" x-cloak x-show="entries.length">
-					<template x-for="(e, i) in entries" :key="i">
-						<li class="flex flex-wrap gap-x-3 gap-y-1 justify-between items-center p-3 box">
-							<div class="min-w-0">
-								<div class="flex gap-2 items-center">
-									<span class="badge" x-text="kind(e)"></span>
-									<span class="font-bold truncate" x-text="e.item || '—'"></span>
-								</div>
-								<div class="text-xs text-content-dimmed" x-show="e.folder" x-text="e.folder"></div>
-							</div>
-							<div class="text-xs text-right text-content-dimmed">
-								<div x-text="e.admin || '—'"></div>
-								<div x-text="when(e)"></div>
-							</div>
-						</li>
-					</template>
-				</ul>
-			</section>
-		</template>
-
+		{# Tab « usage » #}
+		<div class="contents" data-tab-panel="usage" x-show="tab === 'usage'" x-cloak>
 		{# What each member spent (t29): the owner's and the admins' view, read by the API under the same rule. #}
 		<template x-if="$store.user.id == $store.workspace.owner.id{{ user.role == 'admin' ? ' || true' : '' }}">
 			<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
@@ -1053,13 +1035,77 @@
 				</form>
 			</x-form>
 		{% endif %}
+		</div>
 
-		{# Plugin-injected sections #}
-		{% for section in nav.app.workspace.sections.items|default([]) %}
-			{% if section.template is defined %}
-				{% include section.template %}
-			{% endif %}
-		{% endfor %}
+		{# Tab « security » #}
+		<div class="contents" data-tab-panel="security" x-show="tab === 'security'" x-cloak>
+		{# What platform administrators opened here without their own access (trou n°6): the owner's alone. #}
+		<template x-if="$store.user.id == $store.workspace.owner.id">
+			<section class="grid grid-cols-1 gap-6 box" data-density="comfortable" x-data="adminAccessLog()" x-init="load()">
+				<div class="flex flex-wrap gap-4 justify-between items-start">
+					<div>
+						<h2>{{ p__('heading', 'Administrator access') }}</h2>
+						<div class="text-sm text-content-dimmed">{{ __('What the platform administrators opened in this workspace without access of their own. The journal is sealed and cannot be altered.') }}</div>
+					</div>
+					<a class="button button-sm button-outline" :href="csvHref()" download>
+						<i class="ti ti-download"></i>
+						<span>{{ p__('button', 'Export as CSV') }}</span>
+					</a>
+				</div>
+
+				<div class="md:w-80" x-show="folders.length">
+					<label for="admin-access-folder">{{ p__('label', 'Folder') }}</label>
+					<select class="mt-2 input" id="admin-access-folder" x-model="folder" @change="load()">
+						<option value="">{{ __('All folders') }}</option>
+						<template x-for="f in folders" :key="f.id">
+							<option :value="f.id" x-text="f.name"></option>
+						</template>
+					</select>
+				</div>
+
+				<div x-show="!loaded" class="h-12 loading" aria-hidden="true"></div>
+				<p class="text-sm text-content-dimmed" x-cloak x-show="loaded && failed">{{ __('The journal couldn’t be read. Reload the page.') }}</p>
+				<p class="text-sm text-content-dimmed" x-cloak x-show="loaded && !failed && !entries.length">{{ __('No administrator access recorded.') }}</p>
+
+				<ul class="flex flex-col gap-1" x-cloak x-show="entries.length">
+					<template x-for="(e, i) in (all ? entries : entries.slice(0, 5))" :key="i">
+						<li class="flex flex-wrap gap-x-3 gap-y-1 justify-between items-center p-3 box">
+							<div class="min-w-0">
+								<div class="flex gap-2 items-center">
+									<span class="badge" x-text="kind(e)"></span>
+									<span class="font-bold truncate" x-text="e.item || '—'"></span>
+								</div>
+								<div class="text-xs text-content-dimmed" x-show="e.folder" x-text="e.folder"></div>
+							</div>
+							<div class="text-xs text-right text-content-dimmed">
+								<div x-text="e.admin || '—'"></div>
+								<div x-text="when(e)"></div>
+							</div>
+						</li>
+					</template>
+				</ul>
+				<button type="button" class="self-start button button-sm button-outline w-fit" data-testid="admin-access-more" x-cloak x-show="entries.length > 5" @click="all = !all"
+					x-text="all ? '{{ p__('button', 'Show less')|e('js') }}' : '{{ __('See all (:count)')|e('js') }}'.replace(':count', entries.length)"></button>
+			</section>
+		</template>
+
+		{% include "snippets/missions/privacy-reviews.twig" %}
+
+		<section class="flex flex-wrap items-center justify-between gap-4 box" data-density="comfortable">
+			<div>
+				<h2>{{ p__('mcp', 'MCP connections') }}</h2>
+				<p class="mt-1 text-sm text-content-dimmed">{{ p__('mcp', "Connect MCP servers so this workspace's Agents can use their tools.") }}</p>
+			</div>
+			<a href="/app/settings/connections" class="button button-sm button-outline">{{ p__('mcp', 'Manage connections') }}</a>
+		</section>
+
+		<section class="flex flex-wrap items-center justify-between gap-4 box" data-density="comfortable">
+			<div>
+				<h2>{{ p__('heading', 'Workspace identifier') }}</h2>
+				<p class="mt-1 text-sm text-content-dimmed">{{ __('Useful when you contact support.') }}</p>
+			</div>
+			<x-uuid x-text="$store.workspace.id"></x-uuid>
+		</section>
 
 		<template x-if="$store.user.id == $store.workspace.owner.id && $store.user.owned_workspaces.length > 1">
 			<section class="flex flex-col gap-6 box" data-density="comfortable">
@@ -1079,6 +1125,7 @@
 				</div>
 			</section>
 		</template>
+		</div>
 	</div>
 
 	{% include "sections/delete-modal.twig" with {

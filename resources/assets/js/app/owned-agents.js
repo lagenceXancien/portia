@@ -90,6 +90,8 @@ export function ownedAgents() {
             if (!link) return;
             window.history.replaceState({}, '', window.location.pathname + window.location.hash);
             if (!this.available || !this.canCreate) return;
+            // The form lives in the « Agents » tab of the page.
+            window.dispatchEvent(new CustomEvent('workspace-tab', { detail: 'agents' }));
             this.edit();
             this.draft.name = link.name;
             this.draft.usage = link.usage;
@@ -120,6 +122,10 @@ export function ownedAgents() {
         get left() { return left(this.cap, this.agents.length); },
         get canCreate() { return this.models.length > 0 && this.left !== 0; },
         modelOf(id) { return this.models.find((model) => model.id === id) || null; },
+        /** The owner's own Agent of that id, or null: its card then offers to change and remove it. */
+        mine(id) { return this.agents.find((agent) => agent.id === id) || null; },
+        /** On pause, an Agent is offered to nobody, so it has no card: it is listed apart. */
+        get paused() { return this.agents.filter((agent) => !agent.status); },
 
         edit(agent = null) { this.draft = draftOf(agent, this.models); },
 
