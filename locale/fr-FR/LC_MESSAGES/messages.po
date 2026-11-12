@@ -50377,3 +50377,9 @@ msgstr "Créé par vous"
 
 msgid "See all (:count)"
 msgstr "Voir tout (:count)"
+
+msgid "Search a folder, a document, a person…"
+msgstr "Rechercher un dossier, un document, une personne…"
+
+msgid "Nothing in the journal matches this search."
+msgstr "Rien dans le journal ne correspond à cette recherche."
