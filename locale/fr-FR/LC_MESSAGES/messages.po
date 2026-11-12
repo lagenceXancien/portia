@@ -50380,3 +50380,41 @@ msgstr "Rechercher un nom, un e-mail, un poste…"
 
 msgid "Nobody matches this search."
 msgstr "Personne ne correspond à cette recherche."
+
+msgctxt "label"
+msgid "Shared workspaces"
+msgstr "Espaces partagés"
+
+msgid "On a personal workspace: how many shared workspaces its owner may create. Each shared workspace then takes its own plan. Zero: none. Blank: no limit."
+msgstr "Sur un espace personnel : nombre d’espaces partagés que son propriétaire peut créer. Chaque espace partagé prend ensuite son propre forfait. Zéro : aucun. Vide : sans limite."
+
+msgid "Your plan allows no more shared workspaces."
+msgstr "Votre forfait ne permet pas d’autre espace partagé."
+
+msgid "A personal workspace has no members. Create a shared workspace to work together."
+msgstr "Un espace personnel n’a pas de membres. Créez un espace partagé pour travailler à plusieurs."
+
+msgctxt "label"
+msgid "For which workspace"
+msgstr "Pour quel espace"
+
+msgctxt "input-value"
+msgid "Both kinds"
+msgstr "Les deux"
+
+msgctxt "input-value"
+msgid "Personal workspace"
+msgstr "Espace personnel"
+
+msgctxt "input-value"
+msgid "Shared workspace (team)"
+msgstr "Espace partagé (équipe)"
+
+msgid "A personal workspace holds one person and says how many shared workspaces they may create. A shared workspace holds a team and says how many members and Agents it may have."
+msgstr "Un espace personnel est à une seule personne et dit combien d’espaces partagés elle peut créer. Un espace partagé accueille une équipe et dit combien de membres et d’Agents il peut avoir."
+
+msgid "Only the plans made for a workspace are offered to it, and no other may be taken."
+msgstr "Un espace ne voit que les forfaits faits pour lui, et ne peut pas en prendre d’autre."
+
+msgid "This plan is not made for this kind of workspace."
+msgstr "Ce forfait n’est pas fait pour ce type d’espace."

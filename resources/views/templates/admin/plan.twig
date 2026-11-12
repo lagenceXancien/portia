@@ -381,7 +381,23 @@ plan(
 						<input type="number" id="credit-count" name="title" class="mt-2 input" autocomplete="off" :placeholder="plan.credit_count || `{{ __('Unlimited') }}`" x-model="model.credit_count"/>
 					</div>
 
+					{# 12/11: which workspace the plan is for; the form then shows only what counts for it. #}
 					<template x-if="model.billing_cycle != 'one-time'">
+						<div class="md:col-span-2">
+							<label for="workspace-kind">{{ p__('label', 'For which workspace') }}</label>
+							<select id="workspace-kind" class="mt-2 input" x-model="model.config.workspace_kind" data-testid="plan-workspace-kind">
+								<option value="" :selected="!model.config.workspace_kind">{{ p__('input-value', 'Both kinds') }}</option>
+								<option value="personal" :selected="model.config.workspace_kind === 'personal'">{{ p__('input-value', 'Personal workspace') }}</option>
+								<option value="shared" :selected="model.config.workspace_kind === 'shared'">{{ p__('input-value', 'Shared workspace (team)') }}</option>
+							</select>
+							<ul class="info mt-2">
+								<li>{{ __('A personal workspace holds one person and says how many shared workspaces they may create. A shared workspace holds a team and says how many members and Agents it may have.') }}</li>
+								<li>{{ __('Only the plans made for a workspace are offered to it, and no other may be taken.') }}</li>
+							</ul>
+						</div>
+					</template>
+
+					<template x-if="model.billing_cycle != 'one-time' && model.config.workspace_kind !== 'personal'">
 						<div class="md:col-span-2">
 							<label for="member-cap" class="flex gap-2 items-center">
 								{{ p__('label', 'Member cap') }}
@@ -1235,7 +1251,13 @@ plan(
 								<ul class="info mt-2"><li>{{ __('Agent routines active at the same time in a workspace. Zero: the plan allows none.') }}</li></ul>
 							</div>
 
-							<div>
+							<div x-show="model.config.workspace_kind !== 'shared'">
+								<label for="shared-workspaces">{{ p__('label', 'Shared workspaces') }}</label>
+								<input type="number" id="shared-workspaces" class="mt-2 input" autocomplete="off" min="0" step="1" placeholder="{{ __('Unlimited') }}" x-model="model.config.shared_workspaces"/>
+								<ul class="info mt-2"><li>{{ __('On a personal workspace: how many shared workspaces its owner may create. Each shared workspace then takes its own plan. Zero: none. Blank: no limit.') }}</li></ul>
+							</div>
+
+							<div x-show="model.config.workspace_kind !== 'personal'">
 								<label for="owned-agents">{{ p__('label', 'Agents made by the workspace’s owner') }}</label>
 								<input type="number" id="owned-agents" class="mt-2 input" autocomplete="off" min="0" step="1" placeholder="{{ __('Unlimited') }}" x-model="model.config.owned_agents"/>
 								<ul class="info mt-2"><li>{{ __('How many Agents the owner of a shared workspace may make from the starting models. Zero: none. Blank: no limit.') }}</li></ul>
