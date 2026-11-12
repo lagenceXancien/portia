@@ -35,7 +35,8 @@
 	#}
 	<div class="flex flex-col gap-2" data-testid="workspace-tabs"
 		x-data="{ tab: (window.location.hash.match(/^#(general|members|agents|usage|security)$/) || [])[1] || 'general', go(name) { this.tab = name; window.history.replaceState(null, '', window.location.pathname + window.location.search + '#' + name); } }"
-		@workspace-tab.window="go($event.detail)">
+		@workspace-tab.window="go($event.detail)"
+		x-init="$nextTick(() => { const b = $el.querySelector(`[data-tab='${tab}']`); if (b && b.style.display === 'none') go('general'); })">
 		<div class="overflow-x-auto pb-1">
 		<div class="tabs w-fit" role="tablist" aria-label="{{ p__('heading', 'Workspace')|e('html_attr') }}">
 			<button type="button" role="tab" class="flex gap-1.5 items-center" data-tab="general" :aria-selected="tab === 'general'" :class="{ active: tab === 'general' }" @click="go('general')"><i class="ti ti-building" aria-hidden="true"></i><span>{{ p__('workspace-tab', 'General') }}</span></button>
@@ -134,7 +135,7 @@
 
 		{# Tab « members » #}
 		<div class="contents" data-tab-panel="members" x-show="tab === 'members'" x-cloak>
-		<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
+		<section class="grid grid-cols-1 gap-6 box" data-density="comfortable" data-testid="members" x-data="{ q: '', has(...parts) { const plain = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); const words = plain(this.q).split(/\s+/).filter(Boolean); const line = plain(parts.join(' ')); return words.every((w) => line.includes(w)); }, get count() { return $store.workspace.users.length + 1; } }">
 			<div class="flex justify-between items-center">
 				<div>
 					<h2>{{ p__('heading', 'Team') }}</h2>
@@ -164,8 +165,16 @@
 				</template>
 			</div>
 
+			{# 12/11: a dozen people are searched, not scrolled: by name, e-mail or position. #}
+			<div class="relative" x-show="count + $store.workspace.invitations.length > 5">
+				<label class="sr-only" for="members-search">{{ p__('label', 'Search') }}</label>
+				<i class="absolute left-3.5 top-1/2 -translate-y-1/2 ti ti-search text-content-dimmed" aria-hidden="true"></i>
+				<input type="search" class="ps-10 input" id="members-search" data-testid="members-search" x-model.debounce.150ms="q" autocomplete="off"
+					placeholder="{{ __('Search a name, an e-mail, a position…')|e('html_attr') }}">
+			</div>
+
 			<ul class="flex flex-col gap-1">
-				<li class="grid relative grid-cols-4 md:grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-center p-3 box" x-data>
+				<li class="grid relative grid-cols-4 md:grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-center p-3 box" x-data x-show="has($store.workspace.owner.first_name, $store.workspace.owner.last_name, $store.workspace.owner.email, $store.agentAccess.positionNames($store.workspace.owner.id))">
 					<div class="flex col-span-3 gap-3 items-start md:col-span-1">
 						<x-avatar :title="`${$store.workspace.owner.first_name} ${$store.workspace.owner.last_name}`" :src="$store.workspace.owner.avatar"></x-avatar>
 
@@ -231,7 +240,7 @@
 				</li>
 
 				<template x-for="u in $store.workspace.users" :key="u.id">
-					<li class="grid relative grid-cols-4 md:grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-center p-3 box" x-data>
+					<li class="grid relative grid-cols-4 md:grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-center p-3 box" x-data x-show="has(u.first_name, u.last_name, u.email, $store.agentAccess.positionNames(u.id))">
 						<div class="flex col-span-3 gap-3 items-start md:col-span-1">
 							<x-avatar :title="`${u.first_name} ${u.last_name}`" :src="u.avatar"></x-avatar>
 
@@ -351,7 +360,7 @@
 				</template>
 
 				<template x-for="u in $store.workspace.invitations" :key="u.id">
-					<li class="grid relative grid-cols-4 md:grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-center p-3 box" x-data>
+					<li class="grid relative grid-cols-4 md:grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-center p-3 box" x-data x-show="has(u.email)">
 						<div class="flex col-span-3 gap-3 items-start md:col-span-1">
 							<x-avatar :title="u.email"></x-avatar>
 
@@ -414,6 +423,8 @@
 												</button>
 											</li>
 										</ul>
+
+			<p class="text-sm text-content-dimmed" x-cloak x-show="q && !$el.parentElement.querySelector('ul > li:not([style*=\'display: none\'])')">{{ __('Nobody matches this search.') }}</p>
 									</div>
 								</div>
 							</template>

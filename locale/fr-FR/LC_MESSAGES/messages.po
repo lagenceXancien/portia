@@ -50374,3 +50374,9 @@ msgstr "Rechercher un dossier, un document, une personne…"
 
 msgid "Nothing in the journal matches this search."
 msgstr "Rien dans le journal ne correspond à cette recherche."
+
+msgid "Search a name, an e-mail, a position…"
+msgstr "Rechercher un nom, un e-mail, un poste…"
+
+msgid "Nobody matches this search."
+msgstr "Personne ne correspond à cette recherche."
