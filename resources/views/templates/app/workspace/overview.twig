@@ -43,7 +43,7 @@
 			<button type="button" role="tab" class="flex gap-1.5 items-center" data-tab="members" :aria-selected="tab === 'members'" :class="{ active: tab === 'members' }" @click="go('members')"><i class="ti ti-users" aria-hidden="true"></i><span>{{ p__('workspace-tab', 'Members') }}</span></button>
 			<button type="button" role="tab" class="flex gap-1.5 items-center" data-tab="agents" :aria-selected="tab === 'agents'" :class="{ active: tab === 'agents' }" x-show="$store.user.id == $store.workspace.owner.id" @click="go('agents')"><i class="ti ti-robot" aria-hidden="true"></i><span>{{ p__('workspace-tab', 'Agents') }}</span></button>
 			<button type="button" role="tab" class="flex gap-1.5 items-center" data-tab="usage" :aria-selected="tab === 'usage'" :class="{ active: tab === 'usage' }" x-show="$store.user.id == $store.workspace.owner.id{{ user.role == 'admin' ? ' || true' : '' }}" @click="go('usage')"><i class="ti ti-chart-bar" aria-hidden="true"></i><span>{{ p__('workspace-tab', 'Usage') }}</span></button>
-			<button type="button" role="tab" class="flex gap-1.5 items-center" data-tab="security" :aria-selected="tab === 'security'" :class="{ active: tab === 'security' }" @click="go('security')"><i class="ti ti-shield-lock" aria-hidden="true"></i><span>{{ p__('workspace-tab', 'Security') }}</span></button>
+			<button type="button" role="tab" class="flex gap-1.5 items-center" data-tab="security" :aria-selected="tab === 'security'" :class="{ active: tab === 'security' }" x-show="$store.user.id == $store.workspace.owner.id" @click="go('security')"><i class="ti ti-shield-lock" aria-hidden="true"></i><span>{{ p__('workspace-tab', 'Security') }}</span></button>
 		</div>
 		</div>
 
@@ -131,6 +131,14 @@
 				{% include section.template %}
 			{% endif %}
 		{% endfor %}
+
+		<section class="flex flex-wrap items-center justify-between gap-4 box" data-density="comfortable">
+			<div>
+				<h2>{{ p__('heading', 'Workspace identifier') }}</h2>
+				<p class="mt-1 text-sm text-content-dimmed">{{ __('Useful when you contact support.') }}</p>
+			</div>
+			<x-uuid x-text="$store.workspace.id"></x-uuid>
+		</section>
 		</div>
 
 		{# Tab « members » #}
@@ -1118,14 +1126,6 @@
 				<p class="mt-1 text-sm text-content-dimmed">{{ p__('mcp', "Connect MCP servers so this workspace's Agents can use their tools.") }}</p>
 			</div>
 			<a href="/app/settings/connections" class="button button-sm button-outline">{{ p__('mcp', 'Manage connections') }}</a>
-		</section>
-
-		<section class="flex flex-wrap items-center justify-between gap-4 box" data-density="comfortable">
-			<div>
-				<h2>{{ p__('heading', 'Workspace identifier') }}</h2>
-				<p class="mt-1 text-sm text-content-dimmed">{{ __('Useful when you contact support.') }}</p>
-			</div>
-			<x-uuid x-text="$store.workspace.id"></x-uuid>
 		</section>
 
 		<template x-if="$store.user.id == $store.workspace.owner.id && $store.user.owned_workspaces.length > 1">
