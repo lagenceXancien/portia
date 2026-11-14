@@ -568,6 +568,10 @@
 							} else if (type === 'tool' && part.name === 'schedule_agent' && part.result) {
 								flush();
 								result.push({ type: 'agent_schedule', part });
+							} else if (type === 'tool' && part.name === 'agent_sheet' && String(part.result || '').startsWith('{')) {
+								// The sheet of an Agent the chat wrote (14/11): its own card, opened on the Agent's page.
+								flush();
+								result.push({ type: 'agent_sheet', part });
 							} else if (type === 'tool' && part.name === 'call_agent' && part.result) {
 								// L'Agent mobilisé par le chat : sa propre carte, avec l'accord
 								// à donner puis le suivi du travail.
@@ -924,6 +928,10 @@
 
 							<template x-if="group.type === 'agent_schedule' && {{ ref }}.role == 'assistant'">
 								{% include "/snippets/chat/agent-schedule.twig" %}
+							</template>
+
+							<template x-if="group.type === 'agent_sheet' && {{ ref }}.role == 'assistant'">
+								{% include "/snippets/chat/agent-sheet.twig" %}
 							</template>
 
 
