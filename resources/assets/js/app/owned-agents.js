@@ -8,7 +8,10 @@ export function refusal(code) {
         agent_budget_required: __('Give a budget per run: an Agent that works alone always has one.'),
         agent_template_not_found: __('This starting model is no longer offered. Choose another.'),
         agent_definition_changed: __('This Agent was changed elsewhere. Reload the page and try again.'),
-        invalid_agent_definition: __('Give the Agent a name, and keep its instructions under 8,000 characters.'),
+        invalid_agent_definition: __('Give the Agent a name and instructions.'),
+        agent_model_not_available: __('Choose a model your plan offers.'),
+        agent_base_required: __('Agents made from scratch are not offered yet. Start from a model.'),
+        agent_tool_unavailable: __('One of the chosen actions is no longer offered. Untick it.'),
         workspace_owner_required: __('Only the owner of a shared workspace makes Agents.'),
     })[code] || __('The Agent couldn’t be saved. Reload the page and try again.');
 }
@@ -18,18 +21,38 @@ export function left(cap, count) {
     return cap === null || cap === undefined ? null : Math.max(0, cap - count);
 }
 
-/** The form of an Agent: a new one from a starting model, or one already made. */
-export function draftOf(agent, models) {
+/** What an Agent made from scratch may do in Portia until the owner says otherwise: everything, like the platform's. */
+export function accessDefaults() {
+    return { folders: 'write', pages: 'write', library: 'write', documents: 'write', media: 'write', documents_scope: 'workspace' };
+}
+
+/** What only an Agent made from scratch carries (14/11, step 2): the owner sets it all, the engine aside. */
+function scratchOf(agent, scratch) {
+    return {
+        model: agent?.model || scratch?.models?.[0]?.id || '', tools: agent?.tools ?? null,
+        gestures: [...(agent?.gestures || [])], gestures_ask: [...(agent?.gestures_ask || [])],
+        connectors: [...(agent?.connectors || [])], connector_actions: { ...(agent?.connector_actions || {}) },
+        portia_access: { ...accessDefaults(), ...(agent?.portia_access || {}) }, mcp: agent?.mcp === true, run_budget: agent?.run_budget ?? '',
+    };
+}
+
+/**
+ * The form of an Agent: a new one, made from scratch when the platform offers it (14/11: the owner is not
+ * limited to the administrator's models), else on the first starting model; or one already made.
+ */
+export function draftOf(agent, models, scratch = null) {
     if (agent) {
         return {
             id: agent.id, revision: agent.revision, template_id: agent.template_id, name: agent.name, role: agent.role, usage: agent.usage,
             instructions: agent.instructions, automation: agent.automation, max_credits: agent.max_credits ?? '', status: agent.status,
+            ...(agent.template_id ? {} : scratchOf(agent, scratch)),
         };
     }
 
+    const fromScratch = (scratch?.models || []).length > 0;
     return {
-        id: null, key: crypto.randomUUID(), template_id: models[0]?.id || '', name: '', role: '', usage: '', instructions: '',
-        automation: false, max_credits: '', status: true,
+        id: null, key: crypto.randomUUID(), template_id: fromScratch ? '' : models[0]?.id || '', name: '', role: '', usage: '', instructions: '',
+        automation: false, max_credits: '', status: true, ...(fromScratch ? scratchOf(null, scratch) : {}),
     };
 }
 
@@ -55,6 +78,12 @@ export function bodyOf(draft) {
         instructions: draft.instructions.trim(), status: draft.status,
         automation: { enabled: draft.automation, max_credits: draft.automation ? Number(draft.max_credits) || null : null },
         ...(draft.id ? { revision: draft.revision } : {}),
+        ...(draft.template_id ? {} : {
+            model: draft.model, ...(draft.tools === null ? {} : { tools: draft.tools }),
+            gestures: draft.gestures, gestures_ask: draft.gestures_ask.filter((name) => draft.gestures.includes(name)),
+            connectors: draft.connectors, connector_actions: draft.connector_actions, portia_access: draft.portia_access,
+            mcp: { accepts: draft.mcp }, ...(Number(draft.run_budget) > 0 ? { run_budget: Number(draft.run_budget) } : {}),
+        }),
     };
 }
 
@@ -69,6 +98,7 @@ export function ownedAgents() {
         available: false,
         agents: [],
         models: [],
+        scratch: { models: [], connectors: [] },
         cap: 0,
         draft: null,
         saving: false,
@@ -95,7 +125,7 @@ export function ownedAgents() {
             this.edit();
             this.draft.name = link.name;
             this.draft.usage = link.usage;
-            this.draft.automation = link.alone && this.modelOf(this.draft.template_id)?.automation === true;
+            this.draft.automation = link.alone && (!this.draft.template_id || this.modelOf(this.draft.template_id)?.automation === true);
             this.reveal();
         },
 
@@ -116,18 +146,72 @@ export function ownedAgents() {
         apply(data) {
             this.agents = data.agents || [];
             this.models = data.models || [];
+            this.scratch = data.scratch || { models: [], connectors: [] };
             this.cap = data.cap ?? null;
         },
 
+        // An Agent made from scratch (14/11, step 2): the sheet's own choices.
+        get fromScratch() { return this.draft !== null && !this.draft.template_id; },
+        scratchModel() { return this.scratch.models.find((model) => model.id === this.draft?.model) || null; },
+        startFromScratch() {
+            Object.assign(this.draft, { template_id: '', ...scratchOf(null, this.scratch) });
+        },
+        actionOn(name) { return this.draft.tools === null || this.draft.tools.includes(name); },
+        toggleTool(name, on) {
+            const all = (this.scratchModel()?.tools || []).map((tool) => tool.name);
+            const current = this.draft.tools === null ? all : this.draft.tools;
+            this.draft.tools = on ? [...new Set([...current, name])] : current.filter((value) => value !== name);
+        },
+        gestureMode(name) { return !this.draft.gestures.includes(name) ? 'off' : (this.draft.gestures_ask.includes(name) ? 'ask' : 'on'); },
+        setGestureMode(name, mode) {
+            this.draft.gestures = mode === 'off' ? this.draft.gestures.filter((value) => value !== name) : [...new Set([...this.draft.gestures, name])];
+            this.draft.gestures_ask = mode === 'ask' ? [...new Set([...this.draft.gestures_ask, name])] : this.draft.gestures_ask.filter((value) => value !== name);
+        },
+        toggleConnector(toolkit, on) {
+            this.draft.connectors = on ? [...new Set([...this.draft.connectors, toolkit])] : this.draft.connectors.filter((value) => value !== toolkit);
+        },
+        // A connector's actions, as on the platform's sheet: none ticked means all of them.
+        connectorActions: {},
+        connectorQuery: {},
+        async loadConnectorActions(toolkit) {
+            if (this.connectorActions[toolkit]) return;
+            try { this.connectorActions = { ...this.connectorActions, [toolkit]: (await api.get('/missions/owned-agents', { toolkit })).data.data || [] }; }
+            catch (_) { this.connectorActions = { ...this.connectorActions, [toolkit]: [] }; }
+        },
+        shownConnectorActions(toolkit) {
+            const needle = (this.connectorQuery[toolkit] || '').trim().toLowerCase();
+            return (this.connectorActions[toolkit] || []).filter((action) => !needle || `${action.slug} ${action.description}`.toLowerCase().includes(needle));
+        },
+        connectorActionOn(toolkit, slug) {
+            const chosen = this.draft.connector_actions?.[toolkit];
+            return !Array.isArray(chosen) || chosen.includes(slug);
+        },
+        toggleConnectorAction(toolkit, slug, on) {
+            const all = (this.connectorActions[toolkit] || []).map((action) => action.slug);
+            const current = Array.isArray(this.draft.connector_actions?.[toolkit]) ? this.draft.connector_actions[toolkit] : all;
+            this.draft.connector_actions = { ...this.draft.connector_actions, [toolkit]: on ? [...new Set([...current, slug])] : current.filter((value) => value !== slug) };
+        },
+        setConnectorActions(toolkit, which) {
+            const all = this.connectorActions[toolkit] || [];
+            const actions = { ...this.draft.connector_actions };
+            if (which === 'all') delete actions[toolkit];
+            else actions[toolkit] = which === 'reads' ? all.filter((action) => action.read_only).map((action) => action.slug) : [];
+            this.draft.connector_actions = actions;
+        },
+        connectorCount(toolkit) {
+            const chosen = this.draft.connector_actions?.[toolkit];
+            return Array.isArray(chosen) ? `${chosen.length}${this.connectorActions[toolkit] ? ' / ' + this.connectorActions[toolkit].length : ''}` : null;
+        },
+
         get left() { return left(this.cap, this.agents.length); },
-        get canCreate() { return this.models.length > 0 && this.left !== 0; },
+        get canCreate() { return (this.models.length > 0 || this.scratch.models.length > 0) && this.left !== 0; },
         modelOf(id) { return this.models.find((model) => model.id === id) || null; },
         /** The owner's own Agent of that id, or null: its card then offers to change and remove it. */
         mine(id) { return this.agents.find((agent) => agent.id === id) || null; },
         /** On pause, an Agent is offered to nobody, so it has no card: it is listed apart. */
         get paused() { return this.agents.filter((agent) => !agent.status); },
 
-        edit(agent = null) { this.draft = draftOf(agent, this.models); },
+        edit(agent = null) { this.draft = draftOf(agent, this.models, this.scratch); },
 
         async submit() {
             if (this.saving || !this.draft) return;

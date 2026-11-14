@@ -31,6 +31,24 @@ describe('the Agents a workspace owner makes (11/11, lot 3)', () => {
         expect(bodyOf({ ...draft, id: 'a1', revision: 7 }).revision).toBe(7);
     });
 
+    it('opens a new Agent from scratch when the platform offers it, everything the owner sets (14/11)', () => {
+        const scratch = { models: [{ id: 'claude-sonnet-5-5', tools: [{ name: 'read_work' }] }], connectors: [{ toolkit: 'outlook' }] };
+        const fresh = draftOf(null, [{ id: 'm1' }], scratch);
+        expect(fresh).toMatchObject({ template_id: '', model: 'claude-sonnet-5-5', tools: null, gestures: [], connectors: [], mcp: false });
+        expect(fresh.portia_access.folders).toBe('write');
+
+        const body = bodyOf({ ...fresh, name: 'Prospects', instructions: 'Suis mes prospects.', gestures: ['folder_give_task'], gestures_ask: ['folder_give_task', 'folder_notify'],
+            connectors: ['outlook'], connector_actions: { outlook: ['OUTLOOK_CREATE_DRAFT'] }, run_budget: '300' });
+        expect(body).toMatchObject({ template_id: '', model: 'claude-sonnet-5-5', gestures: ['folder_give_task'], gestures_ask: ['folder_give_task'],
+            connectors: ['outlook'], connector_actions: { outlook: ['OUTLOOK_CREATE_DRAFT'] }, mcp: { accepts: false }, run_budget: 300 });
+        // All its actions unless some are unticked; no budget figure, the default.
+        expect(body).not.toHaveProperty('tools');
+        expect(bodyOf({ ...fresh, name: 'x', instructions: 'y', tools: ['read_work'] }).tools).toEqual(['read_work']);
+        expect(bodyOf({ ...fresh, name: 'x', instructions: 'y' })).not.toHaveProperty('run_budget');
+        // On a starting model, nothing of this is sent.
+        expect(bodyOf({ ...fresh, template_id: 'm1', name: 'x', instructions: 'y' })).not.toHaveProperty('model');
+    });
+
     it('reads what a link from the Processes chat asks for', () => {
         expect(asked('?agent=new&alone=1&name=Relecteur&usage=Relire%20le%20livrable')).toEqual({ name: 'Relecteur', usage: 'Relire le livrable', alone: true });
         expect(asked('?agent=new')).toEqual({ name: '', usage: '', alone: false });

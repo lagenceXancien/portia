@@ -50732,3 +50732,56 @@ msgstr "Ce réglage n’a pas pu être enregistré."
 
 msgid "Saved."
 msgstr "Enregistré."
+
+msgctxt "label"
+msgid "Start from"
+msgstr "Partir de"
+
+msgid "From scratch"
+msgstr "De zéro"
+
+msgid "You choose everything: its model, what it does, its tools and its budget."
+msgstr "Vous choisissez tout : son modèle, ce qu’il fait, ses outils et son budget."
+
+msgid "Its whole job, in your words: the steps, who does what, what it must never do."
+msgstr "Tout son travail, avec vos mots : les étapes, qui fait quoi, ce qu’il ne doit jamais faire."
+
+msgctxt "label"
+msgid "AI model"
+msgstr "Modèle d’IA"
+
+msgid "The models of your plan. A stronger model works better and costs more credits."
+msgstr "Les modèles de votre forfait. Un modèle plus fort travaille mieux et coûte plus de crédits."
+
+msgid "What it can do"
+msgstr "Ce qu’il sait faire"
+
+msgid "Untick what it never needs: it is lighter, and cheaper, at every run."
+msgstr "Décochez ce dont il n’a jamais besoin : il est plus léger, et moins cher, à chaque travail."
+
+msgid "It never sees more than the person who launches it."
+msgstr "Il ne voit jamais plus que la personne qui le lance."
+
+msgid "It uses them with the account of the person who launches it."
+msgstr "Il s’en sert avec le compte de la personne qui le lance."
+
+msgid ":selected actions"
+msgstr ":selected actions"
+
+msgid "all its actions"
+msgstr "toutes ses actions"
+
+msgid "No run goes beyond it."
+msgstr "Aucun travail ne va au-delà."
+
+msgid "Give the Agent a name and instructions."
+msgstr "Donnez un nom et des consignes à l’Agent."
+
+msgid "Choose a model your plan offers."
+msgstr "Choisissez un modèle de votre forfait."
+
+msgid "Agents made from scratch are not offered yet. Start from a model."
+msgstr "Les Agents créés de zéro ne sont pas encore proposés. Partez d’un modèle."
+
+msgid "One of the chosen actions is no longer offered. Untick it."
+msgstr "Une des actions choisies n’est plus proposée. Décochez-la."
