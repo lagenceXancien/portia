@@ -24,9 +24,11 @@ import { blockTitle } from './process-blocks.js';
 /** The kinds of process step a person answers rather than ticks. */
 export const DECISIONS = ['approval', 'choice', 'designate'];
 
-/** The process step a task stands for, or '' when it is a plain task. */
+/** The process step a task stands for, or '' when it is a plain task. An Agent's approval reads as one (14/11). */
 export function processKind(task) {
-    return task?.metadata?.process_run ? String(task.metadata.process_kind || '') : '';
+    const metadata = task?.metadata;
+
+    return metadata?.process_run || metadata?.agent_mission ? String(metadata.process_kind || '') : '';
 }
 
 export function isDecision(task) {
@@ -95,11 +97,14 @@ export async function answerStep(task, action, extra = {}) {
     }
 
     try {
-        await api.post(
-            `/processes/runs/${task.metadata.process_run}/${action}`,
-            { node: task.metadata.process_node, ...extra },
-            { errorHandler: false },
-        );
+        // An approval an Agent asked for is answered on the task itself (14/11).
+        await (task.metadata.agent_mission
+            ? api.post(`/work-folder-tasks/${task.id}/decide`, { approve: action === 'approve', reason: extra.reason || '' }, { errorHandler: false })
+            : api.post(
+                `/processes/runs/${task.metadata.process_run}/${action}`,
+                { node: task.metadata.process_node, ...extra },
+                { errorHandler: false },
+            ));
     } catch (error) {
         toast.error(error?.response?.data?.message || FAILED());
         return false;
@@ -107,7 +112,7 @@ export async function answerStep(task, action, extra = {}) {
 
     toast.success({
         approve: __('Approved.'),
-        refuse: __('Refused. The process follows the refusal arrow.'),
+        refuse: task.metadata.agent_mission ? __('Refused. The reason goes with it.') : __('Refused. The process follows the refusal arrow.'),
         choose: __('Answered. The process follows this answer.'),
         designate: __('Done. The blocks of this role go to the person you chose.'),
     }[action] || __('Done'));
@@ -271,7 +276,8 @@ export function taskPaneView() {
         // The process behind the task, in its folder's « Processes » tab: switched to when the folder is the page.
         showProcess() {
             const folder = this.task?.folder_id;
-            if (!folder) {
+            // An Agent's task has no process to show (14/11): its work is in the folder's activity.
+            if (!folder || this.task?.metadata?.agent_mission) {
                 return;
             }
             if (window.location.pathname === `/app/work-folders/${folder}`) {

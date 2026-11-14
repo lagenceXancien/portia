@@ -50,6 +50,9 @@ describe('task card (lot 1, 09/11)', () => {
         expect(isDecision({ ...task, metadata: { ...task.metadata, process_kind: 'task' } })).toBe(false);
         expect(processKind({ metadata: { process_kind: 'choice' } })).toBe('');
         expect(processKind({})).toBe('');
+        // An approval an Agent asked for reads as one (14/11); its plain task is no decision.
+        expect(isDecision({ metadata: { agent_mission: 'm1', process_kind: 'approval' } })).toBe(true);
+        expect(processKind({ metadata: { agent_mission: 'm1' } })).toBe('');
     });
 
     it('is late only before today and while not done', () => {

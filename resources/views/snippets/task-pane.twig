@@ -84,9 +84,9 @@
 				</div>
 			</div>
 
-			<template x-if="kind()">
+			<template x-if="kind() || task.metadata?.agent_mission">
 				<button type="button" class="self-start max-w-full badge" data-testid="task-pane-process" @click.stop="showProcess()">
-					<i class="ti ti-sitemap"></i>
+					<i :class="task.metadata?.agent_mission ? 'ti ti-robot' : 'ti ti-sitemap'"></i>
 					<span class="truncate" x-text="processLabel()"></span>
 				</button>
 			</template>

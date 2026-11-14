@@ -1,0 +1,46 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const api = async (page: Page, baseURL: string | undefined, method: 'post' | 'put' | 'patch', url: string, data: object) => {
+  const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
+  const response = await page.request[method](url, { headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf }, data });
+  expect(response.ok(), await response.text()).toBe(true);
+  return response.json();
+};
+
+// An approval an Agent asked for is answered from « My tasks » like a process's, by the person asked, once.
+test('An approval asked by an Agent is answered from My tasks', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+
+  await page.goto('/app/tasks');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const me = await (await page.request.get('/api/account')).json();
+  const stamp = Date.now();
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Prospect Agent ${stamp}`, type: 'client' });
+  const project = await api(page, baseURL, 'post', '/api/work-folders', { name: `Agent Prospects ${stamp}`, type: 'project', parent_id: client.id });
+  const subject = `Valider le devis ${stamp}`;
+  const task = await api(page, baseURL, 'post', `/api/work-folders/${project.id}/tasks`, {
+    title: subject, assignee_id: me.id,
+    metadata: { agent_mission: `e2e-${stamp}`, process_kind: 'approval', process_name: 'Agent Prospects' },
+  });
+
+  await page.goto('/app/tasks');
+  const approval = page.locator('li', { hasText: subject });
+  await expect(approval.getByRole('button', { name: 'Refuser' })).toBeVisible({ timeout: 30_000 });
+  await page.screenshot({ path: 'test-results/agent-gestes/2-mes-taches.png', fullPage: true });
+  await approval.getByRole('button', { name: 'Refuser' }).click();
+  await expect(page.getByText('Dites pourquoi vous refusez : la personne qui reprend l’étape le lira.')).toBeVisible();
+  await approval.getByRole('button', { name: 'Approuver' }).click();
+  await expect(page.getByText('Approuvé.')).toBeVisible({ timeout: 30_000 });
+  await expect(approval).toHaveCount(0);
+
+  const answered = await (await page.request.get(`/api/work-folder-tasks/${task.id}`)).json();
+  expect(answered.status).toBe('done');
+  // Once only.
+  const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
+  const again = await page.request.post(`/api/work-folder-tasks/${task.id}/decide`, {
+    headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf }, data: { approve: false, reason: 'Trop tard' },
+  });
+  expect(again.status()).toBe(409);
+  expect(errors).toEqual([]);
+});

@@ -33,7 +33,8 @@ final class MissionTools implements MissionToolRegistryInterface
         private ?\Ai\Infrastructure\Services\Tools\EditorDocumentContext $pageContext = null,
         private ?\Ai\Domain\Repositories\LibraryItemRepositoryInterface $libraryItems = null,
         private ?MissionTracking $tracking = null,
-        private ?MissionSourceEvents $sourceEvents = null) {}
+        private ?MissionSourceEvents $sourceEvents = null,
+        private ?MissionGestures $gestures = null) {}
 
     public function definitions(array $mission): array
     {
@@ -43,6 +44,8 @@ final class MissionTools implements MissionToolRegistryInterface
         if ($this->pagesAvailable($mission)) { $names = [...$names, self::PAGE_READ, self::PAGE_WRITE]; }
         $types = array_column($mission['payload']['sources'] ?? $mission['payload']['configuration']['sources'] ?? [], 'type');
         $names = [...$names, ...$this->trackingNames($types)];
+        // The gestures the Agent's sheet ticks, on the work's folder (lot 1, 14/11).
+        if ($this->gestures !== null) { $names = [...$names, ...MissionGestures::names($mission, $types)]; }
         // What the admin closed on the Agent's sheet is not offered at all (trou n°10).
         $names = array_filter($names, fn (string $name): bool => $this->isOpen($mission, $name));
         foreach ($names as $name) {
@@ -280,6 +283,11 @@ final class MissionTools implements MissionToolRegistryInterface
         if ($name === self::TRACKING && $this->tracking !== null) {
             return $this->tracking->tool();
         }
+        if (in_array($name, MissionGestures::NAMES, true)) {
+            $types = array_column($mission['payload']['sources'] ?? [], 'type');
+            if ($this->gestures === null || !in_array($name, MissionGestures::names($mission, $types), true)) { throw new MissionException('tool_not_allowed', 403); }
+            return $this->gestures->tool($name);
+        }
         if ($name === self::PAGE_READ || $name === self::PAGE_WRITE) {
             if (!$this->pagesAvailable($mission)) { throw new MissionException('tool_not_allowed', 403); }
             return $this->pageTool($name, self::routineOf($mission) !== null);
@@ -383,6 +391,9 @@ final class MissionTools implements MissionToolRegistryInterface
                 throw new MissionException('page_edit_refused', 422, $error->getMessage());
             }
             return ['output' => json_encode($result, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR), 'credits' => 0.0];
+        }
+        if ($tool['handler'] === 'gesture') {
+            return $this->gestures->run($mission, $name, $arguments, $workspace, $user);
         }
         if ($tool['handler'] === 'tracking') {
             return $this->tracking->run($mission, $workspace, $user);
