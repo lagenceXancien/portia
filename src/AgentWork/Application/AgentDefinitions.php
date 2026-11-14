@@ -278,6 +278,11 @@ final class AgentDefinitions
             }
             $modelId = (string) ($input['template_id'] ?? '');
         }
+        // Made from scratch (14/11, Yves: « l'admin ne peut pas créer tous les cas d'usage »): the owner chooses,
+        // the engine is the platform's base for the model picked, among those of the plan.
+        if ($modelId === '') {
+            return $this->keep($user, $this->fromScratch($workspace, $input), $key, $id, $home, ['template_id' => '', 'own_instructions' => trim((string) ($input['instructions'] ?? ''))]);
+        }
         $model = $this->startingModel($modelId);
         // The owner writes on top of the model's own instructions, never in their place.
         $own = trim((string) ($input['instructions'] ?? ''));
@@ -291,6 +296,49 @@ final class AgentDefinitions
         $composed['automation'] = self::ownedAutomation($model, $input['automation'] ?? null);
 
         return $this->keep($user, $composed, $key, $id, $home, ['template_id' => $modelId, 'own_instructions' => $own]);
+    }
+
+    /**
+     * What an owner's own Agent is made of when no model is picked: their choices, on the platform's base
+     * (environment and resources of the engine of the model chosen). Nothing comes from an administrator's Agent.
+     *
+     * @return array<string,mixed>
+     */
+    private function fromScratch(WorkspaceEntity $workspace, array $input): array
+    {
+        $model = (string) ($input['model'] ?? '');
+        if ($model === '' || ($this->models !== null && !$this->models->isAccessible($workspace, $model))) {
+            throw new MissionException('agent_model_not_available', 422);
+        }
+        $provider = $this->providerOf($model);
+        $base = $this->clientBase()[$provider] ?? null;
+        if (!is_array($base) || !is_string($base['environment'] ?? null) || $base['environment'] === '') {
+            throw new MissionException('agent_base_required', 422);
+        }
+        $own = trim((string) ($input['instructions'] ?? ''));
+        if ($own === '' || mb_strlen($own) > 20000) { throw new MissionException('invalid_agent_definition', 422); }
+        // Theirs to set, checked like an administrator's (normalize); the engine is never theirs.
+        $chosen = array_diff_key($input, array_flip(['provider', 'resources', 'environment', 'template_id', 'workspace_ids', 'client_template', 'execution_profile', self::HOME]));
+
+        return ['provider' => $provider, 'model' => $model, 'instructions' => $own,
+            'environment' => $base['environment'], 'resources' => array_values($base['resources'] ?? [])] + $chosen;
+    }
+
+    /** @return array<string,array{environment?:string,resources?:list<string>}> the base per engine, set by an administrator */
+    public function clientBase(): array
+    {
+        return (array) ($this->store->byKey('runtime_setting', self::SCOPE, 'client_base')['payload']['value'] ?? []);
+    }
+
+    /** The engine of a model ready for Agents: the one its published profile names. */
+    private function providerOf(string $model): string
+    {
+        foreach ($this->store->all('runtime_profile', self::SCOPE) as $profile) {
+            if ($profile['status'] === 'published' && ($profile['payload']['model'] ?? null) === $model) {
+                return Provider::profile($profile['payload']['profile'] ?? []);
+            }
+        }
+        throw new MissionException('agent_model_not_available', 422);
     }
 
     /**
@@ -326,7 +374,8 @@ final class AgentDefinitions
         }
         $cap = self::cap($workspace);
 
-        return ($cap === null || $made < $cap) && $this->startingModels() !== [];
+        // A starting model, or the base an Agent made from scratch runs on (14/11).
+        return ($cap === null || $made < $cap) && ($this->startingModels() !== [] || $this->clientBase() !== []);
     }
 
     /** How many Agents the plan of a workspace lets its owner make: null = no limit, 0 without a plan. */

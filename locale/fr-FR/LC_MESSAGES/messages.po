@@ -50714,3 +50714,21 @@ msgstr "Lectures seules"
 msgctxt "actions"
 msgid "None"
 msgstr "Aucune"
+
+msgid "Base of the workspaces’ Agents"
+msgstr "Socle des Agents des espaces"
+
+msgid "The workspaces make their own Agents and choose everything about them, within their plan. What they never see is set here once, per engine: where their Agents run and the tools every one of them gets."
+msgstr "Les espaces créent leurs propres Agents et règlent tout, dans les limites de leur forfait. Ce qu’ils ne voient jamais se règle ici, une fois par moteur : où leurs Agents travaillent, et les outils que chacun reçoit."
+
+msgid "Not offered: no Agent made from scratch on this engine"
+msgstr "Non proposé : aucun Agent créé de zéro sur ce moteur"
+
+msgid "Tools every Agent gets: :count"
+msgstr "Outils que chaque Agent reçoit : :count"
+
+msgid "This setting could not be saved."
+msgstr "Ce réglage n’a pas pu être enregistré."
+
+msgid "Saved."
+msgstr "Enregistré."

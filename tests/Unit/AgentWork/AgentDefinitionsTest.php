@@ -403,7 +403,8 @@ final class AgentDefinitionsTest extends TestCase
         // Not a starting model: an ordinary Agent of the platform, or nothing.
         $plain = $this->agents->save($this->admin, ['client_template' => false, 'name' => 'Interne'] + $model, 'plain');
         $refused([$owner, $shared, ['template_id' => $plain['id']] + $form, 'k1'], 'agent_template_not_found', 'an ordinary Agent taken as a model');
-        $refused([$owner, $shared, ['template_id' => ''] + $form, 'k2'], 'agent_template_not_found', 'no model');
+        // No starting model is an Agent made from scratch (14/11): it needs a model of the plan.
+        $refused([$owner, $shared, ['template_id' => ''] + $form, 'k2'], 'agent_model_not_available', 'no model');
         // An action the model does not have; working alone without a budget.
         $refused([$owner, $shared, ['tools' => ['delete_everything']] + $form, 'k3'], 'agent_tool_unavailable', 'an action added');
         $refused([$owner, $shared, ['automation' => ['enabled' => true]] + $form, 'k4'], 'agent_budget_required', 'alone without a budget');
@@ -418,6 +419,43 @@ final class AgentDefinitionsTest extends TestCase
         $refused([$owner, $shared, ['name' => 'Second'] + $form, 'k6'], 'agent_cap_reached', 'above the plan');
         $changed = $this->agents->saveForWorkspace($owner, $shared, ['name' => 'Relecteur 2', 'revision' => $agent['revision']] + $form, 'k7', $agent['id']);
         self::assertSame('Relecteur 2', $changed['name']);
+    }
+
+    /** 14/11 (Yves): the owner makes an Agent from scratch, on the base an administrator set once per engine. */
+    public function testAnOwnerMakesAnAgentFromScratchOnThePlatformsBase(): void
+    {
+        [$owner, $shared] = $this->sharedWorkspace();
+        $input = ['name' => 'Suivi prospects', 'model' => 'gpt-agent', 'instructions' => 'Suis mes prospects.',
+            'gestures' => ['folder_give_task'], 'run_budget' => 300,
+            // The engine is never the owner's to set.
+            'environment' => 'environment:forged', 'resources' => ['skill:forged'], 'provider' => Provider::ANTHROPIC];
+
+        // No base for this engine yet: nothing made from scratch.
+        try {
+            $this->agents->saveForWorkspace($owner, $shared, $input, 'scratch-none');
+            self::fail('An Agent made from scratch needs the base.');
+        } catch (MissionException $e) {
+            self::assertSame('agent_base_required', $e->reason);
+        }
+
+        $environment = 'environment:' . MissionStore::fingerprint([Provider::OPENAI, ['type' => 'none']]);
+        (new RuntimeProfile([], $this->store))->configure('client_base', [Provider::OPENAI => ['environment' => $environment, 'resources' => []]], (string) $this->admin->getId());
+        $agent = $this->agents->saveForWorkspace($owner, $shared, $input, 'scratch');
+
+        self::assertSame(Provider::OPENAI, $agent['provider']);
+        self::assertSame($environment, $agent['environment']);
+        self::assertSame([], $agent['resources']);
+        self::assertSame('Suis mes prospects.', $agent['instructions']);
+        self::assertSame(['folder_give_task'], $agent['gestures']);
+        self::assertEquals(300, $agent['run_budget']);
+        self::assertSame([(string) $shared->getId()], $agent['workspace_ids']);
+        // Edited later, it stays made from scratch.
+        $changed = $this->agents->saveForWorkspace($owner, $shared, ['name' => 'Prospects', 'revision' => $agent['revision']] + $input, 'scratch-2', $agent['id']);
+        self::assertSame('Prospects', $changed['name']);
+        self::assertSame($environment, $changed['environment']);
+        // A base that is not a base is refused.
+        $this->expectException(MissionException::class);
+        (new RuntimeProfile([], $this->store))->configure('client_base', ['somebody' => ['environment' => 'x']], (string) $this->admin->getId());
     }
 
     public function testThePlanSaysHowManyAgentsAnOwnerMakes(): void
