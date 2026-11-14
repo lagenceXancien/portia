@@ -288,8 +288,8 @@
 								{name: 'folder_set_stage', label: __('Set the folder’s stage'), hint: __('Shown on the folders board.')},
 								{name: 'folder_create_subfolders', label: __('Create sub-folders'), hint: __('Projects inside the work’s folder.')},
 							] %}
-								<div class="flex flex-wrap gap-3 justify-between items-center py-3 first:pt-0">
-									<div class="min-w-0">
+								<div class="flex flex-col gap-2 py-3 md:flex-row md:gap-6 md:justify-between md:items-center first:pt-0">
+									<div class="flex-1 min-w-0">
 										<div class="font-medium">{{ gesture.label }}</div>
 										<p class="text-sm text-content-dimmed">{{ gesture.hint }}</p>
 									</div>
@@ -317,8 +317,8 @@
 								{key: 'media', label: __('Media')},
 								{key: 'pages', label: __('Pages')},
 							] %}
-								<div class="flex flex-wrap gap-3 justify-between items-center py-3 first:pt-0">
-									<div class="font-medium">{{ domain.label }}</div>
+								<div class="flex flex-col gap-2 py-3 md:flex-row md:gap-6 md:justify-between md:items-center first:pt-0">
+									<div class="flex-1 min-w-0 font-medium">{{ domain.label }}</div>
 									<div class="tabs tabs-sm shrink-0" role="radiogroup" aria-label="{{ domain.label }}">
 										{% for level in [{v: 'none', l: p__('portia-access', 'None')}, {v: 'read', l: p__('portia-access', 'Read')}, {v: 'ask', l: __('With my approval')}, {v: 'write', l: p__('portia-access', 'Change')}] %}
 											<button type="button" role="radio" :class="draft.portia_access.{{ domain.key }} === '{{ level.v }}' && 'active'" :aria-checked="draft.portia_access.{{ domain.key }} === '{{ level.v }}'" @click="draft.portia_access.{{ domain.key }} = '{{ level.v }}'">{{ level.l }}</button>
@@ -348,13 +348,16 @@
 							<p class="mt-1 text-xs text-content-dimmed">{{ __('What one run may spend, waits and wake-ups included. Past it, it does not resume on its own. Empty: 2,000.') }}</p>
 						</div>
 					</template>
-					<label class="flex gap-3 items-start cursor-pointer">
-						<input type="checkbox" class="mt-1" x-model="draft.automation">
-						<span>
-							<span class="block font-medium">{{ __('May work alone') }}</span>
-							<span class="block text-sm text-content-dimmed">{{ __('In routines and processes, with nobody in front of the screen.') }}</span>
-						</span>
-					</label>
+					{# In a block of its own: a label right before a required field takes its star (base.css). #}
+					<div>
+						<label class="flex gap-3 items-start cursor-pointer">
+							<input type="checkbox" class="mt-1" x-model="draft.automation">
+							<span>
+								<span class="block font-medium">{{ __('May work alone') }}</span>
+								<span class="block text-sm text-content-dimmed">{{ __('In routines and processes, with nobody in front of the screen.') }}</span>
+							</span>
+						</label>
+					</div>
 					<div x-show="draft.automation" x-cloak class="ps-7">
 						<label for="agent-alone-budget">{{ __('Budget per run alone') }}</label>
 						<div class="flex gap-2 items-center mt-2">

@@ -50929,3 +50929,18 @@ msgstr "L’IA n’a pas pu préparer la fiche. Réessayez, ou remplissez-la vou
 
 msgid "Your workspace has no credits left for this."
 msgstr "Votre espace n’a plus assez de crédits pour cela."
+
+msgid ":count actions"
+msgstr ":count actions"
+
+msgid "Add a connector"
+msgstr "Ajouter un connecteur"
+
+msgid "Agents"
+msgstr "Agents"
+
+msgid "General"
+msgstr "Général"
+
+msgid "Make an Agent"
+msgstr "Créer un Agent"
