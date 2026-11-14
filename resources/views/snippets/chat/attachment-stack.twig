@@ -31,7 +31,8 @@
 				</template>
 
 				<template x-if="files.length === 1">
-					<span class="ms-1.5 max-w-36 text-xs truncate text-content-dimmed" x-text="files[0].name"></span>
+					{# small, not span: the pile's nth-last-of-type sizes count the spans, and pulled the icon over the name. #}
+					<small class="ms-1.5 max-w-36 text-xs truncate text-content-dimmed" x-text="files[0].name"></small>
 				</template>
 
 				<template x-if="files.length > 3">
