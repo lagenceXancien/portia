@@ -22,6 +22,11 @@ final class CrmTrial
         'contact', 'first_mail', 'brief_received', 'quote_sent', 'quote_approved', 'reco_sent', 'reco_approved',
         'follow_up', 'bu_entry', 'lost',
     ];
+    /** The agency's reasons for a lost prospect (prospect workflow v3, 12/11): the person picks one, as in its file. */
+    public const LOST_REASONS = [
+        'Hors de nos services', 'Pas de brief reçu', 'Appel d’offres non retenu', 'Appel d’offres décliné', 'Budget', 'Idée',
+        'Hors brief', 'Hiérarchie', 'Concurrent retenu', 'Projet annulé ou reporté', 'Sans réponse', 'Autre',
+    ];
     /** Legal forms and filler words that make the same company look different. */
     private const NOISE = ['sa', 'sas', 'sasu', 'sarl', 'eurl', 'snc', 'ltd', 'inc', 'llc', 'group', 'groupe', 'holding', 'the', 'le', 'la', 'les', 'et', 'and', 'ci', 'cote', 'ivoire'];
 
@@ -75,16 +80,17 @@ final class CrmTrial
                 'role' => ['type' => 'string', 'maxLength' => 120], 'phone' => ['type' => 'string', 'maxLength' => 40],
                 'email' => ['type' => 'string', 'maxLength' => 160],
             ], ['company_id']),
-            $tool('update_deal', 'Faire avancer la vente', false, 'Change la vente de la société : son étape (texte libre, comme l’agence la nomme), son statut, son type de vente. Une vente perdue demande sa raison et l’étape où elle a été perdue.', [
+            $tool('update_deal', 'Faire avancer la vente', false, 'Change la vente de la société : son étape (texte libre, comme l’agence la nomme), son statut, son type de vente. Une vente perdue demande sa raison, choisie par la personne dans la liste de l’agence, et l’étape où elle a été perdue ; « Autre » demande une précision.', [
                 'company_id' => $id,
                 'stage' => ['type' => 'string', 'maxLength' => 80],
                 'status' => ['type' => 'string', 'enum' => self::STATUSES],
                 'sale_type' => ['type' => 'string', 'enum' => self::SALE_TYPES],
-                'lost_reason' => ['type' => 'string', 'maxLength' => 300],
+                'lost_reason' => ['type' => 'string', 'enum' => self::LOST_REASONS],
+                'lost_note' => ['type' => 'string', 'maxLength' => 300, 'description' => 'La précision sur la raison : le contexte, ce que le prospect a dit.'],
                 'lost_stage' => ['type' => 'string', 'maxLength' => 80],
                 'note' => ['type' => 'string', 'maxLength' => 500],
             ], ['company_id']),
-            $tool('log_milestone', 'Noter une date', false, 'Note une date de la vente : contact, first_mail (premier mail), brief_received (brief reçu), quote_sent, quote_approved (devis envoyé, validé), reco_sent, reco_approved (recommandation envoyée, validée), follow_up (chaque relance), bu_entry (entrée dans la BU), lost.', [
+            $tool('log_milestone', 'Noter une date', false, 'Note une date de la vente : contact (premier contact, une seule fois), first_mail (premier mail), brief_received (brief reçu), quote_sent (devis envoyé au prospect), quote_approved (devis accepté par le prospect, pas la relecture interne), reco_sent, reco_approved (recommandation envoyée, acceptée par le prospect), follow_up (chaque relance), bu_entry (entrée dans la BU), lost.', [
                 'company_id' => $id,
                 'milestone' => ['type' => 'string', 'enum' => self::MILESTONES],
                 'date' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'Aujourd’hui si absente.'],
@@ -166,7 +172,7 @@ final class CrmTrial
             'sector' => self::text($arguments, 'sector', 120), 'size' => self::text($arguments, 'size', 60),
             'channel' => self::text($arguments, 'channel', 120), 'contacted_at' => self::date($arguments['contacted_at'] ?? null, null),
             'sale_type' => in_array($arguments['sale_type'] ?? '', self::SALE_TYPES, true) ? $arguments['sale_type'] : '',
-            'contacts' => [], 'deal' => ['stage' => '', 'status' => 'open', 'lost_reason' => '', 'lost_stage' => ''],
+            'contacts' => [], 'deal' => ['stage' => '', 'status' => 'open', 'lost_reason' => '', 'lost_note' => '', 'lost_stage' => ''],
             'milestones' => [], 'history' => [['at' => time(), 'text' => 'Company created.']],
         ], null, 'active');
 
@@ -220,14 +226,24 @@ final class CrmTrial
         if (!in_array($status, self::STATUSES, true)) {
             throw new InvalidArgumentException('status is one of: ' . implode(', ', self::STATUSES) . '.');
         }
-        if ($status === 'lost' && (self::text($arguments, 'lost_reason', 300) === '' || self::text($arguments, 'lost_stage', 80) === '')) {
+        $lost = $status === 'lost';
+        $reason = self::text($arguments, 'lost_reason', 80);
+        $lostNote = self::text($arguments, 'lost_note', 300);
+        if ($lost && ($reason === '' || self::text($arguments, 'lost_stage', 80) === '')) {
             throw new InvalidArgumentException('A lost deal needs lost_reason and lost_stage.');
+        }
+        if ($lost && !in_array($reason, self::LOST_REASONS, true)) {
+            throw new InvalidArgumentException('lost_reason is one of the agency\'s reasons: ' . implode(', ', self::LOST_REASONS) . '. Ask the person to choose one; put the details in lost_note.');
+        }
+        if ($lost && $reason === 'Autre' && $lostNote === '') {
+            throw new InvalidArgumentException('« Autre » needs lost_note: ask the person what happened.');
         }
         $deal = [
             'stage' => array_key_exists('stage', $arguments) ? self::text($arguments, 'stage', 80) : $deal['stage'],
             'status' => $status,
-            'lost_reason' => $status === 'lost' ? self::text($arguments, 'lost_reason', 300) : '',
-            'lost_stage' => $status === 'lost' ? self::text($arguments, 'lost_stage', 80) : '',
+            'lost_reason' => $lost ? $reason : '',
+            'lost_note' => $lost ? $lostNote : '',
+            'lost_stage' => $lost ? self::text($arguments, 'lost_stage', 80) : '',
         ];
         $row['payload']['deal'] = $deal;
         if (in_array($arguments['sale_type'] ?? '', self::SALE_TYPES, true)) {
@@ -248,7 +264,18 @@ final class CrmTrial
             throw new InvalidArgumentException('milestone is one of: ' . implode(', ', self::MILESTONES) . '.');
         }
         $date = self::date($arguments['date'] ?? null, date('Y-m-d'));
-        $row['payload']['milestones'][] = ['milestone' => $milestone, 'date' => $date, 'note' => self::text($arguments, 'note', 300)];
+        $note = self::text($arguments, 'note', 300);
+        if ($milestone === 'contact') {
+            // The first contact is the company's own date (14/11: it showed twice, once from the record, once here).
+            $row['payload']['contacted_at'] = $date;
+
+            return $this->saved($row, 'Milestone contact on ' . $date . '.');
+        }
+        // The same date noted again keeps one line: an Agent that resumes may repeat itself.
+        $milestones = array_values(array_filter($row['payload']['milestones'], static fn (array $known): bool
+            => !($known['milestone'] === $milestone && $known['date'] === $date)));
+        $milestones[] = ['milestone' => $milestone, 'date' => $date, 'note' => $note];
+        $row['payload']['milestones'] = $milestones;
 
         return $this->saved($row, 'Milestone ' . $milestone . ' on ' . $date . '.');
     }
