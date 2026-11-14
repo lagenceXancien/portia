@@ -50475,3 +50475,6 @@ msgstr "Seule la personne sollicitée peut répondre."
 
 msgid "Refused. The reason goes with it."
 msgstr "Refusé. La raison est transmise."
+
+msgid "The Agent “:agent” gives you the task “:title”"
+msgstr "L’Agent « :agent » vous confie la tâche « :title »"

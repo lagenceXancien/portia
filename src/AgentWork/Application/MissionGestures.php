@@ -182,7 +182,7 @@ final class MissionGestures
         $this->documents->add($document);
         $this->tasks->add($task)->flush();
         // Told even when it is the person who launched the work: the Agent gives it, at its turn.
-        $this->notices->fromProcess($task, self::agentName($mission));
+        $this->notices->fromAgent($task, self::agentName($mission));
 
         return ['task_id' => (string) $task->getId(), 'to' => self::nameOf($assignee), 'due_at' => $task->getDueAt()?->format('Y-m-d')];
     }
