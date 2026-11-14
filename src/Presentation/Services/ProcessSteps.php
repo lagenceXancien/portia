@@ -796,6 +796,18 @@ class ProcessSteps
             return '!agent_failed';
         }
 
+        if ($mission['status'] === 'succeeded') {
+            // An Agent that waits (lot 5 of « Processus par consigne », 14/11) ended its turn, not its work:
+            // the step holds until it is woken and ends; a wake-up that failed (its cap reached) stops it.
+            $wait = $this->store->list(\AgentWork\Application\MissionWaits::KIND, (string) $folder->getWorkspace()->getId(), $missionId, 1)[0] ?? null;
+            if ($wait !== null && in_array($wait['status'], ['active', 'blocked'], true)) {
+                return null;
+            }
+            if ($wait !== null && $wait['status'] === 'failed') {
+                return '!agent_failed';
+            }
+        }
+
         return match ($mission['status']) {
             'succeeded' => 'next',
             'failed', 'cancelled' => '!agent_failed',

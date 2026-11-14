@@ -16,7 +16,7 @@ import agentApi from './agent-api.js';
 import { toast } from '../base/toast';
 import { confirmWindow } from '../base/confirm';
 import { __, p__ } from '../base/translate';
-import { BLOCKS, approvalModes, blockFamilies, blockHint, blockTitle, conditionText, leadStarter, operators, startsChoices, startsKey, startsText, waitEvents, whoText, eachModes } from './process-blocks.js';
+import { BLOCKS, approvalModes, blockFamilies, blockHint, blockTitle, conditionText, instructionStarter, leadStarter, operators, startsChoices, startsKey, startsText, waitEvents, whoText, eachModes } from './process-blocks.js';
 import { Notes, TagEditor, toText } from './process-text.jsx';
 import { MAKE_AGENT, answerText, chatQuote, freshIds } from './process-chat.js';
 import { framing, CARD, LEAF, copy, deadNo, fold, goTo, insert, isLinear, layout, move, remove, removeArrow, unfinished } from './process-layout.js';
@@ -277,8 +277,11 @@ const STARTS_ICON = { hand: 'hand-click', event: 'bolt', schedule: 'calendar-rep
 /**
  * A new process (lot 6, 09/11), in a V5 window: an empty drawing, the model, or a description the AI draws.
  */
-function CreateWindow({ open, brief, drawing, choices, agents, onBrief, onDraw, onEmpty, onModel, onClose }) {
+function CreateWindow({ open, brief, drawing, choices, agents, onBrief, onDraw, onEmpty, onModel, onInstruction, onClose }) {
     const ref = useRef(null);
+    // Lot 5 of « Processus par consigne » (14/11): the whole workflow as one instruction, for one Agent.
+    const [instruction, setInstruction] = useState(null);
+    useEffect(() => { if (!open) setInstruction(null); }, [open]);
     useEffect(() => {
         const element = ref.current;
         if (!open || !element) return undefined;
@@ -319,6 +322,45 @@ function CreateWindow({ open, brief, drawing, choices, agents, onBrief, onDraw, 
                             <span className="text-xs text-content-dimmed">{__('Qualify the lead, prepare and approve the proposal, wait for the client’s answer, then launch the project.')}</span>
                         </span>
                     </button>
+                    <button type="button" className={choice} data-testid="process-by-instruction" aria-expanded={instruction !== null}
+                        onClick={() => setInstruction(instruction ? null : { name: '', agent: agents[0]?.id || '', prompt: '' })}>
+                        <i className="text-xl ti ti-message-2-bolt text-content-dimmed"></i>
+                        <span className="flex flex-col gap-1">
+                            <span className="font-medium">{p__('process-starter', 'Write the instruction, an Agent follows it')}</span>
+                            <span className="text-xs text-content-dimmed">{__('Describe the whole workflow in your words: the Agent gives the tasks, asks for the approvals, waits for the answers and keeps its plan in the folder.')}</span>
+                        </span>
+                    </button>
+                    {instruction && (
+                        <div className="flex flex-col gap-3 p-3 rounded-xl border border-line-dimmed" data-testid="process-instruction-form">
+                            <div className="flex flex-col gap-2">
+                                <label className="label" htmlFor="process-instruction-name">{p__('label', 'Name')}</label>
+                                <input id="process-instruction-name" className="input" maxLength={120} value={instruction.name} placeholder={__('For instance: New lead')}
+                                    onChange={(event) => setInstruction({ ...instruction, name: event.target.value })} />
+                            </div>
+                            <div className="flex flex-col gap-2">
+                                <label className="label" htmlFor="process-instruction-agent">{p__('label', 'Agent')}</label>
+                                <select id="process-instruction-agent" className="input" value={instruction.agent} onChange={(event) => setInstruction({ ...instruction, agent: event.target.value })}>
+                                    <option value="">{__('Choose…')}</option>
+                                    {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
+                                </select>
+                                {agents.length === 0 && <p className="text-xs text-content-dimmed">{__('No Agent may work on its own yet. An admin allows it in the Agent’s settings.')}</p>}
+                                {choices.canMakeAgents && <a className="text-xs underline" href={MAKE_AGENT}>{__('Make an Agent for this workspace')}</a>}
+                                <p className="text-xs text-content-dimmed">{__('What it may do in the folder (give tasks, ask for approvals, notify, set the stage) is ticked on the Agent’s sheet.')}</p>
+                            </div>
+                            <div className="flex flex-col gap-2">
+                                <label className="label" htmlFor="process-instruction-prompt">{p__('label', 'Instruction')}</label>
+                                <textarea id="process-instruction-prompt" className="input" rows={8} maxLength={4000} value={instruction.prompt}
+                                    placeholder={__('For instance: set the stage Qualification; give the account manager the call within 2 days; ask the director to approve the budget and wait for the answer; if approved, set the stage Proposal, otherwise Budget to review.')}
+                                    onChange={(event) => setInstruction({ ...instruction, prompt: event.target.value })} />
+                            </div>
+                            <div className="flex justify-end">
+                                <button type="button" className="button button-sm" disabled={!instruction.agent || instruction.prompt.trim() === ''}
+                                    onClick={() => onInstruction(instruction)}>
+                                    {p__('button', 'Continue')} <i className="ti ti-arrow-right"></i>
+                                </button>
+                            </div>
+                        </div>
+                    )}
                 </div>
                 <div className="flex flex-col gap-2">
                     <label className="label" htmlFor="process-brief">{__('Or describe it, and the AI draws it')}</label>
@@ -1754,6 +1796,7 @@ function ProcessesRoot() {
                     onBrief={setBrief} onDraw={draw} onClose={closeWindow}
                     onEmpty={() => { setStarting(false); setOpen(blank()); }}
                     onModel={() => { setStarting(false); setOpen(leadStarter(agents)); }}
+                    onInstruction={(instruction) => { setStarting(false); setOpen(instructionStarter(instruction.agent, instruction.prompt.trim(), instruction.name.trim())); }}
                 />
                 {!state.loading && state.data.length > 0 && (
                     <div className="flex flex-wrap gap-3 items-center p-2 box">

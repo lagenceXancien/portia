@@ -165,6 +165,32 @@ test('A new process can start from the lead-to-kick-off model, which asks for it
   expect(errors).toEqual([]);
 });
 
+// Lot 5 of « Processus par consigne » (14/11): the whole workflow as one instruction, for one Agent.
+test('A process is written as one instruction an Agent follows, and opens as start → Agent → end', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/work-folders');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  // This bench has no Agent that may work alone: one is listed for the window.
+  await page.route('**/api/missions/catalogue', (route) => route.fulfill({ json: { agents: [{ id: '01a1d99c-193a-73ec-97d1-5d71dd4b3174', name: 'Agent Prospects', automation: { enabled: true } }] } }));
+
+  await page.goto('/app/processes');
+  await page.getByRole('button', { name: 'Nouveau processus' }).click({ timeout: 30000 });
+  await page.getByTestId('process-by-instruction').click();
+  const form = page.getByTestId('process-instruction-form');
+  await expect(form.getByLabel('Agent')).toHaveValue('01a1d99c-193a-73ec-97d1-5d71dd4b3174');
+  await expect(form.getByRole('button', { name: 'Continuer' })).toBeDisabled();
+  await form.getByLabel('Nom').fill('Nouveau prospect par consigne');
+  await form.getByLabel('Consigne').fill('Pose l’étape Qualification ; demande au directeur de valider le budget et attends sa réponse ; si c’est validé, pose l’étape Proposition.');
+  await page.screenshot({ path: 'test-results/processes/consigne-1-fenetre.png', fullPage: true });
+  await form.getByRole('button', { name: 'Continuer' }).click();
+
+  await expect(page.locator('.react-flow__node-card', { hasText: 'Suivre la consigne' })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByPlaceholder('Nom du processus')).toHaveValue('Nouveau prospect par consigne');
+  await page.screenshot({ path: 'test-results/processes/consigne-2-dessin.png' });
+  expect(errors).toEqual([]);
+});
+
 // 07/11: the drawing lays itself out from top to bottom; blocks go in by « + », a loop back is « Go to ».
 test('An empty drawing is built with the « + »: a block on the line, a yes / no that goes back to it', async ({ page, baseURL }) => {
   const errors: string[] = [];
