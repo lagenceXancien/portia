@@ -129,8 +129,14 @@
 							{name: 'folder_set_stage', label: __('Set the folder’s stage'), hint: __('Shown on the folders board.')},
 							{name: 'folder_create_subfolders', label: __('Create sub-folders'), hint: __('Projects inside the work’s folder.')},
 						] %}
-							<label class="flex gap-4 items-center cursor-pointer box hover:border-line"><div class="min-w-0"><div class="label">{{ gesture.label }}</div><p class="font-normal text-content-dimmed line-clamp-2">{{ gesture.hint }}</p></div><div class="ms-auto shrink-0"><input type="checkbox" class="hidden peer" :checked="gestureSelected('{{ gesture.name }}')" @change="toggleGesture('{{ gesture.name }}')" aria-label="{{ gesture.label }}"><span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span></div></label>
+							<div class="flex flex-col gap-2 box"><label class="label" for="gesture-{{ gesture.name }}">{{ gesture.label }}</label><p class="text-sm font-normal text-content-dimmed">{{ gesture.hint }}</p><select id="gesture-{{ gesture.name }}" class="input" :value="gestureMode('{{ gesture.name }}')" @change="setGestureMode('{{ gesture.name }}', $event.target.value)"><option value="off">{{ p__('gesture', 'No') }}</option><option value="on">{{ p__('gesture', 'Yes') }}</option><option value="ask">{{ p__('gesture', 'Yes, with my approval each time') }}</option></select></div>
 						{% endfor %}
+					</div>
+					{# Lot 4: what one run may spend, all its wake-ups included; the team sees it on the Agent's card in the folder. #}
+					<div class="flex flex-col gap-2 box">
+						<label class="label" for="agent-run-budget">{{ __('Credits per run') }}</label>
+						<p class="text-sm font-normal text-content-dimmed">{{ __('What one run of this agent may spend, waits and wake-ups included. Past it, the agent does not resume on its own. Empty: 2,000.') }}</p>
+						<input id="agent-run-budget" type="number" min="1" step="1" class="input md:w-48" placeholder="2000" x-model.number="form.run_budget">
 					</div>
 					<p class="text-xs text-content-dimmed" x-show="form.portia_access.folders !== 'write'">{{ __('They follow the access to folders above: closed with it, and asked first when it asks for approval.') }}</p>
 				</div>

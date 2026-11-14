@@ -97,6 +97,20 @@ final class MissionWaitsTest extends TestCase
         self::assertStringContainsString('Le délai que tu avais fixé est passé.', $this->waits->report($wait));
     }
 
+    public function testARunCountsWhatItSpentAgainstItsCap(): void
+    {
+        self::assertSame(['used' => 0.0, 'cap' => MissionWaits::RUN_BUDGET], MissionWaits::budget($this->mission));
+        $spent = $this->mission;
+        $spent['payload']['charged_credits'] = 66;
+        $spent['payload']['configuration']['run_budget'] = 50.0;
+        self::assertSame(['used' => 66.0, 'cap' => 50.0], MissionWaits::budget($spent));
+        // While it runs again, what it spent before still counts.
+        $running = $this->mission;
+        $running['payload']['charged_credits'] = null;
+        $running['payload']['charged_base'] = 33;
+        self::assertSame(33.0, MissionWaits::budget($running)['used']);
+    }
+
     public function testARoutineRunCannotWait(): void
     {
         $routine = $this->mission;

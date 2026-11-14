@@ -65,6 +65,13 @@ final class WakeWaitingAgents
                 return;
             }
             [$workspace, $user] = $this->access->identities($mission);
+            // Its cap reached, a run is not woken (lot 4): the person decides whether to go on.
+            $budget = MissionWaits::budget($mission);
+            if ($budget['used'] >= $budget['cap']) {
+                $this->close($wait, 'failed', 'run_budget_reached');
+                $this->tell($wait, $user, 'run_budget_reached');
+                return;
+            }
             try {
                 $this->missions->resume($mission, $workspace, $user, [
                     'confirm_context' => true,
@@ -111,8 +118,8 @@ final class WakeWaitingAgents
             return;
         }
         $agent = (string) $wait['payload']['agent'];
-        $this->notices->notice($user, $folder, 'agent', static fn (): string => __('The Agent “:agent” could not resume its work (:reason). Open it to resume it by hand.', [
-            ':agent' => $agent, ':reason' => $reason,
-        ]));
+        $this->notices->notice($user, $folder, 'agent', static fn (): string => $reason === 'run_budget_reached'
+            ? __('The Agent “:agent” reached the credits it may spend on this work: it does not resume on its own. Open the work to decide what comes next.', [':agent' => $agent])
+            : __('The Agent “:agent” could not resume its work (:reason). Open it to resume it by hand.', [':agent' => $agent, ':reason' => $reason]));
     }
 }

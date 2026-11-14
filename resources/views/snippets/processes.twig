@@ -10,7 +10,12 @@
 				<span class="flex gap-1.5 items-center font-medium"><i class="ti ti-robot text-content-dimmed"></i><span x-text="plan.agent"></span></span>
 				<span class="text-xs text-content-dimmed" x-text="`{{ __('Updated :date')|e('js') }}`.replace(':date', moment(plan.updated_at))"></span>
 			</div>
-			<span class="badge" :class="{ 'badge-success': planDone(plan) === plan.steps.length }" x-text="`{{ __(':done of :total steps')|e('js') }}`.replace(':done', planDone(plan)).replace(':total', plan.steps.length)"></span>
+			<div class="flex flex-wrap gap-2 items-center">
+				{# Lot 4: what this run spent against the credits its Agent may spend on it. #}
+				<span class="badge" x-show="plan.credits" :class="{ 'badge-failure': plan.credits && plan.credits.used >= plan.credits.cap }" data-testid="agent-plan-credits"
+					x-text="plan.credits ? `{{ __(':used of :cap credits')|e('js') }}`.replace(':used', Math.round(plan.credits.used)).replace(':cap', Math.round(plan.credits.cap)) : ''"></span>
+				<span class="badge" :class="{ 'badge-success': planDone(plan) === plan.steps.length }" x-text="`{{ __(':done of :total steps')|e('js') }}`.replace(':done', planDone(plan)).replace(':total', plan.steps.length)"></span>
+			</div>
 		</div>
 		<template x-if="planWait(plan)">
 			<div class="flex gap-2 items-start px-3 py-2 text-sm rounded-lg bg-line-super-dimmed" data-testid="agent-wait">

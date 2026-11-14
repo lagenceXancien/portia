@@ -73,7 +73,7 @@ export function agentsView() {
     Alpine.data('agentDefinition', (id = '') => ({
         id, state: 'initial', saving: false, catalogue: { providers: {}, models: [], resources: [] }, timer: null,
         form: { name: '', usage: '', avoid: '', description: '', provider: 'openai_agents', model: '', instructions: '', resources: [], environment: null,
-            tools: null, modes: agentModes().map(mode => mode.id).concat(PLAN_MODE), default_mode: 'manual', asks_budget: false, client_template: false, role: '', avatar: null, workspace_ids: [], connectors: [], mcp: { accepts: false }, automation: { enabled: false, max_credits: null, hourly: false }, outcome: { rubric: '', max_iterations: 3 }, allowed_hosts: [], portia_access: portiaAccessDefaults(), gestures: [], status: 1, revision: null },
+            tools: null, modes: agentModes().map(mode => mode.id).concat(PLAN_MODE), default_mode: 'manual', asks_budget: false, client_template: false, role: '', avatar: null, workspace_ids: [], connectors: [], mcp: { accepts: false }, automation: { enabled: false, max_credits: null, hourly: false }, outcome: { rubric: '', max_iterations: 3 }, allowed_hosts: [], portia_access: portiaAccessDefaults(), gestures: [], gestures_ask: [], run_budget: null, status: 1, revision: null },
         unavailableSelections: [],
         workspaceScope: 'all', workspaceQuery: '', workspaceResults: [], workspaceNames: {},
         importId: '', importing: false,
@@ -124,6 +124,8 @@ export function agentsView() {
                 if (!stored.allowed_hosts) this.form.allowed_hosts = [];
                 // None by default (Yves 14/11): each gesture is ticked on the sheet.
                 this.form.gestures = Array.isArray(stored.gestures) ? stored.gestures : [];
+                this.form.gestures_ask = Array.isArray(stored.gestures_ask) ? stored.gestures_ask : [];
+                this.form.run_budget = stored.run_budget ?? null;
                 // An Agent from before this setting keeps everything open (trou n°10).
                 this.form.portia_access = { ...portiaAccessDefaults(), ...(stored.portia_access || {}) };
                 if (!stored.automation) this.form.automation = { enabled: this.form.modes.includes('bypass'), max_credits: null, hourly: false };
@@ -236,8 +238,11 @@ export function agentsView() {
             this.form.tools = current.includes(name) ? current.filter(value => value !== name) : [...current, name];
         },
         gestureSelected(name) { return this.form.gestures.includes(name); },
-        toggleGesture(name) {
-            this.form.gestures = this.gestureSelected(name) ? this.form.gestures.filter(value => value !== name) : [...this.form.gestures, name];
+        // Off, on, or on with the person's approval each time (lot 4, 14/11).
+        gestureMode(name) { return !this.gestureSelected(name) ? 'off' : (this.form.gestures_ask.includes(name) ? 'ask' : 'on'); },
+        setGestureMode(name, mode) {
+            this.form.gestures = mode === 'off' ? this.form.gestures.filter(value => value !== name) : [...new Set([...this.form.gestures, name])];
+            this.form.gestures_ask = mode === 'ask' ? [...new Set([...this.form.gestures_ask, name])] : this.form.gestures_ask.filter(value => value !== name);
         },
         actionDescription(action) {
             const kind = action.read_only ? __('Read-only.') : (action.sensitive ? __('Changes data, always subject to approval.') : __('Changes data.'));

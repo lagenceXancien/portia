@@ -22,6 +22,19 @@ final class MissionWaits
     public const KIND = 'mission_wait';
     /** Longer than this, the provider's session may be gone: the work restarts from what it filed. */
     public const MAX_DAYS = 30;
+    /** The credits a run may spend, wake-ups included, when its Agent sets none (lot 4: measured 66 for five steps). */
+    public const RUN_BUDGET = 2000.0;
+
+    /** @return array{used: float, cap: float} what a run has spent against its cap */
+    public static function budget(array $mission): array
+    {
+        $payload = $mission['payload'];
+
+        return [
+            'used' => (float) ($payload['charged_credits'] ?? $payload['charged_base'] ?? 0),
+            'cap' => (float) ($payload['configuration']['run_budget'] ?? self::RUN_BUDGET),
+        ];
+    }
 
     public function __construct(private MissionStore $store, private WorkFolderTaskRepositoryInterface $tasks)
     {
