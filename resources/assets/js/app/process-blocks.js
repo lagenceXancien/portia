@@ -159,6 +159,26 @@ export function leadStarter(agents = []) {
     };
 }
 
+/**
+ * A process by instruction (lot 5 of « Processus par consigne », 14/11): one Agent follows the whole workflow,
+ * written as one instruction, with the gestures its sheet allows; the process gives it its launch modes.
+ */
+export function instructionStarter(agentId, prompt, name = '') {
+    return {
+        name,
+        description: '',
+        nodes: [
+            { id: 'start', type: 'start', label: '', config: {}, x: 0, y: 0 },
+            { id: 'agent', type: 'agent', label: p__('process-starter', 'Follow the instruction'), config: { agent_id: agentId, prompt, credit_cap: null }, x: 290, y: 0 },
+            { id: 'end', type: 'end', label: '', config: {}, x: 580, y: 0 },
+        ],
+        edges: [
+            { from: 'start', to: 'agent', port: 'next' },
+            { from: 'agent', to: 'end', port: 'next' },
+        ],
+    };
+}
+
 /** What starts a process alone (07/11), as « event|folder type »; empty: by hand. */
 export function startsChoices() {
     return [

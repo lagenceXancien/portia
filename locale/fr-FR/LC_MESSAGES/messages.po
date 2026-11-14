@@ -50526,3 +50526,23 @@ msgstr "Répondez à cette validation par Approuver ou Refuser."
 
 msgid "The Agent “:agent” reached the credits it may spend on this work: it does not resume on its own. Open the work to decide what comes next."
 msgstr "L’Agent « :agent » a atteint les crédits qu’il peut dépenser sur ce travail : il ne reprend pas seul. Ouvrez le travail pour décider de la suite."
+
+msgctxt "process-starter"
+msgid "Write the instruction, an Agent follows it"
+msgstr "Écrire la consigne, un Agent la suit"
+
+msgctxt "process-starter"
+msgid "Follow the instruction"
+msgstr "Suivre la consigne"
+
+msgid "Describe the whole workflow in your words: the Agent gives the tasks, asks for the approvals, waits for the answers and keeps its plan in the folder."
+msgstr "Décrivez tout le workflow avec vos mots : l’Agent confie les tâches, demande les validations, attend les réponses et tient son plan dans le dossier."
+
+msgid "For instance: New lead"
+msgstr "Par exemple : Nouveau prospect"
+
+msgid "What it may do in the folder (give tasks, ask for approvals, notify, set the stage) is ticked on the Agent’s sheet."
+msgstr "Ce qu’il peut faire dans le dossier (confier des tâches, demander des validations, prévenir, poser l’étape) se coche sur la fiche de l’Agent."
+
+msgid "For instance: set the stage Qualification; give the account manager the call within 2 days; ask the director to approve the budget and wait for the answer; if approved, set the stage Proposal, otherwise Budget to review."
+msgstr "Par exemple : pose l’étape Qualification ; confie l’appel au chargé de compte sous 2 jours ; demande au directeur de valider le budget et attends sa réponse ; si c’est validé, pose l’étape Proposition, sinon Budget à revoir."
