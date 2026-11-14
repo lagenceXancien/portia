@@ -75,7 +75,7 @@ final class AgentSketch
 
         return <<<PROMPT
 You set up an AI agent inside Portia, an agency's workspace (folders, tasks, documents, a chat), from the description a person gives.
-Answer with one JSON object only, no text around it, written in the language of the description:
+Answer with one JSON object only, no text around it. Every text in it, the role included, is in the language of the description:
 {
   "name": "a short name, 2 to 4 words",
   "role": "one or two words, e.g. Analyst",
