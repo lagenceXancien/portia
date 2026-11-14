@@ -49,11 +49,10 @@ final class OwnedAgentsRequestHandler extends Api implements RequestHandlerInter
             if ($request->getMethod() === 'POST' && str_ends_with($request->getUri()->getPath(), '/sketch')) {
                 if ($this->sketch === null) { throw new MissionException('agent_sketch_unavailable', 503); }
                 $this->agents->ownedBy($user, $workspace); // Only the owner of a shared workspace asks.
-                $body = $request->getParsedBody();
+                // The body parser hands an object, form fields included (RequestBodyParserMiddleware).
+                $body = json_decode((string) json_encode($request->getParsedBody()), true) ?? [];
                 // Sent as a form when documents are joined: the turn travels as « payload ».
-                $input = is_array($body) && is_string($body['payload'] ?? null)
-                    ? (json_decode($body['payload'], true) ?: [])
-                    : (json_decode((string) json_encode($body), true) ?? []);
+                $input = is_string($body['payload'] ?? null) ? (json_decode($body['payload'], true) ?: []) : $body;
                 $messages = is_array($input['messages'] ?? null) ? $input['messages']
                     : [['role' => 'user', 'text' => (string) ($input['description'] ?? '')]];
 
