@@ -1319,6 +1319,21 @@ class GenerateMessageCommandHandler
         ], static fn ($value) => $value !== null));
     }
 
+    /**
+     * Whether giving the conversation this folder moves it, which waits for a preview and a confirmation. A new
+     * conversation, still empty and in no folder, is not moved: the folder joined with its first message is where
+     * it starts (14/11: the chat failed on its first message with a folder attached).
+     */
+    public static function movesFolder(ConversationEntity $conversation, \WorkFolder\Domain\Entities\WorkFolderEntity $folder): bool
+    {
+        $current = $conversation->getWorkFolder();
+        if ($current === null && $conversation->getLastMessage() === null) {
+            return false;
+        }
+
+        return $current?->getId()->equals($folder->getId()) !== true;
+    }
+
     private function attachWorkFolderContext(
         ConversationEntity $conversation,
         \Shared\Domain\ValueObjects\Id $folderId,
@@ -1342,7 +1357,7 @@ class GenerateMessageCommandHandler
             ) {
                 return;
             }
-            if (!$conversation->getWorkFolder()?->getId()->equals($folder->getId())) {
+            if (self::movesFolder($conversation, $folder)) {
                 throw new RuntimeException(
                     'Preview and confirm the conversation move before changing its work folder.',
                 );
