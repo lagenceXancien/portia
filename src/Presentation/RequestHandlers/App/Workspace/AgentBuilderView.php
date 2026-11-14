@@ -24,7 +24,11 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[Route(path: '/agents/[uuid:agentId]', method: RequestMethod::GET)]
 final class AgentBuilderView extends WorkspaceView implements RequestHandlerInterface
 {
-    public function __construct(private WorkspaceAccessControl $access) {}
+    public function __construct(
+        private WorkspaceAccessControl $access,
+        private \Presentation\Services\ChatModelDirectory $models,
+        private \Presentation\Services\ChatFeatureGate $chat,
+    ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
@@ -39,6 +43,10 @@ final class AgentBuilderView extends WorkspaceView implements RequestHandlerInte
         }
         $id = $request->getAttribute('agentId');
 
-        return new ViewResponse('/templates/app/workspace/agent-builder.twig', ['agent_id' => is_string($id) ? $id : null]);
+        return new ViewResponse('/templates/app/workspace/agent-builder.twig', [
+            'agent_id' => is_string($id) ? $id : null,
+            // « Describe your Agent » is the chat's own bar (14/11): it needs the chat's model catalogue.
+            'chat_services' => $this->chat->isEnabledFor($workspace) ? $this->models->services($workspace) : [],
+        ]);
     }
 }

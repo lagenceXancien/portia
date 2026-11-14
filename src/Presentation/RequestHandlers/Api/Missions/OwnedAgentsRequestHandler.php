@@ -51,7 +51,8 @@ final class OwnedAgentsRequestHandler extends Api implements RequestHandlerInter
                 $input = json_decode((string) json_encode($request->getParsedBody()), true) ?? [];
 
                 return new JsonResponse(['sheet' => $this->sketch->sketch($workspace, (string) ($input['description'] ?? ''),
-                    $this->agents->scratchModels($workspace), $this->connectors?->offered($workspace, $user) ?? [])], headers: ['Cache-Control' => 'private, no-store']);
+                    $this->agents->scratchModels($workspace), $this->connectors?->offered($workspace, $user) ?? [],
+                    is_string($input['model'] ?? null) ? $input['model'] : null)], headers: ['Cache-Control' => 'private, no-store']);
             }
             if ($request->getMethod() === 'POST') {
                 if (str_ends_with($request->getUri()->getPath(), '/delete')) {

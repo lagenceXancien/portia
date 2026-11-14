@@ -147,7 +147,7 @@
 					data-testid="{{ composer_testid }}-compose-input"
 					:value="prompt"
 					@input="prompt = $event.target.value"
-					:placeholder="isRecording ? `{{ __('Listening...')|e('html_attr') }}` : (agentWorking && composerRoute === 'agent' ? `{{ __('Add details to the ongoing work')|e('html_attr') }}` : (agentWorking && composerRoute === 'queue' ? `{{ __('Send after the work')|e('html_attr') }}` : (planDeclined ? `{{ __('Different idea? Type it here')|e('html_attr') }}` : (!conversation && $data.selectedAgent?.()?.description ? shortHint($data.selectedAgent().description) : (!conversation && $data.agentHint ? shortHint(agentHint) : `{{ __('Ask anything')|e('html_attr') }}`)))))"
+					:placeholder="isRecording ? `{{ __('Listening...')|e('html_attr') }}` : $data.placeholderText ? placeholderText : (agentWorking && composerRoute === 'agent' ? `{{ __('Add details to the ongoing work')|e('html_attr') }}` : (agentWorking && composerRoute === 'queue' ? `{{ __('Send after the work')|e('html_attr') }}` : (planDeclined ? `{{ __('Different idea? Type it here')|e('html_attr') }}` : (!conversation && $data.selectedAgent?.()?.description ? shortHint($data.selectedAgent().description) : (!conversation && $data.agentHint ? shortHint(agentHint) : `{{ __('Ask anything')|e('html_attr') }}`)))))"
 					:disabled="isRecording || !canContinueConversation"
 					@keydown.enter="mentionMatches().length ? ($event.preventDefault(), pickMention(mentionMatches()[0])) : {{ chat_enabled ? 'enter($event)' : 'null' }}"
 					@paste="paste"></x-composer-input>
