@@ -116,14 +116,21 @@
 								<option :value="environment.id" x-text="environment.label" :selected="clientBase[engine.id].environment === environment.id"></option>
 							</template>
 						</select>
-						<details x-show="clientBase[engine.id].environment" class="text-sm">
-							<summary class="cursor-pointer text-content-dimmed" x-text="`{{ __('Tools every Agent gets: :count')|e('js') }}`.replace(':count', clientBase[engine.id].resources.length)"></summary>
-							<ul class="flex overflow-y-auto flex-col gap-1 mt-2 max-h-64">
+						<div class="flex flex-col gap-2 mt-2" x-show="clientBase[engine.id].environment">
+							<div class="label" x-text="`{{ __('Tools every Agent gets: :count')|e('js') }}`.replace(':count', clientBase[engine.id].resources.length)"></div>
+							<div class="grid overflow-y-auto gap-3 max-h-64 scrollbar">
 								<template x-for="resource in baseChoices(engine.id, 'tools')" :key="resource.id">
-									<li><label class="flex gap-2 items-start cursor-pointer"><input type="checkbox" class="mt-1" :checked="clientBase[engine.id].resources.includes(resource.id)" @change="toggleBaseResource(engine.id, resource.id, $event.target.checked)"><span><span class="block" x-text="resource.label"></span><span class="block text-xs text-content-dimmed" x-text="resource.kind + (resource.description ? ' · ' + resource.description : '')"></span></span></label></li>
+									<label class="flex gap-2 items-start cursor-pointer">
+										<input type="checkbox" class="sr-only peer" :checked="clientBase[engine.id].resources.includes(resource.id)" @change="toggleBaseResource(engine.id, resource.id, $event.target.checked)">
+										<i class="text-2xl ti ti-square-rounded text-content-dimmed peer-checked:hidden"></i><i class="hidden text-2xl ti ti-square-rounded-check-filled text-success peer-checked:block"></i>
+										<span class="grid min-w-0">
+											<span class="font-normal" x-text="resource.label"></span>
+											<span class="text-xs font-normal text-content-dimmed line-clamp-1" x-text="resource.kind + (resource.description ? ' · ' + resource.description : '')"></span>
+										</span>
+									</label>
 								</template>
-							</ul>
-						</details>
+							</div>
+						</div>
 					</div>
 				</template>
 				<div class="flex justify-end">
