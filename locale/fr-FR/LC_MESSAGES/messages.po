@@ -50996,3 +50996,7 @@ msgstr "Tout cocher"
 
 msgid "Untick all"
 msgstr "Tout décocher"
+
+# The kind of an Agent's actions (« Video editing » already meant « Retouche de vidéo »).
+msgid "Film editing"
+msgstr "Montage vidéo"
