@@ -29,7 +29,8 @@ export function accessDefaults() {
 /** What only an Agent made from scratch carries (14/11, step 2): the owner sets it all, the engine aside. */
 function scratchOf(agent, scratch) {
     return {
-        model: agent?.model || scratch?.models?.[0]?.id || '', tools: agent?.tools ?? null,
+        // None ticked for a new one (14/11, seen on screen: sixteen media actions ticked ahead, and each one costs at every run).
+        model: agent?.model || scratch?.models?.[0]?.id || '', tools: agent ? (agent.tools ?? null) : [],
         gestures: [...(agent?.gestures || [])], gestures_ask: [...(agent?.gestures_ask || [])],
         connectors: [...(agent?.connectors || [])], connector_actions: { ...(agent?.connector_actions || {}) },
         portia_access: { ...accessDefaults(), ...(agent?.portia_access || {}) }, mcp: agent?.mcp === true, run_budget: agent?.run_budget ?? '',
