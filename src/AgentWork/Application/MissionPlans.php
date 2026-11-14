@@ -107,9 +107,14 @@ final class MissionPlans
         }
         usort($shown, static fn (array $a, array $b): int => $b['updated_at'] <=> $a['updated_at']);
         // One card per Agent (14/11): each message in the chat starts a new work, and the older plan only went stale.
+        // Its credits too: what all its works on this folder cost, not only the last one (14/11: « 121 sur 2000 »
+        // for a prospect that had cost about 500). The cap stays the last work's.
         $latest = [];
         foreach ($shown as $plan) {
             $latest[$plan['agent']] ??= $plan;
+            if ($plan['credits'] !== null && $latest[$plan['agent']]['credits'] !== null) {
+                $latest[$plan['agent']]['credits']['total'] = ($latest[$plan['agent']]['credits']['total'] ?? 0) + $plan['credits']['used'];
+            }
         }
 
         return array_slice(array_values($latest), 0, 10);

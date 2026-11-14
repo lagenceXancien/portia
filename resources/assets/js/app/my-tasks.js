@@ -264,6 +264,12 @@ export function myTasksView() {
 
         complete(task) {
             if (this.busy) return;
+            // A task an Agent gave opens instead (14/11): it waits for a word (a name, a decision), written in
+            // its card's « Your answer for the Agent »; ticked here, the Agent resumed with nothing to read.
+            if (task.metadata?.agent_mission) {
+                this.openTask(task);
+                return;
+            }
             this.busy = true;
             api.patch(`/work-folder-tasks/${task.id}`, { status: 'done' })
                 .then(() => {

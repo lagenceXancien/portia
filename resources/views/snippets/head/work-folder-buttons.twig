@@ -1,7 +1,11 @@
-{# A chat about this folder (14/11): its Agents work in it, the folder already joined. #}
+{# A chat about this folder (14/11): its Agents work in it, the folder already joined. It goes back to the folder's
+   latest conversation, where its Agent left off; a new one when there is none (each click opened a new one). #}
 <template x-if="item">
 	<a
 		:href="`/app/chat?work_folder_id=${item.id}`"
+		@click.prevent="api.get('/library/conversations', { limit: 1, work_folder: item.id })
+			.then((response) => { const last = (response.data?.data || [])[0]; window.location.href = last ? `/app/chat/${last.id}` : $el.href; })
+			.catch(() => { window.location.href = $el.href; })"
 		class="flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium transition-colors hover:bg-intermediate"
 		data-testid="folder-chat-button">
 		<i class="ti ti-message-circle text-lg"></i>
