@@ -50546,3 +50546,57 @@ msgstr "Ce qu’il peut faire dans le dossier (confier des tâches, demander des
 
 msgid "For instance: set the stage Qualification; give the account manager the call within 2 days; ask the director to approve the budget and wait for the answer; if approved, set the stage Proposal, otherwise Budget to review."
 msgstr "Par exemple : pose l’étape Qualification ; confie l’appel au chargé de compte sous 2 jours ; demande au directeur de valider le budget et attends sa réponse ; si c’est validé, pose l’étape Proposition, sinon Budget à revoir."
+
+msgid "Trial CRM"
+msgstr "CRM d’essai"
+
+msgid "Paid recommendation"
+msgstr "Recommandation payante"
+
+msgid "Free recommendation"
+msgstr "Recommandation offerte"
+
+msgid "Call for tenders"
+msgstr "Appel d’offres"
+
+msgid "Won"
+msgstr "Gagné"
+
+msgid "Lost"
+msgstr "Perdu"
+
+msgid "Stand-by"
+msgstr "Stand-by"
+
+msgid "A stand-in for the agency’s CRM during the pilot: the Agent finds, creates and updates the companies here as it will in the real one. When the real CRM is connected, only the connection changes."
+msgstr "Il remplace le CRM de l’agence pendant l’essai : l’Agent y cherche, crée et met à jour les sociétés comme il le fera dans le vrai. Quand le vrai CRM sera connecté, seule la connexion changera."
+
+msgid "Connect it to the workspace"
+msgstr "Le connecter à l’espace"
+
+msgid "In Workspace › MCP connections, add a server with this address and this key (« Bearer »), then let the Agent use it."
+msgstr "Dans Espace › Connexions MCP, ajoutez un serveur avec cette adresse et cette clé (« Bearer »), puis autorisez l’Agent à l’utiliser."
+
+msgid "Key"
+msgstr "Clé"
+
+msgid "No company yet: the Agent adds them as it works."
+msgstr "Aucune société pour l’instant : l’Agent les ajoute en travaillant."
+
+msgid "Company"
+msgstr "Société"
+
+msgid "Contact"
+msgstr "Contact"
+
+msgid "Sale"
+msgstr "Vente"
+
+msgid "Dates"
+msgstr "Dates"
+
+msgid "Last change"
+msgstr "Dernier changement"
+
+msgid "Only the person asked answers this approval."
+msgstr "Seule la personne sollicitée répond à cette validation."

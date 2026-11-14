@@ -51,3 +51,16 @@ test('An approval asked by an Agent is answered from My tasks', async ({ page, b
   expect(again.status()).toBe(409);
   expect(errors).toEqual([]);
 });
+
+// Pilot « Nouveau prospect » (14/11): the trial CRM stands in for the agency's CRM, read like its tracking sheet.
+test('The trial CRM page lists what the Agent wrote in it', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/tasks');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  await page.goto('/app/crm-trial');
+  await expect(page.getByRole('heading', { name: 'CRM d’essai' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('crm-trial')).toContainText(/Aucune société pour l’instant|Société/);
+  await page.screenshot({ path: 'test-results/agent-gestes/3-crm-essai.png', fullPage: true });
+  expect(errors).toEqual([]);
+});
