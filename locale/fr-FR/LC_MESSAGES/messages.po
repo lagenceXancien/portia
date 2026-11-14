@@ -50785,3 +50785,6 @@ msgstr "Les Agents créés de zéro ne sont pas encore proposés. Partez d’un 
 
 msgid "One of the chosen actions is no longer offered. Untick it."
 msgstr "Une des actions choisies n’est plus proposée. Décochez-la."
+
+msgid "Tick only what its work needs: it is lighter, and cheaper, at every run."
+msgstr "Cochez seulement ce dont son travail a besoin : il est plus léger, et moins cher, à chaque travail."

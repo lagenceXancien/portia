@@ -19,7 +19,7 @@
 	<div class="flex flex-col gap-2" x-show="$store.ownedAgents.scratchModel()?.tools.length">
 		<div>
 			<h3 class="text-sm font-semibold">{{ __('What it can do') }}</h3>
-			<p class="mt-1 text-xs text-content-dimmed">{{ __('Untick what it never needs: it is lighter, and cheaper, at every run.') }}</p>
+			<p class="mt-1 text-xs text-content-dimmed">{{ __('Tick only what its work needs: it is lighter, and cheaper, at every run.') }}</p>
 		</div>
 		<div class="grid gap-2 md:grid-cols-2">
 			<template x-for="tool in $store.ownedAgents.scratchModel()?.tools || []" :key="tool.name">
@@ -27,7 +27,7 @@
 					<input type="checkbox" class="mt-1" :checked="$store.ownedAgents.actionOn(tool.name)" @change="$store.ownedAgents.toggleTool(tool.name, $event.target.checked)">
 					<span class="min-w-0">
 						<span class="block text-sm font-medium" x-text="tool.label"></span>
-						<span class="block text-xs font-normal text-content-dimmed line-clamp-2" x-text="tool.description" :title="tool.description"></span>
+						<span class="text-xs font-normal text-content-dimmed line-clamp-2" x-text="tool.description.split(/(?<=[.:;])\s/)[0]"></span>
 					</span>
 				</label>
 			</template>
