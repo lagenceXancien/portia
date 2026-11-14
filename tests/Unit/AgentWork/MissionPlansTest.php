@@ -28,7 +28,7 @@ final class MissionPlansTest extends TestCase
         $other = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Autre', $owner);
         $mission = $store->create('mission', (string) $workspace->getId(), (string) $owner->getId(), 'm', [
             'created_by_trigger' => 'chat', 'configuration' => ['agent_label' => 'Prospects', 'gestures' => [MissionGestures::GIVE]],
-            'charged_credits' => 200,
+            'charged_credits' => 200, 'sources' => [['type' => 'work_folder', 'id' => (string) $folder->getId()]],
         ], status: 'running');
         $plans = new MissionPlans($store);
 
@@ -62,6 +62,8 @@ final class MissionPlansTest extends TestCase
         self::assertCount(1, $cards);
         self::assertSame((string) $next['id'], $cards[0]['mission_id']);
         // Its credits: the last work against its cap, and what all its works cost on the folder.
-        self::assertEquals(['used' => 80, 'cap' => MissionWaits::RUN_BUDGET, 'total' => 280], $cards[0]['credits']);
+        // A work on the folder that wrote no plan counts too.
+        $store->create('mission', (string) $workspace->getId(), (string) $owner->getId(), 'm3', ['charged_credits' => 50] + $mission['payload'], status: 'succeeded');
+        self::assertEquals(['used' => 80, 'cap' => MissionWaits::RUN_BUDGET, 'total' => 330], $plans->ofFolder($folder)[0]['credits']);
     }
 }
