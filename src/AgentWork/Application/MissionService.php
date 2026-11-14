@@ -605,9 +605,10 @@ final class MissionService
      * What the Agent is told when a work resumes (t25): the person adds a remark at most, never the brief again.
      * Resent as it was, the brief made a session with memory start over, and told a blank one nothing of what existed.
      */
-    public static function resumeMessage(string $brief, string $remark, bool $sameSession, bool $canReadWork): string
+    public static function resumeMessage(string $brief, string $remark, bool $sameSession, bool $canReadWork, bool $wake = false): string
     {
-        $remark = $remark !== '' ? "\n\nPrécision de la personne : " . $remark : '';
+        // Woken after a wait (lot 2, 14/11): what happened meanwhile, not a remark of the person's.
+        $remark = $remark !== '' ? ($wake ? "\n\n" : "\n\nPrécision de la personne : ") . $remark : '';
         if ($sameSession) {
             return 'Reprends ce travail là où il s’est arrêté et mène-le jusqu’à la livraison. Ce qui est déjà produit reste valable : ne le refais pas. '
                 . 'Si un outil t’a été refusé plus tôt, réessaie-le.' . $remark;
@@ -672,7 +673,7 @@ final class MissionService
                 && empty($mission['payload']['technical_restart_required'])
                 && MissionStore::fingerprint([$configuration['sources'], $configuration['connections']])
                     === MissionStore::fingerprint([$mission['payload']['sources'] ?? [], $mission['payload']['configuration']['connections'] ?? []]);
-            $message = self::resumeMessage($prompt, $remark, $same, in_array(MissionMedia::WORK, $configuration['tools'] ?? [], true));
+            $message = self::resumeMessage($prompt, $remark, $same, in_array(MissionMedia::WORK, $configuration['tools'] ?? [], true), ($input['wake'] ?? false) === true);
             // Rebuild only from the immutable profile already admitted for this
             // mission, never from old provider history or a newer catalogue row.
             $profile = $configuration['profile'] ?? null;

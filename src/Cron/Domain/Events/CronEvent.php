@@ -20,6 +20,7 @@ use Cron\Infrastructure\Listeners\ReleaseExpiredCreditReservations;
 use Cron\Infrastructure\Listeners\SaveLastRun;
 use Cron\Infrastructure\Listeners\SendTaskReminders;
 use Cron\Infrastructure\Listeners\SweepLumaTemporaryInputs;
+use Cron\Infrastructure\Listeners\WakeWaitingAgents;
 use Watch\Infrastructure\Listeners\ScheduleWatches;
 use Watch\Infrastructure\Listeners\ProcessWatchNotifications;
 use Watch\Infrastructure\Listeners\PurgeExpiredWatchEvidence;
@@ -43,6 +44,7 @@ use Mcp\Infrastructure\Listeners\RefreshConnectorTools;
 #[Listener(CheckFolderBudgets::class)]
 #[Listener(SendTaskReminders::class)]
 #[Listener(AdvanceProcesses::class)]
+#[Listener(WakeWaitingAgents::class)]
 #[Listener(ScheduleWatches::class)]
 #[Listener(ProcessWatchNotifications::class)]
 #[Listener(PurgeExpiredWatchEvidence::class)]

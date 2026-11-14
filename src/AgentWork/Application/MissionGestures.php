@@ -41,11 +41,15 @@ final class MissionGestures
     public const STAGE = 'folder_set_stage';
     public const SUBFOLDERS = 'folder_create_subfolders';
     public const NAMES = [self::GIVE, self::APPROVAL, self::NOTIFY, self::STAGE, self::SUBFOLDERS];
+    /** Waiting for what they give (lot 2): offered with them, never ticked on its own. */
+    public const WAIT = 'folder_wait';
+    public const ALL = [...self::NAMES, self::WAIT];
 
     /** How each one reads in the work's steps. */
     public const LABELS = [
         self::GIVE => 'Confier une tâche', self::APPROVAL => 'Demander une validation', self::NOTIFY => 'Prévenir quelqu’un',
         self::STAGE => 'Poser l’étape du dossier', self::SUBFOLDERS => 'Créer des sous-dossiers',
+        self::WAIT => 'Attendre une réponse',
     ];
 
     private const TO = [
@@ -66,6 +70,7 @@ final class MissionGestures
         private FolderStages $stages,
         private ?AgentDefinitions $agents = null,
         private ?MissionSourceEvents $sourceEvents = null,
+        private ?MissionWaits $waits = null,
     ) {
     }
 
@@ -76,12 +81,17 @@ final class MissionGestures
             return [];
         }
 
-        return array_values(array_intersect(self::NAMES, (array) ($mission['payload']['configuration']['gestures'] ?? [])));
+        $ticked = array_values(array_intersect(self::NAMES, (array) ($mission['payload']['configuration']['gestures'] ?? [])));
+
+        return $ticked !== [] && MissionWaits::canWait($mission) ? [...$ticked, self::WAIT] : $ticked;
     }
 
     /** @return array<string,mixed> */
     public static function tool(string $name): array
     {
+        if ($name === self::WAIT) {
+            return MissionWaits::tool();
+        }
         [$description, $properties, $required] = match ($name) {
             self::GIVE => [
                 'Confie une tâche du dossier de ce travail à une personne ou à un poste, avec un délai : elle la reçoit dans « Mes tâches », '
@@ -137,6 +147,7 @@ final class MissionGestures
             self::NOTIFY => $this->notify($mission, $folder, (string) $arguments['to'], trim((string) $arguments['message'])),
             self::STAGE => ['stage' => $this->stages->set($folder, $user, (string) $arguments['stage'], self::agentName($mission))['stage'] ?? ''],
             self::SUBFOLDERS => $this->subfolders($folder, $user, (array) $arguments['names']),
+            self::WAIT => $this->waits?->wait($mission, $arguments, $folder) ?? throw new MissionException('tool_not_allowed', 403),
             default => throw new MissionException('tool_not_allowed', 403),
         };
 
