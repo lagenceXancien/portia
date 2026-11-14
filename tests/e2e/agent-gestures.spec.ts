@@ -24,6 +24,13 @@ test('An approval asked by an Agent is answered from My tasks', async ({ page, b
     metadata: { agent_mission: `e2e-${stamp}`, process_kind: 'approval', process_name: 'Agent Prospects' },
   });
 
+  // Lot 4: no one closes it or gives it to someone else by hand; only Approve or Refuse.
+  const csrfToken = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
+  const closed = await page.request.patch(`/api/work-folder-tasks/${task.id}`, {
+    headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrfToken }, data: { status: 'done' },
+  });
+  expect(closed.status()).toBe(400);
+
   await page.goto('/app/tasks');
   const approval = page.locator('li', { hasText: subject });
   await expect(approval.getByRole('button', { name: 'Refuser' })).toBeVisible({ timeout: 30_000 });

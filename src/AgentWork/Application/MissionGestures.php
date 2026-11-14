@@ -84,7 +84,12 @@ final class MissionGestures
             return [];
         }
 
-        $ticked = array_values(array_intersect(self::NAMES, (array) ($mission['payload']['configuration']['gestures'] ?? [])));
+        $configuration = $mission['payload']['configuration'] ?? [];
+        $ticked = array_values(array_intersect(self::NAMES, (array) ($configuration['gestures'] ?? [])));
+        // With no one to approve (a routine), a gesture that waits for an approval is left out (lot 4).
+        if (($configuration['unattended'] ?? false) === true) {
+            $ticked = array_values(array_diff($ticked, (array) ($configuration['gestures_ask'] ?? [])));
+        }
 
         if ($ticked === []) {
             return [];

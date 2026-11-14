@@ -79,6 +79,8 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
             $task->setDescription($payload->description ?: null);
         }
 
+        $this->guardAgentApproval($task, $payload);
+
         $wasDone = $task->getStatus() === WorkFolderTaskStatus::DONE;
         if (property_exists($payload, 'status') && $payload->status) {
             $task->setStatus(WorkFolderTaskStatus::from($payload->status));
@@ -146,6 +148,28 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
             return new DateTime((string) $value);
         } catch (Throwable $th) {
             throw new ValidationException('Invalid date.', $field, previous: $th);
+        }
+    }
+
+    /**
+     * An approval an Agent asked for (lot 4 of « Processus par consigne », 14/11) is answered by the person asked,
+     * with Approve or Refuse: no one closes it, gives it to someone else or rewrites its marks by hand.
+     */
+    private function guardAgentApproval(\WorkFolder\Domain\Entities\WorkFolderTaskEntity $task, object $payload): void
+    {
+        $metadata = $task->getMetadata() ?? [];
+        if (!is_string($metadata['agent_mission'] ?? null) || ($metadata['process_kind'] ?? '') !== 'approval'
+            || in_array($task->getStatus(), [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED], true)) {
+            return;
+        }
+        if (property_exists($payload, 'status') && in_array($payload->status, ['done', 'cancelled'], true)) {
+            throw new ValidationException(__('Answer this approval with Approve or Refuse.'), 'status');
+        }
+        if (property_exists($payload, 'assignee_id') && (string) $payload->assignee_id !== (string) $task->getAssignee()?->getId()) {
+            throw new ValidationException(__('Only the person asked answers this approval.'), 'assignee_id');
+        }
+        if (property_exists($payload, 'metadata')) {
+            throw new ValidationException(__('Only the person asked answers this approval.'), 'metadata');
         }
     }
 }

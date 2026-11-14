@@ -248,6 +248,8 @@ final class MissionService
         }
         if (isset($agent) && ($agent['definition']['gestures'] ?? []) !== []) {
             $configuration['gestures'] = $agent['definition']['gestures'];
+            $configuration['gestures_ask'] = $agent['definition']['gestures_ask'] ?? [];
+            $configuration['run_budget'] = (float) ($agent['definition']['run_budget'] ?? MissionWaits::RUN_BUDGET);
         }
         if ($mcpLeftOut !== []) {
             $configuration['mcp_left_out'] = $mcpLeftOut;
