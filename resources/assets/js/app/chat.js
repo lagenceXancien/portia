@@ -19,6 +19,7 @@ import { modelPicker } from './model-picker.js';
 import { cinemaWheelView } from './cinema-wheel.js';
 import { selectionText } from '../base/selection';
 import { ItemState } from './item-state';
+import { accessSummary } from './access-summary.js';
 import {
     appendReasoningToFormData,
     conversationPath,
@@ -655,6 +656,8 @@ export function chat() {
         workFoldersLoaded: false,
         workFoldersLoading: false,
         workFolderQuery: '',
+        // Putting a conversation already under way in a folder moves it there (access may change): previewed, then confirmed.
+        folderMove: null,
         workFolder: null,
         workFolderLoading: false,
         memorySaveDraft: null,
@@ -2675,7 +2678,62 @@ export function chat() {
             window.modal.open(this.modalName('work-folder-context'));
         },
 
-        chooseWorkFolder(folder) {
+        /** A conversation already under way is moved into the folder first: the server refuses to change it silently (14/11). */
+        async chooseWorkFolder(folder) {
+            const conversation = this.conversation;
+            const underWay = conversation && !String(conversation.id || '').startsWith('tmp-') && (conversation.messages || []).length > 0;
+            if (!underWay || String(this.selectedWorkFolderId || '') === String(folder.id)) {
+                this.applyWorkFolder(folder);
+                return;
+            }
+            this.folderMove = { folder, preview: null, error: '', processing: false };
+            try {
+                const preview = (await api.post(`/access/library_item/${conversation.id}/move-preview`, { folder_id: folder.id }, { errorHandler: false })).data;
+                if (this.folderMove?.folder !== folder) return;
+                // Already there, or nobody's access changes: moved at once, and said.
+                if (preview.from_folder_id === preview.to_folder_id) {
+                    this.folderMove = null;
+                    this.applyWorkFolder(folder);
+                    return;
+                }
+                this.folderMove.preview = preview;
+                if (!preview.requires_confirmation) {
+                    await this.confirmConversationMove();
+                    return;
+                }
+                window.modal.open(this.modalName('conversation-move'));
+            } catch (error) {
+                this.folderMove = null;
+                toast.error(__('This conversation can’t be put in this folder.'));
+            }
+        },
+
+        conversationMoveSummary() {
+            return accessSummary(this.folderMove?.preview);
+        },
+
+        async confirmConversationMove() {
+            const move = this.folderMove;
+            if (!move?.preview || move.processing || !this.conversation) return;
+            move.processing = true;
+            try {
+                await api.post(`/access/library_item/${this.conversation.id}/move`, { folder_id: move.folder.id, fingerprint: move.preview.fingerprint }, { errorHandler: false });
+                this.applyWorkFolder(move.folder);
+                toast.success(__('The conversation is now in « :name ».').replace(':name', move.folder.name));
+                this.folderMove = null;
+            } catch (error) {
+                move.processing = false;
+                move.error = __('Access changed in the meantime, or the move was refused. Try again.');
+                window.modal.open(this.modalName('conversation-move'));
+            }
+        },
+
+        cancelConversationMove() {
+            this.folderMove = null;
+            window.modal.close();
+        },
+
+        applyWorkFolder(folder) {
             this.workFolder = folder;
             this.workFolderId = folder.id;
 
@@ -4863,7 +4921,7 @@ export function chat() {
             }
 
             if (pendingWorkFolder) {
-                this.chooseWorkFolder(pendingWorkFolder);
+                this.applyWorkFolder(pendingWorkFolder);
             }
         },
 

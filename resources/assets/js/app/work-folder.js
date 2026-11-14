@@ -10,6 +10,7 @@ import {
   watchOperationalLabel,
 } from './watch-labels.js';
 import { createIdempotencyKey } from './chat-utils.js';
+import { accessSummary } from './access-summary.js';
 import { isLate, openTaskCard } from './task-pane.js';
 import { BLOCKS, blockTitle, waitEvents } from './process-blocks.js';
 import { readingOrder } from './process-layout.js';
@@ -114,22 +115,7 @@ export const folderMover = () => ({
   },
 
   moveAccessSummary() {
-    const preview = this.movePreview;
-    if (!preview) {
-      return '';
-    }
-    const gained = (preview.gained || []).length;
-    const lost = (preview.lost || []).length;
-    const changed = (preview.changed || []).length;
-    if (!gained && !lost && !changed) {
-      return __('Access stays the same.');
-    }
-    const say = (count, one, many) => (count === 1 ? one : many.replace(':count', count));
-    return [
-      gained ? say(gained, __('1 person gains access'), __(':count people gain access')) : null,
-      lost ? say(lost, __('1 person loses access'), __(':count people lose access')) : null,
-      changed ? say(changed, __('1 person changes role'), __(':count people change role')) : null,
-    ].filter(Boolean).join(' · ');
+    return accessSummary(this.movePreview);
   },
 
   confirmMove() {
