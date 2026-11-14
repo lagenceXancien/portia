@@ -357,6 +357,12 @@ export function agentBuilder(agentId = null) {
             this.draft.gestures_ask = mode === 'ask' ? [...new Set([...this.draft.gestures_ask, name])] : this.draft.gestures_ask.filter((value) => value !== name);
         },
 
+        // The connectors' permission choice (snippets/permission-choice.twig) speaks always / ask / never (/ read).
+        gesturePermission(name) { return { off: 'never', on: 'always', ask: 'ask' }[this.gestureMode(name)]; },
+        setGesturePermission(name, choice) { this.setGestureMode(name, { never: 'off', always: 'on', ask: 'ask' }[choice]); },
+        accessPermission(domain) { return { none: 'never', read: 'read', ask: 'ask', write: 'always' }[this.draft.portia_access[domain]] || 'always'; },
+        setAccessPermission(domain, choice) { this.draft.portia_access[domain] = { never: 'none', read: 'read', ask: 'ask', always: 'write' }[choice]; },
+
         // Connectors, each with its actions; none ticked means all of them.
         connector(toolkit) { return this.scratch.connectors.find((row) => row.toolkit === toolkit) || { toolkit, label: toolkit, logo: null }; },
         addable() { return this.scratch.connectors.filter((row) => !this.draft.connectors.includes(row.toolkit)); },

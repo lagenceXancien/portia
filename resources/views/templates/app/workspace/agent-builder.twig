@@ -315,11 +315,7 @@
 											<div class="label">{{ gesture.label }}</div>
 											<p class="text-sm text-content-dimmed">{{ gesture.hint }}</p>
 										</div>
-										<div class="tabs tabs-sm" role="radiogroup" aria-label="{{ gesture.label }}">
-											<button type="button" role="radio" :class="gestureMode('{{ gesture.name }}') === 'off' && 'active'" :aria-checked="gestureMode('{{ gesture.name }}') === 'off'" @click="setGestureMode('{{ gesture.name }}', 'off')">{{ p__('gesture', 'No') }}</button>
-											<button type="button" role="radio" :class="gestureMode('{{ gesture.name }}') === 'on' && 'active'" :aria-checked="gestureMode('{{ gesture.name }}') === 'on'" @click="setGestureMode('{{ gesture.name }}', 'on')">{{ p__('gesture', 'Yes') }}</button>
-											<button type="button" role="radio" :class="gestureMode('{{ gesture.name }}') === 'ask' && 'active'" :aria-checked="gestureMode('{{ gesture.name }}') === 'ask'" @click="setGestureMode('{{ gesture.name }}', 'ask')">{{ __('With my approval') }}</button>
-										</div>
+										{% include 'snippets/permission-choice.twig' with {value: "gesturePermission('" ~ gesture.name ~ "')", set: "setGesturePermission('" ~ gesture.name ~ "', '%s')", label: gesture.label} %}
 									</div>
 								{% endfor %}
 							</section>
@@ -339,11 +335,7 @@
 								] %}
 									<div class="{{ row }}">
 										<div class="min-w-0 label grow">{{ domain.label }}</div>
-										<div class="tabs tabs-sm" role="radiogroup" aria-label="{{ domain.label }}">
-											{% for level in [{v: 'none', l: p__('portia-access', 'None')}, {v: 'read', l: p__('portia-access', 'Read')}, {v: 'ask', l: __('With my approval')}, {v: 'write', l: p__('portia-access', 'Change')}] %}
-												<button type="button" role="radio" :class="draft.portia_access.{{ domain.key }} === '{{ level.v }}' && 'active'" :aria-checked="draft.portia_access.{{ domain.key }} === '{{ level.v }}'" @click="draft.portia_access.{{ domain.key }} = '{{ level.v }}'">{{ level.l }}</button>
-											{% endfor %}
-										</div>
+										{% include 'snippets/permission-choice.twig' with {value: "accessPermission('" ~ domain.key ~ "')", set: "setAccessPermission('" ~ domain.key ~ "', '%s')", read: true, label: domain.label} %}
 									</div>
 								{% endfor %}
 							</section>
