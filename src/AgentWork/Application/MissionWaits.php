@@ -40,10 +40,13 @@ final class MissionWaits
     {
     }
 
-    /** Waits only in a work someone launched: a routine or a process step is not resumed this way. */
+    /**
+     * Waits in a work someone launched, or in a process step (lot 5: the process holds the step until the Agent
+     * ends); a routine is not resumed this way.
+     */
     public static function canWait(array $mission): bool
     {
-        return in_array($mission['payload']['created_by_trigger'] ?? 'manual', ['manual', 'chat'], true);
+        return in_array($mission['payload']['created_by_trigger'] ?? 'manual', ['manual', 'chat', 'process'], true);
     }
 
     /** @return array<string,mixed> */
