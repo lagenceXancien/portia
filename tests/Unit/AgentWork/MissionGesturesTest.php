@@ -26,7 +26,7 @@ final class MissionGesturesTest extends TestCase
         $mission = ['payload' => ['configuration' => ['gestures' => [MissionGestures::NOTIFY, 'rm_rf', MissionGestures::GIVE]]]];
 
         self::assertSame([], MissionGestures::names($mission, ['library_item']));
-        self::assertSame([MissionGestures::GIVE, MissionGestures::NOTIFY, MissionGestures::WAIT], MissionGestures::names($mission, ['work_folder']));
+        self::assertSame([MissionGestures::GIVE, MissionGestures::NOTIFY, MissionGestures::PLAN, MissionGestures::WAIT], MissionGestures::names($mission, ['work_folder']));
         self::assertSame([], MissionGestures::names(['payload' => ['configuration' => []]], ['work_folder']));
     }
 

@@ -1,8 +1,51 @@
 {# Trou n°13: the processes launched on a folder, step by step, and one to launch. Inside x-data="folderProcesses(id)".
    Lot 3 (09/11): launching is a button, its form opens on demand (at once on a folder nothing ran on); done and stopped runs are set apart,
    below, when one is under way (otherwise they show). #}
-{# Lot 2 of « Processus par consigne » (14/11): an Agent that waits says what for, until it is woken. #}
-<template x-for="wait in waits" :key="wait.id">
+{# Lots 2-3 of « Processus par consigne » (14/11): each Agent of the folder, its plan step by step, what it waits for,
+   and the log of what it did and why: read like a process run, without opening its conversation. #}
+<template x-for="plan in plans" :key="plan.id">
+	<section class="flex flex-col gap-3 p-4 box" data-testid="agent-plan">
+		<div class="flex flex-wrap gap-2 justify-between items-center">
+			<div class="flex flex-col">
+				<span class="flex gap-1.5 items-center font-medium"><i class="ti ti-robot text-content-dimmed"></i><span x-text="plan.agent"></span></span>
+				<span class="text-xs text-content-dimmed" x-text="`{{ __('Updated :date')|e('js') }}`.replace(':date', moment(plan.updated_at))"></span>
+			</div>
+			<span class="badge" :class="{ 'badge-success': planDone(plan) === plan.steps.length }" x-text="`{{ __(':done of :total steps')|e('js') }}`.replace(':done', planDone(plan)).replace(':total', plan.steps.length)"></span>
+		</div>
+		<template x-if="planWait(plan)">
+			<div class="flex gap-2 items-start px-3 py-2 text-sm rounded-lg bg-line-super-dimmed" data-testid="agent-wait">
+				<i class="ti ti-hourglass-high mt-0.5"></i>
+				<div class="flex flex-col gap-0.5 min-w-0">
+					<span><span class="text-content-dimmed">{{ __('Waits, and resumes on its own:') }}</span> <span x-text="planWait(plan).note || planWait(plan).tasks.map((task) => task.title).join(', ')"></span></span>
+					<span class="text-xs text-content-dimmed" x-show="planWait(plan).until_at" x-text="'{{ __('At the latest on :date')|e('js') }}'.replace(':date', new Date(planWait(plan).until_at * 1000).toLocaleDateString())"></span>
+				</div>
+			</div>
+		</template>
+		<ol class="flex flex-col gap-1 text-sm">
+			<template x-for="(step, index) in plan.steps" :key="index">
+				<li class="flex gap-3 items-start px-3 py-2 rounded-lg" :class="{ 'bg-line-super-dimmed': step.status === 'doing' || step.status === 'waiting', 'opacity-60': step.status === 'todo' || step.status === 'skipped' }">
+					<i class="text-lg" :class="planIcon(step.status)"></i>
+					<div class="flex flex-col grow min-w-0">
+						<span class="break-words" x-text="step.label"></span>
+						<span class="text-xs text-content-dimmed" x-show="step.note" x-text="step.note"></span>
+					</div>
+					<span class="text-xs text-end text-content-dimmed" x-text="planWord(step.status)"></span>
+				</li>
+			</template>
+		</ol>
+		<template x-if="plan.log.length > 0">
+			<details class="text-sm group">
+				<summary class="text-xs cursor-pointer text-content-dimmed hover:text-content">{{ __('What it did, and why') }} · <span x-text="plan.log[0].text"></span></summary>
+				<ul class="flex flex-col gap-1.5 mt-2 ps-3 border-s border-line-dimmed">
+					<template x-for="(entry, index) in plan.log" :key="index">
+						<li class="flex flex-col"><span class="text-xs text-content-dimmed" x-text="moment(entry.at)"></span><span x-text="entry.text"></span></li>
+					</template>
+				</ul>
+			</details>
+		</template>
+	</section>
+</template>
+<template x-for="wait in loneWaits()" :key="wait.id">
 	<div class="flex gap-3 items-start p-3 box" data-testid="agent-wait">
 		<i class="ti ti-hourglass-high mt-0.5 text-content-dimmed"></i>
 		<div class="flex flex-col gap-1 min-w-0 text-sm">
