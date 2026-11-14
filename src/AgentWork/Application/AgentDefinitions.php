@@ -307,7 +307,7 @@ final class AgentDefinitions
     private function fromScratch(WorkspaceEntity $workspace, array $input): array
     {
         $model = (string) ($input['model'] ?? '');
-        if ($model === '' || ($this->models !== null && !$this->models->isAccessible($workspace, $model))) {
+        if ($model === '' || ($this->models !== null && !$this->models->isAccessible($workspace, $model, offStillRuns: true))) {
             throw new MissionException('agent_model_not_available', 422);
         }
         $provider = $this->providerOf($model);
@@ -342,7 +342,7 @@ final class AgentDefinitions
             $model = (string) ($published['payload']['model'] ?? '');
             $engine = $base[Provider::profile($published['payload']['profile'] ?? [])] ?? null;
             if ($published['status'] !== 'published' || $model === '' || !is_string($engine['environment'] ?? null) || isset($models[$model])) { continue; }
-            if ($this->models !== null && !$this->models->isAccessible($workspace, $model)) { continue; }
+            if ($this->models !== null && !$this->models->isAccessible($workspace, $model, offStillRuns: true)) { continue; }
             try {
                 $profile = $this->composition->compileAdministrative($model, array_values($engine['resources'] ?? []), $engine['environment']);
             } catch (MissionException) {
@@ -354,6 +354,13 @@ final class AgentDefinitions
             }
             $models[$model] = ['id' => $model, 'label' => (string) ($published['payload']['profile']['label'] ?? $published['payload']['label'] ?? $model), 'tools' => $tools];
         }
+
+        // Two models under one name (« Claude Sonnet 5 » for 5 and 5.5 on the recette): the id tells them apart, as in #315.
+        $names = array_count_values(array_column($models, 'label'));
+        foreach ($models as &$entry) {
+            if ($names[$entry['label']] > 1) { $entry['label'] .= ' (' . $entry['id'] . ')'; }
+        }
+        unset($entry);
 
         return array_values($models);
     }
