@@ -24,11 +24,13 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 #[Route('/missions/owned-agents', RequestMethod::GET)]
 #[Route('/missions/owned-agents', RequestMethod::POST)]
+#[Route('/missions/owned-agents/sketch', RequestMethod::POST)]
 #[Route('/missions/owned-agents/[uuid:agentId]', RequestMethod::POST)]
 #[Route('/missions/owned-agents/[uuid:agentId]/delete', RequestMethod::POST)]
 final class OwnedAgentsRequestHandler extends Api implements RequestHandlerInterface
 {
-    public function __construct(private AgentDefinitions $agents, private ?\AgentWork\Application\AgentConnectors $connectors = null)
+    public function __construct(private AgentDefinitions $agents, private ?\AgentWork\Application\AgentConnectors $connectors = null,
+        private ?\AgentWork\Application\AgentSketch $sketch = null)
     {
     }
 
@@ -42,6 +44,15 @@ final class OwnedAgentsRequestHandler extends Api implements RequestHandlerInter
             }
             $agentId = $request->getAttribute('agentId');
             $agentId = is_string($agentId) && $agentId !== '' ? $agentId : null;
+            // « Describe your agent » (14/11): the AI fills the sheet, which the owner reads before saving.
+            if ($request->getMethod() === 'POST' && str_ends_with($request->getUri()->getPath(), '/sketch')) {
+                if ($this->sketch === null) { throw new MissionException('agent_sketch_unavailable', 503); }
+                $this->agents->ownedBy($user, $workspace); // Only the owner of a shared workspace asks.
+                $input = json_decode((string) json_encode($request->getParsedBody()), true) ?? [];
+
+                return new JsonResponse(['sheet' => $this->sketch->sketch($workspace, (string) ($input['description'] ?? ''),
+                    $this->agents->scratchModels($workspace), $this->connectors?->offered($workspace, $user) ?? [])], headers: ['Cache-Control' => 'private, no-store']);
+            }
             if ($request->getMethod() === 'POST') {
                 if (str_ends_with($request->getUri()->getPath(), '/delete')) {
                     $this->agents->deleteForWorkspace($user, $workspace, (string) $agentId, false);

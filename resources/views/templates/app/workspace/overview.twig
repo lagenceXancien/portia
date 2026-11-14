@@ -499,100 +499,18 @@
 							</div>
 						</div>
 
-						<button type="button" class="w-9 h-9 rounded-full md:rounded-md md:w-auto button button-sm button-accent shrink-0" data-testid="owned-agent-new"
+						{# Making an Agent happens on its own page since 14/11 (after Claude Console). #}
+						<a href="/app/workspace/agents/new" class="w-9 h-9 rounded-full md:rounded-md md:w-auto button button-sm button-accent shrink-0" data-testid="owned-agent-new"
 							x-show="$store.ownedAgents.available && ($store.ownedAgents.models.length || $store.ownedAgents.scratch.models.length)"
-							@click="$store.ownedAgents.edit()" :disabled="!$store.ownedAgents.canCreate || $store.ownedAgents.draft !== null"
+							:class="!$store.ownedAgents.canCreate && 'pointer-events-none opacity-50'" :aria-disabled="!$store.ownedAgents.canCreate"
 							:title="$store.ownedAgents.left === 0 ? '{{ __('Your plan’s number of Agents is reached.')|e('js') }}' : ''">
 							<i class="ti ti-plus"></i>
 							<span class="hidden md:inline">{{ p__('button', 'Make an Agent') }}</span>
-						</button>
+						</a>
 					</div>
 
-					<template x-if="$store.ownedAgents.draft">
-						<form class="flex flex-col gap-4 p-4 rounded-2xl bg-intermediate" data-testid="owned-agent-form" @submit.prevent="$store.ownedAgents.submit()">
-							{# Chosen once: from scratch (14/11, step 2), or on a starting model it keeps. #}
-							<template x-if="!$store.ownedAgents.draft.id">
-								<fieldset>
-									<legend class="label">{{ p__('label', 'Start from') }}</legend>
-									<div class="grid gap-2 mt-2 md:grid-cols-2">
-										<template x-if="$store.ownedAgents.scratch.models.length">
-											<label class="flex gap-3 items-start cursor-pointer box hover:border-line" data-testid="owned-agent-from-scratch" :class="{ 'border-content': !$store.ownedAgents.draft.copy_of }">
-												<input type="radio" class="hidden" name="owned-agent-model" value="" :checked="!$store.ownedAgents.draft.copy_of" @change="$store.ownedAgents.startFromScratch()">
-												<i class="mt-0.5 text-lg ti" :class="!$store.ownedAgents.draft.copy_of ? 'ti-circle-check-filled' : 'ti-circle text-content-dimmed'" aria-hidden="true"></i>
-												<span class="min-w-0">
-													<span class="block font-bold">{{ __('From scratch') }}</span>
-													<span class="block text-xs font-normal text-content-dimmed">{{ __('You choose everything: its model, what it does, its tools and its budget.') }}</span>
-												</span>
-											</label>
-										</template>
-										<template x-for="model in $store.ownedAgents.models" :key="model.id">
-											{# A model is copied into the sheet below (14/11, step 3): the owner changes what they want. #}
-											<label class="flex gap-3 items-start cursor-pointer box hover:border-line" data-testid="owned-agent-copy" :class="{ 'border-content': $store.ownedAgents.draft.copy_of === model.id }">
-												<input type="radio" class="hidden" name="owned-agent-model" :value="model.id" :checked="$store.ownedAgents.draft.copy_of === model.id" @change="$store.ownedAgents.startFromModel(model)">
-												<i class="mt-0.5 text-lg ti" :class="$store.ownedAgents.draft.copy_of === model.id ? 'ti-circle-check-filled' : 'ti-circle text-content-dimmed'" aria-hidden="true"></i>
-												<span class="min-w-0">
-													<span class="block font-bold" x-text="model.name"></span>
-													<span class="block text-xs font-normal text-content-dimmed" x-show="model.description" x-text="model.description"></span>
-												</span>
-											</label>
-										</template>
-									</div>
-								</fieldset>
-							</template>
-							<div class="grid gap-4 md:grid-cols-2">
-								<div>
-									<label for="owned-agent-name">{{ p__('label', 'Name') }}</label>
-									<input type="text" class="mt-2 input" id="owned-agent-name" required maxlength="120" x-model="$store.ownedAgents.draft.name" placeholder="{{ __('E.g. Brief reader')|e('html_attr') }}">
-								</div>
-								<div>
-									<label for="owned-agent-role">{{ p__('label', 'Role') }}</label>
-									<input type="text" class="mt-2 input" id="owned-agent-role" maxlength="40" x-model="$store.ownedAgents.draft.role" placeholder="{{ __('E.g. Analyst')|e('html_attr') }}">
-								</div>
-							</div>
-							<div>
-								<label for="owned-agent-usage">{{ p__('label', 'When to call it') }}</label>
-								<textarea class="mt-2 input" id="owned-agent-usage" rows="2" maxlength="500" x-model="$store.ownedAgents.draft.usage" placeholder="{{ __('What it is for. The chat reads this to choose the right Agent.')|e('html_attr') }}"></textarea>
-							</div>
-							<div>
-								<label for="owned-agent-instructions">{{ p__('label', 'Your instructions') }}</label>
-								<textarea class="mt-2 input" id="owned-agent-instructions" :rows="$store.ownedAgents.fromScratch ? 12 : 5" :maxlength="$store.ownedAgents.fromScratch ? 20000 : 8000" :required="$store.ownedAgents.fromScratch" x-model="$store.ownedAgents.draft.instructions" placeholder="{{ __('How it must work for you: your rules, your tone, what it must never do.')|e('html_attr') }}"></textarea>
-								<p class="mt-1 text-xs text-content-dimmed" x-show="!$store.ownedAgents.fromScratch">{{ __('They come after the rules of the starting model, which stay.') }}</p>
-								<p class="mt-1 text-xs text-content-dimmed" x-show="$store.ownedAgents.fromScratch">{{ __('Its whole job, in your words: the steps, who does what, what it must never do.') }}</p>
-							</div>
-							<template x-if="$store.ownedAgents.fromScratch">
-								{% include 'snippets/workspace/owned-agent-scratch.twig' %}
-							</template>
-							<template x-if="$store.ownedAgents.fromScratch || $store.ownedAgents.modelOf($store.ownedAgents.draft.template_id)?.automation">
-								<div class="flex flex-col gap-3">
-									{# In a block of its own: a label right before a required field takes its star (base.css). #}
-									<div>
-										<label class="flex gap-4 items-center cursor-pointer">
-											<span class="min-w-0 grow"><span class="block text-sm font-semibold">{{ __('May work alone') }}</span><span class="block mt-1 text-xs font-normal text-content-dimmed">{{ __('In routines and processes, with nobody in front of the screen.') }}</span></span>
-											<input type="checkbox" class="hidden peer" x-model="$store.ownedAgents.draft.automation" aria-label="{{ __('May work alone') }}"><span class="block relative w-9 h-5 rounded-full transition-colors shrink-0 bg-line peer-checked:bg-success after:size-4 after:top-0.5 after:absolute after:left-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-[1.125rem]" aria-hidden="true"></span>
-										</label>
-									</div>
-									<div x-show="$store.ownedAgents.draft.automation">
-										<label for="owned-agent-budget">{{ p__('label', 'Budget per run, in credits') }}</label>
-										<input type="number" class="mt-2 input" id="owned-agent-budget" min="1" step="1" :required="$store.ownedAgents.draft.automation" x-model="$store.ownedAgents.draft.max_credits">
-										<p class="mt-1 text-xs text-content-dimmed" x-text="$store.ownedAgents.fromScratch ? '{{ __('No run goes beyond it.')|e('js') }}' : '{{ __('No run goes beyond it. The starting model may set a lower ceiling.')|e('js') }}'"></p>
-									</div>
-								</div>
-							</template>
-							<template x-if="$store.ownedAgents.draft.id">
-								<label class="flex gap-4 items-center cursor-pointer">
-									<span class="min-w-0 grow"><span class="block text-sm font-semibold">{{ __('Active') }}</span><span class="block mt-1 text-xs font-normal text-content-dimmed">{{ __('Paused, nobody is offered it and its routines wait.') }}</span></span>
-									<input type="checkbox" class="hidden peer" x-model="$store.ownedAgents.draft.status" aria-label="{{ __('Active') }}"><span class="block relative w-9 h-5 rounded-full transition-colors shrink-0 bg-line peer-checked:bg-success after:size-4 after:top-0.5 after:absolute after:left-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-[1.125rem]" aria-hidden="true"></span>
-								</label>
-							</template>
-							<div class="flex gap-2 justify-end">
-								<button type="button" class="button button-sm button-outline" @click="$store.ownedAgents.draft = null">{{ p__('button', 'Cancel') }}</button>
-								<button type="submit" class="button button-sm button-accent" :disabled="$store.ownedAgents.saving" x-text="$store.ownedAgents.draft.id ? '{{ p__('button', 'Save changes')|e('js') }}' : '{{ p__('button', 'Make the Agent')|e('js') }}'"></button>
-							</div>
-						</form>
-					</template>
-
 					<div x-show="!$store.agentAccess.loaded" class="h-24 loading" aria-hidden="true"></div>
-					<template x-if="$store.agentAccess.loaded && !$store.agentAccess.agentList.length && !$store.ownedAgents.draft">
+					<template x-if="$store.agentAccess.loaded && !$store.agentAccess.agentList.length">
 						<p class="text-sm text-content-dimmed">{{ __('No Agent is open to this workspace yet.') }}</p>
 					</template>
 
@@ -620,9 +538,9 @@
 									</button>
 									<template x-if="$store.ownedAgents.mine(a.id)">
 										<div class="flex gap-2 items-center">
-											<button type="button" class="button button-sm button-outline" aria-label="{{ p__('button', 'Edit') }}" x-tooltip.raw="{{ p__('button', 'Edit') }}" @click="$store.ownedAgents.edit($store.ownedAgents.mine(a.id)); $nextTick(() => $store.ownedAgents.reveal())">
+											<a class="button button-sm button-outline" aria-label="{{ p__('button', 'Edit') }}" x-tooltip.raw="{{ p__('button', 'Edit') }}" :href="`/app/workspace/agents/${a.id}`">
 												<i class="ti ti-pencil"></i>
-											</button>
+											</a>
 											<button type="button" class="button button-sm button-outline" :class="{ 'text-failure border-failure': $store.ownedAgents.removing === a.id }" aria-label="{{ p__('button', 'Delete') }}"
 												@click="$store.ownedAgents.remove($store.ownedAgents.mine(a.id))" @click.outside="if ($store.ownedAgents.removing === a.id) $store.ownedAgents.removing = null">
 												<i class="ti ti-trash"></i>
@@ -690,10 +608,10 @@
 											<div class="text-xs text-content-dimmed" x-show="a.template_name" x-text="'{{ __('Made from “:name”')|e('js') }}'.replace(':name', a.template_name)"></div>
 										</div>
 										<div class="flex gap-2 items-center shrink-0">
-											<button type="button" class="button button-sm button-outline" @click="$store.ownedAgents.edit(a); $nextTick(() => $store.ownedAgents.reveal())">
+											<a class="button button-sm button-outline" :href="`/app/workspace/agents/${a.id}`">
 												<i class="ti ti-pencil"></i>
 												<span class="hidden md:inline">{{ p__('button', 'Edit') }}</span>
-											</button>
+											</a>
 											<button type="button" class="button button-sm button-outline" :class="{ 'text-failure border-failure': $store.ownedAgents.removing === a.id }"
 												@click="$store.ownedAgents.remove(a)" @click.outside="if ($store.ownedAgents.removing === a.id) $store.ownedAgents.removing = null">
 												<i class="ti ti-trash"></i>
