@@ -340,7 +340,7 @@ export function agentBuilder(agentId = null) {
         toolGroups() { return groupTools(this.toolList()); },
         groupLabel(key) {
             return ({
-                documents: __('Documents'), media: __('Images, videos and sounds'), montage: __('Video editing'),
+                documents: __('Documents'), media: __('Images, videos and sounds'), montage: __('Film editing'),
                 production: __('Production'), work: __('Follow-up of the work'), other: __('Other'),
             })[key] || key;
         },
