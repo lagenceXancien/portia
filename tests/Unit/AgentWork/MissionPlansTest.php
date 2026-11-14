@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\AgentWork;
 
-use AgentWork\Application\{MissionGestures, MissionPlans, ToolArguments};
+use AgentWork\Application\{MissionGestures, MissionPlans, MissionWaits, ToolArguments};
 use AgentWork\Infrastructure\Persistence\{AgentWorkSchema, MissionStore};
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
@@ -28,6 +28,7 @@ final class MissionPlansTest extends TestCase
         $other = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Autre', $owner);
         $mission = $store->create('mission', (string) $workspace->getId(), (string) $owner->getId(), 'm', [
             'created_by_trigger' => 'chat', 'configuration' => ['agent_label' => 'Prospects', 'gestures' => [MissionGestures::GIVE]],
+            'charged_credits' => 200,
         ], status: 'running');
         $plans = new MissionPlans($store);
 
@@ -54,11 +55,13 @@ final class MissionPlansTest extends TestCase
         self::assertSame('', $plans->summary('none', $mission['workspace_id']));
 
         // A second work of the same Agent on the folder (the next chat message): one card, the latest (14/11).
-        $next = $store->create('mission', (string) $workspace->getId(), (string) $owner->getId(), 'm2', $mission['payload'], status: 'running');
+        $next = $store->create('mission', (string) $workspace->getId(), (string) $owner->getId(), 'm2', ['charged_credits' => 80] + $mission['payload'], status: 'running');
         sleep(1);
         $plans->keep($next, ['steps' => [['label' => 'Relancer', 'status' => 'waiting']], 'log' => 'Mail parti, relance à 7 jours.'], $folder);
         $cards = $plans->ofFolder($folder);
         self::assertCount(1, $cards);
         self::assertSame((string) $next['id'], $cards[0]['mission_id']);
+        // Its credits: the last work against its cap, and what all its works cost on the folder.
+        self::assertEquals(['used' => 80, 'cap' => MissionWaits::RUN_BUDGET, 'total' => 280], $cards[0]['credits']);
     }
 }

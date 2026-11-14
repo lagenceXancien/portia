@@ -229,12 +229,28 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
 " . $kit['text'];
             $sources = [...$sources, ...$kit['sources']];
         }
-        // Les pièces jointes au message aussi : l'Agent les lit comme des documents.
+        // Les pièces jointes au message aussi : l'Agent les lit comme des documents. Sa consigne les nomme
+        // (14/11 : un devis joint était bien parmi ses documents, mais il répondait « je ne le vois pas encore ») ;
+        // celles qu'il ne peut pas lire sont nommées aussi, pour qu'il le dise au lieu de les ignorer.
         $index = 0;
+        $joined = [];
+        $missed = [];
         foreach ($message->getFiles() as $file) {
             if (++$index > 10) { break; }
-            try { $sources[] = $this->attachment($workspace, $user, $file, $index); }
-            catch (MissionException) { /* un format que l'Agent ne lit pas reste dans le chat */ }
+            $label = is_string($file->getMeta('name')) && $file->getMeta('name') !== '' ? $file->getMeta('name') : 'pièce jointe ' . $index;
+            try {
+                $sources[] = $this->attachment($workspace, $user, $file, $index);
+                $joined[] = $label;
+            } catch (MissionException $e) {
+                $missed[] = $label;
+                error_log('agent attachment not passed: ' . $e->getMessage() . ' (' . $file->getId() . ')');
+            }
+        }
+        if ($joined !== []) {
+            $task .= "\n\nJoint à ce message, parmi tes documents de travail : " . implode(', ', $joined) . (count($joined) > 1 ? '. Lis-les' : '. Lis-le') . ' avant de répondre.';
+        }
+        if ($missed !== []) {
+            $task .= "\n\nJoint à ce message mais pas transmis (format non lu) : " . implode(', ', $missed) . '. Dis-le à la personne.';
         }
         // Les vidéos et sons de la Bibliothèque joints au message : par identifiant, sans copie
         // (l'accès se revérifie à la préparation et à chaque usage).

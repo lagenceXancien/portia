@@ -36,6 +36,7 @@
 	<div class="flex flex-col gap-2" data-testid="workspace-tabs"
 		x-data="{ tab: (window.location.hash.match(/^#(general|members|agents|usage|security)$/) || [])[1] || 'general', go(name) { this.tab = name; window.history.replaceState(null, '', window.location.pathname + window.location.search + '#' + name); } }"
 		@workspace-tab.window="go($event.detail)"
+		@hashchange.window="const t = (window.location.hash.match(/^#(general|members|agents|usage|security)$/) || [])[1]; if (t) tab = t"
 		x-init="$nextTick(() => { const b = $el.querySelector(`[data-tab='${tab}']`); if (b && b.style.display === 'none') go('general'); })">
 		<div class="overflow-x-auto pb-1">
 		<div class="tabs w-fit" role="tablist" aria-label="{{ p__('heading', 'Workspace')|e('html_attr') }}">

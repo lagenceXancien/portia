@@ -282,6 +282,21 @@ export function chat() {
             try { this.agents = (await api.get('/missions/catalogue')).data.agents || []; }
             catch { this.agents = []; }
             this.startAgentHints();
+            this.resumeFolderAgent();
+        },
+
+        /**
+         * Reopened, a folder's chat goes on with the Agent that worked in it last (14/11): the next message is
+         * for it, as when it was chosen by hand; its chip's cross hands back to the chat. Called when the
+         * conversation opens and when the Agents arrive, whichever comes last.
+         */
+        resumeFolderAgent() {
+            const conversation = this.conversation;
+            if (!conversation?.meta?.work_folder_id || conversation.is_temporary || this.selectedAgentId || !this.agents.length) return;
+            const call = [...(conversation.messages || [])].reverse()
+                .flatMap(message => [...(message.parts || [])].reverse())
+                .find(part => part?.name === 'call_agent' && part.params?.agent_id);
+            if (call && this.agents.some(agent => agent.id === call.params.agent_id)) this.chooseAgent(call.params.agent_id);
         },
 
 
@@ -3153,6 +3168,8 @@ export function chat() {
                 this.selectAssistant(lastMessage.assistant);
                 this.applyModel(lastMessage.model);
             }
+
+            this.resumeFolderAgent();
 
             this.resolveWorkFolderSelection(
                 conversation.is_temporary

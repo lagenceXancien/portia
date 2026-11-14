@@ -98,9 +98,11 @@ test('A task an Agent gave is done from its card with an answer for the Agent', 
   });
 
   await page.goto('/app/tasks');
-  await page.locator('li', { hasText: title }).getByText(title).click({ timeout: 30_000 });
+  // Ticked in the list, it opens rather than closing without a word for the Agent (14/11).
+  await page.locator('li', { hasText: title }).getByRole('button', { name: 'Terminer' }).click({ timeout: 30_000 });
   const reply = page.getByTestId('task-pane-agent-reply');
   await expect(reply).toBeVisible({ timeout: 30_000 });
+  expect((await (await page.request.get(`/api/work-folder-tasks/${task.id}`)).json()).status).not.toBe('done');
   await reply.getByLabel('Votre réponse à l’Agent').fill('Lead reco : Awa Diop.');
   await reply.getByRole('button', { name: 'Terminé, prévenir l’Agent' }).click();
   await expect(page.getByText('C’est fait. L’Agent lira votre réponse.')).toBeVisible({ timeout: 30_000 });
