@@ -38,7 +38,7 @@
 			<template x-if="scratch.models.length">
 				<form class="relative w-full max-w-3xl" @submit.prevent="generate()">
 					<label for="agent-describe" class="sr-only">{{ __('Describe your Agent') }}</label>
-					<textarea id="agent-describe" class="pe-16 text-base rounded-2xl input min-h-32" rows="4" maxlength="4000" x-model="describe" :disabled="sketching || full"
+					<textarea id="agent-describe" class="pe-16 text-base rounded-2xl resize-none input min-h-32" rows="4" maxlength="4000" x-model="describe" :disabled="sketching || full"
 						@keydown.enter="if ($event.metaKey || $event.ctrlKey) { $event.preventDefault(); generate(); }"
 						placeholder="{{ __('An Agent that follows our new prospects: it asks the questions of the record, creates the company in the CRM and drafts the e-mails in Outlook…')|e('html_attr') }}"></textarea>
 					<button type="submit" class="flex absolute bottom-3 justify-center items-center p-0 rounded-full end-3 size-10 button button-accent" :disabled="sketching || full || describe.trim().length < 10" aria-label="{{ __('Prepare the sheet') }}" x-tooltip.raw="{{ __('Prepare the sheet') }}">
@@ -48,9 +48,10 @@
 				</form>
 			</template>
 
-			<div class="grid gap-3 w-full md:grid-cols-2 lg:grid-cols-3" x-show="models.length">
+			{# Centred like the rest, however few the models are. #}
+			<div class="flex flex-wrap gap-3 justify-center w-full" x-show="models.length">
 				<template x-for="model in models" :key="model.id">
-					<button type="button" class="flex flex-col gap-2 p-4 text-start transition-colors box hover:border-line min-h-36 disabled:opacity-50" :disabled="full" @click="fromModel(model)" data-testid="agent-builder-model">
+					<button type="button" class="flex flex-col gap-2 p-4 w-full text-start transition-colors md:w-[calc(50%-0.375rem)] lg:w-[calc(33.333%-0.5rem)] box hover:border-line min-h-36 disabled:opacity-50" :disabled="full" @click="fromModel(model)" data-testid="agent-builder-model">
 						<span class="font-semibold" x-text="model.name"></span>
 						<span class="text-sm text-content-dimmed line-clamp-3" x-text="model.description"></span>
 						<span class="flex gap-2 justify-between items-center mt-auto w-full">
