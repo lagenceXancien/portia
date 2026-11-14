@@ -1,5 +1,5 @@
-{# The sheet of an Agent the chat wrote (agent_sheet, 14/11): what it will be, then « Review and make », which
-   opens it on the Agent's page. Same frame as the routine the chat proposes (agent-schedule.twig). #}
+{# The sheet of an Agent the chat wrote (agent_sheet, 14/11): what it will be, then « See the sheet », which opens
+   it whole in the right pane (agent-sheet-pane.twig). Same frame as the routine the chat proposes (agent-schedule.twig). #}
 <div x-data="agentSheetCard(group.part)" class="box flex flex-col gap-3 text-sm max-w-2xl" data-density="compact" data-testid="agent-sheet-card">
 	<template x-if="sheet">
 		<div class="flex flex-col gap-3">
@@ -23,7 +23,7 @@
 				</template>
 			</p>
 			<div class="flex flex-wrap gap-2 items-center">
-				<button type="button" class="button button-sm" @click="review()" data-testid="agent-sheet-review">{{ __('Review and make') }}</button>
+				<button type="button" class="button button-sm" @click="open()" data-testid="agent-sheet-review">{{ __('See the sheet') }}</button>
 				<span class="text-xs text-content-dimmed">{{ __('Nothing is made before you review it. Ask here for any change.') }}</span>
 			</div>
 		</div>

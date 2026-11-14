@@ -1,0 +1,173 @@
+{#
+	The sheet of an Agent the chat wrote, in the Chat's right pane (14/11, Yves: « dès que l'agent propose des configs
+	la barre de droite s'ouvre avec la synthèse pour que l'utilisateur lise avant de valider »). Laid out like the
+	Details pane (details.twig): a 48px header, the identity, stat tiles, then one block per part of the sheet.
+	Read only: a change is asked in the chat, or made on the Agent's page. Logic: agentSheetPane in owned-agents.js.
+#}
+{% import "/snippets/details/stats.twig" as stats %}
+{% set gestures = [
+	{name: 'folder_give_task', label: __('Give a task'), icon: 'ti-checkbox'},
+	{name: 'folder_request_approval', label: __('Ask for an approval'), icon: 'ti-thumb-up'},
+	{name: 'folder_notify', label: __('Notify someone'), icon: 'ti-bell'},
+	{name: 'folder_set_stage', label: __('Set the folder’s stage'), icon: 'ti-flag'},
+	{name: 'folder_create_subfolders', label: __('Create sub-folders'), icon: 'ti-folders'},
+] %}
+{% set domains = [
+	{key: 'folders', label: __('Folders and tasks'), icon: 'ti-folder'},
+	{key: 'documents', label: __('Workspace documents'), icon: 'ti-file-text'},
+	{key: 'library', label: __('Library'), icon: 'ti-books'},
+	{key: 'media', label: __('Media'), icon: 'ti-photo'},
+	{key: 'pages', label: __('Pages'), icon: 'ti-layout'},
+] %}
+<div class="hidden min-h-0 flex-col gap-4 group-data-[key=agent-sheet]/sidebar:flex px-4 grow" data-pane="agent-sheet" data-testid="agent-sheet-pane"
+	x-data="{ get s() { return $store.agentSheet } }">
+
+	<div class="flex h-head shrink-0 items-center justify-between gap-2 border-b border-line-dimmed">
+		<h2>{{ __('The Agent’s sheet') }}</h2>
+		<button type="button" class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
+			aria-label="{{ p__('label', 'Close') }}" @click="window.sidebar?.close()">
+			<i class="text-xl ti ti-x"></i>
+		</button>
+	</div>
+
+	<template x-if="!s.draft">
+		<div class="flex flex-col gap-3">
+			<div class="h-12 rounded-2xl loading"></div>
+			<div class="h-24 rounded-2xl loading"></div>
+		</div>
+	</template>
+
+	<template x-if="s.draft && s.made">
+		<div class="flex flex-col gap-4 items-center py-10 text-center">
+			<span class="grid place-items-center rounded-full size-12 bg-line-dimmed text-success"><i class="text-2xl ti ti-check"></i></span>
+			<div>
+				<h3 x-text="s.made.name"></h3>
+				<p class="text-sm text-content-dimmed">{{ __('The Agent is made. You can call it in the chat, or set it up further.') }}</p>
+			</div>
+			<a class="button button-sm button-outline" :href="s.made.id ? '/app/workspace/agents/' + s.made.id : '/app/workspace#agents'">{{ __('Open the Agent') }}</a>
+		</div>
+	</template>
+
+	<template x-if="s.draft && !s.made">
+		<div class="flex flex-col gap-6 -me-3 pe-3 min-h-0 grow overflow-y-auto scrollbar-hairline pb-4">
+
+			{# Who it is. #}
+			<div class="flex flex-col gap-3">
+				<div class="flex gap-3 items-center">
+					<x-avatar icon="robot"></x-avatar>
+					<div class="min-w-0">
+						<h3 class="truncate" x-text="s.draft.name || '{{ p__('heading', 'New Agent')|e('js') }}'"></h3>
+						<p class="text-sm truncate text-content-dimmed" x-text="s.draft.role"></p>
+					</div>
+				</div>
+				<p class="text-sm" x-show="s.draft.usage" x-text="s.draft.usage"></p>
+				<div class="flex flex-wrap gap-2">
+					<span class="badge" x-show="s.model"><i class="ti ti-sparkles"></i><span x-text="s.model?.label"></span></span>
+					<span class="badge" x-show="s.draft.automation"><i class="ti ti-clock"></i>{{ __('Works alone') }}</span>
+				</div>
+			</div>
+
+			<div class="grid grid-cols-2 gap-1">
+				{{ stats.tile(__('Actions'), 's.actions.length', 'ti-tool') }}
+				{{ stats.tile(__('Connectors'), 's.draft.connectors.length', 'ti-plug-connected') }}
+			</div>
+
+			<hr>
+
+			{# Its job, as the chat wrote it from the talk and the joined documents. #}
+			<div class="flex flex-col gap-2">
+				<h4>{{ __('Its job') }}</h4>
+				<div class="relative">
+					<x-markdown size="sm" x-effect="$el.setContent(s.draft.instructions || '')" :class="!s.readAll && 'max-h-60 overflow-hidden'"></x-markdown>
+					<div class="absolute inset-x-0 bottom-0 h-12 pointer-events-none bg-linear-to-t from-main" x-show="!s.readAll"></div>
+				</div>
+				<button type="button" class="self-start text-sm text-content-dimmed hover:text-content" @click="s.readAll = !s.readAll"
+					x-text="s.readAll ? '{{ __('Show less')|e('js') }}' : '{{ __('Read it all')|e('js') }}'"></button>
+			</div>
+
+			<hr>
+
+			{# What it uses: Portia's actions, then the connectors. #}
+			<div class="flex flex-col gap-3">
+				<h4>{{ __('What it uses') }}</h4>
+				<template x-if="s.actions.length">
+					<div class="flex flex-wrap gap-1">
+						<template x-for="tool in s.actions" :key="tool.name">
+							<span class="badge" x-text="tool.label" :title="tool.description"></span>
+						</template>
+					</div>
+				</template>
+				<template x-if="!s.actions.length">
+					<p class="text-sm text-content-dimmed">{{ __('No Portia action: it works with its access and its connectors below.') }}</p>
+				</template>
+				<template x-for="toolkit in s.draft.connectors" :key="toolkit">
+					<div class="flex gap-3 items-center">
+						<x-avatar class="avatar-sm contain" :src="s.connector(toolkit).logo" icon="plug-connected"></x-avatar>
+						<span class="text-sm grow" x-text="s.connector(toolkit).label"></span>
+						<span class="text-xs text-content-dimmed" x-show="!s.connector(toolkit).connected">{{ __('to connect') }}</span>
+					</div>
+				</template>
+			</div>
+
+			<hr>
+
+			{# With the team: only the gestures it may make, and whether a person approves each time. #}
+			<div class="flex flex-col gap-3">
+				<h4>{{ __('With the team') }}</h4>
+				<template x-if="!s.draft.gestures.length">
+					<p class="text-sm text-content-dimmed">{{ __('Nothing with the team.') }}</p>
+				</template>
+				{% for gesture in gestures %}
+					<template x-if="s.draft.gestures.includes('{{ gesture.name }}')">
+						<div class="flex gap-3 items-center">
+							<i class="text-lg ti {{ gesture.icon }} text-content-dimmed"></i>
+							<span class="text-sm grow">{{ gesture.label }}</span>
+							<span class="flex gap-1 items-center text-xs" :class="s.asks('{{ gesture.name }}') ? 'text-content' : 'text-success'">
+								<i class="ti" :class="s.asks('{{ gesture.name }}') ? 'ti-hand-stop' : 'ti-circle-check'"></i>
+								<span x-text="s.asks('{{ gesture.name }}') ? '{{ __('Needs approval')|e('js') }}' : '{{ __('Always allow')|e('js') }}'"></span>
+							</span>
+						</div>
+					</template>
+				{% endfor %}
+			</div>
+
+			<hr>
+
+			{# Access in Portia, with the icons of the permission choice. #}
+			<div class="flex flex-col gap-3">
+				<h4>{{ __('Access in Portia') }}</h4>
+				{% for domain in domains %}
+					<div class="flex gap-3 items-center">
+						<i class="text-lg ti {{ domain.icon }} text-content-dimmed"></i>
+						<span class="text-sm grow">{{ domain.label }}</span>
+						<span class="flex gap-1 items-center text-xs" :class="s.level('{{ domain.key }}').tone">
+							<i class="ti" :class="s.level('{{ domain.key }}').icon"></i>
+							<span x-text="s.level('{{ domain.key }}').label()"></span>
+						</span>
+					</div>
+				{% endfor %}
+			</div>
+
+			<hr>
+
+			{# The owner's own limit (14/11, Yves: the user sets his caps). #}
+			<x-form>
+				<form class="flex flex-col gap-3" @submit.prevent="s.make()">
+					<div>
+						<label for="agent-sheet-budget">{{ __('Credits per run') }}</label>
+						<input id="agent-sheet-budget" type="number" min="1" step="1" class="mt-2 input" placeholder="2000" x-model="s.draft.run_budget" :required="s.draft.automation">
+						<ul class="mt-2 info">
+							<li x-text="s.draft.automation ? '{{ __('It works alone: give what one run may spend at most.')|e('js') }}' : '{{ __('What one run may spend. Empty: 2,000.')|e('js') }}'"></li>
+						</ul>
+					</div>
+					<button type="submit" class="w-full button" :processing="s.saving" :disabled="s.budgetMissing" data-testid="agent-sheet-make">
+						{% include "/snippets/spinner.twig" %}
+						<span>{{ p__('button', 'Make the Agent') }}</span>
+					</button>
+					<button type="button" class="w-full button button-outline" @click="s.editOnPage()">{{ __('Edit in detail') }}</button>
+					<ul class="info"><li>{{ __('To change something, ask it in the chat: the sheet follows.') }}</li></ul>
+				</form>
+			</x-form>
+		</div>
+	</template>
+</div>

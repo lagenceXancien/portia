@@ -228,9 +228,29 @@ export function shortDescription(text) {
 /** The gestures, in the order the sheet lists them. */
 export const GESTURES = ['folder_give_task', 'folder_request_approval', 'folder_notify', 'folder_set_stage', 'folder_create_subfolders'];
 
+/** Open the sheet on the Agent's page (« Edit in detail », or where the chat has no right pane). */
+export function openOnPage(sheet) {
+    try {
+        window.sessionStorage.setItem(CHAT_SHEET, JSON.stringify({ sheet, back: window.location.pathname }));
+    } catch (_) {
+        window.toast?.error(__('The sheet couldn’t be opened. Try again.'));
+        return;
+    }
+    window.location.href = '/app/workspace/agents/new?from=chat';
+}
+
+/** How each level of access reads in the pane, with the icon of the permission choice (permission-choice.twig). */
+export const ACCESS_LEVELS = {
+    write: { icon: 'ti-circle-check', tone: 'text-success', label: () => __('Can change') },
+    read: { icon: 'ti-eye', tone: 'text-content', label: () => __('Read only') },
+    ask: { icon: 'ti-hand-stop', tone: 'text-content', label: () => __('Needs approval') },
+    none: { icon: 'ti-ban', tone: 'text-content-dimmed', label: () => __('No access') },
+};
+
 /**
- * The chat's card of a sheet it wrote (agent_sheet, 14/11): what the Agent will be, and « Review and make »,
- * which hands the sheet to the Agent's page in this tab. The chat never makes the Agent itself.
+ * The chat's card of a sheet it wrote (agent_sheet, 14/11): name, use, and « See the sheet », which opens the right
+ * pane. The first time a card shows, the pane opens by itself (Yves: « dès que l'agent propose des configs la barre
+ * de droite s'ouvre »). The chat never makes the Agent itself.
  */
 export function agentSheetCard(part) {
     let result = null;
@@ -238,15 +258,87 @@ export function agentSheetCard(part) {
     return {
         sheet: result?.status === 'prepared' ? result.sheet : null,
         reason: result?.status === 'unavailable' ? __('No AI model of your plan can run an Agent yet: an administrator sets it up.') : '',
-        review() {
-            try {
-                window.sessionStorage.setItem(CHAT_SHEET, JSON.stringify({ sheet: this.sheet, back: window.location.pathname }));
-            } catch (_) {
-                window.toast?.error(__('The sheet couldn’t be opened. Try again.'));
-                return;
-            }
-            window.location.href = '/app/workspace/agents/new?from=chat';
+        init() {
+            if (this.sheet) this.$store.agentSheet?.offer(this.sheet, part?.call_id || part?.id || JSON.stringify(this.sheet));
         },
+        open() {
+            if (!this.$store.agentSheet?.show(this.sheet)) openOnPage(this.sheet);
+        },
+    };
+}
+
+/**
+ * The right pane of the Chat with the sheet the chat wrote (14/11): read it whole, set the credits a run may
+ * spend, make the Agent, or open it on its page to change it in detail. Changes are asked in the chat.
+ */
+export function agentSheetPane() {
+    return {
+        sheet: null,
+        draft: null,
+        scratch: { models: [], connectors: [] },
+        agents: [],
+        loaded: false,
+        failed: false,
+        saving: false,
+        made: null,
+        readAll: false,
+        offered: new Set(),
+
+        /** A card showed: the pane opens once for each sheet the chat wrote. */
+        offer(sheet, key) {
+            if (this.offered.has(key)) return;
+            this.offered.add(key);
+            this.show(sheet);
+        },
+        show(sheet) {
+            if (!window.sidebar?.pane?.('agent-sheet') && !document.querySelector('[data-pane="agent-sheet"]')) return false;
+            this.sheet = sheet;
+            this.made = null;
+            this.readAll = false;
+            this.prepare();
+            window.sidebar?.open('agent-sheet');
+            return true;
+        },
+        async prepare() {
+            if (!this.loaded) {
+                try {
+                    const data = (await api.get('/missions/owned-agents')).data;
+                    this.scratch = data.scratch || { models: [], connectors: [] };
+                    this.agents = data.agents || [];
+                } catch (_) {
+                    this.failed = true;
+                }
+                this.loaded = true;
+            }
+            this.draft = this.sheet ? sketched(this.sheet, this.scratch) : null;
+            if (this.draft) this.draft.run_budget = '';
+        },
+
+        get model() { return this.scratch.models.find((model) => model.id === this.draft?.model) || null; },
+        get actions() { return (this.model?.tools || []).filter((tool) => (this.draft?.tools || []).includes(tool.name)); },
+        connector(toolkit) {
+            return this.scratch.connectors.find((item) => item.toolkit === toolkit) || { toolkit, label: toolkit, logo: null, connected: false };
+        },
+        level(domain) { return ACCESS_LEVELS[this.draft?.portia_access?.[domain]] || ACCESS_LEVELS.write; },
+        asks(gesture) { return (this.draft?.gestures_ask || []).includes(gesture); },
+        get budgetMissing() { return !!this.draft?.automation && !(Number(this.draft.run_budget) > 0); },
+
+        async make() {
+            if (this.saving || !this.draft || this.budgetMissing) return;
+            this.saving = true;
+            const draft = { ...this.draft, max_credits: this.draft.automation ? this.draft.run_budget : '' };
+            const before = new Set(this.agents.map((agent) => agent.id));
+            try {
+                const data = (await api.post('/missions/owned-agents', bodyOf(draft), { headers: { 'Idempotency-Key': draft.key } })).data;
+                this.agents = data.agents || [];
+                this.made = this.agents.find((agent) => !before.has(agent.id)) || { id: null, name: draft.name };
+            } catch (error) {
+                window.toast?.error(refusal(error?.response?.data?.code || error?.code));
+            } finally {
+                this.saving = false;
+            }
+        },
+        editOnPage() { openOnPage(this.sheet); },
     };
 }
 
