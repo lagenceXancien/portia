@@ -50642,3 +50642,11 @@ msgstr "Adresse et clé, pour le brancher à la main"
 
 msgid "Add or change the positions"
 msgstr "Ajouter ou modifier les postes"
+
+msgctxt "deal"
+msgid "Open"
+msgstr "En cours"
+
+msgctxt "deal"
+msgid "Stage"
+msgstr "Étape"

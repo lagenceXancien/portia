@@ -52,5 +52,13 @@ final class MissionPlansTest extends TestCase
         self::assertStringContainsString('- [en attente] Devis', $summary);
         self::assertStringContainsString('- Qualifié ; devis soumis à validation.', $summary);
         self::assertSame('', $plans->summary('none', $mission['workspace_id']));
+
+        // A second work of the same Agent on the folder (the next chat message): one card, the latest (14/11).
+        $next = $store->create('mission', (string) $workspace->getId(), (string) $owner->getId(), 'm2', $mission['payload'], status: 'running');
+        sleep(1);
+        $plans->keep($next, ['steps' => [['label' => 'Relancer', 'status' => 'waiting']], 'log' => 'Mail parti, relance à 7 jours.'], $folder);
+        $cards = $plans->ofFolder($folder);
+        self::assertCount(1, $cards);
+        self::assertSame((string) $next['id'], $cards[0]['mission_id']);
     }
 }
