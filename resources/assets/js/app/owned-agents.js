@@ -297,10 +297,12 @@ export function agentSheetPane() {
         resizable: false,
 
         /** A card showed: the pane opens once for each sheet the chat wrote. */
-        offer(sheet, key) {
+        async offer(sheet, key) {
             if (this.offered.has(key)) return;
             this.offered.add(key);
-            this.show(sheet);
+            // An Agent already made from this sheet (the page reloaded): no pane by itself, no second « Make » (14/11).
+            await this.load();
+            if (!this.existing(sheet)) this.show(sheet);
         },
         show(sheet) {
             if (!sidebar.hasPane('agent-sheet')) return false;
@@ -317,17 +319,26 @@ export function agentSheetPane() {
             sidebar.open('agent-sheet');
             return true;
         },
-        async prepare() {
-            if (!this.loaded) {
-                try {
-                    const data = (await api.get('/missions/owned-agents')).data;
-                    this.scratch = data.scratch || { models: [], connectors: [] };
-                    this.agents = data.agents || [];
-                } catch (_) {
-                    this.failed = true;
-                }
-                this.loaded = true;
+        async load() {
+            if (this.loaded) return;
+            try {
+                const data = (await api.get('/missions/owned-agents')).data;
+                this.scratch = data.scratch || { models: [], connectors: [] };
+                this.agents = data.agents || [];
+            } catch (_) {
+                this.failed = true;
             }
+            this.loaded = true;
+        },
+        /** The owner's Agent of the same name, if this sheet was already made. */
+        existing(sheet) {
+            const name = String(sheet?.name || '').trim().toLowerCase();
+            return name ? this.agents.find((agent) => String(agent.name || '').trim().toLowerCase() === name) || null : null;
+        },
+        async prepare() {
+            await this.load();
+            const made = this.existing(this.sheet);
+            this.made = made ? { id: made.id, name: made.name, already: true } : null;
             this.draft = this.sheet ? sketched(this.sheet, this.scratch) : null;
             if (this.draft) this.draft.run_budget = '';
         },

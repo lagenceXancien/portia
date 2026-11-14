@@ -42,7 +42,7 @@
 			<span class="grid place-items-center rounded-full size-12 bg-line-dimmed text-success"><i class="text-2xl ti ti-check"></i></span>
 			<div>
 				<h3 x-text="s.made.name"></h3>
-				<p class="text-sm text-content-dimmed">{{ __('The Agent is made. You can call it in the chat, or set it up further.') }}</p>
+				<p class="text-sm text-content-dimmed" x-text="s.made.already ? '{{ __('This Agent already exists. To change it, open it or ask the chat for a new sheet under another name.')|e('js') }}' : '{{ __('The Agent is made. You can call it in the chat, or set it up further.')|e('js') }}'"></p>
 			</div>
 			<a class="button button-sm button-outline" :href="s.made.id ? '/app/workspace/agents/' + s.made.id : '/app/workspace#agents'">{{ __('Open the Agent') }}</a>
 		</div>
