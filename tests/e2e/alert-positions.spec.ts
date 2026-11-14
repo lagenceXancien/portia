@@ -14,6 +14,8 @@ test('A watch can also tell a position, chosen in the list of positions', async 
   await page.goto('/app/workspace');
   await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
   await page.reload();
+  // Positions are under the workspace's « Agents » tab since 12/11 (#301).
+  await page.getByRole('tab', { name: 'Agents', exact: true }).click();
   const stamp = Date.now();
   const positionName = `Chef de projet ${stamp}`;
 

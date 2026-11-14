@@ -488,7 +488,7 @@
 		<template x-if="$store.user.id == $store.workspace.owner.id">
 			<div class="contents" x-init="$store.agentAccess.load()">
 				{# 12/11: one place for the Agents of the workspace: the platform's and the owner's own, as cards. #}
-				<section class="grid grid-cols-1 gap-6 box" data-density="comfortable" data-testid="owned-agents" x-init="$store.ownedAgents.load()">
+				<section class="grid grid-cols-1 gap-6 box" data-density="comfortable" data-testid="owned-agents" x-init="!$store.workspace.is_personal && $store.user.id == $store.workspace.owner.id && $store.ownedAgents.load()">
 					<div class="flex gap-4 justify-between items-center">
 						<div>
 							<h2>{{ p__('heading', 'Agents') }}</h2>
