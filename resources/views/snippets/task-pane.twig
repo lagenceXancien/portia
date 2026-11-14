@@ -128,6 +128,19 @@
 				</div>
 			</template>
 
+			{# A task an Agent gave (14/11): done with a few words it reads when it resumes (a name, a decision, a link). #}
+			<template x-if="task.metadata?.agent_mission && kind() !== 'approval' && task.status !== 'done' && task.status !== 'cancelled'">
+				<div class="flex flex-col gap-2 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-agent-reply">
+					<span class="text-xs font-semibold">{{ __('The Agent waits for this task') }}</span>
+					<label class="sr-only" for="task-pane-agent-reply">{{ __('Your answer for the Agent') }}</label>
+					<textarea id="task-pane-agent-reply" rows="2" class="input input-sm bg-main" maxlength="1000"
+						placeholder="{{ __('Your answer for the Agent (optional): a name, a decision, a link…') }}" x-model="reason"></textarea>
+					<button type="button" class="self-start button button-sm" :disabled="busy" @click.stop="replyAgent()">
+						<i class="ti ti-check"></i>{{ p__('button', 'Done, tell the Agent') }}
+					</button>
+				</div>
+			</template>
+
 			<div>
 				<label class="sr-only" for="task-pane-description">{{ p__('label', 'Description') }}</label>
 				<textarea id="task-pane-description" rows="2"
