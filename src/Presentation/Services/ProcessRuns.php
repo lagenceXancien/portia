@@ -36,7 +36,7 @@ class ProcessRuns
 {
     public const KIND = 'process_run';
     /** Where a folder stands (07/11), set by its processes: one record per folder. */
-    public const STAGE = 'folder_stage';
+    public const STAGE = FolderStages::KIND;
     /** « For each » reached its number of items over (08/11): the others close, the process goes on. */
     private const ENOUGH = '~enough';
     /** A block started this many times in one run is a loop no one is answering: the run stops. */
@@ -223,51 +223,19 @@ class ProcessRuns
      */
     public function setStage(WorkFolderEntity $folder, UserEntity $person, string $stage): ?array
     {
-        $payload = [
-            'stage' => mb_substr(trim($stage), 0, 60), 'process' => '',
-            'by' => trim($person->getFirstName()->value . ' ' . $person->getLastName()->value), 'at' => time(),
-        ];
-        $this->placed(
-            (string) $folder->getWorkspace()->getId(),
-            (string) $person->getId(),
-            (string) $folder->getId(),
-            $payload,
-        );
-
-        return $this->stageOf($folder);
+        return (new FolderStages($this->store))->set($folder, $person, $stage);
     }
 
     /** The one record that says where a folder stands, created or rewritten. */
     private function placed(string $workspaceId, string $ownerId, string $folderId, array $payload): void
     {
-        $key = 'folder-stage:' . $folderId;
-        $mark = $payload['stage'] === '' ? [] : [['stage' => $payload['stage'], 'at' => $payload['at']]];
-        $first = $payload + ['history' => $mark];
-        $record = $this->store->create(self::STAGE, $workspaceId, $ownerId, $key, $first, $folderId, 'active');
-        $kept = $record['payload'];
-        if ($kept === $first) {
-            return;
-        }
-        // The date of each stage reached (11/11), in order; a folder placed before that starts from where it stood.
-        $before = ($kept['stage'] ?? '') === '' ? [] : [['stage' => $kept['stage'], 'at' => (int) ($kept['at'] ?? 0)]];
-        $history = array_values((array) ($kept['history'] ?? $before));
-        $last = $history === [] ? null : $history[array_key_last($history)]['stage'];
-        if ($mark !== [] && $last !== $payload['stage']) {
-            $history[] = $mark[0];
-        }
-        $record['payload'] = $payload
-            + (isset($kept['answers']) ? ['answers' => $kept['answers']] : [])
-            + ['history' => array_slice($history, -40)];
-        $this->store->save($record);
+        (new FolderStages($this->store))->place($workspaceId, $ownerId, $folderId, $payload);
     }
 
     /** @return array{stage: string, process: string, at: int}|null where the folder stands, if anyone said */
     public function stageOf(WorkFolderEntity $folder): ?array
     {
-        $workspaceId = (string) $folder->getWorkspace()->getId();
-        $record = $this->store->byKey(self::STAGE, $workspaceId, 'folder-stage:' . $folder->getId());
-
-        return ($record['payload']['stage'] ?? '') === '' ? null : $record['payload'];
+        return (new FolderStages($this->store))->of($folder);
     }
 
     /**

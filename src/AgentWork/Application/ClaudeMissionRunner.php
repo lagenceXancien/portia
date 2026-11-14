@@ -478,6 +478,7 @@ final class ClaudeMissionRunner
         if ($name === MissionTools::TRACKING) {
             return MissionTools::TRACKING_LABEL;
         }
+        if (isset(MissionGestures::LABELS[$name])) { return MissionGestures::LABELS[$name]; }
         $label = $mission['payload']['configuration']['profile']['tools'][$name]['label'] ?? null;
         return is_string($label) && $label !== '' ? $label : null;
     }

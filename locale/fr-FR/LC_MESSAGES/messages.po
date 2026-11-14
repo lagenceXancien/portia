@@ -50418,3 +50418,51 @@ msgstr "Un espace ne voit que les forfaits faits pour lui, et ne peut pas en pre
 
 msgid "This plan is not made for this kind of workspace."
 msgstr "Ce forfait n’est pas fait pour ce type d’espace."
+
+msgid "Gestures in folders"
+msgstr "Gestes dans les dossiers"
+
+msgid "What this agent may do with the team when its work has a folder. None is allowed until you tick it."
+msgstr "Ce que cet Agent peut faire avec l’équipe quand son travail a un dossier. Aucun geste n’est permis tant que vous ne l’avez pas coché."
+
+msgid "Give a task"
+msgstr "Confier une tâche"
+
+msgid "To a person or a position, with a due date: it shows in My tasks and in the folder."
+msgstr "À une personne ou à un poste, avec une échéance : elle apparaît dans Mes tâches et dans le dossier."
+
+msgid "Ask for an approval"
+msgstr "Demander une validation"
+
+msgid "A person approves or refuses, with a reason."
+msgstr "Une personne valide ou refuse, avec une raison."
+
+msgid "Notify someone"
+msgstr "Prévenir quelqu’un"
+
+msgid "By the bell and by e-mail, with a link to the folder."
+msgstr "Par la cloche et par e-mail, avec un lien vers le dossier."
+
+msgid "Set the folder’s stage"
+msgstr "Poser l’étape du dossier"
+
+msgid "Shown on the folders board."
+msgstr "Affichée sur le tableau des dossiers."
+
+msgid "Create sub-folders"
+msgstr "Créer des sous-dossiers"
+
+msgid "Projects inside the work’s folder."
+msgstr "Des projets dans le dossier du travail."
+
+msgid "They follow the access to folders above: closed with it, and asked first when it asks for approval."
+msgstr "Ils suivent l’accès aux dossiers ci-dessus : fermés avec lui, et soumis à votre accord quand il le demande."
+
+msgid "This approval was already answered."
+msgstr "Cette validation a déjà reçu une réponse."
+
+msgid "Only the person asked can answer."
+msgstr "Seule la personne sollicitée peut répondre."
+
+msgid "Refused. The reason goes with it."
+msgstr "Refusé. La raison est transmise."
