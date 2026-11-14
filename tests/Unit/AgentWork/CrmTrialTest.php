@@ -55,12 +55,21 @@ final class CrmTrialTest extends TestCase
         self::assertSame('awa@prosuma.ci', $company['contacts'][0]['email']);
 
         $this->refused(fn () => $this->crm->call($this->workspace, 'update_deal', ['company_id' => $id, 'status' => 'lost']), 'lost_reason');
-        $lost = $this->crm->call($this->workspace, 'update_deal', ['company_id' => $id, 'status' => 'lost', 'lost_reason' => 'Pas de brief reçu', 'lost_stage' => 'Brief']);
-        self::assertSame(['stage' => '', 'status' => 'lost', 'lost_reason' => 'Pas de brief reçu', 'lost_stage' => 'Brief'], $lost['deal']);
+        // The reason comes from the agency's list; « Autre » needs a word on what happened.
+        $this->refused(fn () => $this->crm->call($this->workspace, 'update_deal', ['company_id' => $id, 'status' => 'lost', 'lost_reason' => 'Trop cher', 'lost_stage' => 'Devis']), 'agency');
+        $this->refused(fn () => $this->crm->call($this->workspace, 'update_deal', ['company_id' => $id, 'status' => 'lost', 'lost_reason' => 'Autre', 'lost_stage' => 'Devis']), 'lost_note');
+        $lost = $this->crm->call($this->workspace, 'update_deal', ['company_id' => $id, 'status' => 'lost', 'lost_reason' => 'Pas de brief reçu', 'lost_note' => 'Relancé deux fois', 'lost_stage' => 'Brief']);
+        self::assertSame(['stage' => '', 'status' => 'lost', 'lost_reason' => 'Pas de brief reçu', 'lost_note' => 'Relancé deux fois', 'lost_stage' => 'Brief'], $lost['deal']);
 
         $this->refused(fn () => $this->crm->call($this->workspace, 'log_milestone', ['company_id' => $id, 'milestone' => 'quote_sent', 'date' => '14/11/2026']), 'YYYY-MM-DD');
         $dated = $this->crm->call($this->workspace, 'log_milestone', ['company_id' => $id, 'milestone' => 'quote_sent', 'date' => '2026-11-14']);
         self::assertSame([['milestone' => 'quote_sent', 'date' => '2026-11-14', 'note' => '']], $dated['milestones']);
+        // Noted again the same day: one line. The first contact is the company's date, not a second line.
+        $again = $this->crm->call($this->workspace, 'log_milestone', ['company_id' => $id, 'milestone' => 'quote_sent', 'date' => '2026-11-14', 'note' => 'Avec le devis']);
+        self::assertSame([['milestone' => 'quote_sent', 'date' => '2026-11-14', 'note' => 'Avec le devis']], $again['milestones']);
+        $contact = $this->crm->call($this->workspace, 'log_milestone', ['company_id' => $id, 'milestone' => 'contact', 'date' => '2026-11-03']);
+        self::assertSame('2026-11-03', $contact['contacted_at']);
+        self::assertCount(1, $contact['milestones']);
         $this->refused(fn () => $this->crm->call($this->workspace, 'get_company', ['company_id' => 'nope']), 'search_companies');
     }
 
