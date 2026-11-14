@@ -59,6 +59,21 @@ class TaskNotices
         $this->tell($task, $assignee, 'task', $line);
     }
 
+    /** An Agent gives a task in its work's folder (14/11): said as the Agent's, not a process's. */
+    public function fromAgent(WorkFolderTaskEntity $task, string $agent): void
+    {
+        $assignee = $task->getAssignee();
+        if ($assignee === null) {
+            return;
+        }
+
+        $line = fn (): string => __('The Agent “:agent” gives you the task “:title”', [
+            ':agent' => $agent,
+            ':title' => $task->getTitle(),
+        ]);
+        $this->tell($task, $assignee, 'task', $line);
+    }
+
     public function remind(WorkFolderTaskEntity $task): void
     {
         $assignee = $task->getAssignee();
