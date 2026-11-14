@@ -45,6 +45,21 @@ final class AgentConnectorsTest extends TestCase
         self::assertSame(['connection_id' => (string) $connection->getId()], $run['connections']['composio__gmail_fetch_emails']);
     }
 
+    /** 14/11: the sheet ticks a toolkit's actions; the run gets only those, and a toolkit left out keeps them all. */
+    public function testARunGetsOnlyTheActionsTheSheetTicked(): void
+    {
+        $connectors = $this->connectors(['gmail' => ['mode' => 'write']], $this->connection('gmail'));
+        $workspace = $this->workspace(['composio' => true, 'composio_write' => true]);
+
+        $ticked = $connectors->forRun($workspace, $this->user(), ['gmail'], ['gmail'], true, ['gmail' => ['GMAIL_FETCH_EMAILS']]);
+        self::assertSame(['composio__gmail_fetch_emails'], array_keys($ticked['tools']));
+        $other = $connectors->forRun($workspace, $this->user(), ['gmail'], ['gmail'], true, ['slack' => []]);
+        self::assertCount(2, $other['tools']);
+        // The sheet lists them in a run's order, reads told apart.
+        self::assertSame([['slug' => 'GMAIL_FETCH_EMAILS', 'read_only' => true, 'description' => 'Fetch e-mails.'],
+            ['slug' => 'GMAIL_SEND_EMAIL', 'read_only' => false, 'description' => 'Send an e-mail.']], $connectors->actionsOf('gmail'));
+    }
+
     /** 27/10: a read the person set to « Requires approval » is offered, marked to wait for them. */
     public function testAReadThePersonWantsToApproveIsMarkedToAsk(): void
     {

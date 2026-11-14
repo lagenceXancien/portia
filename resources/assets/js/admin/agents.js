@@ -73,7 +73,7 @@ export function agentsView() {
     Alpine.data('agentDefinition', (id = '') => ({
         id, state: 'initial', saving: false, catalogue: { providers: {}, models: [], resources: [] }, timer: null,
         form: { name: '', usage: '', avoid: '', description: '', provider: 'openai_agents', model: '', instructions: '', resources: [], environment: null,
-            tools: [], modes: agentModes().map(mode => mode.id).concat(PLAN_MODE), default_mode: 'manual', asks_budget: false, client_template: false, role: '', avatar: null, workspace_ids: [], connectors: [], mcp: { accepts: false }, automation: { enabled: false, max_credits: null, hourly: false }, outcome: { rubric: '', max_iterations: 3 }, allowed_hosts: [], portia_access: portiaAccessDefaults(), gestures: [], gestures_ask: [], run_budget: null, status: 1, revision: null },
+            tools: [], modes: agentModes().map(mode => mode.id).concat(PLAN_MODE), default_mode: 'manual', asks_budget: false, client_template: false, role: '', avatar: null, workspace_ids: [], connectors: [], mcp: { accepts: false }, automation: { enabled: false, max_credits: null, hourly: false }, outcome: { rubric: '', max_iterations: 3 }, allowed_hosts: [], portia_access: portiaAccessDefaults(), gestures: [], gestures_ask: [], run_budget: null, connector_actions: {}, status: 1, revision: null },
         unavailableSelections: [],
         workspaceScope: 'all', workspaceQuery: '', workspaceResults: [], workspaceNames: {},
         importId: '', importing: false,
@@ -126,6 +126,8 @@ export function agentsView() {
                 this.form.gestures = Array.isArray(stored.gestures) ? stored.gestures : [];
                 this.form.gestures_ask = Array.isArray(stored.gestures_ask) ? stored.gestures_ask : [];
                 this.form.run_budget = stored.run_budget ?? null;
+                // A connector left out keeps all its actions, as before this choice (14/11).
+                this.form.connector_actions = stored.connector_actions && !Array.isArray(stored.connector_actions) ? stored.connector_actions : {};
                 // An Agent from before this setting keeps everything open (trou n°10).
                 this.form.portia_access = { ...portiaAccessDefaults(), ...(stored.portia_access || {}) };
                 if (!stored.automation) this.form.automation = { enabled: this.form.modes.includes('bypass'), max_credits: null, hourly: false };
@@ -286,6 +288,32 @@ export function agentsView() {
 
         /** Les outils Composio ouverts dans Réglages ; l'admin choisit ceux que cet Agent pourra utiliser dans une routine. */
         connectorChoices() { return this.catalogue?.connectors || []; },
+
+        // The actions of each chosen connector (14/11): unticked, they never reach the agent, nor the context
+        // each of its works re-sends. Loaded when the list is opened; a connector never touched keeps them all.
+        connectorActions: {},
+        async loadConnectorActions(toolkit) {
+            if (this.connectorActions[toolkit]) return;
+            try { this.connectorActions = { ...this.connectorActions, [toolkit]: (await api.get('/agents/connector-actions', { toolkit })).data.data || [] }; }
+            catch { this.connectorActions = { ...this.connectorActions, [toolkit]: [] }; }
+        },
+        connectorActionOn(toolkit, slug) {
+            const chosen = this.form.connector_actions?.[toolkit];
+            return !Array.isArray(chosen) || chosen.includes(slug);
+        },
+        toggleConnectorAction(toolkit, slug, on) {
+            const all = (this.connectorActions[toolkit] || []).map(action => action.slug);
+            const current = Array.isArray(this.form.connector_actions?.[toolkit]) ? this.form.connector_actions[toolkit] : all;
+            const next = on ? [...new Set([...current, slug])] : current.filter(value => value !== slug);
+            this.form.connector_actions = { ...this.form.connector_actions, [toolkit]: next };
+        },
+        connectorActionsLabel(toolkit) {
+            const name = this.connectorChoices().find(choice => choice.id === toolkit)?.label || toolkit;
+            const chosen = this.form.connector_actions?.[toolkit];
+            const total = this.connectorActions[toolkit]?.length;
+            if (!Array.isArray(chosen)) return __(':name: all its actions').replace(':name', name);
+            return __(':name: :selected actions').replace(':name', name).replace(':selected', total ? `${chosen.length} / ${total}` : chosen.length);
+        },
         modeAllowed(id) { return this.form.modes.includes(id); },
         toggleMode(id) {
             const modes = this.modeAllowed(id) ? this.form.modes.filter(value => value !== id) : [...this.form.modes, id];

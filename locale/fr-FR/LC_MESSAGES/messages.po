@@ -50676,3 +50676,18 @@ msgstr "Dernier travail : :used crédits sur :cap"
 
 msgid ":total credits on this folder"
 msgstr ":total crédits sur ce dossier"
+
+msgid ":name: all its actions"
+msgstr ":name : toutes ses actions"
+
+msgid ":name: :selected actions"
+msgstr ":name : :selected actions"
+
+msgid "Untick what this agent never needs: it is lighter, and cheaper, at every run."
+msgstr "Décochez ce dont cet agent n’a jamais besoin : il est plus léger, et moins cher, à chaque travail."
+
+msgid "Reads"
+msgstr "Lit"
+
+msgid "Writes"
+msgstr "Écrit"
