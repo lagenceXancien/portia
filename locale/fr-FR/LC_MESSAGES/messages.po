@@ -51117,3 +51117,21 @@ msgstr "Sans demander"
 
 msgid "This Agent already exists. To change it, open it or ask the chat for a new sheet under another name."
 msgstr "Cet Agent existe déjà. Pour le changer, ouvrez-le, ou demandez au chat une nouvelle fiche sous un autre nom."
+
+msgid "This conversation can’t be put in this folder."
+msgstr "Cette conversation ne peut pas être rangée dans ce dossier."
+
+msgid "The conversation is now in « :name »."
+msgstr "La conversation est maintenant dans « :name »."
+
+msgid "Access changed in the meantime, or the move was refused. Try again."
+msgstr "Les accès ont changé entre-temps, ou le déplacement a été refusé. Réessayez."
+
+msgid "Move this conversation?"
+msgstr "Déplacer cette conversation ?"
+
+msgid "It goes into this folder with its messages and files: the folder’s members see it, as they see its other documents."
+msgstr "Elle va dans ce dossier avec ses messages et ses fichiers : les membres du dossier la voient, comme ses autres documents."
+
+msgid "Access shared directly with this conversation is kept."
+msgstr "Les accès partagés directement avec cette conversation sont conservés."
