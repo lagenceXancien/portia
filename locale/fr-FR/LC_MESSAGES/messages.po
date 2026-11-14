@@ -50609,3 +50609,45 @@ msgstr "Dernier changement"
 
 msgid "Only the person asked answers this approval."
 msgstr "Seule la personne sollicitée répond à cette validation."
+
+msgid "The server requires credentials but does not offer sign-in. Add them as request headers."
+msgstr "Ce serveur demande des identifiants mais ne propose pas de connexion : ajoutez-les en en-têtes, plus bas (par exemple sa clé d’API)."
+
+msgid "This server’s sign-in provider needs an OAuth client registered by hand. Enter its client ID under OAuth client."
+msgstr "Le service de connexion de ce serveur demande un client OAuth enregistré à la main : saisissez son identifiant sous Client OAuth."
+
+msgctxt "mcp"
+msgid "Manage connectors"
+msgstr "Gérer les connecteurs"
+
+msgid "Connector added and turned on."
+msgstr "Connecteur ajouté et activé."
+
+msgctxt "nav"
+msgid "Trial CRM"
+msgstr "CRM d’essai"
+
+msgid "Connection to the workspace"
+msgstr "Connexion à l’espace"
+
+msgid "Not connected yet: the Agents of this workspace cannot use it."
+msgstr "Pas encore branché : les Agents de l’espace ne peuvent pas s’en servir."
+
+msgid "Connected: the Agents that accept MCP connections use it."
+msgstr "Branché : les Agents qui acceptent les connexions MCP s’en servent."
+
+msgid "The connection didn’t go through. Use the address and key below in Connectors."
+msgstr "Le branchement n’a pas abouti. Utilisez l’adresse et la clé ci-dessous dans Connecteurs."
+
+msgctxt "button"
+msgid "Connect to the workspace"
+msgstr "Brancher à l’espace"
+
+msgid "Its permissions"
+msgstr "Ses autorisations"
+
+msgid "Address and key, to connect it by hand"
+msgstr "Adresse et clé, pour le brancher à la main"
+
+msgid "Add or change the positions"
+msgstr "Ajouter ou modifier les postes"

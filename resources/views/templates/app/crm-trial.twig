@@ -1,5 +1,6 @@
 {% extends "/layouts/main.twig" %}
 {% set private_mode_excluded = true %}
+{% set active_menu = '/app/crm-trial' %}
 
 {% block title __('Trial CRM')|title %}
 
@@ -18,16 +19,58 @@
 	</div>
 
 	{% if connection %}
-		<details class="text-sm box">
-			<summary class="font-medium cursor-pointer">{{ __('Connect it to the workspace') }}</summary>
-			<div class="flex flex-col gap-2 mt-3">
-				<p class="text-content-dimmed">{{ __('In Workspace › MCP connections, add a server with this address and this key (« Bearer »), then let the Agent use it.') }}</p>
-				<label class="label" for="crm-trial-url">{{ __('Address') }}</label>
-				<input id="crm-trial-url" class="input" readonly value="{{ connection.url }}" @focus="$el.select()">
-				<label class="label" for="crm-trial-key">{{ __('Key') }}</label>
-				<input id="crm-trial-key" class="input" readonly value="{{ connection.key }}" @focus="$el.select()">
+		{# 14/11: one click instead of copying an address and a key into another screen; done already, it says so. #}
+		<div class="flex flex-col gap-3 text-sm box" data-testid="crm-trial-connect" x-data="{
+			state: 'checking', connection: null,
+			csrf() { return decodeURIComponent((document.cookie.split('; ').find((c) => c.startsWith('csrf=')) || '').slice(5)); },
+			async call(method, path, body) {
+				const response = await fetch('/api' + path, { method, credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': this.csrf() }, body: body ? JSON.stringify(body) : undefined });
+				if (!response.ok) { throw new Error(String(response.status)); }
+				return response.json();
+			},
+			async init() {
+				try {
+					const list = await this.call('GET', '/connectors');
+					const found = (list.data || list).find((connector) => connector.server_url === {{ connection.url|json_encode }});
+					this.connection = found?.connection?.id || null;
+					this.state = this.connection ? 'connected' : 'none';
+				} catch { this.state = 'none'; }
+			},
+			async connect() {
+				this.state = 'connecting';
+				try {
+					const connector = await this.call('POST', '/connectors', {
+						name: {{ __('Trial CRM')|json_encode }}, server_url: {{ connection.url|json_encode }}, description: '', auth_mode: 'none',
+						header_specs: [{ name: 'Authorization', required: true }], shared_headers: { Authorization: 'Bearer ' + {{ connection.key|json_encode }} }, agent_ids: null,
+					});
+					const connected = await this.call('POST', '/connectors/' + connector.id + '/connect', { headers: {} });
+					this.connection = connected.connector?.connection?.id || null;
+					this.state = 'connected';
+				} catch { this.state = 'failed'; }
+			},
+		}">
+			<div class="flex flex-wrap gap-3 justify-between items-center">
+				<div class="flex flex-col gap-1 min-w-0">
+					<span class="font-medium">{{ __('Connection to the workspace') }}</span>
+					<span class="text-content-dimmed" x-show="state === 'none' || state === 'checking'">{{ __('Not connected yet: the Agents of this workspace cannot use it.') }}</span>
+					<span class="text-content-dimmed" x-show="state === 'connected'" x-cloak>{{ __('Connected: the Agents that accept MCP connections use it.') }}</span>
+					<span class="text-failure" x-show="state === 'failed'" x-cloak>{{ __('The connection didn’t go through. Use the address and key below in Connectors.') }}</span>
+				</div>
+				<button type="button" class="button button-sm" x-show="state === 'none' || state === 'connecting' || state === 'failed'" :disabled="state === 'connecting'" @click="connect()">
+					<i class="ti ti-plug-connected"></i>{{ p__('button', 'Connect to the workspace') }}
+				</button>
+				<a class="button button-sm button-outline" x-show="state === 'connected' && connection" x-cloak :href="'/app/settings/connections/' + connection">{{ __('Its permissions') }}</a>
 			</div>
-		</details>
+			<details>
+				<summary class="text-xs cursor-pointer text-content-dimmed">{{ __('Address and key, to connect it by hand') }}</summary>
+				<div class="flex flex-col gap-2 mt-3">
+					<label class="label" for="crm-trial-url">{{ __('Address') }}</label>
+					<input id="crm-trial-url" class="input" readonly value="{{ connection.url }}" @focus="$el.select()">
+					<label class="label" for="crm-trial-key">{{ __('Key') }}</label>
+					<input id="crm-trial-key" class="input" readonly value="{{ connection.key }}" @focus="$el.select()">
+				</div>
+			</details>
+		</div>
 	{% endif %}
 
 	{% if companies is empty %}

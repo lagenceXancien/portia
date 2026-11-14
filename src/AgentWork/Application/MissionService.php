@@ -132,7 +132,10 @@ final class MissionService
                 // Les actions choisies pour l'Agent, pas toutes celles de son modèle.
                 'tools' => array_values(array_intersect($published, $agent['definition']['tools'] ?? $published)),
             ], 'execution_profile' => $agent['execution_profile']]];
-            $selectedConnectors = is_array($input['connectors'] ?? null) ? $input['connectors'] : [];
+            // A routine names its connectors; a work someone launches (chat, by hand) takes the Agent's own,
+            // those the person connected (pilot « Nouveau prospect », 14/11: Outlook never reached the chat).
+            $selectedConnectors = is_array($input['connectors'] ?? null) ? $input['connectors']
+                : ($unattended ? [] : array_values((array) ($agent['definition']['connectors'] ?? [])));
             $input = array_replace($input, $version['payload']['definition']);
             $input['sources'] = $confirmedSources;
             // The Agent knows the position of whoever launched it (trou n°3).

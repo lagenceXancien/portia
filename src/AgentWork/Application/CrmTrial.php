@@ -40,36 +40,42 @@ final class CrmTrial
         return hash_hmac('sha256', 'crm-trial:' . $workspaceId, $secret);
     }
 
-    /** @return list<array{name:string,description:string,inputSchema:array<string,mixed>}> */
+    /**
+     * In the agency's words, with a title and whether it only reads (14/11): the workspace's connector page groups
+     * them into reads and writes, so the reads are allowed in one click, and nobody reads « search_companies ».
+     *
+     * @return list<array<string,mixed>>
+     */
     public static function tools(): array
     {
-        $id = ['type' => 'string', 'description' => 'The company id given by search_companies or create_company.'];
-        $tool = static fn (string $name, string $description, array $properties, array $required = []): array => [
-            'name' => $name, 'description' => $description,
+        $id = ['type' => 'string', 'description' => 'L’identifiant de la société, donné par search_companies ou create_company.'];
+        $tool = static fn (string $name, string $title, bool $reads, string $description, array $properties, array $required = []): array => [
+            'name' => $name, 'title' => $title, 'description' => $description,
             'inputSchema' => ['type' => 'object', 'properties' => $properties, 'required' => $required, 'additionalProperties' => false],
+            'annotations' => ['title' => $title, 'readOnlyHint' => $reads, 'destructiveHint' => false, 'idempotentHint' => $reads, 'openWorldHint' => false],
         ];
 
         return [
-            $tool('search_companies', 'Finds companies already in the CRM, even written otherwise (legal form, accents, spacing), with what was done with each: stage, status, sale type, dates, lost reason. Call it before creating a company.', [
+            $tool('search_companies', 'Chercher une société', true, 'Trouve les sociétés déjà dans le CRM, même écrites autrement (forme juridique, accents, espaces), avec ce qu’on a fait avec chacune : étape, statut, type de vente, dates, raison de perte. À appeler avant de créer une société.', [
                 'query' => ['type' => 'string', 'minLength' => 2, 'maxLength' => 120],
             ], ['query']),
-            $tool('get_company', 'Reads one company: its details, contacts, deal, dates and history.', ['company_id' => $id], ['company_id']),
-            $tool('create_company', 'Creates a company. Refused when the same name already exists; when search_companies found a close one, create only after the person said it is a different company (confirmed_different).', [
+            $tool('get_company', 'Lire une société', true, 'Lit une société : sa fiche, ses contacts, sa vente, ses dates et son historique.', ['company_id' => $id], ['company_id']),
+            $tool('create_company', 'Créer une société', false, 'Crée une société. Refusé si le même nom existe déjà ; si search_companies a trouvé une société proche, ne crée qu’après que la personne a dit que c’est une autre société (confirmed_different).', [
                 'name' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 160],
                 'sector' => ['type' => 'string', 'maxLength' => 120],
                 'size' => ['type' => 'string', 'maxLength' => 60],
-                'channel' => ['type' => 'string', 'maxLength' => 120, 'description' => 'How the lead came (referral, website, event...).'],
+                'channel' => ['type' => 'string', 'maxLength' => 120, 'description' => 'Comment le prospect est arrivé (recommandation, site, événement…).'],
                 'contacted_at' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$'],
-                'sale_type' => ['type' => 'string', 'enum' => self::SALE_TYPES, 'description' => 'paid_reco paid recommendation, production (a logo, a charter...), free_reco free recommendation, tender call for tenders.'],
+                'sale_type' => ['type' => 'string', 'enum' => self::SALE_TYPES, 'description' => 'paid_reco recommandation payante, production (logo, charte…), free_reco recommandation offerte, tender appel d’offres.'],
                 'confirmed_different' => ['type' => 'boolean'],
             ], ['name']),
-            $tool('upsert_contact', 'Adds or updates a contact of a company, matched by e-mail or by name. Needs at least the first name, the last name, and an e-mail or a phone.', [
+            $tool('upsert_contact', 'Ajouter ou compléter un contact', false, 'Ajoute ou met à jour un contact de la société, reconnu par son e-mail ou son nom. Il faut au minimum le prénom, le nom, et un e-mail ou un téléphone.', [
                 'company_id' => $id,
                 'first_name' => ['type' => 'string', 'maxLength' => 80], 'last_name' => ['type' => 'string', 'maxLength' => 80],
                 'role' => ['type' => 'string', 'maxLength' => 120], 'phone' => ['type' => 'string', 'maxLength' => 40],
                 'email' => ['type' => 'string', 'maxLength' => 160],
             ], ['company_id']),
-            $tool('update_deal', 'Moves the company\'s deal: its stage (free text, as the agency names it), its status, its sale type. A lost deal needs its reason and the stage where it was lost.', [
+            $tool('update_deal', 'Faire avancer la vente', false, 'Change la vente de la société : son étape (texte libre, comme l’agence la nomme), son statut, son type de vente. Une vente perdue demande sa raison et l’étape où elle a été perdue.', [
                 'company_id' => $id,
                 'stage' => ['type' => 'string', 'maxLength' => 80],
                 'status' => ['type' => 'string', 'enum' => self::STATUSES],
@@ -78,10 +84,10 @@ final class CrmTrial
                 'lost_stage' => ['type' => 'string', 'maxLength' => 80],
                 'note' => ['type' => 'string', 'maxLength' => 500],
             ], ['company_id']),
-            $tool('log_milestone', 'Notes a dated milestone of the deal: contact, first_mail, brief_received, quote_sent, quote_approved, reco_sent, reco_approved, follow_up (each reminder), bu_entry, lost.', [
+            $tool('log_milestone', 'Noter une date', false, 'Note une date de la vente : contact, first_mail (premier mail), brief_received (brief reçu), quote_sent, quote_approved (devis envoyé, validé), reco_sent, reco_approved (recommandation envoyée, validée), follow_up (chaque relance), bu_entry (entrée dans la BU), lost.', [
                 'company_id' => $id,
                 'milestone' => ['type' => 'string', 'enum' => self::MILESTONES],
-                'date' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'Today when absent.'],
+                'date' => ['type' => 'string', 'pattern' => '^\d{4}-\d{2}-\d{2}$', 'description' => 'Aujourd’hui si absente.'],
                 'note' => ['type' => 'string', 'maxLength' => 300],
             ], ['company_id', 'milestone']),
         ];

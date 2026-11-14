@@ -150,6 +150,9 @@
 					<div class="text-sm text-content-dimmed">
 						{{ n__('Total :count member', 'Total :count members', workspace.users|length + 1)|replace({':count' : '<span x-text="$store.workspace.users.length + 1"></span>'})|raw }}
 					</div>
+					{# 14/11: positions are made with the Agents, who open to them; found from here too. #}
+					<button type="button" class="mt-1 text-xs underline text-content-dimmed hover:text-content" x-show="$store.user.id == $store.workspace.owner.id"
+						@click="go('agents'); $nextTick(() => document.getElementById('workspace-positions')?.scrollIntoView({ block: 'start' }))">{{ __('Add or change the positions') }}</button>
 				</div>
 
 				<template x-if="$store.user.id == $store.workspace.owner.id && !$store.workspace.is_personal">
@@ -473,6 +476,14 @@
 
 		{# Tab « agents » #}
 		<div class="contents" data-tab-panel="agents" x-show="tab === 'agents'" x-cloak>
+		{# Out of « Security » (14/11): the servers the Agents use belong with the Agents, named like the page they lead to. #}
+		<section class="flex flex-wrap items-center justify-between gap-4 box" data-density="comfortable" data-testid="workspace-connectors">
+			<div>
+				<h2>{{ p__('mcp', 'Connectors') }}</h2>
+				<p class="mt-1 text-sm text-content-dimmed">{{ p__('mcp', "Connect MCP servers so this workspace's Agents can use their tools.") }}</p>
+			</div>
+			<a href="/app/settings/connections" class="button button-sm button-outline">{{ p__('mcp', 'Manage connectors') }}</a>
+		</section>
 		{# Positions and who sees which Agent (trou n°3): the owner's alone. #}
 		<template x-if="$store.user.id == $store.workspace.owner.id">
 			<div class="contents" x-init="$store.agentAccess.load()">
@@ -680,7 +691,7 @@
 					</template>
 				</section>
 
-				<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
+				<section class="grid grid-cols-1 gap-6 box" data-density="comfortable" id="workspace-positions">
 					<div class="flex justify-between items-center gap-4">
 						<div>
 							<h2>{{ p__('heading', 'Positions') }}</h2>
@@ -1123,13 +1134,7 @@
 
 		{% include "snippets/missions/privacy-reviews.twig" %}
 
-		<section class="flex flex-wrap items-center justify-between gap-4 box" data-density="comfortable">
-			<div>
-				<h2>{{ p__('mcp', 'MCP connections') }}</h2>
-				<p class="mt-1 text-sm text-content-dimmed">{{ p__('mcp', "Connect MCP servers so this workspace's Agents can use their tools.") }}</p>
-			</div>
-			<a href="/app/settings/connections" class="button button-sm button-outline">{{ p__('mcp', 'Manage connections') }}</a>
-		</section>
+
 
 		<template x-if="$store.user.id == $store.workspace.owner.id && $store.user.owned_workspaces.length > 1">
 			<section class="flex flex-col gap-6 box" data-density="comfortable">
