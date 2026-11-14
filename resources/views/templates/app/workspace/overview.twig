@@ -500,7 +500,7 @@
 						</div>
 
 						<button type="button" class="w-9 h-9 rounded-full md:rounded-md md:w-auto button button-sm button-accent shrink-0" data-testid="owned-agent-new"
-							x-show="$store.ownedAgents.available && $store.ownedAgents.models.length"
+							x-show="$store.ownedAgents.available && ($store.ownedAgents.models.length || $store.ownedAgents.scratch.models.length)"
 							@click="$store.ownedAgents.edit()" :disabled="!$store.ownedAgents.canCreate || $store.ownedAgents.draft !== null"
 							:title="$store.ownedAgents.left === 0 ? '{{ __('Your plan’s number of Agents is reached.')|e('js') }}' : ''">
 							<i class="ti ti-plus"></i>
@@ -510,11 +510,21 @@
 
 					<template x-if="$store.ownedAgents.draft">
 						<form class="flex flex-col gap-4 p-4 rounded-2xl bg-intermediate" data-testid="owned-agent-form" @submit.prevent="$store.ownedAgents.submit()">
-							{# Chosen once: what the Agent runs on comes from its starting model. #}
+							{# Chosen once: from scratch (14/11, step 2), or on a starting model it keeps. #}
 							<template x-if="!$store.ownedAgents.draft.id">
 								<fieldset>
-									<legend class="label">{{ p__('label', 'Starting model') }}</legend>
+									<legend class="label">{{ p__('label', 'Start from') }}</legend>
 									<div class="grid gap-2 mt-2 md:grid-cols-2">
+										<template x-if="$store.ownedAgents.scratch.models.length">
+											<label class="flex gap-3 items-start cursor-pointer box hover:border-line" data-testid="owned-agent-from-scratch" :class="{ 'border-content': !$store.ownedAgents.draft.template_id }">
+												<input type="radio" class="hidden" name="owned-agent-model" value="" x-model="$store.ownedAgents.draft.template_id" @change="$store.ownedAgents.startFromScratch()">
+												<i class="mt-0.5 text-lg ti" :class="!$store.ownedAgents.draft.template_id ? 'ti-circle-check-filled' : 'ti-circle text-content-dimmed'" aria-hidden="true"></i>
+												<span class="min-w-0">
+													<span class="block font-bold">{{ __('From scratch') }}</span>
+													<span class="block text-xs font-normal text-content-dimmed">{{ __('You choose everything: its model, what it does, its tools and its budget.') }}</span>
+												</span>
+											</label>
+										</template>
 										<template x-for="model in $store.ownedAgents.models" :key="model.id">
 											<label class="flex gap-3 items-start cursor-pointer box hover:border-line" :class="{ 'border-content': $store.ownedAgents.draft.template_id === model.id }">
 												<input type="radio" class="hidden" name="owned-agent-model" :value="model.id" x-model="$store.ownedAgents.draft.template_id">
@@ -544,10 +554,14 @@
 							</div>
 							<div>
 								<label for="owned-agent-instructions">{{ p__('label', 'Your instructions') }}</label>
-								<textarea class="mt-2 input" id="owned-agent-instructions" rows="5" maxlength="8000" x-model="$store.ownedAgents.draft.instructions" placeholder="{{ __('How it must work for you: your rules, your tone, what it must never do.')|e('html_attr') }}"></textarea>
-								<p class="mt-1 text-xs text-content-dimmed">{{ __('They come after the rules of the starting model, which stay.') }}</p>
+								<textarea class="mt-2 input" id="owned-agent-instructions" :rows="$store.ownedAgents.fromScratch ? 12 : 5" :maxlength="$store.ownedAgents.fromScratch ? 20000 : 8000" :required="$store.ownedAgents.fromScratch" x-model="$store.ownedAgents.draft.instructions" placeholder="{{ __('How it must work for you: your rules, your tone, what it must never do.')|e('html_attr') }}"></textarea>
+								<p class="mt-1 text-xs text-content-dimmed" x-show="!$store.ownedAgents.fromScratch">{{ __('They come after the rules of the starting model, which stay.') }}</p>
+								<p class="mt-1 text-xs text-content-dimmed" x-show="$store.ownedAgents.fromScratch">{{ __('Its whole job, in your words: the steps, who does what, what it must never do.') }}</p>
 							</div>
-							<template x-if="$store.ownedAgents.modelOf($store.ownedAgents.draft.template_id)?.automation">
+							<template x-if="$store.ownedAgents.fromScratch">
+								{% include 'snippets/workspace/owned-agent-scratch.twig' %}
+							</template>
+							<template x-if="$store.ownedAgents.fromScratch || $store.ownedAgents.modelOf($store.ownedAgents.draft.template_id)?.automation">
 								<div class="flex flex-col gap-3">
 									{# In a block of its own: a label right before a required field takes its star (base.css). #}
 									<div>
@@ -559,7 +573,7 @@
 									<div x-show="$store.ownedAgents.draft.automation">
 										<label for="owned-agent-budget">{{ p__('label', 'Budget per run, in credits') }}</label>
 										<input type="number" class="mt-2 input" id="owned-agent-budget" min="1" step="1" :required="$store.ownedAgents.draft.automation" x-model="$store.ownedAgents.draft.max_credits">
-										<p class="mt-1 text-xs text-content-dimmed">{{ __('No run goes beyond it. The starting model may set a lower ceiling.') }}</p>
+										<p class="mt-1 text-xs text-content-dimmed" x-text="$store.ownedAgents.fromScratch ? '{{ __('No run goes beyond it.')|e('js') }}' : '{{ __('No run goes beyond it. The starting model may set a lower ceiling.')|e('js') }}'"></p>
 									</div>
 								</div>
 							</template>

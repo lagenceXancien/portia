@@ -28,7 +28,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[Route('/missions/owned-agents/[uuid:agentId]/delete', RequestMethod::POST)]
 final class OwnedAgentsRequestHandler extends Api implements RequestHandlerInterface
 {
-    public function __construct(private AgentDefinitions $agents)
+    public function __construct(private AgentDefinitions $agents, private ?\AgentWork\Application\AgentConnectors $connectors = null)
     {
     }
 
@@ -50,6 +50,15 @@ final class OwnedAgentsRequestHandler extends Api implements RequestHandlerInter
                     $key = $request->getHeaderLine('Idempotency-Key');
                     $this->agents->saveForWorkspace($user, $workspace, $input, $key !== '' ? $key : bin2hex(random_bytes(16)), $agentId);
                 }
+            }
+
+            // The actions of one connector, for the sheet to tick (14/11, step 2): only one the plan opens.
+            $toolkit = strtolower(trim((string) ($request->getQueryParams()['toolkit'] ?? '')));
+            if ($request->getMethod() === 'GET' && $toolkit !== '') {
+                $open = array_column($this->connectors?->offered($workspace, $user) ?? [], 'toolkit');
+                $this->agents->ownedBy($user, $workspace); // Only the owner of a shared workspace asks.
+
+                return new JsonResponse(['data' => in_array($toolkit, $open, true) ? $this->connectors->actionsOf($toolkit) : []], headers: ['Cache-Control' => 'private, no-store']);
             }
 
             return new JsonResponse($this->screen($user, $workspace), headers: ['Cache-Control' => 'private, no-store']);
@@ -86,8 +95,20 @@ final class OwnedAgentsRequestHandler extends Api implements RequestHandlerInter
             'status' => (int) $agent['status'] === 1,
             'template_id' => (string) ($agent['template_id'] ?? ''),
             'template_name' => (string) ($names[$agent['template_id'] ?? ''] ?? ''),
+            // Made from scratch, everything is the owner's (14/11, step 2), the engine aside.
+            'model' => (string) ($agent['model'] ?? ''),
+            'tools' => $agent['tools'] ?? null,
+            'gestures' => $agent['gestures'] ?? [],
+            'gestures_ask' => $agent['gestures_ask'] ?? [],
+            'connectors' => $agent['connectors'] ?? [],
+            'connector_actions' => (object) ($agent['connector_actions'] ?? []),
+            'portia_access' => $agent['portia_access'] ?? null,
+            'mcp' => ($agent['mcp']['accepts'] ?? false) === true,
+            'run_budget' => $agent['run_budget'] ?? null,
         ], $this->agents->ownedBy($user, $workspace));
 
-        return ['agents' => $agents, 'models' => $models, 'cap' => AgentDefinitions::cap($workspace)];
+        return ['agents' => $agents, 'models' => $models, 'cap' => AgentDefinitions::cap($workspace),
+            // What an Agent made from scratch may be built on: the plan's models and the person's connectors.
+            'scratch' => ['models' => $this->agents->scratchModels($workspace), 'connectors' => $this->connectors?->offered($workspace, $user) ?? []]];
     }
 }
