@@ -1,6 +1,23 @@
 {# Trou n°13: the processes launched on a folder, step by step, and one to launch. Inside x-data="folderProcesses(id)".
    Lot 3 (09/11): launching is a button, its form opens on demand (at once on a folder nothing ran on); done and stopped runs are set apart,
    below, when one is under way (otherwise they show). #}
+{# Lot 2 of « Processus par consigne » (14/11): an Agent that waits says what for, until it is woken. #}
+<template x-for="wait in waits" :key="wait.id">
+	<div class="flex gap-3 items-start p-3 box" data-testid="agent-wait">
+		<i class="ti ti-hourglass-high mt-0.5 text-content-dimmed"></i>
+		<div class="flex flex-col gap-1 min-w-0 text-sm">
+			<span><strong x-text="wait.agent"></strong> <span class="text-content-dimmed">{{ __('waits, and resumes on its own') }}</span></span>
+			<span x-show="wait.note" x-text="wait.note"></span>
+			<template x-for="task in wait.tasks" :key="task.id">
+				<span class="flex gap-1.5 items-center text-content-dimmed">
+					<i class="ti" :class="task.closed ? 'ti-circle-check text-success' : 'ti-circle-dashed'"></i>
+					<span class="truncate" x-text="task.title"></span>
+				</span>
+			</template>
+			<span class="text-xs text-content-dimmed" x-show="wait.until_at" x-text="'{{ __('At the latest on :date')|e('js') }}'.replace(':date', new Date(wait.until_at * 1000).toLocaleDateString())"></span>
+		</div>
+	</div>
+</template>
 <div class="flex flex-wrap gap-3 justify-between items-center" x-show="!loading">
 	<span class="text-sm text-content-dimmed" x-show="runs.length > 0 && currentRuns().length === 0 && processes.length > 0">{{ __('No process under way on this folder.') }}</span>
 	<button type="button" class="button button-sm ms-auto" x-show="processes.length > 0 && !formOpen()" @click="launching = true">

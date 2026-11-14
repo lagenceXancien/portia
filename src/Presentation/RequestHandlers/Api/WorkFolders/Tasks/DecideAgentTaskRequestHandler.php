@@ -30,6 +30,7 @@ class DecideAgentTaskRequestHandler extends WorkFolderTaskObjectsApi implements 
         private Validator $validator,
         private WorkFolderTaskRepositoryInterface $tasks,
         private ?\AgentWork\Application\MissionSourceEvents $missionEvents = null,
+        private ?\AgentWork\Application\MissionWaits $waits = null,
     ) {
     }
 
@@ -64,6 +65,8 @@ class DecideAgentTaskRequestHandler extends WorkFolderTaskObjectsApi implements 
         if ($approve) {
             $this->missionEvents?->taskCompleted($task);
         }
+        // The Agent that asked is woken with the answer (lot 2, 14/11).
+        $this->waits?->taskChanged($task);
 
         return new JsonResponse(new WorkFolderTaskResource($task, $user));
     }
