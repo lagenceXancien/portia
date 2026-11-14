@@ -305,6 +305,31 @@ export function taskPaneView() {
             this.open({ id: task.id });
         },
 
+        // A task an Agent gave, done with what the Agent reads when it resumes (14/11).
+        async replyAgent() {
+            if (this.busy || !this.task) {
+                return;
+            }
+            this.busy = true;
+            const task = this.task;
+            const user = Alpine.store('user') || {};
+            const by = `${user.first_name || ''} ${user.last_name || ''}`.trim();
+            try {
+                const response = await api.patch(`/work-folder-tasks/${task.id}`, {
+                    status: 'done',
+                    metadata: { ...(task.metadata || {}), process_reason: this.reason.trim(), ...(by ? { process_by: by } : {}) },
+                });
+                this.reason = '';
+                toast.success(__('Done. The Agent will read your answer.'));
+                this.changed(response.data);
+                this.open({ id: task.id, task: response.data });
+            } catch (error) {
+                toast.error(error?.response?.data?.message || FAILED());
+            } finally {
+                this.busy = false;
+            }
+        },
+
         late() {
             return isLate(this.task);
         },

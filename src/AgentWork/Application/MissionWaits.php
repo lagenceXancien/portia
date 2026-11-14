@@ -87,8 +87,14 @@ final class MissionWaits
             $titles[] = $task->getTitle();
         }
         $until = time() + ($days > 0 ? $days : self::MAX_DAYS) * 86400;
-        // One wait at a time: a new one replaces the last.
-        foreach ($this->store->underWay(self::KIND, $mission['workspace_id'], [(string) $mission['id']]) as $old) {
+        // One wait at a time: a new one replaces the last, and those an earlier work of the same Agent left on
+        // this folder (14/11: each chat message is a new work; the relance waited for a brief already received).
+        $agent = (string) ($mission['payload']['configuration']['agent_label'] ?? 'Agent');
+        $older = array_filter($this->store->list(self::KIND, $mission['workspace_id'], null, 200), static fn (array $wait): bool
+            => in_array($wait['status'], ['active', 'blocked'], true)
+                && (($wait['parent_id'] ?? '') === (string) $mission['id']
+                    || (($wait['payload']['folder_id'] ?? '') === (string) $folder->getId() && ($wait['payload']['agent'] ?? '') === $agent)));
+        foreach ($older as $old) {
             $old['status'] = 'done';
             $old['payload']['reason'] = 'replaced';
             $this->store->save($old);
@@ -152,7 +158,9 @@ final class MissionWaits
             };
             $by = trim((string) ($metadata['process_by'] ?? ''));
             $reason = trim((string) ($metadata['process_reason'] ?? ''));
-            $lines[] = '- « ' . $task->getTitle() . ' » : ' . $state . ($by !== '' ? ' par ' . $by : '') . ($reason !== '' ? ' — raison : ' . $reason : '') . '.';
+            // A refusal says why; a task done says what the person answered (a name, a decision…).
+            $said = $reason === '' ? '' : ($approval ? ' — raison : ' : ' — réponse : ') . $reason;
+            $lines[] = '- « ' . $task->getTitle() . ' » : ' . $state . ($by !== '' ? ' par ' . $by : '') . $said . '.';
         }
         if (($wait['payload']['reason'] ?? '') !== 'tasks') {
             $lines[] = '- Le délai que tu avais fixé est passé.';
