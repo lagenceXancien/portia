@@ -108,7 +108,9 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
         }
 
         if (property_exists($payload, 'metadata')) {
-            $task->setMetadata($payload->metadata);
+            // The body comes as objects, the entity keeps arrays, as on creation (14/11: every update with
+            // metadata failed, an Agent's task answered from its card among them).
+            $task->setMetadata($payload->metadata === null ? null : json_decode((string) json_encode($payload->metadata), true));
         }
 
         $this->tasks->flush();
