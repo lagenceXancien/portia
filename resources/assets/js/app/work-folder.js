@@ -394,6 +394,8 @@ export function workFolderView() {
     processes: [],
     // What the folder's Agents wait for (lot 2 of « Processus par consigne », 14/11).
     waits: [],
+    // Where they stand: their plan and log (lot 3, 14/11).
+    plans: [],
     me: null,
     loading: true,
     choice: '',
@@ -447,11 +449,41 @@ export function workFolderView() {
       }
     },
 
+    planWait(plan) {
+      return this.waits.find((wait) => wait.mission_id === plan.mission_id) || null;
+    },
+
+    loneWaits() {
+      return this.waits.filter((wait) => !this.plans.some((plan) => plan.mission_id === wait.mission_id));
+    },
+
+    planIcon(status) {
+      return {
+        done: 'ti ti-circle-check text-success', doing: 'ti ti-progress text-content', waiting: 'ti ti-hourglass-high text-content',
+        skipped: 'ti ti-circle-minus text-content-dimmed',
+      }[status] || 'ti ti-circle-dashed text-content-dimmed';
+    },
+
+    planWord(status) {
+      return {
+        todo: __('To do'), doing: __('In progress'), waiting: __('Waiting'), done: __('Step done'), skipped: __('Step set aside'),
+      }[status] || '';
+    },
+
+    planDone(plan) {
+      return plan.steps.filter((step) => step.status === 'done' || step.status === 'skipped').length;
+    },
+
+    moment(at) {
+      return new Date(at * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    },
+
     async load() {
       try {
         const data = (await api.get(`/work-folders/${folderId}/processes`, {}, { errorHandler: false })).data;
         this.runs = data.runs || [];
         this.waits = data.waits || [];
+        this.plans = data.plans || [];
         this.processes = data.processes || [];
         this.me = data.me;
         this.choice = this.choice || this.processes[0]?.id || '';

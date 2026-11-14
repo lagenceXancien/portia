@@ -50487,3 +50487,21 @@ msgstr "Au plus tard le :date"
 
 msgid "The Agent “:agent” could not resume its work (:reason). Open it to resume it by hand."
 msgstr "L’Agent « :agent » n’a pas pu reprendre son travail (:reason). Ouvrez-le pour le reprendre à la main."
+
+msgid "Step done"
+msgstr "Fait"
+
+msgid "Step set aside"
+msgstr "Écarté"
+
+msgid "Updated :date"
+msgstr "Mis à jour le :date"
+
+msgid ":done of :total steps"
+msgstr ":done étapes sur :total"
+
+msgid "Waits, and resumes on its own:"
+msgstr "Attend, et reprendra seul :"
+
+msgid "What it did, and why"
+msgstr "Ce qu’il a fait, et pourquoi"
