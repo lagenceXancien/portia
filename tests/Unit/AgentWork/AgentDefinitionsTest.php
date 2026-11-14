@@ -468,6 +468,30 @@ final class AgentDefinitionsTest extends TestCase
         (new RuntimeProfile([], $this->store))->configure('client_base', ['somebody' => ['environment' => 'x']], (string) $this->admin->getId());
     }
 
+    /** 14/11, step 3: a starting model is copied into the owner's sheet; the copy is theirs and keeps the model's engine. */
+    public function testAnOwnerCopiesAStartingModelAndChangesIt(): void
+    {
+        [$owner, $shared, $model] = $this->sharedWorkspace();
+        $sheet = $this->agents->copyOf($model['id']);
+        self::assertSame(['Rédacteur', 'Règles de la maison.', 'gpt-agent', true, 200.0],
+            [$sheet['name'], $sheet['instructions'], $sheet['model'], $sheet['automation'], (float) $sheet['max_credits']]);
+
+        // No base is set: the copy runs on the model's own engine.
+        $copy = $this->agents->saveForWorkspace($owner, $shared, ['copy_of' => $model['id'], 'model' => 'gpt-agent', 'name' => 'Mon rédacteur',
+            'instructions' => 'Mes règles à moi.', 'gestures' => ['folder_notify'], 'automation' => ['enabled' => true, 'max_credits' => 5000]], 'copy');
+        self::assertSame('', $copy['template_id']);
+        self::assertSame($model['id'], $copy['copied_from']);
+        self::assertSame($model['environment'], $copy['environment']);
+        // The instructions and the cap are the owner's now, the model's ceiling gone (Yves, 14/11).
+        self::assertSame('Mes règles à moi.', $copy['instructions']);
+        self::assertEquals(5000, $copy['automation']['max_credits']);
+        self::assertSame(['folder_notify'], $copy['gestures']);
+        // Changed later, it keeps its engine.
+        $changed = $this->agents->saveForWorkspace($owner, $shared, ['model' => 'gpt-agent', 'name' => 'Rédacteur 2', 'instructions' => 'Autre.', 'revision' => $copy['revision']], 'copy-2', $copy['id']);
+        self::assertSame($model['environment'], $changed['environment']);
+        self::assertSame($model['id'], $changed['copied_from']);
+    }
+
     public function testThePlanSaysHowManyAgentsAnOwnerMakes(): void
     {
         $config = static fn (array $data): ?int => (new \Billing\Domain\ValueObjects\PlanConfig($data))->ownedAgents;

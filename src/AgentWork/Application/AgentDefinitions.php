@@ -268,9 +268,11 @@ final class AgentDefinitions
     public function saveForWorkspace(UserEntity $user, WorkspaceEntity $workspace, array $input, string $key, ?string $id = null): array
     {
         $home = $this->home($user, $workspace);
+        $current = null;
         if ($id !== null) {
             // Its starting model is the one it was made from: it does not change afterwards.
-            $modelId = (string) ($this->owned($id, $home)['payload']['template_id'] ?? '');
+            $current = $this->owned($id, $home)['payload'];
+            $modelId = (string) ($current['template_id'] ?? '');
         } else {
             $cap = self::cap($workspace);
             if ($cap !== null && count($this->ownedBy($user, $workspace)) >= $cap) {
@@ -280,8 +282,13 @@ final class AgentDefinitions
         }
         // Made from scratch (14/11, Yves: « l'admin ne peut pas créer tous les cas d'usage »): the owner chooses,
         // the engine is the platform's base for the model picked, among those of the plan.
+        // A starting model is now copied into the sheet (14/11, step 3): the copy is the owner's, like one made
+        // from scratch, and keeps the engine of what it was copied from.
         if ($modelId === '') {
-            return $this->keep($user, $this->fromScratch($workspace, $input), $key, $id, $home, ['template_id' => '', 'own_instructions' => trim((string) ($input['instructions'] ?? ''))]);
+            $copy = $current === null ? trim((string) ($input['copy_of'] ?? '')) : (string) ($current['copied_from'] ?? '');
+
+            return $this->keep($user, $this->fromScratch($workspace, $input, $current, $copy), $key, $id, $home,
+                ['template_id' => '', 'own_instructions' => trim((string) ($input['instructions'] ?? '')), 'copied_from' => $copy]);
         }
         $model = $this->startingModel($modelId);
         // The owner writes on top of the model's own instructions, never in their place.
@@ -304,14 +311,21 @@ final class AgentDefinitions
      *
      * @return array<string,mixed>
      */
-    private function fromScratch(WorkspaceEntity $workspace, array $input): array
+    private function fromScratch(WorkspaceEntity $workspace, array $input, ?array $current = null, string $copy = ''): array
     {
         $model = (string) ($input['model'] ?? '');
         if ($model === '' || ($this->models !== null && !$this->models->isAccessible($workspace, $model, offStillRuns: true))) {
             throw new MissionException('agent_model_not_available', 422);
         }
         $provider = $this->providerOf($model);
-        $base = $this->clientBase()[$provider] ?? null;
+        // Its engine: the one it already runs on, else that of the model it was copied from (skills and helpers
+        // included), as long as the engine stays the same; otherwise the platform's base.
+        $source = $copy !== '' && $current === null ? $this->startingModel($copy) : null;
+        $base = match (true) {
+            $current !== null && ($current['provider'] ?? null) === $provider => ['environment' => $current['environment'], 'resources' => $current['resources'] ?? []],
+            $source !== null && ($source['provider'] ?? null) === $provider => ['environment' => $source['environment'], 'resources' => $source['resources'] ?? []],
+            default => $this->clientBase()[$provider] ?? null,
+        };
         if (!is_array($base) || !is_string($base['environment'] ?? null) || $base['environment'] === '') {
             throw new MissionException('agent_base_required', 422);
         }
@@ -322,7 +336,7 @@ final class AgentDefinitions
             throw new MissionException('agent_budget_required', 422);
         }
         // Theirs to set, checked like an administrator's (normalize); the engine is never theirs.
-        $chosen = array_diff_key($input, array_flip(['provider', 'resources', 'environment', 'template_id', 'workspace_ids', 'client_template', 'execution_profile', self::HOME]));
+        $chosen = array_diff_key($input, array_flip(['provider', 'resources', 'environment', 'template_id', 'copy_of', 'copied_from', 'workspace_ids', 'client_template', 'execution_profile', self::HOME]));
 
         return ['provider' => $provider, 'model' => $model, 'instructions' => $own,
             'environment' => $base['environment'], 'resources' => array_values($base['resources'] ?? [])] + $chosen;
@@ -403,6 +417,27 @@ final class AgentDefinitions
         }
 
         return $models;
+    }
+
+    /**
+     * A starting model as the owner's sheet receives it to copy (14/11, step 3): what it says and what it may do,
+     * its instructions included, which become the owner's to change. Nothing of its engine.
+     *
+     * @return array<string,mixed>
+     */
+    public function copyOf(string $id): array
+    {
+        $model = $this->startingModel($id);
+        $alone = self::automation($model);
+
+        return [
+            'name' => (string) $model['name'], 'role' => (string) ($model['role'] ?? ''), 'usage' => (string) ($model['usage'] ?? ''),
+            'instructions' => (string) $model['instructions'], 'model' => (string) $model['model'], 'tools' => $model['tools'] ?? null,
+            'gestures' => $model['gestures'] ?? [], 'gestures_ask' => $model['gestures_ask'] ?? [],
+            'connectors' => $model['connectors'] ?? [], 'connector_actions' => (object) ($model['connector_actions'] ?? []),
+            'portia_access' => $model['portia_access'] ?? null, 'mcp' => self::acceptsMcp($model), 'run_budget' => $model['run_budget'] ?? null,
+            'automation' => $alone['enabled'], 'max_credits' => $alone['max_credits'],
+        ];
     }
 
     /** Whether this person may make one more Agent here: the owner, a starting model, room in the plan. */

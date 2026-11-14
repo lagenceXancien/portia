@@ -51,9 +51,24 @@ export function draftOf(agent, models, scratch = null) {
     }
 
     const fromScratch = (scratch?.models || []).length > 0;
+    if (!fromScratch && models[0]?.sheet) return copyOf(models[0], scratch);
     return {
-        id: null, key: crypto.randomUUID(), template_id: fromScratch ? '' : models[0]?.id || '', name: '', role: '', usage: '', instructions: '',
+        id: null, key: crypto.randomUUID(), template_id: fromScratch ? '' : models[0]?.id || '', copy_of: '', name: '', role: '', usage: '', instructions: '',
         automation: false, max_credits: '', status: true, ...(fromScratch ? scratchOf(null, scratch) : {}),
+    };
+}
+
+/**
+ * A starting model copied into a new sheet (14/11, step 3): everything it says becomes the owner's to change,
+ * and the Agent keeps the engine of the model.
+ */
+export function copyOf(model, scratch) {
+    const sheet = model.sheet || {};
+    return {
+        id: null, key: crypto.randomUUID(), template_id: '', copy_of: model.id,
+        name: sheet.name || '', role: sheet.role || '', usage: sheet.usage || '', instructions: sheet.instructions || '',
+        automation: sheet.automation === true, max_credits: sheet.max_credits ?? '', status: true,
+        ...scratchOf(sheet, scratch),
     };
 }
 
@@ -80,6 +95,7 @@ export function bodyOf(draft) {
         automation: { enabled: draft.automation, max_credits: draft.automation ? Number(draft.max_credits) || null : null },
         ...(draft.id ? { revision: draft.revision } : {}),
         ...(draft.template_id ? {} : {
+            ...(draft.copy_of && !draft.id ? { copy_of: draft.copy_of } : {}),
             model: draft.model, ...(draft.tools === null ? {} : { tools: draft.tools }),
             gestures: draft.gestures, gestures_ask: draft.gestures_ask.filter((name) => draft.gestures.includes(name)),
             connectors: draft.connectors, connector_actions: draft.connector_actions, portia_access: draft.portia_access,
@@ -153,9 +169,19 @@ export function ownedAgents() {
 
         // An Agent made from scratch (14/11, step 2): the sheet's own choices.
         get fromScratch() { return this.draft !== null && !this.draft.template_id; },
-        scratchModel() { return this.scratch.models.find((model) => model.id === this.draft?.model) || null; },
+        /** The plan's models; a copied model's own one too when the platform has no base for it yet. */
+        modelChoices() {
+            const models = this.scratch.models;
+            const own = this.draft?.model;
+            return own && !models.some((model) => model.id === own) ? [...models, { id: own, label: own, tools: [] }] : models;
+        },
+        scratchModel() { return this.modelChoices().find((model) => model.id === this.draft?.model) || null; },
         startFromScratch() {
-            Object.assign(this.draft, { template_id: '', ...scratchOf(null, this.scratch) });
+            Object.assign(this.draft, { template_id: '', copy_of: '', ...scratchOf(null, this.scratch) });
+        },
+        startFromModel(model) {
+            const copy = copyOf(model, this.scratch);
+            Object.assign(this.draft, { ...copy, key: this.draft.key });
         },
         actionOn(name) { return this.draft.tools === null || this.draft.tools.includes(name); },
         toggleTool(name, on) {
