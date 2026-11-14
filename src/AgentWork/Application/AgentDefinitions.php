@@ -27,7 +27,7 @@ final class AgentDefinitions
     /** What an owner's Agent takes from its starting model, never from the owner's form (11/11). */
     private const FROM_MODEL = [
         'provider', 'model', 'resources', 'environment', 'modes', 'default_mode', 'asks_budget', 'connectors',
-        'mcp', 'outcome', 'allowed_hosts', 'portia_access', 'gestures',
+        'mcp', 'outcome', 'allowed_hosts', 'portia_access', 'gestures', 'gestures_ask', 'run_budget',
     ];
     private ?AgentAudience $audience = null;
 
@@ -625,6 +625,12 @@ final class AgentDefinitions
             // The gestures it may make in a work's folder, ticked one by one; absent, none (Yves 14/11).
             + (is_array($input['gestures'] ?? null)
                 ? ['gestures' => array_values(array_intersect(MissionGestures::NAMES, $input['gestures']))] : [])
+            // Those it makes only with the person's approval (lot 4, 14/11), among the ticked ones.
+            + (is_array($input['gestures_ask'] ?? null) && is_array($input['gestures'] ?? null)
+                ? ['gestures_ask' => array_values(array_intersect(MissionGestures::NAMES, $input['gestures'], $input['gestures_ask']))] : [])
+            // The credits one run may spend, all its wake-ups included (lot 4); absent, the default.
+            + (is_numeric($input['run_budget'] ?? null) && (float) $input['run_budget'] > 0
+                ? ['run_budget' => min(1000000.0, (float) $input['run_budget'])] : [])
             // A starting model for the Agents the owners of workspaces make (11/11).
             + (filter_var($input['client_template'] ?? false, FILTER_VALIDATE_BOOL) ? ['client_template' => true] : []) + [
             'status' => filter_var($input['status'] ?? true, FILTER_VALIDATE_BOOL),

@@ -286,7 +286,8 @@ final class MissionTools implements MissionToolRegistryInterface
         if (in_array($name, MissionGestures::ALL, true)) {
             $types = array_column($mission['payload']['sources'] ?? [], 'type');
             if ($this->gestures === null || !in_array($name, MissionGestures::names($mission, $types), true)) { throw new MissionException('tool_not_allowed', 403); }
-            return $this->gestures->tool($name);
+            // Ticked « with my approval » (lot 4): the person approves each one first, whatever the mode.
+            return MissionGestures::tool($name) + (in_array($name, (array) ($mission['payload']['configuration']['gestures_ask'] ?? []), true) ? ['asks' => true] : []);
         }
         if ($name === self::PAGE_READ || $name === self::PAGE_WRITE) {
             if (!$this->pagesAvailable($mission)) { throw new MissionException('tool_not_allowed', 403); }

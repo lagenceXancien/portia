@@ -50508,3 +50508,30 @@ msgstr "Ce qu’il a fait, et pourquoi"
 
 msgid "Step waiting"
 msgstr "En attente"
+
+msgid "Credits per run"
+msgstr "Crédits par déroulé"
+
+msgid "What one run of this agent may spend, waits and wake-ups included. Past it, the agent does not resume on its own. Empty: 2,000."
+msgstr "Ce qu’un déroulé de cet Agent peut dépenser, attentes et reprises comprises. Au-delà, l’Agent ne reprend pas seul. Vide : 2 000."
+
+msgctxt "gesture"
+msgid "No"
+msgstr "Non"
+
+msgctxt "gesture"
+msgid "Yes"
+msgstr "Oui"
+
+msgctxt "gesture"
+msgid "Yes, with my approval each time"
+msgstr "Oui, avec mon accord à chaque fois"
+
+msgid ":used of :cap credits"
+msgstr ":used crédits sur :cap"
+
+msgid "Answer this approval with Approve or Refuse."
+msgstr "Répondez à cette validation par Approuver ou Refuser."
+
+msgid "The Agent “:agent” reached the credits it may spend on this work: it does not resume on its own. Open the work to decide what comes next."
+msgstr "L’Agent « :agent » a atteint les crédits qu’il peut dépenser sur ce travail : il ne reprend pas seul. Ouvrez le travail pour décider de la suite."

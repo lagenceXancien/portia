@@ -28,6 +28,11 @@ final class MissionGesturesTest extends TestCase
         self::assertSame([], MissionGestures::names($mission, ['library_item']));
         self::assertSame([MissionGestures::GIVE, MissionGestures::NOTIFY, MissionGestures::PLAN, MissionGestures::WAIT], MissionGestures::names($mission, ['work_folder']));
         self::assertSame([], MissionGestures::names(['payload' => ['configuration' => []]], ['work_folder']));
+        // With no one to approve, a gesture that asks first is left out (lot 4).
+        $routine = ['payload' => ['created_by_trigger' => 'trigger-1', 'configuration' => [
+            'gestures' => [MissionGestures::GIVE, MissionGestures::NOTIFY], 'gestures_ask' => [MissionGestures::GIVE], 'unattended' => true,
+        ]]];
+        self::assertSame([MissionGestures::NOTIFY, MissionGestures::PLAN], MissionGestures::names($routine, ['work_folder']));
     }
 
     public function testEachGestureIsAPreauthorizedWriteWithAStrictSchema(): void
@@ -70,8 +75,13 @@ final class MissionGesturesTest extends TestCase
         $none = $agents->save($admin, $input, 'agent-none');
         self::assertArrayNotHasKey('gestures', $none);
 
-        $ticked = $agents->save($admin, $input + ['gestures' => [MissionGestures::STAGE, 'drop_table', MissionGestures::GIVE]], 'agent-ticked');
+        $ticked = $agents->save($admin, $input + ['gestures' => [MissionGestures::STAGE, 'drop_table', MissionGestures::GIVE],
+            'gestures_ask' => [MissionGestures::GIVE, MissionGestures::NOTIFY], 'run_budget' => '500'], 'agent-ticked');
         self::assertSame([MissionGestures::GIVE, MissionGestures::STAGE], $ticked['gestures']);
+        // Only a ticked gesture can ask first (lot 4).
+        self::assertSame([MissionGestures::GIVE], $ticked['gestures_ask']);
+        self::assertEquals(500, $ticked['run_budget']);
+        self::assertArrayNotHasKey('run_budget', $agents->save($admin, $input + ['run_budget' => ''], 'agent-no-cap'));
     }
 
     public function testToNamesAPersonByNameOrEmailOrEveryHolderOfAPosition(): void

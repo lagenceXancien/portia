@@ -93,8 +93,14 @@ final class MissionPlans
             if (($plan['payload']['folder_id'] ?? '') !== (string) $folder->getId()) {
                 continue;
             }
+            try {
+                // What the run spent against its cap (lot 4), in sight of the team.
+                $credits = MissionWaits::budget($this->store->get((string) $plan['payload']['mission_id']));
+            } catch (\Throwable) {
+                $credits = null;
+            }
             $shown[] = [
-                'id' => $plan['id'], 'mission_id' => $plan['payload']['mission_id'], 'agent' => $plan['payload']['agent'],
+                'id' => $plan['id'], 'mission_id' => $plan['payload']['mission_id'], 'agent' => $plan['payload']['agent'], 'credits' => $credits,
                 'steps' => $plan['payload']['steps'], 'log' => array_reverse(array_slice($plan['payload']['log'], -10)),
                 'updated_at' => (int) ($plan['payload']['updated_at'] ?? $plan['updated_at']),
             ];
