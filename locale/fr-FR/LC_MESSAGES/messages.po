@@ -50659,3 +50659,7 @@ msgstr "En cours"
 msgctxt "deal"
 msgid "Stage"
 msgstr "Étape"
+
+msgctxt "button"
+msgid "Discuss"
+msgstr "Discuter"
