@@ -43,13 +43,15 @@ final class MissionGestures
     public const NAMES = [self::GIVE, self::APPROVAL, self::NOTIFY, self::STAGE, self::SUBFOLDERS];
     /** Waiting for what they give (lot 2): offered with them, never ticked on its own. */
     public const WAIT = 'folder_wait';
-    public const ALL = [...self::NAMES, self::WAIT];
+    /** Its plan and log, read in the folder (lot 3): offered with the gestures too. */
+    public const PLAN = 'folder_plan';
+    public const ALL = [...self::NAMES, self::WAIT, self::PLAN];
 
     /** How each one reads in the work's steps. */
     public const LABELS = [
         self::GIVE => 'Confier une tâche', self::APPROVAL => 'Demander une validation', self::NOTIFY => 'Prévenir quelqu’un',
         self::STAGE => 'Poser l’étape du dossier', self::SUBFOLDERS => 'Créer des sous-dossiers',
-        self::WAIT => 'Attendre une réponse',
+        self::WAIT => 'Attendre une réponse', self::PLAN => 'Tenir son plan à jour',
     ];
 
     private const TO = [
@@ -71,6 +73,7 @@ final class MissionGestures
         private ?AgentDefinitions $agents = null,
         private ?MissionSourceEvents $sourceEvents = null,
         private ?MissionWaits $waits = null,
+        private ?MissionPlans $plans = null,
     ) {
     }
 
@@ -83,7 +86,11 @@ final class MissionGestures
 
         $ticked = array_values(array_intersect(self::NAMES, (array) ($mission['payload']['configuration']['gestures'] ?? [])));
 
-        return $ticked !== [] && MissionWaits::canWait($mission) ? [...$ticked, self::WAIT] : $ticked;
+        if ($ticked === []) {
+            return [];
+        }
+
+        return [...$ticked, self::PLAN, ...(MissionWaits::canWait($mission) ? [self::WAIT] : [])];
     }
 
     /** @return array<string,mixed> */
@@ -91,6 +98,9 @@ final class MissionGestures
     {
         if ($name === self::WAIT) {
             return MissionWaits::tool();
+        }
+        if ($name === self::PLAN) {
+            return MissionPlans::tool();
         }
         [$description, $properties, $required] = match ($name) {
             self::GIVE => [
@@ -148,6 +158,7 @@ final class MissionGestures
             self::STAGE => ['stage' => $this->stages->set($folder, $user, (string) $arguments['stage'], self::agentName($mission))['stage'] ?? ''],
             self::SUBFOLDERS => $this->subfolders($folder, $user, (array) $arguments['names']),
             self::WAIT => $this->waits?->wait($mission, $arguments, $folder) ?? throw new MissionException('tool_not_allowed', 403),
+            self::PLAN => $this->plans?->keep($mission, $arguments, $folder) ?? throw new MissionException('tool_not_allowed', 403),
             default => throw new MissionException('tool_not_allowed', 403),
         };
 

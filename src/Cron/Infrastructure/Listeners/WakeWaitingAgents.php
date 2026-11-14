@@ -28,6 +28,7 @@ final class WakeWaitingAgents
         private MissionService $missions,
         private MissionAccess $access,
         private MissionWaits $waits,
+        private ?\AgentWork\Application\MissionPlans $plans = null,
         private ?TaskNotices $notices = null,
         private ?WorkFolderRepositoryInterface $folders = null,
     ) {
@@ -68,7 +69,8 @@ final class WakeWaitingAgents
                 $this->missions->resume($mission, $workspace, $user, [
                     'confirm_context' => true,
                     'prompt' => (string) ($mission['payload']['prompt'] ?? ''),
-                    'remark' => $this->waits->report($wait),
+                    // Woken from the state of its plan, not from the whole conversation (lot 3).
+                    'remark' => $this->waits->report($wait) . ($this->plans?->summary((string) $mission['id'], $mission['workspace_id']) ?? ''),
                     'wake' => true,
                     'sources' => $mission['payload']['sources'] ?? [],
                     'connections' => $mission['payload']['configuration']['connections'] ?? [],
