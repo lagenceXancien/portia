@@ -307,6 +307,19 @@ export function agentsView() {
             const next = on ? [...new Set([...current, slug])] : current.filter(value => value !== slug);
             this.form.connector_actions = { ...this.form.connector_actions, [toolkit]: next };
         },
+        // A toolkit publishes hundreds (Outlook: 336): a search and three shortcuts, then tick what is needed.
+        connectorActionsQuery: {},
+        shownConnectorActions(toolkit) {
+            const needle = (this.connectorActionsQuery[toolkit] || '').trim().toLowerCase();
+            return (this.connectorActions[toolkit] || []).filter(action => !needle || `${action.slug} ${action.description}`.toLowerCase().includes(needle));
+        },
+        setConnectorActions(toolkit, which) {
+            const all = this.connectorActions[toolkit] || [];
+            const next = which === 'all' ? null : (which === 'reads' ? all.filter(action => action.read_only).map(action => action.slug) : []);
+            const actions = { ...this.form.connector_actions };
+            if (next === null) delete actions[toolkit]; else actions[toolkit] = next;
+            this.form.connector_actions = actions;
+        },
         connectorActionsLabel(toolkit) {
             const name = this.connectorChoices().find(choice => choice.id === toolkit)?.label || toolkit;
             const chosen = this.form.connector_actions?.[toolkit];
