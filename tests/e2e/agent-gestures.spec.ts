@@ -81,3 +81,32 @@ test('A folder opens a chat with itself joined', async ({ page, baseURL }) => {
   await page.screenshot({ path: 'test-results/agent-gestes/4-discuter.png' });
   expect(errors).toEqual([]);
 });
+
+// 14/11: a task an Agent gave is answered from its card, with what the Agent reads when it resumes.
+test('A task an Agent gave is done from its card with an answer for the Agent', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/tasks');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const me = await (await page.request.get('/api/account')).json();
+  const stamp = Date.now();
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Prospect tâche ${stamp}`, type: 'client' });
+  const project = await api(page, baseURL, 'post', '/api/work-folders', { name: `Nouveau prospect ${stamp}`, type: 'project', parent_id: client.id });
+  const title = `Désigner le lead reco ${stamp}`;
+  const task = await api(page, baseURL, 'post', `/api/work-folders/${project.id}/tasks`, {
+    title, assignee_id: me.id, metadata: { agent_mission: `e2e-${stamp}`, process_name: 'Nouveau prospect' },
+  });
+
+  await page.goto('/app/tasks');
+  await page.locator('li', { hasText: title }).getByText(title).click({ timeout: 30_000 });
+  const reply = page.getByTestId('task-pane-agent-reply');
+  await expect(reply).toBeVisible({ timeout: 30_000 });
+  await reply.getByLabel('Votre réponse à l’Agent').fill('Lead reco : Awa Diop.');
+  await reply.getByRole('button', { name: 'Terminé, prévenir l’Agent' }).click();
+  await expect(page.getByText('C’est fait. L’Agent lira votre réponse.')).toBeVisible({ timeout: 30_000 });
+
+  const done = await (await page.request.get(`/api/work-folder-tasks/${task.id}`)).json();
+  expect(done.status).toBe('done');
+  expect(done.metadata.process_reason).toBe('Lead reco : Awa Diop.');
+  expect(errors).toEqual([]);
+});
