@@ -51123,3 +51123,6 @@ msgstr "Avec accord"
 
 msgid "Without asking"
 msgstr "Sans demander"
+
+msgid "This Agent already exists. To change it, open it or ask the chat for a new sheet under another name."
+msgstr "Cet Agent existe déjà. Pour le changer, ouvrez-le, ou demandez au chat une nouvelle fiche sous un autre nom."

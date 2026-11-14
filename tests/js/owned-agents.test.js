@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../../resources/assets/js/app/agent-api.js', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('../../resources/assets/js/base/sidebar.js', () => ({ default: { hasPane: () => false, isOpen: () => false, open: vi.fn(), close: vi.fn() } }));
 import api from '../../resources/assets/js/app/agent-api.js';
+import sidebar from '../../resources/assets/js/base/sidebar.js';
 import { CHAT_SHEET, agentSheetCard, agentSheetPane, asked, stepsOf, bodyOf, copyOf, draftOf, groupTools, left, refusal, shortDescription, takeChatSheet } from '../../resources/assets/js/app/owned-agents.js';
 
 describe('the Agents a workspace owner makes (11/11, lot 3)', () => {
@@ -129,5 +130,17 @@ describe('making an Agent in the chat (14/11)', () => {
         expect(stepsOf(['1. **Lister** les devis.', 'Note libre', '2) Relancer.', '- Puce'].join(String.fromCharCode(10)))).toEqual([
             { n: '1', text: 'Lister les devis.' }, { n: null, text: 'Note libre' }, { n: '2', text: 'Relancer.' }, { n: null, text: 'Puce' },
         ]);
+    });
+
+    it('does not offer again an Agent already made from the sheet', async () => {
+        const pane = agentSheetPane();
+        pane.scratch = { models: [{ id: 'm', label: 'M', tools: [] }], connectors: [] };
+        pane.agents = [{ id: 'a1', name: 'Relanceur de devis' }];
+        pane.loaded = true;
+        await pane.offer({ name: 'relanceur de devis ' }, 'call-1');
+        expect(sidebar.open).not.toHaveBeenCalled();
+        pane.sheet = { name: 'Relanceur de devis' };
+        await pane.prepare();
+        expect(pane.made).toEqual({ id: 'a1', name: 'Relanceur de devis', already: true });
     });
 });
