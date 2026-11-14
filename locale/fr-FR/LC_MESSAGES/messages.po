@@ -50654,3 +50654,19 @@ msgstr "Étape"
 msgctxt "button"
 msgid "Discuss"
 msgstr "Discuter"
+
+msgid "The Agent waits for this task"
+msgstr "L’Agent attend cette tâche"
+
+msgid "Your answer for the Agent"
+msgstr "Votre réponse à l’Agent"
+
+msgid "Your answer for the Agent (optional): a name, a decision, a link…"
+msgstr "Votre réponse à l’Agent (facultatif) : un nom, une décision, un lien…"
+
+msgctxt "button"
+msgid "Done, tell the Agent"
+msgstr "Terminé, prévenir l’Agent"
+
+msgid "Done. The Agent will read your answer."
+msgstr "C’est fait. L’Agent lira votre réponse."

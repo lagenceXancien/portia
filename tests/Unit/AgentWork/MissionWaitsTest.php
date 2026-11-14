@@ -111,6 +111,22 @@ final class MissionWaitsTest extends TestCase
         self::assertSame(33.0, MissionWaits::budget($running)['used']);
     }
 
+    public function testATaskAnsweredGivesTheAgentTheAnswerAndANewWorkReplacesTheOldWait(): void
+    {
+        [$devis, $brief] = array_keys($this->tasks);
+        $this->waits->wait($this->mission, ['days' => 7, 'note' => 'Relance'], $this->folder);
+
+        // The next chat message is a new work of the same Agent on the same folder: its wait replaces the old one.
+        $next = $this->store->create('mission', $this->mission['workspace_id'], $this->mission['owner_id'], 'm2', $this->mission['payload'], status: 'running');
+        $this->tasks[$brief]->setMetadata(['agent_mission' => $next['id']]);
+        $this->waits->wait($next, ['task_ids' => [$brief], 'note' => 'Lead reco'], $this->folder);
+        self::assertSame(['Lead reco'], array_column($this->waits->ofFolder($this->folder), 'note'));
+
+        $this->tasks[$brief]->setStatus(WorkFolderTaskStatus::DONE)->setMetadata(['agent_mission' => $next['id'], 'process_reason' => 'Fanny Taffaneau', 'process_by' => 'Yves Sieni']);
+        $this->waits->taskChanged($this->tasks[$brief]);
+        self::assertStringContainsString('« Le brief » : faite par Yves Sieni — réponse : Fanny Taffaneau.', $this->waits->report($this->store->due(MissionWaits::KIND)[0]));
+    }
+
     public function testARoutineRunCannotWait(): void
     {
         $routine = $this->mission;
