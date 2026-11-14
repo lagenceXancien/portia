@@ -4154,10 +4154,12 @@ export function chat() {
                 data.append('authorization_mode', this.agentModeId());
             }
 
-            // L'Agent choisi vaut pour ce message : le suivant repart en automatique.
+            // L'Agent choisi vaut pour ce message : le suivant repart en automatique. Sauf dans le chat d'un
+            // dossier, où l'Agent suit le travail d'un message à l'autre (14/11 : « mail parti », un devis
+            // déposé partaient au chat ordinaire) ; la croix de sa pastille rend la main au chat.
             if (this.selectedAgentId) {
                 data.append('agent_id', this.selectedAgentId);
-                this.selectedAgentId = null;
+                if (!selectedWorkFolderId) this.selectedAgentId = null;
             }
 
             if (parentId) {

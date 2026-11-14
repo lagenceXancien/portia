@@ -105,7 +105,7 @@
 							<td class="px-3 py-2.5">
 								<span class="badge {{ company.deal.status == 'won' ? 'badge-success' : (company.deal.status == 'lost' ? 'badge-failure' : '') }}">{{ statuses[company.deal.status] ?? company.deal.status }}</span>
 								{% if company.deal.status == 'lost' %}
-									<div class="mt-1 text-xs text-content-dimmed">{{ company.deal.lost_reason }} · {{ company.deal.lost_stage }}</div>
+									<div class="mt-1 text-xs text-content-dimmed">{{ [company.deal.lost_reason, company.deal.lost_note ?? '', company.deal.lost_stage]|filter(v => v)|join(' · ') }}</div>
 								{% endif %}
 							</td>
 							<td class="px-3 py-2.5 text-xs whitespace-nowrap">
