@@ -166,7 +166,7 @@ final class MissionService
             // Les connecteurs d'une routine (Gmail, Agenda…) : leurs actions rejoignent
             // celles de l'Agent pour cette exécution, liées à la connexion de la personne.
             if ($selectedConnectors !== [] && $this->connectors) {
-                $extra = $this->connectors->forRun($workspace, $user, $agent['definition']['connectors'] ?? [], $selectedConnectors, !$unattended && $triggerId !== 'agent_test');
+                $extra = $this->connectors->forRun($workspace, $user, $agent['definition']['connectors'] ?? [], $selectedConnectors, !$unattended && $triggerId !== 'agent_test', (array) ($agent['definition']['connector_actions'] ?? []));
                 $version['payload']['execution_profile']['profile']['tools'] = ($version['payload']['execution_profile']['profile']['tools'] ?? []) + $extra['tools'];
                 $input['tools'] = array_values(array_unique([...$input['tools'], ...array_keys($extra['tools'])]));
                 $input['connections'] = ($input['connections'] ?? []) + $extra['connections'];

@@ -144,6 +144,28 @@
 				<div class="flex flex-col gap-3">
 					<div><div class="flex gap-3 justify-between items-baseline"><h3>{{ __('Connectors') }}</h3></div><p class="mt-1 text-sm text-content-dimmed">{{ __('The person’s tools (Gmail, Calendar, Slack…) this agent can use in their routines. Each person then chooses among them, with their own connections.') }}</p></div>
 					{% include "/snippets/connector-picker.twig" with { choices: 'connectorChoices()', model: 'form.connectors', id: 'agent-connectors', empty: __('No tools are enabled. Enable some in Settings › Composio.') } only %}
+					{# 14/11: the actions of each chosen connector. Each one ticked is read again by every work of the agent:
+					   Outlook's twenty were half of what a « Nouveau prospect » work cost. #}
+					<template x-for="toolkit in form.connectors" :key="toolkit">
+						<details class="box" data-testid="agent-connector-actions" @toggle="$el.open && loadConnectorActions(toolkit)">
+							<summary class="text-sm font-medium cursor-pointer" x-text="connectorActionsLabel(toolkit)"></summary>
+							<p class="mt-2 text-xs text-content-dimmed">{{ __('Untick what this agent never needs: it is lighter, and cheaper, at every run.') }}</p>
+							<p class="mt-2 text-sm text-content-dimmed" x-show="!connectorActions[toolkit]">{{ __('Loading…') }}</p>
+							<ul class="flex overflow-y-auto flex-col gap-1 mt-2 max-h-80">
+								<template x-for="action in connectorActions[toolkit] || []" :key="action.slug">
+									<li>
+										<label class="flex gap-2 items-start py-1 text-sm cursor-pointer">
+											<input type="checkbox" class="mt-1" :checked="connectorActionOn(toolkit, action.slug)" @change="toggleConnectorAction(toolkit, action.slug, $event.target.checked)">
+											<span class="min-w-0">
+												<span class="block font-medium" x-text="action.slug"></span>
+												<span class="block text-xs text-content-dimmed" x-text="(action.read_only ? '{{ __('Reads')|e('js') }}' : '{{ __('Writes')|e('js') }}') + (action.description ? ' · ' + action.description : '')"></span>
+											</span>
+										</label>
+									</li>
+								</template>
+							</ul>
+						</details>
+					</template>
 				</div>
 
 				<div class="flex flex-col gap-3">
