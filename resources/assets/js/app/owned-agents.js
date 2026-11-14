@@ -13,8 +13,6 @@ export function refusal(code) {
         agent_base_required: __('Agents made from scratch are not offered yet. Start from a model.'),
         agent_tool_unavailable: __('One of the chosen actions is no longer offered. Untick it.'),
         workspace_owner_required: __('Only the owner of a shared workspace makes Agents.'),
-        agent_sketch_description_invalid: __('Describe the Agent in a sentence or two.'),
-        agent_sketch_failed: __('The AI couldn’t prepare the sheet. Try again, or fill it in yourself.'),
         insufficient_credits: __('Your workspace has no credits left for this.'),
     })[code] || __('The Agent couldn’t be saved. Reload the page and try again.');
 }
@@ -75,7 +73,7 @@ export function copyOf(model, scratch) {
     };
 }
 
-/** A sketch the AI made from a description, as a new sheet (14/11, step 5). */
+/** A sheet the chat wrote (agent_sheet), as a new one on this page (14/11). */
 export function sketched(sheet, scratch) {
     return {
         id: null, key: crypto.randomUUID(), template_id: '', copy_of: '',
@@ -85,32 +83,18 @@ export function sketched(sheet, scratch) {
     };
 }
 
-/** What the talk sends back of the sheet on the page: what it says and may do, never where it runs. */
-export function sheetOf(draft) {
-    if (!draft) return null;
-    const { name, role, usage, instructions, model, tools, connectors, gestures, gestures_ask, portia_access, automation } = draft;
-    return { name, role, usage, instructions, model, tools, connectors, gestures, gestures_ask, portia_access, automation };
-}
+/** Where the chat's card leaves its sheet for this page: the same tab, read once. */
+export const CHAT_SHEET = 'agent-sheet-from-chat';
 
-/** A turn's sheet over the page's draft: the talk's fields change, the rest is the owner's (budgets, actions of connectors…). */
-export function mergeSketch(draft, sheet, scratch) {
-    if (!draft) return sketched(sheet, scratch);
-    const next = sketched(sheet, scratch);
-    return {
-        ...draft,
-        name: next.name || draft.name, role: next.role, usage: next.usage, instructions: next.instructions || draft.instructions,
-        model: next.model || draft.model, tools: next.tools, connectors: next.connectors, gestures: next.gestures,
-        gestures_ask: next.gestures_ask, portia_access: next.portia_access, automation: next.automation,
-    };
-}
-
-/** The answers of the chat's question card, said as the person would. */
-export function answersText(questions, answers) {
-    return (questions?.questions || []).map((question, i) => {
-        const answer = answers?.[i] || {};
-        const said = [...(answer.selected || []), ...(answer.other ? [answer.other] : [])].join(', ');
-        return said ? `${question.question} ${said}` : null;
-    }).filter(Boolean).join('\n');
+/** The sheet the chat's card left, with the conversation to go back to; null when none (or unreadable). */
+export function takeChatSheet(storage = window.sessionStorage) {
+    try {
+        const kept = JSON.parse(storage.getItem(CHAT_SHEET) || 'null');
+        storage.removeItem(CHAT_SHEET);
+        return kept?.sheet ? kept : null;
+    } catch (_) {
+        return null;
+    }
 }
 
 /**
@@ -245,6 +229,28 @@ export function shortDescription(text) {
 export const GESTURES = ['folder_give_task', 'folder_request_approval', 'folder_notify', 'folder_set_stage', 'folder_create_subfolders'];
 
 /**
+ * The chat's card of a sheet it wrote (agent_sheet, 14/11): what the Agent will be, and « Review and make »,
+ * which hands the sheet to the Agent's page in this tab. The chat never makes the Agent itself.
+ */
+export function agentSheetCard(part) {
+    let result = null;
+    try { result = JSON.parse(part?.result || 'null'); } catch (_) { result = null; }
+    return {
+        sheet: result?.status === 'prepared' ? result.sheet : null,
+        reason: result?.status === 'unavailable' ? __('No AI model of your plan can run an Agent yet: an administrator sets it up.') : '',
+        review() {
+            try {
+                window.sessionStorage.setItem(CHAT_SHEET, JSON.stringify({ sheet: this.sheet, back: window.location.pathname }));
+            } catch (_) {
+                window.toast?.error(__('The sheet couldn’t be opened. Try again.'));
+                return;
+            }
+            window.location.href = '/app/workspace/agents/new?from=chat';
+        },
+    };
+}
+
+/**
  * The page where the owner makes or changes an Agent (14/11, after Claude Console): « What do you want to
  * build? » (describe it, or pick a model), then the sheet in sections. Everything is the owner's within the
  * plan; where it runs never shows.
@@ -260,11 +266,8 @@ export function agentBuilder(agentId = null) {
         cap: null,
         draft: null,
         saving: false,
-        sketchModel: null,
-        sketching: false,
-        // The talk (14/11, Yves: « Directement B »): the person and the AI, the AI's questions on the chat's card.
-        conversation: [],
-        ready: false,
+        // The conversation the sheet came from (14/11: Agents are made by talking in the Chat).
+        chatBack: null,
         connectorActions: {},
         connectorQuery: {},
         connectorOpen: {},
@@ -272,8 +275,6 @@ export function agentBuilder(agentId = null) {
         gestures: GESTURES,
 
         async init() {
-            // The sheet's pane is the talk's: closed until the AI has answered (a pane left open would show empty).
-            window.sidebar?.close();
             try {
                 this.apply((await api.get('/missions/owned-agents')).data);
             } catch (_) {
@@ -286,9 +287,21 @@ export function agentBuilder(agentId = null) {
                 if (agent) this.draft = draftOf(agent, this.models, this.scratch);
                 else this.failed = true;
             } else {
-                this.fromLink();
+                this.fromChat() || this.fromLink();
             }
             this.loaded = true;
+        },
+
+        /** Opened from the chat's card (« Review and make »): its sheet, ready to read and make. */
+        fromChat() {
+            if (new URLSearchParams(window.location.search).get('from') !== 'chat') return false;
+            window.history.replaceState({}, '', window.location.pathname);
+            const kept = takeChatSheet();
+            if (!kept || !this.scratch.models.length) return false;
+            this.draft = sketched(kept.sheet, this.scratch);
+            this.chatBack = /^\/app\/chat\/[0-9a-f-]{36}$/.test(kept.back || '') ? kept.back : null;
+            this.step = 'sheet';
+            return true;
         },
 
         /** Asked from the Processes chat: a blank sheet with the name and use it gave. */
@@ -313,7 +326,7 @@ export function agentBuilder(agentId = null) {
         get full() { return !agentId && this.left === 0; },
         get own() { return this.draft !== null && !this.draft.template_id; },
 
-        // The three ways in: blank, a model, a description.
+        // The ways in on this page: blank, a model (a description goes to the Chat).
         blank() {
             if (!this.scratch.models.length) return false;
             this.draft = { ...draftOf(null, [], this.scratch), copy_of: '' };
@@ -325,75 +338,6 @@ export function agentBuilder(agentId = null) {
             this.step = 'sheet';
             window.scrollTo({ top: 0 });
         },
-        /** The chat's bar hands its text, its documents and the model chosen in it (« composer-intercept »). */
-        fromComposer(detail) {
-            if (this.sketching || this.full) return;
-            const text = (detail?.prompt || '').trim();
-            if (!text) return;
-            this.sketchModel = detail?.model || this.sketchModel;
-            const files = [...(detail?.files || [])];
-            this.say(text, files);
-        },
-
-        /** One turn: the person says something (a description, a change, answers), the AI answers and fills the sheet. */
-        async say(text, files = []) {
-            this.conversation = [...this.conversation, { id: crypto.randomUUID(), role: 'user', text, files: files.map((file) => file.name) }];
-            this.step = 'talk';
-            this.sketching = true;
-            this.$nextTick(() => this.scrollTalk());
-            const turn = {
-                messages: this.conversation.map(({ role, text: said }) => ({ role, text: said })),
-                sheet: sheetOf(this.draft),
-                ...(this.sketchModel ? { model: this.sketchModel } : {}),
-            };
-            let body = turn;
-            if (files.length) {
-                body = new FormData();
-                body.append('payload', JSON.stringify(turn));
-                files.forEach((file) => body.append('files[]', file));
-            }
-            try {
-                const answer = (await api.post('/missions/owned-agents/sketch', body)).data;
-                this.draft = mergeSketch(this.draft, answer.sheet, this.scratch);
-                this.ready = answer.ready === true;
-                this.conversation = [...this.conversation, { id: crypto.randomUUID(), role: 'assistant', text: answer.reply || '', questions: answer.questions || null, answered: false }];
-                window.sidebar?.open('agent-sheet');
-            } catch (error) {
-                window.toast?.error(refusal(error?.response?.data?.code || error?.code));
-                this.conversation = [...this.conversation, { id: crypto.randomUUID(), role: 'assistant', text: refusal(error?.response?.data?.code || error?.code), failed: true }];
-            } finally {
-                this.sketching = false;
-                this.$nextTick(() => this.scrollTalk());
-            }
-        },
-        scrollTalk() { document.querySelector('[data-testid="agent-builder-talk-end"]')?.scrollIntoView({ block: 'end', behavior: 'smooth' }); },
-
-        // The chat's question card (snippets/cards/questions.twig) asks; its answers come back as one message.
-        isAnswerable(message) {
-            const last = this.conversation[this.conversation.length - 1];
-            return !!message && message === last && message.role === 'assistant' && !!message.questions && !message.answered && !this.sketching;
-        },
-        answered(detail, declined = false) {
-            const message = this.conversation.find((row) => row.id === detail?.messageId);
-            if (!message || message.answered) return;
-            message.answered = true;
-            this.conversation = [...this.conversation];
-            const text = declined ? '' : answersText(message.questions, detail?.payload?.answers);
-            if (text) this.say(text);
-        },
-
-        // From the talk to the whole sheet, and back.
-        review() {
-            this.step = 'sheet';
-            window.sidebar?.close();
-            window.scrollTo({ top: 0 });
-        },
-        backToTalk() {
-            this.step = 'talk';
-            window.sidebar?.open('agent-sheet');
-            this.$nextTick(() => this.scrollTalk());
-        },
-
         // The model, and what it can do in Portia.
         modelChoices() {
             const models = this.scratch.models;

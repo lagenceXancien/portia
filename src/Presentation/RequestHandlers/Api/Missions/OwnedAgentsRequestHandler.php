@@ -24,14 +24,11 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 #[Route('/missions/owned-agents', RequestMethod::GET)]
 #[Route('/missions/owned-agents', RequestMethod::POST)]
-#[Route('/missions/owned-agents/sketch', RequestMethod::POST)]
 #[Route('/missions/owned-agents/[uuid:agentId]', RequestMethod::POST)]
 #[Route('/missions/owned-agents/[uuid:agentId]/delete', RequestMethod::POST)]
 final class OwnedAgentsRequestHandler extends Api implements RequestHandlerInterface
 {
-    public function __construct(private AgentDefinitions $agents, private ?\AgentWork\Application\AgentConnectors $connectors = null,
-        private ?\AgentWork\Application\AgentSketch $sketch = null,
-        private ?\Ai\Infrastructure\Services\DocumentReader\DocumentReader $reader = null)
+    public function __construct(private AgentDefinitions $agents, private ?\AgentWork\Application\AgentConnectors $connectors = null)
     {
     }
 
@@ -45,21 +42,6 @@ final class OwnedAgentsRequestHandler extends Api implements RequestHandlerInter
             }
             $agentId = $request->getAttribute('agentId');
             $agentId = is_string($agentId) && $agentId !== '' ? $agentId : null;
-            // Making an Agent by talking (14/11): one turn — the talk, the sheet on the page, the joined documents.
-            if ($request->getMethod() === 'POST' && str_ends_with($request->getUri()->getPath(), '/sketch')) {
-                if ($this->sketch === null) { throw new MissionException('agent_sketch_unavailable', 503); }
-                $this->agents->ownedBy($user, $workspace); // Only the owner of a shared workspace asks.
-                // The body parser hands an object, form fields included (RequestBodyParserMiddleware).
-                $body = json_decode((string) json_encode($request->getParsedBody()), true) ?? [];
-                // Sent as a form when documents are joined: the turn travels as « payload ».
-                $input = is_string($body['payload'] ?? null) ? (json_decode($body['payload'], true) ?: []) : $body;
-                $messages = is_array($input['messages'] ?? null) ? $input['messages']
-                    : [['role' => 'user', 'text' => (string) ($input['description'] ?? '')]];
-
-                return new JsonResponse($this->sketch->converse($workspace, $messages, is_array($input['sheet'] ?? null) ? $input['sheet'] : null,
-                    $this->agents->scratchModels($workspace), $this->connectors?->offered($workspace, $user) ?? [],
-                    is_string($input['model'] ?? null) ? $input['model'] : null, $this->attachments($request)), headers: ['Cache-Control' => 'private, no-store']);
-            }
             if ($request->getMethod() === 'POST') {
                 if (str_ends_with($request->getUri()->getPath(), '/delete')) {
                     $this->agents->deleteForWorkspace($user, $workspace, (string) $agentId, false);
@@ -91,29 +73,6 @@ final class OwnedAgentsRequestHandler extends Api implements RequestHandlerInter
 
             return new JsonResponse(['code' => $error->reason], $status);
         }
-    }
-
-    /**
-     * The documents joined in the chat's bar, read as text (Word, PDF, text…): three at most, 10 MB each.
-     *
-     * @return list<array{name:string,text:string}>
-     */
-    private function attachments(ServerRequestInterface $request): array
-    {
-        $files = $request->getUploadedFiles()['files'] ?? [];
-        $read = [];
-        foreach (array_slice(is_array($files) ? $files : [$files], 0, 3) as $file) {
-            if (!$file instanceof \Psr\Http\Message\UploadedFileInterface || $file->getError() !== UPLOAD_ERR_OK || ($file->getSize() ?? 0) > 10 * 1024 * 1024) {
-                continue;
-            }
-            $name = basename((string) $file->getClientFilename());
-            $text = $this->reader?->read((string) $file->getStream(), strtolower(pathinfo($name, PATHINFO_EXTENSION)) ?: null, 20000);
-            if (is_string($text) && trim($text) !== '') {
-                $read[] = ['name' => $name, 'text' => $text];
-            }
-        }
-
-        return $read;
     }
 
     /** What the owner's screen shows: nothing of an engine, a resource or the model's own instructions. */

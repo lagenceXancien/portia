@@ -91,10 +91,13 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
         private ?\AgentWork\Application\MissionAccess $access = null,
         private ?\AgentWork\Application\McpForAgents $mcp = null,
         private ?\WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface $folders = null,
+        private ?\AgentWork\Application\AgentConnectors $connectors = null,
     ) {}
 
     public function getToolsForMessage(MessageEntity $message): iterable
     {
+        // The owner of a shared workspace makes its Agents by talking (14/11): the chat writes the sheet.
+        if ($this->makesAgents($message)) { yield AgentSheetTool::KEY => new AgentSheetTool($this->agents, $this->connectors); }
         $context = $this->context($message);
         if ($context === null) { return; }
 
@@ -110,7 +113,7 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
 
     public function owns(string $key): bool
     {
-        return in_array($key, [CallAgentTool::KEY, ScheduleAgentTool::KEY], true);
+        return in_array($key, [CallAgentTool::KEY, ScheduleAgentTool::KEY, AgentSheetTool::KEY], true);
     }
 
     public function instructionsFor(MessageEntity $message): ?string
@@ -490,6 +493,16 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
     }
 
     /** @return null|array{0:UserEntity,1:WorkspaceEntity,2:list<array<string,mixed>>} */
+    private function makesAgents(MessageEntity $message): bool
+    {
+        $conversation = $message->getConversation();
+        $workspace = $conversation->getWorkspace();
+        $user = $message->getUser() ?? $conversation->getUser();
+
+        return !$conversation->isTemporary() && $user instanceof UserEntity && $workspace->isShared()
+            && $workspace->getOwner()->getId()->equals($user->getId()) && $this->profile->enabled((string) $workspace->getId());
+    }
+
     private function context(MessageEntity $message): ?array
     {
         $id = spl_object_id($message);

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../resources/assets/js/app/agent-api.js', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
-import { answersText, asked, bodyOf, copyOf, draftOf, groupTools, left, mergeSketch, refusal, sheetOf, shortDescription } from '../../resources/assets/js/app/owned-agents.js';
+import { CHAT_SHEET, agentSheetCard, asked, bodyOf, copyOf, draftOf, groupTools, left, refusal, shortDescription, takeChatSheet } from '../../resources/assets/js/app/owned-agents.js';
 
 describe('the Agents a workspace owner makes (11/11, lot 3)', () => {
     it('counts what the plan still allows', () => {
@@ -85,29 +85,21 @@ describe('the Agents a workspace owner makes (11/11, lot 3)', () => {
     });
 });
 
-describe('making an Agent by talking (14/11, « Directement B »)', () => {
-    const scratch = { models: [{ id: 'claude-sonnet-5-5' }] };
+describe('making an Agent in the chat (14/11)', () => {
+    const store = () => { const kept = {}; return { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = String(v); }, removeItem: (k) => { delete kept[k]; } }; };
 
-    it('lays a turn over the sheet and keeps what only the owner sets', () => {
-        const draft = { ...sheetOf({ model: 'claude-sonnet-5-5', tools: [], connectors: ['outlook'] }), id: null, key: 'k', copy_of: '', name: 'Prospects',
-            run_budget: 500, max_credits: 900, mcp: true, connector_actions: { outlook: ['OUTLOOK_SEND'] } };
-        const next = mergeSketch(draft, { name: '', role: 'Commercial', tools: ['read_selected_document'], connectors: ['outlook'], automation: true }, scratch);
-        expect(next.name).toBe('Prospects');
-        expect(next.role).toBe('Commercial');
-        expect(next.tools).toEqual(['read_selected_document']);
-        expect(next.automation).toBe(true);
-        expect([next.key, next.run_budget, next.max_credits, next.mcp]).toEqual(['k', 500, 900, true]);
-        expect(next.connector_actions).toEqual({ outlook: ['OUTLOOK_SEND'] });
-        expect(mergeSketch(null, { name: 'Neuf' }, scratch).model).toBe('claude-sonnet-5-5');
+    it('reads the sheet the chat left once', () => {
+        const storage = store();
+        storage.setItem(CHAT_SHEET, JSON.stringify({ sheet: { name: 'Relances' }, back: '/app/chat/x' }));
+        expect(takeChatSheet(storage)).toEqual({ sheet: { name: 'Relances' }, back: '/app/chat/x' });
+        expect(takeChatSheet(storage)).toBeNull();
+        storage.setItem(CHAT_SHEET, '{oops');
+        expect(takeChatSheet(storage)).toBeNull();
     });
 
-    it('sends back what the sheet says, never its budgets', () => {
-        expect(sheetOf(null)).toBeNull();
-        expect(Object.keys(sheetOf({ name: 'A', run_budget: 5, connector_actions: {} }))).not.toContain('run_budget');
-    });
-
-    it('says the answers of the question card as one message', () => {
-        const questions = { questions: [{ id: 'q1', question: 'Qui valide ?' }, { id: 'q2', question: 'Quand ?' }, { id: 'q3', question: 'Rien ?' }] };
-        expect(answersText(questions, [{ selected: ['Moi'] }, { selected: [], other: 'Le lundi' }, { selected: [] }])).toBe('Qui valide ? Moi' + String.fromCharCode(10) + 'Quand ? Le lundi');
+    it('shows on the card only a sheet the tool prepared', () => {
+        expect(agentSheetCard({ result: '{"status":"prepared","sheet":{"name":"A"}}' }).sheet).toEqual({ name: 'A' });
+        expect(agentSheetCard({ result: 'How to write the sheet…' }).sheet).toBeNull();
+        expect(agentSheetCard({ result: '{"status":"unavailable"}' }).reason).not.toBe('');
     });
 });
