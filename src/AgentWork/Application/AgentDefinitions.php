@@ -27,7 +27,7 @@ final class AgentDefinitions
     /** What an owner's Agent takes from its starting model, never from the owner's form (11/11). */
     private const FROM_MODEL = [
         'provider', 'model', 'resources', 'environment', 'modes', 'default_mode', 'asks_budget', 'connectors',
-        'mcp', 'outcome', 'allowed_hosts', 'portia_access', 'gestures', 'gestures_ask', 'run_budget',
+        'mcp', 'outcome', 'allowed_hosts', 'portia_access', 'gestures', 'gestures_ask', 'run_budget', 'connector_actions',
     ];
     private ?AgentAudience $audience = null;
 
@@ -83,6 +83,27 @@ final class AgentDefinitions
         }
 
         return $agents;
+    }
+
+    /**
+     * @param array<mixed> $input toolkit => the action slugs ticked
+     * @param list<string> $connectors the toolkits the Agent may use
+     * @return array<string,list<string>> only the Agent's own toolkits; a toolkit left out keeps all its actions
+     */
+    private static function connectorActions(array $input, array $connectors): array
+    {
+        $kept = [];
+        $allowed = array_map(static fn ($slug) => strtolower(trim((string) $slug)), $connectors);
+        foreach ($input as $toolkit => $slugs) {
+            $toolkit = strtolower(trim((string) $toolkit));
+            if (!in_array($toolkit, $allowed, true) || !is_array($slugs)) {
+                continue;
+            }
+            $kept[$toolkit] = array_values(array_unique(array_filter(array_map(
+                static fn ($slug) => strtoupper(trim((string) $slug)), $slugs), static fn (string $slug): bool => $slug !== '')));
+        }
+
+        return $kept;
     }
 
     /**
@@ -628,6 +649,10 @@ final class AgentDefinitions
             // Those it makes only with the person's approval (lot 4, 14/11), among the ticked ones.
             + (is_array($input['gestures_ask'] ?? null) && is_array($input['gestures'] ?? null)
                 ? ['gestures_ask' => array_values(array_intersect(MissionGestures::NAMES, $input['gestures'], $input['gestures_ask']))] : [])
+            // The actions of each connector it gets, ticked on its sheet (14/11: Outlook's twenty actions were half of the
+            // context every work re-sends, calendar and sending included for an Agent that only drafts); absent, all.
+            + (is_array($input['connector_actions'] ?? null)
+                ? ['connector_actions' => self::connectorActions($input['connector_actions'], $connectors)] : [])
             // The credits one run may spend, all its wake-ups included (lot 4); absent, the default.
             + (is_numeric($input['run_budget'] ?? null) && (float) $input['run_budget'] > 0
                 ? ['run_budget' => min(1000000.0, (float) $input['run_budget'])] : [])

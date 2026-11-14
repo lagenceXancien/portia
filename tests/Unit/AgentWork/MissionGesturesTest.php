@@ -82,6 +82,12 @@ final class MissionGesturesTest extends TestCase
         self::assertSame([MissionGestures::GIVE], $ticked['gestures_ask']);
         self::assertEquals(500, $ticked['run_budget']);
         self::assertArrayNotHasKey('run_budget', $agents->save($admin, $input + ['run_budget' => ''], 'agent-no-cap'));
+
+        // The actions of its connectors (14/11): only its own toolkits are kept; none chosen, all of them.
+        $outlook = $agents->save($admin, $input + ['connectors' => ['outlook'], 'connector_actions' => [
+            'outlook' => ['outlook_create_draft', ' OUTLOOK_GET_MESSAGE', ''], 'gmail' => ['GMAIL_SEND_EMAIL']]], 'agent-outlook');
+        self::assertSame(['outlook' => ['OUTLOOK_CREATE_DRAFT', 'OUTLOOK_GET_MESSAGE']], $outlook['connector_actions']);
+        self::assertArrayNotHasKey('connector_actions', $agents->save($admin, $input + ['connectors' => ['outlook']], 'agent-outlook-all'));
     }
 
     public function testToNamesAPersonByNameOrEmailOrEveryHolderOfAPosition(): void

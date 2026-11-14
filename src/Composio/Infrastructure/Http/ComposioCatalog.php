@@ -50,7 +50,7 @@ final class ComposioCatalog
      */
     public function actions(string $toolkit): array
     {
-        $key = 'composio.tools.v2.' . preg_replace('/[^a-z0-9_]/', '_', $toolkit);
+        $key = 'composio.tools.v3.' . preg_replace('/[^a-z0-9_]/', '_', $toolkit);
 
         try {
             $cached = $this->cache?->get($key);
@@ -134,6 +134,34 @@ final class ComposioCatalog
      * @param array<string,mixed> $response
      * @return list<array{slug:string,description:string,parameters:array<string,mixed>,read_only:null|bool}>
      */
+    /**
+     * The schema a model reads, without what Composio writes for its own screens (14/11: each parameter was described
+     * twice, once more as `human_parameter_*` and `title`; a third of Outlook's 20 actions, re-sent with every Agent
+     * work). Only schema keywords go: a parameter named « title » stays.
+     *
+     * @param array<string,mixed> $schema
+     * @return array<string,mixed>
+     */
+    public static function forModel(array $schema): array
+    {
+        $kept = array_diff_key($schema, array_flip(['title', 'human_parameter_name', 'human_parameter_description']));
+        if (is_array($kept['properties'] ?? null)) {
+            $kept['properties'] = array_map(static fn ($property) => is_array($property) ? self::forModel($property) : $property, $kept['properties']);
+        }
+        foreach (['items', 'additionalProperties'] as $nested) {
+            if (is_array($kept[$nested] ?? null) && !array_is_list($kept[$nested])) {
+                $kept[$nested] = self::forModel($kept[$nested]);
+            }
+        }
+        foreach (['anyOf', 'oneOf', 'allOf'] as $choice) {
+            if (is_array($kept[$choice] ?? null)) {
+                $kept[$choice] = array_map(static fn ($option) => is_array($option) ? self::forModel($option) : $option, $kept[$choice]);
+            }
+        }
+
+        return $kept;
+    }
+
     private function normalize(array $response): array
     {
         $items = $response['items'] ?? $response['data'] ?? [];
@@ -168,7 +196,7 @@ final class ComposioCatalog
                 // A model needs an object schema; anything else is unusable
                 // and an empty one at least keeps the call well formed.
                 'parameters' => is_array($parameters) && ($parameters['type'] ?? null) === 'object'
-                    ? $parameters
+                    ? self::forModel($parameters)
                     : ['type' => 'object', 'properties' => (object) []],
             ];
         }
