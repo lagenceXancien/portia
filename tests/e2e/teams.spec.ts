@@ -80,8 +80,8 @@ test('The owner creates a team, files a client in it and moves another one there
   await expect(page.locator('li', { hasText: 'Beta' }).first()).toBeVisible();
   await page.screenshot({ path: 'test-results/teams/3-arbre.png' });
 
-  // The owner names the teams « BU »: Folders then says « BU » everywhere.
-  await page.goto('/app/workspace');
+  // The owner names the teams « BU »: Folders then says « BU » everywhere (under « Members » since the tabs, 12/11).
+  await page.goto('/app/workspace#members');
   await page.locator('#team-label-singular').fill('BU');
   await page.locator('#team-label-plural').fill('BU');
   const saved = page.waitForResponse((r) => /\/api\/workspaces\/[0-9a-f-]{36}$/.test(r.url()) && r.request().method() === 'PATCH');

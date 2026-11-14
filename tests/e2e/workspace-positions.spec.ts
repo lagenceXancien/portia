@@ -9,6 +9,10 @@ const setLanguage = async (page: Page, baseURL: string | undefined, language: st
   expect(response.ok()).toBe(true);
 };
 
+// The workspace page has tabs since 12/11 (#301): positions and Agents under « Agents », the team under
+// « Membres », the administrators' access under « Sécurité ».
+const openTab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).click();
+
 // Trou n°3 : le propriétaire nomme les postes, en donne un à chaque membre et ouvre chaque Agent.
 test('The owner names a position, gives it to a member and opens an Agent to it', async ({ page, baseURL }) => {
   const errors: string[] = [];
@@ -18,6 +22,7 @@ test('The owner names a position, gives it to a member and opens an Agent to it'
   await page.goto('/app/workspace');
   await setLanguage(page, baseURL, 'fr-FR');
   await page.reload();
+  await openTab(page, 'Agents');
 
   const positions = page.locator('section', { has: page.getByRole('heading', { name: 'Postes', exact: true }) });
   await expect(positions).toBeVisible();
@@ -33,6 +38,7 @@ test('The owner names a position, gives it to a member and opens an Agent to it'
   await expect(positions.getByText('Achète les espaces publicitaires des clients.')).toBeVisible();
 
   // Trou n°5 : the member is an editor until the owner chooses another role.
+  await openTab(page, 'Membres');
   const memberRow = page.locator('li', { hasText: 'member Validation' });
   const roleMenu = memberRow.getByLabel('Rôle');
   await expect(roleMenu).toHaveValue('editor');
@@ -43,14 +49,16 @@ test('The owner names a position, gives it to a member and opens an Agent to it'
   const roleBody = await (await roled).json();
   expect(roleBody.member_list.find((m: { name: string }) => m.name === 'member Validation').role).toBe('viewer');
 
-  // The member's position, chosen in the team list.
+  // The member's positions, ticked in the team list (one or several since 11/11).
   const assigned = page.waitForResponse((r) => r.url().endsWith('/api/missions/agent-access') && r.request().method() === 'POST');
-  await memberRow.getByLabel('Poste').selectOption({ label: 'Média planneur' });
+  await memberRow.getByRole('button', { name: 'Postes', exact: true }).click();
+  await memberRow.getByLabel('Média planneur').check();
   const body = await (await assigned).json();
-  expect(Object.values(body.members)).toEqual([body.positions[0].id]);
-  await expect(positions.getByText('1 membre(s)')).toBeVisible();
+  expect(Object.values(body.members).flat()).toEqual([body.positions[0].id]);
   await memberRow.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/workspace-positions/2-equipe-lecteur-poste.png' });
+  await openTab(page, 'Agents');
+  await expect(positions.getByText('1 membre(s)')).toBeVisible();
 
   const agents = page.locator('section', { has: page.getByRole('heading', { name: 'Agents', exact: true }) });
   await expect(agents).toBeVisible();
@@ -63,15 +71,17 @@ test('The owner names a position, gives it to a member and opens an Agent to it'
   }
   await page.screenshot({ path: 'test-results/workspace-positions/workspace.png', fullPage: true });
 
-  // Reloaded, the page shows what was saved.
+  // Reloaded, the page shows what was saved (and keeps its tab).
   await page.reload();
   await expect(positions.getByText('Média planneur')).toBeVisible();
-  await expect(memberRow.getByLabel('Poste')).toHaveValue(body.positions[0].id);
+  await openTab(page, 'Membres');
+  await expect(memberRow.getByRole('button', { name: 'Postes', exact: true })).toContainText('Média planneur');
   await expect(memberRow.getByLabel('Rôle')).toHaveValue('viewer');
   // The same page on a phone.
   await page.setViewportSize({ width: 390, height: 844 });
   await memberRow.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/workspace-positions/3-telephone-equipe.png' });
+  await openTab(page, 'Agents');
   await positions.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/workspace-positions/4-telephone-postes.png' });
   expect(errors).toEqual([]);
@@ -100,6 +110,7 @@ test('The owner opens an Agent to a position and to a person', async ({ page, ba
   await page.goto('/app/workspace');
   await setLanguage(page, baseURL, 'fr-FR');
   await page.reload();
+  await openTab(page, 'Agents');
 
   const positions = page.locator('section', { has: page.getByRole('heading', { name: 'Postes', exact: true }) });
   if (!(await positions.getByText('Chargé de compte').count())) {
@@ -143,6 +154,7 @@ test('The owner reads the administrator access journal and exports it', async ({
   const answer = page.waitForResponse((r) => r.url().includes('/api/missions/admin-access'));
   await page.reload();
   expect((await answer).status()).toBe(200);
+  await openTab(page, 'Sécurité');
 
   const block = page.locator('section', { has: page.getByRole('heading', { name: 'Accès des administrateurs', exact: true }) });
   await expect(block).toBeVisible();
