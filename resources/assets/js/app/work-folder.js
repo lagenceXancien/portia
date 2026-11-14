@@ -466,7 +466,7 @@ export function workFolderView() {
 
     planWord(status) {
       return {
-        todo: __('To do'), doing: __('In progress'), waiting: __('Waiting'), done: __('Step done'), skipped: __('Step set aside'),
+        todo: __('To do'), doing: __('In progress'), waiting: __('Step waiting'), done: __('Step done'), skipped: __('Step set aside'),
       }[status] || '';
     },
 

@@ -50496,3 +50496,6 @@ msgstr "Attend, et reprendra seul :"
 
 msgid "What it did, and why"
 msgstr "Ce qu’il a fait, et pourquoi"
+
+msgid "Step waiting"
+msgstr "En attente"
