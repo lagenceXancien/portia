@@ -317,11 +317,45 @@ final class AgentDefinitions
         }
         $own = trim((string) ($input['instructions'] ?? ''));
         if ($own === '' || mb_strlen($own) > 20000) { throw new MissionException('invalid_agent_definition', 422); }
+        $alone = is_array($input['automation'] ?? null) && filter_var($input['automation']['enabled'] ?? false, FILTER_VALIDATE_BOOL);
+        if ($alone && (!is_numeric($input['automation']['max_credits'] ?? null) || (float) $input['automation']['max_credits'] <= 0)) {
+            throw new MissionException('agent_budget_required', 422);
+        }
         // Theirs to set, checked like an administrator's (normalize); the engine is never theirs.
         $chosen = array_diff_key($input, array_flip(['provider', 'resources', 'environment', 'template_id', 'workspace_ids', 'client_template', 'execution_profile', self::HOME]));
 
         return ['provider' => $provider, 'model' => $model, 'instructions' => $own,
             'environment' => $base['environment'], 'resources' => array_values($base['resources'] ?? [])] + $chosen;
+    }
+
+    /**
+     * What an owner may build an Agent on (14/11, step 2): the models of the plan whose engine has a base,
+     * each with the actions it would offer. Nothing of the engine itself.
+     *
+     * @return list<array{id:string,label:string,tools:list<array{name:string,label:string,description:string}>}>
+     */
+    public function scratchModels(WorkspaceEntity $workspace): array
+    {
+        $base = $this->clientBase();
+        $models = [];
+        foreach ($this->store->all('runtime_profile', self::SCOPE) as $published) {
+            $model = (string) ($published['payload']['model'] ?? '');
+            $engine = $base[Provider::profile($published['payload']['profile'] ?? [])] ?? null;
+            if ($published['status'] !== 'published' || $model === '' || !is_string($engine['environment'] ?? null) || isset($models[$model])) { continue; }
+            if ($this->models !== null && !$this->models->isAccessible($workspace, $model)) { continue; }
+            try {
+                $profile = $this->composition->compileAdministrative($model, array_values($engine['resources'] ?? []), $engine['environment']);
+            } catch (MissionException) {
+                continue;
+            }
+            $tools = [];
+            foreach ($profile['tools'] ?? [] as $name => $tool) {
+                $tools[] = ['name' => (string) $name, 'label' => (string) ($tool['label'] ?? $name), 'description' => (string) ($tool['description'] ?? '')];
+            }
+            $models[$model] = ['id' => $model, 'label' => (string) ($published['payload']['profile']['label'] ?? $published['payload']['label'] ?? $model), 'tools' => $tools];
+        }
+
+        return array_values($models);
     }
 
     /** @return array<string,array{environment?:string,resources?:list<string>}> the base per engine, set by an administrator */

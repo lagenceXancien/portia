@@ -430,7 +430,8 @@ final class AgentDefinitionsTest extends TestCase
             // The engine is never the owner's to set.
             'environment' => 'environment:forged', 'resources' => ['skill:forged'], 'provider' => Provider::ANTHROPIC];
 
-        // No base for this engine yet: nothing made from scratch.
+        // No base for this engine yet: nothing made from scratch, and the sheet offers no model.
+        self::assertSame([], $this->agents->scratchModels($shared));
         try {
             $this->agents->saveForWorkspace($owner, $shared, $input, 'scratch-none');
             self::fail('An Agent made from scratch needs the base.');
@@ -440,7 +441,16 @@ final class AgentDefinitionsTest extends TestCase
 
         $environment = 'environment:' . MissionStore::fingerprint([Provider::OPENAI, ['type' => 'none']]);
         (new RuntimeProfile([], $this->store))->configure('client_base', [Provider::OPENAI => ['environment' => $environment, 'resources' => []]], (string) $this->admin->getId());
+        // The sheet offers the models whose engine has a base, with the actions each gives.
+        self::assertSame(['gpt-agent'], array_column($this->agents->scratchModels($shared), 'id'));
         $agent = $this->agents->saveForWorkspace($owner, $shared, $input, 'scratch');
+        // Working alone always has a cap, which is the owner's to set.
+        try {
+            $this->agents->saveForWorkspace($owner, $shared, ['automation' => ['enabled' => true]] + $input, 'scratch-alone');
+            self::fail('Working alone needs a budget.');
+        } catch (MissionException $e) {
+            self::assertSame('agent_budget_required', $e->reason);
+        }
 
         self::assertSame(Provider::OPENAI, $agent['provider']);
         self::assertSame($environment, $agent['environment']);
