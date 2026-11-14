@@ -209,9 +209,7 @@ export function agentBuilder(agentId = null) {
         saving: false,
         describe: '',
         sketching: false,
-        startOpen: false,
         startTab: 'describe',
-        toolsOpen: false,
         connectorActions: {},
         connectorQuery: {},
         connectorOpen: {},
@@ -268,7 +266,6 @@ export function agentBuilder(agentId = null) {
         fromModel(model) {
             this.draft = copyOf(model, this.scratch);
             this.step = 'sheet';
-            this.startOpen = false;
             window.scrollTo({ top: 0 });
         },
         async generate() {
@@ -279,8 +276,7 @@ export function agentBuilder(agentId = null) {
                 const { sheet } = (await api.post('/missions/owned-agents/sketch', { description })).data;
                 this.draft = sketched(sheet, this.scratch);
                 this.step = 'sheet';
-                this.startOpen = false;
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
             } catch (error) {
                 window.toast?.error(refusal(error?.response?.data?.code || error?.code));
             } finally {

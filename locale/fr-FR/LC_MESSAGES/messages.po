@@ -50944,3 +50944,34 @@ msgstr "Général"
 
 msgid "Make an Agent"
 msgstr "Créer un Agent"
+
+msgctxt "title"
+msgid "Edit the Agent"
+msgstr "Modifier l’Agent"
+
+msgctxt "title"
+msgid "New Agent"
+msgstr "Nouvel Agent"
+
+msgctxt "heading"
+msgid "Make an Agent"
+msgstr "Créer un Agent"
+
+msgctxt "heading"
+msgid "Edit the Agent"
+msgstr "Modifier l’Agent"
+
+msgid "Start from a model"
+msgstr "Partir d’un modèle"
+
+msgid "Describe the Agent again, or copy a model: it replaces the sheet below."
+msgstr "Redécrivez l’Agent, ou recopiez un modèle : cela remplace la fiche ci-dessous."
+
+msgid "The steps, who does what, what it must never do. The clearer, the better it works."
+msgstr "Les étapes, qui fait quoi, ce qu’il ne doit jamais faire. Plus c’est clair, mieux il travaille."
+
+msgid "Its actions in Portia. Tick only what its work needs: each one is read again at every run."
+msgstr "Ses actions dans Portia. Cochez seulement ce dont son travail a besoin : chacune est relue à chaque travail."
+
+msgid "No connector: it works inside Portia only."
+msgstr "Aucun connecteur : il travaille seulement dans Portia."
