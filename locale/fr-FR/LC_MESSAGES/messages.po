@@ -51114,3 +51114,12 @@ msgstr "Modifier en détail"
 
 msgid "To change something, ask it in the chat: the sheet follows."
 msgstr "Pour changer quelque chose, demandez-le dans le chat : la fiche suit."
+
+msgid "Read all :count steps"
+msgstr "Lire les :count étapes"
+
+msgid "With approval"
+msgstr "Avec accord"
+
+msgid "Without asking"
+msgstr "Sans demander"

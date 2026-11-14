@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../resources/assets/js/app/agent-api.js', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
+vi.mock('../../resources/assets/js/base/sidebar.js', () => ({ default: { hasPane: () => false, isOpen: () => false, open: vi.fn(), close: vi.fn() } }));
 import api from '../../resources/assets/js/app/agent-api.js';
-import { CHAT_SHEET, agentSheetCard, agentSheetPane, asked, bodyOf, copyOf, draftOf, groupTools, left, refusal, shortDescription, takeChatSheet } from '../../resources/assets/js/app/owned-agents.js';
+import { CHAT_SHEET, agentSheetCard, agentSheetPane, asked, stepsOf, bodyOf, copyOf, draftOf, groupTools, left, refusal, shortDescription, takeChatSheet } from '../../resources/assets/js/app/owned-agents.js';
 
 describe('the Agents a workspace owner makes (11/11, lot 3)', () => {
     it('counts what the plan still allows', () => {
@@ -122,5 +123,11 @@ describe('making an Agent in the chat (14/11)', () => {
         const body = api.post.mock.calls[0][1];
         expect([body.run_budget, body.automation]).toEqual([1500, { enabled: true, max_credits: 1500 }]);
         expect(pane.made).toEqual({ id: 'a1', name: 'Relances' });
+    });
+
+    it('lists the job as numbered steps', () => {
+        expect(stepsOf(['1. **Lister** les devis.', 'Note libre', '2) Relancer.', '- Puce'].join(String.fromCharCode(10)))).toEqual([
+            { n: '1', text: 'Lister les devis.' }, { n: null, text: 'Note libre' }, { n: '2', text: 'Relancer.' }, { n: null, text: 'Puce' },
+        ]);
     });
 });

@@ -1,5 +1,7 @@
 import api from './agent-api.js';
 import { __ } from '../base/translate.js';
+import sidebar from '../base/sidebar.js';
+import { resizablePanel } from '../base/panel-resize.js';
 
 /** What the server refused, in plain words. */
 export function refusal(code) {
@@ -239,11 +241,20 @@ export function openOnPage(sheet) {
     window.location.href = '/app/workspace/agents/new?from=chat';
 }
 
+/** Instructions as the pane lists them: numbered steps keep their number, Markdown marks go. */
+export function stepsOf(text) {
+    return String(text || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => {
+        const numbered = line.match(/^(\d+)[.)]\s+(.*)$/);
+        const said = (numbered ? numbered[2] : line.replace(/^[-*•]\s+/, '')).replace(/\*\*|__|`/g, '');
+        return { n: numbered ? numbered[1] : null, text: said };
+    });
+}
+
 /** How each level of access reads in the pane, with the icon of the permission choice (permission-choice.twig). */
 export const ACCESS_LEVELS = {
     write: { icon: 'ti-circle-check', tone: 'text-success', label: () => __('Can change') },
     read: { icon: 'ti-eye', tone: 'text-content', label: () => __('Read only') },
-    ask: { icon: 'ti-hand-stop', tone: 'text-content', label: () => __('Needs approval') },
+    ask: { icon: 'ti-hand-stop', tone: 'text-content', label: () => __('With approval') },
     none: { icon: 'ti-ban', tone: 'text-content-dimmed', label: () => __('No access') },
 };
 
@@ -283,6 +294,7 @@ export function agentSheetPane() {
         made: null,
         readAll: false,
         offered: new Set(),
+        resizable: false,
 
         /** A card showed: the pane opens once for each sheet the chat wrote. */
         offer(sheet, key) {
@@ -291,12 +303,18 @@ export function agentSheetPane() {
             this.show(sheet);
         },
         show(sheet) {
-            if (!window.sidebar?.pane?.('agent-sheet') && !document.querySelector('[data-pane="agent-sheet"]')) return false;
+            if (!sidebar.hasPane('agent-sheet')) return false;
+            // Wider on demand (14/11, Yves: « rend la panel agrandissable »): the panel's shared handle, as Meetings.
+            if (!this.resizable) {
+                this.resizable = true;
+                resizablePanel({ handle: document.getElementById('sidebar-resizer'), property: '--sidebar-width', key: 'avatawork:agent-sheet:width',
+                    min: 360, free: 560, initial: 440, active: () => sidebar.isOpen('agent-sheet') });
+            }
             this.sheet = sheet;
             this.made = null;
             this.readAll = false;
             this.prepare();
-            window.sidebar?.open('agent-sheet');
+            sidebar.open('agent-sheet');
             return true;
         },
         async prepare() {
@@ -321,6 +339,8 @@ export function agentSheetPane() {
         },
         level(domain) { return ACCESS_LEVELS[this.draft?.portia_access?.[domain]] || ACCESS_LEVELS.write; },
         asks(gesture) { return (this.draft?.gestures_ask || []).includes(gesture); },
+        /** Its job as steps: « 1. … » lines numbered, any other line as it is. */
+        get steps() { return stepsOf(this.draft?.instructions); },
         get budgetMissing() { return !!this.draft?.automation && !(Number(this.draft.run_budget) > 0); },
 
         async make() {

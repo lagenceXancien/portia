@@ -19,7 +19,7 @@
 	{key: 'media', label: __('Media'), icon: 'ti-photo'},
 	{key: 'pages', label: __('Pages'), icon: 'ti-layout'},
 ] %}
-<div class="hidden min-h-0 flex-col gap-4 group-data-[key=agent-sheet]/sidebar:flex px-4 grow" data-pane="agent-sheet" data-testid="agent-sheet-pane"
+<div class="hidden min-h-0 flex-col gap-4 group-data-[key=agent-sheet]/sidebar:flex px-4 grow" data-pane="agent-sheet" data-resizable data-testid="agent-sheet-pane"
 	x-data="{ get s() { return $store.agentSheet } }">
 
 	<div class="flex h-head shrink-0 items-center justify-between gap-2 border-b border-line-dimmed">
@@ -77,12 +77,16 @@
 			{# Its job, as the chat wrote it from the talk and the joined documents. #}
 			<div class="flex flex-col gap-2">
 				<h4>{{ __('Its job') }}</h4>
-				<div class="relative">
-					<x-markdown size="sm" x-effect="$el.setContent(s.draft.instructions || '')" :class="!s.readAll && 'max-h-60 overflow-hidden'"></x-markdown>
-					<div class="absolute inset-x-0 bottom-0 h-12 pointer-events-none bg-linear-to-t from-main" x-show="!s.readAll"></div>
-				</div>
-				<button type="button" class="self-start text-sm text-content-dimmed hover:text-content" @click="s.readAll = !s.readAll"
-					x-text="s.readAll ? '{{ __('Show less')|e('js') }}' : '{{ __('Read it all')|e('js') }}'"></button>
+				<ol class="flex flex-col gap-3">
+					<template x-for="(step, index) in (s.readAll ? s.steps : s.steps.slice(0, 4))" :key="index">
+						<li class="flex gap-3 items-start text-sm">
+							<span class="grid place-items-center text-xs font-semibold rounded-full size-6 shrink-0 bg-line-dimmed" :class="!step.n && 'text-content-dimmed'" x-text="step.n || '·'"></span>
+							<span class="pt-0.5 min-w-0" x-text="step.text"></span>
+						</li>
+					</template>
+				</ol>
+				<button type="button" class="self-start text-sm text-content-dimmed hover:text-content" x-show="s.steps.length > 4" @click="s.readAll = !s.readAll"
+					x-text="s.readAll ? '{{ __('Show less')|e('js') }}' : '{{ __('Read all :count steps')|e('js') }}'.replace(':count', s.steps.length)"></button>
 			</div>
 
 			<hr>
@@ -121,10 +125,10 @@
 					<template x-if="s.draft.gestures.includes('{{ gesture.name }}')">
 						<div class="flex gap-3 items-center">
 							<i class="text-lg ti {{ gesture.icon }} text-content-dimmed"></i>
-							<span class="text-sm grow">{{ gesture.label }}</span>
-							<span class="flex gap-1 items-center text-xs" :class="s.asks('{{ gesture.name }}') ? 'text-content' : 'text-success'">
+							<span class="min-w-0 text-sm truncate grow">{{ gesture.label }}</span>
+							<span class="flex gap-1 items-center text-xs whitespace-nowrap shrink-0" :class="s.asks('{{ gesture.name }}') ? 'text-content' : 'text-success'">
 								<i class="ti" :class="s.asks('{{ gesture.name }}') ? 'ti-hand-stop' : 'ti-circle-check'"></i>
-								<span x-text="s.asks('{{ gesture.name }}') ? '{{ __('Needs approval')|e('js') }}' : '{{ __('Always allow')|e('js') }}'"></span>
+								<span x-text="s.asks('{{ gesture.name }}') ? '{{ __('With approval')|e('js') }}' : '{{ __('Without asking')|e('js') }}'"></span>
 							</span>
 						</div>
 					</template>
@@ -139,8 +143,8 @@
 				{% for domain in domains %}
 					<div class="flex gap-3 items-center">
 						<i class="text-lg ti {{ domain.icon }} text-content-dimmed"></i>
-						<span class="text-sm grow">{{ domain.label }}</span>
-						<span class="flex gap-1 items-center text-xs" :class="s.level('{{ domain.key }}').tone">
+						<span class="min-w-0 text-sm truncate grow">{{ domain.label }}</span>
+						<span class="flex gap-1 items-center text-xs whitespace-nowrap shrink-0" :class="s.level('{{ domain.key }}').tone">
 							<i class="ti" :class="s.level('{{ domain.key }}').icon"></i>
 							<span x-text="s.level('{{ domain.key }}').label()"></span>
 						</span>
