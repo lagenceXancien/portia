@@ -51039,3 +51039,27 @@ msgstr "Le modifier en parlant à l’IA"
 
 msgid "Ask for a change in your words, or join a document: the sheet follows."
 msgstr "Demandez un changement avec vos mots, ou joignez un document : la fiche suit."
+
+msgid "Make an Agent:"
+msgstr "Créer un Agent :"
+
+msgid "The conversation goes on in the Chat: the AI asks what it needs and writes the sheet, which you review here before anything is made."
+msgstr "La conversation continue dans le Chat : l’IA pose ses questions et écrit la fiche, que vous relisez ici avant que rien ne soit créé."
+
+msgid "Ask the AI for a change: it writes a new sheet in the Chat."
+msgstr "Demandez un changement à l’IA : elle écrit une nouvelle fiche dans le Chat."
+
+msgid "Writes an Agent’s sheet"
+msgstr "Écrit la fiche d’un Agent"
+
+msgid "Writing the Agent’s sheet…"
+msgstr "Écriture de la fiche de l’Agent…"
+
+msgid "Nothing is made before you review it. Ask here for any change."
+msgstr "Rien n’est créé avant votre relecture. Demandez ici tout changement."
+
+msgid "No AI model of your plan can run an Agent yet: an administrator sets it up."
+msgstr "Aucun modèle d’IA de votre forfait ne peut encore faire travailler un Agent : un administrateur doit le régler."
+
+msgid "The sheet couldn’t be opened. Try again."
+msgstr "La fiche n’a pas pu s’ouvrir. Réessayez."
