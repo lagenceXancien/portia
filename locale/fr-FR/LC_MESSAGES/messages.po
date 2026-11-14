@@ -51072,3 +51072,45 @@ msgstr "Aucun modèle d’IA de votre forfait ne peut encore faire travailler un
 
 msgid "The sheet couldn’t be opened. Try again."
 msgstr "La fiche n’a pas pu s’ouvrir. Réessayez."
+
+msgid "See the sheet"
+msgstr "Voir la fiche"
+
+msgid "The Agent’s sheet"
+msgstr "La fiche de l’Agent"
+
+msgid "The Agent is made. You can call it in the chat, or set it up further."
+msgstr "L’Agent est créé. Vous pouvez l’appeler dans le chat, ou le régler plus finement."
+
+msgid "Open the Agent"
+msgstr "Ouvrir l’Agent"
+
+msgid "Its job"
+msgstr "Son travail"
+
+msgid "Read it all"
+msgstr "Tout lire"
+
+msgid "What it uses"
+msgstr "Ce qu’il utilise"
+
+msgid "No Portia action: it works with its access and its connectors below."
+msgstr "Aucune action Portia : il travaille avec ses accès et ses connecteurs ci-dessous."
+
+msgid "Nothing with the team."
+msgstr "Rien avec l’équipe."
+
+msgid "Can change"
+msgstr "Peut modifier"
+
+msgid "It works alone: give what one run may spend at most."
+msgstr "Il travaille seul : indiquez ce qu’un travail peut dépenser au plus."
+
+msgid "What one run may spend. Empty: 2,000."
+msgstr "Ce qu’un travail peut dépenser. Vide : 2 000."
+
+msgid "Edit in detail"
+msgstr "Modifier en détail"
+
+msgid "To change something, ask it in the chat: the sheet follows."
+msgstr "Pour changer quelque chose, demandez-le dans le chat : la fiche suit."

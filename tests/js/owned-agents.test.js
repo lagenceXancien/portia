@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../resources/assets/js/app/agent-api.js', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
-import { CHAT_SHEET, agentSheetCard, asked, bodyOf, copyOf, draftOf, groupTools, left, refusal, shortDescription, takeChatSheet } from '../../resources/assets/js/app/owned-agents.js';
+import api from '../../resources/assets/js/app/agent-api.js';
+import { CHAT_SHEET, agentSheetCard, agentSheetPane, asked, bodyOf, copyOf, draftOf, groupTools, left, refusal, shortDescription, takeChatSheet } from '../../resources/assets/js/app/owned-agents.js';
 
 describe('the Agents a workspace owner makes (11/11, lot 3)', () => {
     it('counts what the plan still allows', () => {
@@ -101,5 +102,25 @@ describe('making an Agent in the chat (14/11)', () => {
         expect(agentSheetCard({ result: '{"status":"prepared","sheet":{"name":"A"}}' }).sheet).toEqual({ name: 'A' });
         expect(agentSheetCard({ result: 'How to write the sheet…' }).sheet).toBeNull();
         expect(agentSheetCard({ result: '{"status":"unavailable"}' }).reason).not.toBe('');
+    });
+
+    it('makes the Agent from the pane with the owner limit', async () => {
+        const pane = agentSheetPane();
+        pane.scratch = { models: [{ id: 'claude-sonnet-5-5', label: 'Claude', tools: [{ name: 'read_selected_document', label: 'Lire' }] }], connectors: [] };
+        pane.loaded = true;
+        pane.sheet = { name: 'Relances', role: 'Suivi', instructions: '1. Lister.', model: 'claude-sonnet-5-5', tools: ['read_selected_document'], automation: true };
+        await pane.prepare();
+        expect(pane.actions.map((tool) => tool.label)).toEqual(['Lire']);
+        expect(pane.level('library').icon).toBe('ti-circle-check');
+        expect(pane.budgetMissing).toBe(true);
+        await pane.make();
+        expect(api.post).not.toHaveBeenCalled();
+
+        pane.draft.run_budget = '1500';
+        api.post.mockResolvedValueOnce({ data: { agents: [{ id: 'a1', name: 'Relances' }] } });
+        await pane.make();
+        const body = api.post.mock.calls[0][1];
+        expect([body.run_budget, body.automation]).toEqual([1500, { enabled: true, max_credits: 1500 }]);
+        expect(pane.made).toEqual({ id: 'a1', name: 'Relances' });
     });
 });
