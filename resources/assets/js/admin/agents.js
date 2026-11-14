@@ -73,7 +73,7 @@ export function agentsView() {
     Alpine.data('agentDefinition', (id = '') => ({
         id, state: 'initial', saving: false, catalogue: { providers: {}, models: [], resources: [] }, timer: null,
         form: { name: '', usage: '', avoid: '', description: '', provider: 'openai_agents', model: '', instructions: '', resources: [], environment: null,
-            tools: null, modes: agentModes().map(mode => mode.id).concat(PLAN_MODE), default_mode: 'manual', asks_budget: false, client_template: false, role: '', avatar: null, workspace_ids: [], connectors: [], mcp: { accepts: false }, automation: { enabled: false, max_credits: null, hourly: false }, outcome: { rubric: '', max_iterations: 3 }, allowed_hosts: [], portia_access: portiaAccessDefaults(), gestures: [], gestures_ask: [], run_budget: null, status: 1, revision: null },
+            tools: [], modes: agentModes().map(mode => mode.id).concat(PLAN_MODE), default_mode: 'manual', asks_budget: false, client_template: false, role: '', avatar: null, workspace_ids: [], connectors: [], mcp: { accepts: false }, automation: { enabled: false, max_credits: null, hourly: false }, outcome: { rubric: '', max_iterations: 3 }, allowed_hosts: [], portia_access: portiaAccessDefaults(), gestures: [], gestures_ask: [], run_budget: null, status: 1, revision: null },
         unavailableSelections: [],
         workspaceScope: 'all', workspaceQuery: '', workspaceResults: [], workspaceNames: {},
         importId: '', importing: false,
