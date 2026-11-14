@@ -107,13 +107,25 @@ final class MissionPlans
         }
         usort($shown, static fn (array $a, array $b): int => $b['updated_at'] <=> $a['updated_at']);
         // One card per Agent (14/11): each message in the chat starts a new work, and the older plan only went stale.
-        // Its credits too: what all its works on this folder cost, not only the last one (14/11: « 121 sur 2000 »
-        // for a prospect that had cost about 500). The cap stays the last work's.
         $latest = [];
         foreach ($shown as $plan) {
             $latest[$plan['agent']] ??= $plan;
-            if ($plan['credits'] !== null && $latest[$plan['agent']]['credits'] !== null) {
-                $latest[$plan['agent']]['credits']['total'] = ($latest[$plan['agent']]['credits']['total'] ?? 0) + $plan['credits']['used'];
+        }
+        // Its credits too: what all its works on this folder cost, a plan written or not, not only the last one
+        // (14/11: « 121 sur 2000 » for a prospect that had cost about 700). The cap stays the last work's.
+        // ponytail: the space's last 200 works, read in PHP, like the plans above.
+        $spent = [];
+        foreach ($this->store->list('mission', (string) $folder->getWorkspace()->getId(), null, 200) as $mission) {
+            $onFolder = array_filter((array) ($mission['payload']['sources'] ?? []), static fn ($source): bool
+                => is_array($source) && ($source['type'] ?? '') === 'work_folder' && ($source['id'] ?? '') === (string) $folder->getId());
+            if ($onFolder !== []) {
+                $agent = (string) ($mission['payload']['configuration']['agent_label'] ?? '');
+                $spent[$agent] = ($spent[$agent] ?? 0) + MissionWaits::budget($mission)['used'];
+            }
+        }
+        foreach ($latest as $agent => $plan) {
+            if ($plan['credits'] !== null) {
+                $latest[$agent]['credits']['total'] = max($spent[$agent] ?? 0, $plan['credits']['used']);
             }
         }
 
