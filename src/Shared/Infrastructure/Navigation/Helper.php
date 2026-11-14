@@ -59,6 +59,10 @@ class Helper
         $item = new Item('/app/processes', p__('nav', 'Processes'), 'sitemap');
         $r->item('app.build', $item);
 
+        // The trial CRM of the « Nouveau prospect » pilot (14/11): in reach, until the real CRM replaces it.
+        $item = new Item('/app/crm-trial', p__('nav', 'Trial CRM'), 'address-book');
+        $r->item('app.build', $item);
+
         $item = new Item('/app/coach', p__('nav', 'Coach'), 'brand-codesandbox');
         $r->item('app.build', $item);
 
