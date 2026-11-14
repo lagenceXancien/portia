@@ -246,6 +246,9 @@ final class MissionService
         if ($portiaAccess !== null) {
             $configuration['portia_access'] = $portiaAccess;
         }
+        if (isset($agent) && ($agent['definition']['gestures'] ?? []) !== []) {
+            $configuration['gestures'] = $agent['definition']['gestures'];
+        }
         if ($mcpLeftOut !== []) {
             $configuration['mcp_left_out'] = $mcpLeftOut;
             $configuration['version_instructions'] .= "\nConnexions indisponibles pour ce travail : « " . implode(' », « ', array_column($mcpLeftOut, 'name'))
@@ -519,7 +522,7 @@ final class MissionService
                 MissionTools::ELICITATION => MissionTools::elicitation()['label'],
                 MissionTools::PAGE_READ, MissionTools::PAGE_WRITE => MissionTools::PAGE_LABELS[$item['name']],
                 MissionTools::TRACKING => MissionTools::TRACKING_LABEL,
-                default => $item['label'] ?? trim(($item['server_label'] ?? '') . ' · ' . ($item['name'] ?? ''), " ·"),
+                default => MissionGestures::LABELS[$item['name'] ?? ''] ?? $item['label'] ?? trim(($item['server_label'] ?? '') . ' · ' . ($item['name'] ?? ''), " ·"),
             };
             $output = $cut($item['output'] ?? '', 4000);
             // Une sortie coupée le dit, avec sa longueur réelle.

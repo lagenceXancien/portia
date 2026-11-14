@@ -27,7 +27,7 @@ final class AgentDefinitions
     /** What an owner's Agent takes from its starting model, never from the owner's form (11/11). */
     private const FROM_MODEL = [
         'provider', 'model', 'resources', 'environment', 'modes', 'default_mode', 'asks_budget', 'connectors',
-        'mcp', 'outcome', 'allowed_hosts', 'portia_access',
+        'mcp', 'outcome', 'allowed_hosts', 'portia_access', 'gestures',
     ];
     private ?AgentAudience $audience = null;
 
@@ -622,6 +622,9 @@ final class AgentDefinitions
             // What it may open and change inside Portia (trou n°10); absent, everything stays open.
             + (is_array($input['portia_access'] ?? null)
                 ? ['portia_access' => (new PortiaAccess($input['portia_access']))->toArray()] : [])
+            // The gestures it may make in a work's folder, ticked one by one; absent, none (Yves 14/11).
+            + (is_array($input['gestures'] ?? null)
+                ? ['gestures' => array_values(array_intersect(MissionGestures::NAMES, $input['gestures']))] : [])
             // A starting model for the Agents the owners of workspaces make (11/11).
             + (filter_var($input['client_template'] ?? false, FILTER_VALIDATE_BOOL) ? ['client_template' => true] : []) + [
             'status' => filter_var($input['status'] ?? true, FILTER_VALIDATE_BOOL),

@@ -92,6 +92,9 @@ final class PortiaAccess
             MissionTools::PAGE_READ => ['pages', false],
             MissionTools::PAGE_WRITE => ['pages', true],
             MissionTools::DELIVERABLE => ['library', true],
+            // The Agent's gestures change the folder: closed with it, and asked first when it asks (lot 1, 14/11).
+            MissionGestures::GIVE, MissionGestures::APPROVAL, MissionGestures::NOTIFY,
+            MissionGestures::STAGE, MissionGestures::SUBFOLDERS => ['folders', true],
             default => self::reachOfHandler((string) ($tool['handler'] ?? '')),
         };
     }
