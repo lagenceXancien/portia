@@ -1,0 +1,82 @@
+{% extends "/layouts/main.twig" %}
+{% set private_mode_excluded = true %}
+
+{% block title __('Trial CRM')|title %}
+
+{#
+	The trial CRM (pilot « Nouveau prospect », 14/11): what the Agent wrote in it, company by company, like the
+	agency's prospect tracking sheet. Read only; the Agent writes through its MCP connection.
+#}
+{% set sale_types = {paid_reco: __('Paid recommendation'), production: __('Production'), free_reco: __('Free recommendation'), tender: __('Call for tenders')} %}
+{% set statuses = {open: __('Open'), won: __('Won'), lost: __('Lost'), standby: __('Stand-by')} %}
+
+{% block template %}
+<div class="flex flex-col gap-6 p-4 mx-auto w-full max-w-6xl lg:px-6 lg:pt-10 lg:pb-8" data-testid="crm-trial">
+	<div class="flex flex-col gap-1">
+		<h1>{{ __('Trial CRM') }}</h1>
+		<p class="text-sm text-content-dimmed">{{ __('A stand-in for the agency’s CRM during the pilot: the Agent finds, creates and updates the companies here as it will in the real one. When the real CRM is connected, only the connection changes.') }}</p>
+	</div>
+
+	{% if connection %}
+		<details class="text-sm box">
+			<summary class="font-medium cursor-pointer">{{ __('Connect it to the workspace') }}</summary>
+			<div class="flex flex-col gap-2 mt-3">
+				<p class="text-content-dimmed">{{ __('In Workspace › MCP connections, add a server with this address and this key (« Bearer »), then let the Agent use it.') }}</p>
+				<label class="label" for="crm-trial-url">{{ __('Address') }}</label>
+				<input id="crm-trial-url" class="input" readonly value="{{ connection.url }}" @focus="$el.select()">
+				<label class="label" for="crm-trial-key">{{ __('Key') }}</label>
+				<input id="crm-trial-key" class="input" readonly value="{{ connection.key }}" @focus="$el.select()">
+			</div>
+		</details>
+	{% endif %}
+
+	{% if companies is empty %}
+		<p class="text-sm box text-content-dimmed">{{ __('No company yet: the Agent adds them as it works.') }}</p>
+	{% else %}
+		<div class="overflow-x-auto box !p-0">
+			<table class="w-full text-sm">
+				<thead>
+					<tr class="border-b border-line-dimmed">
+						{% for column in [__('Company'), __('Contact'), __('Sale'), __('Stage'), __('Status'), __('Dates'), __('Last change')] %}
+							<th scope="col" class="px-3 py-2.5 text-xs font-semibold whitespace-nowrap text-start text-content-dimmed">{{ column }}</th>
+						{% endfor %}
+					</tr>
+				</thead>
+				<tbody>
+					{% for company in companies %}
+						<tr class="align-top border-b border-line-dimmed last:border-0">
+							<td class="px-3 py-2.5">
+								<div class="font-medium">{{ company.name }}</div>
+								<div class="text-xs text-content-dimmed">{{ [company.sector, company.size, company.channel]|filter(v => v)|join(' · ') }}</div>
+							</td>
+							<td class="px-3 py-2.5">
+								{% for contact in company.contacts %}
+									<div>{{ contact.first_name }} {{ contact.last_name }}{% if contact.role %} <span class="text-content-dimmed">· {{ contact.role }}</span>{% endif %}</div>
+									<div class="text-xs text-content-dimmed">{{ [contact.email, contact.phone]|filter(v => v)|join(' · ') }}</div>
+								{% else %}
+									<span class="text-content-dimmed">—</span>
+								{% endfor %}
+							</td>
+							<td class="px-3 py-2.5 whitespace-nowrap">{{ sale_types[company.sale_type] ?? '—' }}</td>
+							<td class="px-3 py-2.5">{{ company.deal.stage ?: '—' }}</td>
+							<td class="px-3 py-2.5">
+								<span class="badge {{ company.deal.status == 'won' ? 'badge-success' : (company.deal.status == 'lost' ? 'badge-failure' : '') }}">{{ statuses[company.deal.status] ?? company.deal.status }}</span>
+								{% if company.deal.status == 'lost' %}
+									<div class="mt-1 text-xs text-content-dimmed">{{ company.deal.lost_reason }} · {{ company.deal.lost_stage }}</div>
+								{% endif %}
+							</td>
+							<td class="px-3 py-2.5 text-xs whitespace-nowrap">
+								{% if company.contacted_at %}<div><span class="text-content-dimmed">contact</span> {{ company.contacted_at }}</div>{% endif %}
+								{% for milestone in company.milestones %}
+									<div><span class="text-content-dimmed">{{ milestone.milestone }}</span> {{ milestone.date }}</div>
+								{% endfor %}
+							</td>
+							<td class="px-3 py-2.5 text-xs text-content-dimmed">{{ (company.history|last).text ?? '' }}</td>
+						</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		</div>
+	{% endif %}
+</div>
+{% endblock %}
