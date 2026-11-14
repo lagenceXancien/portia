@@ -11,9 +11,10 @@
 				<span class="text-xs text-content-dimmed" x-text="`{{ __('Updated :date')|e('js') }}`.replace(':date', moment(plan.updated_at))"></span>
 			</div>
 			<div class="flex flex-wrap gap-2 items-center">
-				{# Lot 4: what this run spent against the credits its Agent may spend on it. #}
+				{# Lot 4: what the Agent spent on this folder, all its works together (14/11); the last work against its cap on hover. #}
 				<span class="badge" x-show="plan.credits" :class="{ 'badge-failure': plan.credits && plan.credits.used >= plan.credits.cap }" data-testid="agent-plan-credits"
-					x-text="plan.credits ? `{{ __(':used of :cap credits')|e('js') }}`.replace(':used', Math.round(plan.credits.used)).replace(':cap', Math.round(plan.credits.cap)) : ''"></span>
+					x-tooltip="plan.credits ? `{{ __('Last work: :used of :cap credits')|e('js') }}`.replace(':used', Math.round(plan.credits.used)).replace(':cap', Math.round(plan.credits.cap)) : ''"
+					x-text="plan.credits ? `{{ __(':total credits on this folder')|e('js') }}`.replace(':total', Math.round(plan.credits.total ?? plan.credits.used)) : ''"></span>
 				<span class="badge" :class="{ 'badge-success': planDone(plan) === plan.steps.length }" x-text="`{{ __(':done of :total steps')|e('js') }}`.replace(':done', planDone(plan)).replace(':total', plan.steps.length)"></span>
 			</div>
 		</div>

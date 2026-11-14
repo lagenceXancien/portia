@@ -50670,3 +50670,9 @@ msgstr "Terminé, prévenir l’Agent"
 
 msgid "Done. The Agent will read your answer."
 msgstr "C’est fait. L’Agent lira votre réponse."
+
+msgid "Last work: :used of :cap credits"
+msgstr "Dernier travail : :used crédits sur :cap"
+
+msgid ":total credits on this folder"
+msgstr ":total crédits sur ce dossier"

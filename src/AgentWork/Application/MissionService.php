@@ -138,6 +138,12 @@ final class MissionService
                 : ($unattended ? [] : array_values((array) ($agent['definition']['connectors'] ?? [])));
             $input = array_replace($input, $version['payload']['definition']);
             $input['sources'] = $confirmedSources;
+            // Who launched it, by name: a mail it drafts is signed, not left « [Votre prénom et nom] » (14/11).
+            $launcher = trim($user->getFirstName()->value . ' ' . $user->getLastName()->value);
+            if (!$unattended && $launcher !== '') {
+                $input['instructions'] .= "\n\nThe person who launched this work is " . $launcher
+                    . '. Sign what you draft for them in their name, unless the instructions say otherwise.';
+            }
             // The Agent knows the position of whoever launched it (trou n°3).
             $position = $this->agentDefinitions->audience()->positionOf($workspace, $user);
             if ($position !== null) {

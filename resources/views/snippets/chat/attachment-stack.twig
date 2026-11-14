@@ -4,7 +4,9 @@
 <template x-if="adapter && adapter.file_types.length > 0 && files.length > 0">
 	<div class="shrink-0" data-testid="{{ attachment_stack_testid }}">
 		<template x-if="!attachmentsExpanded">
-			<button type="button" class="rounded-xl flex items-center hover:bg-line-dimmed relative transition-all p-1 group" @click="attachmentsExpanded = true" aria-label="{{ __('Attached files') }}">
+			{# The file's name beside its icon when it is alone, all the names on hover (14/11: a bare icon left you guessing what was attached). #}
+			<button type="button" class="rounded-xl flex items-center hover:bg-line-dimmed relative transition-all p-1 group min-w-0" @click="attachmentsExpanded = true" aria-label="{{ __('Attached files') }}"
+				x-tooltip="files.map((file) => file.name).join(', ')">
 				<template x-for="(file, index) in files.slice(files.length > 3 ? -2 : 0)" :key="file.id">
 					<span class="size-6 border border-line rounded-[0.625rem] flex items-center justify-center n text-content-dimmed bg-main relative me-0 transition-all overflow-hidden
 					nth-last-of-type-4:size-3 nth-last-of-type-4:-me-2 group-hover:nth-last-of-type-4:-me-1.5 nth-last-of-type-4::rounded
@@ -26,6 +28,10 @@
 							<i class="ti ti-file-description"></i>
 						</template>
 					</span>
+				</template>
+
+				<template x-if="files.length === 1">
+					<span class="ms-1.5 max-w-36 text-xs truncate text-content-dimmed" x-text="files[0].name"></span>
 				</template>
 
 				<template x-if="files.length > 3">
