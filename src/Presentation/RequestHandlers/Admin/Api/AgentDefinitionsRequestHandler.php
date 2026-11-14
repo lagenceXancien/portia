@@ -149,6 +149,14 @@ final class AgentDefinitionsRequestHandler extends AdminApi implements RequestHa
                 || (($payload['verification']['status'] ?? null) !== 'available')) { continue; }
             $choices[$provider . ':' . $model] = ['id' => $model, 'label' => $payload['label'] ?? $model, 'provider' => $provider, 'actions' => $this->actions($model)];
         }
+        // Two models under one name could not be told apart (14/11: « Claude Sonnet 5 » twice, one of them 5.5).
+        $names = array_count_values(array_map(static fn (array $choice): string => (string) $choice['label'], $choices));
+        foreach ($choices as &$choice) {
+            if (($names[(string) $choice['label']] ?? 0) > 1 && $choice['label'] !== $choice['id']) {
+                $choice['label'] .= ' (' . $choice['id'] . ')';
+            }
+        }
+        unset($choice);
 
         return array_values($choices);
     }
