@@ -50991,3 +50991,51 @@ msgstr "Tout décocher"
 # The kind of an Agent's actions (« Video editing » already meant « Retouche de vidéo »).
 msgid "Film editing"
 msgstr "Montage vidéo"
+
+msgctxt "heading"
+msgid "New Agent"
+msgstr "Nouvel Agent"
+
+msgctxt "label"
+msgid "Yes"
+msgstr "Oui"
+
+msgctxt "label"
+msgid "No"
+msgstr "Non"
+
+msgid "Describe your Agent or join a document (a workflow, a procedure…): the AI asks what it needs and fills the sheet."
+msgstr "Décrivez votre Agent ou joignez un document (un workflow, une procédure…) : l’IA pose ses questions et remplit la fiche."
+
+msgid "Nothing is made before you read the sheet. The model chosen in the bar is the one that talks with you."
+msgstr "Rien n’est créé avant que vous ayez relu la fiche. Le modèle choisi dans la barre est celui qui vous répond."
+
+msgid "The sheet"
+msgstr "La fiche"
+
+msgid "Review and make"
+msgstr "Relire et créer"
+
+msgid "Or ask for a change below."
+msgstr "Ou demandez un changement ci-dessous."
+
+msgid "The AI is filling the sheet…"
+msgstr "L’IA remplit la fiche…"
+
+msgid "Tell the AI what to change in this Agent: it updates the sheet, you keep the last word."
+msgstr "Dites à l’IA ce qu’il faut changer dans cet Agent : elle met la fiche à jour, vous gardez le dernier mot."
+
+msgid "Answer, or ask for a change…"
+msgstr "Répondez, ou demandez un changement…"
+
+msgid "You can change everything by hand on the next screen."
+msgstr "Vous pourrez tout changer à la main à l’écran suivant."
+
+msgid "Back to the conversation"
+msgstr "Revenir à la conversation"
+
+msgid "Change it by talking to the AI"
+msgstr "Le modifier en parlant à l’IA"
+
+msgid "Ask for a change in your words, or join a document: the sheet follows."
+msgstr "Demandez un changement avec vos mots, ou joignez un document : la fiche suit."

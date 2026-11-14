@@ -332,6 +332,7 @@ export function chat() {
 
         /** Les réglages d'Agent se montrent dès qu'un Agent peut travailler ici. */
         showsAgentControls() {
+            if (this.intercept) return false;
             return this.agents.length > 0 && !Alpine.store('privateMode')?.active;
         },
 
@@ -2097,7 +2098,7 @@ export function chat() {
                 window.addEventListener('sidebar-change', () => { if (this.panelOpen()) this.loadPanel(this.panelTab); });
             }
             this.fetchWorkspaceKnowledgeCapability();
-            if (!this.embedded && !this.brainstorm) { this.loadAgents(); }
+            if (!this.embedded && !this.brainstorm && !this.intercept) { this.loadAgents(); }
             // Un Agent lancé depuis la carte d'une réponse : son suivi se rattache à ce message.
             this._onAgentCallBound = event => {
                 const message = (this.conversation?.messages || []).find(entry => entry.id === event.detail?.messageId);
@@ -3638,6 +3639,7 @@ export function chat() {
 
         /** The one notice the composer's strip carries, most urgent first; the Agent's route shares its line. */
         composerNotice() {
+            if (this.intercept) return null;
             if (this.conversation && !this.canContinueConversation) return 'readonly';
             if (this.resumingMessageId) return 'resume';
             if (typeof this.budgetBlocked !== 'undefined' && this.budgetBlocked && !this.queue.length) return 'budget';
@@ -4092,6 +4094,8 @@ export function chat() {
                 const text = (this.prompt || '').trim();
                 if (text) {
                     window.dispatchEvent(new CustomEvent('composer-intercept', { detail: { prompt: text, model: runnableModel, files: [...this.files] } }));
+                    this.prompt = '';
+                    this.files = [];
                 }
                 return;
             }
