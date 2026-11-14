@@ -78,9 +78,11 @@ final class OwnedAgentsRequestHandler extends Api implements RequestHandlerInter
     /** What the owner's screen shows: nothing of an engine, a resource or the model's own instructions. */
     private function screen(UserEntity $user, WorkspaceEntity $workspace): array
     {
-        $models = array_map(static fn (array $model): array => [
+        $models = array_map(fn (array $model): array => [
             'id' => $model['id'], 'name' => $model['name'], 'description' => $model['description'] ?: $model['usage'],
             'automation' => $model['automation'],
+            // Copied into the owner's sheet when picked (14/11, step 3).
+            'sheet' => $this->agents->copyOf($model['id']),
         ], $this->agents->startingModels());
         $names = array_column($models, 'name', 'id');
         $agents = array_map(static fn (array $agent): array => [
@@ -95,6 +97,7 @@ final class OwnedAgentsRequestHandler extends Api implements RequestHandlerInter
             'status' => (int) $agent['status'] === 1,
             'template_id' => (string) ($agent['template_id'] ?? ''),
             'template_name' => (string) ($names[$agent['template_id'] ?? ''] ?? ''),
+            'copied_from' => (string) ($names[$agent['copied_from'] ?? ''] ?? ''),
             // Made from scratch, everything is the owner's (14/11, step 2), the engine aside.
             'model' => (string) ($agent['model'] ?? ''),
             'tools' => $agent['tools'] ?? null,

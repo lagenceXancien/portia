@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../resources/assets/js/app/agent-api.js', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
-import { asked, bodyOf, draftOf, left, refusal } from '../../resources/assets/js/app/owned-agents.js';
+import { asked, bodyOf, copyOf, draftOf, left, refusal } from '../../resources/assets/js/app/owned-agents.js';
 
 describe('the Agents a workspace owner makes (11/11, lot 3)', () => {
     it('counts what the plan still allows', () => {
@@ -47,6 +47,20 @@ describe('the Agents a workspace owner makes (11/11, lot 3)', () => {
         expect(bodyOf({ ...fresh, name: 'x', instructions: 'y' })).not.toHaveProperty('run_budget');
         // On a starting model, nothing of this is sent.
         expect(bodyOf({ ...fresh, template_id: 'm1', name: 'x', instructions: 'y' })).not.toHaveProperty('model');
+    });
+
+    it('copies a starting model into the sheet, the owner’s to change, and says which (14/11, step 3)', () => {
+        const model = { id: 'm1', sheet: { name: 'Lecteur de brief', usage: 'Lire', instructions: 'Lis le brief.', model: 'claude-sonnet-5-5', tools: ['read_work'],
+            gestures: ['folder_notify'], gestures_ask: [], connectors: ['outlook'], connector_actions: {}, portia_access: { folders: 'read' }, mcp: true, run_budget: 500, automation: true, max_credits: 200 } };
+        const copy = copyOf(model, { models: [], connectors: [] });
+        expect(copy).toMatchObject({ template_id: '', copy_of: 'm1', name: 'Lecteur de brief', instructions: 'Lis le brief.', model: 'claude-sonnet-5-5',
+            tools: ['read_work'], gestures: ['folder_notify'], connectors: ['outlook'], mcp: true, run_budget: 500, automation: true, max_credits: 200 });
+        expect(copy.portia_access).toMatchObject({ folders: 'read', media: 'write' });
+        expect(bodyOf(copy)).toMatchObject({ template_id: '', copy_of: 'm1', model: 'claude-sonnet-5-5', tools: ['read_work'] });
+        // Without a base, a new Agent opens on the first model, copied.
+        expect(draftOf(null, [model], { models: [] })).toMatchObject({ copy_of: 'm1', name: 'Lecteur de brief' });
+        // Changing an Agent already made never sends it again.
+        expect(bodyOf({ ...copy, id: 'a1', revision: 2 })).not.toHaveProperty('copy_of');
     });
 
     it('reads what a link from the Processes chat asks for', () => {

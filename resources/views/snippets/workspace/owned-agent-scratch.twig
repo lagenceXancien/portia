@@ -8,7 +8,7 @@
 	<div>
 		<label for="owned-agent-ai-model">{{ p__('label', 'AI model') }}</label>
 		<select id="owned-agent-ai-model" class="mt-2 input" x-model="$store.ownedAgents.draft.model" required>
-			<template x-for="model in $store.ownedAgents.scratch.models" :key="model.id">
+			<template x-for="model in $store.ownedAgents.modelChoices()" :key="model.id">
 				<option :value="model.id" x-text="model.label" :selected="$store.ownedAgents.draft.model === model.id"></option>
 			</template>
 		</select>
