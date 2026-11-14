@@ -516,9 +516,9 @@
 									<legend class="label">{{ p__('label', 'Start from') }}</legend>
 									<div class="grid gap-2 mt-2 md:grid-cols-2">
 										<template x-if="$store.ownedAgents.scratch.models.length">
-											<label class="flex gap-3 items-start cursor-pointer box hover:border-line" data-testid="owned-agent-from-scratch" :class="{ 'border-content': !$store.ownedAgents.draft.template_id }">
-												<input type="radio" class="hidden" name="owned-agent-model" value="" x-model="$store.ownedAgents.draft.template_id" @change="$store.ownedAgents.startFromScratch()">
-												<i class="mt-0.5 text-lg ti" :class="!$store.ownedAgents.draft.template_id ? 'ti-circle-check-filled' : 'ti-circle text-content-dimmed'" aria-hidden="true"></i>
+											<label class="flex gap-3 items-start cursor-pointer box hover:border-line" data-testid="owned-agent-from-scratch" :class="{ 'border-content': !$store.ownedAgents.draft.copy_of }">
+												<input type="radio" class="hidden" name="owned-agent-model" value="" :checked="!$store.ownedAgents.draft.copy_of" @change="$store.ownedAgents.startFromScratch()">
+												<i class="mt-0.5 text-lg ti" :class="!$store.ownedAgents.draft.copy_of ? 'ti-circle-check-filled' : 'ti-circle text-content-dimmed'" aria-hidden="true"></i>
 												<span class="min-w-0">
 													<span class="block font-bold">{{ __('From scratch') }}</span>
 													<span class="block text-xs font-normal text-content-dimmed">{{ __('You choose everything: its model, what it does, its tools and its budget.') }}</span>
@@ -526,9 +526,10 @@
 											</label>
 										</template>
 										<template x-for="model in $store.ownedAgents.models" :key="model.id">
-											<label class="flex gap-3 items-start cursor-pointer box hover:border-line" :class="{ 'border-content': $store.ownedAgents.draft.template_id === model.id }">
-												<input type="radio" class="hidden" name="owned-agent-model" :value="model.id" x-model="$store.ownedAgents.draft.template_id">
-												<i class="mt-0.5 text-lg ti" :class="$store.ownedAgents.draft.template_id === model.id ? 'ti-circle-check-filled' : 'ti-circle text-content-dimmed'" aria-hidden="true"></i>
+											{# A model is copied into the sheet below (14/11, step 3): the owner changes what they want. #}
+											<label class="flex gap-3 items-start cursor-pointer box hover:border-line" data-testid="owned-agent-copy" :class="{ 'border-content': $store.ownedAgents.draft.copy_of === model.id }">
+												<input type="radio" class="hidden" name="owned-agent-model" :value="model.id" :checked="$store.ownedAgents.draft.copy_of === model.id" @change="$store.ownedAgents.startFromModel(model)">
+												<i class="mt-0.5 text-lg ti" :class="$store.ownedAgents.draft.copy_of === model.id ? 'ti-circle-check-filled' : 'ti-circle text-content-dimmed'" aria-hidden="true"></i>
 												<span class="min-w-0">
 													<span class="block font-bold" x-text="model.name"></span>
 													<span class="block text-xs font-normal text-content-dimmed" x-show="model.description" x-text="model.description"></span>
