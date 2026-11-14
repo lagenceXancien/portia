@@ -123,6 +123,9 @@ chat(
 	<div class="hidden min-h-0 flex-col group-data-[key=work]/sidebar:flex grow" data-pane="work">
 		{% include "snippets/chat/side-panel.twig" %}
 	</div>
+
+	{# The sheet of an Agent the chat wrote (14/11), opened as soon as it proposes one. #}
+	{% include "snippets/chat/agent-sheet-pane.twig" %}
 {% endblock %}
 
 {% block template %}
