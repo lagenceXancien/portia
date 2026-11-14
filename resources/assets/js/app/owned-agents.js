@@ -188,6 +188,31 @@ export function ownedAgents() {
     };
 }
 
+/**
+ * The Portia actions by kind (14/11, Yves: « classe les outils par catégorie »), in the order the sheet shows
+ * them; an action not listed here falls in « Other ».
+ */
+export const TOOL_GROUPS = [
+    ['documents', ['read_selected_document', 'render_deliverable']],
+    ['media', ['list_media_models', 'generate_image', 'generate_video', 'generate_voice', 'generate_music', 'render_card']],
+    ['montage', ['mount_takes', 'keep_output', 'render_timeline', 'review_cut', 'read_timeline']],
+    ['production', ['estimate_production', 'choose_tier']],
+    ['work', ['read_work']],
+];
+
+/** The actions of a model, grouped by kind; empty kinds left out. */
+export function groupTools(tools) {
+    const known = new Set(TOOL_GROUPS.flatMap(([, names]) => names));
+    const groups = TOOL_GROUPS.map(([key, names]) => ({ key, tools: names.map((name) => tools.find((tool) => tool.name === name)).filter(Boolean) }));
+    groups.push({ key: 'other', tools: tools.filter((tool) => !known.has(tool.name)) });
+    return groups.filter((group) => group.tools.length);
+}
+
+/** The first sentence of an action's description, without the note written for the engine. */
+export function shortDescription(text) {
+    return String(text || '').replace(/^Agent Claude seulement\s*:\s*/i, '').split(/(?<=\.)\s/)[0];
+}
+
 /** The gestures, in the order the sheet lists them. */
 export const GESTURES = ['folder_give_task', 'folder_request_approval', 'folder_notify', 'folder_set_stage', 'folder_create_subfolders'];
 
@@ -208,6 +233,7 @@ export function agentBuilder(agentId = null) {
         draft: null,
         saving: false,
         describe: '',
+        sketchModel: null,
         sketching: false,
         startTab: 'describe',
         connectorActions: {},
@@ -268,12 +294,24 @@ export function agentBuilder(agentId = null) {
             this.step = 'sheet';
             window.scrollTo({ top: 0 });
         },
+        /** The chat's bar hands its text and the model chosen in it (« composer-intercept »). */
+        fromComposer(detail) {
+            if (this.sketching) return;
+            if (detail?.files?.length) window.toast?.show(__('Attachments are not read here: describe the Agent in a few sentences.'));
+            this.describe = detail?.prompt || '';
+            this.sketchModel = detail?.model || null;
+            if (this.describe.trim().length < 10) {
+                window.toast?.error(refusal('agent_sketch_description_invalid'));
+                return;
+            }
+            this.generate();
+        },
         async generate() {
             const description = this.describe.trim();
             if (this.sketching || description.length < 10) return;
             this.sketching = true;
             try {
-                const { sheet } = (await api.post('/missions/owned-agents/sketch', { description })).data;
+                const { sheet } = (await api.post('/missions/owned-agents/sketch', { description, ...(this.sketchModel ? { model: this.sketchModel } : {}) })).data;
                 this.draft = sketched(sheet, this.scratch);
                 this.step = 'sheet';
                     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -298,7 +336,19 @@ export function agentBuilder(agentId = null) {
             const current = this.draft.tools === null ? all : this.draft.tools;
             this.draft.tools = on ? [...new Set([...current, name])] : current.filter((value) => value !== name);
         },
-        short(text) { return String(text || '').split(/(?<=[.:;])\s/)[0]; },
+        short(text) { return shortDescription(text); },
+        toolGroups() { return groupTools(this.toolList()); },
+        groupLabel(key) {
+            return ({
+                documents: __('Documents'), media: __('Images, videos and sounds'), montage: __('Video editing'),
+                production: __('Production'), work: __('Follow-up of the work'), other: __('Other'),
+            })[key] || key;
+        },
+        groupAllOn(group) { return group.tools.every((tool) => this.toolOn(tool.name)); },
+        toggleGroup(group) {
+            const on = !this.groupAllOn(group);
+            group.tools.forEach((tool) => this.toggleTool(tool.name, on));
+        },
 
         // With the team.
         gestureMode(name) { return !this.draft.gestures.includes(name) ? 'off' : (this.draft.gestures_ask.includes(name) ? 'ask' : 'on'); },

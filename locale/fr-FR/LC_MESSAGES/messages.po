@@ -50975,3 +50975,24 @@ msgstr "Ses actions dans Portia. Cochez seulement ce dont son travail a besoin :
 
 msgid "No connector: it works inside Portia only."
 msgstr "Aucun connecteur : il travaille seulement dans Portia."
+
+msgid "Describe your Agent: what it does, for whom, with which tools…"
+msgstr "Décrivez votre Agent : ce qu’il fait, pour qui, avec quels outils…"
+
+msgid "The AI fills the sheet from your words, with the model chosen in the bar; you read and change it before saving."
+msgstr "L’IA remplit la fiche à partir de vos mots, avec le modèle choisi dans la barre ; vous la relisez et la modifiez avant d’enregistrer."
+
+msgid "Attachments are not read here: describe the Agent in a few sentences."
+msgstr "Les pièces jointes ne sont pas lues ici : décrivez l’Agent en quelques phrases."
+
+msgid "Images, videos and sounds"
+msgstr "Images, vidéos et sons"
+
+msgid "Follow-up of the work"
+msgstr "Suivi du travail"
+
+msgid "Tick all"
+msgstr "Tout cocher"
+
+msgid "Untick all"
+msgstr "Tout décocher"

@@ -16,6 +16,9 @@
 	  - chat_skip_modals     : true when the host page already renders the chat
 	                           modal set, so the same modal names are not
 	                           declared twice on one page
+	  - chat_intercept       : true to hand the text to the host page (event
+	                           « composer-intercept ») instead of sending it
+	  - chat_placeholder     : what the empty bar says
 #}
 {% set composer_xdata %}
 chat(
@@ -38,6 +41,8 @@ null,
 		'max': __('Max'),
 	},
 	'handoff': chat_handoff ?? false,
+	'intercept': chat_intercept ?? false,
+	'placeholder': chat_placeholder ?? '',
 	'workFolderId': chat_work_folder_id ?? null,
 	'preserveCurrentUrl': true,
 }|json_encode|raw }},

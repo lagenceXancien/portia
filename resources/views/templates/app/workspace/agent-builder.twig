@@ -16,7 +16,7 @@
 {% set row = 'flex flex-wrap gap-4 justify-between items-center py-4 first:pt-0 last:pb-0' %}
 
 {% block template %}
-<div x-data="agentBuilder({{ agent_id|json_encode }})" data-testid="agent-builder">
+<div x-data="agentBuilder({{ agent_id|json_encode }})" data-testid="agent-builder" @composer-intercept.window="fromComposer($event.detail)">
 	<template x-if="!loaded">
 		<div class="flex flex-col gap-4">
 			<div class="w-40 h-4 loading"></div>
@@ -43,27 +43,20 @@
 				<p class="text-content-dimmed">{{ __('Describe your Agent, or start from a model.') }}</p>
 			</div>
 
+			{# The chat's own bar (14/11, Yves: « Réutilise la même bar de chat »): its text goes to the AI that fills the sheet. #}
 			<template x-if="scratch.models.length">
-				<form class="flex flex-col gap-2" @submit.prevent="generate()">
-					<div class="relative p-0.5 rounded-3xl bg-line-dimmed focus-within:bg-gradient-from focus-within:bg-linear-to-br focus-within:from-gradient-from focus-within:to-gradient-to">
-						<div class="flex gap-2 items-end p-2 pl-4 rounded-[1.375rem] bg-main">
-							<div class="overflow-y-auto pt-2 mb-2 max-h-48 autogrow-textarea text-content grow" :data-replicated-value="describe">
-								<textarea rows="2" maxlength="4000" x-model="describe" :disabled="sketching || full" aria-label="{{ __('Describe your Agent') }}"
-									class="block p-0 text-base bg-transparent border-none focus:ring-0 placeholder:text-content-dimmed"
-									@keydown.enter="if ($event.metaKey || $event.ctrlKey) { $event.preventDefault(); generate(); }"
-									placeholder="{{ __('An Agent that follows our new prospects: it asks the questions of the record, creates the company in the CRM and drafts the e-mails in Outlook…')|e('html_attr') }}"></textarea>
-							</div>
-							<button type="submit" class="button button-accent rounded-[0.875rem] p-0 w-10 h-10 shrink-0" :disabled="full || describe.trim().length < 10" :processing="sketching" aria-label="{{ __('Prepare the sheet') }}">
-								{% include "/snippets/spinner.twig" %}
-								<template x-if="!sketching"><i class="ti ti-arrow-right"></i></template>
-							</button>
-						</div>
-					</div>
+				<div class="flex flex-col gap-2" data-testid="agent-builder-describe">
+					{% include "snippets/chat/composer-host.twig" with {
+						chat_services: chat_services,
+						chat_file_types: [],
+						chat_intercept: true,
+						chat_placeholder: __('Describe your Agent: what it does, for whom, with which tools…'),
+					} %}
 					<ul class="info">
-						<li x-text="sketching ? '{{ __('The AI is preparing the sheet… you will read it before anything is made.')|e('js') }}' : '{{ __('The AI fills the sheet from your words; you read and change it before saving.')|e('js') }}'"></li>
+						<li x-text="sketching ? '{{ __('The AI is preparing the sheet… you will read it before anything is made.')|e('js') }}' : '{{ __('The AI fills the sheet from your words, with the model chosen in the bar; you read and change it before saving.')|e('js') }}'"></li>
 						<li x-show="left !== null" x-text="left === 0 ? '{{ __('Your plan’s number of Agents is reached.')|e('js') }}' : '{{ __(':count more allowed by your plan.')|e('js') }}'.replace(':count', left)"></li>
 					</ul>
-				</form>
+				</div>
 			</template>
 
 			<div class="flex flex-col gap-2" x-show="models.length">
@@ -97,8 +90,9 @@
 
 	{# ── The sheet (the « Assistant » page's form) ──────────────────────────── #}
 	<template x-if="loaded && !failed && step === 'sheet' && draft">
-		<x-form>
-			<form class="flex flex-col gap-8" @submit.prevent="submit()" data-testid="agent-builder-sheet">
+		{# The header and the starting point stand outside the Agent's form: the chat's bar is a form of its own,
+		   and a form inside a form breaks both. #}
+		<div class="flex flex-col gap-8">
 				<div class="flex flex-col gap-2 items-start">
 					<a href="/app/workspace#agents" class="flex gap-1 items-center text-xs font-semibold text-content-dimmed hover:text-content">
 						<span>{{ p__('heading', 'Agents') }}</span>
@@ -110,7 +104,7 @@
 					</h1>
 				</div>
 
-				<div class="flex flex-col gap-2">
+			<div class="flex flex-col gap-2">
 					{# Starting point: describe it again, or copy another model (a new Agent only). #}
 					<template x-if="!draft.id && (scratch.models.length || models.length)">
 						<section class="flex flex-col gap-6 box" data-density="comfortable">
@@ -124,11 +118,13 @@
 							</div>
 							<template x-if="startTab === 'describe'">
 								<div class="flex flex-col gap-2">
-									<textarea class="input" rows="3" maxlength="4000" x-model="describe" :disabled="sketching" aria-label="{{ __('Describe your Agent') }}" placeholder="{{ __('What it does, for whom, with which tools…')|e('html_attr') }}"></textarea>
-									<button type="button" class="self-end button button-sm button-outline" :disabled="describe.trim().length < 10" :processing="sketching" @click="generate()">
-										{% include "/snippets/spinner.twig" %}
-										<i class="ti ti-sparkles"></i>{{ p__('button', 'Generate') }}
-									</button>
+									{% include "snippets/chat/composer-host.twig" with {
+						chat_services: chat_services,
+						chat_file_types: [],
+						chat_intercept: true,
+						chat_placeholder: __('Describe your Agent: what it does, for whom, with which tools…'),
+					} %}
+									<ul class="info" x-show="sketching"><li>{{ __('The AI is preparing the sheet… you will read it before anything is made.') }}</li></ul>
 								</div>
 							</template>
 							<template x-if="startTab === 'model'">
@@ -147,6 +143,9 @@
 						</section>
 					</template>
 
+			<x-form>
+			<form class="flex flex-col gap-8" @submit.prevent="submit()" data-testid="agent-builder-sheet">
+				<div class="flex flex-col gap-2">
 					{# General #}
 					<section class="grid gap-6 md:grid-cols-2 box" data-density="comfortable">
 						<h2 class="md:col-span-2">{{ p__('heading', 'General') }}</h2>
@@ -194,16 +193,27 @@
 									</div>
 									<p class="text-sm text-content-dimmed">{{ __('Its actions in Portia. Tick only what its work needs: each one is read again at every run.') }}</p>
 								</div>
-								<div class="grid gap-3 md:grid-cols-2">
-									<template x-for="tool in toolList()" :key="tool.name">
-										<label class="flex gap-2 items-start cursor-pointer">
-											<input type="checkbox" class="sr-only peer" :checked="toolOn(tool.name)" @change="toggleTool(tool.name, $event.target.checked)">
-											{{ check }}
-											<span class="grid min-w-0">
-												<span class="font-normal" x-text="tool.label"></span>
-												<span class="text-xs font-normal text-content-dimmed line-clamp-1" x-text="short(tool.description)"></span>
-											</span>
-										</label>
+								{# By kind (14/11, Yves: « classe les outils par catégorie »), each with its own « tick all ». #}
+								<div class="flex flex-col gap-6">
+									<template x-for="group in toolGroups()" :key="group.key">
+										<div class="flex flex-col gap-3">
+											<div class="flex gap-2 justify-between items-center">
+												<h3 x-text="groupLabel(group.key)"></h3>
+												<button type="button" class="text-sm text-content-dimmed hover:text-content" @click="toggleGroup(group)" x-text="groupAllOn(group) ? '{{ __('Untick all')|e('js') }}' : '{{ __('Tick all')|e('js') }}'"></button>
+											</div>
+											<div class="grid gap-3 md:grid-cols-2">
+												<template x-for="tool in group.tools" :key="tool.name">
+													<label class="flex gap-2 items-start cursor-pointer">
+														<input type="checkbox" class="sr-only peer" :checked="toolOn(tool.name)" @change="toggleTool(tool.name, $event.target.checked)">
+														{{ check }}
+														<span class="grid min-w-0">
+															<span class="font-normal" x-text="tool.label"></span>
+															<span class="text-xs font-normal text-content-dimmed line-clamp-1" x-text="short(tool.description)"></span>
+														</span>
+													</label>
+												</template>
+											</div>
+										</div>
 									</template>
 								</div>
 							</section>
@@ -219,12 +229,12 @@
 										<button type="button" class="button button-sm button-outline" @click="adding = !adding" :aria-expanded="adding" data-testid="agent-builder-add-connector">
 											<i class="ti ti-plus"></i>{{ __('Add a connector') }}
 										</button>
-										<div class="w-64 menu" :data-open="adding ? '' : null">
+										<div class="w-80 max-w-[calc(100vw-2rem)] menu" :data-open="adding ? '' : null">
 											<template x-for="item in addable()" :key="item.toolkit">
 												<button type="button" class="menu-item" @click="addConnector(item.toolkit)">
-													<x-avatar class="avatar-xs contain" :src="item.logo" icon="plug-connected"></x-avatar>
-													<span class="grow" x-text="item.label"></span>
-													<span class="badge" x-show="!item.connected">{{ __('to connect') }}</span>
+													<x-avatar class="avatar-xs contain shrink-0" :src="item.logo" icon="plug-connected"></x-avatar>
+													<span class="min-w-0 truncate grow text-start" x-text="item.label"></span>
+													<span class="text-xs text-content-dimmed shrink-0" x-show="!item.connected">{{ __('to connect') }}</span>
 												</button>
 											</template>
 										</div>
@@ -393,7 +403,9 @@
 					<a href="/app/workspace#agents" class="w-full button button-outline">{{ p__('button', 'Cancel') }}</a>
 				</div>
 			</form>
-		</x-form>
+			</x-form>
+			</div>
+		</div>
 	</template>
 </div>
 {% endblock %}

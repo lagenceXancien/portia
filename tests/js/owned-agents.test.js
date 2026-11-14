@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../resources/assets/js/app/agent-api.js', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
-import { asked, bodyOf, copyOf, draftOf, left, refusal } from '../../resources/assets/js/app/owned-agents.js';
+import { asked, bodyOf, copyOf, draftOf, groupTools, left, refusal, shortDescription } from '../../resources/assets/js/app/owned-agents.js';
 
 describe('the Agents a workspace owner makes (11/11, lot 3)', () => {
     it('counts what the plan still allows', () => {
@@ -61,6 +61,14 @@ describe('the Agents a workspace owner makes (11/11, lot 3)', () => {
         expect(draftOf(null, [model], { models: [] })).toMatchObject({ copy_of: 'm1', name: 'Lecteur de brief' });
         // Changing an Agent already made never sends it again.
         expect(bodyOf({ ...copy, id: 'a1', revision: 2 })).not.toHaveProperty('copy_of');
+    });
+
+    it('groups the actions by kind and says each in one sentence (14/11)', () => {
+        const tools = ['generate_image', 'read_work', 'read_selected_document', 'mount_takes', 'something_new'].map((name) => ({ name }));
+        expect(groupTools(tools).map((group) => [group.key, group.tools.map((tool) => tool.name)])).toEqual([
+            ['documents', ['read_selected_document']], ['media', ['generate_image']], ['montage', ['mount_takes']], ['work', ['read_work']], ['other', ['something_new']],
+        ]);
+        expect(shortDescription('Agent Claude seulement : range dans la Bibliothèque une image. Puis le reste.')).toBe('range dans la Bibliothèque une image.');
     });
 
     it('reads what a link from the Processes chat asks for', () => {
