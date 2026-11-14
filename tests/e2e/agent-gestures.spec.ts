@@ -64,3 +64,20 @@ test('The trial CRM page lists what the Agent wrote in it', async ({ page, baseU
   await page.screenshot({ path: 'test-results/agent-gestes/3-crm-essai.png', fullPage: true });
   expect(errors).toEqual([]);
 });
+
+// 14/11: a folder opens a chat about itself, the folder already joined, for its Agents to work in it.
+test('A folder opens a chat with itself joined', async ({ page, baseURL }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/app/tasks');
+  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
+  const name = `Prospect chat ${Date.now()}`;
+  const folder = await api(page, baseURL, 'post', '/api/work-folders', { name, type: 'client' });
+
+  await page.goto(`/app/work-folders/${folder.id}`);
+  await page.getByTestId('folder-chat-button').click();
+  await page.waitForURL((url) => url.pathname === '/app/chat' && url.searchParams.get('work_folder_id') === folder.id);
+  await expect(page.getByText(name).first()).toBeVisible({ timeout: 30_000 });
+  await page.screenshot({ path: 'test-results/agent-gestes/4-discuter.png' });
+  expect(errors).toEqual([]);
+});
