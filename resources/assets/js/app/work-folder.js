@@ -392,6 +392,8 @@ export function workFolderView() {
   Alpine.data('folderProcesses', (folderId) => ({
     runs: [],
     processes: [],
+    // What the folder's Agents wait for (lot 2 of « Processus par consigne », 14/11).
+    waits: [],
     me: null,
     loading: true,
     choice: '',
@@ -407,7 +409,8 @@ export function workFolderView() {
       this.load();
       // A step answered or ticked in the task card moves the run on (lot 1, 09/11).
       window.addEventListener('task-changed', (event) => {
-        if (event.detail?.task?.metadata?.process_run) this.load();
+        const metadata = event.detail?.task?.metadata;
+        if (metadata?.process_run || metadata?.agent_mission) this.load();
       });
     },
 
@@ -448,6 +451,7 @@ export function workFolderView() {
       try {
         const data = (await api.get(`/work-folders/${folderId}/processes`, {}, { errorHandler: false })).data;
         this.runs = data.runs || [];
+        this.waits = data.waits || [];
         this.processes = data.processes || [];
         this.me = data.me;
         this.choice = this.choice || this.processes[0]?.id || '';

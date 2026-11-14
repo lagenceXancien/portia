@@ -37,6 +37,7 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
         private ?TaskNotices $notices = null,
         private ?\AgentWork\Application\MissionSourceEvents $missionEvents = null,
         private ?\Presentation\Services\ProcessRuns $processes = null,
+        private ?\AgentWork\Application\MissionWaits $waits = null,
     ) {
     }
 
@@ -121,6 +122,8 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
         }
         // A process step's task done: its process moves on now, not at the next minute (trou n°13).
         $this->processes?->taskChanged($task);
+        // An Agent waiting for it is woken at the next minute (lot 2, 14/11).
+        $this->waits?->taskChanged($task);
 
         return new JsonResponse(new WorkFolderTaskResource($task, $user));
     }

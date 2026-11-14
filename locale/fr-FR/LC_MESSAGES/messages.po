@@ -50469,3 +50469,12 @@ msgstr "Refusé. La raison est transmise."
 
 msgid "The Agent “:agent” gives you the task “:title”"
 msgstr "L’Agent « :agent » vous confie la tâche « :title »"
+
+msgid "waits, and resumes on its own"
+msgstr "attend, et reprendra seul"
+
+msgid "At the latest on :date"
+msgstr "Au plus tard le :date"
+
+msgid "The Agent “:agent” could not resume its work (:reason). Open it to resume it by hand."
+msgstr "L’Agent « :agent » n’a pas pu reprendre son travail (:reason). Ouvrez-le pour le reprendre à la main."

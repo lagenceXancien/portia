@@ -283,7 +283,7 @@ final class MissionTools implements MissionToolRegistryInterface
         if ($name === self::TRACKING && $this->tracking !== null) {
             return $this->tracking->tool();
         }
-        if (in_array($name, MissionGestures::NAMES, true)) {
+        if (in_array($name, MissionGestures::ALL, true)) {
             $types = array_column($mission['payload']['sources'] ?? [], 'type');
             if ($this->gestures === null || !in_array($name, MissionGestures::names($mission, $types), true)) { throw new MissionException('tool_not_allowed', 403); }
             return $this->gestures->tool($name);
