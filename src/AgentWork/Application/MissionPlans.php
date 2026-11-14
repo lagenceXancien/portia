@@ -106,7 +106,12 @@ final class MissionPlans
             ];
         }
         usort($shown, static fn (array $a, array $b): int => $b['updated_at'] <=> $a['updated_at']);
+        // One card per Agent (14/11): each message in the chat starts a new work, and the older plan only went stale.
+        $latest = [];
+        foreach ($shown as $plan) {
+            $latest[$plan['agent']] ??= $plan;
+        }
 
-        return array_slice($shown, 0, 10);
+        return array_slice(array_values($latest), 0, 10);
     }
 }

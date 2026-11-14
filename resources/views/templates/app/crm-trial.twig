@@ -9,7 +9,7 @@
 	agency's prospect tracking sheet. Read only; the Agent writes through its MCP connection.
 #}
 {% set sale_types = {paid_reco: __('Paid recommendation'), production: __('Production'), free_reco: __('Free recommendation'), tender: __('Call for tenders')} %}
-{% set statuses = {open: __('Open'), won: __('Won'), lost: __('Lost'), standby: __('Stand-by')} %}
+{% set statuses = {open: p__('deal', 'Open'), won: __('Won'), lost: __('Lost'), standby: __('Stand-by')} %}
 
 {% block template %}
 <div class="flex flex-col gap-6 p-4 mx-auto w-full max-w-6xl lg:px-6 lg:pt-10 lg:pb-8" data-testid="crm-trial">
@@ -80,7 +80,7 @@
 			<table class="w-full text-sm">
 				<thead>
 					<tr class="border-b border-line-dimmed">
-						{% for column in [__('Company'), __('Contact'), __('Sale'), __('Stage'), __('Status'), __('Dates'), __('Last change')] %}
+						{% for column in [__('Company'), __('Contact'), __('Sale'), p__('deal', 'Stage'), __('Status'), __('Dates'), __('Last change')] %}
 							<th scope="col" class="px-3 py-2.5 text-xs font-semibold whitespace-nowrap text-start text-content-dimmed">{{ column }}</th>
 						{% endfor %}
 					</tr>
