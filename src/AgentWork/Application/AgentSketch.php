@@ -29,6 +29,7 @@ final class AgentSketch
         // The text model the platform already set for short writing jobs (Settings › titles).
         #[Inject('option.features.titler.model')]
         private ?string $model = null,
+        private ?\Shared\Infrastructure\Services\WorkspaceModelAccessService $access = null,
     ) {}
 
     /**
@@ -36,7 +37,7 @@ final class AgentSketch
      * @param list<array{toolkit:string,label:string}> $connectors
      * @return array<string,mixed> the sheet, ready for the form
      */
-    public function sketch(WorkspaceEntity $workspace, string $description, array $models, array $connectors): array
+    public function sketch(WorkspaceEntity $workspace, string $description, array $models, array $connectors, ?string $writer = null): array
     {
         $description = trim($description);
         if (mb_strlen($description) < 10 || mb_strlen($description) > 4000) {
@@ -45,7 +46,10 @@ final class AgentSketch
         if ($models === []) {
             throw new MissionException('agent_base_required', 422);
         }
-        $model = new Model($this->model ?: self::DEFAULT_MODEL);
+        // The model chosen in the chat bar writes it, within the plan (assertCanConsume); else the platform's.
+        $writer = trim((string) $writer);
+        $allowed = $writer !== '' && ($this->access === null || $this->access->isAccessible($workspace, $writer));
+        $model = new Model($allowed ? $writer : ($this->model ?: self::DEFAULT_MODEL));
         $this->billing->assertCanConsume($workspace, $model);
         $tools = $models[0]['tools'];
 

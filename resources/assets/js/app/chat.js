@@ -717,6 +717,10 @@ export function chat() {
         // Hosted outside the Chat: post the message for real, then join the
         // conversation where the answer is written.
         handoff: Boolean(options.handoff),
+        // Hosted to write something else than a message (14/11, the Agent's description): the text, the files
+        // and the model chosen in the bar go to the host page as « composer-intercept »; nothing is posted.
+        intercept: Boolean(options.intercept),
+        placeholderText: options.placeholder || '',
         preserveCurrentUrl: Boolean(options.preserveCurrentUrl),
         disableHistory: Boolean(options.disableHistory),
         // Inside the floating brainstorm panel an answer goes to the host
@@ -4081,6 +4085,14 @@ export function chat() {
 
             if (!this.adapter?.model?.granted) {
                 this.error(__('No chat models are available on your plan.'));
+                return;
+            }
+
+            if (this.intercept) {
+                const text = (this.prompt || '').trim();
+                if (text) {
+                    window.dispatchEvent(new CustomEvent('composer-intercept', { detail: { prompt: text, model: runnableModel, files: [...this.files] } }));
+                }
                 return;
             }
 
