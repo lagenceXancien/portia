@@ -50691,3 +50691,17 @@ msgstr "Lit"
 
 msgid "Writes"
 msgstr "Écrit"
+
+msgid "Search an action"
+msgstr "Chercher une action"
+
+msgctxt "actions"
+msgid "All"
+msgstr "Toutes"
+
+msgid "Reads only"
+msgstr "Lectures seules"
+
+msgctxt "actions"
+msgid "None"
+msgstr "Aucune"

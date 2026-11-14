@@ -151,8 +151,14 @@
 							<summary class="text-sm font-medium cursor-pointer" x-text="connectorActionsLabel(toolkit)"></summary>
 							<p class="mt-2 text-xs text-content-dimmed">{{ __('Untick what this agent never needs: it is lighter, and cheaper, at every run.') }}</p>
 							<p class="mt-2 text-sm text-content-dimmed" x-show="!connectorActions[toolkit]">{{ __('Loading…') }}</p>
+							<div class="flex flex-wrap gap-2 items-center mt-2" x-show="connectorActions[toolkit]?.length">
+								<input type="search" class="input input-sm grow" :aria-label="'{{ __('Search an action')|e('js') }}'" placeholder="{{ __('Search an action') }}" x-model="connectorActionsQuery[toolkit]">
+								<button type="button" class="button button-sm button-outline" @click="setConnectorActions(toolkit, 'all')">{{ p__('actions', 'All') }}</button>
+								<button type="button" class="button button-sm button-outline" @click="setConnectorActions(toolkit, 'reads')">{{ __('Reads only') }}</button>
+								<button type="button" class="button button-sm button-outline" @click="setConnectorActions(toolkit, 'none')">{{ p__('actions', 'None') }}</button>
+							</div>
 							<ul class="flex overflow-y-auto flex-col gap-1 mt-2 max-h-80">
-								<template x-for="action in connectorActions[toolkit] || []" :key="action.slug">
+								<template x-for="action in shownConnectorActions(toolkit)" :key="action.slug">
 									<li>
 										<label class="flex gap-2 items-start py-1 text-sm cursor-pointer">
 											<input type="checkbox" class="mt-1" :checked="connectorActionOn(toolkit, action.slug)" @change="toggleConnectorAction(toolkit, action.slug, $event.target.checked)">
