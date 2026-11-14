@@ -1,0 +1,388 @@
+{% extends "/layouts/main.twig" %}
+{% set active_menu = '/app/workspace' %}
+{% block title %}{{ agent_id ? __('Edit the Agent') : __('New Agent') }}{% endblock %}
+{#
+	The owner of a shared workspace makes or changes an Agent (14/11, after Claude Console, rendered in V5):
+	« What do you want to build? » — describe it, pick a model or start blank — then the sheet in sections,
+	the title and what it is for on the left, the settings on the right. Logic in owned-agents.js (agentBuilder).
+#}
+{% block template %}
+<div class="flex flex-col gap-6 mx-auto w-full max-w-5xl" x-data="agentBuilder({{ agent_id|json_encode }})" data-testid="agent-builder">
+	<nav class="flex gap-2 items-center text-sm text-content-dimmed" aria-label="{{ __('Breadcrumb') }}">
+		<a href="/app/workspace#agents" class="hover:text-content">{{ __('Agents') }}</a>
+		<span aria-hidden="true">/</span>
+		<span class="truncate text-content" x-text="draft?.id ? draft.name : '{{ __('New Agent')|e('js') }}'"></span>
+	</nav>
+
+	<template x-if="!loaded">
+		<div class="h-64 rounded-2xl loading" aria-hidden="true"></div>
+	</template>
+
+	<template x-if="loaded && failed">
+		<div class="flex flex-col gap-3 items-start p-6 box">
+			<h1>{{ __('This Agent can’t be opened here') }}</h1>
+			<p class="text-sm text-content-dimmed">{{ __('Only the owner of a shared workspace makes and changes its Agents.') }}</p>
+			<a href="/app/workspace#agents" class="button button-sm button-outline">{{ __('Back to the Agents') }}</a>
+		</div>
+	</template>
+
+	{# ── What do you want to build? ─────────────────────────────────────────── #}
+	<template x-if="loaded && !failed && step === 'start'">
+		<section class="flex flex-col gap-8 items-center py-8" data-testid="agent-builder-start">
+			<div class="flex flex-col gap-2 text-center">
+				<h1 class="text-3xl">{{ __('What do you want to build?') }}</h1>
+				<p class="text-content-dimmed">{{ __('Describe your Agent, or start from a model.') }}</p>
+				<p class="text-xs text-content-dimmed" x-show="left !== null" x-text="left === 0 ? '{{ __('Your plan’s number of Agents is reached.')|e('js') }}' : '{{ __(':count more allowed by your plan.')|e('js') }}'.replace(':count', left)"></p>
+			</div>
+
+			<template x-if="scratch.models.length">
+				<form class="relative w-full max-w-3xl" @submit.prevent="generate()">
+					<label for="agent-describe" class="sr-only">{{ __('Describe your Agent') }}</label>
+					<textarea id="agent-describe" class="pe-16 text-base rounded-2xl input min-h-32" rows="4" maxlength="4000" x-model="describe" :disabled="sketching || full"
+						@keydown.enter="if ($event.metaKey || $event.ctrlKey) { $event.preventDefault(); generate(); }"
+						placeholder="{{ __('An Agent that follows our new prospects: it asks the questions of the record, creates the company in the CRM and drafts the e-mails in Outlook…')|e('html_attr') }}"></textarea>
+					<button type="submit" class="flex absolute bottom-3 justify-center items-center p-0 rounded-full end-3 size-10 button button-accent" :disabled="sketching || full || describe.trim().length < 10" aria-label="{{ __('Prepare the sheet') }}" x-tooltip.raw="{{ __('Prepare the sheet') }}">
+						<i class="text-lg ti" :class="sketching ? 'ti-loader-2 animate-spin' : 'ti-arrow-up'"></i>
+					</button>
+					<p class="mt-2 text-xs text-center text-content-dimmed" x-text="sketching ? '{{ __('The AI is preparing the sheet… you will read it before anything is made.')|e('js') }}' : '{{ __('The AI fills the sheet from your words; you read and change it before saving.')|e('js') }}'"></p>
+				</form>
+			</template>
+
+			<div class="grid gap-3 w-full md:grid-cols-2 lg:grid-cols-3" x-show="models.length">
+				<template x-for="model in models" :key="model.id">
+					<button type="button" class="flex flex-col gap-2 p-4 text-start transition-colors box hover:border-line min-h-36 disabled:opacity-50" :disabled="full" @click="fromModel(model)" data-testid="agent-builder-model">
+						<span class="font-semibold" x-text="model.name"></span>
+						<span class="text-sm text-content-dimmed line-clamp-3" x-text="model.description"></span>
+						<span class="flex gap-2 justify-between items-center mt-auto w-full">
+							<span class="flex -space-x-1.5">
+								<template x-for="toolkit in (model.sheet?.connectors || [])" :key="toolkit">
+									<span class="flex overflow-hidden justify-center items-center bg-white rounded-full border size-6 border-line-dimmed" :title="connector(toolkit).label">
+										<template x-if="connector(toolkit).logo"><img :src="connector(toolkit).logo" alt="" class="object-contain size-4"></template>
+										<template x-if="!connector(toolkit).logo"><span class="text-[10px] font-semibold text-black" x-text="connector(toolkit).label.slice(0, 1)"></span></template>
+									</span>
+								</template>
+							</span>
+							<span class="flex gap-1 items-center text-xs text-content-dimmed" x-show="model.sheet?.automation"><i class="ti ti-clock"></i>{{ __('Works alone') }}</span>
+						</span>
+					</button>
+				</template>
+			</div>
+
+			<p class="text-sm text-content-dimmed" x-show="scratch.models.length">
+				{{ __('Or') }} <button type="button" class="underline hover:text-content" :disabled="full" @click="blank()" data-testid="agent-builder-blank">{{ __('start from a blank Agent') }}</button>.
+			</p>
+		</section>
+	</template>
+
+	{# ── The sheet ──────────────────────────────────────────────────────────── #}
+	<template x-if="loaded && !failed && step === 'sheet' && draft">
+		<form class="flex flex-col" @submit.prevent="submit()" data-testid="agent-builder-sheet">
+			<div class="flex flex-col gap-1 pb-6">
+				<h1 x-text="draft.id ? '{{ __('Edit the Agent')|e('js') }}' : '{{ __('Make an Agent')|e('js') }}'"></h1>
+				<p class="text-content-dimmed" x-text="draft.id ? '{{ __('Change what it does and what it may do. The next works follow at once.')|e('js') }}' : '{{ __('Read what is filled in, change what you want, then make it.')|e('js') }}'"></p>
+			</div>
+
+			{# Starting point: describe it again, or copy another model (a new Agent only). #}
+			<template x-if="!draft.id">
+				<section class="py-5 border-t border-line-dimmed">
+					<button type="button" class="flex gap-2 items-center font-semibold" @click="startOpen = !startOpen" :aria-expanded="startOpen">
+						<i class="text-sm ti ti-chevron-right transition-transform" :class="startOpen && 'rotate-90'" aria-hidden="true"></i>{{ __('Starting point') }}
+					</button>
+					<div class="flex flex-col gap-3 mt-4" x-show="startOpen" x-cloak>
+						<div class="w-full tabs" role="tablist">
+							<button type="button" role="tab" class="grow" :class="startTab === 'describe' && 'active'" :aria-selected="startTab === 'describe'" @click="startTab = 'describe'" x-show="scratch.models.length">{{ __('Describe your Agent') }}</button>
+							<button type="button" role="tab" class="grow" :class="startTab === 'model' && 'active'" :aria-selected="startTab === 'model'" @click="startTab = 'model'" x-show="models.length">{{ __('Model') }}</button>
+						</div>
+						<template x-if="startTab === 'describe'">
+							<div class="flex flex-col gap-2">
+								<textarea class="input" rows="3" maxlength="4000" x-model="describe" :disabled="sketching" aria-label="{{ __('Describe your Agent') }}" placeholder="{{ __('What it does, for whom, with which tools…')|e('html_attr') }}"></textarea>
+								<div class="flex gap-3 justify-end items-center">
+									<span class="text-xs text-content-dimmed">{{ __('Replaces the sheet below.') }}</span>
+									<button type="button" class="button button-sm button-outline" :disabled="sketching || describe.trim().length < 10" @click="generate()">
+										<i class="ti" :class="sketching ? 'ti-loader-2 animate-spin' : 'ti-sparkles'"></i>{{ __('Generate') }}
+									</button>
+								</div>
+							</div>
+						</template>
+						<template x-if="startTab === 'model'">
+							<div class="grid gap-2 md:grid-cols-2">
+								<template x-for="model in models" :key="model.id">
+									<button type="button" class="flex flex-col gap-1 p-3 text-start box hover:border-line" :class="draft.copy_of === model.id && 'border-content'" @click="fromModel(model)">
+										<span class="text-sm font-semibold" x-text="model.name"></span>
+										<span class="text-xs text-content-dimmed line-clamp-2" x-text="model.description"></span>
+									</button>
+								</template>
+							</div>
+						</template>
+					</div>
+				</section>
+			</template>
+
+			{# General #}
+			<section class="grid gap-6 py-8 border-t border-line-dimmed md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+				<div>
+					<h2 class="text-base">{{ __('General') }}</h2>
+					<p class="mt-1 text-sm text-content-dimmed">{{ __('Who this Agent is, and how it works for you.') }}</p>
+				</div>
+				<div class="flex flex-col gap-5">
+					<div class="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+						<div>
+							<label for="agent-name">{{ p__('label', 'Name') }}</label>
+							<input id="agent-name" type="text" class="mt-2 input" required maxlength="120" x-model="draft.name" placeholder="{{ __('E.g. New prospect')|e('html_attr') }}">
+						</div>
+						<div>
+							<label for="agent-role">{{ p__('label', 'Role') }} <span class="font-normal text-content-dimmed">{{ __('(optional)') }}</span></label>
+							<input id="agent-role" type="text" class="mt-2 input" maxlength="40" x-model="draft.role" placeholder="{{ __('E.g. Analyst')|e('html_attr') }}">
+						</div>
+					</div>
+					<template x-if="own">
+						<div>
+							<label for="agent-model">{{ p__('label', 'AI model') }}</label>
+							<select id="agent-model" class="mt-2 input md:w-2/3" x-model="draft.model" required>
+								<template x-for="model in modelChoices()" :key="model.id">
+									<option :value="model.id" x-text="model.label" :selected="draft.model === model.id"></option>
+								</template>
+							</select>
+							<p class="mt-1 text-xs text-content-dimmed">{{ __('The models of your plan. A stronger model works better and costs more credits.') }}</p>
+						</div>
+					</template>
+					<div>
+						<label for="agent-usage">{{ p__('label', 'When to call it') }} <span class="font-normal text-content-dimmed">{{ __('(optional)') }}</span></label>
+						<textarea id="agent-usage" class="mt-2 input" rows="2" maxlength="500" x-model="draft.usage" placeholder="{{ __('What it is for. The chat reads this to choose the right Agent.')|e('html_attr') }}"></textarea>
+					</div>
+					<div>
+						<label for="agent-instructions" x-text="own ? '{{ p__('label', 'Instructions')|e('js') }}' : '{{ p__('label', 'Your instructions')|e('js') }}'"></label>
+						<textarea id="agent-instructions" class="mt-2 font-normal leading-relaxed input" :rows="own ? 14 : 6" :maxlength="own ? 20000 : 8000" :required="own" x-model="draft.instructions"
+							placeholder="{{ __('Its whole job, in your words: the steps, who does what, what it must never do.')|e('html_attr') }}"></textarea>
+						<p class="mt-1 text-xs text-content-dimmed" x-show="!own">{{ __('They come after the rules of the starting model, which stay.') }}</p>
+					</div>
+				</div>
+			</section>
+
+			<template x-if="own">
+				<div class="flex flex-col">
+					{# What it can do in Portia #}
+					<section class="grid gap-6 py-8 border-t border-line-dimmed md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" x-show="toolList().length">
+						<div>
+							<h2 class="text-base">{{ __('What it can do') }} <span class="font-normal text-content-dimmed">{{ __('(optional)') }}</span></h2>
+							<p class="mt-1 text-sm text-content-dimmed">{{ __('Its actions in Portia: read a document, file a deliverable, make an image… Each one ticked is read again at every run.') }}</p>
+						</div>
+						<div class="rounded-2xl border border-line-dimmed">
+							<div class="flex gap-3 items-center p-4">
+								<span class="flex justify-center items-center rounded-xl border size-10 border-line-dimmed shrink-0" aria-hidden="true"><i class="text-lg ti ti-briefcase"></i></span>
+								<div class="min-w-0 grow">
+									<div class="font-semibold">{{ __('Portia actions') }}</div>
+									<div class="text-xs text-content-dimmed" x-text="'{{ __(':selected of :total actions')|e('js') }}'.replace(':selected', toolCount()).replace(':total', toolList().length)"></div>
+								</div>
+							</div>
+							<button type="button" class="flex gap-2 items-center px-4 py-3 w-full text-sm border-t border-line-dimmed hover:bg-intermediate" @click="toolsOpen = !toolsOpen" :aria-expanded="toolsOpen">
+								<i class="text-xs ti ti-chevron-right transition-transform" :class="toolsOpen && 'rotate-90'" aria-hidden="true"></i>
+								<span>{{ __('Choose its actions') }}</span>
+								<span class="badge" x-text="toolCount()"></span>
+							</button>
+							<ul class="flex flex-col p-2 border-t border-line-dimmed" x-show="toolsOpen" x-cloak>
+								<template x-for="tool in toolList()" :key="tool.name">
+									<li>
+										<label class="flex gap-3 items-start p-2 rounded-lg cursor-pointer hover:bg-intermediate">
+											<input type="checkbox" class="mt-1" :checked="toolOn(tool.name)" @change="toggleTool(tool.name, $event.target.checked)">
+											<span class="min-w-0">
+												<span class="block text-sm font-medium" x-text="tool.label"></span>
+												<span class="text-xs text-content-dimmed line-clamp-2" x-text="short(tool.description)"></span>
+											</span>
+										</label>
+									</li>
+								</template>
+							</ul>
+						</div>
+					</section>
+
+					{# Connectors #}
+					<section class="grid gap-6 py-8 border-t border-line-dimmed md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+						<div>
+							<h2 class="text-base">{{ __('Connectors') }} <span class="font-normal text-content-dimmed">{{ __('(optional)') }}</span></h2>
+							<p class="mt-1 text-sm text-content-dimmed">{{ __('Outlook, Gmail, Drive… It uses them with the account of the person who launches it.') }}</p>
+						</div>
+						<div class="flex flex-col gap-3">
+							<template x-for="toolkit in draft.connectors" :key="toolkit">
+								<div class="rounded-2xl border border-line-dimmed" data-testid="agent-builder-connector">
+									<div class="flex gap-3 items-center p-4">
+										<span class="flex overflow-hidden justify-center items-center bg-white rounded-xl border size-10 border-line-dimmed shrink-0" aria-hidden="true">
+											<template x-if="connector(toolkit).logo"><img :src="connector(toolkit).logo" alt="" class="object-contain size-6"></template>
+											<template x-if="!connector(toolkit).logo"><span class="font-semibold text-black" x-text="connector(toolkit).label.slice(0, 1)"></span></template>
+										</span>
+										<div class="min-w-0 grow">
+											<div class="font-semibold" x-text="connector(toolkit).label"></div>
+											<div class="text-xs text-content-dimmed" x-text="connectorSummary(toolkit)"></div>
+										</div>
+										<button type="button" class="flex justify-center items-center rounded-lg size-8 text-content-dimmed hover:bg-intermediate hover:text-content" @click="removeConnector(toolkit)" :aria-label="'{{ __('Remove :name')|e('js') }}'.replace(':name', connector(toolkit).label)"><i class="ti ti-x"></i></button>
+									</div>
+									<button type="button" class="flex gap-2 items-center px-4 py-3 w-full text-sm border-t border-line-dimmed hover:bg-intermediate" @click="toggleConnectorOpen(toolkit)" :aria-expanded="!!connectorOpen[toolkit]">
+										<i class="text-xs ti ti-chevron-right transition-transform" :class="connectorOpen[toolkit] && 'rotate-90'" aria-hidden="true"></i>
+										<span>{{ __('Choose its actions') }}</span>
+									</button>
+									<div class="flex flex-col gap-2 p-3 border-t border-line-dimmed" x-show="connectorOpen[toolkit]" x-cloak>
+										<p class="text-sm text-content-dimmed" x-show="!connectorActions[toolkit]">{{ __('Loading…') }}</p>
+										<div class="flex flex-wrap gap-2 items-center" x-show="connectorActions[toolkit]?.length">
+											<input type="search" class="input input-sm grow" placeholder="{{ __('Search an action') }}" aria-label="{{ __('Search an action') }}" x-model="connectorQuery[toolkit]">
+											<div class="tabs tabs-sm">
+												<button type="button" @click="setConnectorActions(toolkit, 'all')">{{ p__('actions', 'All') }}</button>
+												<button type="button" @click="setConnectorActions(toolkit, 'reads')">{{ __('Reads only') }}</button>
+												<button type="button" @click="setConnectorActions(toolkit, 'none')">{{ p__('actions', 'None') }}</button>
+											</div>
+										</div>
+										<ul class="flex overflow-y-auto flex-col max-h-72">
+											<template x-for="action in shownConnectorActions(toolkit)" :key="action.slug">
+												<li>
+													<label class="flex gap-3 items-start p-2 rounded-lg cursor-pointer hover:bg-intermediate">
+														<input type="checkbox" class="mt-1" :checked="connectorActionOn(toolkit, action.slug)" @change="toggleConnectorAction(toolkit, action.slug, $event.target.checked)">
+														<span class="min-w-0">
+															<span class="block text-sm font-medium" x-text="action.slug"></span>
+															<span class="block text-xs text-content-dimmed" x-text="(action.read_only ? '{{ __('Reads')|e('js') }}' : '{{ __('Writes')|e('js') }}') + (action.description ? ' · ' + action.description : '')"></span>
+														</span>
+													</label>
+												</li>
+											</template>
+										</ul>
+									</div>
+								</div>
+							</template>
+
+							<div class="relative" @click.outside="adding = false" x-show="addable().length">
+								<button type="button" class="flex gap-2 items-center px-1 text-sm font-medium hover:text-content-dimmed" @click="adding = !adding" :aria-expanded="adding" data-testid="agent-builder-add-connector">
+									<i class="ti ti-plus"></i>{{ __('Add a connector') }}
+								</button>
+								<div class="absolute z-10 mt-2 w-72 menu menu-tl" :data-open="adding ? '' : null" x-show="adding" x-cloak>
+									<template x-for="row in addable()" :key="row.toolkit">
+										<button type="button" class="menu-item" @click="addConnector(row.toolkit)">
+											<span class="flex overflow-hidden justify-center items-center bg-white rounded-full border size-5 border-line-dimmed shrink-0">
+												<template x-if="row.logo"><img :src="row.logo" alt="" class="object-contain size-3.5"></template>
+											</span>
+											<span class="grow text-start" x-text="row.label"></span>
+											<span class="text-xs text-content-dimmed" x-show="!row.connected">{{ __('to connect') }}</span>
+										</button>
+									</template>
+								</div>
+							</div>
+
+							<label class="flex gap-3 items-start mt-2 cursor-pointer">
+								<input type="checkbox" class="mt-1" x-model="draft.mcp">
+								<span>
+									<span class="block font-medium">{{ __('MCP connections') }}</span>
+									<span class="block text-sm text-content-dimmed">{{ __('The custom servers the workspace or the person connected.') }}</span>
+								</span>
+							</label>
+						</div>
+					</section>
+
+					{# With the team: the gestures #}
+					<section class="grid gap-6 py-8 border-t border-line-dimmed md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+						<div>
+							<h2 class="text-base">{{ __('With the team') }} <span class="font-normal text-content-dimmed">{{ __('(optional)') }}</span></h2>
+							<p class="mt-1 text-sm text-content-dimmed">{{ __('What it may do with people when its work has a folder. Nothing until you allow it.') }}</p>
+						</div>
+						<div class="flex flex-col divide-y divide-line-dimmed">
+							{% for gesture in [
+								{name: 'folder_give_task', label: __('Give a task'), hint: __('To a person or a position, with a due date: it shows in My tasks.')},
+								{name: 'folder_request_approval', label: __('Ask for an approval'), hint: __('A person approves or refuses, with a reason.')},
+								{name: 'folder_notify', label: __('Notify someone'), hint: __('By the bell and by e-mail, with a link to the folder.')},
+								{name: 'folder_set_stage', label: __('Set the folder’s stage'), hint: __('Shown on the folders board.')},
+								{name: 'folder_create_subfolders', label: __('Create sub-folders'), hint: __('Projects inside the work’s folder.')},
+							] %}
+								<div class="flex flex-wrap gap-3 justify-between items-center py-3 first:pt-0">
+									<div class="min-w-0">
+										<div class="font-medium">{{ gesture.label }}</div>
+										<p class="text-sm text-content-dimmed">{{ gesture.hint }}</p>
+									</div>
+									<div class="tabs tabs-sm shrink-0" role="radiogroup" aria-label="{{ gesture.label }}">
+										<button type="button" role="radio" :class="gestureMode('{{ gesture.name }}') === 'off' && 'active'" :aria-checked="gestureMode('{{ gesture.name }}') === 'off'" @click="setGestureMode('{{ gesture.name }}', 'off')">{{ p__('gesture', 'No') }}</button>
+										<button type="button" role="radio" :class="gestureMode('{{ gesture.name }}') === 'on' && 'active'" :aria-checked="gestureMode('{{ gesture.name }}') === 'on'" @click="setGestureMode('{{ gesture.name }}', 'on')">{{ p__('gesture', 'Yes') }}</button>
+										<button type="button" role="radio" :class="gestureMode('{{ gesture.name }}') === 'ask' && 'active'" :aria-checked="gestureMode('{{ gesture.name }}') === 'ask'" @click="setGestureMode('{{ gesture.name }}', 'ask')">{{ __('With my approval') }}</button>
+									</div>
+								</div>
+							{% endfor %}
+						</div>
+					</section>
+
+					{# Access in Portia #}
+					<section class="grid gap-6 py-8 border-t border-line-dimmed md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+						<div>
+							<h2 class="text-base">{{ __('Access in Portia') }}</h2>
+							<p class="mt-1 text-sm text-content-dimmed">{{ __('What it may open and change. It never sees more than the person who launches it.') }}</p>
+						</div>
+						<div class="flex flex-col divide-y divide-line-dimmed">
+							{% for domain in [
+								{key: 'folders', label: __('Folders and tasks')},
+								{key: 'library', label: __('Library')},
+								{key: 'documents', label: __('Workspace documents')},
+								{key: 'media', label: __('Media')},
+								{key: 'pages', label: __('Pages')},
+							] %}
+								<div class="flex flex-wrap gap-3 justify-between items-center py-3 first:pt-0">
+									<div class="font-medium">{{ domain.label }}</div>
+									<div class="tabs tabs-sm shrink-0" role="radiogroup" aria-label="{{ domain.label }}">
+										{% for level in [{v: 'none', l: p__('portia-access', 'None')}, {v: 'read', l: p__('portia-access', 'Read')}, {v: 'ask', l: __('With my approval')}, {v: 'write', l: p__('portia-access', 'Change')}] %}
+											<button type="button" role="radio" :class="draft.portia_access.{{ domain.key }} === '{{ level.v }}' && 'active'" :aria-checked="draft.portia_access.{{ domain.key }} === '{{ level.v }}'" @click="draft.portia_access.{{ domain.key }} = '{{ level.v }}'">{{ level.l }}</button>
+										{% endfor %}
+									</div>
+								</div>
+							{% endfor %}
+						</div>
+					</section>
+				</div>
+			</template>
+
+			{# Budget and autonomy #}
+			<section class="grid gap-6 py-8 border-t border-line-dimmed md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+				<div>
+					<h2 class="text-base">{{ __('Budget and autonomy') }}</h2>
+					<p class="mt-1 text-sm text-content-dimmed">{{ __('Your limits, within your workspace’s credits.') }}</p>
+				</div>
+				<div class="flex flex-col gap-5">
+					<template x-if="own">
+						<div>
+							<label for="agent-run-budget">{{ __('Credits per run') }}</label>
+							<div class="flex gap-2 items-center mt-2">
+								<input id="agent-run-budget" type="number" min="1" step="1" class="input md:w-48" placeholder="2000" x-model="draft.run_budget">
+								<span class="text-sm text-content-dimmed">{{ __('credits') }}</span>
+							</div>
+							<p class="mt-1 text-xs text-content-dimmed">{{ __('What one run may spend, waits and wake-ups included. Past it, it does not resume on its own. Empty: 2,000.') }}</p>
+						</div>
+					</template>
+					<label class="flex gap-3 items-start cursor-pointer">
+						<input type="checkbox" class="mt-1" x-model="draft.automation">
+						<span>
+							<span class="block font-medium">{{ __('May work alone') }}</span>
+							<span class="block text-sm text-content-dimmed">{{ __('In routines and processes, with nobody in front of the screen.') }}</span>
+						</span>
+					</label>
+					<div x-show="draft.automation" x-cloak class="ps-7">
+						<label for="agent-alone-budget">{{ __('Budget per run alone') }}</label>
+						<div class="flex gap-2 items-center mt-2">
+							<input id="agent-alone-budget" type="number" min="1" step="1" class="input md:w-48" :required="draft.automation" x-model="draft.max_credits">
+							<span class="text-sm text-content-dimmed">{{ __('credits') }}</span>
+						</div>
+						<p class="mt-1 text-xs text-content-dimmed">{{ __('No run without anyone goes beyond it.') }}</p>
+					</div>
+					<template x-if="draft.id">
+						<label class="flex gap-3 items-start cursor-pointer">
+							<input type="checkbox" class="mt-1" x-model="draft.status">
+							<span>
+								<span class="block font-medium">{{ __('Active') }}</span>
+								<span class="block text-sm text-content-dimmed">{{ __('Paused, nobody is offered it and its routines wait.') }}</span>
+							</span>
+						</label>
+					</template>
+				</div>
+			</section>
+
+			<div class="flex sticky bottom-0 z-10 gap-2 justify-end py-4 border-t border-line-dimmed bg-main">
+				<a href="/app/workspace#agents" class="button button-outline">{{ p__('button', 'Cancel') }}</a>
+				<button type="submit" class="button button-accent" :disabled="saving" data-testid="agent-builder-save">
+					<i class="ti ti-loader-2 animate-spin" x-show="saving" x-cloak></i>
+					<span x-text="draft.id ? '{{ p__('button', 'Save changes')|e('js') }}' : '{{ p__('button', 'Make the Agent')|e('js') }}'"></span>
+				</button>
+			</div>
+		</form>
+	</template>
+</div>
+{% endblock %}

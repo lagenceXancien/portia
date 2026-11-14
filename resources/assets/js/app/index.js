@@ -16,7 +16,7 @@ import { __, loadLocaleCatalog } from '../base/translate.js';
 import { missionPrivacyReviews } from './mission-privacy-reviews.js';
 import { workspaceKnowledgeCard, workspaceKnowledgePresentation } from './workspace-knowledge.js';
 import { agentAccess, adminAccessLog } from './agent-access.js';
-import { ownedAgents } from './owned-agents.js';
+import { agentBuilder, ownedAgents } from './owned-agents.js';
 import { montageFrom, montagePick } from './montage.js';
 import { sharePointSources, sharePointSourcePicker } from './sharepoint-sources.js';
 import {
@@ -317,6 +317,8 @@ async function bootstrap() {
     // Positions and who sees which Agent, read by the workspace page (trou n°3).
     Alpine.store('agentAccess', agentAccess());
     Alpine.store('ownedAgents', ownedAgents());
+    // The page where the owner makes or changes an Agent (14/11, after Claude Console).
+    Alpine.data('agentBuilder', agentBuilder);
     montagePick();
     Alpine.start();
     window.Alpine = Alpine;

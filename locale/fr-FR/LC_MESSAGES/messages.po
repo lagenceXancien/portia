@@ -50779,3 +50779,144 @@ msgstr "Une des actions choisies n’est plus proposée. Décochez-la."
 
 msgid "Tick only what its work needs: it is lighter, and cheaper, at every run."
 msgstr "Cochez seulement ce dont son travail a besoin : il est plus léger, et moins cher, à chaque travail."
+
+msgid "Edit the Agent"
+msgstr "Modifier l’Agent"
+
+msgid "New Agent"
+msgstr "Nouvel Agent"
+
+msgid "This Agent can’t be opened here"
+msgstr "Cet Agent ne peut pas être ouvert ici"
+
+msgid "Only the owner of a shared workspace makes and changes its Agents."
+msgstr "Seul le propriétaire d’un espace partagé crée et modifie ses Agents."
+
+msgid "Back to the Agents"
+msgstr "Retour aux Agents"
+
+msgid "What do you want to build?"
+msgstr "Que voulez-vous créer ?"
+
+msgid "Describe your Agent, or start from a model."
+msgstr "Décrivez votre Agent, ou partez d’un modèle."
+
+msgid "Describe your Agent"
+msgstr "Décrire votre Agent"
+
+msgid "An Agent that follows our new prospects: it asks the questions of the record, creates the company in the CRM and drafts the e-mails in Outlook…"
+msgstr "Un Agent qui suit nos nouveaux prospects : il pose les questions de la fiche, crée la société dans le CRM et prépare les mails dans Outlook…"
+
+msgid "Prepare the sheet"
+msgstr "Préparer la fiche"
+
+msgid "The AI is preparing the sheet… you will read it before anything is made."
+msgstr "L’IA prépare la fiche… vous la relirez avant que rien ne soit créé."
+
+msgid "The AI fills the sheet from your words; you read and change it before saving."
+msgstr "L’IA remplit la fiche à partir de vos mots ; vous la relisez et la modifiez avant d’enregistrer."
+
+msgid "Works alone"
+msgstr "Travaille seul"
+
+msgid "Or"
+msgstr "Ou"
+
+msgid "start from a blank Agent"
+msgstr "partir d’un Agent vierge"
+
+msgid "Change what it does and what it may do. The next works follow at once."
+msgstr "Changez ce qu’il fait et ce qu’il peut faire. Ses prochains travaux suivent aussitôt."
+
+msgid "Read what is filled in, change what you want, then make it."
+msgstr "Relisez ce qui est rempli, changez ce que vous voulez, puis créez-le."
+
+msgid "Starting point"
+msgstr "Point de départ"
+
+msgid "What it does, for whom, with which tools…"
+msgstr "Ce qu’il fait, pour qui, avec quels outils…"
+
+msgid "Replaces the sheet below."
+msgstr "Remplace la fiche ci-dessous."
+
+msgid "Who this Agent is, and how it works for you."
+msgstr "Qui est cet Agent, et comment il travaille pour vous."
+
+msgid "E.g. New prospect"
+msgstr "Ex. : Nouveau prospect"
+
+msgid "(optional)"
+msgstr "(facultatif)"
+
+msgid "Its actions in Portia: read a document, file a deliverable, make an image… Each one ticked is read again at every run."
+msgstr "Ses actions dans Portia : lire un document, déposer un livrable, créer une image… Chacune cochée est relue à chaque travail."
+
+msgid "Portia actions"
+msgstr "Actions de Portia"
+
+msgid ":selected of :total actions"
+msgstr ":selected actions sur :total"
+
+msgid "Choose its actions"
+msgstr "Choisir ses actions"
+
+msgid "Outlook, Gmail, Drive… It uses them with the account of the person who launches it."
+msgstr "Outlook, Gmail, Drive… Il s’en sert avec le compte de la personne qui le lance."
+
+msgid "The custom servers the workspace or the person connected."
+msgstr "Les serveurs personnalisés que l’espace ou la personne a branchés."
+
+msgid "With the team"
+msgstr "Avec l’équipe"
+
+msgid "What it may do with people when its work has a folder. Nothing until you allow it."
+msgstr "Ce qu’il peut faire avec les personnes quand son travail a un dossier. Rien tant que vous ne l’autorisez pas."
+
+msgid "To a person or a position, with a due date: it shows in My tasks."
+msgstr "À une personne ou à un poste, avec une échéance : elle apparaît dans Mes tâches."
+
+msgid "With my approval"
+msgstr "Avec mon accord"
+
+msgid "What it may open and change. It never sees more than the person who launches it."
+msgstr "Ce qu’il peut ouvrir et modifier. Il ne voit jamais plus que la personne qui le lance."
+
+msgctxt "portia-access"
+msgid "None"
+msgstr "Aucun"
+
+msgctxt "portia-access"
+msgid "Read"
+msgstr "Lire"
+
+msgctxt "portia-access"
+msgid "Change"
+msgstr "Modifier"
+
+msgid "Budget and autonomy"
+msgstr "Budget et autonomie"
+
+msgid "Your limits, within your workspace’s credits."
+msgstr "Vos limites, dans les crédits de votre espace."
+
+msgid "What one run may spend, waits and wake-ups included. Past it, it does not resume on its own. Empty: 2,000."
+msgstr "Ce qu’un travail peut dépenser, attentes et reprises comprises. Au-delà, il ne reprend pas seul. Vide : 2 000."
+
+msgid "Budget per run alone"
+msgstr "Budget par travail en autonomie"
+
+msgid "No run without anyone goes beyond it."
+msgstr "Aucun travail sans personne ne va au-delà."
+
+msgid "All its actions"
+msgstr "Toutes ses actions"
+
+msgid "Describe the Agent in a sentence or two."
+msgstr "Décrivez l’Agent en une ou deux phrases."
+
+msgid "The AI couldn’t prepare the sheet. Try again, or fill it in yourself."
+msgstr "L’IA n’a pas pu préparer la fiche. Réessayez, ou remplissez-la vous-même."
+
+msgid "Your workspace has no credits left for this."
+msgstr "Votre espace n’a plus assez de crédits pour cela."

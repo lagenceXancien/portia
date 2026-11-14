@@ -13,6 +13,9 @@ export function refusal(code) {
         agent_base_required: __('Agents made from scratch are not offered yet. Start from a model.'),
         agent_tool_unavailable: __('One of the chosen actions is no longer offered. Untick it.'),
         workspace_owner_required: __('Only the owner of a shared workspace makes Agents.'),
+        agent_sketch_description_invalid: __('Describe the Agent in a sentence or two.'),
+        agent_sketch_failed: __('The AI couldn’t prepare the sheet. Try again, or fill it in yourself.'),
+        insufficient_credits: __('Your workspace has no credits left for this.'),
     })[code] || __('The Agent couldn’t be saved. Reload the page and try again.');
 }
 
@@ -27,7 +30,7 @@ export function accessDefaults() {
 }
 
 /** What only an Agent made from scratch carries (14/11, step 2): the owner sets it all, the engine aside. */
-function scratchOf(agent, scratch) {
+export function scratchOf(agent, scratch) {
     return {
         // None ticked for a new one (14/11, seen on screen: sixteen media actions ticked ahead, and each one costs at every run).
         model: agent?.model || scratch?.models?.[0]?.id || '', tools: agent ? (agent.tools ?? null) : [],
@@ -72,6 +75,16 @@ export function copyOf(model, scratch) {
     };
 }
 
+/** A sketch the AI made from a description, as a new sheet (14/11, step 5). */
+export function sketched(sheet, scratch) {
+    return {
+        id: null, key: crypto.randomUUID(), template_id: '', copy_of: '',
+        name: sheet.name || '', role: sheet.role || '', usage: sheet.usage || '', instructions: sheet.instructions || '',
+        automation: sheet.automation === true, max_credits: '', status: true,
+        ...scratchOf({ ...sheet, connector_actions: {} }, scratch),
+    };
+}
+
 /**
  * A link from elsewhere (the Processes chat, lot 4) asks for a new Agent: ?agent=new, with a name, what
  * it is for, and « alone » when a process needs it to work unattended. Null when the link asks nothing.
@@ -105,9 +118,8 @@ export function bodyOf(draft) {
 }
 
 /**
- * The Agents the owner of a shared workspace makes (11/11, lot 3): one store for the « Your Agents »
- * block of the workspace page. A member, or a personal workspace, is refused by the server: the
- * block then stays hidden.
+ * The « Agents » tab of the workspace page (11/11, lot 3): the owner's own Agents beside the others, opened to
+ * members there. Making or changing one happens on its own page since 14/11 (agentBuilder below).
  */
 export function ownedAgents() {
     return {
@@ -117,8 +129,6 @@ export function ownedAgents() {
         models: [],
         scratch: { models: [], connectors: [] },
         cap: 0,
-        draft: null,
-        saving: false,
 
         async load() {
             try {
@@ -131,33 +141,19 @@ export function ownedAgents() {
             this.openAsked();
         },
 
-        /** Once: the form opens on what the link asked, and the address is cleaned so a reload asks nothing. */
+        /** A link from the Processes chat (?agent=new&name=…) goes on to the Agent's page, with what it asked. */
         openAsked() {
-            const link = asked(window.location.search);
-            if (!link) return;
-            window.history.replaceState({}, '', window.location.pathname + window.location.hash);
-            if (!this.available || !this.canCreate) return;
-            // The form lives in the « Agents » tab of the page.
-            window.dispatchEvent(new CustomEvent('workspace-tab', { detail: 'agents' }));
-            this.edit();
-            this.draft.name = link.name;
-            this.draft.usage = link.usage;
-            this.draft.automation = link.alone && (!this.draft.template_id || this.modelOf(this.draft.template_id)?.automation === true);
-            this.reveal();
-        },
-
-        /**
-         * Brings the block into view once it is drawn: it sits far down the page, and is still hidden
-         * at the moment the link is read (seen on screen, 12/11: the page stayed at its top).
-         */
-        reveal(tries = 20) {
-            const block = document.querySelector('[data-testid="owned-agents"]');
-            if (block?.offsetParent) {
-                block.scrollIntoView({ block: 'start', behavior: 'smooth' });
-                document.getElementById('owned-agent-name')?.focus({ preventScroll: true });
-            } else if (tries > 0) {
-                setTimeout(() => this.reveal(tries - 1), 150);
+            // Back from the Agent's page: say it is done, once.
+            const back = new URLSearchParams(window.location.search).get('agent');
+            if (back === 'made' || back === 'saved') {
+                window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+                window.toast?.success(back === 'made' ? __('The Agent is made. Open it to members below.') : __('The Agent is saved.'));
+                return;
             }
+            const link = asked(window.location.search);
+            if (!link || !this.available || !this.canCreate) return;
+            const params = new URLSearchParams({ name: link.name, usage: link.usage, ...(link.alone ? { alone: '1' } : {}) });
+            window.location.href = `/app/workspace/agents/new?${params}`;
         },
 
         apply(data) {
@@ -167,41 +163,170 @@ export function ownedAgents() {
             this.cap = data.cap ?? null;
         },
 
-        // An Agent made from scratch (14/11, step 2): the sheet's own choices.
-        get fromScratch() { return this.draft !== null && !this.draft.template_id; },
-        /** The plan's models; a copied model's own one too when the platform has no base for it yet. */
+        get left() { return left(this.cap, this.agents.length); },
+        get canCreate() { return (this.models.length > 0 || this.scratch.models.length > 0) && this.left !== 0; },
+        /** The owner's own Agent of that id, or null: its card then offers to change and remove it. */
+        mine(id) { return this.agents.find((agent) => agent.id === id) || null; },
+        /** On pause, an Agent is offered to nobody, so it has no card: it is listed apart. */
+        get paused() { return this.agents.filter((agent) => !agent.status); },
+
+        /** Asked twice: an Agent removed takes its routines with it. */
+        removing: null,
+        async remove(agent) {
+            if (this.removing !== agent.id) {
+                this.removing = agent.id;
+                return;
+            }
+            this.removing = null;
+            try {
+                this.apply((await api.post(`/missions/owned-agents/${agent.id}/delete`)).data);
+                window.Alpine?.store('agentAccess')?.load();
+            } catch (error) {
+                window.toast?.error(refusal(error?.response?.data?.code || error?.code));
+            }
+        },
+    };
+}
+
+/** The gestures, in the order the sheet lists them. */
+export const GESTURES = ['folder_give_task', 'folder_request_approval', 'folder_notify', 'folder_set_stage', 'folder_create_subfolders'];
+
+/**
+ * The page where the owner makes or changes an Agent (14/11, after Claude Console): « What do you want to
+ * build? » (describe it, or pick a model), then the sheet in sections. Everything is the owner's within the
+ * plan; where it runs never shows.
+ */
+export function agentBuilder(agentId = null) {
+    return {
+        loaded: false,
+        failed: false,
+        step: agentId ? 'sheet' : 'start',
+        agents: [],
+        models: [],
+        scratch: { models: [], connectors: [] },
+        cap: null,
+        draft: null,
+        saving: false,
+        describe: '',
+        sketching: false,
+        startOpen: false,
+        startTab: 'describe',
+        toolsOpen: false,
+        connectorActions: {},
+        connectorQuery: {},
+        connectorOpen: {},
+        adding: false,
+        gestures: GESTURES,
+
+        async init() {
+            try {
+                this.apply((await api.get('/missions/owned-agents')).data);
+            } catch (_) {
+                this.failed = true;
+                this.loaded = true;
+                return;
+            }
+            if (agentId) {
+                const agent = this.agents.find((row) => row.id === agentId);
+                if (agent) this.draft = draftOf(agent, this.models, this.scratch);
+                else this.failed = true;
+            } else {
+                this.fromLink();
+            }
+            this.loaded = true;
+        },
+
+        /** Asked from the Processes chat: a blank sheet with the name and use it gave. */
+        fromLink() {
+            const params = new URLSearchParams(window.location.search);
+            if (!params.get('name') && !params.get('usage')) return;
+            window.history.replaceState({}, '', window.location.pathname);
+            if (!this.blank()) return;
+            this.draft.name = (params.get('name') || '').slice(0, 120);
+            this.draft.usage = (params.get('usage') || '').slice(0, 500);
+            this.draft.automation = params.get('alone') === '1';
+        },
+
+        apply(data) {
+            this.agents = data.agents || [];
+            this.models = data.models || [];
+            this.scratch = data.scratch || { models: [], connectors: [] };
+            this.cap = data.cap ?? null;
+        },
+
+        get left() { return left(this.cap, this.agents.length); },
+        get full() { return !agentId && this.left === 0; },
+        get own() { return this.draft !== null && !this.draft.template_id; },
+
+        // The three ways in: blank, a model, a description.
+        blank() {
+            if (!this.scratch.models.length) return false;
+            this.draft = { ...draftOf(null, [], this.scratch), copy_of: '' };
+            this.step = 'sheet';
+            return true;
+        },
+        fromModel(model) {
+            this.draft = copyOf(model, this.scratch);
+            this.step = 'sheet';
+            this.startOpen = false;
+            window.scrollTo({ top: 0 });
+        },
+        async generate() {
+            const description = this.describe.trim();
+            if (this.sketching || description.length < 10) return;
+            this.sketching = true;
+            try {
+                const { sheet } = (await api.post('/missions/owned-agents/sketch', { description })).data;
+                this.draft = sketched(sheet, this.scratch);
+                this.step = 'sheet';
+                this.startOpen = false;
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            } catch (error) {
+                window.toast?.error(refusal(error?.response?.data?.code || error?.code));
+            } finally {
+                this.sketching = false;
+            }
+        },
+
+        // The model, and what it can do in Portia.
         modelChoices() {
             const models = this.scratch.models;
-            const own = this.draft?.model;
-            return own && !models.some((model) => model.id === own) ? [...models, { id: own, label: own, tools: [] }] : models;
+            const mine = this.draft?.model;
+            return mine && !models.some((model) => model.id === mine) ? [...models, { id: mine, label: mine, tools: [] }] : models;
         },
-        scratchModel() { return this.modelChoices().find((model) => model.id === this.draft?.model) || null; },
-        startFromScratch() {
-            Object.assign(this.draft, { template_id: '', copy_of: '', ...scratchOf(null, this.scratch) });
-        },
-        startFromModel(model) {
-            const copy = copyOf(model, this.scratch);
-            Object.assign(this.draft, { ...copy, key: this.draft.key });
-        },
-        actionOn(name) { return this.draft.tools === null || this.draft.tools.includes(name); },
+        toolList() { return this.modelChoices().find((model) => model.id === this.draft?.model)?.tools || []; },
+        toolOn(name) { return this.draft.tools === null || this.draft.tools.includes(name); },
+        toolCount() { return this.draft.tools === null ? this.toolList().length : this.toolList().filter((tool) => this.draft.tools.includes(tool.name)).length; },
         toggleTool(name, on) {
-            const all = (this.scratchModel()?.tools || []).map((tool) => tool.name);
+            const all = this.toolList().map((tool) => tool.name);
             const current = this.draft.tools === null ? all : this.draft.tools;
             this.draft.tools = on ? [...new Set([...current, name])] : current.filter((value) => value !== name);
         },
+        short(text) { return String(text || '').split(/(?<=[.:;])\s/)[0]; },
+
+        // With the team.
         gestureMode(name) { return !this.draft.gestures.includes(name) ? 'off' : (this.draft.gestures_ask.includes(name) ? 'ask' : 'on'); },
         setGestureMode(name, mode) {
             this.draft.gestures = mode === 'off' ? this.draft.gestures.filter((value) => value !== name) : [...new Set([...this.draft.gestures, name])];
             this.draft.gestures_ask = mode === 'ask' ? [...new Set([...this.draft.gestures_ask, name])] : this.draft.gestures_ask.filter((value) => value !== name);
         },
-        toggleConnector(toolkit, on) {
-            this.draft.connectors = on ? [...new Set([...this.draft.connectors, toolkit])] : this.draft.connectors.filter((value) => value !== toolkit);
+
+        // Connectors, each with its actions; none ticked means all of them.
+        connector(toolkit) { return this.scratch.connectors.find((row) => row.toolkit === toolkit) || { toolkit, label: toolkit, logo: null }; },
+        addable() { return this.scratch.connectors.filter((row) => !this.draft.connectors.includes(row.toolkit)); },
+        addConnector(toolkit) {
+            this.draft.connectors = [...new Set([...this.draft.connectors, toolkit])];
+            this.adding = false;
         },
-        // A connector's actions, as on the platform's sheet: none ticked means all of them.
-        connectorActions: {},
-        connectorQuery: {},
-        async loadConnectorActions(toolkit) {
-            if (this.connectorActions[toolkit]) return;
+        removeConnector(toolkit) {
+            this.draft.connectors = this.draft.connectors.filter((value) => value !== toolkit);
+            const actions = { ...this.draft.connector_actions };
+            delete actions[toolkit];
+            this.draft.connector_actions = actions;
+        },
+        async toggleConnectorOpen(toolkit) {
+            this.connectorOpen = { ...this.connectorOpen, [toolkit]: !this.connectorOpen[toolkit] };
+            if (!this.connectorOpen[toolkit] || this.connectorActions[toolkit]) return;
             try { this.connectorActions = { ...this.connectorActions, [toolkit]: (await api.get('/missions/owned-agents', { toolkit })).data.data || [] }; }
             catch (_) { this.connectorActions = { ...this.connectorActions, [toolkit]: [] }; }
         },
@@ -225,20 +350,12 @@ export function ownedAgents() {
             else actions[toolkit] = which === 'reads' ? all.filter((action) => action.read_only).map((action) => action.slug) : [];
             this.draft.connector_actions = actions;
         },
-        connectorCount(toolkit) {
+        connectorSummary(toolkit) {
             const chosen = this.draft.connector_actions?.[toolkit];
-            return Array.isArray(chosen) ? `${chosen.length}${this.connectorActions[toolkit] ? ' / ' + this.connectorActions[toolkit].length : ''}` : null;
+            if (!Array.isArray(chosen)) return __('All its actions');
+            const total = this.connectorActions[toolkit]?.length;
+            return __(':count actions').replace(':count', total ? `${chosen.length} / ${total}` : chosen.length);
         },
-
-        get left() { return left(this.cap, this.agents.length); },
-        get canCreate() { return (this.models.length > 0 || this.scratch.models.length > 0) && this.left !== 0; },
-        modelOf(id) { return this.models.find((model) => model.id === id) || null; },
-        /** The owner's own Agent of that id, or null: its card then offers to change and remove it. */
-        mine(id) { return this.agents.find((agent) => agent.id === id) || null; },
-        /** On pause, an Agent is offered to nobody, so it has no card: it is listed apart. */
-        get paused() { return this.agents.filter((agent) => !agent.status); },
-
-        edit(agent = null) { this.draft = draftOf(agent, this.models, this.scratch); },
 
         async submit() {
             if (this.saving || !this.draft) return;
@@ -246,31 +363,11 @@ export function ownedAgents() {
             const draft = this.draft;
             try {
                 const url = draft.id ? `/missions/owned-agents/${draft.id}` : '/missions/owned-agents';
-                this.apply((await api.post(url, bodyOf(draft), draft.id ? {} : { headers: { 'Idempotency-Key': draft.key } })).data);
-                this.draft = null;
-                window.toast?.success(draft.id ? __('The Agent is saved.') : __('The Agent is made. Open it to members below.'));
-                // The « Agents » block under it lists who sees which Agent: the new one joins it.
-                window.Alpine?.store('agentAccess')?.load();
+                await api.post(url, bodyOf(draft), draft.id ? {} : { headers: { 'Idempotency-Key': draft.key } });
+                window.location.href = `/app/workspace?agent=${draft.id ? 'saved' : 'made'}#agents`;
             } catch (error) {
                 window.toast?.error(refusal(error?.response?.data?.code || error?.code));
-            } finally {
                 this.saving = false;
-            }
-        },
-
-        /** Asked twice: an Agent removed takes its routines with it. */
-        removing: null,
-        async remove(agent) {
-            if (this.removing !== agent.id) {
-                this.removing = agent.id;
-                return;
-            }
-            this.removing = null;
-            try {
-                this.apply((await api.post(`/missions/owned-agents/${agent.id}/delete`)).data);
-                window.Alpine?.store('agentAccess')?.load();
-            } catch (error) {
-                window.toast?.error(refusal(error?.response?.data?.code || error?.code));
             }
         },
     };
