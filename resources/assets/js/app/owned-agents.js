@@ -85,6 +85,34 @@ export function sketched(sheet, scratch) {
     };
 }
 
+/** What the talk sends back of the sheet on the page: what it says and may do, never where it runs. */
+export function sheetOf(draft) {
+    if (!draft) return null;
+    const { name, role, usage, instructions, model, tools, connectors, gestures, gestures_ask, portia_access, automation } = draft;
+    return { name, role, usage, instructions, model, tools, connectors, gestures, gestures_ask, portia_access, automation };
+}
+
+/** A turn's sheet over the page's draft: the talk's fields change, the rest is the owner's (budgets, actions of connectors…). */
+export function mergeSketch(draft, sheet, scratch) {
+    if (!draft) return sketched(sheet, scratch);
+    const next = sketched(sheet, scratch);
+    return {
+        ...draft,
+        name: next.name || draft.name, role: next.role, usage: next.usage, instructions: next.instructions || draft.instructions,
+        model: next.model || draft.model, tools: next.tools, connectors: next.connectors, gestures: next.gestures,
+        gestures_ask: next.gestures_ask, portia_access: next.portia_access, automation: next.automation,
+    };
+}
+
+/** The answers of the chat's question card, said as the person would. */
+export function answersText(questions, answers) {
+    return (questions?.questions || []).map((question, i) => {
+        const answer = answers?.[i] || {};
+        const said = [...(answer.selected || []), ...(answer.other ? [answer.other] : [])].join(', ');
+        return said ? `${question.question} ${said}` : null;
+    }).filter(Boolean).join('\n');
+}
+
 /**
  * A link from elsewhere (the Processes chat, lot 4) asks for a new Agent: ?agent=new, with a name, what
  * it is for, and « alone » when a process needs it to work unattended. Null when the link asks nothing.
@@ -232,10 +260,11 @@ export function agentBuilder(agentId = null) {
         cap: null,
         draft: null,
         saving: false,
-        describe: '',
         sketchModel: null,
         sketching: false,
-        startTab: 'describe',
+        // The talk (14/11, Yves: « Directement B »): the person and the AI, the AI's questions on the chat's card.
+        conversation: [],
+        ready: false,
         connectorActions: {},
         connectorQuery: {},
         connectorOpen: {},
@@ -243,6 +272,8 @@ export function agentBuilder(agentId = null) {
         gestures: GESTURES,
 
         async init() {
+            // The sheet's pane is the talk's: closed until the AI has answered (a pane left open would show empty).
+            window.sidebar?.close();
             try {
                 this.apply((await api.get('/missions/owned-agents')).data);
             } catch (_) {
@@ -294,32 +325,73 @@ export function agentBuilder(agentId = null) {
             this.step = 'sheet';
             window.scrollTo({ top: 0 });
         },
-        /** The chat's bar hands its text and the model chosen in it (« composer-intercept »). */
+        /** The chat's bar hands its text, its documents and the model chosen in it (« composer-intercept »). */
         fromComposer(detail) {
-            if (this.sketching) return;
-            if (detail?.files?.length) window.toast?.show(__('Attachments are not read here: describe the Agent in a few sentences.'));
-            this.describe = detail?.prompt || '';
-            this.sketchModel = detail?.model || null;
-            if (this.describe.trim().length < 10) {
-                window.toast?.error(refusal('agent_sketch_description_invalid'));
-                return;
-            }
-            this.generate();
+            if (this.sketching || this.full) return;
+            const text = (detail?.prompt || '').trim();
+            if (!text) return;
+            this.sketchModel = detail?.model || this.sketchModel;
+            const files = [...(detail?.files || [])];
+            this.say(text, files);
         },
-        async generate() {
-            const description = this.describe.trim();
-            if (this.sketching || description.length < 10) return;
+
+        /** One turn: the person says something (a description, a change, answers), the AI answers and fills the sheet. */
+        async say(text, files = []) {
+            this.conversation = [...this.conversation, { id: crypto.randomUUID(), role: 'user', text, files: files.map((file) => file.name) }];
+            this.step = 'talk';
             this.sketching = true;
+            this.$nextTick(() => this.scrollTalk());
+            const turn = {
+                messages: this.conversation.map(({ role, text: said }) => ({ role, text: said })),
+                sheet: sheetOf(this.draft),
+                ...(this.sketchModel ? { model: this.sketchModel } : {}),
+            };
+            let body = turn;
+            if (files.length) {
+                body = new FormData();
+                body.append('payload', JSON.stringify(turn));
+                files.forEach((file) => body.append('files[]', file));
+            }
             try {
-                const { sheet } = (await api.post('/missions/owned-agents/sketch', { description, ...(this.sketchModel ? { model: this.sketchModel } : {}) })).data;
-                this.draft = sketched(sheet, this.scratch);
-                this.step = 'sheet';
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                const answer = (await api.post('/missions/owned-agents/sketch', body)).data;
+                this.draft = mergeSketch(this.draft, answer.sheet, this.scratch);
+                this.ready = answer.ready === true;
+                this.conversation = [...this.conversation, { id: crypto.randomUUID(), role: 'assistant', text: answer.reply || '', questions: answer.questions || null, answered: false }];
+                window.sidebar?.open('agent-sheet');
             } catch (error) {
                 window.toast?.error(refusal(error?.response?.data?.code || error?.code));
+                this.conversation = [...this.conversation, { id: crypto.randomUUID(), role: 'assistant', text: refusal(error?.response?.data?.code || error?.code), failed: true }];
             } finally {
                 this.sketching = false;
+                this.$nextTick(() => this.scrollTalk());
             }
+        },
+        scrollTalk() { document.querySelector('[data-testid="agent-builder-talk-end"]')?.scrollIntoView({ block: 'end', behavior: 'smooth' }); },
+
+        // The chat's question card (snippets/cards/questions.twig) asks; its answers come back as one message.
+        isAnswerable(message) {
+            const last = this.conversation[this.conversation.length - 1];
+            return !!message && message === last && message.role === 'assistant' && !!message.questions && !message.answered && !this.sketching;
+        },
+        answered(detail, declined = false) {
+            const message = this.conversation.find((row) => row.id === detail?.messageId);
+            if (!message || message.answered) return;
+            message.answered = true;
+            this.conversation = [...this.conversation];
+            const text = declined ? '' : answersText(message.questions, detail?.payload?.answers);
+            if (text) this.say(text);
+        },
+
+        // From the talk to the whole sheet, and back.
+        review() {
+            this.step = 'sheet';
+            window.sidebar?.close();
+            window.scrollTo({ top: 0 });
+        },
+        backToTalk() {
+            this.step = 'talk';
+            window.sidebar?.open('agent-sheet');
+            this.$nextTick(() => this.scrollTalk());
         },
 
         // The model, and what it can do in Portia.
