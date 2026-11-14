@@ -179,7 +179,7 @@
 								</template>
 
 								{# Des images de la Bibliothèque, jointes par identifiant : le serveur les relit (library-attachments.js). #}
-								<template x-if="adapter && adapter.file_types.length > 0 && typeof $data.openLibraryPicker === 'function'">
+								<template x-if="adapter && adapter.file_types.length > 0 && typeof $data.openLibraryPicker === 'function' && !intercept">
 									<li>
 										<button type="button" class="menu-item" data-testid="{{ composer_testid }}-library" @click="panel = null; openLibraryPicker({{ __('Images go to the chat and the Agent; videos and audio go to the Agent')|json_encode|e('html_attr') }})" :disabled="remainingAttachments() === 0 || !canContinueConversation">
 											<i class="text-base ti ti-photo" aria-hidden="true"></i>

@@ -13,7 +13,12 @@
 	<i class="hidden text-2xl ti ti-square-rounded-check-filled text-success peer-checked:block"></i>
 {% endset %}
 {% set toggle = 'block relative w-10 h-6 rounded-3xl transition-colors bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition after:rounded-full after:bg-white peer-checked:after:left-4' %}
+{% set documents = ['.pdf', '.doc', '.docx', '.odt', '.txt', '.md', 'text/*'] %}
 {% set row = 'flex flex-wrap gap-4 justify-between items-center py-4 first:pt-0 last:pb-0' %}
+
+{% block sidebar %}
+	<div class="hidden min-h-0 flex-col group-data-[key=agent-sheet]/sidebar:flex grow" data-pane="agent-sheet" id="agent-sheet-pane"></div>
+{% endblock %}
 
 {% block template %}
 <div x-data="agentBuilder({{ agent_id|json_encode }})" data-testid="agent-builder" @composer-intercept.window="fromComposer($event.detail)">
@@ -40,7 +45,7 @@
 
 			<div class="flex flex-col gap-1 items-center text-center">
 				<h1 class="text-2xl font-bold">{{ __('What do you want to build?') }}</h1>
-				<p class="text-content-dimmed">{{ __('Describe your Agent, or start from a model.') }}</p>
+				<p class="text-content-dimmed">{{ __('Describe your Agent or join a document (a workflow, a procedure…): the AI asks what it needs and fills the sheet.') }}</p>
 			</div>
 
 			{# The chat's own bar (14/11, Yves: « Réutilise la même bar de chat »): its text goes to the AI that fills the sheet. #}
@@ -48,12 +53,12 @@
 				<div class="flex flex-col gap-2" data-testid="agent-builder-describe">
 					{% include "snippets/chat/composer-host.twig" with {
 						chat_services: chat_services,
-						chat_file_types: [],
+						chat_file_types: documents,
 						chat_intercept: true,
 						chat_placeholder: __('Describe your Agent: what it does, for whom, with which tools…'),
 					} %}
 					<ul class="info">
-						<li x-text="sketching ? '{{ __('The AI is preparing the sheet… you will read it before anything is made.')|e('js') }}' : '{{ __('The AI fills the sheet from your words, with the model chosen in the bar; you read and change it before saving.')|e('js') }}'"></li>
+						<li>{{ __('Nothing is made before you read the sheet. The model chosen in the bar is the one that talks with you.') }}</li>
 						<li x-show="left !== null" x-text="left === 0 ? '{{ __('Your plan’s number of Agents is reached.')|e('js') }}' : '{{ __(':count more allowed by your plan.')|e('js') }}'.replace(':count', left)"></li>
 					</ul>
 				</div>
@@ -88,6 +93,135 @@
 		</div>
 	</template>
 
+	{# ── The talk (14/11, Yves: « Directement B ») ────────────────────────────────
+	   The person says what the Agent must do, the AI answers briefly and asks with the chat's own question card;
+	   the sheet fills in the right pane. #}
+	<template x-if="loaded && !failed && step === 'talk'">
+		<div class="flex flex-col gap-8 mx-auto w-full max-w-3xl" data-testid="agent-builder-talk">
+			<div class="flex flex-wrap gap-4 justify-between items-end">
+				<div class="flex flex-col gap-2 items-start">
+					<a href="/app/workspace#agents" class="flex gap-1 items-center text-xs font-semibold text-content-dimmed hover:text-content">
+						<span>{{ p__('heading', 'Agents') }}</span>
+						<i class="ti ti-chevron-right"></i>
+					</a>
+					<h1 x-text="draft?.name || '{{ p__('heading', 'New Agent')|e('js') }}'"></h1>
+				</div>
+				<div class="flex gap-2 items-center">
+					<button type="button" class="button button-sm button-outline lg:hidden" @click="window.sidebar?.open('agent-sheet')" x-show="draft">
+						<i class="ti ti-layout-sidebar-right"></i>{{ __('The sheet') }}
+					</button>
+					<button type="button" class="button button-sm" :disabled="!draft || sketching" @click="review()" data-testid="agent-builder-review">{{ __('Review and make') }}</button>
+				</div>
+			</div>
+
+			<div class="flex flex-col gap-6">
+				<template x-for="message in conversation" :key="message.id">
+					<div>
+						<template x-if="message.role === 'user'">
+							<div class="flex flex-col gap-2 items-end">
+								<div class="px-4 py-3 max-w-[85%] whitespace-pre-line rounded-2xl bg-line-super-dimmed" x-text="message.text"></div>
+								<div class="flex flex-wrap gap-2 justify-end" x-show="message.files?.length">
+									<template x-for="name in message.files" :key="name">
+										<span class="badge"><i class="ti ti-file-text"></i><span x-text="name"></span></span>
+									</template>
+								</div>
+							</div>
+						</template>
+						<template x-if="message.role === 'assistant'">
+							<div class="flex gap-2 items-start">
+								<x-avatar class="avatar-sm" icon="sparkles" src="{{ option.features.chat.avatar|default('') }}"></x-avatar>
+								<div class="flex flex-col gap-4 min-w-0 grow">
+									<x-markdown size="sm" x-effect="$el.setContent(message.text || '')" :class="message.failed && 'text-failure'"></x-markdown>
+									<template x-if="message.questions">
+										<div x-data="{ group: { part: { params: message.questions, result: null } } }"
+											@questions:submit.window="$event.detail.messageId === message.id && answered($event.detail)"
+											@questions:dismiss.window="$event.detail.messageId === message.id && answered($event.detail, true)">
+											{% include 'snippets/cards/questions.twig' with {ref: 'message'} %}
+										</div>
+									</template>
+									<template x-if="message === conversation[conversation.length - 1] && ready && !sketching">
+										<div class="flex flex-wrap gap-2 items-center">
+											<button type="button" class="button button-sm" @click="review()">{{ __('Review and make') }}</button>
+											<span class="text-sm text-content-dimmed">{{ __('Or ask for a change below.') }}</span>
+										</div>
+									</template>
+								</div>
+							</div>
+						</template>
+					</div>
+				</template>
+				<template x-if="sketching">
+					<div class="flex gap-2 items-center">
+						<x-avatar class="avatar-sm animate-pulse" icon="sparkles" src="{{ option.features.chat.avatar|default('') }}"></x-avatar>
+						<span class="text-sm text-content-dimmed">{{ __('The AI is filling the sheet…') }}</span>
+					</div>
+				</template>
+				<template x-if="!conversation.length">
+					<p class="text-content-dimmed">{{ __('Tell the AI what to change in this Agent: it updates the sheet, you keep the last word.') }}</p>
+				</template>
+				<div data-testid="agent-builder-talk-end"></div>
+			</div>
+
+			<div class="sticky bottom-4 z-10">
+				{% include "snippets/chat/composer-host.twig" with {
+					chat_services: chat_services,
+					chat_file_types: documents,
+					chat_intercept: true,
+					chat_placeholder: __('Answer, or ask for a change…'),
+				} %}
+			</div>
+
+			{# The sheet as it fills, in the right pane: same scope, sent to the layout's panel. #}
+			<template x-teleport="#agent-sheet-pane">
+				<div class="flex flex-col gap-4 px-4 min-h-0 grow" data-testid="agent-builder-pane">
+					<div class="flex gap-2 justify-between items-center border-b h-head shrink-0 border-line-dimmed">
+						<h2>{{ __('The sheet') }}</h2>
+						<button type="button" class="p-1 text-content-dimmed hover:text-content" @click="window.sidebar?.close()" aria-label="{{ p__('button', 'Close') }}"><i class="text-xl ti ti-x"></i></button>
+					</div>
+					<template x-if="!draft">
+						<div class="flex flex-col gap-3">
+							<div class="w-2/3 h-5 loading"></div>
+							<div class="h-24 rounded-2xl loading"></div>
+						</div>
+					</template>
+					<template x-if="draft">
+						<div class="flex flex-col gap-4 pb-4">
+							<div class="flex gap-3 items-center">
+								<x-avatar icon="robot"></x-avatar>
+								<div class="min-w-0">
+									<h3 class="truncate" x-text="draft.name || '{{ p__('heading', 'New Agent')|e('js') }}'"></h3>
+									<p class="text-sm truncate text-content-dimmed" x-text="draft.role"></p>
+								</div>
+							</div>
+							<p class="text-sm" x-show="draft.usage" x-text="draft.usage"></p>
+							<ul class="flex flex-col gap-3 text-sm">
+								<li class="flex gap-2 justify-between"><span class="text-content-dimmed">{{ p__('label', 'AI model') }}</span><span class="text-end" x-text="modelChoices().find((model) => model.id === draft.model)?.label || draft.model"></span></li>
+								<li class="flex gap-2 justify-between"><span class="text-content-dimmed">{{ __('What it can do') }}</span><span x-text="'{{ __(':selected of :total')|e('js') }}'.replace(':selected', toolCount()).replace(':total', toolList().length)"></span></li>
+								<li class="flex gap-2 justify-between items-center">
+									<span class="text-content-dimmed">{{ __('Connectors') }}</span>
+									<span class="flex gap-1 items-center">
+										<template x-for="toolkit in draft.connectors" :key="toolkit">
+											<x-avatar class="avatar-xs contain" :src="connector(toolkit).logo" :title="connector(toolkit).label" icon="plug-connected"></x-avatar>
+										</template>
+										<span x-show="!draft.connectors.length">{{ p__('actions', 'None') }}</span>
+									</span>
+								</li>
+								<li class="flex gap-2 justify-between"><span class="text-content-dimmed">{{ __('With the team') }}</span><span x-text="(draft.gestures || []).length"></span></li>
+								<li class="flex gap-2 justify-between"><span class="text-content-dimmed">{{ __('May work alone') }}</span><span x-text="draft.automation ? '{{ p__('label', 'Yes')|e('js') }}' : '{{ p__('label', 'No')|e('js') }}'"></span></li>
+							</ul>
+							<div class="flex flex-col gap-2" x-show="draft.instructions">
+								<div class="label">{{ p__('label', 'Instructions') }}</div>
+								<x-markdown size="sm" class="overflow-y-auto max-h-80 scrollbar" x-effect="$el.setContent(draft.instructions || '')"></x-markdown>
+							</div>
+							<button type="button" class="w-full button" :disabled="sketching" @click="review()">{{ __('Review and make') }}</button>
+							<ul class="info"><li>{{ __('You can change everything by hand on the next screen.') }}</li></ul>
+						</div>
+					</template>
+				</div>
+			</template>
+		</div>
+	</template>
+
 	{# ── The sheet (the « Assistant » page's form) ──────────────────────────── #}
 	<template x-if="loaded && !failed && step === 'sheet' && draft">
 		{# The header and the starting point stand outside the Agent's form: the chat's bar is a form of its own,
@@ -104,44 +238,16 @@
 					</h1>
 				</div>
 
-			<div class="flex flex-col gap-2">
-					{# Starting point: describe it again, or copy another model (a new Agent only). #}
-					<template x-if="!draft.id && (scratch.models.length || models.length)">
-						<section class="flex flex-col gap-6 box" data-density="comfortable">
-							<div>
-								<h2>{{ __('Starting point') }}</h2>
-								<p class="text-sm text-content-dimmed">{{ __('Describe the Agent again, or copy a model: it replaces the sheet below.') }}</p>
-							</div>
-							<div class="tabs" role="tablist">
-								<button type="button" role="tab" :class="startTab === 'describe' && 'active'" :aria-selected="startTab === 'describe'" @click="startTab = 'describe'" x-show="scratch.models.length">{{ __('Describe your Agent') }}</button>
-								<button type="button" role="tab" :class="startTab === 'model' && 'active'" :aria-selected="startTab === 'model'" @click="startTab = 'model'" x-show="models.length">{{ p__('label', 'Model') }}</button>
-							</div>
-							<template x-if="startTab === 'describe'">
-								<div class="flex flex-col gap-2">
-									{% include "snippets/chat/composer-host.twig" with {
-						chat_services: chat_services,
-						chat_file_types: [],
-						chat_intercept: true,
-						chat_placeholder: __('Describe your Agent: what it does, for whom, with which tools…'),
-					} %}
-									<ul class="info" x-show="sketching"><li>{{ __('The AI is preparing the sheet… you will read it before anything is made.') }}</li></ul>
-								</div>
-							</template>
-							<template x-if="startTab === 'model'">
-								<div class="grid gap-2 md:grid-cols-2">
-									<template x-for="model in models" :key="model.id">
-										<button type="button" class="flex gap-4 items-center text-start box hover:border-line" :class="draft.copy_of === model.id && 'box-selected'" @click="fromModel(model)">
-											<x-avatar icon="robot" class="avatar-sm"></x-avatar>
-											<div class="min-w-0">
-												<h3 x-text="model.name"></h3>
-												<p class="text-sm text-content-dimmed line-clamp-1" x-text="model.description"></p>
-											</div>
-										</button>
-									</template>
-								</div>
-							</template>
-						</section>
-					</template>
+			<template x-if="own && scratch.models.length">
+				<button type="button" class="flex gap-4 items-center text-start box hover:border-line" @click="backToTalk()" data-testid="agent-builder-back-to-talk">
+					<x-avatar class="avatar-sm" icon="sparkles"></x-avatar>
+					<div class="min-w-0 grow">
+						<h3 x-text="conversation.length ? '{{ __('Back to the conversation')|e('js') }}' : '{{ __('Change it by talking to the AI')|e('js') }}'"></h3>
+						<p class="text-sm text-content-dimmed">{{ __('Ask for a change in your words, or join a document: the sheet follows.') }}</p>
+					</div>
+					<i class="ti ti-chevron-right text-content-dimmed"></i>
+				</button>
+			</template>
 
 			<x-form>
 			<form class="flex flex-col gap-8" @submit.prevent="submit()" data-testid="agent-builder-sheet">
@@ -396,7 +502,6 @@
 				</div>
 			</form>
 			</x-form>
-			</div>
 		</div>
 	</template>
 </div>
