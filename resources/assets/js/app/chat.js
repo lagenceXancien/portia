@@ -655,6 +655,8 @@ export function chat() {
         workFolders: [],
         workFoldersLoaded: false,
         workFoldersLoading: false,
+        // The search asked last: an answer to an older one is dropped (15/11, typing « Budget » kept the list for « B »).
+        workFoldersAsk: 0,
         workFolderQuery: '',
         // Putting a conversation already under way in a folder moves it there (access may change): previewed, then confirmed.
         folderMove: null,
@@ -2640,11 +2642,12 @@ export function chat() {
         },
 
         fetchWorkFolders(force = false) {
-            if (this.workFoldersLoading || (this.workFoldersLoaded && !force && !this.workFolderQuery)) {
+            if (!force && (this.workFoldersLoading || (this.workFoldersLoaded && !this.workFolderQuery))) {
                 return;
             }
 
             this.workFoldersLoading = true;
+            const ask = ++this.workFoldersAsk;
 
             const params = {
                 limit: 100,
@@ -2658,6 +2661,9 @@ export function chat() {
 
             api.get('/work-folders', params)
                 .then((response) => {
+                    if (ask !== this.workFoldersAsk) {
+                        return;
+                    }
                     this.workFolders = response.data.data || [];
                     this.workFoldersLoaded = true;
 
@@ -2670,7 +2676,9 @@ export function chat() {
                     }
                 })
                 .finally(() => {
-                    this.workFoldersLoading = false;
+                    if (ask === this.workFoldersAsk) {
+                        this.workFoldersLoading = false;
+                    }
                 });
         },
 
