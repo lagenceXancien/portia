@@ -45,13 +45,15 @@ final class MissionGestures
     public const WAIT = 'folder_wait';
     /** Its plan and log, read in the folder (lot 3): offered with the gestures too. */
     public const PLAN = 'folder_plan';
-    public const ALL = [...self::NAMES, self::WAIT, self::PLAN];
+    /** The mail a process's next approval shows, corrected and sent by whoever approves (lot 2, 15/11): process runs only. */
+    public const MAIL = 'folder_prepare_mail';
+    public const ALL = [...self::NAMES, self::WAIT, self::PLAN, self::MAIL];
 
     /** How each one reads in the work's steps. */
     public const LABELS = [
         self::GIVE => 'Confier une tâche', self::APPROVAL => 'Demander une validation', self::NOTIFY => 'Prévenir quelqu’un',
         self::STAGE => 'Poser l’étape du dossier', self::SUBFOLDERS => 'Créer des sous-dossiers',
-        self::WAIT => 'Attendre une réponse', self::PLAN => 'Tenir son plan à jour',
+        self::WAIT => 'Attendre une réponse', self::PLAN => 'Tenir son plan à jour', self::MAIL => 'Préparer un mail',
     ];
 
     private const TO = [
@@ -74,6 +76,7 @@ final class MissionGestures
         private ?MissionSourceEvents $sourceEvents = null,
         private ?MissionWaits $waits = null,
         private ?MissionPlans $plans = null,
+        private ?\AgentWork\Infrastructure\Persistence\MissionStore $store = null,
     ) {
     }
 
@@ -91,11 +94,13 @@ final class MissionGestures
             $ticked = array_values(array_diff($ticked, (array) ($configuration['gestures_ask'] ?? [])));
         }
 
+        // In a process step, the mail its next approval shows and sends (lot 2, 15/11).
+        $mail = ($mission['payload']['created_by_trigger'] ?? '') === 'process' ? [self::MAIL] : [];
         if ($ticked === []) {
-            return [];
+            return $mail;
         }
 
-        return [...$ticked, self::PLAN, ...(MissionWaits::canWait($mission) ? [self::WAIT] : [])];
+        return [...$ticked, ...$mail, self::PLAN, ...(MissionWaits::canWait($mission) ? [self::WAIT] : [])];
     }
 
     /** @return array<string,mixed> */
@@ -142,6 +147,17 @@ final class MissionGestures
                 ['names' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 10, 'items' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 120]]],
                 ['names'],
             ],
+            self::MAIL => [
+                'Prépare le mail que la personne qui valide l’étape suivante du processus relira, corrigera si besoin et enverra '
+                    . 'depuis Portia avec son propre compte. Tu n’envoies rien : écris le mail entier (adresse du destinataire, objet, texte), '
+                    . 'prêt à partir. Le dernier mail préparé dans ce travail est celui qui compte. Ne dis jamais qu’il est envoyé.',
+                [
+                    'to' => ['type' => 'string', 'minLength' => 3, 'maxLength' => 254, 'description' => 'L’adresse e-mail du destinataire.'],
+                    'subject' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 200],
+                    'body' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 20000, 'description' => 'Le texte du mail, en texte simple.'],
+                ],
+                ['to', 'subject', 'body'],
+            ],
             default => throw new MissionException('tool_not_allowed', 403),
         };
 
@@ -164,10 +180,25 @@ final class MissionGestures
             self::SUBFOLDERS => $this->subfolders($folder, $user, (array) $arguments['names']),
             self::WAIT => $this->waits?->wait($mission, $arguments, $folder) ?? throw new MissionException('tool_not_allowed', 403),
             self::PLAN => $this->plans?->keep($mission, $arguments, $folder) ?? throw new MissionException('tool_not_allowed', 403),
+            self::MAIL => $this->prepareMail($mission, $arguments),
             default => throw new MissionException('tool_not_allowed', 403),
         };
 
         return ['output' => json_encode($result, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 'credits' => 0.0];
+    }
+
+    /** @return array<string,string> */
+    private function prepareMail(array $mission, array $arguments): array
+    {
+        $to = trim((string) $arguments['to']);
+        if (filter_var($to, FILTER_VALIDATE_EMAIL) === false || $this->store === null) {
+            throw new MissionException('invalid_tool_input', 422, 'Donne une adresse e-mail valide du destinataire.');
+        }
+        $mail = ['to' => $to, 'subject' => trim((string) $arguments['subject']), 'body' => trim((string) $arguments['body'])];
+        $this->store->create(self::MAIL, (string) $mission['workspace_id'], (string) $mission['owner_id'],
+            'mail:' . $mission['id'] . ':' . hash('sha256', (string) json_encode($mail)), $mail, (string) $mission['id'], 'active');
+
+        return ['status' => 'prepared', 'note' => 'Le mail attend la validation de l’étape suivante : ne dis pas qu’il est envoyé.'];
     }
 
     private function folder(array $mission, WorkspaceEntity $workspace, UserEntity $user): WorkFolderEntity

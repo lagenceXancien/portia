@@ -28,6 +28,7 @@ final class AnswerProcessStepRequestHandler extends ProcessesApi implements Requ
     public function __construct(
         private ProcessRuns $runs,
         private WorkFolderRepositoryInterface $folders,
+        private ?\Presentation\Services\ProcessMailSender $mails = null,
     ) {
     }
 
@@ -103,6 +104,16 @@ final class AnswerProcessStepRequestHandler extends ProcessesApi implements Requ
         if ($action === 'designate') {
             $person = (string) ($body['person'] ?? '');
             $run = $this->runs->designate($run, $nodeId, $user, $person, (string) ($body['reason'] ?? ''));
+
+            return new JsonResponse($this->runs->view($run));
+        }
+        // An approval that shows a mail (lot 2, 15/11): « Send » sends it first, as corrected, from the approver's
+        // Outlook; the step is approved only once it is sent.
+        $prepared = $action === 'approve' ? $this->runs->approvalMail($run, $nodeId, $user) : null;
+        if ($prepared !== null && $this->mails !== null) {
+            $mail = \Presentation\Services\ProcessMailSender::edited(json_decode((string) json_encode($body['mail'] ?? null), true), $prepared);
+            $this->mails->send($user, $workspace, $mail);
+            $run = $this->runs->decide($run, $nodeId, $user, true, (string) ($body['reason'] ?? ''), $mail);
 
             return new JsonResponse($this->runs->view($run));
         }
