@@ -200,6 +200,18 @@ final class WorkspaceKnowledgeCitationGuardTest extends TestCase
         self::assertSame('MISSING_CITATION', $guard->finalize(new PartCollection([$found, $history, new TextPart('Le budget est de 400 millions.')]))->reason);
     }
 
+    public function testASheetOrQuestionsWrittenAfterAnEmptySearchStand(): void
+    {
+        $knowledge = new ToolPart('call-1', WorkspaceKnowledgeCitationGuard::TOOL, [], 'result',
+            json_encode(['status' => 'abstain', 'scope' => 'workspace', 'citations' => []], JSON_THROW_ON_ERROR));
+        $guard = new WorkspaceKnowledgeCitationGuard();
+        foreach ([new ToolPart('call-2', 'agent_sheet', [], 'result', '{"status":"prepared"}'), new ToolPart('call-2', 'ask_questions', [], 'call', null)] as $card) {
+            $kept = $guard->finalize(new PartCollection([$knowledge, $card, new TextPart('La fiche est prête.')]));
+            self::assertTrue($kept->valid);
+            self::assertSame('La fiche est prête.', $kept->parts->toPlainText());
+        }
+    }
+
     public function testALinkQuotedByTheDocumentIsPassedOnButAnInventedOneIsNot(): void
     {
         // q19, 02/10: the procedure's own Google Forms link was refused as invented.

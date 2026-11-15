@@ -454,6 +454,29 @@ class GenerateMessageCommandHandler
         }
     }
 
+    /**
+     * The person's own first words, cut on a word: the title of a conversation the titling model may not read
+     * sends nothing to any model (15/11, every conversation that made an Agent was titled « Workspace knowledge »).
+     */
+    public static function ownTitle(ConversationEntity $conversation): ?string
+    {
+        foreach ($conversation->getMessages() as $message) {
+            $text = trim((string) preg_replace('/\s+/u', ' ', (string) $message->getText()));
+            if ($message->getRole()->value !== 'user' || $text === '') {
+                continue;
+            }
+            if (mb_strlen($text) <= 60) {
+                return $text;
+            }
+            $cut = mb_substr($text, 0, 60);
+            $space = mb_strrpos($cut, ' ');
+
+            return rtrim($space > 20 ? mb_substr($cut, 0, $space) : $cut, ' ,;:.') . '…';
+        }
+
+        return null;
+    }
+
     private function conversationUsesKnowledge(ConversationEntity $conversation): bool
     {
         if ($conversation->getMeta('ax_brain_knowledge_used') === true) {
@@ -1099,9 +1122,8 @@ class GenerateMessageCommandHandler
 
                 if ($this->conversationUsesKnowledge($conversation)
                     && !($this->knowledgeModels ??= new ApprovedKnowledgeModelPolicy())->allows($titleModel)) {
-                    $conversation->setTitle(new Title(
-                        function_exists('__') ? __('Workspace knowledge') : 'Workspace knowledge'
-                    ));
+                    $conversation->setTitle(new Title(self::ownTitle($conversation)
+                        ?? (function_exists('__') ? __('Workspace knowledge') : 'Workspace knowledge')));
                 } else {
                     $titleReservation = null;
                     try {

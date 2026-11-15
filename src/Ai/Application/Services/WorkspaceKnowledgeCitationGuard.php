@@ -217,6 +217,11 @@ final class WorkspaceKnowledgeCitationGuard
                 && preg_match('/^(mcp_|composio__|web_search$|web_read$|web_scrap$|google_search$)/', $part->name)) {
                 return true;
             }
+            // An Agent's sheet, or questions put to the person: the answer is that card, not a fact from the
+            // documents (15/11, « no reliable source » showed under every sheet the chat wrote).
+            if ($part instanceof ToolPart && in_array($part->name, ['agent_sheet', 'ask_questions'], true)) {
+                return true;
+            }
         }
 
         return false;
