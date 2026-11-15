@@ -14,6 +14,7 @@ final class ProcessSheetTest extends TestCase
 [Processus : Arrivée d'un prospect ; description : Du premier contact au brief ; démarre : quand un dossier client est créé]
 [Agent : Écrire le mail de brief ; agent : Agent Prospects ; consigne : Écris le mail de brief au contact du dossier]
 [Validation : Valider le mail ; qui : @Yves Sieni]
+[Tâche : Relire ; qui : @lanceur]
 [Avis du client : Attendre le brief ; délai : 7 jours ; relance : 7 jours]
 [Fin #fin]
 TEXT;
@@ -25,7 +26,8 @@ TEXT;
         self::assertSame('Arrivée d\'un prospect', $sheet['name']);
         self::assertSame('Du premier contact au brief', $sheet['description']);
         self::assertSame('When a client folder is created', $sheet['starts']);
-        self::assertSame(['agent', 'approval', 'client'], array_column($sheet['steps'], 'type'));
+        self::assertSame(['agent', 'approval', 'task', 'client'], array_column($sheet['steps'], 'type'));
+        self::assertSame('Whoever launches it', $sheet['steps'][2]['who']);
         self::assertSame('Agent Prospects', $sheet['steps'][0]['who']);
         self::assertSame('Yves Sieni', $sheet['steps'][1]['who']);
     }
