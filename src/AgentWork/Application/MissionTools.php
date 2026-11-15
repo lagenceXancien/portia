@@ -186,6 +186,13 @@ final class MissionTools implements MissionToolRegistryInterface
         ];
     }
 
+    /** Accents as letters, not é: the Agent copied the escapes into what the person read (15/11). */
+    private static function plain(string $json): string
+    {
+        $data = json_decode($json);
+        return $data === null ? $json : json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    }
+
     /** @return array{output:string,credits:float} */
     private function door(array $mission, string $name, array $arguments, \Workspace\Domain\Entities\WorkspaceEntity $workspace, \User\Domain\Entities\UserEntity $user): array
     {
@@ -205,7 +212,7 @@ final class MissionTools implements MissionToolRegistryInterface
                 is_array($arguments['body'] ?? null) ? $arguments['body'] : []);
             // The route's own answer, success or refusal: the Agent reads which fields were wrong and corrects.
             return ['output' => json_encode(['status' => $answer['status'], 'ok' => $answer['status'] < 300,
-                'answer' => mb_substr((string) $answer['body'], 0, 20000)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 'credits' => 0.0];
+                'answer' => mb_substr(self::plain((string) $answer['body']), 0, 20000)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 'credits' => 0.0];
         }
         if (!\Presentation\Services\PortiaApi::allowed($path)) {
             throw new MissionException('portia_address_refused', 422, 'path doit être une adresse sous /api/ donnée par find_in_portia, accolades remplacées.');
@@ -227,7 +234,7 @@ final class MissionTools implements MissionToolRegistryInterface
                 throw new MissionException('portia_read_not_shared', 403, 'Ce travail est partagé et cette donnée n\'est pas visible de la même façon par chacun : elle reste fermée. Dis-le.');
             }
         }
-        $body = $answer['body'];
+        $body = self::plain($answer['body']);
         // ponytail: a long answer is cut, not paged; the Agent narrows it with query (limit, filters).
         return ['output' => strlen($body) > 60000 ? substr($body, 0, 60000) . "\n[coupé : resserre la demande avec query]" : $body, 'credits' => 0.0];
     }
