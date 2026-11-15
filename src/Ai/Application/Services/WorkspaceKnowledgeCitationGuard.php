@@ -103,6 +103,16 @@ final class WorkspaceKnowledgeCitationGuard
         }
         $markers = array_keys($markers);
 
+        // An Agent's sheet, or questions put to the person: the answer is that card, not a fact from the
+        // documents (15/11, « no reliable source » under every sheet the chat wrote, documents found or not).
+        // Citing nothing, it stands without the document cards it did not use.
+        if ($markers === [] && $this->cardAnswered($parts)) {
+            return new WorkspaceKnowledgeCitationGuardResult(new PartCollection(array_values(array_filter(
+                $parts->all(), static fn (mixed $part): bool => !$part instanceof ReasoningPart
+                    && !($part instanceof SourcePart && str_starts_with(strtoupper((string) $part->citationId), 'D')),
+            ))), true, true, false);
+        }
+
         $cardsById = [];
         $allCardUrls = [];
         foreach ($sourceParts as $source) {
@@ -207,6 +217,17 @@ final class WorkspaceKnowledgeCitationGuard
             : $this->abstain($parts, 'KNOWLEDGE_STREAM_INTERRUPTED');
     }
 
+    private function cardAnswered(PartCollection $parts): bool
+    {
+        foreach ($parts->all() as $part) {
+            if ($part instanceof ToolPart && in_array($part->name, ['agent_sheet', 'ask_questions'], true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function otherToolAnswered(PartCollection $parts): bool
     {
         // A connection or the web brings its own facts; context tools (chat
@@ -215,11 +236,6 @@ final class WorkspaceKnowledgeCitationGuard
         foreach ($parts->all() as $part) {
             if ($part instanceof ToolPart && $part->state === 'result' && $part->result !== null
                 && preg_match('/^(mcp_|composio__|web_search$|web_read$|web_scrap$|google_search$)/', $part->name)) {
-                return true;
-            }
-            // An Agent's sheet, or questions put to the person: the answer is that card, not a fact from the
-            // documents (15/11, « no reliable source » showed under every sheet the chat wrote).
-            if ($part instanceof ToolPart && in_array($part->name, ['agent_sheet', 'ask_questions'], true)) {
                 return true;
             }
         }
