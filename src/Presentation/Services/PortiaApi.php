@@ -1,0 +1,128 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Presentation\Services;
+
+use Easy\Container\Attributes\Inject;
+use Laminas\Diactoros\Uri;
+use Presentation\Jwt\UserJwt;
+use Presentation\Security\CanonicalPublicUrl;
+use Psr\Http\Message\UriInterface;
+use Presentation\ServerRequestHandler;
+use Psr\Container\ContainerInterface;
+use Throwable;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * Portia's own API as one door (15/11, « la porte Portia »): what it can do, found in its inventory
+ * (docs/openapi.json, synced from the routes), and one call replayed through the whole application as a
+ * person, as if they had clicked: the route's own access checks, credits and errors answer. Used by the
+ * Studios MCP server (with the caller's key) and by the Agents' gateway (with a short session of the
+ * person who launched the work, made here and never handed out).
+ */
+final class PortiaApi
+{
+    /** Never through this door, whatever the rights: sign-in, keys and account, billing, the MCP doors themselves. */
+    private const CLOSED = ['/auth', '/account', '/billing', '/mcp', '/agent-work'];
+
+    public function __construct(
+        // The whole application, asked for only when a call runs: it routes back to the callers too.
+        private ContainerInterface $container,
+        #[Inject('config.dirs.root')]
+        private string $rootDir = '',
+    ) {}
+
+    /**
+     * The addresses whose path or name holds every word asked for.
+     *
+     * @param list<string> $methods
+     * @return list<array{path:string,method:string,what:string}>
+     */
+    public function find(string $query, array $methods = ['get'], int $limit = 40): array
+    {
+        $words = array_filter(preg_split('/[^a-z0-9]+/', strtolower($query)) ?: []);
+        $found = [];
+        foreach (json_decode((string) @file_get_contents($this->rootDir . '/docs/openapi.json'), true)['paths'] ?? [] as $path => $operations) {
+            if (self::closed('/api' . $path)) {
+                continue;
+            }
+            foreach ($methods as $method) {
+                $summary = $operations[$method]['summary'] ?? null;
+                $text = strtolower($path . ' ' . $summary);
+                if ($summary === null || array_filter($words, fn ($word) => !str_contains($text, $word)) !== []) {
+                    continue;
+                }
+                $found[] = ['path' => '/api' . $path, 'method' => strtoupper($method), 'what' => $summary];
+            }
+        }
+
+        return array_slice($found, 0, $limit);
+    }
+
+    /** Whether an address may be asked through this door at all. */
+    public static function allowed(string $path): bool
+    {
+        return preg_match('#^/api/[A-Za-z0-9/_.-]+$#D', $path) === 1 && !str_contains($path, '..') && !self::closed($path);
+    }
+
+    /** Where Portia answers from, for the links its answers carry. */
+    private function base(): UriInterface
+    {
+        return new Uri($this->container->get(CanonicalPublicUrl::class)->forPath('/'));
+    }
+
+    private static function closed(string $path): bool
+    {
+        foreach (self::CLOSED as $prefix) {
+            if ($path === '/api' . $prefix || str_starts_with($path, '/api' . $prefix . '/')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Who asks, for a person inside Portia: a two-minute session made for this call only. */
+    public static function as(UserEntity $user, WorkspaceEntity $workspace): array
+    {
+        return ['Authorization' => 'Bearer ' . (new UserJwt($user, 120))->getJwtString(), 'X-Workspace-Id' => (string) $workspace->getId()];
+    }
+
+    /**
+     * One GET, run through the whole application. Null when nothing readable answers (a page, a
+     * redirect, an error page, a refusal): the status says which.
+     *
+     * @param array<string,string> $identity headers that say who asks (X-Api-Key, or as())
+     * @return array{status:int,body:?string}
+     */
+    public function get(string $path, array $query, array $identity, array $serverParams = [], ?UriInterface $base = null): array
+    {
+        if (!self::allowed($path)) {
+            return ['status' => 404, 'body' => null];
+        }
+        $query = array_filter($query, 'is_scalar');
+        try {
+            // A request of its own, carrying only who asks: what the middlewares left on the caller's request
+            // (its language, its route, its body) belongs to it, and misled the next route.
+            $response = $this->container->get(ServerRequestHandler::class)->handle(new \Laminas\Diactoros\ServerRequest(
+                serverParams: $serverParams,
+                uri: ($base ?? $this->base())->withPath($path)->withQuery(http_build_query($query)),
+                method: 'GET',
+                headers: array_filter($identity + ['Accept' => 'application/json']),
+                queryParams: $query,
+            ));
+        } catch (Throwable) {
+            return ['status' => 500, 'body' => null];
+        }
+
+        $body = (string) $response->getBody();
+        // A page, a redirect or nothing at all is not data to read.
+        if ($body === '' || $response->getStatusCode() >= 300 || !str_contains($response->getHeaderLine('Content-Type'), 'json')) {
+            return ['status' => $response->getStatusCode() < 300 ? 415 : $response->getStatusCode(), 'body' => null];
+        }
+
+        return ['status' => $response->getStatusCode(), 'body' => $body];
+    }
+}

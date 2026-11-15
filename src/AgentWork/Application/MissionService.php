@@ -534,6 +534,7 @@ final class MissionService
                 MissionTools::PAGE_READ, MissionTools::PAGE_WRITE => MissionTools::PAGE_LABELS[$item['name']],
                 MissionTools::TRACKING => MissionTools::TRACKING_LABEL,
                 MissionTools::FOLDER_DOCUMENTS => MissionTools::FOLDER_DOCUMENTS_LABEL,
+                MissionTools::FIND, MissionTools::READ => MissionTools::DOOR_LABELS[$item['name']],
                 default => MissionGestures::LABELS[$item['name'] ?? ''] ?? $item['label'] ?? trim(($item['server_label'] ?? '') . ' · ' . ($item['name'] ?? ''), " ·"),
             };
             $output = $cut($item['output'] ?? '', 4000);
