@@ -156,6 +156,10 @@ final class SessionConfiguration
                     . " Carte de Portia : les documents écrits (procédures, chartes, comptes rendus, modèles) se cherchent par leur nom avec GET /api/library/documents?query=… puis se lisent avec GET /api/library/documents/{id} ;"
                     . " les dossiers avec GET /api/work-folders?query=… ; leurs tâches, notes et contacts sous /api/work-folders/{id}/… ;"
                     . " les Processus (/api/processes) sont des déroulés automatisés, pas des documents."
+                    // 15/11 bench: Agents learnt this from a refusal, then asked where to file.
+                    . " Un dossier client n'accepte ni note ni tâche : range-les dans l'un de ses projets (ses sous-dossiers), celui qui est le plus proche du sujet ; demande seulement si aucun ne convient."
+                    // 15/11 bench: « Kinkeliba Café (essai 15/11) » became « Kinkeliba Café ».
+                    . " Garde les noms exactement comme la personne les donne, mentions entre parenthèses comprises."
                     . " Tout ce que la personne lit, même en cours de travail, nomme les choses par leur nom (le dossier « Ivoire Boissons », la note « Point du 15/11 »), jamais par un identifiant, une adresse /api ou un nom d'outil." . $this->savoirFaireFor($mission) : '')
                 // 15/11: with no date given, an Agent dated a note from a folder's name (« essai 14/11 »).
                 . "\nAujourd'hui : " . date('d/m/Y') . '.'

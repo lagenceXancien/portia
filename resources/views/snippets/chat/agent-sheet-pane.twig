@@ -4,14 +4,6 @@
 	Details pane (details.twig): a 48px header, the identity, stat tiles, then one block per part of the sheet.
 	Read only: a change is asked in the chat, or made on the Agent's page. Logic: agentSheetPane in owned-agents.js.
 #}
-{% import "/snippets/details/stats.twig" as stats %}
-{% set gestures = [
-	{name: 'folder_give_task', label: __('Give a task'), icon: 'ti-checkbox'},
-	{name: 'folder_request_approval', label: __('Ask for an approval'), icon: 'ti-thumb-up'},
-	{name: 'folder_notify', label: __('Notify someone'), icon: 'ti-bell'},
-	{name: 'folder_set_stage', label: __('Set the folder’s stage'), icon: 'ti-flag'},
-	{name: 'folder_create_subfolders', label: __('Create sub-folders'), icon: 'ti-folders'},
-] %}
 {% set domains = [
 	{key: 'folders', label: __('Folders and tasks'), icon: 'ti-folder'},
 	{key: 'documents', label: __('Workspace documents'), icon: 'ti-file-text'},
@@ -68,11 +60,6 @@
 				</div>
 			</div>
 
-			<div class="grid grid-cols-2 gap-1">
-				{{ stats.tile(__('Actions'), 's.actions.length', 'ti-tool') }}
-				{{ stats.tile(__('Connectors'), 's.draft.connectors.length', 'ti-plug-connected') }}
-			</div>
-
 			<hr>
 
 			{# Its job, as the chat wrote it from the talk and the joined documents. #}
@@ -92,19 +79,10 @@
 
 			<hr>
 
-			{# What it uses: Portia's actions, then the connectors. #}
+			{# Its connectors (its actions in Portia are all its own since 15/11: « Access in Portia » decides). #}
 			<div class="flex flex-col gap-3">
-				<h4>{{ __('What it uses') }}</h4>
-				<template x-if="s.actions.length">
-					<div class="flex flex-wrap gap-1">
-						<template x-for="tool in s.actions" :key="tool.name">
-							<span class="badge" x-text="tool.label" :title="tool.description"></span>
-						</template>
-					</div>
-				</template>
-				<template x-if="!s.actions.length">
-					<p class="text-sm text-content-dimmed">{{ __('No Portia action: it works with its access and its connectors below.') }}</p>
-				</template>
+				<h4>{{ __('Connectors') }}</h4>
+				<p class="text-sm text-content-dimmed" x-show="!s.draft.connectors.length">{{ __('No connector: it works inside Portia only.') }}</p>
 				<template x-for="toolkit in s.draft.connectors" :key="toolkit">
 					<div class="flex gap-3 items-center">
 						<x-avatar class="avatar-sm contain" :src="s.connector(toolkit).logo" icon="plug-connected"></x-avatar>
@@ -112,28 +90,6 @@
 						<span class="text-xs text-content-dimmed" x-show="!s.connector(toolkit).connected">{{ __('to connect') }}</span>
 					</div>
 				</template>
-			</div>
-
-			<hr>
-
-			{# With the team: only the gestures it may make, and whether a person approves each time. #}
-			<div class="flex flex-col gap-3">
-				<h4>{{ __('With the team') }}</h4>
-				<template x-if="!s.draft.gestures.length">
-					<p class="text-sm text-content-dimmed">{{ __('Nothing with the team.') }}</p>
-				</template>
-				{% for gesture in gestures %}
-					<template x-if="s.draft.gestures.includes('{{ gesture.name }}')">
-						<div class="flex gap-3 items-center">
-							<i class="text-lg ti {{ gesture.icon }} text-content-dimmed"></i>
-							<span class="min-w-0 text-sm truncate grow">{{ gesture.label }}</span>
-							<span class="flex gap-1 items-center text-xs whitespace-nowrap shrink-0" :class="s.asks('{{ gesture.name }}') ? 'text-content' : 'text-success'">
-								<i class="ti" :class="s.asks('{{ gesture.name }}') ? 'ti-hand-stop' : 'ti-circle-check'"></i>
-								<span x-text="s.asks('{{ gesture.name }}') ? '{{ __('With approval')|e('js') }}' : '{{ __('Without asking')|e('js') }}'"></span>
-							</span>
-						</div>
-					</template>
-				{% endfor %}
 			</div>
 
 			<hr>

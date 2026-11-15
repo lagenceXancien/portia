@@ -216,6 +216,21 @@ final class MissionAccess
         return $resolved;
     }
 
+    /**
+     * What an id stands for, said by its name (a person, a folder, a document), for the approval card; null when it
+     * names nothing of Portia (15/11 bench: cards showed « assignee id 019f… »).
+     */
+    public function nameOf(string $id): ?string
+    {
+        try { $key = new Id($id); } catch (\Throwable) { return null; }
+        $user = $this->em->find(UserEntity::class, $key);
+        if ($user instanceof UserEntity) { return trim($user->getFirstName()->value . ' ' . $user->getLastName()->value); }
+        $folder = $this->em->find(WorkFolderEntity::class, $key);
+        if ($folder instanceof WorkFolderEntity) { return $folder->getName(); }
+        $item = $this->em->find(AbstractLibraryItemEntity::class, $key);
+        return $item instanceof AbstractLibraryItemEntity ? (string) $item->getTitle()->value : null;
+    }
+
     /** A member of a shared work, to replay what the Agent reads as them too (la porte Portia, 15/11). */
     public function user(string $id): ?UserEntity
     {
