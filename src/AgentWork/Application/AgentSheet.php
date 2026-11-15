@@ -31,13 +31,17 @@ final class AgentSheet
         $names = implode("\n", array_map(static fn (array $model): string => '- ' . $model['id'] . ': ' . $model['label'], $models));
         $toolkits = $connectors === [] ? '- none' : implode("\n", array_map(static fn (array $connector): string => '- ' . $connector['toolkit'] . ': ' . $connector['label'], $connectors));
         $all = implode("\n", $actions);
+        // 15/11 real trial: told « each one costs at every run », the chat ticked no action, and a « consult the
+        // folder's documents » step read nothing.
 
         return <<<GUIDE
 How to write the sheet, then call agent_sheet again with the whole of it each time it changes:
 - name: 2 to 4 words. role: one or two words, e.g. Analyst. usage: one sentence on when to call this Agent.
 - instructions: its whole job as numbered steps in plain words (what it asks, what it does, who it hands work to,
   what it must never do), 150 to 500 words, in the person's language. A joined workflow becomes these steps.
-- tools, connectors, gestures: only what its job needs; each one costs at every run.
+- tools, connectors, gestures: what its steps need, nothing more. A step runs only with its action: an Agent
+  without read_selected_document cannot open the documents of its folder. Its folder's tasks and history it reads
+  without an action.
 - gestures among: folder_give_task, folder_request_approval, folder_notify, folder_set_stage, folder_create_subfolders;
   gestures_ask: those a person approves each time.
 - portia_access: folders, library, documents, media, pages, each none, read, ask or write.
