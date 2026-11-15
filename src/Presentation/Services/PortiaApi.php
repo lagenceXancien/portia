@@ -67,6 +67,14 @@ final class PortiaApi
         return preg_match('#^/api/[A-Za-z0-9/_.-]+$#D', $path) === 1 && !str_contains($path, '..') && !self::closed($path);
     }
 
+    private static function stream(string $content): \Laminas\Diactoros\Stream
+    {
+        $stream = new \Laminas\Diactoros\Stream('php://temp', 'wb+');
+        $stream->write($content);
+        $stream->rewind();
+        return $stream;
+    }
+
     /** Where Portia answers from, for the links its answers carry. */
     private function base(): UriInterface
     {
@@ -99,18 +107,44 @@ final class PortiaApi
      */
     public function get(string $path, array $query, array $identity, array $serverParams = [], ?UriInterface $base = null): array
     {
+        return $this->call('GET', $path, $query, $identity, null, $serverParams, $base);
+    }
+
+    /** What the inventory calls this operation (« Create Work Folder Item »), for the person who approves it. */
+    public function describe(string $method, string $path): ?string
+    {
+        foreach (json_decode((string) @file_get_contents($this->rootDir . '/docs/openapi.json'), true)['paths'] ?? [] as $template => $operations) {
+            $pattern = '#^/api' . preg_replace('/\\\{[^}]+\\\}/', '[^/]+', preg_quote($template, '#')) . '$#D';
+            if (preg_match($pattern, $path) === 1 && isset($operations[strtolower($method)]['summary'])) {
+                return $operations[strtolower($method)]['summary'];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * One call through the whole application. A GET answers only with data (null otherwise); a change
+     * answers with whatever the route said, success or refusal, so the caller can read which fields were wrong.
+     *
+     * @param array<string,string> $identity headers that say who asks (X-Api-Key, or as())
+     * @return array{status:int,body:?string}
+     */
+    public function call(string $method, string $path, array $query, array $identity, ?array $body = null, array $serverParams = [], ?UriInterface $base = null): array
+    {
         if (!self::allowed($path)) {
             return ['status' => 404, 'body' => null];
         }
         $query = array_filter($query, 'is_scalar');
+        $change = $method !== 'GET';
         try {
             // A request of its own, carrying only who asks: what the middlewares left on the caller's request
             // (its language, its route, its body) belongs to it, and misled the next route.
             $response = $this->container->get(ServerRequestHandler::class)->handle(new \Laminas\Diactoros\ServerRequest(
                 serverParams: $serverParams,
                 uri: ($base ?? $this->base())->withPath($path)->withQuery(http_build_query($query)),
-                method: 'GET',
-                headers: array_filter($identity + ['Accept' => 'application/json']),
+                method: $method,
+                body: $change ? self::stream(json_encode((object) ($body ?? []), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)) : 'php://input',
+                headers: array_filter($identity + ['Accept' => 'application/json'] + ($change ? ['Content-Type' => 'application/json'] : [])),
                 queryParams: $query,
             ));
         } catch (Throwable) {
@@ -118,6 +152,9 @@ final class PortiaApi
         }
 
         $body = (string) $response->getBody();
+        if ($change) {
+            return ['status' => $response->getStatusCode(), 'body' => str_contains($response->getHeaderLine('Content-Type'), 'json') ? $body : null];
+        }
         // A page, a redirect or nothing at all is not data to read.
         if ($body === '' || $response->getStatusCode() >= 300 || !str_contains($response->getHeaderLine('Content-Type'), 'json')) {
             return ['status' => $response->getStatusCode() < 300 ? 415 : $response->getStatusCode(), 'body' => null];

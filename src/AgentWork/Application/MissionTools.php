@@ -46,7 +46,7 @@ final class MissionTools implements MissionToolRegistryInterface
         $types = array_column($mission['payload']['sources'] ?? $mission['payload']['configuration']['sources'] ?? [], 'type');
         $names = [...$names, ...$this->trackingNames($types)];
         // The door to the whole of Portia (lot 1, 15/11): find, then read, as the person who launched the work.
-        if ($this->portia !== null) { $names = [...$names, self::FIND, self::READ]; }
+        if ($this->portia !== null) { $names = [...$names, self::FIND, self::READ, self::WRITE, self::CONFIRM]; }
         // The gestures the Agent's sheet ticks, on the work's folder (lot 1, 14/11).
         if ($this->gestures !== null) { $names = [...$names, ...MissionGestures::names($mission, $types)]; }
         // What the admin closed on the Agent's sheet is not offered at all (trou n°10).
@@ -81,7 +81,52 @@ final class MissionTools implements MissionToolRegistryInterface
      */
     public const FIND = 'find_in_portia';
     public const READ = 'read_in_portia';
-    public const DOOR_LABELS = [self::FIND => 'Chercher dans Portia', self::READ => 'Lire dans Portia'];
+    /** Lot 2 (15/11): a change, following the work's mode; or one that always waits for the person's approval. */
+    public const WRITE = 'write_in_portia';
+    public const CONFIRM = 'write_with_approval_in_portia';
+    public const DOOR_LABELS = [self::FIND => 'Chercher dans Portia', self::READ => 'Lire dans Portia',
+        self::WRITE => 'Modifier dans Portia', self::CONFIRM => 'Modifier dans Portia, avec votre accord'];
+
+    /**
+     * What a change through the door is (Yves, 15/11): « closed » never, even with an approval (workspaces with
+     * their members and invitations, the Agents and their rights, connectors, public pages, purges);
+     * « sensitive » always asked (delete, share, move, publish, send, trash); the rest follows the mode.
+     */
+    public static function writeRule(string $method, string $path): string
+    {
+        if (!\Presentation\Services\PortiaApi::allowed($path) || !in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)
+            || str_ends_with($path, '/permanent')) { return 'closed'; }
+        foreach (['/api/workspaces', '/api/missions', '/api/connectors', '/api/public', '/api/agent-builder'] as $prefix) {
+            if ($path === $prefix || str_starts_with($path, $prefix . '/')) { return 'closed'; }
+        }
+        if ($method === 'DELETE' || str_starts_with($path, '/api/access/')
+            || preg_match('#/(publish|send|share|share-options|publication|transfer|trash|move)(/|$)#', $path) === 1) { return 'sensitive'; }
+        return 'normal';
+    }
+
+    /** Why this change may not go through this tool, or null. */
+    private function writeRefusal(array $mission, string $name, array $arguments): ?string
+    {
+        $method = strtoupper((string) ($arguments['method'] ?? ''));
+        $path = (string) ($arguments['path'] ?? '');
+        $rule = self::writeRule($method, $path);
+        if ($rule === 'closed') {
+            return 'Cette modification ne passe jamais par un Agent (espace, membres, Agents et droits, connecteurs, purge), ou l\'adresse n\'est pas une adresse de Portia. Ne cherche pas d\'autre chemin : dis à la personne de le faire elle-même.';
+        }
+        $settings = $mission['payload']['configuration']['portia_access'] ?? null;
+        $level = ($domain = self::domainOf($path)) === null ? PortiaAccess::WRITE
+            : ((new PortiaAccess(is_array($settings) ? $settings : null))->toArray()[$domain] ?? PortiaAccess::WRITE);
+        if ($level === PortiaAccess::NONE || $level === PortiaAccess::READ) {
+            return 'La fiche de cet Agent ne lui permet pas de modifier cette partie de Portia. Dis-le au lieu de chercher un autre chemin.';
+        }
+        if ($name === self::WRITE && ($rule === 'sensitive' || $level === PortiaAccess::ASK)) {
+            return 'Cette modification demande toujours l\'accord de la personne : refais-la avec ' . self::CONFIRM . ', mêmes arguments.';
+        }
+        if ($name === self::CONFIRM && !in_array($mission['payload']['created_by_trigger'] ?? 'manual', ['manual', 'chat'], true)) {
+            return 'Cette modification demande l\'accord d\'une personne, et personne n\'est là pour le donner. Ne réessaie pas ; dis dans ton compte rendu ce que tu aurais modifié.';
+        }
+        return null;
+    }
 
     /** Which Portia access domain of the Agent's sheet an address of the API falls in; null for the rest. */
     public static function domainOf(string $path): ?string
@@ -103,11 +148,25 @@ final class MissionTools implements MissionToolRegistryInterface
     /** @return array<string,mixed> */
     private static function doorTool(string $name): array
     {
+        if ($name === self::WRITE || $name === self::CONFIRM) {
+            return ['handler' => 'portia', 'read_only' => false, 'credits' => 0, 'label' => self::DOOR_LABELS[$name]]
+                + ($name === self::CONFIRM ? ['asks' => true] : [])
+                + ['description' => ($name === self::WRITE
+                    ? 'Crée ou modifie quelque chose dans Portia (POST, PUT, PATCH) à une adresse trouvée par find_in_portia (cherche « create », « update »…), avec les droits de la personne qui a lancé ce travail : une note, une tâche, un contact, un document… '
+                    : 'Même chose que write_in_portia, pour ce qui demande toujours l\'accord de la personne : supprimer (DELETE), partager, déplacer, publier, envoyer, mettre à la corbeille, ou une partie de Portia que la fiche règle « avec accord ». ')
+                    . 'body = les champs attendus ; en cas d\'erreur, la réponse dit lesquels. Ne dis jamais qu\'une modification est faite avant que sa réponse le confirme (statut 2xx).',
+                'parameters' => ['type' => 'object', 'required' => ['method', 'path'], 'additionalProperties' => false, 'properties' => [
+                    'method' => ['type' => 'string', 'enum' => $name === self::WRITE ? ['POST', 'PUT', 'PATCH'] : ['POST', 'PUT', 'PATCH', 'DELETE']],
+                    'path' => ['type' => 'string', 'minLength' => 5, 'maxLength' => 300, 'description' => 'Une adresse sous /api/, accolades remplacées.'],
+                    'body' => ['type' => 'object', 'description' => 'Les champs envoyés.'],
+                ]]];
+        }
         return $name === self::FIND ? [
             'handler' => 'portia', 'read_only' => true, 'preauthorized' => true, 'credits' => 0, 'label' => self::DOOR_LABELS[$name],
-            'description' => 'Trouve ce que Portia sait faire sur un sujet : les adresses de son API dont le chemin ou le nom contient '
-                . 'tous les mots donnés (en anglais : "folders", "tasks", "notes", "contacts", "processes", "meetings"…). '
-                . 'Une adresse avec {accolades} attend un identifiant trouvé par une autre. Puis read_in_portia.',
+            'description' => 'Trouve ce que Portia sait faire sur un sujet : les adresses de son API (GET pour lire, POST, PUT, PATCH, '
+                . 'DELETE pour modifier) dont le chemin ou le nom contient tous les mots donnés (en anglais : "folder items", "tasks", '
+                . '"contacts", "create task"…). Une adresse avec {accolades} attend un identifiant trouvé par une autre. '
+                . 'Puis read_in_portia, write_in_portia ou write_with_approval_in_portia.',
             'parameters' => ['type' => 'object', 'required' => ['query'], 'additionalProperties' => false,
                 'properties' => ['query' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 200]]],
         ] : [
@@ -128,11 +187,21 @@ final class MissionTools implements MissionToolRegistryInterface
         $levels = (new PortiaAccess(is_array($mission['payload']['configuration']['portia_access'] ?? null) ? $mission['payload']['configuration']['portia_access'] : null));
         if ($name === self::FIND) {
             // What the Agent's sheet closed is not even shown.
-            $found = array_values(array_filter($this->portia->find((string) ($arguments['query'] ?? '')),
-                static fn (array $found): bool => ($domain = self::domainOf($found['path'])) === null || !$levels->closes($domain)));
+            $found = array_values(array_filter($this->portia->find((string) ($arguments['query'] ?? ''), ['get', 'post', 'put', 'patch', 'delete'], 60),
+                static fn (array $found): bool => (($domain = self::domainOf($found['path'])) === null || !$levels->closes($domain))
+                    && ($found['method'] === 'GET' || self::writeRule($found['method'], preg_replace('/\{[^}]+\}/', 'x', $found['path'])) !== 'closed')));
             return ['output' => json_encode(['found' => $found], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 'credits' => 0.0];
         }
         $path = (string) ($arguments['path'] ?? '');
+        if ($name === self::WRITE || $name === self::CONFIRM) {
+            // Checked again at the last moment: the sheet or the rules may have changed while it waited.
+            if (($refusal = $this->writeRefusal($mission, $name, $arguments)) !== null) { throw new MissionException('portia_write_refused', 403, $refusal); }
+            $answer = $this->portia->call(strtoupper((string) $arguments['method']), $path, [], \Presentation\Services\PortiaApi::as($user, $workspace),
+                is_array($arguments['body'] ?? null) ? $arguments['body'] : []);
+            // The route's own answer, success or refusal: the Agent reads which fields were wrong and corrects.
+            return ['output' => json_encode(['status' => $answer['status'], 'ok' => $answer['status'] < 300,
+                'answer' => mb_substr((string) $answer['body'], 0, 20000)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 'credits' => 0.0];
+        }
         if (!\Presentation\Services\PortiaApi::allowed($path)) {
             throw new MissionException('portia_address_refused', 422, 'path doit être une adresse sous /api/ donnée par find_in_portia, accolades remplacées.');
         }
@@ -436,7 +505,7 @@ final class MissionTools implements MissionToolRegistryInterface
             if (!in_array('work_folder', array_column($mission['payload']['sources'] ?? [], 'type'), true)) { throw new MissionException('tool_not_allowed', 403); }
             return self::folderDocuments();
         }
-        if ($name === self::FIND || $name === self::READ) {
+        if (in_array($name, [self::FIND, self::READ, self::WRITE, self::CONFIRM], true)) {
             if ($this->portia === null) { throw new MissionException('tool_not_allowed', 403); }
             return self::doorTool($name);
         }
@@ -488,6 +557,10 @@ final class MissionTools implements MissionToolRegistryInterface
     {
         $tool = $this->definition($mission, $name);
         if (strlen(json_encode($arguments, JSON_THROW_ON_ERROR)) > 100000) { throw new MissionException('tool_arguments_too_large', 422); }
+        // Refused before any approval card: the person is never asked for what cannot happen.
+        if (($name === self::WRITE || $name === self::CONFIRM) && ($refusal = $this->writeRefusal($mission, $name, $arguments)) !== null) {
+            throw new MissionException('portia_write_refused', 422, $refusal);
+        }
         ToolArguments::validate($arguments, $tool['parameters']);
         foreach ($tool['parameters']['required'] ?? [] as $key) { if (!array_key_exists($key, $arguments)) { throw new MissionException('tool_argument_required:' . $key, 422); } }
         if (($tool['parameters']['additionalProperties'] ?? true) === false && array_diff(array_keys($arguments), array_keys($tool['parameters']['properties'] ?? []))) { throw new MissionException('unexpected_tool_argument', 422); }
@@ -582,7 +655,7 @@ final class MissionTools implements MissionToolRegistryInterface
         if ($name === self::FOLDER_DOCUMENTS) {
             return $this->readFolderDocuments($mission, $workspace, $user);
         }
-        if ($name === self::FIND || $name === self::READ) {
+        if (in_array($name, [self::FIND, self::READ, self::WRITE, self::CONFIRM], true)) {
             return $this->door($mission, $name, $arguments, $workspace, $user);
         }
         $index = filter_var($arguments['source_index'] ?? null, FILTER_VALIDATE_INT);
@@ -706,6 +779,11 @@ final class MissionTools implements MissionToolRegistryInterface
                 try { $hash = hash_init('sha256'); hash_update_stream($hash, $stream); $context[$key . '_sha256'] = hash_final($hash); }
                 finally { fclose($stream); }
             }
+        }
+        // The person approves « Create Work Folder Item » in Portia, not a bare address.
+        if ($tool['handler'] === 'portia' && isset($arguments['method'], $arguments['path']) && $this->portia !== null) {
+            $context += ['method' => (string) $arguments['method'], 'path' => (string) $arguments['path'],
+                'action' => $this->portia->describe((string) $arguments['method'], (string) $arguments['path'])];
         }
         return $context;
     }
