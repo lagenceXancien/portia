@@ -74,6 +74,8 @@ final class MissionTools implements MissionToolRegistryInterface
     /**
      * The documents of the work's folder (15/11 real trial: an Agent launched on a folder could not open them,
      * read_selected_document only reads documents joined one by one). Given whenever the work has a folder.
+     * Read straight from the folder, not from its shared context index: that index leaves out every document
+     * kept in the folder (it only holds linked objects), and each one read here passes the person's own access.
      */
     public const FOLDER_DOCUMENTS = 'folder_documents';
     public const FOLDER_DOCUMENTS_LABEL = 'Lire les documents du dossier';
@@ -88,18 +90,51 @@ final class MissionTools implements MissionToolRegistryInterface
         return [...($this->tracking !== null ? [self::TRACKING] : []), self::FOLDER_DOCUMENTS];
     }
 
+    /** @return array{output:string,credits:float} */
+    private function readFolderDocuments(array $mission, \Workspace\Domain\Entities\WorkspaceEntity $workspace, \User\Domain\Entities\UserEntity $user): array
+    {
+        $index = array_search('work_folder', array_column($mission['payload']['sources'], 'type'), true);
+        $folder = $index === false ? null : ($this->access->sources([$mission['payload']['sources'][$index]], $workspace, $user)[0] ?? null);
+        if (!$folder instanceof WorkFolderEntity || $this->libraryItems === null) { throw new MissionException('selected_source_required', 422); }
+        // ponytail: the 20 most recent documents, 20,000 characters each; a search when folders hold more.
+        $items = $this->libraryItems->filterByWorkspace($workspace)
+            ->filterByMetaValue('work_folder_id', (string) $folder->getId())
+            ->excludeMetaKey('work_folder_task_id')
+            ->filterByType(\Ai\Domain\ValueObjects\ItemType::DOCUMENT)
+            ->setMaxResults(new \Shared\Domain\ValueObjects\MaxResults(20));
+        $documents = [];
+        $fresh = $this->records->get($mission['id']);
+        $sources = [];
+        foreach ($fresh['payload']['sources'] as $source) { $sources[MissionStore::fingerprint($source)] = $source; }
+        foreach ($items as $item) {
+            $source = ['type' => 'library_item', 'id' => (string) $item->getId()];
+            // Each one as the person who launched the work may read it; one they may not is left out.
+            try { $entity = $this->access->sources([$source], $workspace, $user)[0]; } catch (MissionException) { continue; }
+            if (!$entity instanceof DocumentEntity) { continue; }
+            try { $text = $this->excerpts->plainText($entity, 20000); } catch (MissionException) { $text = mb_substr((string) $entity->getContent()->value, 0, 20000); }
+            $documents[] = ['title' => (string) $entity->getTitle()->value, 'updated_at' => ($entity->getUpdatedAt() ?? $entity->getCreatedAt())?->format('Y-m-d'), 'text' => $text];
+            $sources[MissionStore::fingerprint($source)] = $source;
+        }
+        $fresh['payload']['sources'] = array_values($sources);
+        // A shared work sees no more than its least-allowed member.
+        $this->access->audience($fresh);
+        $this->records->save($fresh, 'mission.sources_expanded');
+
+        return ['output' => json_encode(['folder' => $folder->getName(), 'documents' => $documents], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR), 'credits' => 0.0];
+    }
+
     /** @return array<string,mixed> */
     private static function folderDocuments(): array
     {
         return [
-            'handler' => 'folder_context', 'read_only' => true, 'preauthorized' => true, 'credits' => 0,
+            'handler' => 'folder_documents', 'read_only' => true, 'preauthorized' => true, 'credits' => 0,
             'label' => self::FOLDER_DOCUMENTS_LABEL,
-            'description' => 'Cherche dans les documents du dossier de ce travail (et ceux qui y sont liés) et rend les passages '
-                . 'qui répondent à la question, avec leur source. Appelle-le avant de dire qu’un document manque.',
+            'description' => 'Rend le titre et le texte des documents rangés dans le dossier de ce travail que la personne '
+                . 'peut lire. Appelle-le avant de dire qu’un document manque.',
             'parameters' => [
                 'type' => 'object',
-                'properties' => ['query' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 4000]],
-                'required' => ['query'], 'additionalProperties' => false,
+                'properties' => ['reason' => ['type' => 'string', 'maxLength' => 200]],
+                'additionalProperties' => false,
             ],
         ];
     }
@@ -454,7 +489,7 @@ final class MissionTools implements MissionToolRegistryInterface
             return ['output' => $response->content, 'credits' => (float) $tool['credits']];
         }
         if ($name === self::FOLDER_DOCUMENTS) {
-            $arguments['source_index'] = array_search('work_folder', array_column($mission['payload']['sources'], 'type'), true);
+            return $this->readFolderDocuments($mission, $workspace, $user);
         }
         $index = filter_var($arguments['source_index'] ?? null, FILTER_VALIDATE_INT);
         if ($index === false || !isset($mission['payload']['sources'][$index])) { throw new MissionException('selected_source_required', 422); }
