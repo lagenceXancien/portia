@@ -216,6 +216,12 @@ final class MissionAccess
         return $resolved;
     }
 
+    /** A member of a shared work, to replay what the Agent reads as them too (la porte Portia, 15/11). */
+    public function user(string $id): ?UserEntity
+    {
+        return $this->em->find(UserEntity::class, new Id($id));
+    }
+
     public function audience(array $mission): void
     {
         [$workspace, $owner] = $this->identities($mission);
