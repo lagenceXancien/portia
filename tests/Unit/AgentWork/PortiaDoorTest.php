@@ -32,6 +32,31 @@ final class PortiaDoorTest extends TestCase
         self::assertNull(MissionTools::domainOf('/api/libraryX'));
     }
 
+    public function testWhatAChangeIsFollowsYvesRules(): void
+    {
+        // The rest follows the work's mode.
+        self::assertSame('normal', MissionTools::writeRule('POST', '/api/work-folders/abc/items'));
+        self::assertSame('normal', MissionTools::writeRule('PATCH', '/api/work-folder-tasks/abc'));
+        // Always asked: delete, share, move, publish, send, trash.
+        foreach ([['DELETE', '/api/work-folders/abc/items/def'], ['POST', '/api/presentations/abc/send'], ['POST', '/api/presentations/abc/publish'],
+            ['POST', '/api/access/library_item/abc/trash'], ['PUT', '/api/access/library_item/abc/members/u1'], ['POST', '/api/visual-studio/projects/abc/share']] as [$method, $path]) {
+            self::assertSame('sensitive', MissionTools::writeRule($method, $path), $method . ' ' . $path);
+        }
+        // Never, even approved: workspaces and members, the Agents and their rights, connectors, public pages, purges, reads.
+        foreach ([['DELETE', '/api/workspaces/abc'], ['POST', '/api/workspaces/abc/invitations'], ['POST', '/api/missions/agent-access'],
+            ['POST', '/api/connectors/x'], ['POST', '/api/public/presentations/t/review'], ['DELETE', '/api/access/library_item/abc/permanent'],
+            ['GET', '/api/work-folders'], ['POST', '/api/billing/checkout'], ['POST', '/admin/api/users']] as [$method, $path]) {
+            self::assertSame('closed', MissionTools::writeRule($method, $path), $method . ' ' . $path);
+        }
+    }
+
+    public function testTheApprovalCardNamesTheOperation(): void
+    {
+        $api = new PortiaApi($this->createMock(ContainerInterface::class), dirname(__DIR__, 3));
+        self::assertSame('Create Work Folder Item', $api->describe('POST', '/api/work-folders/01a1dab4-9467-71ed-b04c-38060c0eeda8/items'));
+        self::assertNull($api->describe('POST', '/api/nowhere'));
+    }
+
     public function testFindReadsTheInventoryAndLeavesTheClosedAddressesOut(): void
     {
         $found = (new PortiaApi($this->createMock(ContainerInterface::class), dirname(__DIR__, 3)))->find('folder tasks');
