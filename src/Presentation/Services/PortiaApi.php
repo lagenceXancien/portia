@@ -54,11 +54,35 @@ final class PortiaApi
                 if ($summary === null || array_filter($words, fn ($word) => !str_contains($text, $word)) !== []) {
                     continue;
                 }
-                $found[] = ['path' => '/api' . $path, 'method' => strtoupper($method), 'what' => $summary];
+                $found[] = ['path' => '/api' . $path, 'method' => strtoupper($method), 'what' => $summary]
+                    + ($method === 'get' || ($fields = self::fields($operations[$method])) === [] ? [] : ['fields' => $fields]);
             }
         }
 
         return array_slice($found, 0, $limit);
+    }
+
+    /**
+     * What a change expects, by field (lot 3, 15/11): the rules its handler validates (synced from the source
+     * by bin/sync-openapi-routes.php), or the body schema written by hand in the inventory.
+     *
+     * @return array<string,string>
+     */
+    private static function fields(array $operation): array
+    {
+        if (is_array($operation['x-avatawork-fields'] ?? null)) {
+            return $operation['x-avatawork-fields'];
+        }
+        $schema = $operation['requestBody']['content']['application/json']['schema'] ?? null;
+        $fields = [];
+        foreach (is_array($schema['properties'] ?? null) ? $schema['properties'] : [] as $name => $property) {
+            $fields[$name] = implode('|', array_filter([
+                in_array($name, $schema['required'] ?? [], true) ? 'required' : null,
+                is_string($property['type'] ?? null) ? $property['type'] : null,
+                is_array($property['enum'] ?? null) ? 'in:' . implode(',', $property['enum']) : null,
+            ]));
+        }
+        return $fields;
     }
 
     /** Whether an address may be asked through this door at all. */
