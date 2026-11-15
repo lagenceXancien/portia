@@ -34,7 +34,8 @@ final class MissionTools implements MissionToolRegistryInterface
         private ?\Ai\Domain\Repositories\LibraryItemRepositoryInterface $libraryItems = null,
         private ?MissionTracking $tracking = null,
         private ?MissionSourceEvents $sourceEvents = null,
-        private ?MissionGestures $gestures = null) {}
+        private ?MissionGestures $gestures = null,
+        private ?\Presentation\Services\PortiaApi $portia = null) {}
 
     public function definitions(array $mission): array
     {
@@ -44,6 +45,8 @@ final class MissionTools implements MissionToolRegistryInterface
         if ($this->pagesAvailable($mission)) { $names = [...$names, self::PAGE_READ, self::PAGE_WRITE]; }
         $types = array_column($mission['payload']['sources'] ?? $mission['payload']['configuration']['sources'] ?? [], 'type');
         $names = [...$names, ...$this->trackingNames($types)];
+        // The door to the whole of Portia (lot 1, 15/11): find, then read, as the person who launched the work.
+        if ($this->portia !== null) { $names = [...$names, self::FIND, self::READ]; }
         // The gestures the Agent's sheet ticks, on the work's folder (lot 1, 14/11).
         if ($this->gestures !== null) { $names = [...$names, ...MissionGestures::names($mission, $types)]; }
         // What the admin closed on the Agent's sheet is not offered at all (trou n°10).
@@ -70,6 +73,90 @@ final class MissionTools implements MissionToolRegistryInterface
      */
     public const TRACKING = 'folder_tracking';
     public const TRACKING_LABEL = 'Lire le suivi du dossier';
+
+    /**
+     * La porte Portia (lot 1, 15/11, Yves: « ces agents doivent se comporter exactement comme Claude Code »):
+     * instead of one coded action per need, the Agent finds what Portia can do in its own API inventory and
+     * reads any of it, with the rights of the person who launched the work, as if they had clicked.
+     */
+    public const FIND = 'find_in_portia';
+    public const READ = 'read_in_portia';
+    public const DOOR_LABELS = [self::FIND => 'Chercher dans Portia', self::READ => 'Lire dans Portia'];
+
+    /** Which Portia access domain of the Agent's sheet an address of the API falls in; null for the rest. */
+    public static function domainOf(string $path): ?string
+    {
+        foreach ([
+            'folders' => ['/api/work-folders', '/api/work-folder-tasks', '/api/work-systems', '/api/processes'],
+            'documents' => ['/api/editor', '/api/sources', '/api/sharepoint-sources', '/api/rag'],
+            'library' => ['/api/library', '/api/presets', '/api/styles', '/api/assistants', '/api/promptkit'],
+            'media' => ['/api/visual-studio', '/api/voices'],
+            'pages' => ['/api/presentations'],
+        ] as $domain => $prefixes) {
+            foreach ($prefixes as $prefix) {
+                if ($path === $prefix || str_starts_with($path, $prefix . '/')) { return $domain; }
+            }
+        }
+        return null;
+    }
+
+    /** @return array<string,mixed> */
+    private static function doorTool(string $name): array
+    {
+        return $name === self::FIND ? [
+            'handler' => 'portia', 'read_only' => true, 'preauthorized' => true, 'credits' => 0, 'label' => self::DOOR_LABELS[$name],
+            'description' => 'Trouve ce que Portia sait faire sur un sujet : les adresses de son API dont le chemin ou le nom contient '
+                . 'tous les mots donnés (en anglais : "folders", "tasks", "notes", "contacts", "processes", "meetings"…). '
+                . 'Une adresse avec {accolades} attend un identifiant trouvé par une autre. Puis read_in_portia.',
+            'parameters' => ['type' => 'object', 'required' => ['query'], 'additionalProperties' => false,
+                'properties' => ['query' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 200]]],
+        ] : [
+            'handler' => 'portia', 'read_only' => true, 'preauthorized' => true, 'credits' => 0, 'label' => self::DOOR_LABELS[$name],
+            'description' => 'Lit une adresse de Portia trouvée par find_in_portia (GET), avec les droits de la personne qui a lancé '
+                . 'ce travail : dossiers, tâches, notes, documents, contacts, processus, réunions… Remplace les {accolades} par de '
+                . 'vrais identifiants. Lecture seule. Un refus (403, 404) se dit, il ne se contourne pas.',
+            'parameters' => ['type' => 'object', 'required' => ['path'], 'additionalProperties' => false, 'properties' => [
+                'path' => ['type' => 'string', 'minLength' => 5, 'maxLength' => 300, 'description' => 'Une adresse sous /api/.'],
+                'query' => ['type' => 'object', 'description' => 'Paramètres de la requête (limit, query, sort…).'],
+            ]],
+        ];
+    }
+
+    /** @return array{output:string,credits:float} */
+    private function door(array $mission, string $name, array $arguments, \Workspace\Domain\Entities\WorkspaceEntity $workspace, \User\Domain\Entities\UserEntity $user): array
+    {
+        $levels = (new PortiaAccess(is_array($mission['payload']['configuration']['portia_access'] ?? null) ? $mission['payload']['configuration']['portia_access'] : null));
+        if ($name === self::FIND) {
+            // What the Agent's sheet closed is not even shown.
+            $found = array_values(array_filter($this->portia->find((string) ($arguments['query'] ?? '')),
+                static fn (array $found): bool => ($domain = self::domainOf($found['path'])) === null || !$levels->closes($domain)));
+            return ['output' => json_encode(['found' => $found], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 'credits' => 0.0];
+        }
+        $path = (string) ($arguments['path'] ?? '');
+        if (!\Presentation\Services\PortiaApi::allowed($path)) {
+            throw new MissionException('portia_address_refused', 422, 'path doit être une adresse sous /api/ donnée par find_in_portia, accolades remplacées.');
+        }
+        if (($domain = self::domainOf($path)) !== null && $levels->closes($domain)) {
+            throw new MissionException('tool_not_allowed', 403, 'La fiche de cet Agent ferme cette partie de Portia. Dis-le au lieu de chercher un autre chemin.');
+        }
+        $query = is_array($arguments['query'] ?? null) ? $arguments['query'] : [];
+        $answer = $this->portia->get($path, $query, \Presentation\Services\PortiaApi::as($user, $workspace));
+        if ($answer['body'] === null) {
+            throw new MissionException('portia_read_failed', 422, 'Rien de lisible à cette adresse (statut ' . $answer['status'] . '). Vérifie l\'adresse et les identifiants avec find_in_portia ; un 403 est un refus, il se dit.');
+        }
+        // A shared work sees no more than its least-allowed member: the same answer for each of them, or nothing.
+        foreach ($mission['payload']['collaborators'] ?? [] as $id) {
+            if ($id === $mission['owner_id']) { continue; }
+            $member = $this->access->user($id);
+            $theirs = $member === null ? null : $this->portia->get($path, $query, \Presentation\Services\PortiaApi::as($member, $workspace));
+            if (($theirs['body'] ?? null) !== $answer['body']) {
+                throw new MissionException('portia_read_not_shared', 403, 'Ce travail est partagé et cette donnée n\'est pas visible de la même façon par chacun : elle reste fermée. Dis-le.');
+            }
+        }
+        $body = $answer['body'];
+        // ponytail: a long answer is cut, not paged; the Agent narrows it with query (limit, filters).
+        return ['output' => strlen($body) > 60000 ? substr($body, 0, 60000) . "\n[coupé : resserre la demande avec query]" : $body, 'credits' => 0.0];
+    }
 
     /**
      * The documents of the work's folder (15/11 real trial: an Agent launched on a folder could not open them,
@@ -349,6 +436,10 @@ final class MissionTools implements MissionToolRegistryInterface
             if (!in_array('work_folder', array_column($mission['payload']['sources'] ?? [], 'type'), true)) { throw new MissionException('tool_not_allowed', 403); }
             return self::folderDocuments();
         }
+        if ($name === self::FIND || $name === self::READ) {
+            if ($this->portia === null) { throw new MissionException('tool_not_allowed', 403); }
+            return self::doorTool($name);
+        }
         if (in_array($name, MissionGestures::ALL, true)) {
             $types = array_column($mission['payload']['sources'] ?? [], 'type');
             if ($this->gestures === null || !in_array($name, MissionGestures::names($mission, $types), true)) { throw new MissionException('tool_not_allowed', 403); }
@@ -490,6 +581,9 @@ final class MissionTools implements MissionToolRegistryInterface
         }
         if ($name === self::FOLDER_DOCUMENTS) {
             return $this->readFolderDocuments($mission, $workspace, $user);
+        }
+        if ($name === self::FIND || $name === self::READ) {
+            return $this->door($mission, $name, $arguments, $workspace, $user);
         }
         $index = filter_var($arguments['source_index'] ?? null, FILTER_VALIDATE_INT);
         if ($index === false || !isset($mission['payload']['sources'][$index])) { throw new MissionException('selected_source_required', 422); }
