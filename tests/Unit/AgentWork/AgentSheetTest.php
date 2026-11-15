@@ -40,8 +40,9 @@ final class AgentSheetTest extends TestCase
     public function testTheGuideListsWhatAnAgentMayUse(): void
     {
         $guide = AgentSheet::guide(self::MODELS, self::CONNECTORS);
-        self::assertStringContainsString('- read_selected_document: Lire — Lit un document.', $guide);
-        self::assertStringContainsString('- web_search: Chercher — Cherche sur le web.', $guide);
+        // No action to tick since 15/11: the Agent has them all, its access in Portia decides.
+        self::assertStringNotContainsString('read_selected_document', $guide);
+        self::assertStringContainsString('portia_access', $guide);
         self::assertStringContainsString('- claude-sonnet-5-5: Claude Sonnet 5.5', $guide);
         self::assertStringContainsString('- outlook: Outlook', $guide);
         self::assertStringContainsString('- none', AgentSheet::guide(self::MODELS, []));

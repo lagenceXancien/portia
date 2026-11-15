@@ -322,8 +322,9 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
     {
         // A change through the door shows what it writes, not its method and address: its sentence is the card's title.
         if (isset($arguments['what'], $arguments['method'], $arguments['path'])) {
-            return is_array($arguments['body'] ?? null) ? $arguments['body'] : [];
+            return $this->named(is_array($arguments['body'] ?? null) ? $arguments['body'] : []);
         }
+        $arguments = $this->named($arguments);
         if (is_string($arguments['model'] ?? null)) {
             $arguments['model'] = $this->media?->modelName($arguments['model']) ?? preg_replace('#^[a-z0-9-]+-ai/#', '', $arguments['model']);
         }
@@ -340,6 +341,27 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
         }
         return $arguments;
     }
+    /**
+     * Ids read as names on the card (15/11 bench: « assignee id 019f… », « parent id », « company id »): one Portia
+     * names (a person, a folder, a document) shows by its name; one it cannot name is left out of the card.
+     */
+    private function named(array $arguments): array
+    {
+        $named = [];
+        foreach ($arguments as $key => $value) {
+            $isId = is_string($key) && preg_match('/(^|_)ids?$/', $key) === 1;
+            if (!$isId || !is_string($value) || preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $value) !== 1) {
+                $named[$key] = $value;
+                continue;
+            }
+            $name = $this->access->nameOf($value);
+            if ($name !== null && $name !== '') {
+                $named[preg_replace('/_?ids?$/', '', $key) ?: $key] = $name;
+            }
+        }
+        return $named;
+    }
+
     /** Le nom d'un outil natif et ce qui se dit de ses arguments ; le contenu d'un fichier écrit ne voyage pas. */
     private static function toolSummary(array $item): ?array
     {

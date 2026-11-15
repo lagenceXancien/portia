@@ -337,6 +337,11 @@ final class AgentDefinitions
         }
         // Theirs to set, checked like an administrator's (normalize); the engine is never theirs.
         $chosen = array_diff_key($input, array_flip(['provider', 'resources', 'environment', 'template_id', 'copy_of', 'copied_from', 'workspace_ids', 'client_template', 'execution_profile', self::HOME]));
+        // 15/11 (Yves, after the bench of « la porte Portia »): nothing to tick. The Agent has every action of its model
+        // (no list = all) and every gesture; its « Access in Portia » and the work's mode decide what needs approval.
+        unset($chosen['tools']);
+        $chosen['gestures'] = MissionGestures::NAMES;
+        $chosen['gestures_ask'] = [];
 
         return ['provider' => $provider, 'model' => $model, 'instructions' => $own,
             'environment' => $base['environment'], 'resources' => array_values($base['resources'] ?? [])] + $chosen;
