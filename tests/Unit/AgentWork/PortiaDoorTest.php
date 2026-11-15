@@ -27,6 +27,7 @@ final class PortiaDoorTest extends TestCase
         self::assertSame('folders', MissionTools::domainOf('/api/work-folder-tasks'));
         self::assertSame('documents', MissionTools::domainOf('/api/editor/documents/abc'));
         self::assertSame('library', MissionTools::domainOf('/api/library/conversations'));
+        self::assertSame('documents', MissionTools::domainOf('/api/library/documents/abc'));
         self::assertNull(MissionTools::domainOf('/api/workspaces'));
         // A prefix is a whole segment: « /api/libraryX » is not the library.
         self::assertNull(MissionTools::domainOf('/api/libraryX'));
