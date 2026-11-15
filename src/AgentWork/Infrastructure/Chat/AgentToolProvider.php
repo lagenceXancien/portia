@@ -92,6 +92,7 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
         private ?\AgentWork\Application\McpForAgents $mcp = null,
         private ?\WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface $folders = null,
         private ?\AgentWork\Application\AgentConnectors $connectors = null,
+        private ?\AgentWork\Application\ProcessSheet $processSheets = null,
     ) {}
 
     public function getToolsForMessage(MessageEntity $message): iterable
@@ -100,6 +101,8 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
         if ($this->makesAgents($message)) { yield AgentSheetTool::KEY => new AgentSheetTool($this->agents, $this->connectors); }
         // Any member writes a savoir-faire by talking (lot 7, 15/11), where Agents run.
         if ($this->makesSavoirFaire($message)) { yield SavoirFaireSheetTool::KEY => new SavoirFaireSheetTool(); }
+        // The owner sets up a whole process by talking (lot 1, 15/11): one sheet, its Agents and method made with it.
+        if ($this->processSheets && $this->makesAgents($message)) { yield ProcessSheetTool::KEY => new ProcessSheetTool($this->processSheets); }
         $context = $this->context($message);
         if ($context === null) { return; }
 
@@ -115,7 +118,7 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
 
     public function owns(string $key): bool
     {
-        return in_array($key, [CallAgentTool::KEY, ScheduleAgentTool::KEY, AgentSheetTool::KEY, SavoirFaireSheetTool::KEY], true);
+        return in_array($key, [CallAgentTool::KEY, ScheduleAgentTool::KEY, AgentSheetTool::KEY, SavoirFaireSheetTool::KEY, ProcessSheetTool::KEY], true);
     }
 
     public function instructionsFor(MessageEntity $message): ?string
