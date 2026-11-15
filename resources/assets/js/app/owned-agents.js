@@ -296,6 +296,11 @@ export function agentSheetPane() {
         offered: new Set(),
         resizable: false,
 
+        // The panel reopens the last pane it showed: this one has nothing to show until the chat writes a sheet (14/11).
+        init() {
+            if (sidebar.isOpen('agent-sheet') && !this.sheet) sidebar.close();
+        },
+
         /** A card showed: the pane opens once for each sheet the chat wrote. */
         async offer(sheet, key) {
             if (this.offered.has(key)) return;
