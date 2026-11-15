@@ -508,7 +508,12 @@
                 ],
                 "x-apidog-folder": "Categories",
                 "x-apidog-status": "released",
-                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8137444-run"
+                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8137444-run",
+                "x-avatawork-fields": {
+                    "title": "required|string|max:255",
+                    "is_for_promptkit": "sometimes|boolean",
+                    "is_for_assistants": "sometimes|boolean"
+                }
             }
         },
         "/plugins": {
@@ -1008,7 +1013,22 @@
                 ],
                 "x-apidog-folder": "Presets (Templates)",
                 "x-apidog-status": "released",
-                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8245525-run"
+                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8245525-run",
+                "x-avatawork-fields": {
+                    "type": "string|in:",
+                    "title": "required|string|max:255",
+                    "description": "nullable|string",
+                    "status": "integer|in:",
+                    "template": "nullable|string",
+                    "image": "nullable|string",
+                    "color": "nullable|string",
+                    "model": "nullable|string",
+                    "category": "nullable|uuid",
+                    "settings": "sometimes|nullable",
+                    "is_locked": "sometimes|boolean",
+                    "preview": "sometimes|uploaded_file",
+                    "hover": "sometimes|uploaded_file"
+                }
             },
             "delete": {
                 "summary": "Delete Presets",
@@ -2217,7 +2237,11 @@
                 ],
                 "x-apidog-folder": "Subscriptions",
                 "x-apidog-status": "released",
-                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8247103-run"
+                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8247103-run",
+                "x-avatawork-fields": {
+                    "plan_id": "required|uuid",
+                    "workspace_id": "required|uuid"
+                }
             }
         },
         "/users": {
@@ -2945,7 +2969,17 @@
                 ],
                 "x-apidog-folder": "Users",
                 "x-apidog-status": "released",
-                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8261975-run"
+                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8261975-run",
+                "x-avatawork-fields": {
+                    "email": "required|email",
+                    "first_name": "required|string|max:50",
+                    "last_name": "required|string|max:50",
+                    "password": "required|string|min:8|max:128",
+                    "phone_number": "string|max:30",
+                    "workspace_cap": "integer|min:0",
+                    "status": "integer|in:",
+                    "role": "integer|in:"
+                }
             }
         },
         "/voices": {
@@ -5212,7 +5246,21 @@
                 ],
                 "x-apidog-folder": "Plans",
                 "x-apidog-status": "released",
-                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8190929-run"
+                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8190929-run",
+                "x-avatawork-fields": {
+                    "title": "required|string|max:255",
+                    "price": "required|integer|min:0",
+                    "billing_cycle": "required|string|in:",
+                    "description": "string",
+                    "credit_count": "integer|min:0",
+                    "member_cap": "integer|min:0|nullable",
+                    "superiority": "integer|min:0",
+                    "status": "integer|in:",
+                    "is_featured": "integer|in:0,1",
+                    "icon": "string",
+                    "features": "string",
+                    "config": "array"
+                }
             }
         },
         "/orders": {
@@ -7616,7 +7664,17 @@
                 ],
                 "x-apidog-folder": "Assistants",
                 "x-apidog-status": "released",
-                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8149856-run"
+                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8149856-run",
+                "x-avatawork-fields": {
+                    "name": "required|string|max:64",
+                    "expertise": "sometimes|nullable|string|max:128",
+                    "description": "sometimes|nullable|string|max:255",
+                    "instructions": "sometimes|nullable|string|max:32000",
+                    "avatar": "sometimes|nullable|string",
+                    "model": "string",
+                    "category_id": "sometimes|nullable|uuid",
+                    "status": "integer|in:"
+                }
             }
         },
         "/plans/count": {
@@ -8145,7 +8203,12 @@
                 ],
                 "x-apidog-folder": "Categories",
                 "x-apidog-status": "released",
-                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8137506-run"
+                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8137506-run",
+                "x-avatawork-fields": {
+                    "title": "string|max:255",
+                    "is_for_promptkit": "sometimes|boolean",
+                    "is_for_assistants": "sometimes|boolean"
+                }
             },
             "post": {
                 "summary": "Update Category",
@@ -8181,6 +8244,11 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "string|max:255",
+                    "is_for_promptkit": "sometimes|boolean",
+                    "is_for_assistants": "sometimes|boolean"
                 }
             }
         },
@@ -9746,7 +9814,25 @@
                 ],
                 "x-apidog-folder": "Presets (Templates)",
                 "x-apidog-status": "released",
-                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8246308-run"
+                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8246308-run",
+                "x-avatawork-fields": {
+                    "title": "string|max:255",
+                    "description": "nullable|string",
+                    "status": "nullable|in:",
+                    "template": "nullable|string",
+                    "image": "nullable|string",
+                    "color": "nullable|string",
+                    "model": "nullable|string",
+                    "category": "nullable|string",
+                    "settings": "sometimes|nullable",
+                    "is_locked": "sometimes|boolean",
+                    "remove_preview": "sometimes|boolean",
+                    "remove_hover": "sometimes|boolean",
+                    "preview": "sometimes|uploaded_file",
+                    "hover": "sometimes|uploaded_file",
+                    "before": "nullable|uuid",
+                    "after": "nullable|uuid"
+                }
             },
             "delete": {
                 "summary": "Delete a preset",
@@ -9864,6 +9950,24 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "string|max:255",
+                    "description": "nullable|string",
+                    "status": "nullable|in:",
+                    "template": "nullable|string",
+                    "image": "nullable|string",
+                    "color": "nullable|string",
+                    "model": "nullable|string",
+                    "category": "nullable|string",
+                    "settings": "sometimes|nullable",
+                    "is_locked": "sometimes|boolean",
+                    "remove_preview": "sometimes|boolean",
+                    "remove_hover": "sometimes|boolean",
+                    "preview": "sometimes|uploaded_file",
+                    "hover": "sometimes|uploaded_file",
+                    "before": "nullable|uuid",
+                    "after": "nullable|uuid"
                 }
             }
         },
@@ -10105,7 +10209,19 @@
                 ],
                 "x-apidog-folder": "Assistants",
                 "x-apidog-status": "released",
-                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8158812-run"
+                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8158812-run",
+                "x-avatawork-fields": {
+                    "name": "sometimes|required|string|max:64",
+                    "expertise": "sometimes|nullable|string|max:128",
+                    "description": "sometimes|nullable|string|max:255",
+                    "instructions": "sometimes|nullable|string|max:32000",
+                    "avatar": "sometimes|nullable|string",
+                    "model": "string",
+                    "category_id": "sometimes|nullable|uuid",
+                    "status": "integer|in:",
+                    "before": "nullable|uuid",
+                    "after": "nullable|uuid"
+                }
             },
             "delete": {
                 "summary": "Delete an assistant",
@@ -10223,6 +10339,18 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "name": "sometimes|required|string|max:64",
+                    "expertise": "sometimes|nullable|string|max:128",
+                    "description": "sometimes|nullable|string|max:255",
+                    "instructions": "sometimes|nullable|string|max:32000",
+                    "avatar": "sometimes|nullable|string",
+                    "model": "string",
+                    "category_id": "sometimes|nullable|uuid",
+                    "status": "integer|in:",
+                    "before": "nullable|uuid",
+                    "after": "nullable|uuid"
                 }
             }
         },
@@ -10804,7 +10932,22 @@
                 ],
                 "x-apidog-folder": "Plans",
                 "x-apidog-status": "released",
-                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8191640-run"
+                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8191640-run",
+                "x-avatawork-fields": {
+                    "title": "string|max:255",
+                    "price": "integer|min:0",
+                    "billing_cycle": "string|in:",
+                    "description": "string",
+                    "credit_count": "integer|min:0",
+                    "member_cap": "integer|min:0|nullable",
+                    "superiority": "integer|min:0",
+                    "status": "integer|in:",
+                    "is_featured": "integer|in:0,1",
+                    "icon": "string",
+                    "features": "string",
+                    "config": "array",
+                    "update_snapshots": "boolean"
+                }
             },
             "delete": {
                 "summary": "Delete a plan",
@@ -10922,6 +11065,21 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "string|max:255",
+                    "price": "integer|min:0",
+                    "billing_cycle": "string|in:",
+                    "description": "string",
+                    "credit_count": "integer|min:0",
+                    "member_cap": "integer|min:0|nullable",
+                    "superiority": "integer|min:0",
+                    "status": "integer|in:",
+                    "is_featured": "integer|in:0,1",
+                    "icon": "string",
+                    "features": "string",
+                    "config": "array",
+                    "update_snapshots": "boolean"
                 }
             }
         },
@@ -11655,7 +11813,12 @@
                 ],
                 "x-apidog-folder": "Workspaces",
                 "x-apidog-status": "released",
-                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8261703-run"
+                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8261703-run",
+                "x-avatawork-fields": {
+                    "name": "string|max:50",
+                    "credit_count": "nullable|numeric|min:0",
+                    "kind": "sometimes|string|in:personal,shared"
+                }
             },
             "post": {
                 "summary": "Update Workspace",
@@ -11691,6 +11854,11 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "name": "string|max:50",
+                    "credit_count": "nullable|numeric|min:0",
+                    "kind": "sometimes|string|in:personal,shared"
                 }
             }
         },
@@ -12621,7 +12789,15 @@
                 ],
                 "x-apidog-folder": "Users",
                 "x-apidog-status": "released",
-                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8262009-run"
+                "x-run-in-apidog": "https://app.apidog.com/web/project/576311/apis/api-8262009-run",
+                "x-avatawork-fields": {
+                    "first_name": "string|max:50",
+                    "last_name": "string|max:50",
+                    "phone_number": "string|max:30",
+                    "workspace_cap": "integer|min:0",
+                    "status": "integer|in:",
+                    "role": "integer|in:"
+                }
             },
             "get": {
                 "summary": "Retrieve a user",
@@ -12818,6 +12994,14 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "first_name": "string|max:50",
+                    "last_name": "string|max:50",
+                    "phone_number": "string|max:30",
+                    "workspace_cap": "integer|min:0",
+                    "status": "integer|in:",
+                    "role": "integer|in:"
                 }
             }
         },
@@ -12912,6 +13096,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "file": "sometimes|uploaded_file",
+                    "url": "sometimes|url"
                 }
             }
         },
@@ -13098,6 +13286,19 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "required|string|max:255",
+                    "code": "required|string|max:255",
+                    "amount": "required|integer|min:0",
+                    "discount_type": "required|string|in:percentage,fixed",
+                    "cycle_count": "nullable|integer|min:0",
+                    "plan": "nullable|string|uuid",
+                    "billing_cycle": "nullable|string|in:",
+                    "status": "integer|in:0,1",
+                    "starts_at": "nullable|date:U",
+                    "expires_at": "nullable|date:U",
+                    "redemption_limit": "nullable|integer|min:0"
                 }
             },
             "get": {
@@ -13234,6 +13435,15 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "string|max:255",
+                    "status": "integer|in:0,1",
+                    "redemption_limit": "nullable|integer|min:0",
+                    "billing_cycle": "nullable|string|in:",
+                    "starts_at": "nullable|date:U",
+                    "expires_at": "nullable|date:U",
+                    "plan": "nullable|string|uuid"
                 }
             },
             "post": {
@@ -13270,6 +13480,15 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "string|max:255",
+                    "status": "integer|in:0,1",
+                    "redemption_limit": "nullable|integer|min:0",
+                    "billing_cycle": "nullable|string|in:",
+                    "starts_at": "nullable|date:U",
+                    "expires_at": "nullable|date:U",
+                    "plan": "nullable|string|uuid"
                 }
             }
         },
@@ -13298,6 +13517,36 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "service": "string|required",
+                    "key": "string|required",
+                    "type": "string|required",
+                    "name": "string",
+                    "provider": "array",
+                    "provider.name": "sometimes|nullable|string",
+                    "description": "string",
+                    "capabilities": "array",
+                    "capabilities.function_calling": "boolean",
+                    "capabilities.reasoning": "sometimes|nullable|array",
+                    "capabilities.reasoning.mode": "sometimes|string|in:extended,adaptive,optional,intrinsic",
+                    "capabilities.reasoning.effort": "sometimes|array",
+                    "capabilities.reasoning.effort.options": "sometimes|array",
+                    "capabilities.streaming": "boolean",
+                    "vision": "boolean",
+                    "specs": "array",
+                    "specs.reasoning_level": "sometimes|nullable|integer|min:0",
+                    "specs.intelligence": "sometimes|nullable|integer|min:0",
+                    "specs.performance": "sometimes|nullable|integer|min:0",
+                    "specs.speed": "sometimes|nullable|integer|min:0",
+                    "specs.context_window": "sometimes|nullable|integer|min:0",
+                    "specs.max_output_tokens": "sometimes|nullable|integer|min:0",
+                    "specs.knowledge_cutoff": "sometimes|nullable|integer|min:0",
+                    "attributes": "array",
+                    "attributes.deprecated": "boolean",
+                    "attributes.preview": "boolean",
+                    "attributes.turbo": "boolean",
+                    "enabled": "boolean"
                 }
             },
             "delete": {
@@ -13324,6 +13573,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "service": "string|required",
+                    "model": "string|required"
                 }
             },
             "patch": {
@@ -13350,6 +13603,44 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "service": "string|required",
+                    "model": "string|required",
+                    "name": "string",
+                    "provider": "array",
+                    "provider.name": "sometimes|nullable|string",
+                    "description": "string",
+                    "use_for": "sometimes|nullable|string|max:300",
+                    "capabilities": "array",
+                    "capabilities.function_calling": "boolean",
+                    "capabilities.reasoning": "sometimes|nullable|array",
+                    "capabilities.reasoning.mode": "sometimes|string|in:extended,adaptive,optional,intrinsic",
+                    "capabilities.reasoning.effort": "sometimes|array",
+                    "capabilities.reasoning.effort.options": "sometimes|array",
+                    "capabilities.streaming": "boolean",
+                    "config": "array",
+                    "config.openrouter_model": "string",
+                    "config.fusion_mode": "string",
+                    "config.fusion_preset": "string",
+                    "config.fusion_analysis_models": "array",
+                    "config.fusion_judge_model": "string",
+                    "config.fusion_max_tool_calls": "numeric",
+                    "config.premium": "boolean",
+                    "vision": "boolean",
+                    "specs": "array",
+                    "specs.knowledge_cutoff": "sometimes|nullable|integer|min:0",
+                    "specs.reasoning_level": "sometimes|nullable|integer|min:0",
+                    "specs.intelligence": "sometimes|nullable|integer|min:0",
+                    "specs.performance": "sometimes|nullable|integer|min:0",
+                    "specs.speed": "sometimes|nullable|integer|min:0",
+                    "specs.context_window": "sometimes|nullable|integer|min:0",
+                    "specs.max_output_tokens": "sometimes|nullable|integer|min:0",
+                    "attributes": "array",
+                    "attributes.deprecated": "boolean",
+                    "attributes.preview": "boolean",
+                    "attributes.turbo": "boolean",
+                    "enabled": "boolean"
                 }
             }
         },
@@ -13536,6 +13827,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "file": "required|uploaded_file"
                 }
             }
         },
@@ -13816,6 +14110,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "status": "string|in:"
                 }
             },
             "post": {
@@ -13852,6 +14149,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "status": "string|in:"
                 }
             }
         },
@@ -13996,6 +14296,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "status": "string|in:"
                 }
             },
             "post": {
@@ -14048,6 +14351,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "status": "string|in:"
                 }
             }
         },
@@ -14396,6 +14702,20 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "status": "integer|in:",
+                    "name": "string",
+                    "sample_url": "nullable|string",
+                    "tones": "nullable|array",
+                    "tones.*": "string",
+                    "use_cases": "nullable|array",
+                    "use_cases.*": "string",
+                    "gender": "string|in:",
+                    "accent": "string|in:",
+                    "age": "string|in:",
+                    "before": "nullable|uuid",
+                    "after": "nullable|uuid"
                 }
             },
             "post": {
@@ -14432,6 +14752,20 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "status": "integer|in:",
+                    "name": "string",
+                    "sample_url": "nullable|string",
+                    "tones": "nullable|array",
+                    "tones.*": "string",
+                    "use_cases": "nullable|array",
+                    "use_cases.*": "string",
+                    "gender": "string|in:",
+                    "accent": "string|in:",
+                    "age": "string|in:",
+                    "before": "nullable|uuid",
+                    "after": "nullable|uuid"
                 }
             }
         },
@@ -14602,6 +14936,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "effective_access_approved": "required|boolean"
                 }
             }
         },
@@ -14724,6 +15061,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "status": "required|in:",
+                    "assignee_id": "nullable|uuid"
                 }
             },
             "post": {
@@ -14760,6 +15101,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "status": "required|in:",
+                    "assignee_id": "nullable|uuid"
                 }
             }
         },
@@ -15004,6 +15349,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "set": "required|string",
+                    "ids": "array"
                 }
             }
         },
@@ -16324,6 +16673,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "server_url": "required|string|max:2048",
+                    "headers": "nullable|array"
                 }
             }
         },
@@ -16350,6 +16703,34 @@
                         "schema": {
                             "type": "string"
                         }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/agents/connector-actions": {
+            "get": {
+                "summary": "Agent Definitions",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-62e9c6e67be6bc21",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\AgentDefinitionsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
                     }
                 ],
                 "responses": {
@@ -19319,8 +19700,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 160,
-        "generated_operation_count": 114,
+        "operation_count": 161,
+        "generated_operation_count": 115,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

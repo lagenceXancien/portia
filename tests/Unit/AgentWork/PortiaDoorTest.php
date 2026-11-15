@@ -50,6 +50,19 @@ final class PortiaDoorTest extends TestCase
         }
     }
 
+    public function testAChangeSaysWhichFieldsItExpects(): void
+    {
+        $api = new PortiaApi($this->createMock(ContainerInterface::class), dirname(__DIR__, 3));
+        $note = array_values(array_filter($api->find('folder items', ['post']), static fn (array $found): bool => $found['what'] === 'Create Work Folder Item'))[0] ?? null;
+        self::assertNotNull($note);
+        // The 15/11 trial sent « content »: the inventory now says « body », and that type and title are required.
+        self::assertSame('string', $note['fields']['body']);
+        self::assertStringContainsString('required', $note['fields']['title']);
+        self::assertStringContainsString('in:note,artifact', $note['fields']['type']);
+        // A read carries no fields.
+        self::assertArrayNotHasKey('fields', $api->find('folder items')[0]);
+    }
+
     public function testTheApprovalCardNamesTheOperation(): void
     {
         $api = new PortiaApi($this->createMock(ContainerInterface::class), dirname(__DIR__, 3));
