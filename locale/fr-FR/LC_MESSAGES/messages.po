@@ -51203,3 +51203,76 @@ msgstr "Donnez au savoir-faire un nom et ses étapes."
 
 msgid "It can do in Portia everything the person who launches it can. Choose, part by part, what it may only read, change with your approval, or not see at all."
 msgstr "Il peut faire dans Portia tout ce que peut la personne qui le lance. Choisissez, partie par partie, ce qu’il peut seulement lire, modifier avec votre accord, ou ne pas voir du tout."
+
+msgid "Launched by hand"
+msgstr "Lancé à la main"
+
+msgid "When a project folder is created"
+msgstr "Quand un dossier projet est créé"
+
+msgid "When a document arrives in a folder"
+msgstr "Quand un document arrive dans un dossier"
+
+msgid "Client’s answer"
+msgstr "Avis du client"
+
+msgid "Wait"
+msgstr "Attente"
+
+msgid "Notice"
+msgstr "Prévenir"
+
+msgid "Choice"
+msgstr "Choix"
+
+msgid "The process needs a name and at least one step."
+msgstr "Le processus doit avoir un nom et au moins une étape."
+
+msgid "Your plan allows no more Agents. Reuse one of yours in the process, or remove one."
+msgstr "Votre forfait ne permet plus d’Agents. Reprenez l’un des vôtres dans le processus, ou retirez-en un."
+
+msgid "An Agent of the process could not be made. Try again."
+msgstr "Un Agent du processus n’a pas pu être créé. Réessayez."
+
+msgid "The process could not be made. Try again."
+msgstr "Le processus n’a pas pu être créé. Réessayez."
+
+msgid "Writes a process"
+msgstr "Rédige un processus"
+
+msgid "Writing the process…"
+msgstr "Rédaction du processus…"
+
+msgid ":count steps"
+msgstr ":count étapes"
+
+msgid "The process"
+msgstr "Le processus"
+
+msgid "The process is made and published."
+msgstr "Le processus est créé et publié."
+
+msgid "Agents made with it: :names."
+msgstr "Agents créés avec lui : :names."
+
+msgid "See it among the processes"
+msgstr "Le voir parmi les processus"
+
+msgid "Starts"
+msgstr "Démarre"
+
+msgid "Made with it"
+msgstr "Créé avec lui"
+
+msgid "Agent :name"
+msgstr "Agent :name"
+
+msgid "Savoir-faire :name"
+msgstr "Savoir-faire :name"
+
+msgid "Each new Agent works alone on its steps, up to :credits credits a run. You can change it on its sheet."
+msgstr "Chaque nouvel Agent travaille seul sur ses étapes, jusqu’à :credits crédits par passage. Vous pouvez le changer sur sa fiche."
+
+msgctxt "button"
+msgid "Make the process"
+msgstr "Créer le processus"

@@ -1,0 +1,75 @@
+import api from './agent-api.js';
+import { __ } from '../base/translate.js';
+import sidebar from '../base/sidebar.js';
+import { resizablePanel } from '../base/panel-resize.js';
+
+/**
+ * A process set up by talking (lot 1 of « Workflows Portia : une seule expérience », 15/11). The chat writes the
+ * sheet (process_sheet); its card opens the right pane, where the owner reads it as a sentence (what starts it,
+ * the steps in order, who does each) and makes it, with the Agents and the method it needs, in one click.
+ */
+
+/** The card under the chat's answer: the process's name, how it starts, and « See the sheet ». */
+export function processSheetCard(part) {
+    let result = null;
+    try { result = JSON.parse(part?.result || 'null'); } catch (_) { result = null; }
+    return {
+        sheet: result?.status === 'prepared' ? result.sheet : null,
+        init() {
+            if (this.sheet) this.$store.processSheet?.offer(this.sheet, part?.call_id || part?.id || JSON.stringify(this.sheet));
+        },
+        open() {
+            this.$store.processSheet?.show(this.sheet);
+        },
+    };
+}
+
+/** The right pane: the sheet whole, then « Make the process », which makes its Agents and method with it. */
+export function processSheetPane() {
+    return {
+        sheet: null,
+        saving: false,
+        made: null,
+        error: '',
+        offered: new Set(),
+        resizable: false,
+
+        // The panel reopens the last pane it showed: this one has nothing until the chat writes a sheet.
+        init() {
+            if (sidebar.isOpen('process-sheet') && !this.sheet) sidebar.close();
+        },
+        offer(sheet, key) {
+            if (this.offered.has(key)) return;
+            this.offered.add(key);
+            this.show(sheet);
+        },
+        show(sheet) {
+            if (!sidebar.hasPane('process-sheet')) return false;
+            if (!this.resizable) {
+                this.resizable = true;
+                resizablePanel({ handle: document.getElementById('sidebar-resizer'), property: '--sidebar-width', key: 'avatawork:agent-sheet:width',
+                    min: 360, free: 560, initial: 440, active: () => sidebar.isOpen('process-sheet') });
+            }
+            // A newer version of the same sheet starts over; the one already made stays made.
+            if (this.sheet?.text !== sheet?.text) this.made = null;
+            this.sheet = sheet;
+            this.error = '';
+            sidebar.open('process-sheet');
+            return true;
+        },
+        async make() {
+            if (this.saving || !this.sheet || this.made) return;
+            this.saving = true;
+            this.error = '';
+            try {
+                const data = (await api.post('/missions/process-sheet', { sheet: this.sheet },
+                    { headers: { 'Idempotency-Key': crypto.randomUUID() } })).data;
+                this.made = data.made || null;
+            } catch (error) {
+                this.error = error?.response?.data?.message || __('The process could not be made. Try again.');
+            } finally {
+                this.saving = false;
+            }
+        },
+    };
+}
