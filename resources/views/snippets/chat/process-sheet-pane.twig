@@ -1,0 +1,95 @@
+{#
+	The sheet of a process the chat wrote, in the Chat's right pane (lot 1, 15/11): read it as a sentence (what starts
+	it, its steps in order, who does each), then make it with its Agents and method. Laid out like savoir-faire-pane.twig.
+	Logic: processSheetPane in process-sheet.js.
+#}
+<div class="hidden min-h-0 flex-col gap-4 group-data-[key=process-sheet]/sidebar:flex px-4 grow" data-pane="process-sheet" data-resizable data-testid="process-sheet-pane"
+	x-data="{ get s() { return $store.processSheet } }">
+
+	<div class="flex h-head shrink-0 items-center justify-between gap-2 border-b border-line-dimmed">
+		<h2>{{ __('The process') }}</h2>
+		<button type="button" class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
+			aria-label="{{ p__('label', 'Close') }}" @click="window.sidebar?.close()">
+			<i class="text-xl ti ti-x"></i>
+		</button>
+	</div>
+
+	<template x-if="s.sheet && s.made">
+		<div class="flex flex-col gap-4 items-center py-10 text-center">
+			<span class="grid place-items-center rounded-full size-12 bg-line-dimmed text-success"><i class="text-2xl ti ti-check"></i></span>
+			<div class="flex flex-col gap-1">
+				<h3 x-text="s.made.process.name"></h3>
+				<p class="text-sm text-content-dimmed">{{ __('The process is made and published.') }}</p>
+				<p class="text-sm text-content-dimmed" x-show="s.made.agents.length" x-text="'{{ __('Agents made with it: :names.')|e('js') }}'.replace(':names', s.made.agents.map((a) => a.name).join(', '))"></p>
+			</div>
+			<a class="button button-sm button-outline" href="/app/processes">{{ __('See it among the processes') }}</a>
+		</div>
+	</template>
+
+	<template x-if="s.sheet && !s.made">
+		{# -ms-1 ps-1: room for a focused field's outline, which the scroll area would clip. #}
+		<div class="flex flex-col gap-6 -ms-1 ps-1 -me-3 pe-3 min-h-0 grow overflow-y-auto scrollbar-hairline pb-4">
+
+			<div class="flex flex-col gap-3">
+				<div class="flex gap-3 items-center">
+					<x-avatar icon="sitemap"></x-avatar>
+					<h3 class="min-w-0 truncate" x-text="s.sheet.name"></h3>
+				</div>
+				<p class="text-sm" x-show="s.sheet.description" x-text="s.sheet.description"></p>
+			</div>
+
+			<div>
+				<h4 class="text-sm">{{ __('Starts') }}</h4>
+				<p class="mt-1 text-sm" x-text="s.sheet.starts"></p>
+			</div>
+
+			<hr>
+
+			<div class="flex flex-col gap-2">
+				<h4>{{ __('Its steps') }}</h4>
+				<ol class="flex flex-col gap-3">
+					<template x-for="(step, index) in s.sheet.steps" :key="index">
+						<li class="flex gap-3 items-start text-sm">
+							<span class="grid place-items-center text-xs font-semibold rounded-full size-6 shrink-0 bg-line-dimmed" x-text="index + 1"></span>
+							<span class="flex flex-col pt-0.5 min-w-0">
+								<span x-text="step.label"></span>
+								<span class="text-xs text-content-dimmed" x-show="step.kind || step.who" x-text="[step.kind, step.who].filter(Boolean).join(' · ')"></span>
+							</span>
+						</li>
+					</template>
+				</ol>
+			</div>
+
+			<template x-if="s.sheet.new_agents.length || s.sheet.savoir_faire">
+				<div class="flex flex-col gap-3">
+					<hr>
+					<h4>{{ __('Made with it') }}</h4>
+					<ul class="flex flex-col gap-2 text-sm">
+						<template x-for="agent in s.sheet.new_agents" :key="agent.name">
+							<li class="flex gap-2 items-center"><i class="ti ti-robot text-content-dimmed"></i><span x-text="'{{ __('Agent :name')|e('js') }}'.replace(':name', agent.name)"></span></li>
+						</template>
+						<li class="flex gap-2 items-center" x-show="s.sheet.savoir_faire"><i class="ti ti-book-2 text-content-dimmed"></i><span x-text="'{{ __('Savoir-faire :name')|e('js') }}'.replace(':name', s.sheet.savoir_faire?.name || '')"></span></li>
+					</ul>
+					<ul class="info" x-show="s.sheet.new_agents.length">
+						<li>{{ __('Each new Agent works alone on its steps, up to :credits credits a run. You can change it on its sheet.', {':credits': '1 000'}) }}</li>
+					</ul>
+				</div>
+			</template>
+
+			<template x-if="s.sheet.notes.length">
+				<ul class="info">
+					<template x-for="note in s.sheet.notes" :key="note"><li x-text="note"></li></template>
+				</ul>
+			</template>
+
+			<div class="flex flex-col gap-3">
+				<button type="button" class="w-full button" :processing="s.saving" @click="s.make()" data-testid="process-sheet-make">
+					{% include "/snippets/spinner.twig" %}
+					<span>{{ p__('button', 'Make the process') }}</span>
+				</button>
+				<p class="text-sm text-failure" x-show="s.error" x-text="s.error"></p>
+				<ul class="info"><li>{{ __('To change something, ask it in the chat: the sheet follows.') }}</li></ul>
+			</div>
+		</div>
+	</template>
+</div>

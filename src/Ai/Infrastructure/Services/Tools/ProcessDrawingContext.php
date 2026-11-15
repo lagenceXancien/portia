@@ -26,7 +26,7 @@ class ProcessDrawingContext extends AbstractTool implements ToolInterface
     public const LOOKUP_KEY = 'process_writing_guide';
     public const MODULE = 'processes';
 
-    private const GUIDE = <<<'GUIDE'
+    public const GUIDE = <<<'GUIDE'
         A process is text made of tags in square brackets; the blocks run in the order written.
         Tag names and settings are read in French or English; keep the language of the quoted text.
 

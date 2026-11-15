@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\AgentWork;
+
+use AgentWork\Application\ProcessSheet;
+use PHPUnit\Framework\TestCase;
+
+/** The sheet of a process the chat writes (lot 1, 15/11): read as the pane shows it, kept to what can be made. */
+final class ProcessSheetTest extends TestCase
+{
+    private const TEXT = <<<'TEXT'
+[Processus : Arrivée d'un prospect ; description : Du premier contact au brief ; démarre : quand un dossier client est créé]
+[Agent : Écrire le mail de brief ; agent : Agent Prospects ; consigne : Écris le mail de brief au contact du dossier]
+[Validation : Valider le mail ; qui : @Yves Sieni]
+[Avis du client : Attendre le brief ; délai : 7 jours ; relance : 7 jours]
+[Fin #fin]
+TEXT;
+
+    public function testTheSheetReadsAsAStartAndNumberedStepsWithWhoDoesEach(): void
+    {
+        $sheet = ProcessSheet::sheet(['text' => self::TEXT]);
+
+        self::assertSame('Arrivée d\'un prospect', $sheet['name']);
+        self::assertSame('Du premier contact au brief', $sheet['description']);
+        self::assertSame('When a client folder is created', $sheet['starts']);
+        self::assertSame(['agent', 'approval', 'client'], array_column($sheet['steps'], 'type'));
+        self::assertSame('Agent Prospects', $sheet['steps'][0]['who']);
+        self::assertSame('Yves Sieni', $sheet['steps'][1]['who']);
+    }
+
+    public function testOnlyAgentsThatDoNotExistYetAreMadeAndEachOnce(): void
+    {
+        $sheet = ProcessSheet::sheet(['text' => self::TEXT, 'new_agents' => [
+            ['name' => 'Agent Prospects', 'role' => 'Commercial', 'instructions' => '1. Écris le mail de brief.'],
+            ['name' => 'agent prospects', 'role' => 'Commercial', 'instructions' => 'Doublon'],
+            ['name' => 'Assistant d’agence', 'instructions' => 'Existe déjà'],
+            ['name' => 'Sans consigne', 'instructions' => ''],
+        ]], ['Assistant d’agence']);
+
+        self::assertSame(['Agent Prospects'], array_column($sheet['new_agents'], 'name'));
+    }
+
+    public function testAMethodWithoutStepsIsLeftOutAndOneWithStepsServesTheWholeWorkspace(): void
+    {
+        self::assertNull(ProcessSheet::sheet(['text' => self::TEXT, 'savoir_faire' => ['name' => 'Procédure']])['savoir_faire']);
+        $method = ProcessSheet::sheet(['text' => self::TEXT, 'savoir_faire' => ['name' => 'Procédure', 'steps' => '1. Créer le dossier']])['savoir_faire'];
+        self::assertTrue($method['shared']);
+    }
+
+    public function testTheGuideNamesTheAgentsAlreadyAtWorkAndHowToWriteBlocks(): void
+    {
+        $guide = ProcessSheet::guide(['Assistant d’agence']);
+
+        self::assertStringContainsString('- Assistant d’agence', $guide);
+        self::assertStringContainsString('Types and their own settings', $guide);
+    }
+}

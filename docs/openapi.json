@@ -26596,6 +26596,34 @@
                 }
             }
         },
+        "/missions/process-sheet": {
+            "post": {
+                "summary": "Process Sheet",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-a269e8952bd3f30c",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Missions\\ProcessSheetRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
         "/library/transcriptions/{id}/passages": {
             "post": {
                 "summary": "Meeting Passages",
@@ -31279,8 +31307,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 493,
-        "generated_operation_count": 454,
+        "operation_count": 494,
+        "generated_operation_count": 455,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }
