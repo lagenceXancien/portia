@@ -210,6 +210,19 @@ final class WorkspaceKnowledgeCitationGuardTest extends TestCase
             self::assertTrue($kept->valid);
             self::assertSame('La fiche est prête.', $kept->parts->toPlainText());
         }
+
+        // Documents found but not cited: the questions stand, without the unused document cards (MISSING_CITATION on the VPS).
+        $found = new ToolPart('call-3', WorkspaceKnowledgeCitationGuard::TOOL, [], 'result', json_encode([
+            'status' => 'sources_found',
+            'citations' => [['id' => 'D1', 'url' => 'https://tenant.sharepoint.com/devis.pdf', 'title' => 'Devis', 'pages' => [1]]],
+        ], JSON_THROW_ON_ERROR));
+        $card = new \Ai\Domain\ValueObjects\Parts\SourcePart('https://tenant.sharepoint.com/devis.pdf', 'Devis', citationId: 'D1');
+        $kept = $guard->finalize(new PartCollection([$found, $card, new ToolPart('call-4', 'ask_questions', [], 'call', null), new TextPart('Répondez aux questions.')]));
+        self::assertTrue($kept->valid);
+        self::assertSame('Répondez aux questions.', $kept->parts->toPlainText());
+        self::assertSame([], array_filter($kept->parts->all(), static fn ($part) => $part instanceof \Ai\Domain\ValueObjects\Parts\SourcePart));
+        // A citation in such an answer still goes through the checks.
+        self::assertSame('CITATION_AFTER_ABSTENTION', $guard->finalize(new PartCollection([$knowledge, new ToolPart('call-5', 'agent_sheet', [], 'result', '{}'), new TextPart('Selon [D1].')]))->reason);
     }
 
     public function testALinkQuotedByTheDocumentIsPassedOnButAnInventedOneIsNot(): void
