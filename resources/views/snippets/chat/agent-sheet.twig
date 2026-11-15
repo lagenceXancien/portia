@@ -14,12 +14,14 @@
 			</div>
 			<p class="text-content-dimmed line-clamp-3" x-show="sheet.usage" x-text="sheet.usage"></p>
 			<p class="text-xs text-content-dimmed">
-				<span x-text="'{{ __(':count actions')|e('js') }}'.replace(':count', (sheet.tools || []).length)"></span>
 				<template x-if="(sheet.connectors || []).length">
-					<span> · <span class="capitalize" x-text="sheet.connectors.join(', ')"></span></span>
+					<span class="capitalize" x-text="sheet.connectors.join(', ')"></span>
+				</template>
+				<template x-if="(sheet.connectors || []).length && sheet.automation">
+					<span> · </span>
 				</template>
 				<template x-if="sheet.automation">
-					<span> · {{ __('Works alone') }}</span>
+					<span>{{ __('Works alone') }}</span>
 				</template>
 			</p>
 			<div class="flex flex-wrap gap-2 items-center">

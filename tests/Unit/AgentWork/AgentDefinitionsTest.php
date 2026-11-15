@@ -456,7 +456,10 @@ final class AgentDefinitionsTest extends TestCase
         self::assertSame($environment, $agent['environment']);
         self::assertSame([], $agent['resources']);
         self::assertSame('Suis mes prospects.', $agent['instructions']);
-        self::assertSame(['folder_give_task'], $agent['gestures']);
+        // Nothing to tick since 15/11: every gesture and every action of the model; « Access in Portia » decides.
+        self::assertSame(\AgentWork\Application\MissionGestures::NAMES, $agent['gestures']);
+        self::assertSame([], $agent['gestures_ask']);
+        self::assertArrayNotHasKey('tools', array_filter($agent, static fn ($v) => $v !== null));
         self::assertEquals(300, $agent['run_budget']);
         self::assertSame([(string) $shared->getId()], $agent['workspace_ids']);
         // Edited later, it stays made from scratch.
@@ -485,7 +488,7 @@ final class AgentDefinitionsTest extends TestCase
         // The instructions and the cap are the owner's now, the model's ceiling gone (Yves, 14/11).
         self::assertSame('Mes règles à moi.', $copy['instructions']);
         self::assertEquals(5000, $copy['automation']['max_credits']);
-        self::assertSame(['folder_notify'], $copy['gestures']);
+        self::assertSame(\AgentWork\Application\MissionGestures::NAMES, $copy['gestures']);
         // Changed later, it keeps its engine.
         $changed = $this->agents->saveForWorkspace($owner, $shared, ['model' => 'gpt-agent', 'name' => 'Rédacteur 2', 'instructions' => 'Autre.', 'revision' => $copy['revision']], 'copy-2', $copy['id']);
         self::assertSame($model['environment'], $changed['environment']);

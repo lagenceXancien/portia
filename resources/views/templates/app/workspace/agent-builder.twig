@@ -158,39 +158,8 @@
 
 					<template x-if="own">
 						<div class="flex flex-col gap-2">
-							{# What it can do in Portia #}
-							<section class="flex flex-col gap-6 box" data-density="comfortable" x-show="toolList().length">
-								<div>
-									<div class="flex gap-2 items-center">
-										<h2>{{ __('What it can do') }}</h2>
-										<span class="badge" x-text="'{{ __(':selected of :total')|e('js') }}'.replace(':selected', toolCount()).replace(':total', toolList().length)"></span>
-									</div>
-									<p class="text-sm text-content-dimmed">{{ __('Its actions in Portia. Tick only what its work needs: each one is read again at every run.') }}</p>
-								</div>
-								{# By kind (14/11, Yves: « classe les outils par catégorie »), each with its own « tick all ». #}
-								<div class="flex flex-col gap-6">
-									<template x-for="group in toolGroups()" :key="group.key">
-										<div class="flex flex-col gap-3">
-											<div class="flex gap-2 justify-between items-center">
-												<h3 x-text="groupLabel(group.key)"></h3>
-												<button type="button" class="text-sm text-content-dimmed hover:text-content" @click="toggleGroup(group)" x-text="groupAllOn(group) ? '{{ __('Untick all')|e('js') }}' : '{{ __('Tick all')|e('js') }}'"></button>
-											</div>
-											<div class="grid gap-3 md:grid-cols-2">
-												<template x-for="tool in group.tools" :key="tool.name">
-													<label class="flex gap-2 items-start cursor-pointer">
-														<input type="checkbox" class="sr-only peer" :checked="toolOn(tool.name)" @change="toggleTool(tool.name, $event.target.checked)">
-														{{ check }}
-														<span class="grid min-w-0">
-															<span class="font-normal" x-text="tool.label"></span>
-															<span class="text-xs font-normal text-content-dimmed line-clamp-1" x-text="short(tool.description)"></span>
-														</span>
-													</label>
-												</template>
-											</div>
-										</div>
-									</template>
-								</div>
-							</section>
+							{# « What it can do » and « With the team » left the sheet (15/11, after the bench): the Agent has every action
+							   and gesture, and « Access in Portia » below decides. #}
 
 							{# Connectors #}
 							<section class="flex flex-col gap-6 box" data-density="comfortable">
@@ -271,34 +240,11 @@
 								</div>
 							</section>
 
-							{# With the team: the gestures #}
-							<section class="flex flex-col gap-2 box" data-density="comfortable">
-								<div class="mb-2">
-									<h2>{{ __('With the team') }}</h2>
-									<p class="text-sm text-content-dimmed">{{ __('What it may do with people when its work has a folder. Nothing until you allow it.') }}</p>
-								</div>
-								{% for gesture in [
-									{name: 'folder_give_task', label: __('Give a task'), hint: __('To a person or a position, with a due date: it shows in My tasks.')},
-									{name: 'folder_request_approval', label: __('Ask for an approval'), hint: __('A person approves or refuses, with a reason.')},
-									{name: 'folder_notify', label: __('Notify someone'), hint: __('By the bell and by e-mail, with a link to the folder.')},
-									{name: 'folder_set_stage', label: __('Set the folder’s stage'), hint: __('Shown on the folders board.')},
-									{name: 'folder_create_subfolders', label: __('Create sub-folders'), hint: __('Projects inside the work’s folder.')},
-								] %}
-									<div class="{{ row }}">
-										<div class="min-w-0 grow basis-60">
-											<div class="label">{{ gesture.label }}</div>
-											<p class="text-sm text-content-dimmed">{{ gesture.hint }}</p>
-										</div>
-										{% include 'snippets/permission-choice.twig' with {value: "gesturePermission('" ~ gesture.name ~ "')", set: "setGesturePermission('" ~ gesture.name ~ "', '%s')", label: gesture.label} %}
-									</div>
-								{% endfor %}
-							</section>
-
 							{# Access in Portia #}
 							<section class="flex flex-col gap-2 box" data-density="comfortable">
 								<div class="mb-2">
 									<h2>{{ __('Access in Portia') }}</h2>
-									<p class="text-sm text-content-dimmed">{{ __('What it may open and change. It never sees more than the person who launches it.') }}</p>
+									<p class="text-sm text-content-dimmed">{{ __('It can do in Portia everything the person who launches it can. Choose, part by part, what it may only read, change with your approval, or not see at all.') }}</p>
 								</div>
 								{% for domain in [
 									{key: 'folders', label: __('Folders and tasks')},

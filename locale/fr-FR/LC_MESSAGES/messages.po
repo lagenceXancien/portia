@@ -51209,3 +51209,6 @@ msgstr "Écriture du savoir-faire…"
 
 msgid "Give the savoir-faire a name and its steps."
 msgstr "Donnez au savoir-faire un nom et ses étapes."
+
+msgid "It can do in Portia everything the person who launches it can. Choose, part by part, what it may only read, change with your approval, or not see at all."
+msgstr "Il peut faire dans Portia tout ce que peut la personne qui le lance. Choisissez, partie par partie, ce qu’il peut seulement lire, modifier avec votre accord, ou ne pas voir du tout."
