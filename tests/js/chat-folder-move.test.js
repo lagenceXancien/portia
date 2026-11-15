@@ -107,3 +107,23 @@ describe('putting a conversation under way in a folder (14/11)', () => {
     });
 });
 
+describe('searching the folders (15/11)', () => {
+    it('shows the answer to the last search typed, not to an older one still loading', async () => {
+        const instance = chatWith([]);
+        const answers = {};
+        api.get.mockImplementation((url, params) => new Promise(resolve => { answers[params.query] = resolve; }));
+        instance.workFolderQuery = 'B';
+        instance.fetchWorkFolders(true);
+        instance.workFolderQuery = 'Budget';
+        instance.fetchWorkFolders(true);
+        expect(api.get).toHaveBeenCalledTimes(2);
+
+        answers.Budget({ data: { data: [{ id: 'f1', name: 'Budget' }] } });
+        await new Promise(resolve => setTimeout(resolve));
+        answers.B({ data: { data: [{ id: 'f2', name: 'Brief' }, { id: 'f1', name: 'Budget' }] } });
+        await new Promise(resolve => setTimeout(resolve));
+        expect(instance.workFolders.map(folder => folder.name)).toEqual(['Budget']);
+        expect(instance.workFoldersLoading).toBe(false);
+    });
+});
+
