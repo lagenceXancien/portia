@@ -66,6 +66,13 @@ final class MissionGesturesTest extends TestCase
         self::assertFalse((new PortiaAccess(['folders' => 'write']))->asks(MissionGestures::NOTIFY, []));
     }
 
+    public function testTheFolderDocumentsFollowTheAccessToDocuments(): void
+    {
+        $name = \AgentWork\Application\MissionTools::FOLDER_DOCUMENTS;
+        self::assertTrue((new PortiaAccess(['documents' => 'read']))->allows($name, []));
+        self::assertFalse((new PortiaAccess(['documents' => 'none']))->allows($name, []));
+    }
+
     public function testTheSheetKeepsOnlyKnownGesturesAndNoneByDefault(): void
     {
         [$store, $agents, $admin] = $this->agents();

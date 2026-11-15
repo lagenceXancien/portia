@@ -71,10 +71,37 @@ final class MissionTools implements MissionToolRegistryInterface
     public const TRACKING = 'folder_tracking';
     public const TRACKING_LABEL = 'Lire le suivi du dossier';
 
+    /**
+     * The documents of the work's folder (15/11 real trial: an Agent launched on a folder could not open them,
+     * read_selected_document only reads documents joined one by one). Given whenever the work has a folder.
+     */
+    public const FOLDER_DOCUMENTS = 'folder_documents';
+    public const FOLDER_DOCUMENTS_LABEL = 'Lire les documents du dossier';
+
     /** @param list<string> $types the work's source types @return list<string> */
     private function trackingNames(array $types): array
     {
-        return $this->tracking !== null && in_array('work_folder', $types, true) ? [self::TRACKING] : [];
+        if (!in_array('work_folder', $types, true)) {
+            return [];
+        }
+
+        return [...($this->tracking !== null ? [self::TRACKING] : []), self::FOLDER_DOCUMENTS];
+    }
+
+    /** @return array<string,mixed> */
+    private static function folderDocuments(): array
+    {
+        return [
+            'handler' => 'folder_context', 'read_only' => true, 'preauthorized' => true, 'credits' => 0,
+            'label' => self::FOLDER_DOCUMENTS_LABEL,
+            'description' => 'Cherche dans les documents du dossier de ce travail (et ceux qui y sont liés) et rend les passages '
+                . 'qui répondent à la question, avec leur source. Appelle-le avant de dire qu’un document manque.',
+            'parameters' => [
+                'type' => 'object',
+                'properties' => ['query' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 4000]],
+                'required' => ['query'], 'additionalProperties' => false,
+            ],
+        ];
     }
 
     /**
@@ -283,6 +310,10 @@ final class MissionTools implements MissionToolRegistryInterface
         if ($name === self::TRACKING && $this->tracking !== null) {
             return $this->tracking->tool();
         }
+        if ($name === self::FOLDER_DOCUMENTS) {
+            if (!in_array('work_folder', array_column($mission['payload']['sources'] ?? [], 'type'), true)) { throw new MissionException('tool_not_allowed', 403); }
+            return self::folderDocuments();
+        }
         if (in_array($name, MissionGestures::ALL, true)) {
             $types = array_column($mission['payload']['sources'] ?? [], 'type');
             if ($this->gestures === null || !in_array($name, MissionGestures::names($mission, $types), true)) { throw new MissionException('tool_not_allowed', 403); }
@@ -421,6 +452,9 @@ final class MissionTools implements MissionToolRegistryInterface
                 $action['description'], $action['parameters'], $connection->getConnectedAccountId(), $readOnly);
             $response = $adapter->callInContext(new ToolExecutionContext($workspace, $connection->getUser(), $mission['id']), $arguments);
             return ['output' => $response->content, 'credits' => (float) $tool['credits']];
+        }
+        if ($name === self::FOLDER_DOCUMENTS) {
+            $arguments['source_index'] = array_search('work_folder', array_column($mission['payload']['sources'], 'type'), true);
         }
         $index = filter_var($arguments['source_index'] ?? null, FILTER_VALIDATE_INT);
         if ($index === false || !isset($mission['payload']['sources'][$index])) { throw new MissionException('selected_source_required', 422); }
