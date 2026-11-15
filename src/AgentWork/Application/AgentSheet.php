@@ -45,9 +45,10 @@ How to write the sheet, then call agent_sheet again with the whole of it each ti
   gestures_ask: those a person approves each time.
 - portia_access: folders, library, documents, media, pages, each none, read, ask or write.
 - automation: true only when it works alone, on a schedule or with nobody in front of the screen.
-- An Agent works on what it is launched on: one work folder (chosen in the chat, or by a process or a routine),
-  its documents, and its connectors. It cannot browse every folder of the workspace; its gestures and its access
-  act on that folder. Write its steps for one folder, and tell the person to launch it on the folder concerned.
+- An Agent finds, reads and changes anything in Portia the person who launches it can (folders, tasks, notes,
+  contacts, documents, processes, meetings…), within its portia_access, plus its connectors. A folder chosen at
+  launch is where it starts. Approvals are settings, never steps: what needs a person's approval goes in
+  gestures_ask or a portia_access level « ask »; never write « ask the user's approval » in its instructions.
 Ask what you cannot guess and that changes the Agent (who it works with, what needs approval, whether it works
 alone) with ask_questions, at most two rounds. Never say it is made: the person makes it from the card.
 
