@@ -658,6 +658,7 @@ export function chat() {
         workFolderQuery: '',
         // Putting a conversation already under way in a folder moves it there (access may change): previewed, then confirmed.
         folderMove: null,
+        folderSettled: null,
         workFolder: null,
         workFolderLoading: false,
         memorySaveDraft: null,
@@ -2680,51 +2681,64 @@ export function chat() {
 
         /** A conversation already under way is moved into the folder first: the server refuses to change it silently (14/11). */
         async chooseWorkFolder(folder) {
+            if (await this.settleFolderMove(folder)) this.applyWorkFolder(folder);
+        },
+
+        /**
+         * Whether this conversation may go on in `folder` now. The server alone knows the folder it is in (the bar's
+         * chip may be remembered from before), so it is asked: already there → yes; nobody's access changes → moved
+         * at once; otherwise the dialog asks, and `sendAfter` sends the waiting message once it is moved.
+         */
+        async settleFolderMove(folder, sendAfter = false) {
             const conversation = this.conversation;
             const underWay = conversation && !String(conversation.id || '').startsWith('tmp-') && (conversation.messages || []).length > 0;
-            if (!underWay || String(this.selectedWorkFolderId || '') === String(folder.id)) {
-                this.applyWorkFolder(folder);
-                return;
-            }
-            this.folderMove = { folder, preview: null, error: '', processing: false };
+            const key = underWay ? `${conversation.id}:${folder.id}` : null;
+            if (!underWay || this.folderSettled === key) return true;
+            this.folderMove = { folder, preview: null, error: '', processing: false, sendAfter };
             try {
                 const preview = (await api.post(`/access/library_item/${conversation.id}/move-preview`, { folder_id: folder.id }, { errorHandler: false })).data;
-                if (this.folderMove?.folder !== folder) return;
-                // Already there, or nobody's access changes: moved at once, and said.
+                if (this.folderMove?.folder !== folder) return false;
                 if (preview.from_folder_id === preview.to_folder_id) {
                     this.folderMove = null;
-                    this.applyWorkFolder(folder);
-                    return;
+                    this.folderSettled = key;
+                    return true;
                 }
                 this.folderMove.preview = preview;
                 if (!preview.requires_confirmation) {
-                    await this.confirmConversationMove();
-                    return;
+                    return await this.confirmConversationMove(false);
                 }
                 window.modal.open(this.modalName('conversation-move'));
             } catch (error) {
                 this.folderMove = null;
                 toast.error(__('This conversation can’t be put in this folder.'));
             }
+            return false;
         },
 
         conversationMoveSummary() {
             return accessSummary(this.folderMove?.preview);
         },
 
-        async confirmConversationMove() {
+        /** Moves the conversation as previewed; from the dialog (`fromDialog`) it also sends the message that waited. */
+        async confirmConversationMove(fromDialog = true) {
             const move = this.folderMove;
-            if (!move?.preview || move.processing || !this.conversation) return;
+            if (!move?.preview || move.processing || !this.conversation) return false;
             move.processing = true;
             try {
                 await api.post(`/access/library_item/${this.conversation.id}/move`, { folder_id: move.folder.id, fingerprint: move.preview.fingerprint }, { errorHandler: false });
-                this.applyWorkFolder(move.folder);
-                toast.success(__('The conversation is now in « :name ».').replace(':name', move.folder.name));
+                this.folderSettled = `${this.conversation.id}:${move.folder.id}`;
                 this.folderMove = null;
+                if (move.folder.name) toast.success(__('The conversation is now in « :name ».').replace(':name', move.folder.name));
+                if (fromDialog) {
+                    this.applyWorkFolder(move.folder);
+                    if (move.sendAfter) await this.submit();
+                }
+                return true;
             } catch (error) {
                 move.processing = false;
                 move.error = __('Access changed in the meantime, or the move was refused. Try again.');
                 window.modal.open(this.modalName('conversation-move'));
+                return false;
             }
         },
 
@@ -4129,6 +4143,12 @@ export function chat() {
                 } finally {
                     this.sendingAgentMessage = false;
                 }
+                return;
+            }
+
+            // The folder on the bar may not be the conversation's yet (a chip remembered from before): moved first, or asked.
+            const folderId = this.selectedWorkFolderId;
+            if (folderId && !this.handoff && !(await this.settleFolderMove(this.workFolder?.id === folderId ? this.workFolder : { id: folderId, name: '' }, true))) {
                 return;
             }
 
