@@ -98,14 +98,26 @@
 
 					<template x-if="kind() === 'approval'">
 						<div class="flex flex-col gap-2">
+							{# The mail an Agent step prepared (lot 2, 15/11): read, corrected, then sent from your Outlook with « Send ». #}
+							<template x-if="mail">
+								<div class="flex flex-col gap-2" data-testid="task-pane-mail">
+									<label class="text-xs text-content-dimmed" for="task-pane-mail-to">{{ p__('label', 'To') }}</label>
+									<input id="task-pane-mail-to" type="email" class="input input-sm bg-main" maxlength="254" x-model="mail.to">
+									<label class="text-xs text-content-dimmed" for="task-pane-mail-subject">{{ p__('label', 'Subject') }}</label>
+									<input id="task-pane-mail-subject" type="text" class="input input-sm bg-main" maxlength="200" x-model="mail.subject">
+									<label class="text-xs text-content-dimmed" for="task-pane-mail-body">{{ p__('label', 'Message') }}</label>
+									<textarea id="task-pane-mail-body" class="input bg-main min-h-48 py-2" maxlength="20000" x-model="mail.body"></textarea>
+									<p class="text-xs text-content-dimmed">{{ __('« Send » sends this text, as you leave it, from your Outlook. Nothing leaves before.') }}</p>
+								</div>
+							</template>
 							<label class="sr-only" for="task-pane-reason">{{ p__('label', 'Reason') }}</label>
 							<input id="task-pane-reason" type="text" class="input input-sm bg-main" maxlength="1000"
 								placeholder="{{ __('Reason (required to refuse)') }}" x-model="reason">
 							<div class="flex flex-wrap gap-2">
-								<button type="button" class="button button-sm" :disabled="busy" @click.stop="answer('approve')">
-									<i class="ti ti-check"></i>{{ p__('button', 'Approve') }}
+								<button type="button" class="button button-sm" :disabled="busy" @click.stop="answer('approve')" data-testid="task-pane-approve">
+									<i class="ti" :class="mail ? 'ti-send' : 'ti-check'"></i><span x-text="mail ? '{{ p__('button', 'Send')|e('js') }}' : '{{ p__('button', 'Approve')|e('js') }}'"></span>
 								</button>
-								<button type="button" class="button button-sm button-outline" :disabled="busy" @click.stop="answer('refuse')">{{ p__('button', 'Refuse') }}</button>
+								<button type="button" class="button button-sm button-outline" :disabled="busy" @click.stop="answer('refuse')" x-text="mail ? '{{ p__('button', 'Don’t send')|e('js') }}' : '{{ p__('button', 'Refuse')|e('js') }}'"></button>
 							</div>
 						</div>
 					</template>

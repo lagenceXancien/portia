@@ -111,7 +111,7 @@ export async function answerStep(task, action, extra = {}) {
     }
 
     toast.success({
-        approve: __('Approved.'),
+        approve: extra.mail ? __('Mail sent. The process goes on.') : __('Approved.'),
         refuse: task.metadata.agent_mission ? __('Refused. The reason goes with it.') : __('Refused. The process follows the refusal arrow.'),
         choose: __('Answered. The process follows this answer.'),
         designate: __('Done. The blocks of this role go to the person you chose.'),
@@ -130,6 +130,8 @@ export function taskPaneView() {
         loading: false,
         busy: false,
         reason: '',
+        // The mail a process approval shows (lot 2, 15/11): corrected here, sent with « Send ».
+        mail: null,
         taskMenu: null,
         menuOpen: false,
         saved: '',
@@ -192,6 +194,8 @@ export function taskPaneView() {
             this.task = task;
             this.origin = origin;
             this.model = model;
+            const mail = task.metadata?.process_mail;
+            this.mail = mail && this.mail?.taskId !== task.id ? { taskId: task.id, to: mail.to, subject: mail.subject, body: mail.body } : (mail ? this.mail : null);
             this.loadAssignees(task.folder_id);
         },
 
@@ -293,8 +297,9 @@ export function taskPaneView() {
             }
             this.busy = true;
             const task = this.task;
+            const mail = action === 'approve' && this.mail ? { mail: { to: this.mail.to, subject: this.mail.subject, body: this.mail.body } } : {};
             const done = await answerStep(task, action, action === 'approve' || action === 'refuse'
-                ? { reason: this.reason.trim() }
+                ? { reason: this.reason.trim(), ...mail }
                 : extra);
             this.busy = false;
             if (!done) {

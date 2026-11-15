@@ -44,6 +44,8 @@ How to write the sheet, then call process_sheet again with the whole of it each 
   leave « démarre » out when someone launches it. Then one block per step, in order. A person approves:
   [Validation …]. The client must answer: [Avis du client …] with its delay and reminders. An AI does a step:
   [Agent : … ; agent : exact name ; consigne : what to do]. Waiting a delay: [Attendre : pendant : 7 jours].
+  A mail to send: the Agent step prepares it (its consigne says « prépare le mail » with whom it goes to), and the
+  [Validation] right after it shows the mail to the person, who corrects and sends it. Never add a step that sends.
 - new_agents: one entry for each Agent named in a block that is not in the list below: name (exactly as in
   the block), role (one or two words), instructions (its whole job as numbered steps, 100 to 400 words, in the
   person's language). Reuse an Agent of the list whenever one fits.

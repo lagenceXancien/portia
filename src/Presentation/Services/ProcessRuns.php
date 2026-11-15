@@ -394,12 +394,22 @@ class ProcessRuns
     }
 
     /** Yes or no on an approval step: by the person it was given to, or whoever launched the run. */
-    public function decide(array $run, string $nodeId, UserEntity $user, bool $approve, string $reason): array
+    /** @return null|array{to:string,subject:string,body:string} the mail this approval shows (lot 2, 15/11), if any */
+    public function approvalMail(array $run, string $nodeId, UserEntity $user): ?array
+    {
+        $mail = ((array) $this->waitingTask($run, $nodeId, 'approval', $user)->getMetadata())['process_mail'] ?? null;
+
+        return is_array($mail) ? $mail : null;
+    }
+
+    /** @param null|array{to:string,subject:string,body:string} $sent the mail sent with the approval, as sent */
+    public function decide(array $run, string $nodeId, UserEntity $user, bool $approve, string $reason, ?array $sent = null): array
     {
         $task = $this->waitingTask($run, $nodeId, 'approval', $user);
         $userId = (string) $user->getId();
         $metadata = (array) $task->getMetadata();
-        $task->setMetadata($metadata + ['process_reason' => mb_substr(trim($reason), 0, 1000), 'process_by' => $userId])
+        $task->setMetadata(($sent === null ? [] : ['process_mail_sent' => $sent + ['at' => time()]]) + $metadata
+            + ['process_reason' => mb_substr(trim($reason), 0, 1000), 'process_by' => $userId])
             ->setStatus($approve ? WorkFolderTaskStatus::DONE : WorkFolderTaskStatus::CANCELLED);
         $this->tasks->flush();
         // Given to several people (06/11): whoever answered no longer waits on this step.
