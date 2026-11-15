@@ -26500,6 +26500,102 @@
                 }
             }
         },
+        "/work-folder-tasks/{id}/decide": {
+            "post": {
+                "summary": "Decide Agent Task",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-915eba63ac4485ab",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\Tasks\\DecideAgentTaskRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                },
+                "x-avatawork-fields": {
+                    "approve": "required|boolean",
+                    "reason": "sometimes|nullable|string|max:1000"
+                }
+            }
+        },
+        "/missions/savoir-faire": {
+            "get": {
+                "summary": "Savoir Faire",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-4fb0206b5a3c3fdc",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Missions\\SavoirFaireRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "post": {
+                "summary": "Savoir Faire",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-d64ad1df6e2221d8",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Missions\\SavoirFaireRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
         "/library/transcriptions/{id}/passages": {
             "post": {
                 "summary": "Meeting Passages",
@@ -26601,48 +26697,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
-                }
-            }
-        },
-        "/work-folder-tasks/{id}/decide": {
-            "post": {
-                "summary": "Decide Agent Task",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-915eba63ac4485ab",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\Tasks\\DecideAgentTaskRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
                 },
                 "x-avatawork-fields": {
-                    "approve": "required|boolean",
-                    "reason": "sometimes|nullable|string|max:1000"
+                    "text": "required|string"
                 }
             }
         }
@@ -31222,8 +31279,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 491,
-        "generated_operation_count": 452,
+        "operation_count": 493,
+        "generated_operation_count": 454,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

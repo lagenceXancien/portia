@@ -51144,3 +51144,68 @@ msgstr "Elle va dans ce dossier avec ses messages et ses fichiers : les membres 
 
 msgid "Access shared directly with this conversation is kept."
 msgstr "Les accès partagés directement avec cette conversation sont conservés."
+
+msgctxt "heading"
+msgid "New savoir-faire"
+msgstr "Nouveau savoir-faire"
+
+msgid "The savoir-faire"
+msgstr "Le savoir-faire"
+
+msgid "This savoir-faire already exists. To change it, open it, or ask the chat for a new one under another name."
+msgstr "Ce savoir-faire existe déjà. Pour le changer, ouvrez-le, ou demandez au chat un nouveau sous un autre nom."
+
+msgid "The savoir-faire is made. Your Agents read it when a work calls for it."
+msgstr "Le savoir-faire est créé. Vos Agents le lisent quand un travail le demande."
+
+msgid "Open the savoir-faire"
+msgstr "Ouvrir le savoir-faire"
+
+msgid "When to use it"
+msgstr "Quand s’en servir"
+
+msgid "Its steps"
+msgstr "Ses étapes"
+
+msgid "Who it serves"
+msgstr "Qui s’en sert"
+
+msgid "My work"
+msgstr "Mon travail"
+
+msgid "Every Agent of the workspace can follow it, and every member can read it."
+msgstr "Tous les Agents de l’espace peuvent le suivre, et chaque membre peut le lire."
+
+msgid "Only the Agents you launch follow it. Nobody else sees it."
+msgstr "Seuls les Agents que vous lancez le suivent. Personne d’autre ne le voit."
+
+msgctxt "button"
+msgid "Make the savoir-faire"
+msgstr "Créer le savoir-faire"
+
+msgid "Savoir-faire"
+msgstr "Savoir-faire"
+
+msgid "Procedures your Agents follow when a work calls for one. Make one in the Chat: « Make a savoir-faire… »."
+msgstr "Des procédures que vos Agents suivent quand un travail le demande. Créez-en une dans le Chat : « Crée un savoir-faire… »."
+
+msgid "Make one in the Chat"
+msgstr "En créer un dans le Chat"
+
+msgid "No savoir-faire yet."
+msgstr "Aucun savoir-faire pour l’instant."
+
+msgid "The savoir-faire could not be made. Try again."
+msgstr "Le savoir-faire n’a pas pu être créé. Réessayez."
+
+msgid "The savoir-faire could not be deleted."
+msgstr "Le savoir-faire n’a pas pu être supprimé."
+
+msgid "Writes a savoir-faire"
+msgstr "Écrit un savoir-faire"
+
+msgid "Writing the savoir-faire…"
+msgstr "Écriture du savoir-faire…"
+
+msgid "Give the savoir-faire a name and its steps."
+msgstr "Donnez au savoir-faire un nom et ses étapes."
