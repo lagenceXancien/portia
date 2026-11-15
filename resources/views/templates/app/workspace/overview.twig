@@ -485,6 +485,38 @@
 			</div>
 			<a href="/app/settings/connections" class="button button-sm button-outline">{{ p__('mcp', 'Manage connectors') }}</a>
 		</section>
+		{# Lot 7 (15/11): the savoir-faire members made in the Chat, which the Agents follow when a work calls for one. #}
+		<section class="grid grid-cols-1 gap-4 box" data-density="comfortable" data-testid="savoir-faire" x-data="savoirFaireList()">
+			<div class="flex flex-wrap items-start justify-between gap-4">
+				<div>
+					<h2>{{ __('Savoir-faire') }}</h2>
+					<p class="mt-1 text-sm text-content-dimmed">{{ __('Procedures your Agents follow when a work calls for one. Make one in the Chat: « Make a savoir-faire… ».') }}</p>
+				</div>
+				<a href="/app/chat" class="button button-sm button-outline">{{ __('Make one in the Chat') }}</a>
+			</div>
+			<template x-if="loaded && !items.length">
+				<p class="text-sm text-content-dimmed">{{ __('No savoir-faire yet.') }}</p>
+			</template>
+			<ul class="flex flex-col divide-y divide-line-dimmed" x-show="items.length">
+				<template x-for="item in items" :key="item.id">
+					<li class="flex gap-3 items-center py-3">
+						<x-avatar icon="book-2"></x-avatar>
+						<div class="min-w-0 grow">
+							<a class="font-medium hover:underline" :href="'/app/editor/' + item.id" x-text="item.name"></a>
+							<p class="text-sm truncate text-content-dimmed" x-show="item.when" x-text="item.when"></p>
+						</div>
+						<span class="badge shrink-0" x-text="item.mine ? '{{ __('Made by you')|e('js') }}' : '{{ __('Shared')|e('js') }}'"></span>
+						<button type="button" class="button button-sm button-outline shrink-0" x-show="item.mine" :processing="removing === item.id" @click="remove(item)" @blur="armed = null"
+							:class="armed === item.id && '!text-failure'"
+							:aria-label="armed === item.id ? '{{ __('Delete? Click again')|e('js') }}' : '{{ p__('button', 'Delete')|e('js') }} ' + item.name"
+							x-tooltip="armed === item.id ? '{{ __('Delete? Click again')|e('js') }}' : '{{ p__('button', 'Delete')|e('js') }}'">
+							{% include "/snippets/spinner.twig" %}
+							<i class="ti ti-trash"></i>
+						</button>
+					</li>
+				</template>
+			</ul>
+		</section>
 		{# Positions and who sees which Agent (trou n°3): the owner's alone. #}
 		<template x-if="$store.user.id == $store.workspace.owner.id">
 			<div class="contents" x-init="$store.agentAccess.load()">

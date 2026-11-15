@@ -568,6 +568,10 @@
 							} else if (type === 'tool' && part.name === 'schedule_agent' && part.result) {
 								flush();
 								result.push({ type: 'agent_schedule', part });
+							} else if (type === 'tool' && part.name === 'savoir_faire_sheet' && String(part.result || '').startsWith('{')) {
+								// The sheet of a savoir-faire the chat wrote (lot 7, 15/11): its own card and the right pane.
+								flush();
+								result.push({ type: 'savoir_faire_sheet', part });
 							} else if (type === 'tool' && part.name === 'agent_sheet' && String(part.result || '').startsWith('{')) {
 								// The sheet of an Agent the chat wrote (14/11): its own card, opened on the Agent's page.
 								flush();
@@ -932,6 +936,10 @@
 
 							<template x-if="group.type === 'agent_sheet' && {{ ref }}.role == 'assistant'">
 								{% include "/snippets/chat/agent-sheet.twig" %}
+							</template>
+
+							<template x-if="group.type === 'savoir_faire_sheet' && {{ ref }}.role == 'assistant'">
+								{% include "/snippets/chat/savoir-faire-sheet.twig" %}
 							</template>
 
 

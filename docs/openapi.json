@@ -26541,6 +26541,60 @@
                     "reason": "sometimes|nullable|string|max:1000"
                 }
             }
+        },
+        "/missions/savoir-faire": {
+            "get": {
+                "summary": "Savoir Faire",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-4fb0206b5a3c3fdc",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Missions\\SavoirFaireRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "post": {
+                "summary": "Savoir Faire",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-d64ad1df6e2221d8",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Missions\\SavoirFaireRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -31118,8 +31172,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 488,
-        "generated_operation_count": 449,
+        "operation_count": 490,
+        "generated_operation_count": 451,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }
