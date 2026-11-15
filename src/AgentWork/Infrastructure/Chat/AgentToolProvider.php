@@ -98,6 +98,8 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
     {
         // The owner of a shared workspace makes its Agents by talking (14/11): the chat writes the sheet.
         if ($this->makesAgents($message)) { yield AgentSheetTool::KEY => new AgentSheetTool($this->agents, $this->connectors); }
+        // Any member writes a savoir-faire by talking (lot 7, 15/11), where Agents run.
+        if ($this->makesSavoirFaire($message)) { yield SavoirFaireSheetTool::KEY => new SavoirFaireSheetTool(); }
         $context = $this->context($message);
         if ($context === null) { return; }
 
@@ -113,7 +115,7 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
 
     public function owns(string $key): bool
     {
-        return in_array($key, [CallAgentTool::KEY, ScheduleAgentTool::KEY, AgentSheetTool::KEY], true);
+        return in_array($key, [CallAgentTool::KEY, ScheduleAgentTool::KEY, AgentSheetTool::KEY, SavoirFaireSheetTool::KEY], true);
     }
 
     public function instructionsFor(MessageEntity $message): ?string
@@ -493,6 +495,14 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
     }
 
     /** @return null|array{0:UserEntity,1:WorkspaceEntity,2:list<array<string,mixed>>} */
+    private function makesSavoirFaire(MessageEntity $message): bool
+    {
+        $conversation = $message->getConversation();
+        $user = $message->getUser() ?? $conversation->getUser();
+
+        return !$conversation->isTemporary() && $user instanceof UserEntity && $this->profile->enabled((string) $conversation->getWorkspace()->getId());
+    }
+
     private function makesAgents(MessageEntity $message): bool
     {
         $conversation = $message->getConversation();

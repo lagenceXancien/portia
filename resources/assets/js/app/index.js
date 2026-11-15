@@ -17,6 +17,7 @@ import { missionPrivacyReviews } from './mission-privacy-reviews.js';
 import { workspaceKnowledgeCard, workspaceKnowledgePresentation } from './workspace-knowledge.js';
 import { agentAccess, adminAccessLog } from './agent-access.js';
 import { agentBuilder, agentSheetCard, agentSheetPane, ownedAgents } from './owned-agents.js';
+import { savoirFaireCard, savoirFaireList, savoirFairePane } from './savoir-faire.js';
 import { montageFrom, montagePick } from './montage.js';
 import { sharePointSources, sharePointSourcePicker } from './sharepoint-sources.js';
 import {
@@ -318,9 +319,12 @@ async function bootstrap() {
     Alpine.store('agentAccess', agentAccess());
     Alpine.store('ownedAgents', ownedAgents());
     Alpine.store('agentSheet', agentSheetPane());
+    Alpine.store('savoirFaire', savoirFairePane());
     // The page where the owner makes or changes an Agent (14/11, after Claude Console).
     Alpine.data('agentBuilder', agentBuilder);
     Alpine.data('agentSheetCard', agentSheetCard);
+    Alpine.data('savoirFaireCard', savoirFaireCard);
+    Alpine.data('savoirFaireList', savoirFaireList);
     montagePick();
     Alpine.start();
     window.Alpine = Alpine;
