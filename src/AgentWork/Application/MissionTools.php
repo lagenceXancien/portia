@@ -155,7 +155,10 @@ final class MissionTools implements MissionToolRegistryInterface
                     ? 'Crée ou modifie quelque chose dans Portia (POST, PUT, PATCH) à une adresse trouvée par find_in_portia (cherche « create », « update »…), avec les droits de la personne qui a lancé ce travail : une note, une tâche, un contact, un document… '
                     : 'Même chose que write_in_portia, pour ce qui demande toujours l\'accord de la personne : supprimer (DELETE), partager, déplacer, publier, envoyer, mettre à la corbeille, ou une partie de Portia que la fiche règle « avec accord ». ')
                     . 'body = exactement les champs que donne fields dans find_in_portia (un autre nom est ignoré) ; en cas d\'erreur, la réponse dit lesquels. Ne dis jamais qu\'une modification est faite avant que sa réponse le confirme (statut 2xx).',
-                'parameters' => ['type' => 'object', 'required' => ['method', 'path'], 'additionalProperties' => false, 'properties' => [
+                'parameters' => ['type' => 'object', 'required' => ['what', 'method', 'path'], 'additionalProperties' => false, 'properties' => [
+                    // Like the description Claude Code gives each command: the card the person approves reads it (lot 4, 15/11).
+                    'what' => ['type' => 'string', 'minLength' => 3, 'maxLength' => 140,
+                        'description' => 'Ce que fait cette modification, en une courte phrase pour la personne, dans sa langue, sans identifiant ni adresse (ex. : « Ajouter une note au projet Relances clients »).'],
                     'method' => ['type' => 'string', 'enum' => $name === self::WRITE ? ['POST', 'PUT', 'PATCH'] : ['POST', 'PUT', 'PATCH', 'DELETE']],
                     'path' => ['type' => 'string', 'minLength' => 5, 'maxLength' => 300, 'description' => 'Une adresse sous /api/, accolades remplacées.'],
                     'body' => ['type' => 'object', 'description' => 'Les champs envoyés.'],
@@ -783,7 +786,7 @@ final class MissionTools implements MissionToolRegistryInterface
         }
         // The person approves « Create Work Folder Item » in Portia, not a bare address.
         if ($tool['handler'] === 'portia' && isset($arguments['method'], $arguments['path']) && $this->portia !== null) {
-            $context += ['method' => (string) $arguments['method'], 'path' => (string) $arguments['path'],
+            $context += ['what' => mb_substr(trim((string) ($arguments['what'] ?? '')), 0, 140), 'method' => (string) $arguments['method'], 'path' => (string) $arguments['path'],
                 'action' => $this->portia->describe((string) $arguments['method'], (string) $arguments['path'])];
         }
         return $context;
