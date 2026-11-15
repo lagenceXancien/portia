@@ -87,10 +87,12 @@ GUIDE . ProcessDrawingContext::GUIDE;
             if (!is_array($step) || in_array($step['type'] ?? '', self::HIDDEN, true)) {
                 continue;
             }
+            $who = ltrim((string) ($step['agent'] ?? '') !== '' ? (string) $step['agent'] : (string) ($step['who'] ?? ''), '@');
             $steps[] = [
                 'type' => (string) ($step['type'] ?? ''), 'kind' => self::kind((string) ($step['type'] ?? '')),
                 'label' => (string) ($step['label'] ?? ''),
-                'who' => ltrim((string) ($step['agent'] ?? '') !== '' ? (string) $step['agent'] : (string) ($step['who'] ?? ''), '@'),
+                // « @lanceur » as people say it, not as the tag writes it.
+                'who' => in_array(ProcessTags::plain($who), ['lanceur', 'launcher', 'celui qui lance', 'whoever launches'], true) ? __('Whoever launches it') : $who,
             ];
         }
 

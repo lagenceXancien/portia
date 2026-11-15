@@ -152,7 +152,11 @@
 								</span>
 							</button>
 
-							<template x-if="kind(task) === 'approval'">
+							{# An approval that sends a mail (lot 2, 15/11): read in the task's pane before anything leaves. #}
+							<template x-if="kind(task) === 'approval' && task.metadata?.process_mail">
+								<button type="button" class="button button-sm" @click="openTask(task)"><i class="ti ti-mail"></i>{{ p__('button', 'Read the mail') }}</button>
+							</template>
+							<template x-if="kind(task) === 'approval' && !task.metadata?.process_mail">
 								<div class="flex flex-wrap gap-2 items-center">
 									<label class="sr-only" :for="`reason-${task.id}`">{{ p__('label', 'Reason') }}</label>
 									<input :id="`reason-${task.id}`" type="text" class="w-56 input input-sm" maxlength="1000"

@@ -111,6 +111,10 @@ final class AnswerProcessStepRequestHandler extends ProcessesApi implements Requ
         // Outlook; the step is approved only once it is sent.
         $prepared = $action === 'approve' ? $this->runs->approvalMail($run, $nodeId, $user) : null;
         if ($prepared !== null && $this->mails !== null) {
+            // Never sent unseen: only the screen that showed the mail sends it back with « Send ».
+            if (!isset($body['mail'])) {
+                throw new \Presentation\Validation\ValidationException(__('Open the task to read the mail before sending it.'), 'mail');
+            }
             $mail = \Presentation\Services\ProcessMailSender::edited(json_decode((string) json_encode($body['mail'] ?? null), true), $prepared);
             $this->mails->send($user, $workspace, $mail);
             $run = $this->runs->decide($run, $nodeId, $user, true, (string) ($body['reason'] ?? ''), $mail);

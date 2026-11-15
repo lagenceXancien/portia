@@ -51312,3 +51312,13 @@ msgstr "Vos réglages Outlook interdisent l’envoi de mails depuis Portia. Rien
 
 msgid "Outlook did not send the mail. Nothing was approved: try again."
 msgstr "Outlook n’a pas envoyé le mail. Rien n’a été validé : réessayez."
+
+msgctxt "button"
+msgid "Read the mail"
+msgstr "Relire le mail"
+
+msgid "Open the task to read the mail before sending it."
+msgstr "Ouvrez la tâche pour relire le mail avant de l’envoyer."
+
+msgid "Whoever launches it"
+msgstr "La personne qui le lance"
