@@ -302,6 +302,26 @@ class ProcessSteps
     }
 
     /** @return array{task_id: string, assignee: string, assignee_name: string} */
+    /** @return null|array{to:string,subject:string,body:string} the last mail the Agent steps of this run prepared */
+    private function preparedMail(array $run): ?array
+    {
+        $latest = null;
+        foreach ((array) ($run['payload']['steps'] ?? []) as $step) {
+            $missionId = (string) ($step['mission_id'] ?? '');
+            if ($missionId === '') {
+                continue;
+            }
+            $mail = $this->store->list(\AgentWork\Application\MissionGestures::MAIL, (string) $run['workspace_id'], $missionId, 1)[0] ?? null;
+            if ($mail !== null && ($latest === null || $mail['created_at'] >= $latest['created_at'])) {
+                $latest = $mail;
+            }
+        }
+
+        return $latest === null ? null : [
+            'to' => (string) $latest['payload']['to'], 'subject' => (string) $latest['payload']['subject'], 'body' => (string) $latest['payload']['body'],
+        ];
+    }
+
     private function task(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
     {
         $roles = (array) ($run['payload']['roles'] ?? []);
@@ -341,6 +361,10 @@ class ProcessSteps
                 ],
                 $offered,
             )];
+        }
+        // The mail an Agent step of this run prepared (lot 2, 15/11): shown in the approval, corrected and sent from it.
+        if ($node['type'] === 'approval' && ($mail = $this->preparedMail($run)) !== null) {
+            $kind = ['process_mail' => $mail];
         }
         $candidates = isset($kind['process_candidates']) ? ['candidates' => $kind['process_candidates']] : [];
         // Several people named (07/11): a task for each. A task waits for all of them; a choice or a

@@ -51285,3 +51285,39 @@ msgstr "Chaque nouvel Agent travaille seul sur ses étapes, jusqu’à :credits 
 msgctxt "button"
 msgid "Make the process"
 msgstr "Créer le processus"
+
+msgctxt "label"
+msgid "To"
+msgstr "À"
+
+msgctxt "label"
+msgid "Subject"
+msgstr "Objet"
+
+msgctxt "button"
+msgid "Don’t send"
+msgstr "Ne pas envoyer"
+
+msgid "« Send » sends this text, as you leave it, from your Outlook. Nothing leaves before."
+msgstr "« Envoyer » envoie ce texte, tel que vous le laissez, depuis votre Outlook. Rien ne part avant."
+
+msgid "Mail sent. The process goes on."
+msgstr "Mail envoyé. Le processus continue."
+
+msgid "Write a valid e-mail address for the recipient."
+msgstr "Écrivez une adresse e-mail valide pour le destinataire."
+
+msgid "The mail needs a subject and a text."
+msgstr "Le mail doit avoir un objet et un texte."
+
+msgid "This workspace’s plan doesn’t let Portia send mail. Nothing was approved."
+msgstr "Le forfait de cet espace ne permet pas à Portia d’envoyer des mails. Rien n’a été validé."
+
+msgid "Connect your Outlook in Settings › Connectors to send this mail. Nothing was approved."
+msgstr "Connectez votre Outlook dans Paramètres › Connecteurs pour envoyer ce mail. Rien n’a été validé."
+
+msgid "Your Outlook settings forbid sending mail from Portia. Nothing was approved."
+msgstr "Vos réglages Outlook interdisent l’envoi de mails depuis Portia. Rien n’a été validé."
+
+msgid "Outlook did not send the mail. Nothing was approved: try again."
+msgstr "Outlook n’a pas envoyé le mail. Rien n’a été validé : réessayez."
