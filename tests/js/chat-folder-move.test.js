@@ -83,4 +83,27 @@ describe('putting a conversation under way in a folder (14/11)', () => {
         expect(toast.error).toHaveBeenCalled();
         expect(instance.workFolderId).toBeFalsy();
     });
+
+    it('holds a message sent with a folder the conversation is not in yet, then sends it once moved', async () => {
+        const instance = chatWith([{ id: 'm1', role: 'user' }]);
+        post.mockResolvedValueOnce({ data: { from_folder_id: null, to_folder_id: 'f1', lost: [{ id: 'u3' }], requires_confirmation: true, fingerprint: 'fp' } });
+        expect(await instance.settleFolderMove(folder, true)).toBe(false);
+        expect(window.modal.open).toHaveBeenCalled();
+
+        instance.submit = vi.fn();
+        post.mockResolvedValueOnce({ data: {} });
+        await instance.confirmConversationMove();
+        expect(instance.submit).toHaveBeenCalledTimes(1);
+        // Settled: the next send does not ask the server again.
+        expect(await instance.settleFolderMove(folder, true)).toBe(true);
+        expect(post).toHaveBeenCalledTimes(2);
+    });
+
+    it('lets a message go when the server says the conversation is already in the folder', async () => {
+        const instance = chatWith([{ id: 'm1', role: 'user' }]);
+        post.mockResolvedValueOnce({ data: { from_folder_id: 'f1', to_folder_id: 'f1', requires_confirmation: false, fingerprint: 'fp' } });
+        expect(await instance.settleFolderMove(folder, true)).toBe(true);
+        expect(post).toHaveBeenCalledTimes(1);
+    });
 });
+
