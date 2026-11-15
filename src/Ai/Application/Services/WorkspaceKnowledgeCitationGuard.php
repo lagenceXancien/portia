@@ -220,7 +220,7 @@ final class WorkspaceKnowledgeCitationGuard
     private function cardAnswered(PartCollection $parts): bool
     {
         foreach ($parts->all() as $part) {
-            if ($part instanceof ToolPart && in_array($part->name, ['agent_sheet', 'savoir_faire_sheet', 'ask_questions'], true)) {
+            if ($part instanceof ToolPart && in_array($part->name, ['agent_sheet', 'savoir_faire_sheet', 'process_sheet', 'ask_questions'], true)) {
                 return true;
             }
         }
