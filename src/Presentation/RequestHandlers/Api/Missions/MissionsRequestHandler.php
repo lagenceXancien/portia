@@ -282,7 +282,10 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
             // accepté, et il rend l'autorisation lisible sans identifiant technique.
             $tools = $mission['payload']['configuration']['profile']['tools'] ?? [];
             $operations = array_map(fn ($o) => ['id' => $o['id'], 'status' => $o['status'], 'name' => $o['payload']['name'],
-                'label' => $o['payload']['label'] ?? $tools[$o['payload']['name']]['label'] ?? null, 'native_provider' => $o['payload']['native_provider'] ?? null,
+                // A change through the door reads as the Agent described it (« Ajouter une note au projet… »), not « write in portia » (lot 4, 15/11).
+                'label' => $o['payload']['label'] ?? (in_array($o['payload']['name'], [\AgentWork\Application\MissionTools::WRITE, \AgentWork\Application\MissionTools::CONFIRM], true)
+                    && trim((string) ($o['payload']['arguments']['what'] ?? '')) !== '' ? mb_substr(trim((string) $o['payload']['arguments']['what']), 0, 140) : null)
+                    ?? $tools[$o['payload']['name']]['label'] ?? \AgentWork\Application\MissionTools::DOOR_LABELS[$o['payload']['name']] ?? null, 'native_provider' => $o['payload']['native_provider'] ?? null,
                 'arguments' => $this->presentable($o['payload']['edited_arguments'] ?? $o['payload']['arguments'] ?? []),
                 'raw_arguments' => $o['status'] === 'waiting_approval' ? ($o['payload']['arguments'] ?? []) : null, 'edited' => isset($o['payload']['edited_arguments']), 'context' => $o['payload']['context'] ?? [], 'fingerprint' => $o['payload']['fingerprint'], 'result' => $o['payload']['result'],
                 // Ce que l'accord va coûter : « Autoriser » sur un plan vidéo ne disait pas ses ~460 crédits (recette 26/09).
@@ -317,6 +320,10 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
      */
     private function presentable(array $arguments): array
     {
+        // A change through the door shows what it writes, not its method and address: its sentence is the card's title.
+        if (isset($arguments['what'], $arguments['method'], $arguments['path'])) {
+            return is_array($arguments['body'] ?? null) ? $arguments['body'] : [];
+        }
         if (is_string($arguments['model'] ?? null)) {
             $arguments['model'] = $this->media?->modelName($arguments['model']) ?? preg_replace('#^[a-z0-9-]+-ai/#', '', $arguments['model']);
         }
