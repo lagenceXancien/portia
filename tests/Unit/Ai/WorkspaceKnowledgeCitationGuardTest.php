@@ -205,7 +205,7 @@ final class WorkspaceKnowledgeCitationGuardTest extends TestCase
         $knowledge = new ToolPart('call-1', WorkspaceKnowledgeCitationGuard::TOOL, [], 'result',
             json_encode(['status' => 'abstain', 'scope' => 'workspace', 'citations' => []], JSON_THROW_ON_ERROR));
         $guard = new WorkspaceKnowledgeCitationGuard();
-        foreach ([new ToolPart('call-2', 'agent_sheet', [], 'result', '{"status":"prepared"}'), new ToolPart('call-2', 'ask_questions', [], 'call', null)] as $card) {
+        foreach ([new ToolPart('call-2', 'agent_sheet', [], 'result', '{"status":"prepared"}'), new ToolPart('call-2', 'savoir_faire_sheet', [], 'result', '{"status":"prepared"}'), new ToolPart('call-2', 'ask_questions', [], 'call', null)] as $card) {
             $kept = $guard->finalize(new PartCollection([$knowledge, $card, new TextPart('La fiche est prête.')]));
             self::assertTrue($kept->valid);
             self::assertSame('La fiche est prête.', $kept->parts->toPlainText());
