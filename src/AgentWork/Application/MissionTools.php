@@ -133,7 +133,8 @@ final class MissionTools implements MissionToolRegistryInterface
     {
         foreach ([
             'folders' => ['/api/work-folders', '/api/work-folder-tasks', '/api/work-systems', '/api/processes'],
-            'documents' => ['/api/editor', '/api/sources', '/api/sharepoint-sources', '/api/rag'],
+            // Written documents are documents, though their address sits under the library (15/11).
+            'documents' => ['/api/library/documents', '/api/editor', '/api/sources', '/api/sharepoint-sources', '/api/rag'],
             'library' => ['/api/library', '/api/presets', '/api/styles', '/api/assistants', '/api/promptkit'],
             'media' => ['/api/visual-studio', '/api/voices'],
             'pages' => ['/api/presentations'],
