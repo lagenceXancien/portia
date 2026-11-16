@@ -51365,3 +51365,21 @@ msgstr "Attend le client jusqu’à :days jours"
 
 msgid "Within :days days"
 msgstr "Sous :days jours"
+
+msgid "since today"
+msgstr "depuis aujourd’hui"
+
+msgid "since 1 day"
+msgstr "depuis 1 jour"
+
+msgid "since :count days"
+msgstr "depuis :count jours"
+
+msgid "reminder on :date"
+msgstr "relance le :date"
+
+msgid "1 for you"
+msgstr "1 pour vous"
+
+msgid ":count for you"
+msgstr ":count pour vous"

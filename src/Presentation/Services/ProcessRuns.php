@@ -244,22 +244,39 @@ class ProcessRuns
      *
      * @return array<string, array{running: int, last_run_at: ?int}>
      */
-    public function figures(string $workspaceId): array
+    public function figures(string $workspaceId, ?string $me = null): array
     {
         // ponytail: the 500 latest runs; a process last launched before them reads as never launched.
-        return self::countRuns($this->store->list(self::KIND, $workspaceId, null, 500));
+        return self::countRuns($this->store->list(self::KIND, $workspaceId, null, 500), $me);
+    }
+
+    /** Its steps, each one under way with its next reminder (lot 4, 16/11): the folder says « reminder on … ». */
+    private static function withReminders(array $run): array
+    {
+        $steps = (array) $run['payload']['steps'];
+        foreach ($steps as $nodeId => $step) {
+            $node = $run['payload']['nodes'][$nodeId] ?? null;
+            if (($step['status'] ?? '') === 'active' && $node !== null && $run['status'] === 'active') {
+                $steps[$nodeId]['remind_at'] = ProcessSteps::nextReminder($run, $node, $step);
+            }
+        }
+
+        return $steps;
     }
 
     /**
      * The folders each process runs on now, and its latest launch.
      *
      * @param iterable<array<string, mixed>> $runs
-     * @return array<string, array{running: int, last_run_at: ?int}>
+     * And the steps under way that wait for « $me » (lot 4, 16/11): « Ce qui m'attend ».
+     *
+     * @return array<string, array{running: int, last_run_at: ?int, for_me: int}>
      */
-    public static function countRuns(iterable $runs): array
+    public static function countRuns(iterable $runs, ?string $me = null): array
     {
         $folders = [];
         $last = [];
+        $mine = [];
         foreach ($runs as $run) {
             $processId = (string) ($run['payload']['process_id'] ?? '');
             if ($processId === '') {
@@ -269,11 +286,17 @@ class ProcessRuns
             if (in_array($run['status'] ?? '', ['active', 'blocked'], true)) {
                 $folders[$processId][(string) ($run['payload']['folder_id'] ?? $run['parent_id'] ?? '')] = true;
             }
+            foreach ($me !== null && ($run['status'] ?? '') === 'active' ? (array) ($run['payload']['steps'] ?? []) : [] as $step) {
+                $for = (array) ($step['assignees'] ?? [$step['assignee'] ?? null]);
+                if (($step['status'] ?? '') === 'active' && in_array($me, $for, true)) {
+                    $mine[$processId] = ($mine[$processId] ?? 0) + 1;
+                }
+            }
             $last[$processId] = max($last[$processId] ?? 0, (int) ($run['created_at'] ?? 0));
         }
         $out = [];
         foreach ($folders as $processId => $under) {
-            $out[$processId] = ['running' => count($under), 'last_run_at' => $last[$processId] ?: null];
+            $out[$processId] = ['running' => count($under), 'last_run_at' => $last[$processId] ?: null, 'for_me' => $mine[$processId] ?? 0];
         }
 
         return $out;
@@ -788,7 +811,7 @@ class ProcessRuns
                 $payload['nodes'],
             )),
             'edges' => $payload['edges'], 'answers' => $payload['answers'] ?? [], 'asked' => $payload['asked'] ?? [],
-            'steps' => (object) $payload['steps'], 'history' => array_slice($payload['history'], -50),
+            'steps' => (object) self::withReminders($run), 'history' => array_slice($payload['history'], -50),
             'started_at' => $payload['started_at'], 'updated_at' => (int) $run['updated_at'],
         ];
     }

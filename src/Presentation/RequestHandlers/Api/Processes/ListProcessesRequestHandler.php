@@ -59,9 +59,9 @@ final class ListProcessesRequestHandler extends ProcessesApi implements RequestH
         $canManage = $this->access->canManageWorkspace($user, $workspace);
 
         // Lot 6 (09/11): where each one runs now, and when it was last launched.
-        $figures = $this->runs->figures((string) $workspace->getId());
+        $figures = $this->runs->figures((string) $workspace->getId(), (string) $user->getId());
         $processes = array_map(
-            static fn (array $process): array => $process + ($figures[$process['id']] ?? ['running' => 0, 'last_run_at' => null]),
+            static fn (array $process): array => $process + ($figures[$process['id']] ?? ['running' => 0, 'last_run_at' => null, 'for_me' => 0]),
             $this->templates->all((string) $workspace->getId(), $canManage, (string) $user->getId()),
         );
 

@@ -375,6 +375,17 @@ export function workFolderView() {
     },
   }));
 
+  // « Since 2 days · reminder on 24 Nov » (lot 4, 16/11): how long a step under way has waited, its next reminder.
+  const waitedText = (step) => {
+    if (!step?.started_at) return '';
+    const days = Math.floor((Date.now() / 1000 - step.started_at) / 86400);
+    const since = days < 1 ? __('since today') : days === 1 ? __('since 1 day') : __('since :count days', { ':count': days });
+    const remind = step.remind_at
+      ? __('reminder on :date', { ':date': new Date(step.remind_at * 1000).toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'short' }) })
+      : '';
+    return [since, remind].filter(Boolean).join(' · ');
+  };
+
   Alpine.data('folderProcesses', (folderId) => ({
     runs: [],
     processes: [],
@@ -709,7 +720,12 @@ export function workFolderView() {
         && (waits || this.stands(run, item));
     },
 
+    // What the step is at, then how long it has waited and when it reminds (lot 4, 16/11).
     stateLabel(item) {
+      return [this.stepLabel(item), item.step?.status === 'active' && waitedText(item.step)].filter(Boolean).join(' · ');
+    },
+
+    stepLabel(item) {
       const step = item.step;
       if (!step && item.node.config?.on_demand) {
         return item.asked ? p__('process', 'Asked for') : p__('process', 'On demand: not asked for');

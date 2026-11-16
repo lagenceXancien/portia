@@ -1856,6 +1856,8 @@ function ProcessesRoot() {
                                             {process.running > 0 ? (
                                                 <span className="flex gap-2 items-center"><span className="rounded-full size-2 bg-success" aria-hidden="true"></span>{foldersText(process.running)}</span>
                                             ) : <span className="text-content-dimmed">—</span>}
+                                            {/* « Ce qui m'attend » (lot 4, 16/11): its steps under way that wait for you. */}
+                                            {process.for_me > 0 && <span className="inline-flex mt-1 badge badge-info" data-testid="process-for-me">{process.for_me === 1 ? __('1 for you') : __(':count for you', { ':count': process.for_me })}</span>}
                                         </div>
                                         <div className="hidden justify-between items-center md:flex md:col-span-2">
                                             <span className={last ? '' : 'text-content-dimmed'}>{last || __('Never launched')}</span>
