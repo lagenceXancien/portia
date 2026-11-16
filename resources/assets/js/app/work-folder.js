@@ -1007,6 +1007,11 @@ export function workFolderView() {
       }
       this.fetch({ reset: true });
       this.fetchRootFolders();
+      // Back from the folder just created (16/11): the browser shows the list it kept, without it.
+      window.addEventListener('avatawork:bfcache-restored', () => {
+        this.fetch({ reset: true });
+        this.fetchRootFolders();
+      });
       this.$watch('query', () => {
         this.replaceUrl();
         this.fetch({ reset: true });
