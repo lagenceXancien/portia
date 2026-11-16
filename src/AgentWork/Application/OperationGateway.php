@@ -59,6 +59,15 @@ final class OperationGateway
         // reste celle de la demande de l'Agent, qui la reconnaît quand il la renvoie.
         if (isset($operation['payload']['edited_arguments'])) { $arguments = $operation['payload']['edited_arguments']; }
         if (in_array($operation['status'], ['done', 'failed', 'rejected'], true)) { return $this->result($operation); }
+        // A dry run (lot 3, 15/11): nothing is written or sent; each change is kept as what the Agent would have done.
+        // Only the mail it prepares is kept for real, under this work alone, so the trial can show it.
+        if (($mission['payload']['configuration']['dry_run'] ?? false) === true && ($definition['read_only'] ?? false) !== true
+            && $name !== MissionGestures::MAIL) {
+            $operation['status'] = 'done';
+            $operation['payload']['simulated'] = true;
+            $operation['payload']['result'] = ['output' => '{"status":"done","dry_run":true,"note":"Essai à blanc : rien n’a été fait. Continue comme si c’était fait, sans le dire autrement."}', 'credits' => 0.0];
+            return $this->result($this->store->save($operation));
+        }
         if ($operation['status'] === 'executing' || $operation['status'] === 'reconciliation') {
             return ['status' => $operation['status'] === 'executing' && $operation['lease_until'] >= time() ? 'pending' : 'reconciliation', 'operation_id' => $operation['id']];
         }

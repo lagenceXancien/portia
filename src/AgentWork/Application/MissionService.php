@@ -271,6 +271,8 @@ final class MissionService
         if ($mcpConnections !== []) { $configuration['mcp_connections'] = $mcpConnections; }
         // A run nobody watches (routine, admin's automated test): connector tools set to « ask » are left out.
         $configuration['unattended'] = $unattended;
+        // A dry run (lot 3, 15/11): the operation gateway notes each change instead of making it.
+        $configuration['dry_run'] = ($input['dry_run'] ?? false) === true;
         // L'échange précédent du même fil : gardé dans la configuration, une reprise le conserve.
         $configuration['conversation_context'] = mb_substr(trim((string) ($input['conversation_context'] ?? '')), -12000);
         if (\AgentWork\Domain\Provider::profile($modelProfile) === \AgentWork\Domain\Provider::ANTHROPIC) { $configuration['provider_account'] = 'anthropic_application'; }

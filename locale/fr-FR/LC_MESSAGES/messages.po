@@ -51322,3 +51322,37 @@ msgstr "Ouvrez la tâche pour relire le mail avant de l’envoyer."
 
 msgid "Whoever launches it"
 msgstr "La personne qui le lance"
+
+msgid "Try it on a folder"
+msgstr "L’essayer sur un dossier"
+
+msgid "Nothing is written, given or sent: you see what would happen. Its Agents really work, which uses credits."
+msgstr "Rien n’est écrit, confié ni envoyé : vous voyez ce qui se passerait. Ses Agents travaillent vraiment, ce qui consomme des crédits."
+
+msgctxt "button"
+msgid "Try on this folder"
+msgstr "Essayer sur ce dossier"
+
+msgid "The trial could not start. Try again."
+msgstr "L’essai n’a pas pu démarrer. Réessayez."
+
+msgid "The Agent is working…"
+msgstr "L’Agent travaille…"
+
+msgid "The Agent did not finish this step."
+msgstr "L’Agent n’a pas terminé cette étape."
+
+msgid "Would have done: :what"
+msgstr "Aurait fait : :what"
+
+msgid "Mail prepared for :to"
+msgstr "Mail préparé pour :to"
+
+msgid ":days days"
+msgstr ":days jours"
+
+msgid "Waits for the client up to :days days"
+msgstr "Attend le client jusqu’à :days jours"
+
+msgid "Within :days days"
+msgstr "Sous :days jours"
