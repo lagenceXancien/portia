@@ -64,7 +64,7 @@ final class ProcessesTest extends TestCase
         ];
 
         self::assertSame(
-            ['p1' => ['running' => 2, 'last_run_at' => 300], 'p2' => ['running' => 0, 'last_run_at' => 50]],
+            ['p1' => ['running' => 2, 'last_run_at' => 300, 'for_me' => 0], 'p2' => ['running' => 0, 'last_run_at' => 50, 'for_me' => 0]],
             ProcessRuns::countRuns([
                 $run('p1', 'a', 'active', 100),
                 $run('p1', 'a', 'blocked', 300),
@@ -74,6 +74,32 @@ final class ProcessesTest extends TestCase
                 ['status' => 'active', 'created_at' => 10, 'payload' => []],
             ]),
         );
+    }
+
+    /** « Ce qui m'attend » (lot 4, 16/11): the steps under way of active runs given to me, alone or among others. */
+    public function testTheListCountsTheStepsUnderWayThatWaitForMe(): void
+    {
+        $run = static fn (string $status, array $steps): array => [
+            'status' => $status, 'created_at' => 1, 'payload' => ['process_id' => 'p1', 'folder_id' => 'a', 'steps' => $steps],
+        ];
+
+        self::assertSame(2, ProcessRuns::countRuns([
+            $run('active', ['v' => ['status' => 'active', 'assignee' => 'me'], 't' => ['status' => 'done', 'assignee' => 'me']]),
+            $run('active', ['v' => ['status' => 'active', 'assignee' => 'bob', 'assignees' => ['bob', 'me']], 'w' => ['status' => 'active', 'assignee' => 'bob']]),
+            $run('blocked', ['v' => ['status' => 'active', 'assignee' => 'me']]),
+        ], 'me')['p1']['for_me']);
+    }
+
+    /** « Reminder on … » (lot 4, 16/11): the next reminder of a step, from its start or its last reminder. */
+    public function testTheNextReminderFollowsTheRhythmThenStops(): void
+    {
+        $run = ['payload' => []];
+        $node = ['config' => ['remind_plan' => [2, 5]]];
+
+        self::assertSame(1000 + 2 * 86400, ProcessSteps::nextReminder($run, $node, ['started_at' => 1000]));
+        self::assertSame(9000 + 5 * 86400, ProcessSteps::nextReminder($run, $node, ['started_at' => 1000, 'reminded_at' => 9000, 'reminders' => 1]));
+        self::assertNull(ProcessSteps::nextReminder($run, $node, ['started_at' => 1000, 'reminders' => 2]));
+        self::assertNull(ProcessSteps::nextReminder($run, ['config' => []], ['started_at' => 1000]));
     }
 
     /** Lot 5 (09/11): the draft is kept unchecked; runs use the version published until « Publish ». */
