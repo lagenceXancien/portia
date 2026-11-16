@@ -530,15 +530,7 @@ final class MissionService
         }
         if ($type === 'mcp_call') {
             // Les actions intégrées se lisent par leur libellé, pas « Claude · deposit_deliverable ».
-            $label = match ($item['name'] ?? '') {
-                MissionTools::DELIVERABLE => MissionTools::deliverable()['label'],
-                MissionTools::ELICITATION => MissionTools::elicitation()['label'],
-                MissionTools::PAGE_READ, MissionTools::PAGE_WRITE => MissionTools::PAGE_LABELS[$item['name']],
-                MissionTools::TRACKING => MissionTools::TRACKING_LABEL,
-                MissionTools::FOLDER_DOCUMENTS => MissionTools::FOLDER_DOCUMENTS_LABEL,
-                MissionTools::FIND, MissionTools::READ, MissionTools::WRITE, MissionTools::CONFIRM => MissionTools::DOOR_LABELS[$item['name']],
-                default => MissionGestures::LABELS[$item['name'] ?? ''] ?? $item['label'] ?? trim(($item['server_label'] ?? '') . ' · ' . ($item['name'] ?? ''), " ·"),
-            };
+            $label = MissionTools::label((string) ($item['name'] ?? '')) ?? $item['label'] ?? trim(($item['server_label'] ?? '') . ' · ' . ($item['name'] ?? ''), " ·");
             $output = $cut($item['output'] ?? '', 4000);
             // Une sortie coupée le dit, avec sa longueur réelle.
             $length = (int) ($item['output_length'] ?? mb_strlen(trim($text($item['output'] ?? ''))));

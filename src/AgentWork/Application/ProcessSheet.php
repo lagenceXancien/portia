@@ -173,7 +173,7 @@ GUIDE . ProcessDrawingContext::GUIDE;
     }
 
     /** What kind of step, in the person's words. */
-    private static function kind(string $type): string
+    public static function kind(string $type): string
     {
         return match ($type) {
             'agent' => __('Agent'),

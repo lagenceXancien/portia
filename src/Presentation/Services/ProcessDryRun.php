@@ -8,6 +8,8 @@ use AgentWork\Application\AgentAudience;
 use AgentWork\Application\MissionAccess;
 use AgentWork\Application\MissionGestures;
 use AgentWork\Application\MissionService;
+use AgentWork\Application\MissionTools;
+use AgentWork\Application\ProcessSheet;
 use AgentWork\Domain\AuthorizationMode;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use User\Domain\Entities\UserEntity;
@@ -42,7 +44,7 @@ final class ProcessDryRun
         $trial = 'dry:' . bin2hex(random_bytes(8));
         $lines = [];
         foreach (self::path((array) $process['payload']['nodes'], (array) $process['payload']['edges']) as $index => $node) {
-            $line = ['type' => (string) $node['type'], 'label' => (string) ($node['label'] ?? '')];
+            $line = ['type' => (string) $node['type'], 'label' => (string) (($node['label'] ?? '') ?: ProcessSheet::kind((string) $node['type']))];
             if ($node['type'] === 'agent') {
                 $mission = $this->missions->create($workspace, $user, [
                     'agent_id' => $node['config']['agent_id'], 'prompt' => $node['config']['prompt'],
@@ -112,14 +114,20 @@ final class ProcessDryRun
                 $done = in_array($mission['status'], ['succeeded', 'failed', 'cancelled'], true);
                 $running = $running || !$done;
                 $would = [];
+                $deposit = null;
                 foreach ($this->store->all('operation', $workspace, $line['mission_id']) as $operation) {
                     if (($operation['payload']['simulated'] ?? false) === true) {
                         $context = (array) ($operation['payload']['context'] ?? []);
-                        $would[] = (string) ($context['what'] ?? MissionGestures::LABELS[$operation['payload']['name'] ?? ''] ?? $operation['payload']['name'] ?? '');
+                        $name = (string) ($operation['payload']['name'] ?? '');
+                        $would[] = (string) ($context['what'] ?? MissionTools::label($name) ?? $name);
+                        // What it would have handed in, to read it as if it were there.
+                        if ($name === MissionTools::DELIVERABLE) {
+                            $deposit = mb_substr((string) ($operation['payload']['arguments']['content'] ?? ''), 0, 6000) ?: $deposit;
+                        }
                     }
                 }
                 $mail = $this->store->list(MissionGestures::MAIL, $workspace, $line['mission_id'], 1)[0]['payload'] ?? null;
-                $line = ['status' => $done ? ($mission['status'] === 'succeeded' ? 'done' : 'failed') : 'running', 'would' => array_values(array_filter($would)), 'mail' => $mail] + $line;
+                $line = ['status' => $done ? ($mission['status'] === 'succeeded' ? 'done' : 'failed') : 'running', 'would' => array_values(array_unique(array_filter($would))), 'mail' => $mail, 'deposit' => $deposit] + $line;
                 unset($line['mission_id']);
             }
             $lines[] = $line;
