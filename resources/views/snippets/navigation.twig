@@ -81,9 +81,8 @@
 	{% set coach_global_enabled = option.features.coach.is_enabled is defined ? option.features.coach.is_enabled : true %}
 	{% set coach_plan_enabled = workspace.subscription.plan.config.coach.is_enabled is defined ? workspace.subscription.plan.config.coach.is_enabled : true %}
 	{% set coach_enabled = coach_global_enabled and coach_plan_enabled %}
-	{% set watch_plan_enabled = workspace.subscription.plan.config.watch.is_enabled is defined ? workspace.subscription.plan.config.watch.is_enabled : true %}
-	{# Routines hold the Agent routines too: open when the watch or the Agents are (r06). #}
-	{% set routines_enabled = watch_plan_enabled or agents_enabled(workspace.id ?? null) %}
+	{# Routines are the Agent routines: open when the workspace can start Agents. #}
+	{% set routines_enabled = agents_enabled(workspace.id ?? null) %}
 	{% set visual_studio_global_enabled = option.features.visual_studio.is_enabled is defined ? option.features.visual_studio.is_enabled : true %}
 	{% set visual_studio_plan_enabled = workspace.subscription.plan.config.visual_studio.is_enabled is defined ? workspace.subscription.plan.config.visual_studio.is_enabled : true %}
 	{% set locked_urls = {
