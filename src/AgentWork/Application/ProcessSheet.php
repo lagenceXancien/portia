@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AgentWork\Application;
 
 use Ai\Infrastructure\Services\Tools\ProcessDrawingContext;
+use AgentWork\Infrastructure\Persistence\MissionStore;
 use Presentation\Services\ProcessDrafts;
 use Presentation\Services\ProcessTags;
 use Presentation\Services\ProcessTemplates;
@@ -23,12 +24,15 @@ final class ProcessSheet
     public const RUN_CREDITS = 1000;
     private const MAX_AGENTS = 5;
     private const HIDDEN = ['start', 'end', 'process', 'phase'];
+    /** A sheet already made, by its text: made again, or opened again after a reload, it gives the same process. */
+    private const MADE = 'process_sheet_made';
 
     public function __construct(
         private AgentDefinitions $agents,
         private SavoirFaire $savoirFaire,
         private ProcessDrafts $drafts,
         private ProcessTemplates $templates,
+        private ?MissionStore $store = null,
     ) {
     }
 
@@ -123,6 +127,10 @@ GUIDE . ProcessDrawingContext::GUIDE;
         if ($sheet['name'] === '' || $sheet['steps'] === []) {
             throw new \InvalidArgumentException('process_sheet_incomplete');
         }
+        $already = $this->made($workspace, $data);
+        if ($already !== null) {
+            return $already;
+        }
         $made = [];
         if ($sheet['new_agents'] !== []) {
             $model = (string) ($this->agents->scratchModels($workspace)[0]['id'] ?? '');
@@ -143,7 +151,37 @@ GUIDE . ProcessDrawingContext::GUIDE;
         $drawing = $this->drafts->draw($workspace, $sheet['text'], $this->alone($workspace, $user), $user->getLanguage()->value);
         $process = $this->templates->save((string) $workspace->getId(), (string) $user->getId(), $drawing);
 
-        return ['process' => ['id' => (string) $process['id'], 'name' => (string) $process['name']], 'agents' => $made, 'savoir_faire' => $method];
+        $result = ['process' => ['id' => (string) $process['id'], 'name' => (string) $process['name']], 'agents' => $made, 'savoir_faire' => $method];
+        if ($this->store !== null) {
+            $row = $this->store->create(self::MADE, (string) $workspace->getId(), (string) $user->getId(), self::key($data), $result, null, 'done');
+            if ($row['payload'] !== $result) {
+                $row['payload'] = $result;
+                $this->store->save($row);
+            }
+        }
+
+        return $result;
+    }
+
+    /** @return array<string,mixed>|null what this sheet made, while its process is still there */
+    public function made(WorkspaceEntity $workspace, array $data): ?array
+    {
+        $row = $this->store?->byKey(self::MADE, (string) $workspace->getId(), self::key($data));
+        if ($row === null) {
+            return null;
+        }
+        try {
+            $this->templates->get((string) $row['payload']['process']['id'], (string) $workspace->getId());
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return $row['payload'];
+    }
+
+    private static function key(array $data): string
+    {
+        return 'sheet:' . (is_string($data['text'] ?? null) ? $data['text'] : json_encode($data));
     }
 
     /** @return list<array{id:string,name:string}> */
