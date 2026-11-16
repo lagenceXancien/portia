@@ -9,7 +9,7 @@ use LogicException;
 use Temporal\Activity\ActivityOptions;
 use Temporal\Common\RetryOptions;
 use Throwable;
-use Watch\Infrastructure\Temporal\TemporalWorkflowRuntime;
+use Shared\Infrastructure\Temporal\TemporalWorkflowRuntime;
 
 final class ExecuteWatchWorkflow implements ExecuteWatchWorkflowInterface
 {

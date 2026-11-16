@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Watch\Infrastructure\Temporal;
+namespace Shared\Infrastructure\Temporal;
 
 use React\Promise\PromiseInterface;
 use Temporal\Activity\ActivityOptionsInterface;
