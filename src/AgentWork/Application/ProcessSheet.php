@@ -220,6 +220,9 @@ GUIDE . ProcessDrawingContext::GUIDE;
     public static function changes(iterable $operations): array
     {
         $did = [];
+        // In the order they were done.
+        $operations = is_array($operations) ? $operations : iterator_to_array($operations, false);
+        usort($operations, static fn (array $a, array $b): int => (int) ($a['created_at'] ?? 0) <=> (int) ($b['created_at'] ?? 0));
         foreach ($operations as $operation) {
             $payload = $operation['payload'];
             if ($operation['status'] !== 'done' || ($payload['read_only'] ?? true) !== false || ($payload['simulated'] ?? false) === true) {

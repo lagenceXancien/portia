@@ -51,7 +51,8 @@ export function processSheetPane() {
             return [
                 __('Make it a process, so that it happens on its own next time. What was done:'),
                 ...offer.did.map((what) => '- ' + what),
-                offer.agent ? __('By the Agent :name, asked: “:prompt”', { ':name': offer.agent, ':prompt': offer.prompt }) : '',
+                // Its own paragraph: right after the list, it read as the list's last item.
+                offer.agent ? '\n' + __('By the Agent :name, asked: “:prompt”', { ':name': offer.agent, ':prompt': offer.prompt }) : '',
             ].filter(Boolean).join('\n');
         },
         answerOffer() {
