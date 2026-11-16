@@ -51436,3 +51436,9 @@ msgstr "Oui, en faire un processus"
 msgctxt "button"
 msgid "Not now"
 msgstr "Pas maintenant"
+
+msgid "The process “%s” could not start on its own on this folder: %s"
+msgstr "Le processus « %s » n’a pas pu démarrer seul sur ce dossier : %s"
+
+msgid "an error stopped it."
+msgstr "une erreur l’a arrêté."

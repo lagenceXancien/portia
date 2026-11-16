@@ -659,8 +659,12 @@ class ProcessSteps
         }
         $count = (int) ($run['payload']['steps'][$node['id']]['count'] ?? 1);
         $key = 'process:' . $run['id'] . ':' . $node['id'] . ':' . $count;
+        // A process started alone (16/11): its Agents work for whoever wrote it, as checked at its launch.
+        $agentsAs = isset($run['payload']['agents_as'])
+            ? $this->entityManager->find(UserEntity::class, new Id((string) $run['payload']['agents_as']))
+            : null;
         try {
-            $mission = $this->missions->create($folder->getWorkspace(), $launcher, $input, $key, 'process');
+            $mission = $this->missions->create($folder->getWorkspace(), $agentsAs ?? $launcher, $input, $key, 'process');
         } catch (Throwable $error) {
             error_log('process agent: ' . $error->getMessage());
             throw new RuntimeException('agent_failed', 0, $error);
