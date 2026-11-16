@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 const root = process.cwd();
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const template = read('resources/views/templates/app/veille.twig');
-const folderTemplate = read('resources/views/templates/app/work-folder.twig');
 const styles = read('resources/assets/css/veille.css');
 const luminance = ([red, green, blue]) => [red, green, blue]
   .map((channel) => channel / 255)
@@ -64,11 +63,5 @@ describe('Routines page shell', () => {
     expect(styles).toContain(':root[data-mode="dark"] .watch-page');
     expect(contrast([96, 98, 101], [255, 255, 255])).toBeGreaterThanOrEqual(4.5);
     expect(contrast([172, 174, 175], [25, 26, 28])).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it('never prints raw technical states in the Work Folder watch panel', () => {
-    expect(folderTemplate).not.toContain('x-text="watch.status"');
-    expect(folderTemplate).not.toContain('x-text="watch.health"');
-    expect(folderTemplate).toContain('/app/routines?folder_id=${folder.id}');
   });
 });

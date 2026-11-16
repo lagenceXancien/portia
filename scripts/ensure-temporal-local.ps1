@@ -13,15 +13,6 @@ try {
     & (Join-Path $PSScriptRoot 'start-sharepoint-temporal-local.ps1') | Out-Null
     $rr = Join-Path $root '.rr/rr.exe'
     $cli = Join-Path $root 'var/temporal/cli/temporal.exe'
-    if (-not (Get-NetTCPConnection -LocalPort 6002 -State Listen -ErrorAction SilentlyContinue)) {
-        Start-Process -FilePath $rr -ArgumentList @('serve', '-c', 'config/temporal/rr.yaml', '-w', ('"' + $root + '"')) -WorkingDirectory $root -WindowStyle Hidden -RedirectStandardOutput (Join-Path $runtime 'watch-worker.out') -RedirectStandardError (Join-Path $runtime 'watch-worker.err') | Out-Null
-    }
-    $deadline = (Get-Date).AddSeconds(20)
-    do {
-        $watchReady = [bool](Get-NetTCPConnection -LocalPort 6002 -State Listen -ErrorAction SilentlyContinue)
-        if (-not $watchReady) { Start-Sleep -Milliseconds 250 }
-    } while (-not $watchReady -and (Get-Date) -lt $deadline)
-    # Watch has its own queue; its health must not block mission dispatch.
     # Le worker des demandes d'agent : sans lui, une demande reste « en file »
     # indéfiniment, et rien ne le dit à la personne.
     if (-not (Get-NetTCPConnection -LocalPort 6004 -State Listen -ErrorAction SilentlyContinue)) {
@@ -35,15 +26,15 @@ try {
     if (-not $missionsReady) { throw 'MISSIONS_WORKER_UNAVAILABLE' }
     # Un worker RoadRunner garde en mémoire le PHP chargé à son démarrage : une
     # correction faite ensuite ne s'applique pas aux demandes, alors que les tests
-    # passent. Au prochain passage après une modification du code, les deux
-    # workers sont rechargés.
+    # passent. Au prochain passage après une modification du code, le worker
+    # des demandes est rechargé.
     $stampPath = Join-Path $runtime 'workers-code-stamp.txt'
     $latest = (Get-ChildItem -Recurse -File -Include *.php, *.yaml -Path (Join-Path $root 'src'), (Join-Path $root 'config') -ErrorAction SilentlyContinue | Measure-Object LastWriteTimeUtc -Maximum).Maximum
     $stamp = if ($latest) { $latest.Ticks.ToString() } else { '' }
     $previous = if (Test-Path -LiteralPath $stampPath) { (Get-Content -LiteralPath $stampPath -Raw).Trim() } else { '' }
     if ($stamp -ne '' -and $stamp -ne $previous) {
         if ($previous -ne '') {
-            foreach ($config in @('config/temporal/missions-rr.yaml', 'config/temporal/rr.yaml')) {
+            foreach ($config in @('config/temporal/missions-rr.yaml')) {
                 $reload = Start-Process -FilePath $rr -ArgumentList @('reset', '-c', $config, '-w', ('"' + $root + '"')) -WorkingDirectory $root -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput (Join-Path $runtime 'workers-reload.out') -RedirectStandardError (Join-Path $runtime 'workers-reload.err')
                 if ($reload.ExitCode -ne 0) { throw "WORKER_RELOAD_FAILED: $config" }
             }
@@ -59,7 +50,7 @@ try {
     # avoir fait son travail : le dispatch l'a dit, ce n'est pas un échec (23/09).
     $done = ($dispatch -join "`n") -match 'Mission workflows started|No mission workflows due'
     if ($dispatched -ne 0 -and -not ($dispatched -eq -1073741819 -and $done)) { throw "MISSIONS_DISPATCH_FAILED: $dispatched" }
-    $queues = @('avatawork-sharepoint-v1', 'avatawork-watch-v1', 'avatawork-missions-v1')
+    $queues = @('avatawork-sharepoint-v1', 'avatawork-missions-v1')
     $warnings = @()
     foreach ($queue in $queues) {
         $description = & $cli task-queue describe --address 127.0.0.1:7233 --task-queue $queue 2>&1

@@ -289,7 +289,7 @@ write_preview_environment() {
         awk -F= '$1 !~ /^(DB_USER|DB_PASSWORD|DB_HOST|DB_PORT|DB_NAME|BUILD_SHA|PUBLIC_URL)$/ { print }' \
             "$ROOT/.env" > "$tmp"
     else
-        awk -F= '$1 !~ /^(DB_USER|DB_PASSWORD|DB_HOST|DB_PORT|DB_NAME|BUILD_SHA|PUBLIC_URL|WATCH_ORCHESTRATOR|SHAREPOINT_IMPORT_ORCHESTRATOR|SHAREPOINT_TEMPORAL_PILOT_WORKSPACE_IDS|SHAREPOINT_IMPORT_BATCH_SIZE|SHAREPOINT_IMPORT_BATCH_SECONDS|SHAREPOINT_SYNC_BATCH_ITEMS)$/ && $1 !~ /^(MICROSOFT_|PINECONE_|INTERNAL_KNOWLEDGE_MODELS$)/ { print }' \
+        awk -F= '$1 !~ /^(DB_USER|DB_PASSWORD|DB_HOST|DB_PORT|DB_NAME|BUILD_SHA|PUBLIC_URL|SHAREPOINT_IMPORT_ORCHESTRATOR|SHAREPOINT_TEMPORAL_PILOT_WORKSPACE_IDS|SHAREPOINT_IMPORT_BATCH_SIZE|SHAREPOINT_IMPORT_BATCH_SECONDS|SHAREPOINT_SYNC_BATCH_ITEMS)$/ && $1 !~ /^(MICROSOFT_|PINECONE_|INTERNAL_KNOWLEDGE_MODELS$)/ { print }' \
             "$PROD_ROOT/.env" > "$tmp"
         # These integrations have credentials and private paths belonging to this
         # installation. Keep preview's values across releases, never copy prod's.
@@ -297,7 +297,6 @@ write_preview_environment() {
             awk -F= '$1 ~ /^(MICROSOFT_|PINECONE_|INTERNAL_KNOWLEDGE_MODELS$)/ { print }' "$ROOT/.env" >> "$tmp"
         fi
         {
-            printf "WATCH_ORCHESTRATOR='queued'\n"
             printf "SHAREPOINT_IMPORT_ORCHESTRATOR='standard'\n"
             printf "SHAREPOINT_TEMPORAL_PILOT_WORKSPACE_IDS=''\n"
             printf "SHAREPOINT_IMPORT_BATCH_SIZE='2'\n"

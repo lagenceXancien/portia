@@ -598,26 +598,6 @@ plan(
 								</div>
 							</label>
 
-							<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
-								<div>
-									<div class="flex gap-2 items-center label">
-										{{ p__('heading', 'Watch') }}
-
-										{% if option.features.tools.web_monitor.is_enabled is defined and option.features.tools.web_monitor.is_enabled == false %}
-											<i class="text-base ti ti-alert-square-rounded-filled text-failure" x-tooltip.raw="{{ __('Disabled globally') }}"></i>
-										{% endif %}
-									</div>
-									<p class="font-normal text-content-dimmed">
-										{{ p__('watch-tool-description', 'Continuous AI monitoring of sources, with verified critical alerts') }}
-									</p>
-								</div>
-
-								<div class="ms-auto">
-									<input type="checkbox" class="hidden peer" x-model="model.config.watch.is_enabled">
-
-									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
-								</div>
-							</label>
 
 							<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
 								<div>
@@ -1267,43 +1247,6 @@ plan(
 								<label for="routines-max-runs">{{ p__('label', 'Routine runs per day') }}</label>
 								<input type="number" id="routines-max-runs" class="mt-2 input" autocomplete="off" min="0" step="1" x-model="model.config.routines.max_runs_per_day"/>
 								<ul class="info mt-2"><li>{{ __('Beyond this, over the last 24 hours, the workspace’s routines wait: a scheduled run is skipped and the person is notified.') }}</li></ul>
-							</div>
-
-							<div>
-								<label for="watch-active-cap">{{ p__('label', 'Active watches cap') }}</label>
-								<input type="number" id="watch-active-cap" class="mt-2 input" autocomplete="off" min="0" step="1" x-model="model.config.watch.active_watch_cap"/>
-
-								<ul class="info mt-2">
-									<li>
-										{% if option.features.tools.web_monitor.is_enabled|default(false) == false %}
-											{{ __('Watch is disabled globally: no plan can use it until the Monitor feature is enabled.') }}
-										{% else %}
-											{{ __('Maximum number of active watches per workspace. Set to zero to sell this plan without Watch.') }}
-										{% endif %}
-									</li>
-								</ul>
-							</div>
-
-							<div>
-								<label for="watch-monthly-credit-cap">{{ p__('label', 'Watch monthly provider credit cap') }}</label>
-								<input type="number" id="watch-monthly-credit-cap" class="mt-2 input" autocomplete="off" placeholder="{{ __('Unlimited') }}" min="0" step="1" x-model="model.config.watch.monthly_provider_credit_cap"/>
-
-								<ul class="info mt-2">
-									<li>
-										{{ __('Leave blank for unlimited. When the cap is reached, scheduled watch runs are postponed instead of consuming more provider credits.') }}
-									</li>
-								</ul>
-							</div>
-
-							<div>
-								<label for="watch-max-sources">{{ p__('label', 'Sources collected per watch run') }}</label>
-								<input type="number" id="watch-max-sources" class="mt-2 input" autocomplete="off" min="1" max="1000" step="1" x-model="model.config.watch.max_sources_per_run"/>
-
-								<ul class="info mt-2">
-									<li>
-										{{ __('Between 1 and 1000. A lower value reduces provider cost and run duration.') }}
-									</li>
-								</ul>
 							</div>
 
 							<div>
