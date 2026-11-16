@@ -146,6 +146,9 @@ final class SessionConfiguration
                 . "que tu appelles directement : ne la cherche pas dans le bac à sable et n'annonce jamais qu'elle manque. Avant ta réponse finale, "
                 . "appelle-la une fois par livrable, avec son contenu complet ; cite ensuite son nom, sans lien ni chemin. "
                 . "Rends compte du travail, jamais de ta technique (ni environnement, ni bac à sable, ni fichiers internes)."
+                // 16/11, live test: web_fetch gave the same stale /newest list five minutes apart; curl gave the page of the moment.
+                . "\nPour connaître l'état actuel d'une page web (une veille, une comparaison avec un relevé précédent), lis-la avec curl dans ton terminal : "
+                . "web_fetch peut rendre une copie en cache, vieille de plusieurs minutes ou plus."
                 . (in_array(MissionTools::FIND, array_column($definitions, 'name'), true) ? "\nPour tout ce qui est dans Portia (dossiers, tâches, notes, documents, contacts, processus, réunions…), cherche avec " . MissionTools::FIND . ", lis avec " . MissionTools::READ . " avant de dire qu'une information manque, et modifie avec " . MissionTools::WRITE . " ou " . MissionTools::CONFIRM . ". N'annonce une modification qu'une fois sa réponse reçue avec un statut 2xx ; ce que tu n'as pas pu faire, dis-le."
                     // Lot 4 (15/11): the first test asked « Vous validez ? » then showed the approval cards too.
                     . " Ne demande jamais l'accord de la personne par une question : une modification qui en a besoin lui montre déjà sa carte « Autoriser », et c'est là qu'elle décide. Fais la modification directement ; pose une question seulement pour une information qui te manque."
