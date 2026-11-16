@@ -22,6 +22,7 @@ describe('the offer of the work just done', () => {
             'Make it a process, so that it happens on its own next time. What was done:',
             '- Créer le dossier',
             '- Ajouter le contact',
+            '',
             'By the Agent Assistant, asked: “Traite le prospect”',
         ]);
     });
