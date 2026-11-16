@@ -51,6 +51,22 @@ TEXT;
         self::assertTrue($method['shared']);
     }
 
+    /** « Automatique la prochaine fois » (lot 6, 16/11): only what was done for real and changed something counts. */
+    public function testTheWorkJustDoneCountsOnlyItsChangesMadeForReal(): void
+    {
+        $op = static fn (string $name, string $status, array $more = []): array => ['status' => $status, 'payload' => ['name' => $name] + $more];
+
+        self::assertSame(['Créer le dossier Kinkeliba Café', 'Déposer un livrable'], ProcessSheet::changes([
+            $op('read_in_portia', 'done', ['read_only' => true]),
+            $op('write_in_portia', 'done', ['read_only' => false, 'context' => ['what' => 'Créer le dossier Kinkeliba Café']]),
+            $op('write_in_portia', 'done', ['read_only' => false, 'context' => ['what' => 'Créer le dossier Kinkeliba Café']]),
+            $op('deposit_deliverable', 'done', ['read_only' => false]),
+            $op('write_in_portia', 'failed', ['read_only' => false, 'context' => ['what' => 'Raté']]),
+            $op('write_in_portia', 'done', ['read_only' => false, 'simulated' => true, 'context' => ['what' => 'Essai']]),
+            $op('write_in_portia', 'done', ['context' => ['what' => 'Avant le 16/11']]),
+        ]));
+    }
+
     public function testTheGuideNamesTheAgentsAlreadyAtWorkAndHowToWriteBlocks(): void
     {
         $guide = ProcessSheet::guide(['Assistant d’agence']);
