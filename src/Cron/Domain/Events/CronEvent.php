@@ -21,9 +21,6 @@ use Cron\Infrastructure\Listeners\SaveLastRun;
 use Cron\Infrastructure\Listeners\SendTaskReminders;
 use Cron\Infrastructure\Listeners\SweepLumaTemporaryInputs;
 use Cron\Infrastructure\Listeners\WakeWaitingAgents;
-use Watch\Infrastructure\Listeners\ScheduleWatches;
-use Watch\Infrastructure\Listeners\ProcessWatchNotifications;
-use Watch\Infrastructure\Listeners\PurgeExpiredWatchEvidence;
 use Easy\EventDispatcher\Attributes\Listener;
 use Easy\EventDispatcher\Priority;
 use Mcp\Infrastructure\Listeners\PruneOAuthStates;
@@ -45,9 +42,6 @@ use Mcp\Infrastructure\Listeners\RefreshConnectorTools;
 #[Listener(SendTaskReminders::class)]
 #[Listener(AdvanceProcesses::class)]
 #[Listener(WakeWaitingAgents::class)]
-#[Listener(ScheduleWatches::class)]
-#[Listener(ProcessWatchNotifications::class)]
-#[Listener(PurgeExpiredWatchEvidence::class)]
 #[Listener(RefreshConnectorTools::class)]
 #[Listener(PruneOAuthStates::class)]
 // Record the heartbeat before any worker evaluates scheduler health. A worker

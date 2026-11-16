@@ -20,9 +20,7 @@ class AlertStopView extends AppView implements RequestHandlerInterface
         $params = $request->getQueryParams();
 
         return new ViewResponse('/templates/app/alert-stop.twig', [
-            'target' => isset($params['routine'])
-                ? ['routine' => (string) $params['routine']]
-                : ['watch' => (string) ($params['watch'] ?? '')],
+            'target' => ['routine' => (string) ($params['routine'] ?? '')],
         ]);
     }
 }

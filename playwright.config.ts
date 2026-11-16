@@ -38,11 +38,8 @@ const projects: NonNullable<PlaywrightTestConfig['projects']> = [
       /workspace-positions\.spec\.ts/,
       /teams\.spec\.ts/,
       /task-assignee\.spec\.ts/,
-      /alert-recipients\.spec\.ts/,
       /team-tracking\.spec\.ts/,
       /processes\.spec\.ts/,
-      /watch-every-change\.spec\.ts/,
-      /alert-positions\.spec\.ts/,
       /monthly-routines\.spec\.ts/,
       /routine-triggers\.spec\.ts/,
       /editor-authenticated\.spec\.ts/,
@@ -71,8 +68,8 @@ if (releaseAuthenticated) {
       // The screenshot pass only means something on a showcase bench, and a
       // skipped test fails the release reporter, so it joins only then.
       testMatch: process.env.AVATAWORK_E2E_SHOWCASE === '1'
-        ? /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|task-assignee|alert-recipients|team-tracking|monthly-routines|routine-triggers|processes|watch-every-change|alert-positions|agent-gestures|fusion-v5-screens|connectors-screens|v51-screens|studio-batch|share-members|studio-mcp)\.spec\.ts/
-        : /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|task-assignee|alert-recipients|team-tracking|monthly-routines|routine-triggers|processes|watch-every-change|alert-positions|agent-gestures)\.spec\.ts/,
+        ? /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|task-assignee|team-tracking|monthly-routines|routine-triggers|processes|agent-gestures|fusion-v5-screens|connectors-screens|v51-screens|studio-batch|share-members|studio-mcp)\.spec\.ts/
+        : /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|task-assignee|team-tracking|monthly-routines|routine-triggers|processes|agent-gestures)\.spec\.ts/,
       dependencies: ['release-authenticated-setup'],
       use: {
         ...devices['Desktop Chrome'],
