@@ -23,6 +23,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * Only the owner of a shared workspace, who alone makes its Agents and draws its processes.
  */
 #[Route('/missions/process-sheet', RequestMethod::POST)]
+#[Route('/missions/process-sheet/made', RequestMethod::POST)]
 final class ProcessSheetRequestHandler extends Api implements RequestHandlerInterface
 {
     public function __construct(private ProcessSheet $sheets)
@@ -40,9 +41,14 @@ final class ProcessSheetRequestHandler extends Api implements RequestHandlerInte
             return new JsonResponse(['code' => 'forbidden'], StatusCode::FORBIDDEN);
         }
         $input = json_decode((string) json_encode($request->getParsedBody()), true) ?? [];
+        $sheet = is_array($input['sheet'] ?? null) ? $input['sheet'] : $input;
+        // Opened again (a reload): what it already made, so it is not made twice.
+        if (str_ends_with($request->getUri()->getPath(), '/made')) {
+            return new JsonResponse(['made' => $this->sheets->made($workspace, $sheet)]);
+        }
         $key = $request->getHeaderLine('Idempotency-Key');
         try {
-            $made = $this->sheets->create($user, $workspace, is_array($input['sheet'] ?? null) ? $input['sheet'] : $input,
+            $made = $this->sheets->create($user, $workspace, $sheet,
                 $key !== '' ? $key : bin2hex(random_bytes(16)));
         } catch (\InvalidArgumentException) {
             return new JsonResponse(['code' => 'process_sheet_incomplete', 'message' => __('The process needs a name and at least one step.')], StatusCode::UNPROCESSABLE_ENTITY);

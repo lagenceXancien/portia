@@ -56,11 +56,18 @@ export function processSheetPane() {
                     min: 360, free: 560, initial: 440, active: () => sidebar.isOpen('process-sheet') });
             }
             // A newer version of the same sheet starts over; the one already made stays made.
-            if (this.sheet?.text !== sheet?.text) { this.made = null; this.trial = null; }
+            if (this.sheet?.text !== sheet?.text) { this.made = null; this.trial = null; this.recall(sheet); }
             this.sheet = sheet;
             this.error = '';
             sidebar.open('process-sheet');
             return true;
+        },
+        // After a reload the pane forgets: the server tells whether this sheet was already made.
+        async recall(sheet) {
+            try {
+                const made = (await api.post('/missions/process-sheet/made', { sheet })).data.made || null;
+                if (made && this.sheet?.text === sheet?.text && !this.made) { this.made = made; this.loadFolders(); }
+            } catch (_) { /* the sheet stays to make; making it again gives the same process */ }
         },
         async make() {
             if (this.saving || !this.sheet || this.made) return;
