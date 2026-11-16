@@ -33,7 +33,7 @@
 					<option value="">{{ __('Choose a folder') }}</option>
 					<template x-for="folder in s.folders" :key="folder.id"><option :value="folder.id" x-text="folder.name"></option></template>
 				</select>
-				<button type="button" class="button button-sm self-start" :processing="s.trying" :disabled="!s.folderId || s.trial?.running" @click="s.tryOn()" data-testid="process-sheet-try">
+				<button type="button" class="button button-sm self-start" :processing="s.trying" :disabled="!s.folderId || !!s.trial?.running" @click="s.tryOn()" data-testid="process-sheet-try">
 					{% include "/snippets/spinner.twig" %}
 					<span>{{ p__('button', 'Try on this folder') }}</span>
 				</button>
@@ -52,6 +52,9 @@
 											<span class="text-content-dimmed" x-show="line.status === 'running'">{{ __('The Agent is working…') }}</span>
 											<span class="text-failure" x-show="line.status === 'failed'">{{ __('The Agent did not finish this step.') }}</span>
 											<template x-for="would in line.would" :key="would"><span x-text="'{{ __('Would have done: :what')|e('js') }}'.replace(':what', would)"></span></template>
+											<template x-if="line.deposit && !line.mail">
+												<div class="p-2 mt-1 rounded-lg bg-intermediate whitespace-pre-line max-h-60 overflow-y-auto scrollbar-hairline" x-text="line.deposit"></div>
+											</template>
 											<template x-if="line.mail">
 												<div class="flex flex-col gap-1 p-2 mt-1 rounded-lg bg-intermediate">
 													<span class="font-medium" x-text="'{{ __('Mail prepared for :to')|e('js') }}'.replace(':to', line.mail.to)"></span>

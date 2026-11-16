@@ -371,6 +371,20 @@ final class MissionTools implements MissionToolRegistryInterface
      */
     public const DELIVERABLE = 'deposit_deliverable';
 
+    /** A built-in action in the person's words (« Déposer le livrable »), null for any other. */
+    public static function label(string $name): ?string
+    {
+        return match ($name) {
+            self::DELIVERABLE => self::deliverable()['label'],
+            self::ELICITATION => self::elicitation()['label'],
+            self::PAGE_READ, self::PAGE_WRITE => self::PAGE_LABELS[$name],
+            self::TRACKING => self::TRACKING_LABEL,
+            self::FOLDER_DOCUMENTS => self::FOLDER_DOCUMENTS_LABEL,
+            self::FIND, self::READ, self::WRITE, self::CONFIRM => self::DOOR_LABELS[$name],
+            default => MissionGestures::LABELS[$name] ?? null,
+        };
+    }
+
     /**
      * Claude's web search hands its sources back wrapped in citation tags, which the Agent copied into its
      * report (t08, 29/09: 55 « (cite index="7-3">…</cite> » in one market study). The quoted text stays.

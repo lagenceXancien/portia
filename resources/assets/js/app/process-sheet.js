@@ -79,8 +79,7 @@ export function processSheetPane() {
         },
         async loadFolders() {
             try {
-                this.folders = ((await api.get('/work-folders', { limit: 100, sort: 'name:asc', status: 'active' })).data.data || [])
-                    .filter((folder) => !folder.parent);
+                this.folders = ((await api.get('/work-folders', { limit: 100, sort: 'name:asc', status: 'active', root: 1 })).data.data || []);
             } catch (_) { this.folders = []; }
         },
         async tryOn() {
