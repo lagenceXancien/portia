@@ -310,14 +310,3 @@ describe('routines application', () => {
     expect(mocks.post.mock.calls[0][1]).toMatchObject({ proposal_id: 'prop-1', schedule: { every: 'week', time: '09:00', weekday: 1 } });
   });
 });
-
-describe('watch operational label', () => {
-  // 24/09 : une veille qui livre malgré des sources perdues lisait « En erreur ».
-  it('names a watch degraded by a partial run as Partial', async () => {
-    const { watchOperationalLabel } = await import('../../resources/assets/js/app/watch-labels.js');
-
-    expect(watchOperationalLabel({ status: 'active', operational_status: 'degraded', last_error: { code: 'partial_run' } })).toBe('Partial');
-    expect(watchOperationalLabel({ status: 'active', operational_status: 'degraded', last_error: { code: 'provider_timeout' } })).toBe('Degraded');
-    expect(watchOperationalLabel({ status: 'active', operational_status: 'error' })).toBe('Failing');
-  });
-});

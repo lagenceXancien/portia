@@ -14807,100 +14807,6 @@
                 }
             }
         },
-        "/watch/failed-runs": {
-            "get": {
-                "summary": "Failed Watch Runs",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-6e98632c79e0e222",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\Watch\\FailedWatchRunsRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/watch/failed-runs/{run_id}/retry": {
-            "post": {
-                "summary": "Failed Watch Runs",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-732d82fc73b524ae",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\Watch\\FailedWatchRunsRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "run_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/watch/diagnostics": {
-            "get": {
-                "summary": "Watch Diagnostics",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-99b823f84d3b1ba5",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Admin\\Api\\Watch\\WatchDiagnosticsRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
         "/workspaces/{id}/knowledge": {
             "patch": {
                 "summary": "Update Workspace Knowledge",
@@ -19700,8 +19606,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 161,
-        "generated_operation_count": 115,
+        "operation_count": 158,
+        "generated_operation_count": 112,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

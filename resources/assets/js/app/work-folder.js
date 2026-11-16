@@ -5,10 +5,6 @@ import api from './api';
 import { toast } from '../base/toast';
 import { confirmWindow } from '../base/confirm';
 import { __, p__ } from '../base/translate';
-import {
-  WATCH_STATUS_LABELS,
-  watchOperationalLabel,
-} from './watch-labels.js';
 import { createIdempotencyKey } from './chat-utils.js';
 import { accessSummary } from './access-summary.js';
 import { isLate, openTaskCard } from './task-pane.js';
@@ -157,7 +153,7 @@ const blankItem = () => ({
 const memoryItemTypes = ['note', 'artifact'];
 
 // `?panel=processes` opens a folder's tab directly (the task card's process badge, 09/11).
-const FOLDER_PANELS = ['overview', 'tasks', 'processes', 'documents', 'canvas', 'memory', 'links', 'watches'];
+const FOLDER_PANELS = ['overview', 'tasks', 'processes', 'documents', 'canvas', 'memory', 'links'];
 
 /**
  * A folder's four tabs (lot 3 of the redesign, 09/11): what each panel belongs to.
@@ -167,7 +163,7 @@ export const FOLDER_TABS = {
   overview: ['overview'],
   tasks: ['tasks'],
   contents: ['documents', 'canvas', 'memory', 'links'],
-  activity: ['processes', 'watches'],
+  activity: ['processes'],
 };
 
 export function folderTabOf(panel) {
@@ -905,7 +901,7 @@ export function workFolderView() {
     },
   }));
 
-  // « Stop receiving these alerts » (trou n°9): the person leaves a routine's or a watch's list.
+  // « Stop receiving these alerts » (trou n°9): the person leaves a routine's list.
   Alpine.data('alertStop', (target = {}) => ({
     done: false,
     name: '',
@@ -2212,7 +2208,6 @@ export function workFolderView() {
 
     folder: withTitle(initialFolder),
     visualStudioEnabled: Boolean(options.visualStudioEnabled),
-    watchEnabled: Boolean(options.watchEnabled),
     overviewEnabled: options.overviewEnabled !== false,
     overviewController: null,
     collectionMeta: {},
@@ -2224,7 +2219,6 @@ export function workFolderView() {
     tasks: [],
     visualStudioProjects: [],
     documents: [],
-    watches: [],
     taskLinks: {},
     childTaskCounts: {},
     childOpenTasks: [],
@@ -2309,7 +2303,6 @@ export function workFolderView() {
       tasks: true,
       visualStudioProjects: true,
       documents: true,
-      watches: Boolean(options.watchEnabled),
       linkResources: false,
       presentation: false,
       webImport: false,
@@ -2317,9 +2310,6 @@ export function workFolderView() {
 
     init() {
       this.listenToTaskCard();
-      if (this.watchEnabled) {
-        this.fetchWatches();
-      }
       this.fetchDocuments();
       if (this.overviewEnabled) {
         this.fetchOverview();
@@ -2413,7 +2403,7 @@ export function workFolderView() {
         }
 
         Object.keys(this.loading).forEach((key) => {
-          if (!['linkResources', 'presentation', 'webImport', 'watches', 'documents'].includes(key)) {
+          if (!['linkResources', 'presentation', 'webImport', 'documents'].includes(key)) {
             this.loading[key] = false;
           }
         });
@@ -2437,30 +2427,6 @@ export function workFolderView() {
     endpoint(collection, id = null) {
       const path = `/work-folders/${this.folder.id}/${collection}`;
       return id ? `${path}/${id}` : path;
-    },
-
-    // The Work Folder panel mirrors the Veille vocabulary so a user never
-    // reads a raw technical state such as `active` or `degraded`.
-    watchStatusLabel(watch) {
-      return __(WATCH_STATUS_LABELS[watch?.status] || 'Unknown status');
-    },
-
-    watchOperationalLabel(watch) {
-      return __(watchOperationalLabel(watch));
-    },
-
-    fetchWatches() {
-      this.loading.watches = true;
-      return api.get(`/work-folders/${this.folder.id}/watches`, { limit: 100 })
-        .then((response) => {
-          this.watches = response.data.data || [];
-        })
-        .catch(() => {
-          this.watches = [];
-        })
-        .finally(() => {
-          this.loading.watches = false;
-        });
     },
 
     // The folder's pages (e19): the Library's, filtered by folder, so the account's rights apply.

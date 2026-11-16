@@ -2,15 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Watch\Migration;
+namespace Tests\Unit\Migrations;
 
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\ParameterType;
 use PHPUnit\Framework\TestCase;
 use Ramsey\Uuid\Uuid;
-use Watch\Application\Migration\LegacyWebMonitorDatabaseMigrator;
+use Migrations\LegacyWebMonitorMigrator;
 
-final class LegacyWebMonitorDatabaseMigratorTest extends TestCase
+require_once __DIR__ . '/../../../migrations/LegacyWebMonitorMigrator.php';
+
+/** Version44720 still runs once src/Watch is gone: the copy lives next to the migrations. */
+final class LegacyWebMonitorMigratorTest extends TestCase
 {
     public function testRepresentativeRowsAreMigratedOnceWithoutDeletingLegacyData(): void
     {
@@ -33,7 +36,7 @@ final class LegacyWebMonitorDatabaseMigratorTest extends TestCase
         $failedId = Uuid::uuid7()->getBytes();
         $this->legacy($db, $failedId, $workspace, $user, null, 'failed', 'Timeout fournisseur');
 
-        $migrator = new LegacyWebMonitorDatabaseMigrator();
+        $migrator = new LegacyWebMonitorMigrator();
         self::assertSame(2, $migrator->migrate($db));
         self::assertSame(0, $migrator->migrate($db));
         self::assertSame(2, (int) $db->fetchOne('SELECT COUNT(*) FROM web_monitor'));

@@ -98,7 +98,7 @@ describe('a folder in four tabs (lot 3, 09/11)', async () => {
         expect(folderTabOf('overview')).toBe('overview');
         expect(folderTabOf('tasks')).toBe('tasks');
         expect(['documents', 'canvas', 'memory', 'links'].map(folderTabOf)).toEqual(['contents', 'contents', 'contents', 'contents']);
-        expect(['processes', 'watches'].map(folderTabOf)).toEqual(['activity', 'activity']);
+        expect(folderTabOf('processes')).toBe('activity');
         expect(folderTabOf('nonsense')).toBe('overview');
     });
 

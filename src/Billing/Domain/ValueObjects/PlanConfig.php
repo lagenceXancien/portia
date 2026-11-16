@@ -19,7 +19,6 @@ use Billing\Domain\ValueObjects\PlanConfig\VisualStudioConfig;
 use Billing\Domain\ValueObjects\PlanConfig\VoiceIsolatorConfig;
 use Billing\Domain\ValueObjects\PlanConfig\VoiceOverConfig;
 use Billing\Domain\ValueObjects\PlanConfig\WriterConfig;
-use Billing\Domain\ValueObjects\PlanConfig\WatchConfig;
 use Billing\Domain\ValueObjects\PlanConfig\RoutineConfig;
 use JsonSerializable;
 use Override;
@@ -38,7 +37,6 @@ class PlanConfig implements JsonSerializable
     public readonly StylesConfig $styles;
     public readonly VisualStudioConfig $visualStudio;
     public readonly CoachConfig $coach;
-    public readonly WatchConfig $watch;
     public readonly RoutineConfig $routines;
 
     public readonly MemoryConfig $memory;
@@ -154,22 +152,7 @@ class PlanConfig implements JsonSerializable
 
         $this->routines = new RoutineConfig(is_array($data['routines'] ?? null) ? $data['routines'] : []);
 
-        $watch = is_array($data['watch'] ?? null) ? $data['watch'] : [];
-        $this->watch = new WatchConfig([
-            'is_enabled' => (bool) ($watch['is_enabled'] ?? false),
-            'active_watch_cap' => max(
-                0,
-                (int) ($watch['active_watch_cap'] ?? 10000)
-            ),
-            'monthly_provider_credit_cap' => isset($watch['monthly_provider_credit_cap'])
-                ? max(0, (int) $watch['monthly_provider_credit_cap'])
-                : null,
-            'max_sources_per_run' => max(
-                1,
-                min(1000, (int) ($watch['max_sources_per_run'] ?? 100))
-            ),
-        ]);
-
+        // The old Veille's `watch` block may still sit in saved plans: it is ignored.
         // La clef de garde reste $tools['memory'] : ce bloc n'ajoute que le
         // quota et l'enregistrement automatique. Un forfait enregistre avant
         // son existence herite donc de son propre droit `tools.memory`, sans
@@ -329,7 +312,6 @@ class PlanConfig implements JsonSerializable
             'styles' => $this->styles,
             'visual_studio' => $this->visualStudio,
             'coach' => $this->coach,
-            'watch' => $this->watch,
             'routines' => $this->routines,
             'memory' => $this->memory,
             'private_mode' => $this->privateMode,

@@ -18,7 +18,7 @@
 	uuid: false,
 } %}
 
-{% set xdata %}workFolderDetail({{ folder|json_encode|raw }}, { visualStudioEnabled: {{ visual_studio_enabled|default(false) ? 'true' : 'false' }}, overviewEnabled: {{ work_folder_overview_enabled|default(true) ? 'true' : 'false' }}, watchEnabled: {{ watch_enabled|default(false) ? 'true' : 'false' }} }){% endset %}
+{% set xdata %}workFolderDetail({{ folder|json_encode|raw }}, { visualStudioEnabled: {{ visual_studio_enabled|default(false) ? 'true' : 'false' }}, overviewEnabled: {{ work_folder_overview_enabled|default(true) ? 'true' : 'false' }} }){% endset %}
 
 {% block title folder.name %}
 
@@ -160,12 +160,6 @@
 					<button type="button" :class="{ 'active': activePanel === 'processes' }" @click="activePanel = 'processes'">
 						{{ p__('button', 'Processes') }}
 					</button>
-					{% if watch_enabled|default(false) %}
-						<button type="button" :class="{ 'active': activePanel === 'watches' }" @click="activePanel = 'watches'">
-							{{ p__('button', 'Watch') }}
-							<span class="ms-1 opacity-75" x-show="watches.length > 0" x-text="watches.length"></span>
-						</button>
-					{% endif %}
 				</div>
 			</div>
 		</template>
@@ -627,45 +621,6 @@
 			</ul>
 		</section>
 
-		{% if watch_enabled|default(false) %}
-		{# Watches filed in this folder #}
-		<section class="flex flex-col gap-4 min-w-0" x-show="activePanel === 'watches'">
-			<div class="flex gap-4 justify-between items-center">
-				<p class="text-sm text-content-dimmed">{{ __('Signals, alerts and health of the watches linked to this folder.') }}</p>
-
-				<a class="button button-sm pe-3 shrink-0" :href="`/app/routines?folder_id=${folder.id}`">
-					<i class="ti ti-plus"></i>
-					{{ p__('button', 'New watch') }}
-				</a>
-			</div>
-
-			<template x-if="loading.watches">
-				<div class="flex flex-col gap-1">
-					<div class="h-16 box loading"></div>
-					<div class="h-16 box loading"></div>
-				</div>
-			</template>
-
-			<template x-if="!loading.watches && watches.length === 0">
-				{# At rest, one quiet line instead of the big illustrated empty state (finishing pass, 10/11). #}<p class="py-2 text-sm text-content-dimmed">{{ __('No watches in this folder.') }}</p>
-			</template>
-
-			<ul class="flex flex-col gap-1 text-sm">
-				<template x-for="watch in watches" :key="watch.id">
-					<li class="flex relative gap-3 items-center p-3 box hover:border-line">
-						<a class="absolute top-0 left-0 w-full h-full" :href="`/app/routines?watch_id=${watch.id}`" :aria-label="watch.name"></a>
-
-						<x-avatar icon="radar-2"></x-avatar>
-
-						<div class="min-w-0 grow">
-							<div class="line-clamp-1" x-text="watch.name"></div>
-							<div class="mt-1 text-xs text-content-dimmed" x-text="`${watchStatusLabel(watch)} · ${watchOperationalLabel(watch)}`"></div>
-						</div>
-					</li>
-				</template>
-			</ul>
-		</section>
-		{% endif %}
 
 		{# Linked objects, by kind — laid out like the library index #}
 		<template x-if="activePanel === 'processes'">
@@ -1179,18 +1134,6 @@
 								</label>
 							</div>
 						</div>
-
-						{# Surveiller un site est le metier du module Veille, qui sait
-						   poser un objectif, une sensibilite et des notifications.
-						   La case qui vivait ici creait une veille sans rien de tout
-						   cela : on renvoie vers l'endroit qui le fait bien. #}
-						<a class="flex gap-3 items-start text-sm box hover:border-line group" href="/app/routines?folder_id={{ folder.id ?? '' }}">
-							<i class="ti ti-arrow-up-right text-content-dimmed group-hover:text-content mt-0.5"></i>
-							<span>
-								<span class="block">{{ __('Monitor this site over time') }}</span>
-								<span class="block text-xs text-content-dimmed mt-0.5">{{ __('Create a watch to get alerted on every change.') }}</span>
-							</span>
-						</a>
 					</div>
 
 					<div class="text-sm box text-content-dimmed" x-show="webImportPreviewed && webImportPreview.length === 0">
