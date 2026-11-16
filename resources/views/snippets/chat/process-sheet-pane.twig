@@ -19,7 +19,7 @@
 			<span class="grid place-items-center rounded-full size-12 bg-line-dimmed text-success"><i class="text-2xl ti ti-check"></i></span>
 			<div class="flex flex-col gap-1">
 				<h3 x-text="s.made.process.name"></h3>
-				<p class="text-sm text-content-dimmed">{{ __('The process is made and published.') }}</p>
+				<p class="text-sm text-content-dimmed" x-text="s.sheet.process_id ? '{{ __('The process is changed and published. The folders under way keep their version.')|e('js') }}' : '{{ __('The process is made and published.')|e('js') }}'"></p>
 				<p class="text-sm text-content-dimmed" x-show="s.made.agents.length" x-text="'{{ __('Agents made with it: :names.')|e('js') }}'.replace(':names', s.made.agents.map((a) => a.name).join(', '))"></p>
 			</div>
 			<a class="button button-sm button-outline" href="/app/processes">{{ __('See it among the processes') }}</a>
@@ -132,7 +132,7 @@
 			<div class="flex flex-col gap-3">
 				<button type="button" class="w-full button" :processing="s.saving" @click="s.make()" data-testid="process-sheet-make">
 					{% include "/snippets/spinner.twig" %}
-					<span>{{ p__('button', 'Make the process') }}</span>
+					<span x-text="s.sheet.process_id ? '{{ p__('button', 'Save the changes')|e('js') }}' : '{{ p__('button', 'Make the process')|e('js') }}'"></span>
 				</button>
 				<p class="text-sm text-failure" x-show="s.error" x-text="s.error"></p>
 				<ul class="info"><li>{{ __('To change something, ask it in the chat: the sheet follows.') }}</li></ul>

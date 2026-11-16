@@ -68,6 +68,8 @@ final class ListProcessesRequestHandler extends ProcessesApi implements RequestH
         return new JsonResponse([
             'data' => $processes,
             'can_manage' => $canManage,
+            // Lot 5 (16/11): a process changes in the Chat, whose sheet only the owner of a shared workspace has.
+            'can_change_in_chat' => $workspace->isShared() && $workspace->getOwner()->getId()->equals($user->getId()),
             // 11/11, lot 4: the editor and its chat offer the owner to make the Agent a process lacks.
             'can_make_agents' => $this->agents->mayMake($user, $workspace),
             'positions' => $this->audience->settings($workspace)['positions'] ?? [],

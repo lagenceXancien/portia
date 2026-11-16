@@ -54,6 +54,8 @@ How to write the sheet, then call process_sheet again with the whole of it each 
   the block), role (one or two words), instructions (its whole job as numbered steps, 100 to 400 words, in the
   person's language). Reuse an Agent of the list whenever one fits.
 - savoir_faire: only when the person gave a method or procedure: name, when (one sentence), steps.
+- process_id: only to change a process that exists, quoted in the conversation with its id: text is then that
+  whole process with the change asked, nothing else changed; leave it out for a new process.
 Ask what you cannot guess and that changes the process (who approves, how long to wait) with ask_questions,
 at most two rounds. Never say it is made: the person makes it from the card.
 
@@ -107,6 +109,9 @@ GUIDE . ProcessDrawingContext::GUIDE;
             'notes' => array_values(array_map(static fn (array $note): string => (string) $note['text'],
                 array_filter($read['notes'], static fn (array $note): bool => ($note['level'] ?? '') !== 'ok'))),
             'text' => $text,
+            // Changing a process that exists (lot 5, 16/11): « Save » publishes it again, under the same id.
+            'process_id' => preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', (string) ($data['process_id'] ?? '')) === 1
+                ? (string) $data['process_id'] : null,
         ];
     }
 
@@ -149,7 +154,8 @@ GUIDE . ProcessDrawingContext::GUIDE;
             $method = ['id' => (string) $document->getId(), 'name' => (string) $document->getTitle()->value];
         }
         $drawing = $this->drafts->draw($workspace, $sheet['text'], $this->alone($workspace, $user), $user->getLanguage()->value);
-        $process = $this->templates->save((string) $workspace->getId(), (string) $user->getId(), $drawing);
+        $process = $this->templates->save((string) $workspace->getId(), (string) $user->getId(),
+            $drawing + ($sheet['process_id'] !== null ? ['id' => $sheet['process_id']] : []));
 
         $result = ['process' => ['id' => (string) $process['id'], 'name' => (string) $process['name']], 'agents' => $made, 'savoir_faire' => $method];
         if ($this->store !== null) {

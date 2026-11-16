@@ -51383,3 +51383,33 @@ msgstr "1 pour vous"
 
 msgid ":count for you"
 msgstr ":count pour vous"
+
+msgid "The process is changed and published. The folders under way keep their version."
+msgstr "Le processus est modifié et publié. Les dossiers en cours gardent leur version."
+
+msgctxt "button"
+msgid "Save the changes"
+msgstr "Enregistrer les changements"
+
+msgid "Process to change: “:name”"
+msgstr "Processus à modifier : « :name »"
+
+msgctxt "button"
+msgid "Change it in the Chat"
+msgstr "Le modifier dans le Chat"
+
+msgid "Say the change in the Chat; its sheet follows. Once saved, the folders under way keep their version."
+msgstr "Dites le changement dans le Chat : sa fiche suit. Une fois enregistré, les dossiers en cours gardent leur version."
+
+msgid "The owner of the workspace changes it, in the Chat."
+msgstr "Le propriétaire de l’espace le modifie, dans le Chat."
+
+msgid "A process lays out who does what, in what order: tasks, Agents, approvals, the client’s answer. Describe it in the Chat; launch it from a folder."
+msgstr "Un processus dit qui fait quoi, et dans quel ordre : tâches, Agents, validations, réponse du client. Décrivez-le dans le Chat ; lancez-le depuis un dossier."
+
+msgctxt "button"
+msgid "Describe one in the Chat"
+msgstr "En décrire un dans le Chat"
+
+msgid "Describe the first one in the Chat: from a new lead to the project’s kick-off, for instance."
+msgstr "Décrivez le premier dans le Chat : de l’arrivée d’un prospect au lancement du projet, par exemple."

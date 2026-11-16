@@ -32,7 +32,7 @@ final class ProcessSheetTool implements ToolInterface
     public function getDescription(): string
     {
         return 'Writes the sheet of a process (a workflow: what starts it, its steps in order, who does each, the waits '
-            . 'and approvals) the person wants to set up, with the Agents its steps need and the method they follow. '
+            . 'and approvals) the person wants to set up or change, with the Agents its steps need and the method they follow. '
             . 'Call it first without a sheet: it returns how to write it. Then call it with the whole sheet each time it '
             . 'changes; the person reads it beside the chat and makes it. Nothing is created by this tool.';
     }
@@ -47,6 +47,7 @@ final class ProcessSheetTool implements ToolInterface
                     'description' => 'The whole sheet, as the guide returned by a first call says. Leave it out to read the guide.',
                     'properties' => [
                         'text' => ['type' => 'string'],
+                        'process_id' => ['type' => 'string', 'description' => 'Only to change a process that exists: its id, as quoted.'],
                         'new_agents' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => [
                             'name' => ['type' => 'string'], 'role' => ['type' => 'string'], 'instructions' => ['type' => 'string'],
                         ]]],
