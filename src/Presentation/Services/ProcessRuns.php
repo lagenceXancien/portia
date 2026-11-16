@@ -73,7 +73,11 @@ class ProcessRuns
         bool $alone = false,
     ): array {
         $workspaceId = (string) $folder->getWorkspace()->getId();
-        $process = $this->templates->get($processId, $workspaceId)['payload'];
+        $row = $this->templates->get($processId, $workspaceId);
+        $process = $row['payload'];
+        // Started alone (16/11): its Agents work for whoever wrote the process, not for the member who
+        // happened to create the folder — Sana's client started nothing, the Agent being opened to Yves only.
+        $agentsAs = $alone ? $this->author($row) ?? $launcher : $launcher;
         // « Launched by » (07/11) holds for whoever launches by hand; a process that follows another starts anyway.
         if ($chain === 0 && !$alone && !$this->mayLaunch($process, $folder, $launcher)) {
             throw new ValidationException(__('This process is launched by other people.'), 'id');
@@ -86,7 +90,7 @@ class ProcessRuns
             throw new ValidationException($message, 'id');
         }
         try {
-            $this->steps->assertAgents($process['nodes'], $folder, $launcher);
+            $this->steps->assertAgents($process['nodes'], $folder, $agentsAs);
         } catch (Throwable $error) {
             $message = __('An Agent of this process cannot work on its own yet.');
             throw new ValidationException($message, 'id', previous: $error);
@@ -103,7 +107,7 @@ class ProcessRuns
             'then' => (string) ($process['then'] ?? ''), 'chain' => $chain,
             'answers' => self::answered((array) ($process['ask'] ?? []), $answers, $chain === 0 && !$alone),
             'alone' => $alone,
-        ];
+        ] + ($agentsAs === $launcher ? [] : ['agents_as' => (string) $agentsAs->getId()]);
         $key = 'process-run:' . bin2hex(random_bytes(8));
         $owner = (string) $launcher->getId();
         $folderId = (string) $folder->getId();
@@ -145,7 +149,38 @@ class ProcessRuns
                 $this->launch($process['id'], $folder, $launcher, alone: true);
             } catch (Throwable $error) {
                 error_log('process ' . $process['id'] . ' did not start alone: ' . $error->getMessage());
+                $this->toldNotStarted($process, $folder, $error);
             }
+        }
+    }
+
+    /** The person who wrote the process, while still a member; null otherwise. */
+    private function author(array $row): ?UserEntity
+    {
+        try {
+            return $this->users->ofId(new Id((string) ($row['owner_id'] ?? '')));
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /** A process that could not start alone says so to whoever wrote it (16/11): it failed in silence before. */
+    private function toldNotStarted(array $process, WorkFolderEntity $folder, Throwable $error): void
+    {
+        $name = (string) ($process['name'] ?? '');
+        try {
+            // The list's rows carry no author: the process itself does.
+            $author = $this->author($this->templates->get((string) $process['id'], (string) $folder->getWorkspace()->getId()));
+            if ($author === null) {
+                return;
+            }
+            $this->steps->tell($author, $folder, static fn (): string => sprintf(
+                __('The process “%s” could not start on its own on this folder: %s'),
+                $name,
+                $error instanceof ValidationException ? $error->getMessage() : __('an error stopped it.'),
+            ));
+        } catch (Throwable $told) {
+            error_log('process not started, not told: ' . $told->getMessage());
         }
     }
 

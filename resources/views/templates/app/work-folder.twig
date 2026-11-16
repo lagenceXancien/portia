@@ -312,6 +312,40 @@
 					</section>
 				</template>
 
+				{# A client's contacts (16/11): only in the details panel before, where no one found them. #}
+				<template x-if="folder.type === 'client'">
+					<section class="flex flex-col gap-3 min-w-0">
+						<div class="flex gap-4 justify-between items-center">
+							<h2 class="text-sm font-semibold">
+								{{ p__('heading', 'Client contacts') }}
+								<span class="font-normal ms-1 text-content-dimmed" x-show="people.length > 0" x-text="people.length"></span>
+							</h2>
+							<button type="button" class="button button-sm button-outline pe-3 shrink-0" @click="openCreatePerson()">
+								<i class="ti ti-plus"></i>
+								<span>{{ p__('button', 'Add') }}</span>
+							</button>
+						</div>
+						<p class="text-sm text-content-dimmed" x-show="!loading.people && people.length === 0">{{ __('No client contacts added.') }}</p>
+						<ul class="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+							<template x-for="person in compactPeople(6)" :key="person.id">
+								<li>
+									<button type="button" class="flex gap-3 items-center p-3 w-full min-w-0 text-start box hover:border-line" @click="openEditPerson(person)">
+										<x-avatar class="avatar-sm" :title="person.name"></x-avatar>
+										<span class="min-w-0 grow">
+											<span class="flex gap-2 items-center min-w-0">
+												<span class="truncate" x-text="person.name"></span>
+												<span class="badge shrink-0" x-show="person.is_primary">{{ p__('label', 'Primary') }}</span>
+											</span>
+											<span class="block text-xs truncate text-content-dimmed" x-text="person.email || person.role || person.phone || `{{ __('Client contact') }}`"></span>
+										</span>
+									</button>
+								</li>
+							</template>
+						</ul>
+						<button type="button" class="self-start text-xs font-semibold hover:underline" x-show="people.length > 6" @click="openPeopleList()">{{ p__('button', 'Manage') }}</button>
+					</section>
+				</template>
+
 				<template x-if="folder.type !== 'project'">
 					<section class="flex flex-col gap-4 min-w-0">
 						<div class="flex gap-4 justify-between items-center">
