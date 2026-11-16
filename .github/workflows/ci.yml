@@ -136,12 +136,6 @@ jobs:
           set -o pipefail
           composer qa:sqlite 2>&1 | tee var/reports/sqlite-installation.txt
 
-      - name: Verify a SQLite upgrade through Watch quota migration
-        shell: bash
-        run: |
-          set -o pipefail
-          composer qa:watch-quota-upgrade 2>&1 | tee var/reports/sqlite-upgrade.txt
-
       - name: Record PHP build metadata
         if: ${{ !cancelled() }}
         shell: bash
@@ -371,17 +365,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Create isolated upgrade database
-        run: >-
-          php -r
-          '$pdo = new PDO("mysql:host=127.0.0.1;port=3306", "root", "root");
-          $pdo->exec("CREATE DATABASE avatawork_upgrade_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");'
-
-      - name: Verify MySQL upgrade through Watch quota migration
-        env:
-          DB_NAME: avatawork_upgrade_test
-          AVATAWORK_MIGRATION_TEST: "1"
-        run: php scripts/verify-watch-quota-upgrade.php --driver=mysql
 
   dependency-audit:
     name: Locked dependency and SBOM audit

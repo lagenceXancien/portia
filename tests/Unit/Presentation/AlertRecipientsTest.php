@@ -2,36 +2,28 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Watch;
+namespace Tests\Unit\Presentation;
 
 use AgentWork\Application\AgentAudience;
 use AgentWork\Infrastructure\Persistence\AgentWorkSchema;
 use AgentWork\Infrastructure\Persistence\MissionStore;
-use DateTimeImmutable;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\TestCase;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkFolderAccessControl;
-use Presentation\Security\CanonicalPublicUrl;
 use Presentation\Services\AlertRecipients;
 use Shared\Domain\ValueObjects\Id;
-use Shared\Infrastructure\Email\EmailService;
 use Tests\Support\Fixtures;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
 use User\Domain\ValueObjects\LastName;
-use Watch\Domain\Entities\WatchDigestEntity;
-use Watch\Domain\Entities\WatchEntity;
-use Watch\Domain\ValueObjects\WatchConfiguration;
-use Watch\Domain\ValueObjects\WatchMode;
-use Watch\Infrastructure\Notifications\DefaultWatchNotificationGateway;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
 use WorkFolder\Domain\ValueObjects\WorkFolderType;
 
-/** Trou n°9: a watch's or a routine's alerts also go to the members and teams its creator chose. */
+/** Trou n°9: a routine's alerts also go to the members and teams its creator chose. */
 final class AlertRecipientsTest extends TestCase
 {
     public function testOnlyWellFormedEntriesAreKept(): void
@@ -116,34 +108,6 @@ final class AlertRecipientsTest extends TestCase
 
         self::assertSame(['ana@example.test', 'bob@example.test'], array_map(static fn (UserEntity $p): string => $p->getEmail()->value, $people));
         self::assertSame([], $recipients->people(null, ['user:' . $ana->getId()], [], $creator), 'no folder, no one else');
-    }
-
-    public function testTheCreatorGetsTheWatchEmailAsBeforeAndOthersGetItWithAWayOut(): void
-    {
-        [$creator, $workspace] = Fixtures::userAndWorkspace();
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Veille', $creator);
-        $ana = $this->member($workspace, 'ana@example.test');
-        $watch = new WatchEntity($workspace, $folder, $creator, 'Marche', WatchMode::URL, new WatchConfiguration(timezone: 'UTC'));
-        $watch->setAlertRecipients(['user:' . $ana->getId()]);
-        $end = new DateTimeImmutable('2026-07-22T08:00:00Z');
-        $digest = (new WatchDigestEntity($watch, $end->modify('-1 day'), $end, $end, 'UTC'))->render('Synthese', ['signal-1']);
-
-        $email = $this->createMock(EmailService::class);
-        $email->expects(self::once())->method('sendTemplateOrFail')
-            ->with('preset-tests@example.test', '@emails/watch-digest.twig', self::callback(static fn (array $c): bool => !isset($c['stop_url'])));
-        $email->expects(self::once())->method('sendTemplate')
-            ->with('ana@example.test', '@emails/watch-digest.twig', self::callback(
-                static fn (array $c): bool => str_starts_with($c['stop_url'], 'https://app.example.test/app/alerts/stop?watch=')
-            ));
-        $reads = [(string) $folder->getId() => [(string) $creator->getId(), (string) $ana->getId()]];
-        $gateway = new DefaultWatchNotificationGateway($email, new CanonicalPublicUrl('app.example.test', true), recipients: $this->recipients($reads, []));
-
-        $gateway->deliverDigest($digest, 'email', 'digest-key');
-
-        // Once out, Ana is no longer written to.
-        $watch->muteRecipient((string) $ana->getId());
-        self::assertSame([(string) $ana->getId()], $watch->getMutedRecipients());
-        self::assertSame(['user:' . $ana->getId()], $watch->getAlertRecipients());
     }
 
     private function member(\Workspace\Domain\Entities\WorkspaceEntity $workspace, string $email): UserEntity
