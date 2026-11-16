@@ -51413,3 +51413,26 @@ msgstr "En décrire un dans le Chat"
 
 msgid "Describe the first one in the Chat: from a new lead to the project’s kick-off, for instance."
 msgstr "Décrivez le premier dans le Chat : de l’arrivée d’un prospect au lancement du projet, par exemple."
+
+msgid "Make it a process, so that it happens on its own next time. What was done:"
+msgstr "Fais-en un processus, pour que ce soit automatique la prochaine fois. Ce qui a été fait :"
+
+msgid "By the Agent :name, asked: “:prompt”"
+msgstr "Par l’Agent :name, à qui on avait demandé : « :prompt »"
+
+msgid "You just did with :name:"
+msgstr "Vous venez de faire avec :name :"
+
+msgid "You just did:"
+msgstr "Vous venez de faire :"
+
+msgid "Make it happen on its own next time?"
+msgstr "Le faire automatiquement la prochaine fois ?"
+
+msgctxt "button"
+msgid "Yes, make it a process"
+msgstr "Oui, en faire un processus"
+
+msgctxt "button"
+msgid "Not now"
+msgstr "Pas maintenant"
