@@ -33,6 +33,11 @@ export function processSheetPane() {
         error: '',
         offered: new Set(),
         resizable: false,
+        // The trial on a real folder (lot 3, 15/11): nothing is written or sent, the Agents really work.
+        folders: [],
+        folderId: '',
+        trial: null,
+        trying: false,
 
         // The panel reopens the last pane it showed: this one has nothing until the chat writes a sheet.
         init() {
@@ -51,7 +56,7 @@ export function processSheetPane() {
                     min: 360, free: 560, initial: 440, active: () => sidebar.isOpen('process-sheet') });
             }
             // A newer version of the same sheet starts over; the one already made stays made.
-            if (this.sheet?.text !== sheet?.text) this.made = null;
+            if (this.sheet?.text !== sheet?.text) { this.made = null; this.trial = null; }
             this.sheet = sheet;
             this.error = '';
             sidebar.open('process-sheet');
@@ -65,11 +70,39 @@ export function processSheetPane() {
                 const data = (await api.post('/missions/process-sheet', { sheet: this.sheet },
                     { headers: { 'Idempotency-Key': crypto.randomUUID() } })).data;
                 this.made = data.made || null;
+                if (this.made) this.loadFolders();
             } catch (error) {
                 this.error = error?.response?.data?.message || __('The process could not be made. Try again.');
             } finally {
                 this.saving = false;
             }
+        },
+        async loadFolders() {
+            try {
+                this.folders = ((await api.get('/work-folders', { limit: 100, sort: 'name:asc', status: 'active' })).data.data || [])
+                    .filter((folder) => !folder.parent);
+            } catch (_) { this.folders = []; }
+        },
+        async tryOn() {
+            if (this.trying || !this.made || !this.folderId) return;
+            this.trying = true;
+            this.error = '';
+            try {
+                this.trial = (await api.post(`/processes/${this.made.process.id}/dry-run`, { folder_id: this.folderId })).data;
+                this.follow();
+            } catch (error) {
+                this.error = error?.response?.data?.message || __('The trial could not start. Try again.');
+            } finally {
+                this.trying = false;
+            }
+        },
+        // The Agents work for a minute or two: the trial is read again until none is still at work.
+        follow() {
+            if (!this.trial?.running) return;
+            setTimeout(async () => {
+                try { this.trial = (await api.get(`/processes/dry-runs/${this.trial.id}`)).data; } catch (_) { /* read again next time */ }
+                this.follow();
+            }, 5000);
         },
     };
 }
