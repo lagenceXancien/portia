@@ -52,8 +52,7 @@ export function processSheetPane() {
                 __('Make it a process, so that it happens on its own next time. What was done:'),
                 ...offer.did.map((what) => '- ' + what),
                 offer.agent ? __('By the Agent :name, asked: “:prompt”', { ':name': offer.agent, ':prompt': offer.prompt }) : '',
-            ].filter(Boolean).join('
-');
+            ].filter(Boolean).join('\n');
         },
         answerOffer() {
             const id = this.offer?.mission_id;
