@@ -24,6 +24,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 #[Route('/missions/process-sheet', RequestMethod::POST)]
 #[Route('/missions/process-sheet/made', RequestMethod::POST)]
+#[Route('/missions/process-sheet/offer', RequestMethod::GET)]
+#[Route('/missions/process-sheet/offer/[uuid:missionId]', RequestMethod::POST)]
 final class ProcessSheetRequestHandler extends Api implements RequestHandlerInterface
 {
     public function __construct(private ProcessSheet $sheets)
@@ -39,6 +41,16 @@ final class ProcessSheetRequestHandler extends Api implements RequestHandlerInte
         }
         if (!$workspace->isShared() || !$workspace->getOwner()->getId()->equals($user->getId())) {
             return new JsonResponse(['code' => 'forbidden'], StatusCode::FORBIDDEN);
+        }
+        // « Automatique la prochaine fois » (lot 6, 16/11): the work just done, offered as a process once.
+        $missionId = $request->getAttribute('missionId');
+        if (is_string($missionId) && $missionId !== '') {
+            $this->sheets->answered($workspace, $user, $missionId);
+
+            return new JsonResponse(['answered' => true]);
+        }
+        if ($request->getMethod() === 'GET') {
+            return new JsonResponse(['offer' => $this->sheets->offer($workspace, $user)]);
         }
         $input = json_decode((string) json_encode($request->getParsedBody()), true) ?? [];
         $sheet = is_array($input['sheet'] ?? null) ? $input['sheet'] : $input;

@@ -26,6 +26,7 @@ final class ProcessSheet
     private const HIDDEN = ['start', 'end', 'process', 'phase'];
     /** A sheet already made, by its text: made again, or opened again after a reload, it gives the same process. */
     private const MADE = 'process_sheet_made';
+    private const OFFERED = 'automate_offer';
 
     public function __construct(
         private AgentDefinitions $agents,
@@ -167,6 +168,68 @@ GUIDE . ProcessDrawingContext::GUIDE;
         }
 
         return $result;
+    }
+
+    /**
+     * « Automatique la prochaine fois » (lot 6, 16/11): the latest work an Agent finished for this person from the
+     * Chat or by hand, within two days, that changed at least two things; offered once, until answered.
+     *
+     * @return array{mission_id:string,agent:string,did:list<string>,prompt:string}|null
+     */
+    public function offer(WorkspaceEntity $workspace, UserEntity $user): ?array
+    {
+        if ($this->store === null) {
+            return null;
+        }
+        $ws = (string) $workspace->getId();
+        foreach ($this->store->list('mission', $ws, null, 30) as $mission) {
+            $payload = $mission['payload'];
+            if ($mission['owner_id'] !== (string) $user->getId() || $mission['status'] !== 'succeeded'
+                || !in_array($payload['created_by_trigger'] ?? 'manual', ['chat', 'manual'], true)
+                || ($payload['configuration']['dry_run'] ?? false) === true
+                || (int) $mission['updated_at'] < time() - 2 * 86400) {
+                continue;
+            }
+            if ($this->store->byKey(self::OFFERED, $ws, 'mission:' . $mission['id']) !== null) {
+                return null;
+            }
+            $did = self::changes($this->store->all('operation', $ws, (string) $mission['id']));
+            if (count($did) < 2) {
+                continue;
+            }
+
+            return ['mission_id' => (string) $mission['id'], 'agent' => (string) ($payload['configuration']['agent_label'] ?? ''),
+                'did' => array_slice($did, 0, 5), 'prompt' => mb_substr((string) ($payload['prompt'] ?? ''), 0, 1500)];
+        }
+
+        return null;
+    }
+
+    /** The offer answered (yes or not now): it is not made again for that work. */
+    public function answered(WorkspaceEntity $workspace, UserEntity $user, string $missionId): void
+    {
+        $this->store?->create(self::OFFERED, (string) $workspace->getId(), (string) $user->getId(), 'mission:' . $missionId, [], null, 'done');
+    }
+
+    /**
+     * What a work changed, in words: its operations done for real that change something.
+     *
+     * @param iterable<array<string,mixed>> $operations
+     * @return list<string>
+     */
+    public static function changes(iterable $operations): array
+    {
+        $did = [];
+        foreach ($operations as $operation) {
+            $payload = $operation['payload'];
+            if ($operation['status'] !== 'done' || ($payload['read_only'] ?? true) !== false || ($payload['simulated'] ?? false) === true) {
+                continue;
+            }
+            $name = (string) ($payload['name'] ?? '');
+            $did[] = (string) ($payload['context']['what'] ?? MissionTools::label($name) ?? $name);
+        }
+
+        return array_values(array_unique(array_filter($did)));
     }
 
     /** @return array<string,mixed>|null what this sheet made, while its process is still there */

@@ -38,6 +38,28 @@ export function processSheetPane() {
         folderId: '',
         trial: null,
         trying: false,
+        // « Automatique la prochaine fois » (lot 6, 16/11): the work just done, offered on the Chat's home.
+        offer: null,
+
+        async loadOffer() {
+            try { this.offer = (await api.get('/missions/process-sheet/offer')).data.offer || null; } catch (_) { this.offer = null; }
+        },
+        // The message the Chat sends for « Yes »: what was done, for the sheet to write it as a process.
+        offerMessage() {
+            const offer = this.offer;
+            if (!offer) return '';
+            return [
+                __('Make it a process, so that it happens on its own next time. What was done:'),
+                ...offer.did.map((what) => '- ' + what),
+                offer.agent ? __('By the Agent :name, asked: “:prompt”', { ':name': offer.agent, ':prompt': offer.prompt }) : '',
+            ].filter(Boolean).join('
+');
+        },
+        answerOffer() {
+            const id = this.offer?.mission_id;
+            this.offer = null;
+            if (id) api.post(`/missions/process-sheet/offer/${id}`, {}).catch(() => {});
+        },
 
         // The panel reopens the last pane it showed: this one has nothing until the chat writes a sheet.
         init() {

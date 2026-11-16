@@ -46,7 +46,9 @@ final class OperationGateway
         }
         $fingerprint = MissionStore::fingerprint([$name, $arguments, $mission['payload']['configuration']['connections'], $context]);
         $operation = $this->store->create('operation', $mission['workspace_id'], $mission['owner_id'], $mission['id'] . ':' . $key,
-            ['name' => $name, 'arguments' => $arguments, 'context' => $context, 'key' => $key, 'fingerprint' => $fingerprint, 'intent_fingerprint' => $intent, 'attempt_id' => $mission['payload']['attempt_id'] ?? null, 'result' => null, 'approved_by' => null,
+            ['name' => $name, 'arguments' => $arguments, 'context' => $context, 'key' => $key,
+                // Whether it changes anything (16/11): « Automatique la prochaine fois » counts the changes made.
+                'read_only' => ($definition['read_only'] ?? false) === true, 'fingerprint' => $fingerprint, 'intent_fingerprint' => $intent, 'attempt_id' => $mission['payload']['attempt_id'] ?? null, 'result' => null, 'approved_by' => null,
                 // Recopié ici à la naissance de l'opération : changer le mode de
                 // la demande ensuite ne peut pas autoriser après coup ce qui
                 // attend déjà une réponse.
