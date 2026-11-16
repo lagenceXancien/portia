@@ -54,9 +54,13 @@ TEXT;
     /** « Automatique la prochaine fois » (lot 6, 16/11): only what was done for real and changed something counts. */
     public function testTheWorkJustDoneCountsOnlyItsChangesMadeForReal(): void
     {
-        $op = static fn (string $name, string $status, array $more = []): array => ['status' => $status, 'payload' => ['name' => $name] + $more];
+        $at = 10;
+        $op = static function (string $name, string $status, array $more = []) use (&$at): array {
+            // Read newest first, as the store gives them.
+            return ['status' => $status, 'created_at' => $at--, 'payload' => ['name' => $name] + $more];
+        };
 
-        self::assertSame(['Créer le dossier Kinkeliba Café', 'Déposer un livrable'], ProcessSheet::changes([
+        self::assertSame(['Déposer un livrable', 'Créer le dossier Kinkeliba Café'], ProcessSheet::changes([
             $op('read_in_portia', 'done', ['read_only' => true]),
             $op('write_in_portia', 'done', ['read_only' => false, 'context' => ['what' => 'Créer le dossier Kinkeliba Café']]),
             $op('write_in_portia', 'done', ['read_only' => false, 'context' => ['what' => 'Créer le dossier Kinkeliba Café']]),
