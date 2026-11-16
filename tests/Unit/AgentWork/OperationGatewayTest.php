@@ -60,6 +60,27 @@ final class OperationGatewayTest extends TestCase
             'max_concurrent_missions' => 1, 'worker_concurrency' => 1, 'poll_seconds' => 5, 'max_mission_seconds' => 300, 'trace_retention_days' => 1]);
         $this->gateway = new OperationGateway($this->store, $this->tools, $this->access, $profile);
     }
+    /** A dry run (lot 3, 15/11): no change is made, each is noted; only the prepared mail is kept, to be shown. */
+    public function testADryRunNotesEveryChangeAndMakesNoneButThePreparedMail(): void
+    {
+        $this->mission['payload']['configuration']['dry_run'] = true;
+        $this->mission = $this->store->save($this->mission);
+        $this->tools->expects(self::once())->method('execute')->with(self::anything(), \AgentWork\Application\MissionGestures::MAIL)
+            ->willReturn(['output' => 'prepared', 'credits' => 0]);
+
+        $write = $this->gateway->call($this->mission, 'write', ['content' => 'one'], 'key');
+        self::assertSame('done', $write['status']);
+        self::assertTrue($this->store->get($write['operation_id'])['payload']['simulated']);
+        // The mail still goes through the usual approval mechanics of this manual work, then is kept.
+        $mail = $this->gateway->call($this->mission, \AgentWork\Application\MissionGestures::MAIL, ['to' => 'a@b.ci', 'subject' => 'S', 'body' => 'B'], 'mail');
+        self::assertArrayNotHasKey('simulated', $this->store->get($mail['operation_id'])['payload']);
+        if ($mail['status'] === 'approval_required') {
+            $op = $this->store->get($mail['operation_id']);
+            $this->gateway->approve($op, $this->mission['owner_id'], $op['payload']['fingerprint'], true);
+            self::assertSame('done', $this->gateway->call($this->mission, \AgentWork\Application\MissionGestures::MAIL, ['to' => 'a@b.ci', 'subject' => 'S', 'body' => 'B'], 'mail')['status']);
+        }
+    }
+
     public function testApprovedWriteReplaysWithoutSecondBusinessOperation(): void
     {
         $this->tools->expects(self::once())->method('execute')->willReturn(['output' => 'created', 'credits' => 2]);

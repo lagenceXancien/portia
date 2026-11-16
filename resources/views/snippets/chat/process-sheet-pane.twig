@@ -23,6 +23,50 @@
 				<p class="text-sm text-content-dimmed" x-show="s.made.agents.length" x-text="'{{ __('Agents made with it: :names.')|e('js') }}'.replace(':names', s.made.agents.map((a) => a.name).join(', '))"></p>
 			</div>
 			<a class="button button-sm button-outline" href="/app/processes">{{ __('See it among the processes') }}</a>
+
+			{# The trial on a real folder (lot 3, 15/11): nothing is written or sent; the Agents really work. #}
+			<div class="flex flex-col gap-3 w-full text-start border-t border-line-dimmed pt-4" data-testid="process-sheet-trial">
+				<h4>{{ __('Try it on a folder') }}</h4>
+				<ul class="info"><li>{{ __('Nothing is written, given or sent: you see what would happen. Its Agents really work, which uses credits.') }}</li></ul>
+				<label class="sr-only" for="process-sheet-folder">{{ p__('label', 'Folder') }}</label>
+				<select id="process-sheet-folder" class="input input-sm" x-model="s.folderId">
+					<option value="">{{ __('Choose a folder') }}</option>
+					<template x-for="folder in s.folders" :key="folder.id"><option :value="folder.id" x-text="folder.name"></option></template>
+				</select>
+				<button type="button" class="button button-sm self-start" :processing="s.trying" :disabled="!s.folderId || s.trial?.running" @click="s.tryOn()" data-testid="process-sheet-try">
+					{% include "/snippets/spinner.twig" %}
+					<span>{{ p__('button', 'Try on this folder') }}</span>
+				</button>
+				<p class="text-sm text-failure" x-show="s.error" x-text="s.error"></p>
+
+				<template x-if="s.trial">
+					<ol class="flex flex-col gap-3">
+						<template x-for="(line, index) in s.trial.lines" :key="index">
+							<li class="flex gap-3 items-start text-sm">
+								<span class="grid place-items-center text-xs font-semibold rounded-full size-6 shrink-0 bg-line-dimmed" x-text="index + 1"></span>
+								<div class="flex flex-col gap-1 pt-0.5 min-w-0 grow">
+									<span x-text="line.label"></span>
+									<span class="text-xs text-content-dimmed" x-show="line.who || line.detail" x-text="[line.who, line.detail].filter(Boolean).join(' · ')"></span>
+									<template x-if="line.type === 'agent'">
+										<div class="flex flex-col gap-1 text-xs">
+											<span class="text-content-dimmed" x-show="line.status === 'running'">{{ __('The Agent is working…') }}</span>
+											<span class="text-failure" x-show="line.status === 'failed'">{{ __('The Agent did not finish this step.') }}</span>
+											<template x-for="would in line.would" :key="would"><span x-text="'{{ __('Would have done: :what')|e('js') }}'.replace(':what', would)"></span></template>
+											<template x-if="line.mail">
+												<div class="flex flex-col gap-1 p-2 mt-1 rounded-lg bg-intermediate">
+													<span class="font-medium" x-text="'{{ __('Mail prepared for :to')|e('js') }}'.replace(':to', line.mail.to)"></span>
+													<span class="font-semibold" x-text="line.mail.subject"></span>
+													<span class="whitespace-pre-line" x-text="line.mail.body"></span>
+												</div>
+											</template>
+										</div>
+									</template>
+								</div>
+							</li>
+						</template>
+					</ol>
+				</template>
+			</div>
 		</div>
 	</template>
 
