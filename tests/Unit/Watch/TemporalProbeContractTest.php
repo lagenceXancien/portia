@@ -13,7 +13,7 @@ use Temporal\Activity\ActivityInterface;
 use Temporal\Activity\ActivityMethod;
 use Temporal\Workflow\WorkflowInterface;
 use Temporal\Workflow\WorkflowMethod;
-use Watch\Infrastructure\Temporal\TemporalWorkflowRuntime;
+use Shared\Infrastructure\Temporal\TemporalWorkflowRuntime;
 use Watch\Infrastructure\Temporal\Probe\TemporalProbeActivity;
 use Watch\Infrastructure\Temporal\Probe\TemporalProbeActivityInterface;
 use Watch\Infrastructure\Temporal\Probe\TemporalProbeInput;

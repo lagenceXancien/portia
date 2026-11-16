@@ -7,7 +7,7 @@ namespace Watch\Infrastructure\Temporal\Probe;
 use Generator;
 use Temporal\Activity\ActivityOptions;
 use Temporal\Common\RetryOptions;
-use Watch\Infrastructure\Temporal\TemporalWorkflowRuntime;
+use Shared\Infrastructure\Temporal\TemporalWorkflowRuntime;
 
 final class TemporalProbeWorkflow implements TemporalProbeWorkflowInterface
 {
