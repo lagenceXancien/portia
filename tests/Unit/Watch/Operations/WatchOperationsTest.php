@@ -122,10 +122,10 @@ final class WatchOperationsTest extends TestCase
         $script = (string) file_get_contents($root . '/resources/assets/js/admin/plan.js');
         $navigation = (string) file_get_contents($root . '/resources/views/snippets/navigation.twig');
 
-        // The plan entitlement must be reachable from the plan screen and must
-        // hide the navigation entry, like Coach and Visual Studio do.
+        // The plan entitlement stays on the plan screen; the Routines entry
+        // follows the Agents now, never the old watch.
         self::assertStringContainsString('model.config.watch.is_enabled', $template);
-        self::assertStringContainsString('watch_plan_enabled', $navigation);
+        self::assertStringNotContainsString('watch_plan_enabled', $navigation);
         self::assertStringContainsString("item.url != '/app/routines' or routines_enabled", $navigation);
 
         // Every plan level Veille limit enforced by WatchQuotaPolicy must be
