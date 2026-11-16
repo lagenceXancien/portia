@@ -2152,6 +2152,21 @@ export function chat() {
                 }
             }
 
+            // « Change it in the Chat » (lot 5, 16/11): the Processes page hands over the process to change,
+            // quoted with its id; the person says the change, the chat writes the sheet again.
+            if (!this.embedded && !this.brainstorm && !conversation) {
+                let edit = null;
+                try {
+                    edit = JSON.parse(sessionStorage.getItem('avatawork:process-edit') || 'null');
+                    sessionStorage.removeItem('avatawork:process-edit');
+                } catch (_) { edit = null; }
+                if (edit?.id && edit?.text) {
+                    this.quote = `${__('Process to change: “:name”', { ':name': edit.name || '' })} (process_id: ${edit.id})
+
+${edit.text}`;
+                }
+            }
+
             if (artifactId) {
                 this.openCanvas({ id: artifactId });
 

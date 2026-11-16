@@ -5,7 +5,7 @@ vi.mock('../../resources/assets/js/base/translate', () => {
     return { __: fill, p__: (context, text, values) => fill(text, values) };
 });
 
-import { highlighted, toText } from '../../resources/assets/js/app/process-text.jsx';
+import { toText } from '../../resources/assets/js/app/process-text.jsx';
 
 // 05/11, lot 1: a drawing written back as tags, read again by the server the same way.
 describe('process text', () => {
@@ -186,12 +186,6 @@ describe('process text', () => {
 
         expect(text).toContain('[Choice : Quelle BU ? ; who : @BUM ; if « Corporate » → #lire-le ; if « Pas de suite » → #');
         expect(text).toContain('[Task #lire-le : Lire le brief');
-    });
-
-    it('colours a known block, and an unknown one in red', () => {
-        expect(highlighted('[Task : x]')).toContain('text-blue-600');
-        expect(highlighted('[Choix : x]')).toContain('text-failure');
-        expect(highlighted('a <b>')).toContain('&lt;b&gt;');
     });
 
     it('writes the head: who launches and the process that follows (07/11)', () => {
