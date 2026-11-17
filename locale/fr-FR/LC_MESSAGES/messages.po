@@ -3425,7 +3425,7 @@ msgstr "Total des crédits restants"
 #: /resources/views/templates/app/billing/overview.twig:197
 msgctxt "button"
 msgid "Buy usage credits"
-msgstr "Acheter des crédits d’utilisation"
+msgstr "Ajouter des crédits"
 
 #: /resources/views/sections/dashboard/progression.twig:9
 msgctxt "heading"
@@ -4191,7 +4191,7 @@ msgid "Contexte de travail"
 msgstr ""
 
 msgid "Work context"
-msgstr "Contexte de travail"
+msgstr "Dossier"
 
 #: /resources/views/snippets/chat/editor-composer.twig:148
 #: /resources/views/templates/app/chat.twig:1004
@@ -4349,7 +4349,7 @@ msgstr ""
 
 msgctxt "heading"
 msgid "Work context"
-msgstr "Contexte de travail"
+msgstr "Dossier"
 
 #: /resources/views/snippets/chat/editor-modals.twig:274
 #: /resources/views/snippets/library/work-folder-link-modal.twig:26
@@ -4629,12 +4629,12 @@ msgstr "Répondre"
 
 #: /resources/views/snippets/chat/session-limit-banner.twig:6
 msgid "Session usage limit reached."
-msgstr "Limite d’utilisation de la session atteinte."
+msgstr "Vous avez tout utilisé pour l’instant."
 
 #: /resources/views/snippets/chat/session-limit-banner.twig:7
 #, php-format
 msgid "Usage resets %s"
-msgstr "Réinitialisation de l’utilisation %s"
+msgstr "Ça repart %s"
 
 #: /resources/views/snippets/chat/unavailable-model.twig:5
 msgid "Aucun modèle de chat disponible"
@@ -5230,7 +5230,7 @@ msgstr "La description sera visible par toute personne utilisant cet assistant."
 #: /resources/views/templates/app/assistant.twig:221
 msgctxt "label"
 msgid "Instructions"
-msgstr "Instructions"
+msgstr "Consignes"
 
 #: /resources/views/templates/admin/assistant.twig:219
 #: /resources/views/templates/app/assistant.twig:227
@@ -14942,7 +14942,7 @@ msgstr "Remplacer"
 
 #: /resources/views/templates/app/editor.twig:418
 msgid "Ask in chat"
-msgstr "Demander dans le chat"
+msgstr "Demander dans le Chat"
 
 #: /resources/views/templates/app/editor.twig:447
 msgid "New comment"
@@ -15722,7 +15722,7 @@ msgstr "Dossier Avatawork"
 
 #: /resources/views/templates/app/sources.twig:90
 msgid "Choose a folder"
-msgstr "Choisir un Dossier"
+msgstr "Choisir un dossier"
 
 #: /resources/views/templates/app/sources.twig:90
 msgid "This choice organizes search. It grants no additional SharePoint permissions."
@@ -23084,7 +23084,7 @@ msgstr "Non connecté"
 #: /resources/views/templates/app/account/connections.twig:6
 msgctxt "button"
 msgid "Disconnect"
-msgstr "Débrancher"
+msgstr "Déconnecter"
 
 #: /resources/views/templates/app/account/connections.twig:4
 msgid "The connection has been removed."
@@ -23271,7 +23271,7 @@ msgid "Connect your own accounts so the assistant can work with them. A connecti
 msgstr "Connectez vos propres comptes pour que l’assistant travaille avec. Une connexion n’appartient qu’à vous : vos collègues n’en héritent pas, même dans une conversation partagée avec eux."
 
 msgid "Account connected. The assistant can use it starting with your next message."
-msgstr "Compte connecté. L’assistant peut s’en servir dès votre prochain message."
+msgstr "Compte connecté. L’IA peut s’en servir dès votre prochain message."
 
 msgid "The authorization wasn’t completed: nothing was connected."
 msgstr "L’autorisation n’a pas été menée au bout : rien n’a été connecté."
@@ -23344,10 +23344,10 @@ msgid "Connecter"
 msgstr ""
 
 msgid "Avatawork doesn’t store any passwords or tokens: the authorization is held by Composio, our subprocessor. Disconnecting an account revokes it with them, and deleting your Avatawork account revokes them all."
-msgstr "Avatawork ne conserve aucun mot de passe ni jeton : l’autorisation est détenue par Composio, notre sous-traitant. Déconnecter un compte la révoque chez lui, et supprimer votre compte Avatawork les révoque toutes."
+msgstr "Avatawork ne garde aucun mot de passe : l’accès est géré par notre sous-traitant. Déconnecter un compte lui retire cet accès, et supprimer votre compte Avatawork les retire tous."
 
 msgid "Connect your accounts so the assistant can use them."
-msgstr "Connectez vos comptes pour que l’assistant puisse s’en servir."
+msgstr "Connectez vos comptes pour que vos Agents puissent s’en servir."
 
 msgid "Connecter %s"
 msgstr ""
@@ -23834,7 +23834,7 @@ msgstr "Déconnecter ce compte ?"
 
 #: /resources/views/templates/app/account/connections.twig
 msgid "The assistant will no longer have access to it. You can reconnect this account at any time."
-msgstr "L’assistant n’y aura plus accès. Vous pourrez reconnecter ce compte à tout moment."
+msgstr "L’IA n’y aura plus accès. Vous pourrez reconnecter ce compte à tout moment."
 
 #: /resources/views/templates/app/veille.twig
 msgctxt "button"
@@ -24066,7 +24066,7 @@ msgstr "Refuser"
 
 #: /resources/views/snippets/chat/agent-panel.twig:1
 msgid "This deliverable is restricted or no longer accessible."
-msgstr "Ce livrable est restreint ou n’est plus accessible."
+msgstr "Ce document n’est plus disponible pour vous."
 
 #: /resources/views/snippets/chat/agent-panel.twig:1
 msgid "Open deliverable"
@@ -24074,7 +24074,7 @@ msgstr "Ouvrir le livrable"
 
 #: /resources/views/snippets/chat/agent-panel.twig:1
 msgid "Share deliverable"
-msgstr "Partager le livrable"
+msgstr "Partager dans l’espace"
 
 #: /resources/views/snippets/chat/agent-panel.twig:1
 msgid "I’ve reviewed this document and authorize sharing it with the workspace."
@@ -24082,7 +24082,7 @@ msgstr "J’ai vérifié ce document et autorise son partage dans l’espace."
 
 #: /resources/views/snippets/chat/agent-panel.twig:1
 msgid "Confirm and share"
-msgstr "Valider et partager"
+msgstr "Partager dans l’espace"
 
 #: /resources/views/snippets/chat/agent-panel.twig:1
 msgid "Reprendre ce travail avec la même demande et les mêmes documents."
@@ -24122,7 +24122,7 @@ msgstr "Tentative"
 
 #: /resources/views/snippets/chat/agent-panel.twig:1
 msgid "Delegated assistant"
-msgstr "Assistant délégué"
+msgstr "Agent aidant"
 
 #: /resources/views/snippets/chat/agent-panel.twig:1
 msgid "Mode agent : cet assistant mène votre demande jusqu’au livrable et vous demande vos accords ici."
@@ -24348,7 +24348,7 @@ msgid "Révoquer"
 msgstr ""
 
 msgid "Revoke"
-msgstr "Révoquer"
+msgstr "Retirer l’accès"
 
 #: /resources/views/templates/admin/workspace.twig:1
 msgctxt "heading"
@@ -24411,7 +24411,7 @@ msgid "Prête à démarrer"
 msgstr "Prête à démarrer"
 
 msgid "Ready to launch"
-msgstr "Prête à démarrer"
+msgstr "Prêt à démarrer"
 
 #: /resources/views/templates/admin/workspace.twig:1
 msgid "Your reply is needed"
@@ -24425,7 +24425,7 @@ msgid "Action à valider"
 msgstr "Action à valider"
 
 msgid "Action to approve"
-msgstr "Action à valider"
+msgstr "Action à autoriser"
 
 #: /resources/views/templates/admin/workspace.twig:1
 msgid "Budget à compléter"
@@ -24439,14 +24439,14 @@ msgid "Interrompue"
 msgstr "Interrompue"
 
 msgid "Did not finish"
-msgstr "Interrompue"
+msgstr "Interrompu"
 
 #: /resources/views/templates/admin/workspace.twig:1
 msgid "Arrêtée"
 msgstr "Arrêtée"
 
 msgid "Halted"
-msgstr "Arrêtée"
+msgstr "Arrêté"
 
 #: /resources/views/templates/admin/workspace.twig:1
 msgid "Budget réservé"
@@ -24460,7 +24460,7 @@ msgid "Facturation terminée"
 msgstr "Facturation terminée"
 
 msgid "Billing complete"
-msgstr "Facturation terminée"
+msgstr "Crédits comptés"
 
 #: /resources/views/templates/admin/workspace.twig:1
 msgid "En cours"
@@ -24502,7 +24502,7 @@ msgstr "Rien d’autre n’est engagé. Confirmez ci-dessous le contexte qui vou
 
 #: /resources/assets/js/app/agent-thread.js:1
 msgid "Work deleted"
-msgstr "Travail effacé"
+msgstr "Passage effacé"
 
 #: /resources/assets/js/app/agent-thread.js:1
 msgid "Access to confirm"
@@ -24510,7 +24510,7 @@ msgstr "Accès à confirmer"
 
 #: /resources/assets/js/app/agent-thread.js:1
 msgid "An access this work needs has changed."
-msgstr "Un accès nécessaire à ce travail a changé."
+msgstr "Un accès nécessaire à ce passage a changé."
 
 #: /resources/views/snippets/chat/agent-panel.twig:1
 msgid "Vous suivez ce travail. Son arrêt, sa reprise, son budget et ses autorisations appartiennent à la personne qui l’a lancé."
@@ -24613,7 +24613,7 @@ msgstr "Voir le résultat"
 
 #: /resources/views/snippets/chat/agent-panel.twig:1
 msgid "What to do instead (optional)"
-msgstr "À faire à la place (facultatif)"
+msgstr "Que doit-il faire à la place ? (facultatif)"
 
 #: /resources/views/snippets/chat/agent-panel.twig:1
 msgid "Utilise plutôt…"
@@ -24661,7 +24661,7 @@ msgstr "Rechercher un lancement"
 
 #: /resources/views/templates/app/missions.twig:1
 msgid "Agent request"
-msgstr "Demande d’agent"
+msgstr "Demande à un Agent"
 
 #: /resources/views/templates/app/chat.twig:1
 msgid "Si un travail est encore en cours, il sera arrêté. Ses livrables restent dans la bibliothèque."
@@ -24687,15 +24687,15 @@ msgid "Automatismes"
 msgstr "Automatismes"
 
 msgid "Automations"
-msgstr "Automatismes"
+msgstr "Routines"
 
 #: /resources/views/snippets/chat/side-panel.twig:1
 msgid "Documents the assistant produces in this conversation will appear here."
-msgstr "Les documents que l’assistant produit dans cette conversation apparaîtront ici."
+msgstr "Les documents que l’IA produit dans cette conversation apparaîtront ici."
 
 #: /resources/views/snippets/chat/side-panel.twig:1
 msgid "Open Library"
-msgstr "Ouvrir la bibliothèque"
+msgstr "Ouvrir la Bibliothèque"
 
 #: /resources/views/snippets/chat/side-panel.twig:1
 msgid "Ce que l’assistant fait en mode agent — commandes, recherches, décisions — se lira ici."
@@ -24971,11 +24971,11 @@ msgstr "Vous pouvez aussi répondre dans le message ci-dessous."
 
 #: /resources/views/snippets/chat/message-work-actions.twig
 msgid "Clarification sent to the assistant."
-msgstr "Précision transmise à l’assistant."
+msgstr "Précision transmise à l’Agent."
 
 #: /resources/views/snippets/chat/message-work-actions.twig
 msgid "This work was deleted. Start a new request."
-msgstr "Ce travail a été effacé. Démarrez une nouvelle demande."
+msgstr "Ce passage a été effacé. Faites une nouvelle demande."
 
 #: /resources/views/snippets/chat/message-work-actions.twig
 msgid "Les crédits de votre espace sont épuisés. Le travail est en pause."
@@ -25037,7 +25037,7 @@ msgstr "Remplacer la sélection"
 
 #: resources/assets/js/app/chat.js
 msgid "Work folder"
-msgstr "Dossier de travail"
+msgstr "Dossier"
 
 #: resources/assets/js/app/list.js
 msgid "Unable to create transcript workspace document."
@@ -25944,7 +25944,7 @@ msgstr "Passer la question"
 
 #: resources/views/snippets/cards/questions.twig:142
 msgid "Asked for details — you replied directly instead"
-msgstr "Demandé des détails — vous avez répondu directement à la place"
+msgstr "Questions passées : vous avez répondu vous-même."
 
 #: resources/views/snippets/cards/voices.twig:27
 msgctxt "heading"
@@ -27281,7 +27281,7 @@ msgstr "Discuter avec l'IA"
 
 #: resources/views/templates/app/chat.twig:286
 msgid "Fast, smart, and always ready to assist."
-msgstr "Rapide, intelligent et toujours prêt à aider."
+msgstr "Écrivez votre demande ci-dessous. Un Agent prend le relais s’il faut agir."
 
 #: resources/views/templates/app/chat.twig:294
 msgid "Isolated from your account and will be deleted after closing."
@@ -27384,7 +27384,7 @@ msgstr "Répondre sans réfléchir"
 
 #: resources/views/templates/app/chat.twig:885
 msgid "Higher effort means more thorough responses, but takes longer and uses your limits faster."
-msgstr "Un effort plus important signifie des réponses plus approfondies, mais prend plus de temps et utilise vos limites plus rapidement."
+msgstr "Plus d’effort : une réponse plus soignée, mais plus lente et qui consomme plus de crédits."
 
 #: resources/views/templates/app/chat.twig:888
 msgid "Thinking effort"
@@ -29454,10 +29454,10 @@ msgstr "L’épingle n’a pas pu être enregistrée."
 # Refonte V5 : messages Twig et PHP dont la source est déjà en français
 
 msgid "Revoke authorization"
-msgstr "Révoquer l’autorisation"
+msgstr "Retirer l’accès"
 
 msgid "Revoke the authorization on :title?"
-msgstr "Révoquer l’autorisation sur :title ?"
+msgstr "Retirer l’accès à :title ?"
 
 msgid "The members concerned will no longer be able to use this account. You can grant a new authorization at any time."
 msgstr "Les membres concernés ne pourront plus utiliser ce compte. Vous pourrez accorder une nouvelle autorisation à tout moment."
@@ -29485,7 +29485,7 @@ msgid "Edit program"
 msgstr "Modifier le programme"
 
 msgid "Request cap"
-msgstr "Plafond de la demande"
+msgstr "Budget max."
 
 msgid "Attempts"
 msgstr "Tentatives"
@@ -29517,11 +29517,11 @@ msgstr "Exécutions"
 
 msgctxt "label"
 msgid "Runs"
-msgstr "Exécutions"
+msgstr "Passages"
 
 msgctxt "label"
 msgid "Next run"
-msgstr "Prochaine exécution"
+msgstr "Prochain passage"
 
 msgctxt "button"
 msgid "Edit settings"
@@ -29557,7 +29557,7 @@ msgstr "Arrêter la demande"
 
 msgctxt "button"
 msgid "Work in chat"
-msgstr "Travailler dans le chat"
+msgstr "Travailler dans le Chat"
 
 msgctxt "button"
 msgid "Nouveau projet"
@@ -29709,13 +29709,13 @@ msgid "Les automatismes qui en dépendent ne pourront plus se lancer tant que vo
 msgstr "Les automatismes qui en dépendent ne pourront plus se lancer tant que vous n’en accordez pas une nouvelle."
 
 msgid "Privacy business review"
-msgstr "Avis métier Privacy"
+msgstr "Vérifier un document sensible"
 
 msgid "Review restricted deliverables"
 msgstr "Examiner les livrables restreints"
 
 msgid "Your review applies to the version shown. The platform then validates the decision; sharing remains a separate action."
-msgstr "Votre avis porte sur la version affichée. La plateforme valide ensuite la décision ; le partage reste une action distincte."
+msgstr "Votre avis porte sur la version affichée. Votre choix sera ensuite confirmé ; le partage reste une action à part."
 
 msgid "View this version’s text"
 msgstr "Consulter le texte de cette version"
@@ -29771,16 +29771,16 @@ msgid "Ce qui se lance sans vous : vos automatismes, et chacun de leurs lancemen
 msgstr "Ce qui se lance sans vous : vos automatismes, et chacun de leurs lancements dans Recents. Vos demandes du chat restent dans leurs conversations."
 
 msgid "Runs can’t be loaded"
-msgstr "Les lancements ne peuvent pas être chargés"
+msgstr "Les passages ne peuvent pas être chargés"
 
 msgid "Tracking will resume as soon as the service responds."
 msgstr "Le suivi reprendra dès que le service répondra."
 
 msgid "New runs aren’t open for this workspace yet. You can view existing tracking."
-msgstr "Les nouveaux départs ne sont pas encore ouverts pour cet espace. Vous pouvez consulter le suivi existant."
+msgstr "Les Agents ne peuvent pas encore travailler dans cet espace. Vous pouvez consulter le suivi existant."
 
 msgid "No routines yet"
-msgstr "Aucun automatisme pour l’instant"
+msgstr "Aucune Routine pour l’instant"
 
 msgid "Créez un automatisme pour qu’une demande se relance sans vous. Vos demandes du chat, elles, restent dans leurs conversations."
 msgstr "Créez un automatisme pour qu’une demande se relance sans vous. Vos demandes du chat, elles, restent dans leurs conversations."
@@ -29789,37 +29789,37 @@ msgid "Automatisme"
 msgstr "Automatisme"
 
 msgid "Automation"
-msgstr "Automatisme"
+msgstr "Routine"
 
 msgid "Authorized until"
-msgstr "Autorisé jusqu’au"
+msgstr "Budget valable jusqu’au"
 
 msgid "The schedule was interrupted. Resuming will prepare a single run, without piling up the missed ones."
-msgstr "Le calendrier a été interrompu. Reprendre préparera un seul lancement, sans multiplier les demandes manquées."
+msgstr "La Routine s’est arrêtée un moment. En la relançant, elle ne fera qu’un seul passage, sans rattraper ceux qu’elle a manqués."
 
 msgid "Autorisation de lancement"
 msgstr "Autorisation de lancement"
 
 msgid "Run timeline"
-msgstr "Déroulé du lancement"
+msgstr "Suivi du passage"
 
 msgid "Instruction"
-msgstr "Consigne"
+msgstr "Votre demande"
 
 msgid "Vous"
 msgstr "Vous"
 
 msgid "Request activity"
-msgstr "Activité de la demande"
+msgstr "Ce qu’il a fait"
 
 msgid "Account:"
 msgstr "Compte :"
 
 msgid "Live tracking was interrupted. Saved results are being recovered; some transient details may be missing."
-msgstr "Le suivi en direct a été interrompu. Les résultats enregistrés sont récupérés ; certains détails transitoires peuvent manquer."
+msgstr "Le suivi en direct a été interrompu. Les résultats enregistrés sont récupérés ; quelques détails peuvent manquer."
 
 msgid "This deliverable is restricted or no longer accessible. Its content can’t be displayed."
-msgstr "Ce livrable est restreint ou n’est plus accessible. Son contenu ne peut pas être affiché."
+msgstr "Ce document n’est plus disponible pour vous. Son contenu ne peut pas être affiché."
 
 msgid "Clarification to add"
 msgstr "Précision à ajouter"
@@ -30568,7 +30568,7 @@ msgstr "Contenu du document"
 
 #: /resources/views/snippets/conversation-kind.twig:6
 msgid "Conversation with an agent"
-msgstr "Conversation avec un agent"
+msgstr "Conversation avec un Agent"
 
 #: /resources/views/snippets/conversation-kind.twig:6
 msgid "Simple chat"
@@ -30615,7 +30615,7 @@ msgstr "Confier une mission"
 #: /resources/views/snippets/head/missions.twig:56
 #: /resources/views/templates/app/missions.twig:99
 msgid "Agent memories"
-msgstr "Mémoires des agents"
+msgstr "Mémoires des Agents"
 
 #: /resources/views/snippets/head/studio.twig:20
 msgctxt "button"
@@ -31113,7 +31113,7 @@ msgstr "Nom, usage, moteur et consignes de l’agent."
 
 #: /resources/views/templates/admin/agent.twig:27
 msgid "Agent name"
-msgstr "Nom de l’agent"
+msgstr "Nom de l’Agent"
 
 #: /resources/views/templates/admin/agent.twig:27
 msgid "E.g. Research agent"
@@ -31744,7 +31744,7 @@ msgstr "Gérer dans Automatismes"
 
 #: C:/Program Files/Git/resources/views/snippets/chat/message-work-actions.twig
 msgid "Your workspace is out of credits. The work is paused: add credits, then continue."
-msgstr "Les crédits de votre espace sont épuisés. Le travail est en pause : ajoutez des crédits, puis continuez."
+msgstr "Les crédits de votre espace sont épuisés. Le passage est en pause : ajoutez des crédits, puis continuez."
 
 #: C:/Program Files/Git/resources/views/snippets/chat/message-work-actions.twig
 msgid "Add credits"
@@ -31752,7 +31752,7 @@ msgstr "Ajouter des crédits"
 
 #: C:/Program Files/Git/resources/views/snippets/chat/message-work-actions.twig
 msgid "The budget planned for this work has been reached. Continuing grants it another tranche."
-msgstr "Le budget prévu pour ce travail est atteint. Continuer lui accorde une nouvelle tranche."
+msgstr "Le budget prévu pour ce passage est atteint. « Continuer » lui donne un nouveau budget."
 
 #: C:/Program Files/Git/resources/views/snippets/chat/composer.twig
 msgid "Remove quote"
@@ -31804,7 +31804,7 @@ msgstr "Aucun Agent de votre espace ne peut reprendre ce travail."
 
 #: C:/Program Files/Git/resources/views/snippets/missions/agent-resources.twig
 msgid "The original work stays available. Access and actions to approve will be checked again."
-msgstr "Le travail d’origine reste disponible. Les accès et les actions à valider seront vérifiés à nouveau."
+msgstr "Le travail d’origine reste disponible. Les accès et les actions à autoriser seront vérifiés à nouveau."
 
 #: C:/Program Files/Git/resources/views/snippets/missions/agent-resources.twig
 msgid "The Agent proposes a new version based on the selected work. You can review it before accepting it."
@@ -31812,7 +31812,7 @@ msgstr "L’Agent propose une nouvelle version à partir des travaux choisis. Vo
 
 #: C:/Program Files/Git/resources/views/snippets/missions/agent-resources.twig
 msgid "No Agent can consolidate a memory. Your administrator needs to enable it on an Agent."
-msgstr "Aucun Agent ne sait consolider une mémoire. Votre administrateur doit l’activer sur un Agent."
+msgstr "Aucun Agent ne sait ranger une mémoire. Votre administrateur doit l’activer sur un Agent."
 
 #: C:/Program Files/Git/resources/views/snippets/missions/agent-resources.twig
 msgid "Work to take into account"
@@ -31824,7 +31824,7 @@ msgstr "Aucun travail terminé ne peut être repris ici."
 
 #: C:/Program Files/Git/resources/views/snippets/missions/modals.twig
 msgid "Delete routine"
-msgstr "Supprimer l’automatisme"
+msgstr "Supprimer la Routine"
 
 #: C:/Program Files/Git/resources/views/snippets/missions/modals.twig
 msgid "It will no longer run and the approval given for it is withdrawn. Results already delivered stay in the conversation."
@@ -31840,7 +31840,7 @@ msgstr "Ce compte ne porte aucune action pour cet usage."
 
 #: C:/Program Files/Git/resources/views/templates/app/missions.twig
 msgid "Work an Agent redoes without you. To create one, ask for it in a conversation: “redo this report every Monday”."
-msgstr "Le travail qu’un Agent refait sans vous. Pour en créer un, demandez-le dans une conversation : « refais ce rapport chaque lundi »."
+msgstr "Une Routine, c’est un travail qu’un Agent refait sans vous. Pour en créer une, demandez-la dans une conversation : « refais ce rapport chaque lundi »."
 
 #: C:/Program Files/Git/resources/views/templates/app/missions.twig
 msgid "Ask for one in a conversation. Each result will come back there."
@@ -31872,7 +31872,7 @@ msgstr "Précision transmise"
 
 #: C:/Program Files/Git/resources/assets/js/app/agent-thread.js
 msgid "Agent mode unavailable"
-msgstr "Mode agent indisponible"
+msgstr "Mode Agent indisponible"
 
 #: C:/Program Files/Git/resources/assets/js/app/agent-thread.js
 msgid "Loading tracking…"
@@ -31900,7 +31900,7 @@ msgstr "Arrêt demandé."
 
 #: C:/Program Files/Git/resources/assets/js/app/agent-thread.js
 msgid "Resume prepared."
-msgstr "Reprise préparée."
+msgstr "Le passage reprend."
 
 #: C:/Program Files/Git/resources/assets/js/app/agent-thread.js
 msgid "Deliverable shared with your workspace."
@@ -31908,7 +31908,7 @@ msgstr "Livrable partagé avec votre espace."
 
 #: C:/Program Files/Git/resources/assets/js/app/agent-thread.js
 msgid "You no longer have access to this work."
-msgstr "Vous n’avez plus accès à ce travail."
+msgstr "Vous n’avez plus accès à ce passage."
 
 #: C:/Program Files/Git/resources/assets/js/app/agent-thread.js
 msgid "History was refreshed after archiving."
@@ -32091,22 +32091,22 @@ msgstr "Impossible d’enregistrer cet agent."
 
 #: C:/Program Files/Git/resources/assets/js/app/tool-labels.js
 msgid "Calls an agent"
-msgstr "Fait appel à un agent"
+msgstr "Fait appel à un Agent"
 
 #: C:/Program Files/Git/resources/assets/js/app/tool-labels.js
 msgid "Preparing the agent’s work…"
-msgstr "Préparation du travail de l’agent…"
+msgstr "Préparation de l’Agent…"
 
 #: C:/Program Files/Git/resources/assets/js/app/tool-labels.js
 msgid "Propose un automatisme"
 msgstr "Propose un automatisme"
 
 msgid "Suggests an automation"
-msgstr "Propose un automatisme"
+msgstr "Propose une Routine"
 
 #: C:/Program Files/Git/resources/assets/js/app/tool-labels.js
 msgid "Preparing the routine…"
-msgstr "Préparation de l’automatisme…"
+msgstr "Préparation de la Routine…"
 
 #: C:/Program Files/Git/resources/assets/js/app/tool-labels.js
 msgid "Deliverable saved"
@@ -32118,7 +32118,7 @@ msgstr "Dépôt du livrable…"
 
 #: C:/Program Files/Git/resources/assets/js/app/agent-thread.js
 msgid "This work was deleted. Deliverables it already saved stay in the Library."
-msgstr "Ce travail a été effacé. Ses livrables déjà déposés restent dans la Bibliothèque."
+msgstr "Ce passage a été effacé. Les fichiers qu’il a déjà déposés restent dans la Bibliothèque."
 
 #: C:/Program Files/Git/resources/views/snippets/agents/admin-engine.twig
 msgid "Cache write, 5 minutes"
@@ -32153,7 +32153,7 @@ msgstr "Budget maximum"
 
 #: /resources/views/snippets/chat/agent-call.twig
 msgid "The Agent stops at this amount. Only what it uses is charged."
-msgstr "L’Agent s’arrête à ce montant. Seul ce qu’il utilise est débité."
+msgstr "L’Agent s’arrête à ce montant. Seuls les crédits utilisés sont comptés."
 
 #: /resources/views/snippets/chat/agent-call.twig
 msgid "Available:"
@@ -32165,7 +32165,7 @@ msgstr "Budget :"
 
 #: /resources/views/snippets/chat/message-work-actions.twig
 msgid "The budget set for this work has been reached. It only resumes if you raise it."
-msgstr "Le budget fixé pour ce travail est atteint. Il ne reprend que si vous l’augmentez."
+msgstr "Le budget prévu pour ce passage est atteint. Il ne reprend que si vous l’augmentez."
 
 #: /resources/views/snippets/chat/message-work-actions.twig
 msgid "Credits to add"
@@ -32177,19 +32177,19 @@ msgstr "Ajouter au budget"
 
 #: /resources/views/snippets/chat/agent-schedule.twig
 msgid "Budget per run"
-msgstr "Budget par exécution"
+msgstr "Crédits max. par passage"
 
 #: /resources/views/snippets/chat/agent-schedule.twig
 msgid "Each run stops at this amount. Only what it uses is charged."
-msgstr "Chaque exécution s’arrête à ce montant. Seul ce qu’elle utilise est débité."
+msgstr "Chaque passage s’arrête à ce montant. Seuls les crédits utilisés sont comptés."
 
 #: /resources/views/snippets/chat/agent-schedule.twig
 msgid "Budget per run:"
-msgstr "Budget par exécution :"
+msgstr "Budget par passage :"
 
 #: /resources/views/templates/app/missions.twig
 msgid "credits per run"
-msgstr "crédits par exécution"
+msgstr "crédits max. par passage"
 
 #: /resources/views/snippets/agents/admin-engine.twig
 msgid "Générer des images et des vidéos"
@@ -32258,7 +32258,7 @@ msgid "An item chosen from the Library can’t be found."
 msgstr "Un élément choisi dans la Bibliothèque est introuvable."
 
 msgid "Images go to the chat and the Agent; videos and audio go to the Agent"
-msgstr "Les images vont au chat et à l’Agent ; les vidéos et les sons, à l’Agent"
+msgstr "Les images vont au Chat et à l’Agent ; les vidéos et les sons, à l’Agent"
 
 msgid "Minute"
 msgstr "Minute"
@@ -32289,11 +32289,11 @@ msgstr "Routines"
 
 msgctxt "button"
 msgid "Nouvelle routine"
-msgstr "Nouvelle routine"
+msgstr "Nouvelle Routine"
 
 msgctxt "button"
 msgid "New routine"
-msgstr "Nouvelle routine"
+msgstr "Nouvelle Routine"
 
 msgctxt "button"
 msgid "Agent routine"
@@ -32321,11 +32321,11 @@ msgstr "Ouvrir la conversation"
 
 msgctxt "heading"
 msgid "No routines yet"
-msgstr "Aucune routine pour l’instant"
+msgstr "Aucune Routine pour l’instant"
 
 msgctxt "heading"
 msgid "Delete routine"
-msgstr "Supprimer la routine"
+msgstr "Supprimer la Routine"
 
 msgid "What runs without you: a watch monitors your topics, an Agent routine repeats a task at a set time. Each result waits for you here or in its conversation."
 msgstr "Ce qui tourne sans vous : une veille surveille vos sujets, une routine d’Agent refait une tâche à l’heure dite. Chaque résultat vous attend ici ou dans sa conversation."
@@ -32349,13 +32349,13 @@ msgid "Créez une veille, ou demandez une routine à un Agent dans une conversat
 msgstr "Créez une veille, ou demandez une routine à un Agent dans une conversation. Elles apparaîtront ici."
 
 msgid "No routines match this search."
-msgstr "Aucune routine ne correspond à cette recherche."
+msgstr "Aucune Routine ne correspond à cette recherche."
 
 msgid "Ouvrir la conversation de :name"
 msgstr "Ouvrir la conversation de :name"
 
 msgid "It won’t run again and the authorization given for it is withdrawn. Results already delivered stay in their conversation."
-msgstr "Elle ne se lancera plus et l’accord donné pour elle est retiré. Les résultats déjà rendus restent dans leur conversation."
+msgstr "Elle ne se lancera plus et son budget autorisé est retiré. Les résultats déjà rendus restent dans leur conversation."
 
 msgid "Il travaillera sans vous et rendra chaque résultat dans cette conversation. Vous pourrez le suspendre ou le supprimer dans Routines."
 msgstr "Il travaillera sans vous et rendra chaque résultat dans cette conversation. Vous pourrez le suspendre ou le supprimer dans Routines."
@@ -32364,13 +32364,13 @@ msgid "Manage in Routines"
 msgstr "Gérer dans Routines"
 
 msgid "Manage routines"
-msgstr "Gérer les routines"
+msgstr "Gérer les Routines"
 
 msgid "Routines"
 msgstr "Routines"
 
 msgid "No routines in this conversation. Try asking: “redo this report every Monday”."
-msgstr "Aucune routine dans cette conversation. Demandez par exemple : « refais ce rapport chaque lundi »."
+msgstr "Aucune Routine dans cette conversation. Demandez par exemple : « refais ce rapport chaque lundi »."
 
 msgid "Routine"
 msgstr "Routine"
@@ -32397,7 +32397,7 @@ msgid "Reprise à confirmer"
 msgstr "Reprise à confirmer"
 
 msgid "Resume to confirm"
-msgstr "Reprise à confirmer"
+msgstr "À relancer"
 
 msgid "État inconnu"
 msgstr "État inconnu"
@@ -32414,7 +32414,7 @@ msgstr "Comportement"
 
 msgctxt "button"
 msgid "Behavior"
-msgstr "Comportement"
+msgstr "Budget"
 
 msgctxt "button"
 msgid "Notifications"
@@ -32426,11 +32426,11 @@ msgstr "Routine"
 
 msgctxt "heading"
 msgid "Nouvelle routine"
-msgstr "Nouvelle routine"
+msgstr "Nouvelle Routine"
 
 msgctxt "heading"
 msgid "New routine"
-msgstr "Nouvelle routine"
+msgstr "Nouvelle Routine"
 
 msgctxt "heading"
 msgid "Planification"
@@ -32442,7 +32442,7 @@ msgstr "Planification"
 
 msgctxt "label"
 msgid "Trigger"
-msgstr "Déclencheur"
+msgstr "Quand la lancer"
 
 msgctxt "label"
 msgid "Jour"
@@ -32458,7 +32458,7 @@ msgstr "Budget maximum par exécution"
 
 msgctxt "label"
 msgid "Maximum budget per run"
-msgstr "Budget maximum par exécution"
+msgstr "Crédits max. par passage"
 
 msgctxt "placeholder"
 msgid "Morning briefing"
@@ -32466,7 +32466,7 @@ msgstr "Briefing du matin"
 
 msgctxt "placeholder"
 msgid "Describe what the Agent should do on each run."
-msgstr "Décrivez ce que l’Agent doit faire à chaque exécution."
+msgstr "Décrivez ce que l’Agent doit faire à chaque passage."
 
 msgctxt "placeholder"
 msgid "Dossier"
@@ -32491,7 +32491,7 @@ msgid "Create a watch or an Agent routine. They’ll show up here."
 msgstr "Créez une veille ou une routine d’Agent. Elles apparaîtront ici."
 
 msgid "Edit routine :name"
-msgstr "Modifier la routine :name"
+msgstr "Modifier la Routine :name"
 
 msgid "Breadcrumb"
 msgstr "Fil d’Ariane"
@@ -32512,19 +32512,19 @@ msgid "Once"
 msgstr "Une seule fois"
 
 msgid "Routine settings"
-msgstr "Réglages de la routine"
+msgstr "Réglages de la Routine"
 
 msgid "Left empty: three times the estimate for one run. Each run stops at this amount; only what it uses is charged."
-msgstr "Laissé vide : trois fois l’estimation d’une exécution. Chaque exécution s’arrête à ce montant ; seul ce qu’elle utilise est débité."
+msgstr "Laissé vide : trois fois l’estimation d’un passage. Chaque passage s’arrête à ce montant ; seuls les crédits utilisés sont comptés."
 
 msgid "Notify me when this routine finishes"
-msgstr "Me notifier lorsque cette routine se termine"
+msgstr "Me prévenir quand cette Routine se termine"
 
 msgid "Un e-mail à la fin de chaque exécution, avec le lien vers son résultat."
 msgstr "Un e-mail à la fin de chaque exécution, avec le lien vers son résultat."
 
 msgid "The Agent works without asking you during runs, including when its tools write or send something."
-msgstr "L’Agent travaille sans vous demander pendant les exécutions, y compris quand ses outils écrivent ou envoient quelque chose."
+msgstr "L’Agent travaille sans vous demander pendant ses passages, y compris quand ses outils écrivent ou envoient quelque chose."
 
 msgid "Once, on :date at :time"
 msgstr "Une seule fois, le :date à :time"
@@ -32539,7 +32539,7 @@ msgid "Routine created."
 msgstr "Routine créée."
 
 msgid "Run started. The result will be sent to you."
-msgstr "Exécution lancée. Le résultat vous sera envoyé."
+msgstr "Passage lancé. Le résultat vous sera envoyé."
 
 msgctxt "placeholder"
 msgid "Agent"
@@ -32550,13 +32550,13 @@ msgid "Extend by one year"
 msgstr "Prolonger d’un an"
 
 msgid "No runs yet. “Run now” starts one right away."
-msgstr "Aucune exécution pour l’instant. « Lancer maintenant » en démarre une tout de suite."
+msgstr "Aucun passage pour l’instant. Menu « ⋮ » › « Lancer une fois maintenant » en lance un tout de suite."
 
 msgid "Open the run from :date"
-msgstr "Ouvrir l’exécution du :date"
+msgstr "Ouvrir le passage du :date"
 
 msgid "It will work without you. Each run opens its own conversation, which you’ll find in Routines along with its settings."
-msgstr "Il travaillera sans vous. Chaque exécution ouvre sa propre conversation, que vous retrouverez dans Routines avec ses réglages."
+msgstr "Il travaillera sans vous. Chaque passage ouvre sa propre conversation, que vous retrouverez dans Routines avec ses réglages."
 
 msgid "Delivered"
 msgstr "Livré"
@@ -32565,10 +32565,10 @@ msgid "Done, no file"
 msgstr "Terminé, sans fichier"
 
 msgid "Arrêté au plafond"
-msgstr "Arrêté au plafond"
+msgstr "Arrêté : budget atteint"
 
 msgid "Stopped at the cap"
-msgstr "Arrêté au plafond"
+msgstr "Arrêté : budget atteint"
 
 msgid "Échoué"
 msgstr "Échoué"
@@ -32610,13 +32610,13 @@ msgid "Add a connector"
 msgstr "Ajouter un connecteur"
 
 msgid "The tools the Agent can use during each run, with your connections."
-msgstr "Les outils que l’Agent peut utiliser pendant chaque exécution, avec vos connexions."
+msgstr "Les outils que l’Agent peut utiliser pendant chaque passage, avec vos connexions."
 
 msgid "Remove :name"
 msgstr "Retirer :name"
 
 msgid "This Agent has no connectors. Your administrator can allow some on its page."
-msgstr "Cet Agent n’a aucun connecteur. Votre administrateur peut lui en permettre dans sa fiche."
+msgstr "Cet Agent n’a aucun connecteur. Ajoutez-lui des connecteurs sur sa fiche, ou demandez-le au propriétaire de l’espace."
 
 msgid "Not connected yet:"
 msgstr "Pas encore connectés :"
@@ -32640,16 +32640,16 @@ msgid "No tools are enabled. Enable some in Settings › Composio."
 msgstr "Aucun outil n’est ouvert. Ouvrez-en dans Réglages › Composio."
 
 msgid "The Agent emails you a one-line summary at the end of each run, with a link to its conversation. A failure is always reported."
-msgstr "L’Agent vous envoie par e-mail un résumé d’une ligne à la fin de chaque exécution, avec le lien vers sa conversation. Un échec est toujours signalé."
+msgstr "L’Agent vous envoie par e-mail un résumé d’une ligne à la fin de chaque passage, avec le lien vers sa conversation. Un échec est toujours signalé."
 
 msgid "Only when there’s something to report"
 msgstr "Seulement s’il y a quelque chose à signaler"
 
 msgid "For a routine that monitors something: no message when the Agent found nothing new."
-msgstr "Pour une routine qui surveille quelque chose : pas de message quand l’Agent n’a rien trouvé de nouveau."
+msgstr "Pour une Routine qui surveille quelque chose : pas de message quand l’Agent n’a rien trouvé de nouveau."
 
 msgid "No schedule: only on another trigger"
-msgstr "Sans planification : seulement sur un autre déclencheur"
+msgstr "Sans horaire : seulement sur un événement"
 
 msgid "Nouvelle version SharePoint"
 msgstr "Nouvelle version SharePoint"
@@ -32661,19 +32661,19 @@ msgid "Call through the API"
 msgstr "Appeler via l’API"
 
 msgid "Token copied."
-msgstr "Jeton copié."
+msgstr "Clé copiée."
 
 msgid "Copy the token manually."
-msgstr "Copiez le jeton à la main."
+msgstr "Copiez la clé à la main."
 
 msgid "Extra details for this run"
-msgstr "Précision pour cette exécution"
+msgstr "Précision pour ce passage"
 
 msgid "API call"
 msgstr "Appel via l’API"
 
 msgid "No trigger"
-msgstr "Sans déclencheur"
+msgstr "Sans moment choisi"
 
 msgid "No schedule"
 msgstr "Aucune planification"
@@ -32682,13 +32682,13 @@ msgid "In the routine’s folder. The document received is attached to the run."
 msgstr "Dans le dossier de la routine. Le document reçu est joint à l’exécution."
 
 msgid "The token will be generated when you save."
-msgstr "Le jeton sera généré lors de l’enregistrement."
+msgstr "La clé sera créée à l’enregistrement."
 
 msgid "Token ending in"
-msgstr "Jeton se terminant par"
+msgstr "Clé se terminant par"
 
 msgid "Replace the token when saving"
-msgstr "Remplacer le jeton à l’enregistrement"
+msgstr "Remplacer la clé à l’enregistrement"
 
 msgid "Remove the API call"
 msgstr "Retirer l’appel via l’API"
@@ -32697,17 +32697,17 @@ msgid "Ajouter un autre déclencheur"
 msgstr "Ajouter un autre déclencheur"
 
 msgid "Add another trigger"
-msgstr "Ajouter un autre déclencheur"
+msgstr "Lancer aussi quand…"
 
 msgid "Choose a folder first."
 msgstr "Choisissez d’abord un dossier."
 
 msgctxt "heading"
 msgid "Routine token"
-msgstr "Jeton de la routine"
+msgstr "Clé de la Routine"
 
 msgid "Copy it now: it won’t be shown again. It lets you start this routine, and this routine only."
-msgstr "Copiez-le maintenant : il ne sera plus affiché. Il permet de lancer cette routine, et elle seule."
+msgstr "Copiez-la maintenant : elle ne sera plus affichée. Elle permet de lancer cette Routine, et elle seule."
 
 msgctxt "label"
 msgid "Token"
@@ -32719,7 +32719,7 @@ msgstr "Exemple d’appel"
 
 msgctxt "button"
 msgid "I’ve copied the token"
-msgstr "J’ai copié le jeton"
+msgstr "J’ai copié la clé"
 
 msgid "Suggested when the user doesn’t choose one in the chat."
 msgstr "Proposé quand l’utilisateur n’en choisit pas dans le chat."
@@ -32737,7 +32737,7 @@ msgid "It works without asking, within the limit below."
 msgstr "Il travaille sans demander, dans la limite ci-dessous."
 
 msgid "Maximum budget per run"
-msgstr "Budget maximum par exécution"
+msgstr "Crédits max. par passage"
 
 msgid "No cap"
 msgstr "Sans limite"
@@ -32758,7 +32758,7 @@ msgid "Maximum set by your administrator for this Agent:"
 msgstr "Maximum fixé par votre administrateur pour cet Agent :"
 
 msgid "No Agent can run on its own. Your administrator can enable one on its page."
-msgstr "Aucun Agent n’est automatisable. Votre administrateur peut en ouvrir un dans sa fiche."
+msgstr "Aucun Agent ne peut encore travailler seul. Activez « Peut travailler seul » sur la fiche d’un Agent, ou demandez-le au propriétaire de l’espace."
 
 msgctxt "label"
 msgid "Active routines per workspace"
@@ -32871,7 +32871,7 @@ msgid "The template couldn’t be removed."
 msgstr "Le modèle n’a pas pu être retiré."
 
 msgid "On another trigger"
-msgstr "Sur un autre déclencheur"
+msgstr "Seulement sur un événement"
 
 msgid "Customize in Routines"
 msgstr "Personnaliser dans Routines"
@@ -32977,16 +32977,16 @@ msgid "Too many files analysed in a short time. Wait a moment, then try again."
 msgstr "Trop de fichiers analysés en peu de temps. Patientez un instant, puis réessayez."
 
 msgid "The Agent reads with these connectors without asking you during runs. It can’t send, edit or delete anything there."
-msgstr "L’Agent lit avec ces connecteurs sans vous demander pendant les exécutions. Il ne peut rien y envoyer, modifier ni supprimer."
+msgstr "L’Agent lit avec ces connecteurs sans vous demander pendant ses passages. Il ne peut rien y envoyer, modifier ni supprimer."
 
 msgid "to connect"
 msgstr "à connecter"
 
 msgid "View routine"
-msgstr "Voir la routine"
+msgstr "Voir la Routine"
 
 msgid "Recent runs cost up to :cost credits against a budget of :cap. Raise it to avoid runs stopping at the cap."
-msgstr "Les dernières exécutions ont coûté jusqu’à :cost crédits pour un budget de :cap. Relevez-le pour éviter les arrêts au plafond."
+msgstr "Les derniers passages ont coûté jusqu’à :cost crédits pour un budget de :cap. Relevez-le pour éviter que les passages s’arrêtent avant la fin."
 
 msgid "Raise to :n credits"
 msgstr "Porter à :n crédits"
@@ -32998,7 +32998,7 @@ msgid "Folder"
 msgstr "Dossier"
 
 msgid "Delivered · cap reached"
-msgstr "Livré · plafond atteint"
+msgstr "Livré · budget atteint"
 
 msgid "every :count days"
 msgstr "tous les :count jours"
@@ -33337,22 +33337,22 @@ msgid "delivered, then stopped at its budget"
 msgstr "livré, puis arrêté à son budget"
 
 msgid "Your routine"
-msgstr "Votre routine"
+msgstr "Votre Routine"
 
 msgid "finished"
 msgstr "terminé"
 
 msgid "Run :outcome."
-msgstr "L’exécution est :outcome."
+msgstr "Résultat du passage : :outcome."
 
 msgid "Run finished."
-msgstr "L’exécution est terminée."
+msgstr "Le passage est terminé."
 
 msgid "the workspace balance no longer covers a run"
-msgstr "le solde de l’espace ne couvre plus une exécution"
+msgstr "les crédits de l’espace ne suffisent plus pour un passage"
 
 msgid "its authorization has expired"
-msgstr "son autorisation est arrivée à échéance"
+msgstr "son budget autorisé a expiré"
 
 msgid "its Agent is no longer available"
 msgstr "son Agent n’est plus disponible"
@@ -33364,10 +33364,10 @@ msgid "its Agent’s model is no longer in your plan"
 msgstr "le modèle de son Agent n’est plus dans votre forfait"
 
 msgid "its Agent can no longer run on its own"
-msgstr "son Agent n’est plus automatisable"
+msgstr "son Agent ne peut plus travailler seul"
 
 msgid "the workspace has reached the number of routine runs allowed per day; it will resume at its next scheduled time"
-msgstr "l’espace a atteint le nombre d’exécutions de routines permis par jour ; elle reprendra au prochain rendez-vous"
+msgstr "l’espace a atteint le nombre de passages de Routines permis par jour ; elle reprendra au prochain rendez-vous"
 
 msgid "an error interrupted it"
 msgstr "une erreur l’a interrompue"
@@ -33376,25 +33376,25 @@ msgid "“:name” — :summary"
 msgstr "« :name » — :summary"
 
 msgid "Your routine “:name”: :outcome."
-msgstr "Votre routine « :name » : :outcome."
+msgstr "Votre Routine « :name » : :outcome."
 
 msgid "Open the run"
-msgstr "Ouvrir l’exécution"
+msgstr "Ouvrir le passage"
 
 msgid "to read the details and continue the conversation. Sign-in required."
-msgstr "pour lire le détail et poursuivre la conversation. Une connexion est nécessaire."
+msgstr "pour lire le détail et poursuivre la conversation. Connexion requise."
 
 msgid "Avatawork — the routine “:name” has stopped"
-msgstr "Avatawork — la routine « :name » s’est arrêtée"
+msgstr "Avatawork — la Routine « :name » est arrêtée"
 
 msgid "Your routine “:name” no longer runs: :reason."
-msgstr "Votre routine « :name » ne s’exécute plus : :reason."
+msgstr "Votre Routine « :name » est arrêtée : :reason."
 
 msgid "Open your routines"
-msgstr "Ouvrir vos routines"
+msgstr "Ouvrir vos Routines"
 
 msgid "to resume or edit it. Sign-in required."
-msgstr "pour la reprendre ou la modifier. Une connexion est nécessaire."
+msgstr "pour la reprendre ou la modifier. Connexion requise."
 
 msgid "[Critical watch] :name — :count signals"
 msgstr "[Veille critique] :name — :count signaux"
@@ -33487,7 +33487,7 @@ msgid "All folders, paginated to keep the page fast."
 msgstr "Tous les dossiers, paginés pour garder la page rapide."
 
 msgid "Chat conversations linked to the folder."
-msgstr "Conversations de chat liées au dossier."
+msgstr "Conversations du Chat liées au dossier."
 
 msgid "Documents linked to the folder."
 msgstr "Documents liés au dossier."
@@ -33595,7 +33595,7 @@ msgid "Import started in the background."
 msgstr "Import lancé en arrière-plan."
 
 msgid "Not enough credits. Top up your balance, then resume this import."
-msgstr "Crédits insuffisants. Rechargez le solde puis reprenez cet import."
+msgstr "Crédits insuffisants. Ajoutez des crédits, puis reprenez cet import."
 
 msgid "The background import failed."
 msgstr "L’import en arrière-plan a échoué."
@@ -33649,7 +33649,7 @@ msgid "Task updated."
 msgstr "Tâche mise à jour."
 
 msgid "Capture a task to start the work in a document."
-msgstr "Capturez une tâche pour lancer le travail dans un document."
+msgstr "Aucune tâche ouverte. Ajoutez-en une avec « + Tâche »."
 
 msgid "No tasks scheduled for today. Add a date to a task to see it here."
 msgstr "Aucune tâche prévue aujourd’hui. Ajoutez une date à une tâche pour la voir ici."
@@ -33658,7 +33658,7 @@ msgid "Tasks with a future due date will show up here."
 msgstr "Les tâches avec une échéance future apparaîtront ici."
 
 msgid "Pending tasks will stay grouped here."
-msgstr "Les tâches en attente resteront regroupées ici."
+msgstr "Aucune tâche en attente. Passez une tâche « En attente » quand elle attend quelque chose."
 
 msgid "Completed tasks will remain available here."
 msgstr "Les tâches terminées resteront consultables ici."
@@ -34114,7 +34114,7 @@ msgid "The model used for this message is no longer available. Avatawork is usin
 msgstr "Le modèle utilisé par ce message n’est plus disponible. Avatawork utilise le modèle sélectionné."
 
 msgid "No chat models are available on your plan."
-msgstr "Aucun modèle de chat n’est disponible dans votre forfait."
+msgstr "Aucun modèle de Chat n’est disponible dans votre forfait."
 
 msgid "This action couldn’t be applied."
 msgstr "Cette action n’a pas pu être appliquée."
@@ -36691,7 +36691,7 @@ msgid "Authorization saved."
 msgstr "Autorisation enregistrée."
 
 msgid "Authorization revoked."
-msgstr "Autorisation révoquée."
+msgstr "Accès retiré."
 
 msgid "Open Avatawork over a secure connection to save this authorization."
 msgstr "Ouvrez Avatawork avec une connexion sécurisée pour enregistrer cette autorisation."
@@ -36700,7 +36700,7 @@ msgid "It asks you before each change."
 msgstr "Il vous demande avant chaque modification."
 
 msgid "An automatic review decides for you on sensitive actions, and hands control back to you if it refuses three times."
-msgstr "Une relecture automatique décide à votre place pour les actions sensibles, et vous rend la main si elle refuse trois fois."
+msgstr "Une relecture automatique décide pour vous des actions sensibles. Si elle refuse trois fois, elle vous rend la main."
 
 msgid "It acts without asking and never interrupts you, not even for a question."
 msgstr "Il agit sans rien demander et ne vous interrompt jamais, pas même pour une question."
@@ -36709,10 +36709,10 @@ msgid "Accept changes"
 msgstr "Accepter les modifications"
 
 msgid "Deliverable saved, then stopped at the routine’s cap. If this keeps happening, raise its budget in Routines, Behavior tab."
-msgstr "Livrable déposé, puis arrêt au plafond de la routine. Si cela se répète, relevez son budget dans Routines, onglet Comportement."
+msgstr "Le fichier est prêt, puis la Routine s’est arrêtée : budget atteint. Si cela se répète, relevez son budget dans Routines, onglet Budget."
 
 msgid "Stopped at the routine’s cap. Raise its budget in Routines, Behavior tab."
-msgstr "Arrêtée au plafond de la routine. Relevez son budget dans Routines, onglet Comportement."
+msgstr "Arrêtée : la Routine a atteint son budget. Relevez-le dans Routines, onglet Budget."
 
 msgid "Aborted"
 msgstr "Annulé"
@@ -37237,7 +37237,7 @@ msgid "Corrected cost: :corrected · Refunded: :refunded · Absorbed: :absorbed"
 msgstr "Coût corrigé : :corrected · Restitué : :refunded · Absorbé : :absorbed"
 
 msgid "Running a command"
-msgstr "Exécution d’une commande"
+msgstr "Commande en cours"
 
 msgid "Searching the web"
 msgstr "Recherche sur le Web"
@@ -37297,7 +37297,7 @@ msgid "Loading memory…"
 msgstr "Chargement de la mémoire…"
 
 msgid "Find the preferences and knowledge your agents keep from one mission to the next."
-msgstr "Retrouvez les préférences et les connaissances que vos agents conservent entre leurs missions."
+msgstr "Retrouvez les préférences et les connaissances que vos Agents gardent d’un passage à l’autre."
 
 msgid "No memories yet"
 msgstr "Aucune mémoire pour le moment"
@@ -37309,7 +37309,7 @@ msgid "Awaiting review"
 msgstr "À examiner"
 
 msgid "No accessible items for this scope."
-msgstr "Aucun élément accessible pour cette portée."
+msgstr "Aucun élément."
 
 msgid "Create memory"
 msgstr "Créer la mémoire"
@@ -37318,7 +37318,7 @@ msgid "A new memory to review"
 msgstr "Une nouvelle mémoire à examiner"
 
 msgid "Review the texts before making this memory available to future missions."
-msgstr "Relisez les textes avant de rendre cette mémoire disponible pour les prochaines missions."
+msgstr "Relisez les textes avant de rendre cette mémoire disponible pour les prochains passages."
 
 msgid "Accept memory"
 msgstr "Accepter la mémoire"
@@ -37333,7 +37333,7 @@ msgid "Export memory"
 msgstr "Exporter"
 
 msgid "Consolidate"
-msgstr "Consolider"
+msgstr "Ranger"
 
 msgid "Delete this text"
 msgstr "Supprimer ce texte"
@@ -37351,13 +37351,13 @@ msgid "Context to pass on"
 msgstr "Contexte à transmettre"
 
 msgid "Create mission"
-msgstr "Créer la mission"
+msgstr "Lancer"
 
 msgid "Consolidate a memory"
-msgstr "Consolider une mémoire"
+msgstr "Ranger une mémoire"
 
 msgid "Reserve and consolidate"
-msgstr "Réserver et consolider"
+msgstr "Réserver et ranger"
 
 msgid "Writing preferences"
 msgstr "Préférences de rédaction"
@@ -37372,7 +37372,7 @@ msgid "A folder"
 msgstr "Un dossier"
 
 msgid "Retention in days"
-msgstr "Conservation en jours"
+msgstr "Garder pendant (jours)"
 
 msgid "The memory will be erased at the end of this period."
 msgstr "La mémoire sera effacée à la fin de cette durée."
@@ -37396,16 +37396,16 @@ msgid "New instructions"
 msgstr "Nouvelle consigne"
 
 msgid "What Claude should continue or improve…"
-msgstr "Ce que Claude doit poursuivre ou améliorer…"
+msgstr "Ce que l’Agent doit poursuivre ou améliorer…"
 
 msgid "What knowledge should be kept or improved?"
 msgstr "Quelles connaissances faut-il conserver ou améliorer ?"
 
 msgid "Credit cap"
-msgstr "Plafond de crédits"
+msgstr "Budget en crédits"
 
 msgid "This amount will be reserved before the run starts."
-msgstr "Ce montant sera réservé avant le lancement."
+msgstr "Ce montant sera réservé avant le début du passage."
 
 msgid "The memory and all its versions will be permanently erased. This can’t be undone."
 msgstr "La mémoire et toutes ses versions seront définitivement effacées. Cette action est irréversible."
@@ -37417,7 +37417,7 @@ msgid "Evaluations"
 msgstr "Évaluations"
 
 msgid "These automatic evaluations are separate from your approvals."
-msgstr "Ces évaluations automatiques sont distinctes de vos validations."
+msgstr "Ces évaluations automatiques sont distinctes de vos accords."
 
 msgid "Evaluation :number"
 msgstr "Évaluation :number"
@@ -37501,7 +37501,7 @@ msgid ":label: a list is expected."
 msgstr ":label : une liste est attendue."
 
 msgid "MCP connections"
-msgstr "Connexions MCP"
+msgstr "Autres outils reliés"
 
 msgid "5-minute cache write"
 msgstr "écriture cache 5 minutes"
@@ -37561,13 +37561,13 @@ msgid "Describe what this skill or extension does."
 msgstr "Décrivez le rôle de cette compétence ou extension."
 
 msgid "Avatawork — a mission was updated"
-msgstr "Avatawork — une mission a été mise à jour"
+msgstr "Avatawork — du nouveau sur le travail d’un Agent"
 
 msgid "One of your missions needs your input."
-msgstr "Une de vos missions attend votre intervention."
+msgstr "Un de vos Agents attend votre réponse."
 
 msgid "One of your missions has finished running."
-msgstr "Une de vos missions a terminé son exécution."
+msgstr "Un de vos Agents a terminé."
 
 msgid "<a href=\":url\">View progress in Avatawork</a>. You need to sign in and have viewing rights."
 msgstr "<a href=\":url\">Consulter le suivi dans Avatawork</a>. Une connexion et les droits de consultation sont nécessaires."
@@ -37579,13 +37579,13 @@ msgid "Goal reached"
 msgstr "Objectif atteint"
 
 msgid "Iteration limit reached"
-msgstr "Limite d’itérations atteinte"
+msgstr "Nombre d’essais maximal atteint"
 
 msgid "Interrupted"
 msgstr "Interrompu"
 
 msgid "Evaluation in progress"
-msgstr "Évaluation en cours"
+msgstr "Relecture en cours"
 
 msgid "Retained"
 msgstr "Conservé"
@@ -37600,16 +37600,16 @@ msgid "Refused"
 msgstr "Refusée"
 
 msgid "New starts aren’t open yet for this workspace."
-msgstr "Les nouveaux départs ne sont pas encore ouverts pour cet espace."
+msgstr "Les Agents ne peuvent pas encore travailler dans cet espace. Demandez à votre administrateur."
 
 msgid "This assistant still needs to be approved by your admin."
-msgstr "Cet assistant doit encore être validé par votre administrateur."
+msgstr "Cet Agent doit encore être autorisé par votre administrateur."
 
 msgid "The budget authorization needs to be renewed."
-msgstr "L’autorisation de budget doit être renouvelée."
+msgstr "Le budget autorisé a expiré. Ouvrez la Routine, puis choisissez « Prolonger d’un an »."
 
 msgid "Enter a cap per request, a total budget and an end date."
-msgstr "Indiquez un plafond par demande, un budget total et une date de fin."
+msgstr "Indiquez un budget par passage, un budget total et une date de fin."
 
 msgid "A document is no longer accessible. Choose the authorized documents before resuming."
 msgstr "Un document n’est plus accessible. Choisissez les documents autorisés avant de reprendre."
@@ -37621,7 +37621,7 @@ msgid "An operation is still in progress. Try again in a few moments."
 msgstr "Une opération est encore en cours. Réessayez dans quelques instants."
 
 msgid "Stop the current request before preparing a new attempt."
-msgstr "Arrêtez la demande en cours avant de préparer une nouvelle tentative."
+msgstr "Arrêtez le passage en cours avant d’en préparer un nouveau."
 
 msgid "Confirm an available budget before continuing."
 msgstr "Confirmez un budget disponible avant de poursuivre."
@@ -37633,22 +37633,22 @@ msgid "This file exceeds this request’s limits. Split it or select an excerpt.
 msgstr "Ce fichier dépasse les limites de cette demande. Découpez-le ou sélectionnez un extrait."
 
 msgid "Choose an assistant that supports images."
-msgstr "Choisissez un assistant compatible avec les images."
+msgstr "Choisissez un Agent compatible avec les images."
 
 msgid "The content has changed. Review the new proposal before confirming."
 msgstr "Le contenu a changé. Consultez la nouvelle proposition avant de confirmer."
 
 msgid "The work environment expired after inactivity. Restart the request to get a fresh environment."
-msgstr "L’environnement de travail a expiré faute d’activité. Relancez la demande pour repartir sur un environnement neuf."
+msgstr "L’Agent s’est mis en veille faute d’activité. Relancez la demande."
 
 msgid "Check the proposal before starting this job."
-msgstr "Vérifiez la proposition avant de lancer ce travail."
+msgstr "Vérifiez la proposition avant de lancer ce passage."
 
 msgid "This proposal is no longer available. Prepare a new one."
 msgstr "Cette proposition n’est plus disponible. Préparez-en une nouvelle."
 
 msgid "The agent’s configuration has changed. Check the new proposal before starting."
-msgstr "La configuration de l’agent a changé. Vérifiez la nouvelle proposition avant de lancer."
+msgstr "Cet Agent a changé. Vérifiez la nouvelle proposition avant de lancer."
 
 msgid "This proposal has already been started."
 msgstr "Cette proposition a déjà été lancée."
@@ -37657,10 +37657,10 @@ msgid "This proposal was canceled."
 msgstr "Cette proposition a été annulée."
 
 msgid "I couldn’t find a suitable agent. Choose one from the list."
-msgstr "Je n’ai pas identifié un agent adapté. Choisissez-en un dans la liste."
+msgstr "Je n’ai pas trouvé d’Agent adapté. Choisissez-en un dans la liste."
 
 msgid "The proposal has changed. Check the agent before continuing."
-msgstr "La proposition a changé. Vérifiez l’agent avant de continuer."
+msgstr "La proposition a changé. Vérifiez l’Agent avant de continuer."
 
 msgid "Enter a credit budget greater than zero."
 msgstr "Indiquez un budget en crédits supérieur à zéro."
@@ -37669,40 +37669,40 @@ msgid "This budget exceeds your workspace’s available credits."
 msgstr "Ce budget dépasse les crédits disponibles de votre espace."
 
 msgid "This job was deleted or no longer exists."
-msgstr "Ce travail a été effacé ou n’existe plus."
+msgstr "Ce passage a été effacé ou n’existe plus."
 
 msgid "Your workspace is out of credits. Add credits to start this job."
-msgstr "Les crédits de votre espace sont épuisés. Ajoutez des crédits pour lancer ce travail."
+msgstr "Les crédits de votre espace sont épuisés. Ajoutez des crédits pour lancer ce passage."
 
 msgid "This Agent’s engine isn’t connected yet. Your admin needs to enter its key."
 msgstr "Le moteur de cet Agent n’est pas encore connecté. Votre administrateur doit renseigner sa clé."
 
 msgid "This Agent doesn’t allow this mode. Choose another one in the composer."
-msgstr "Cet Agent n’autorise pas ce mode. Choisissez-en un autre dans le composeur."
+msgstr "Cet Agent n’autorise pas ce mode. Choisissez-en un autre dans la barre de message."
 
 msgid "This job no longer exists or you no longer have access to it."
-msgstr "Ce travail n’existe plus ou ne vous est plus accessible."
+msgstr "Ce passage n’existe plus ou ne vous est plus accessible."
 
 msgid "This automation predates Agents and can no longer run. Delete it and ask for it again in a conversation."
-msgstr "Cet automatisme date d’avant les Agents : il ne peut plus se lancer. Supprimez-le et redemandez-le dans une conversation."
+msgstr "Cette Routine date d’avant les Agents : elle ne peut plus se lancer. Supprimez-la et redemandez-la dans une conversation."
 
 msgid "This Agent doesn’t work without you: your admin needs to allow it to run unattended."
-msgstr "Cet Agent ne travaille pas sans vous : votre administrateur doit le rendre automatisable."
+msgstr "Cet Agent ne peut pas travailler seul : activez « Peut travailler seul » sur sa fiche, ou demandez-le au propriétaire de l’espace."
 
 msgid "This budget exceeds the maximum your admin set for this Agent."
 msgstr "Ce budget dépasse le maximum que votre administrateur a fixé pour cet Agent."
 
 msgid "This Agent can’t run every hour."
-msgstr "Cet Agent ne peut pas tourner chaque heure."
+msgstr "Cet Agent ne peut pas travailler chaque heure."
 
 msgid "Your plan doesn’t allow more active routines. Pause one or change your plan."
-msgstr "Votre forfait ne permet pas plus de routines actives. Mettez-en une en pause ou changez de forfait."
+msgstr "Votre forfait ne permet pas plus de Routines actives. Mettez-en une en pause ou changez de forfait."
 
 msgid "Your workspace has reached today’s allowed number of routine runs."
-msgstr "Votre espace a atteint le nombre d’exécutions de routines permis aujourd’hui."
+msgstr "Limite du jour atteinte : votre espace a fait tous les passages de Routines permis aujourd’hui."
 
 msgid "This proposal has expired. Ask for the automation again in the conversation."
-msgstr "Cette proposition a expiré. Redemandez l’automatisme dans la conversation."
+msgstr "Cette proposition a expiré. Redemandez la Routine dans la conversation."
 
 msgid "This proposal is no longer available."
 msgstr "Cette proposition n’est plus disponible."
@@ -37711,67 +37711,67 @@ msgid "Choose a time, and for “just once” a future date."
 msgstr "Choisissez une heure, et pour « une seule fois » une date à venir."
 
 msgid "The end date must come after the start, within one year."
-msgstr "L’échéance doit suivre le départ, dans la limite d’un an."
+msgstr "La date de fin doit être après le début, à moins d’un an."
 
 msgid "Choose a frequency: every day, weekdays, every week or just once."
 msgstr "Choisissez un rythme : chaque jour, en semaine, chaque semaine ou une seule fois."
 
 msgid "Give the routine a name."
-msgstr "Donnez un nom à la routine."
+msgstr "Donnez un nom à la Routine."
 
 msgid "Choose a schedule, or add another trigger."
-msgstr "Choisissez une planification, ou ajoutez un autre déclencheur."
+msgstr "Choisissez quand la Routine se lance : un horaire ou un événement."
 
 msgid "Choose a folder: the event happens in the routine’s folder."
-msgstr "Choisissez un dossier : l’événement se produit dans le dossier de la routine."
+msgstr "Choisissez le dossier à surveiller."
 
 msgid "This trigger isn’t available."
-msgstr "Ce déclencheur n’est pas disponible."
+msgstr "Cet événement n’est pas disponible."
 
 msgid "A chosen connector is no longer allowed for this Agent. Remove it and save again."
 msgstr "Un connecteur choisi n’est plus permis à cet Agent. Retirez-le et enregistrez à nouveau."
 
 msgid "This routine has done its only run. Edit it to schedule it again."
-msgstr "Cette routine a fait son unique exécution. Modifiez-la pour la programmer à nouveau."
+msgstr "Cette Routine a fait son unique passage. Modifiez-la pour la programmer à nouveau."
 
 msgid "The work to redo isn’t described."
-msgstr "Le travail à refaire n’est pas décrit."
+msgstr "Écrivez ce que l’Agent doit faire."
 
 msgid "Choose an Agent that can consolidate a memory."
-msgstr "Choisissez un Agent qui sait consolider une mémoire."
+msgstr "Choisissez un Agent qui sait ranger une mémoire."
 
 msgid "Choose an Agent in your workspace that can take over this job."
 msgstr "Choisissez un Agent de votre espace qui peut reprendre ce travail."
 
 msgid "The Anthropic key isn’t configured on the server yet."
-msgstr "La clé Anthropic n’est pas encore configurée sur le serveur."
+msgstr "Le service de l’Agent n’est pas encore configuré. Prévenez votre administrateur."
 
 msgid "The Anthropic account refuses authentication. Contact your admin."
-msgstr "Le compte Anthropic refuse l’authentification. Contactez votre administrateur."
+msgstr "Le service de l’Agent refuse la connexion. Prévenez votre administrateur."
 
 msgid "This feature isn’t available to the configured Anthropic account."
-msgstr "Cette fonction n’est pas accessible au compte Anthropic configuré."
+msgstr "Cette fonction n’est pas disponible pour cet Agent. Prévenez votre administrateur."
 
 msgid "This agent is no longer active. Choose another agent or ask for it to be reactivated."
-msgstr "Cet agent n’est plus actif. Choisissez un autre agent ou demandez sa réactivation."
+msgstr "Cet Agent n’est plus actif. Choisissez un autre Agent ou demandez sa réactivation."
 
 msgid "This agent’s published configuration must be republished before it can start."
-msgstr "La configuration publiée de cet agent doit être publiée à nouveau avant son lancement."
+msgstr "Cet Agent a changé : votre administrateur doit le republier avant qu’il puisse démarrer."
 
 msgid "This agent can’t be started with a different configuration."
-msgstr "Cet agent ne peut pas être lancé avec une autre configuration."
+msgstr "Cet Agent a changé depuis la proposition. Redemandez-la."
 
 msgid "The memory has changed. Reload its content before trying again."
 msgstr "La mémoire a changé. Rechargez son contenu avant de réessayer."
 
 msgid "This environment’s Linux worker is offline."
-msgstr "Le worker Linux de cet environnement est hors ligne."
+msgstr "Le service de l’Agent est arrêté. Prévenez votre administrateur."
 
 msgid "This Anthropic schedule starts without reserving credits first. Use an Avatawork automation."
-msgstr "Ce calendrier Anthropic démarre sans réservation préalable de crédits. Utilisez un automatisme Avatawork."
+msgstr "Cette planification n’est pas possible ici. Créez une Routine dans Routines."
 
 msgid "Memory consolidation isn’t approved yet for this Agent."
-msgstr "La consolidation de mémoire n’est pas encore validée pour cet Agent."
+msgstr "Le rangement de la mémoire n’est pas encore autorisé pour cet Agent."
 
 msgid "This shared memory is read-only."
 msgstr "Cette mémoire partagée est en lecture seule."
@@ -37780,19 +37780,19 @@ msgid "This memory is no longer accessible."
 msgstr "Cette mémoire n’est plus accessible."
 
 msgid "This memory must be reviewed or its retention period renewed."
-msgstr "Cette mémoire doit être examinée ou sa durée de conservation renouvelée."
+msgstr "Cette mémoire doit être relue, ou gardée plus longtemps."
 
 msgid "The previous attempt’s usage must be checked before resuming. Your input has been kept."
-msgstr "La consommation de la tentative précédente doit être vérifiée avant de reprendre. Votre saisie est conservée."
+msgstr "Nous vérifions ce qu’a coûté le dernier passage. Réessayez dans quelques minutes : votre texte est gardé."
 
 msgid "The provider hasn’t reported this attempt’s usage yet. Resuming is unavailable during this check."
-msgstr "Le fournisseur n’a pas encore communiqué la consommation de cette tentative. La reprise reste indisponible pendant cette vérification."
+msgstr "Le coût de ce passage n’est pas encore connu. Vous pourrez reprendre dans quelques minutes."
 
 msgid "The Agent’s service account has hit a usage or billing limit. Your admin must check it before anything resumes."
-msgstr "Le compte du service de l’Agent a atteint une limite d’usage ou de facturation. Votre administrateur doit le vérifier avant toute reprise."
+msgstr "Le service de l’Agent a atteint une limite d’usage. Votre administrateur doit le vérifier avant toute reprise."
 
 msgid "The start couldn’t be confirmed. A check is needed before restarting."
-msgstr "Le démarrage n’a pas pu être confirmé. Une vérification est nécessaire avant de relancer."
+msgstr "Le démarrage n’a pas pu être confirmé. Nous vérifions : réessayez dans quelques minutes."
 
 msgid "A participant no longer has access to this workspace. Remove them from sharing before resuming."
 msgstr "Un participant n’a plus accès à cet espace. Retirez-le du partage avant de reprendre."
@@ -37813,10 +37813,10 @@ msgid "Choose a start within the document and a length between 1 and 50,000 char
 msgstr "Choisissez un début situé dans le document et une longueur entre 1 et 50 000 caractères."
 
 msgid "This document has no text Avatawork’s readers can use. Import a text version or an excerpt prepared in your editor."
-msgstr "Ce document ne fournit pas de texte exploitable par les lecteurs Avatawork. Importez une version texte ou un extrait préparé dans votre éditeur."
+msgstr "Ce document ne contient pas de texte utilisable par Avatawork. Importez une version texte ou un extrait préparé dans votre éditeur."
 
 msgid "This file exceeds the 50 MB local reading limit. Export a smaller excerpt from your editor, then import it."
-msgstr "Ce fichier dépasse la limite de lecture locale de 50 Mo. Exportez un extrait plus petit dans votre éditeur puis importez-le."
+msgstr "Ce fichier dépasse la limite de 50 Mo. Exportez un extrait plus petit dans votre éditeur puis importez-le."
 
 msgid "Import a non-empty file of 50 MB or less. For a larger document, prepare an excerpt in your editor."
 msgstr "Importez un fichier non vide de 50 Mo maximum. Pour un document plus volumineux, préparez un extrait dans votre éditeur."
@@ -37825,16 +37825,16 @@ msgid "Awaiting update"
 msgstr "En attente de mise à jour"
 
 msgid "One of this agent’s resources is no longer available. Choose another agent or ask for it to be updated."
-msgstr "Une ressource de cet agent n’est plus disponible. Choisissez un autre agent ou demandez sa mise à jour."
+msgstr "Une ressource de cet Agent n’est plus disponible. Choisissez un autre Agent ou demandez sa mise à jour."
 
 msgid "This agent’s model isn’t available in this workspace. Choose another agent or ask for an update."
-msgstr "Le modèle de cet agent n’est pas disponible dans cet espace. Choisissez un autre agent ou demandez une mise à jour."
+msgstr "Le modèle de cet Agent n’est pas disponible dans cet espace. Choisissez un autre Agent ou demandez une mise à jour."
 
 msgid "This Agent’s engine refuses the connection. Your admin needs to check its key."
 msgstr "Le moteur de cet Agent refuse la connexion. Votre administrateur doit vérifier sa clé."
 
 msgid "The Agent’s service isn’t responding right now. Try again in a few minutes: nothing was charged for this failure."
-msgstr "Le service de l’Agent ne répond pas pour le moment. Réessayez dans quelques minutes : rien n’a été facturé pour cet échec."
+msgstr "Le service de l’Agent ne répond pas pour le moment. Réessayez dans quelques minutes : aucun crédit n’a été compté pour cet échec."
 
 msgid "The request didn’t go through. Your input has been kept: you can try again."
 msgstr "La demande n’a pas abouti. Votre saisie est conservée : vous pouvez réessayer."
@@ -37858,7 +37858,7 @@ msgid "The resume is ready."
 msgstr "La reprise est préparée."
 
 msgid "This request is finished. Resume it above, or write to your assistant in the chat."
-msgstr "Cette demande est terminée. Reprenez-la ci-dessus, ou écrivez à votre assistant dans le chat."
+msgstr "Cette demande est terminée. Reprenez-la ci-dessus, ou écrivez dans le Chat."
 
 msgid "Your request has been saved."
 msgstr "Votre demande a été enregistrée."
@@ -37867,7 +37867,7 @@ msgid "The deliverable is shared with your workspace. The request’s tracking s
 msgstr "Le livrable est partagé avec votre espace. Le suivi de la demande reste séparé."
 
 msgid "Automation deleted."
-msgstr "Automatisme supprimé."
+msgstr "Routine supprimée."
 
 msgid "next on :date"
 msgstr "prochaine le :date"
@@ -37981,7 +37981,7 @@ msgid "Only the members you add below have access."
 msgstr "Seuls les membres que vous ajoutez ci-dessous y ont accès."
 
 msgid "The whole workspace"
-msgstr "Tout l’espace de travail"
+msgstr "Tout l’espace"
 
 msgid "Every workspace member has access, at the chosen level."
 msgstr "Chaque membre de l’espace de travail y a accès, au niveau choisi."
@@ -39444,7 +39444,7 @@ msgstr "Les connaissances ne peuvent pas être activées pour le moment."
 
 msgctxt "mcp"
 msgid "MCP connections"
-msgstr "Connexions MCP"
+msgstr "Autres outils reliés"
 
 msgctxt "mcp"
 msgid "Workspace settings"
@@ -39452,7 +39452,7 @@ msgstr "Paramètres de l’espace de travail"
 
 msgctxt "mcp"
 msgid "Connect MCP servers so this workspace's Agents can use their tools."
-msgstr "Branchez des serveurs MCP pour que les Agents de cet espace utilisent leurs outils."
+msgstr "Chacun relie ses propres comptes (Gmail, Outlook, Drive…) ; l’Agent utilise ceux de la personne qui le lance."
 
 msgctxt "mcp"
 msgid "Add a connection"
@@ -39784,19 +39784,19 @@ msgstr "Aucun Agent n’accepte encore les connexions MCP. L’administration de
 
 msgctxt "mcp"
 msgid "An MCP connection of this workspace refused its token. Open Settings › Connectors to reconnect it, then launch again."
-msgstr "Une connexion MCP de cet espace a refusé son jeton. Ouvrez Paramètres › Connecteurs pour la reconnecter, puis relancez."
+msgstr "Un outil relié doit être reconnecté. Ouvrez Paramètres › Connecteurs, puis relancez."
 
 msgctxt "mcp"
 msgid "An MCP connection of this workspace does not answer. Test it in Settings › Connectors, then launch again."
-msgstr "Une connexion MCP de cet espace ne répond pas. Testez-la dans Paramètres › Connecteurs, puis relancez."
+msgstr "Un outil relié ne répond pas. Testez-le dans Paramètres › Connecteurs, puis relancez."
 
 msgctxt "mcp"
 msgid "An MCP connection uses a custom header, which this Agent's engine cannot carry. Use a token instead, or open it to other Agents only."
-msgstr "Une connexion MCP utilise un en-tête personnalisé que le moteur de cet Agent ne sait pas transmettre. Utilisez plutôt un jeton, ou réservez-la à d’autres Agents."
+msgstr "Un outil relié n’est pas compatible avec cet Agent. Changez sa connexion dans Paramètres › Connecteurs, ou réservez-le à d’autres Agents."
 
 msgctxt "mcp"
 msgid "An MCP connection used by this work was removed, disabled or is personal. Check Settings › Connectors."
-msgstr "Une connexion MCP utilisée par ce travail a été supprimée, désactivée, ou elle est personnelle. Vérifiez Paramètres › Connecteurs."
+msgstr "Un outil relié utilisé par ce passage a été supprimé, désactivé, ou il est personnel. Vérifiez Paramètres › Connecteurs."
 
 msgctxt "mcp"
 msgid "Accepts the MCP connections of the workspace it runs in, and those of the person who launches it. Each workspace chooses which of its connections this Agent may use."
@@ -39928,7 +39928,7 @@ msgstr "Les Agents OpenAI ne peuvent pas s’arrêter pour demander : pour eux, 
 
 msgctxt "mcp"
 msgid "An MCP connection uses a custom header, which no Agent engine can carry. Use a token or OAuth instead."
-msgstr "Une connexion MCP utilise un en-tête personnalisé qu’aucun moteur d’Agent ne sait transmettre. Utilisez plutôt un jeton ou OAuth."
+msgstr "Un outil relié n’est compatible avec aucun Agent. Changez sa connexion dans Paramètres › Connecteurs."
 
 msgctxt "mcp"
 msgid "This is not valid JSON."
@@ -40884,7 +40884,7 @@ msgstr "Choisissez au moins un espace."
 
 msgctxt "mcp"
 msgid "Custom servers the workspace or the person connected."
-msgstr "Les serveurs personnalisés connectés par l’espace ou par la personne."
+msgstr "Les outils ajoutés par l’espace ou par la personne."
 
 msgid "Ask for a budget before working"
 msgstr "Demander un budget avant de travailler"
@@ -40902,7 +40902,7 @@ msgid "is working…"
 msgstr "travaille…"
 
 msgid "ready to start"
-msgstr "prêt à démarrer"
+msgstr "est prêt à démarrer"
 
 msgid "loading…"
 msgstr "chargement…"
@@ -40911,7 +40911,7 @@ msgid "has a question for you"
 msgstr "a une question pour vous"
 
 msgid "needs your approval"
-msgstr "attend votre autorisation"
+msgstr "attend votre accord"
 
 msgid "has reached its budget"
 msgstr "a atteint son budget"
@@ -40929,7 +40929,7 @@ msgid "cancelled"
 msgstr "annulé"
 
 msgid "proposal expired"
-msgstr "proposition expirée"
+msgstr "n’a pas été lancé à temps. Redemandez-le."
 
 msgid "unavailable"
 msgstr "indisponible"
@@ -40944,7 +40944,7 @@ msgid ":count min"
 msgstr ":count min"
 
 msgid "The chat calls on an Agent when something must be done."
-msgstr "Le chat fait appel à un Agent quand il faut agir."
+msgstr "Le Chat fait appel à un Agent quand il faut agir."
 
 msgid "What it may do without asking"
 msgstr "Ce qu’il peut faire sans demander"
@@ -41076,7 +41076,7 @@ msgid "Following the Agents"
 msgstr "Agents suivis"
 
 msgid "Follow the Agents"
-msgstr "Suivre les agents"
+msgstr "Suivre les Agents"
 
 msgid "Back to live"
 msgstr "Revenir au direct"
@@ -41106,7 +41106,7 @@ msgid "the Agent"
 msgstr "l’Agent"
 
 msgid "Agent · sending to check"
-msgstr "Agent · envoi à vérifier"
+msgstr "Envoi à l’Agent non confirmé"
 
 msgid "Après le travail"
 msgstr "Après le travail"
@@ -41124,10 +41124,10 @@ msgid "Aucune compétence n’est prête pour ce modèle."
 msgstr "Aucune compétence n’est prête pour ce modèle."
 
 msgid "Chat after the work"
-msgstr "Chat après le travail"
+msgstr "Partira quand l’Agent aura fini"
 
 msgid "Chat · sending to check"
-msgstr "Chat · envoi à vérifier"
+msgstr "Envoi non confirmé"
 
 msgid "Destination du message"
 msgstr "Destination du message"
@@ -41163,7 +41163,7 @@ msgid "Recherche web, connexions et autres outils fournis par le moteur."
 msgstr "Recherche web, connexions et autres outils fournis par le moteur."
 
 msgid "Retour au chat"
-msgstr "Retour au chat"
+msgstr "Retour au Chat"
 
 msgid "Savoir-faire spécialisés que l’agent pourra appliquer."
 msgstr "Savoir-faire spécialisés que l’agent pourra appliquer."
@@ -41193,10 +41193,10 @@ msgid "Check the sending"
 msgstr "Vérifier l’envoi"
 
 msgid "After the work"
-msgstr "Après le travail"
+msgstr "Envoyer quand l’Agent a fini"
 
 msgid "Back to the chat"
-msgstr "Retour au chat"
+msgstr "Retour au Chat"
 
 msgid "Edit in the editor"
 msgstr "Modifier dans l’éditeur"
@@ -41211,7 +41211,7 @@ msgid "See this work"
 msgstr "Voir ce travail"
 
 msgid "Tell the Agent"
-msgstr "Préciser à l’Agent"
+msgstr "Ajouter une précision à l’Agent"
 
 msgid "Video Studio"
 msgstr "Studio Vidéo"
@@ -41223,13 +41223,13 @@ msgid "The Agent"
 msgstr "L’Agent"
 
 msgid ":name is connecting to its provider…"
-msgstr ":name se connecte à son fournisseur…"
+msgstr ":name démarre…"
 
 msgid ":name is checking that it started…"
-msgstr ":name vérifie son démarrage…"
+msgstr ":name démarre…"
 
 msgid ":name is preparing its workspace…"
-msgstr ":name prépare son espace de travail…"
+msgstr ":name se prépare…"
 
 msgid ":name is ready and about to start…"
 msgstr ":name est prêt et va commencer…"
@@ -41244,13 +41244,13 @@ msgid ":name is getting ready…"
 msgstr ":name se prépare…"
 
 msgid "Always for this work"
-msgstr "Toujours pour ce travail"
+msgstr "Toujours pour ce passage"
 
 msgid "Different idea? Type it here"
 msgstr "Une autre idée ? Écrivez-la ici"
 
 msgid "Keep working"
-msgstr "Continuer le travail"
+msgstr "Laisser travailler"
 
 msgid "More choices"
 msgstr "Plus de choix"
@@ -41265,7 +41265,7 @@ msgid "Refuse"
 msgstr "Refuser"
 
 msgid "Stop this work?"
-msgstr "Arrêter ce travail ?"
+msgstr "Arrêter ce passage ?"
 
 msgid "The Agent stops where it is. What it has already delivered stays in the conversation, and you can resume later."
 msgstr "L’Agent s’arrête là où il en est. Ce qu’il a déjà livré reste dans la conversation, et vous pourrez reprendre plus tard."
@@ -41277,7 +41277,7 @@ msgid "No preference: use your judgment."
 msgstr "Pas de préférence : décidez vous-même."
 
 msgid "Plan approved: carry it out as planned."
-msgstr "Plan approuvé : exécute-le comme prévu."
+msgstr "Plan autorisé : réalise-le comme prévu."
 
 msgctxt "button"
 msgid "Allow"
@@ -41300,7 +41300,7 @@ msgid "I have checked this document and allow it to be shared."
 msgstr "J’ai vérifié ce document et j’autorise son partage."
 
 msgid "My brief for :name"
-msgstr "Ma consigne pour :name"
+msgstr "Ce que je demande à :name"
 
 msgid ":name is on it"
 msgstr ":name s’en occupe"
@@ -41312,7 +41312,7 @@ msgid "That’s done: :name has finished."
 msgstr "C’est fait : :name a terminé."
 
 msgid "Here is :name’s plan. Approve it to start the work, or tell me what to change."
-msgstr "Voici le plan de :name. Approuvez-le pour lancer le travail, ou dites-moi ce qu’il faut changer."
+msgstr "Voici le plan de :name. Autorisez-le pour qu’il se mette au travail, ou dites-moi ce qu’il faut changer."
 
 msgid "Also erase the history of its jobs: their steps, and what they left at the provider (sessions, environments, vaults). Deliverables already filed in the Library stay."
 msgstr "Effacer aussi l’historique de ses travaux : leurs étapes, et ce qu’ils ont laissé chez le fournisseur (sessions, environnements, coffres). Les livrables déjà rangés dans la Bibliothèque restent."
@@ -41390,7 +41390,7 @@ msgid "Estimated cost: about :count credits"
 msgstr "Coût estimé : environ :count crédits"
 
 msgid ":name has reached its budget: :spent of :cap credits used."
-msgstr ":name a atteint son budget : :spent crédits engagés sur :cap."
+msgstr ":name a atteint son budget : :spent crédits utilisés sur :cap."
 
 msgid "Maximum working time (minutes)"
 msgstr "Durée maximale d’un travail (min)"
@@ -42397,28 +42397,28 @@ msgid "Getting the Agent’s tracking ready…"
 msgstr "Préparation du suivi de l’Agent…"
 
 msgid "Send the attachments to the chat, or remove them before adding details to the Agent’s work."
-msgstr "Envoyez les pièces jointes au chat, ou retirez-les avant de préciser le travail de l’Agent."
+msgstr "Envoyez les pièces jointes au Chat, ou retirez-les avant de préciser le travail de l’Agent."
 
 msgid "Where this detail went must be checked before sending again."
 msgstr "La destination de cette précision doit être vérifiée avant un nouvel envoi."
 
 msgid "The Agent has finished. Your message is kept: send it to the chat."
-msgstr "L’Agent a terminé. Votre message est conservé : envoyez-le au chat."
+msgstr "L’Agent a terminé. Votre message est conservé : envoyez-le au Chat."
 
 msgid "The Agent has finished. Your message stays in the chat’s queue."
-msgstr "L’Agent a terminé. Votre message reste dans la file du chat."
+msgstr "L’Agent a terminé. Votre message reste dans la file du Chat."
 
 msgid "The Agent has finished. Your message will be sent in the chat."
-msgstr "L’Agent a terminé. Votre message sera envoyé dans le chat."
+msgstr "L’Agent a terminé. Votre message sera envoyé dans le Chat."
 
 msgid "Resuming the work: add a note for the Agent, then send."
-msgstr "Reprise du travail : ajoutez une précision pour l’Agent, puis envoyez."
+msgstr "Reprise du passage : ajoutez une précision pour l’Agent, puis envoyez."
 
 msgid "Resume with a note"
 msgstr "Reprendre avec une précision"
 
 msgid "This work stopped before handing over its film. What it made is kept: “Resume” picks up where it left off."
-msgstr "Ce travail s’est arrêté avant de remettre son film. Ce qu’il a produit est conservé : « Reprendre » repart d’où il s’était arrêté."
+msgstr "Ce passage s’est arrêté avant de remettre son film. Ce qu’il a produit est conservé : « Reprendre » repart d’où il s’était arrêté."
 
 msgid "Read only: the assistant can view this account. It cannot send or change anything in it."
 msgstr "Lecture seule : l’assistant peut consulter ce compte. Il ne peut rien y envoyer ni y modifier."
@@ -42457,7 +42457,7 @@ msgid "The OpenAI account linked to your key is out of credit."
 msgstr "Le compte OpenAI lié à votre clé n’a plus de crédit."
 
 msgid "This work reached its maximum time and stopped. What it already made stays available; “Resume” restarts it to finish."
-msgstr "Ce travail a atteint sa durée maximale et s’est arrêté. Ce qu’il a déjà créé reste disponible ; « Reprendre » le relance pour terminer."
+msgstr "Ce passage a atteint sa durée maximale et s’est arrêté. Ce qu’il a déjà créé reste disponible ; « Reprendre » le relance pour terminer."
 
 msgid "Italic"
 msgstr "Italique"
@@ -43610,7 +43610,7 @@ msgid "The sound is on the film, at the playhead."
 msgstr "Le son est sur le film, à la tête de lecture."
 
 msgid "Choose the agent"
-msgstr "Choisir l’agent"
+msgstr "Choisir l’Agent"
 
 msgid "From the Library"
 msgstr "Depuis la Bibliothèque"
@@ -43751,10 +43751,10 @@ msgid "What the AI will do"
 msgstr "Ce que l’IA va faire"
 
 msgid "credits with the chat’s model. Nothing is scheduled."
-msgstr "crédits avec le modèle du chat. Rien n’est programmé."
+msgstr "crédits avec le modèle du Chat. Rien n’est programmé."
 
 msgid "The price of a few chat messages. Nothing is scheduled."
-msgstr "Le prix de quelques messages de chat. Rien n’est programmé."
+msgstr "Le prix de quelques messages du Chat. Rien n’est programmé."
 
 msgid "Just the structure"
 msgstr "Juste la structure"
@@ -43942,7 +43942,7 @@ msgid "Once the film is rendered, put it at the end of this document."
 msgstr "Une fois le film rendu, pose-le à la fin de ce document."
 
 msgid "The request is ready in the chat: send it to hand the edit to an Agent."
-msgstr "La demande est prête dans le chat : envoyez-la pour confier le montage à un Agent."
+msgstr "La demande est prête dans le Chat : envoyez-la pour confier le montage à un Agent."
 
 msgid "Edit the film"
 msgstr "Monter le film"
@@ -43972,7 +43972,7 @@ msgid "Run now"
 msgstr "Exécuter maintenant"
 
 msgid "Next run :when"
-msgstr "Prochaine exécution :when"
+msgstr "Prochain passage :when"
 
 msgid "The Routine is running: the page updates when it writes."
 msgstr "La Routine tourne : la page se met à jour quand elle écrit."
@@ -44087,10 +44087,10 @@ msgid "What the AI must always follow on this page: tone, signature, what to avo
 msgstr "Ce que l’IA doit toujours respecter dans cette page : ton, signature, ce qu’il faut éviter…"
 
 msgid "What this button asks the chat, e.g. Summarise this page in three points"
-msgstr "Ce que ce bouton demande au chat, par exemple : résume cette page en trois points"
+msgstr "Ce que ce bouton demande au Chat, par exemple : résume cette page en trois points"
 
 msgid "No routines yet."
-msgstr "Aucune routine pour l'instant."
+msgstr "Aucune Routine pour l’instant."
 
 msgctxt "option"
 msgid "Most recent"
@@ -44962,7 +44962,7 @@ msgid "This invitation was sent to :email. Sign in with that address to join."
 msgstr "Cette invitation a été envoyée à :email. Connectez-vous avec cette adresse pour rejoindre l'espace."
 
 msgid ":names is disconnected: reconnect it before running this routine."
-msgstr ":names est débranché : reconnectez-le avant de lancer cette routine."
+msgstr ":names est déconnecté : reconnectez-le avant de lancer cette Routine."
 
 msgid ":names is disconnected; it will resume by itself once it is reconnected"
 msgstr ":names est débranché ; elle reprendra d’elle-même dès qu’il sera reconnecté"
@@ -45317,7 +45317,7 @@ msgstr "Utilisez les applications et services que vous avez connectés, comme vo
 
 #: resources/views/snippets/cards/connector-approval.twig:30
 msgid "Allow this connector to run?"
-msgstr "Autoriser ce connecteur à s'exécuter ?"
+msgstr "Autoriser cette action ?"
 
 #: resources/views/snippets/cards/connector-approval.twig:44
 msgid "What it will send"
@@ -45325,7 +45325,7 @@ msgstr "Ce qu'il enverra"
 
 #: resources/views/snippets/cards/connector-approval.twig:52
 msgid "Only allow tools you expect the AI to use for this request. Connectors act with your account on the service they connect to."
-msgstr "N'autorisez que les outils que vous attendez que l'IA utilise pour cette demande. Les connecteurs agissent avec votre compte sur le service auquel ils se connectent."
+msgstr "N’autorisez que ce que vous attendiez : l’action se fait avec votre compte."
 
 #: resources/views/snippets/cards/connector-approval.twig:59
 msgctxt "button"
@@ -45344,7 +45344,7 @@ msgstr "Autoriser une fois"
 
 #: resources/views/snippets/cards/message.twig:832
 msgid "A step here waited on a tool that is no longer available, so it was skipped."
-msgstr "Une étape ici attendait un outil qui n'est plus disponible, elle a donc été ignorée."
+msgstr "Une étape a été sautée : l’outil n’est plus disponible."
 
 #: resources/views/snippets/cards/message.twig:904
 msgid "Allow or deny the request above to continue"
@@ -46061,11 +46061,11 @@ msgstr "Supprimer le connecteur"
 
 #: resources/views/templates/app/settings/connection.twig:120
 msgid "This connector has been turned off, so its tools are not offered in chats."
-msgstr "Ce connecteur a été désactivé, ses outils ne sont donc pas proposés dans les discussions."
+msgstr "Ce connecteur a été désactivé : ses outils ne sont donc pas proposés dans le Chat."
 
 #: resources/views/templates/app/settings/connection.twig:127
 msgid "Your plan does not include this connector, so its tools are not offered in chats."
-msgstr "Votre forfait n'inclut pas ce connecteur, ses outils ne sont donc pas proposés dans les discussions."
+msgstr "Votre forfait n’inclut pas ce connecteur : ses outils ne sont donc pas proposés dans le Chat."
 
 #: resources/views/templates/app/settings/connection.twig:139
 msgid "Sign in again to keep using this connector"
@@ -46083,11 +46083,11 @@ msgstr "Connexion non terminée"
 #: resources/views/templates/app/settings/connection.twig:162
 msgctxt "heading"
 msgid "Use in chats"
-msgstr "Utiliser dans les discussions"
+msgstr "Utiliser dans le Chat"
 
 #: resources/views/templates/app/settings/connection.twig:163
 msgid "Offer this connector's tools in your chats. Turn off to pause it without disconnecting."
-msgstr "Proposez les outils de ce connecteur dans vos discussions. Désactivez pour le mettre en pause sans le déconnecter."
+msgstr "Proposez les outils de ce connecteur dans le Chat. Désactivez pour le mettre en pause sans le déconnecter."
 
 #: resources/views/templates/app/settings/connection.twig:173
 msgctxt "heading"
@@ -46110,7 +46110,7 @@ msgstr "Toujours autoriser"
 #: resources/views/templates/app/settings/connection.twig:197
 #: resources/views/templates/app/settings/connection.twig:236
 msgid "Needs approval"
-msgstr "Nécessite une approbation"
+msgstr "Avec mon accord"
 
 #: resources/views/templates/app/settings/connection.twig:198
 #: resources/views/templates/app/settings/connection.twig:240
@@ -46123,7 +46123,7 @@ msgstr "Le serveur propose ces outils, mais ils ne peuvent pas être utilisés i
 
 #: resources/views/templates/app/settings/connection.twig:211
 msgid "The AI never uses these tools. Only this connector's own interface calls them, inside a chat, without asking."
-msgstr "L'IA n'utilise jamais ces outils. Seule l'interface propre à ce connecteur les appelle, dans une discussion, sans demander."
+msgstr "L’IA n’utilise jamais ces outils. Seule l’interface propre à ce connecteur les appelle, dans le Chat, sans demander."
 
 #: resources/views/templates/app/settings/connection.twig:257
 msgid "This server offers no tools."
@@ -46137,11 +46137,11 @@ msgstr "Vérifier à nouveau"
 #: resources/views/templates/app/settings/connection.twig:274
 msgctxt "heading"
 msgid "Disconnect"
-msgstr "Déconnexion"
+msgstr "Déconnecter"
 
 #: resources/views/templates/app/settings/connection.twig:277
 msgid "Your sign-in, request header values and tool permissions for this connector will be deleted. Conversations keep what its tools already returned."
-msgstr "Votre connexion, les valeurs des en-têtes de requête et les autorisations des outils pour ce connecteur seront supprimées. Les conversations conservent ce que ses outils ont déjà retourné."
+msgstr "Votre connexion, vos codes d’accès et les autorisations des outils de ce connecteur seront supprimés. Les conversations gardent ce que ses outils ont déjà renvoyé."
 
 #: resources/views/templates/app/settings/connector.twig:63
 msgid "Not available on your plan"
@@ -46185,7 +46185,7 @@ msgstr "Les connecteurs ne sont pas inclus dans votre forfait"
 
 #: resources/views/templates/app/settings/connectors.twig:42
 msgid "Upgrade to connect your chats to the services you use."
-msgstr "Passez à la version supérieure pour connecter vos discussions aux services que vous utilisez."
+msgstr "Passez à la version supérieure pour relier le Chat aux services que vous utilisez."
 
 #: resources/views/templates/app/settings/connectors.twig:47
 msgctxt "button"
@@ -46194,7 +46194,7 @@ msgstr "Voir les forfaits"
 
 #: resources/views/templates/app/settings/connectors.twig:57
 msgid "Connectors are turned off for your chats, so the AI will not use them."
-msgstr "Les connecteurs sont désactivés pour vos discussions, l'IA ne les utilisera donc pas."
+msgstr "Les connecteurs sont désactivés pour le Chat : l’IA ne les utilisera donc pas."
 
 #: resources/views/templates/app/settings/connectors.twig:58
 msgid "Turn them on in Capabilities"
@@ -46332,7 +46332,7 @@ msgid "What the assistant may do"
 msgstr "Ce que l’assistant peut faire"
 
 msgid "What the assistant may do with this account. An action that needs approval waits for your answer in the chat."
-msgstr "Ce que l’assistant peut faire avec ce compte. Une action soumise à accord attend votre réponse dans le chat."
+msgstr "Ce que l’IA peut faire avec ce compte. Une action qui demande votre accord attend votre réponse dans le Chat."
 
 msgid "The app’s actions are unavailable right now. Try again in a moment."
 msgstr "Les actions de l’application sont indisponibles pour le moment. Réessayez dans un instant."
@@ -46341,7 +46341,7 @@ msgid "How you sign in, and which of your accounts a member may use."
 msgstr "Vos modes de connexion, et les comptes qu’un membre peut utiliser à votre place."
 
 msgid "Your apps, such as Gmail or Slack, and the workspace’s MCP servers."
-msgstr "Vos applications, comme Gmail ou Slack, et les serveurs MCP de l’espace."
+msgstr "Vos applications, comme Gmail ou Slack, et les outils reliés de l’espace."
 
 msgctxt "nav"
 msgid "Sign-in methods and shared accounts"
@@ -46391,22 +46391,22 @@ msgid "You can read this document, not comment on it."
 msgstr "Vous pouvez lire ce document, pas le commenter."
 
 msgid "You can read this document, not edit it: ask the chat instead."
-msgstr "Vous pouvez lire ce document, pas le modifier : posez plutôt la question au chat."
+msgstr "Vous pouvez lire ce document, pas le modifier : posez plutôt la question au Chat."
 
 msgid "This proposal is already turned on: you will find it in the list."
 msgstr "Cette proposition est déjà activée : vous la trouverez dans la liste."
 
 msgid "This proposal is no longer open. Create the routine here instead."
-msgstr "Cette proposition n’est plus ouverte. Créez plutôt la routine ici."
+msgstr "Cette proposition a expiré : vérifiez puis créez la Routine ici."
 
 msgid "Avatawork — the routine “:name” skipped a run"
-msgstr "Avatawork — la routine « :name » a sauté une exécution"
+msgstr "Avatawork — la Routine « :name » a sauté un passage"
 
 msgid "Your routine “:name” skipped a run: :reason."
-msgstr "Votre routine « :name » a sauté une exécution : :reason."
+msgstr "Votre Routine « :name » a sauté un passage : :reason."
 
 msgid "to check it. Sign-in required."
-msgstr "pour la vérifier. Une connexion est nécessaire."
+msgstr "pour la vérifier. Connexion requise."
 
 msgid "This tool isn’t included in your workspace’s plan."
 msgstr "Cet outil n’est pas inclus dans le forfait de votre espace."
@@ -46423,7 +46423,7 @@ msgid "More models"
 msgstr "Plus de modèles"
 
 msgid "This older routine can’t be edited here. Pause or delete it, then create it again."
-msgstr "Cette ancienne routine ne se modifie pas ici. Mettez-la en pause ou supprimez-la, puis recréez-la."
+msgstr "Cette ancienne Routine ne se modifie pas ici. Mettez-la en pause ou supprimez-la, puis recréez-la."
 
 msgctxt "title"
 msgid "Document unavailable"
@@ -46525,7 +46525,7 @@ msgid "Source saved."
 msgstr "Source enregistrée."
 
 msgid "This source is used by an assistant or a routine: remove it from there first."
-msgstr "Cette source sert à un assistant ou à une routine : retirez-la d’abord de là."
+msgstr "Cette source sert à un assistant ou à une Routine : retirez-la d’abord de là."
 
 msgctxt "heading"
 msgid "Detach source"
@@ -46972,7 +46972,7 @@ msgid ":count elements"
 msgstr ":count éléments"
 
 msgid "This Agent isn’t open to you. Ask the workspace owner for access."
-msgstr "Cet Agent ne vous est pas ouvert. Demandez l’accès au propriétaire de l’espace."
+msgstr "Cet Agent n’est pas partagé avec vous. Demandez l’accès au propriétaire de l’espace."
 
 msgid "you no longer have access to its Agent"
 msgstr "vous n’avez plus accès à son Agent"
@@ -47008,10 +47008,10 @@ msgid ":count member(s)"
 msgstr ":count membre(s)"
 
 msgid "An Agent stays hidden from members until you open it. You always see every Agent."
-msgstr "Un Agent reste caché aux membres tant que vous ne l’ouvrez pas. Vous voyez toujours tous les Agents."
+msgstr "Un Agent reste caché aux membres tant que vous n’avez pas choisi qui peut l’utiliser. Vous voyez toujours tous les Agents."
 
 msgid "No Agent is open to this workspace yet."
-msgstr "Aucun Agent n’est encore ouvert à cet espace."
+msgstr "Aucun Agent n’est encore partagé avec les membres."
 
 msgid "Open to:"
 msgstr "Ouvert à :"
@@ -47028,7 +47028,7 @@ msgid "People"
 msgstr "Personnes"
 
 msgid "Add a position above first."
-msgstr "Ajoutez d’abord un poste plus haut."
+msgstr "Ajoutez d’abord un poste, dans « Postes » plus bas."
 
 msgid "No member yet."
 msgstr "Aucun membre pour l’instant."
@@ -47195,13 +47195,13 @@ msgid "Task completed."
 msgstr "Tâche terminée."
 
 msgid "The routine “:name”: :outcome."
-msgstr "La routine « :name » : :outcome."
+msgstr "La Routine « :name » : :outcome."
 
 msgid "The routine “:name” skipped a run: :reason."
-msgstr "La routine « :name » a sauté une exécution : :reason."
+msgstr "La Routine « :name » a sauté un passage : :reason."
 
 msgid "The routine “:name” no longer runs: :reason."
-msgstr "La routine « :name » ne tourne plus : :reason."
+msgstr "La Routine « :name » est arrêtée : :reason."
 
 msgid "to see its work. Sign-in required."
 msgstr "pour voir son travail. Connexion requise."
@@ -47266,7 +47266,7 @@ msgid "Asked to stop receiving them:"
 msgstr "Se sont retirés :"
 
 msgid "They receive the same message in their bell and by e-mail, with a link to the folder, never to your conversation."
-msgstr "Ils reçoivent le même message dans leur cloche et par e-mail, avec un lien vers le dossier, jamais vers votre conversation."
+msgstr "Ils reçoivent le même message dans leurs notifications et par e-mail, avec un lien vers le dossier, jamais vers votre conversation."
 
 msgid "They receive the critical alerts and the daily summary too, in their bell and by e-mail."
 msgstr "Ils reçoivent aussi les alertes critiques et le résumé du jour, dans leur cloche et par e-mail."
@@ -47275,7 +47275,7 @@ msgid "Choose a folder to tell other people: only those who can see it are told.
 msgstr "Choisissez un dossier pour prévenir d’autres personnes : seules celles qui y ont accès sont prévenues."
 
 msgid "Some of the people to tell could not be read. Remove them and add them again."
-msgstr "Certaines personnes à prévenir n’ont pas pu être lues. Retirez-les puis ajoutez-les de nouveau."
+msgstr "Certaines personnes à prévenir sont introuvables. Retirez-les puis ajoutez-les de nouveau."
 
 msgid "Invalid alert recipients."
 msgstr "Destinataires des alertes non valides."
@@ -47362,61 +47362,61 @@ msgid "Day of the month"
 msgstr "Jour du mois"
 
 msgid "In the routine’s folder or one below it. The document received is attached to the run."
-msgstr "Dans le dossier de la routine ou un dossier en dessous. Le document reçu est joint à l’exécution."
+msgstr "Dans le dossier de la Routine ou un dossier en dessous. Le document reçu est joint au passage."
 
 msgid "Meeting transcript filed"
 msgstr "Une réunion transcrite arrive"
 
 msgid "A transcript filed in the routine’s folder or one below it. It is attached to the run."
-msgstr "Une transcription rangée dans le dossier de la routine ou un dossier en dessous. Elle est jointe à l’exécution."
+msgstr "Une transcription rangée dans le dossier de la Routine ou un dossier en dessous. Elle est jointe au passage."
 
 msgid "The client approves a presentation"
 msgstr "Le client approuve une présentation"
 
 msgid "A presentation of the routine’s folder or one below it. The run is told which one."
-msgstr "Une présentation du dossier de la routine ou d’un dossier en dessous. L’exécution sait laquelle."
+msgstr "Une présentation du dossier de la Routine ou d’un dossier en dessous. Le passage sait laquelle."
 
 msgid "The client asks for changes"
 msgstr "Le client demande des modifications"
 
 msgid "A presentation of the routine’s folder or one below it. The run gets the client’s comment."
-msgstr "Une présentation du dossier de la routine ou d’un dossier en dessous. L’exécution reçoit le commentaire du client."
+msgstr "Une présentation du dossier de la Routine ou d’un dossier en dessous. Le passage reçoit le commentaire du client."
 
 msgid "A task is completed"
 msgstr "Une tâche est terminée"
 
 msgid "A task of the routine’s folder or one below it. Its document is attached to the run."
-msgstr "Une tâche du dossier de la routine ou d’un dossier en dessous. Son document est joint à l’exécution."
+msgstr "Une tâche du dossier de la Routine ou d’un dossier en dessous. Son document est joint au passage."
 
 msgid "A folder is created"
 msgstr "Un dossier est créé"
 
 msgid "A folder created inside the routine’s folder or one below it. It is attached to the run."
-msgstr "Un dossier créé dans le dossier de la routine ou un dossier en dessous. Il est joint à l’exécution."
+msgstr "Un dossier créé dans le dossier de la Routine ou un dossier en dessous. Il est joint au passage."
 
 msgid "To start it when an e-mail arrives, call this address from Power Automate."
 msgstr "Pour la lancer à l’arrivée d’un e-mail, appelez cette adresse depuis Power Automate."
 
 msgid "This run was started by a document arriving in the folder: it is the first attached document."
-msgstr "Cette exécution a été lancée par l’arrivée d’un document dans le dossier : c’est le premier document joint."
+msgstr "Ce passage a été lancé par l’arrivée d’un document dans le dossier : c’est le premier document joint."
 
 msgid "This run was started by a SharePoint document becoming ready in the folder: it is the first attached document."
-msgstr "Cette exécution a été lancée par un document SharePoint devenu prêt dans le dossier : c’est le premier document joint."
+msgstr "Ce passage a été lancé par un document SharePoint devenu prêt dans le dossier : c’est le premier document joint."
 
 msgid "This run was started by a meeting transcript arriving in the folder: it is the first attached document."
-msgstr "Cette exécution a été lancée par l’arrivée d’une réunion transcrite dans le dossier : c’est le premier document joint."
+msgstr "Ce passage a été lancé par l’arrivée d’une réunion transcrite dans le dossier : c’est le premier document joint."
 
 msgid "This run was started by the client approving the presentation “:title”."
-msgstr "Cette exécution a été lancée par l’approbation de la présentation « :title » par le client."
+msgstr "Ce passage a été lancé par l’accord du client sur la présentation « :title »."
 
 msgid "This run was started by the client asking for changes to the presentation “:title”: “:message”"
-msgstr "Cette exécution a été lancée par une demande de modifications du client sur la présentation « :title » : « :message »"
+msgstr "Ce passage a été lancé par une demande de modifications du client sur la présentation « :title » : « :message »"
 
 msgid "This run was started by the task “:title” being completed: its document is the first attached document."
-msgstr "Cette exécution a été lancée par la tâche « :title », qui vient d’être terminée : son document est le premier document joint."
+msgstr "Ce passage a été lancé par la tâche « :title », qui vient d’être terminée : son document est le premier document joint."
 
 msgid "This run was started by the folder “:title” being created: it is the first attached source."
-msgstr "Cette exécution a été lancée par la création du dossier « :title » : c’est la première source jointe."
+msgstr "Ce passage a été lancé par la création du dossier « :title » : c’est la première source jointe."
 
 msgid "An Agent of this process cannot work on its own yet."
 msgstr "Un Agent de ce processus ne peut pas encore travailler seul."
@@ -47529,7 +47529,7 @@ msgid "Message"
 msgstr "Message"
 
 msgid "No Agent may work on its own yet. An admin allows it in the Agent’s settings."
-msgstr "Aucun Agent ne peut encore travailler seul. Un administrateur l’autorise dans les réglages de l’Agent."
+msgstr "Aucun Agent ne peut encore travailler seul. Activez « Peut travailler seul » sur la fiche d’un Agent."
 
 msgctxt "label"
 msgid "Instruction"
@@ -47556,7 +47556,7 @@ msgid "What it is for (optional)"
 msgstr "À quoi il sert (facultatif)"
 
 msgid "Remove “:name”? The runs already launched go on."
-msgstr "Retirer « :name » ? Les processus déjà lancés continuent."
+msgstr "Supprimer « :name » ? Les dossiers déjà en cours continuent."
 
 msgid "A process lays out who does what, in what order: tasks, Agents, approvals, the client’s answer. Launch it from a folder’s Activity tab."
 msgstr "Un processus dit qui fait quoi, et dans quel ordre : tâches, Agents, validations, réponse du client. Lancez-le depuis l’onglet Activité d’un dossier."
@@ -47625,7 +47625,7 @@ msgid "Approved."
 msgstr "Approuvé."
 
 msgid "Refused. The process follows the refusal arrow."
-msgstr "Refusé. Le processus suit la flèche du refus."
+msgstr "Refusé. Le processus continue avec votre refus."
 
 msgid "The process ends here."
 msgstr "Le processus se termine ici."
@@ -47688,7 +47688,7 @@ msgid "Waiting"
 msgstr "En attente"
 
 msgid "With :name"
-msgstr "Chez :name"
+msgstr "Confié à :name"
 
 msgctxt "process"
 msgid "Under way"
@@ -47713,13 +47713,13 @@ msgid "The Agent could not finish. Look at its work in Agents, then launch the p
 msgstr "L’Agent n’a pas pu finir. Regardez son travail dans Agents, puis relancez le processus."
 
 msgid "Agents are not available in this workspace."
-msgstr "Les Agents ne sont pas disponibles dans cet espace."
+msgstr "Les Agents ne sont pas disponibles dans cet espace. Demandez à votre administrateur."
 
 msgid "The step’s task was deleted."
 msgstr "La tâche de cette étape a été supprimée."
 
 msgid "This step came back too many times."
-msgstr "Cette étape est revenue trop de fois."
+msgstr "Cette étape est revenue trop de fois. Corrigez le processus dans Processus, puis relancez-le."
 
 msgid "The process stopped here."
 msgstr "Le processus s’est arrêté ici."
@@ -47730,11 +47730,11 @@ msgstr "Terminé"
 
 msgctxt "process"
 msgid "Stopped"
-msgstr "Arrêté"
+msgstr "Bloqué"
 
 msgctxt "process"
 msgid "Cancelled"
-msgstr "Annulé"
+msgstr "Arrêté"
 
 msgid "Launch a process on this folder"
 msgstr "Lancer un processus sur ce dossier"
@@ -47864,7 +47864,7 @@ msgid ":count actions offered to the AI out of :total"
 msgstr ":count actions proposées à l’IA sur :total"
 
 msgid "The AI receives at most 20 actions per app: beyond that it gets lost. Those you set to Always or Needs approval go first; set one to Never to free its place."
-msgstr "L’IA reçoit au plus 20 actions par application : au-delà, elle s’y perd. Celles que vous réglez sur « Toujours autoriser » ou « Nécessite une approbation » passent en premier ; mettez-en une sur « Ne jamais autoriser » pour libérer sa place."
+msgstr "L’IA reçoit au plus 20 actions par application : au-delà, elle s’y perd. Celles que vous réglez sur « Toujours autoriser » ou « Avec mon accord » passent en premier ; mettez-en une sur « Ne jamais autoriser » pour libérer sa place."
 
 msgid "Not offered to the AI: the limit of 20 is reached."
 msgstr "Pas proposée à l’IA : la limite de 20 est atteinte."
@@ -48209,7 +48209,7 @@ msgid "Reading the transcript..."
 msgstr "Lecture de la transcription..."
 
 msgid "Write the follow-up email"
-msgstr "Rédige le mail de suivi"
+msgstr "Rédige l’e-mail de suivi"
 
 msgid "What stayed open?"
 msgstr "Qu’est-ce qui reste en suspens ?"
@@ -48298,7 +48298,7 @@ msgstr "Ce bloc n’est pas encore construit. Changez-le dans le texte, ou retir
 
 msgctxt "process-block"
 msgid "Not built yet"
-msgstr "Pas encore construit"
+msgstr "Étape à préciser"
 
 msgctxt "process-tag"
 msgid "Process"
@@ -48426,7 +48426,7 @@ msgid "The task was closed without picking an answer."
 msgstr "La tâche a été fermée sans choisir de réponse."
 
 msgid "Answered. The process follows this answer."
-msgstr "Répondu. Le Processus suit cette réponse."
+msgstr "Répondu. Le processus continue."
 
 msgid "Say among whom “:label” chooses."
 msgstr "Dites parmi qui « :label » choisit."
@@ -48480,7 +48480,7 @@ msgid "The name of the role. Later blocks may be given to it in « Who »."
 msgstr "Le nom du rôle. Les blocs suivants peuvent lui être donnés dans « Qui »."
 
 msgid "Done. The blocks of this role go to the person you chose."
-msgstr "C’est fait. Les blocs de ce rôle vont à la personne choisie."
+msgstr "C’est fait. La suite est confiée à la personne choisie."
 
 msgid "“:tag” has several people: say how they answer with « type : »."
 msgstr "« :tag » a plusieurs personnes : dites comment elles répondent avec « type : »."
@@ -48566,7 +48566,7 @@ msgid "“:label” has no due date: « if late » is left out."
 msgstr "« :label » n’a pas de délai : « si retard » est laissé de côté."
 
 msgid "Everyone who could take this step is forbidden from it."
-msgstr "Toutes les personnes qui pourraient prendre cette étape en sont exclues."
+msgstr "Toutes les personnes qui pourraient prendre cette étape en sont exclues. Changez le poste dans le processus."
 
 msgid "No one"
 msgstr "Personne"
@@ -48612,7 +48612,7 @@ msgid "forbidden"
 msgstr "interdit"
 
 msgid "Tells one or several people, in the bell and by e-mail, then goes on at once."
-msgstr "Prévient une ou plusieurs personnes, dans la cloche et par e-mail, puis continue aussitôt."
+msgstr "Prévient une ou plusieurs personnes, dans leurs notifications et par e-mail, puis continue aussitôt."
 
 msgctxt "process-block"
 msgid "At the same time"
@@ -48638,7 +48638,7 @@ msgstr "attendre toutes"
 
 msgctxt "process"
 msgid "Waiting for all its blocks"
-msgstr "Attend la fin de tous ses blocs"
+msgstr "Attend que tout soit fini"
 
 msgctxt "button"
 msgid "Options"
@@ -48947,7 +48947,7 @@ msgid "No stage yet"
 msgstr "Pas encore d’étape"
 
 msgid "Give a process a « Folder stage », at launch or on a block: its folders then line up here."
-msgstr "Donnez à un processus une « Étape du dossier », au lancement ou sur un bloc : ses dossiers se rangent alors ici."
+msgstr "Aucun dossier n’a encore d’étape. Un processus peut en poser une (« Étape du dossier ») ; vous pouvez aussi la changer à la main."
 
 msgid "No folder at this stage."
 msgstr "Aucun dossier à cette étape."
@@ -48963,7 +48963,7 @@ msgid "Every client has a stage."
 msgstr "Tous les clients ont une étape."
 
 msgid "Drag a folder to another column, or use its arrows, to change its stage by hand. A process that moves on sets it again."
-msgstr "Glissez un dossier dans une autre colonne, ou utilisez ses flèches, pour changer son étape à la main. Un processus qui avance la repose ensuite."
+msgstr "Glissez un dossier dans une autre colonne, ou utilisez ses flèches, pour changer son étape à la main. Si un processus avance, il la change à nouveau."
 
 msgid "No stage"
 msgstr "Sans étape"
@@ -48986,10 +48986,10 @@ msgid "Document"
 msgstr "Document"
 
 msgid "With :name: waiting for the meeting’s transcript"
-msgstr "Chez :name : en attente de la transcription de la réunion"
+msgstr "Confié à :name : en attente de la transcription de la réunion"
 
 msgid "With :name: waiting for the document"
-msgstr "Chez :name : en attente du document"
+msgstr "Confié à :name : en attente du document"
 
 msgid "The task was closed but no document came into the folder."
 msgstr "La tâche a été fermée, mais aucun document n’est arrivé dans le dossier."
@@ -49096,7 +49096,7 @@ msgid "Whoever launched may not add subfolders to this folder."
 msgstr "La personne qui a lancé ne peut pas ajouter de sous-dossiers à ce dossier."
 
 msgid "The team written in the block no longer exists."
-msgstr "L’équipe écrite dans le bloc n’existe plus."
+msgstr "L’équipe indiquée dans le processus n’existe plus."
 
 msgid "The folder could not be put in the team: only a client folder goes in a team, by someone who may move it."
 msgstr "Le dossier n’a pas pu être rangé dans l’équipe : seul un dossier client s’y range, par quelqu’un qui peut le déplacer."
@@ -49109,7 +49109,7 @@ msgid "Client presentation"
 msgstr "Présentation client"
 
 msgid "With :name: waiting for the presentation to be sent"
-msgstr "Chez :name : en attente de l’envoi de la présentation"
+msgstr "Confié à :name : en attente de l’envoi de la présentation"
 
 msgid "The task was closed but no presentation was sent to the client."
 msgstr "La tâche a été fermée, mais aucune présentation n’a été envoyée au client."
@@ -49163,11 +49163,11 @@ msgstr "Demandée"
 
 msgctxt "process"
 msgid "On demand: not asked for"
-msgstr "À la demande : pas demandée"
+msgstr "Facultative, non demandée"
 
 msgctxt "process"
 msgid "Not asked for: left out"
-msgstr "Pas demandée : laissée de côté"
+msgstr "Non demandée, sautée"
 
 msgid "Skipped by :name"
 msgstr "Passée par :name"
@@ -49302,7 +49302,7 @@ msgid "questions"
 msgstr "questions"
 
 msgid "With :name: waiting for the answers"
-msgstr "Chez :name : en attente des réponses"
+msgstr "Confié à :name : en attente des réponses"
 
 msgid "Answered by :name"
 msgstr "Répondu par :name"
@@ -49407,7 +49407,7 @@ msgid "in :days days at :hour h"
 msgstr "dans :days jours à :hour h"
 
 msgid "With :name: meeting planned :when"
-msgstr "Chez :name : réunion prévue :when"
+msgstr "Confié à :name : réunion prévue :when"
 
 msgctxt "button"
 msgid "Create the tasks decided"
@@ -49422,7 +49422,7 @@ msgid "Open the folder"
 msgstr "Ouvrir le dossier"
 
 msgid "Waiting for your answer"
-msgstr "On attend votre réponse"
+msgstr "Votre réponse est attendue"
 
 msgctxt "label"
 msgid "Reason"
@@ -49475,7 +49475,7 @@ msgstr "J’attends les autres"
 
 msgctxt "tab"
 msgid "Done"
-msgstr "Faites"
+msgstr "Terminées"
 
 msgctxt "button"
 msgid "New task"
@@ -49530,7 +49530,7 @@ msgid "The tasks could not be read. Reload the page to try again."
 msgstr "Les tâches n’ont pas pu être lues. Rechargez la page pour réessayer."
 
 msgid "Task added."
-msgstr "Tâche ajoutée."
+msgstr "Tâche ajoutée à votre dossier Personnel."
 
 msgctxt "heading"
 msgid "Personal"
@@ -50063,10 +50063,10 @@ msgid "Reminders after :days days"
 msgstr "Relances après :days jours"
 
 msgid "No answer in time: goes on as refused"
-msgstr "Pas de réponse à temps : continue comme refusée"
+msgstr "Pas de réponse à temps : suite comme « Refusée »"
 
 msgid "Refused, noted by :name"
-msgstr "Refusée, noté par :name"
+msgstr "Refusée, notée par :name"
 
 msgid "This process has no way written for a refusal."
 msgstr "Ce processus n’a pas de sortie prévue pour un refus."
@@ -50094,7 +50094,7 @@ msgid "The answer to “:question”"
 msgstr "La réponse à « :question »"
 
 msgid "Give each member their positions, one or several. Agents open to a position, or to a person."
-msgstr "Donnez à chaque membre son ou ses postes. Un Agent s’ouvre à un poste, ou à une personne."
+msgstr "Les postes se donnent dans l’onglet Membres. Un Agent peut être réservé à un poste ou à une personne."
 
 msgctxt "label"
 msgid "Positions"
@@ -50132,7 +50132,7 @@ msgstr "Personne"
 
 msgctxt "button"
 msgid "Hand out"
-msgstr "Répartir"
+msgstr "Confier ces tâches"
 
 msgid "Each task needs a name and a person of the step."
 msgstr "Chaque tâche demande un nom et une personne de l’étape."
@@ -50262,7 +50262,7 @@ msgid "When to call it"
 msgstr "Quand faire appel à lui"
 
 msgid "What it is for. The chat reads this to choose the right Agent."
-msgstr "À quoi il sert. Le chat lit ce texte pour choisir le bon Agent."
+msgstr "À quoi il sert. Le Chat lit ce texte pour choisir le bon Agent."
 
 msgctxt "label"
 msgid "Your instructions"
@@ -50278,7 +50278,7 @@ msgid "May work alone"
 msgstr "Peut travailler seul"
 
 msgid "In routines and processes, with nobody in front of the screen."
-msgstr "Dans les routines et les processus, sans personne devant l’écran."
+msgstr "Dans les Routines et les processus, sans personne devant l’écran."
 
 msgctxt "label"
 msgid "Budget per run, in credits"
@@ -50288,7 +50288,7 @@ msgid "No run goes beyond it. The starting model may set a lower ceiling."
 msgstr "Aucune exécution ne le dépasse. Le modèle d’Agent peut fixer un plafond plus bas."
 
 msgid "Paused, nobody is offered it and its routines wait."
-msgstr "En pause, il n’est proposé à personne et ses routines attendent."
+msgstr "En pause : il n’est proposé à personne et ses Routines attendent."
 
 msgctxt "button"
 msgid "Make the Agent"
@@ -50310,7 +50310,7 @@ msgid "Remove for good?"
 msgstr "Supprimer pour de bon ?"
 
 msgid "Give a budget per run: an Agent that works alone always has one."
-msgstr "Donnez un budget par exécution : un Agent qui travaille seul en a toujours un."
+msgstr "Indiquez les crédits max. par passage : un Agent qui travaille seul en a toujours."
 
 msgid "This starting model is no longer offered. Choose another."
 msgstr "Ce modèle d’Agent n’est plus proposé. Choisissez-en un autre."
@@ -50331,7 +50331,7 @@ msgid "The Agent is saved."
 msgstr "L’Agent est enregistré."
 
 msgid "The Agent is made. Open it to members below."
-msgstr "L’Agent est créé. Ouvrez-le aux membres ci-dessous."
+msgstr "L’Agent est créé. Choisissez maintenant qui peut l’utiliser (« Choisir qui »)."
 
 msgid "Make an Agent for this workspace"
 msgstr "Créer un Agent pour cet espace"
@@ -50471,7 +50471,7 @@ msgid "The Agent “:agent” gives you the task “:title”"
 msgstr "L’Agent « :agent » vous confie la tâche « :title »"
 
 msgid "waits, and resumes on its own"
-msgstr "attend, et reprendra seul"
+msgstr "est en pause, reprendra tout seul"
 
 msgid "At the latest on :date"
 msgstr "Au plus tard le :date"
@@ -50480,7 +50480,7 @@ msgid "The Agent “:agent” could not resume its work (:reason). Open it to re
 msgstr "L’Agent « :agent » n’a pas pu reprendre son travail (:reason). Ouvrez-le pour le reprendre à la main."
 
 msgid "Step done"
-msgstr "Fait"
+msgstr "Faite"
 
 msgid "Step set aside"
 msgstr "Écarté"
@@ -50492,7 +50492,7 @@ msgid ":done of :total steps"
 msgstr ":done étapes sur :total"
 
 msgid "Waits, and resumes on its own:"
-msgstr "Attend, et reprendra seul :"
+msgstr "En pause, reprendra tout seul après :"
 
 msgid "What it did, and why"
 msgstr "Ce qu’il a fait, et pourquoi"
@@ -50501,7 +50501,7 @@ msgid "Step waiting"
 msgstr "En attente"
 
 msgid "Credits per run"
-msgstr "Crédits par déroulé"
+msgstr "Crédits max. par passage"
 
 msgid "What one run of this agent may spend, waits and wake-ups included. Past it, the agent does not resume on its own. Empty: 2,000."
 msgstr "Ce qu’un déroulé de cet Agent peut dépenser, attentes et reprises comprises. Au-delà, l’Agent ne reprend pas seul. Vide : 2 000."
@@ -50525,7 +50525,7 @@ msgid "Answer this approval with Approve or Refuse."
 msgstr "Répondez à cette validation par Approuver ou Refuser."
 
 msgid "The Agent “:agent” reached the credits it may spend on this work: it does not resume on its own. Open the work to decide what comes next."
-msgstr "L’Agent « :agent » a atteint les crédits qu’il peut dépenser sur ce travail : il ne reprend pas seul. Ouvrez le travail pour décider de la suite."
+msgstr "L’Agent « :agent » a atteint son budget pour ce passage : il ne reprend pas seul. Ouvrez le passage pour décider de la suite."
 
 msgctxt "process-starter"
 msgid "Write the instruction, an Agent follows it"
@@ -50700,7 +50700,7 @@ msgid "All"
 msgstr "Toutes"
 
 msgid "Reads only"
-msgstr "Lectures seules"
+msgstr "Lecture seule"
 
 msgctxt "actions"
 msgid "None"
@@ -50739,7 +50739,7 @@ msgstr "Tout son travail, avec vos mots : les étapes, qui fait quoi, ce qu’il
 
 msgctxt "label"
 msgid "AI model"
-msgstr "Modèle d’IA"
+msgstr "Moteur d’IA"
 
 msgid "The models of your plan. A stronger model works better and costs more credits."
 msgstr "Les modèles de votre forfait. Un modèle plus fort travaille mieux et coûte plus de crédits."
@@ -50772,7 +50772,7 @@ msgid "Choose a model your plan offers."
 msgstr "Choisissez un modèle de votre forfait."
 
 msgid "Agents made from scratch are not offered yet. Start from a model."
-msgstr "Les Agents créés de zéro ne sont pas encore proposés. Partez d’un modèle."
+msgstr "Les Agents vierges ne sont pas encore proposés. Partez d’un modèle."
 
 msgid "One of the chosen actions is no longer offered. Untick it."
 msgstr "Une des actions choisies n’est plus proposée. Décochez-la."
@@ -50865,7 +50865,7 @@ msgid "Outlook, Gmail, Drive… It uses them with the account of the person who 
 msgstr "Outlook, Gmail, Drive… Il s’en sert avec le compte de la personne qui le lance."
 
 msgid "The custom servers the workspace or the person connected."
-msgstr "Les serveurs personnalisés que l’espace ou la personne a branchés."
+msgstr "Les outils ajoutés par l’espace ou par la personne."
 
 msgid "With the team"
 msgstr "Avec l’équipe"
@@ -50901,13 +50901,13 @@ msgid "Your limits, within your workspace’s credits."
 msgstr "Vos limites, dans les crédits de votre espace."
 
 msgid "What one run may spend, waits and wake-ups included. Past it, it does not resume on its own. Empty: 2,000."
-msgstr "Ce qu’un travail peut dépenser, attentes et reprises comprises. Au-delà, il ne reprend pas seul. Vide : 2 000."
+msgstr "Ce qu’un passage peut dépenser, attentes et reprises comprises. Au-delà, il ne reprend pas seul. Vide : 2 000."
 
 msgid "Budget per run alone"
-msgstr "Budget par travail en autonomie"
+msgstr "Crédits max. par passage sans vous"
 
 msgid "No run without anyone goes beyond it."
-msgstr "Aucun travail sans personne ne va au-delà."
+msgstr "Aucun passage sans vous ne va au-delà."
 
 msgid "All its actions"
 msgstr "Toutes ses actions"
@@ -50919,7 +50919,7 @@ msgid "The AI couldn’t prepare the sheet. Try again, or fill it in yourself."
 msgstr "L’IA n’a pas pu préparer la fiche. Réessayez, ou remplissez-la vous-même."
 
 msgid "Your workspace has no credits left for this."
-msgstr "Votre espace n’a plus assez de crédits pour cela."
+msgstr "Votre espace n’a plus assez de crédits pour enregistrer cet Agent."
 
 msgid ":count actions"
 msgstr ":count actions"
@@ -51005,7 +51005,7 @@ msgid "No"
 msgstr "Non"
 
 msgid "Describe your Agent or join a document (a workflow, a procedure…): the AI asks what it needs and fills the sheet."
-msgstr "Décrivez votre Agent ou joignez un document (un workflow, une procédure…) : l’IA pose ses questions et remplit la fiche."
+msgstr "Décrivez votre Agent ou joignez un document (une procédure, une méthode…) : l’IA pose ses questions et remplit la fiche."
 
 msgid "Nothing is made before you read the sheet. The model chosen in the bar is the one that talks with you."
 msgstr "Rien n’est créé avant que vous ayez relu la fiche. Le modèle choisi dans la barre est celui qui vous répond."
@@ -51071,7 +51071,7 @@ msgid "The Agent’s sheet"
 msgstr "La fiche de l’Agent"
 
 msgid "The Agent is made. You can call it in the chat, or set it up further."
-msgstr "L’Agent est créé. Vous pouvez l’appeler dans le chat, ou le régler plus finement."
+msgstr "L’Agent est créé. Vous pouvez l’appeler dans le Chat ; pour les autres membres, choisissez qui peut l’utiliser."
 
 msgid "Open the Agent"
 msgstr "Ouvrir l’Agent"
@@ -51095,16 +51095,16 @@ msgid "Can change"
 msgstr "Peut modifier"
 
 msgid "It works alone: give what one run may spend at most."
-msgstr "Il travaille seul : indiquez ce qu’un travail peut dépenser au plus."
+msgstr "Il travaille seul : indiquez ce qu’un passage peut dépenser au plus."
 
 msgid "What one run may spend. Empty: 2,000."
-msgstr "Ce qu’un travail peut dépenser. Vide : 2 000."
+msgstr "Ce qu’un passage peut dépenser. Vide : 2 000."
 
 msgid "Edit in detail"
 msgstr "Modifier en détail"
 
 msgid "To change something, ask it in the chat: the sheet follows."
-msgstr "Pour changer quelque chose, demandez-le dans le chat : la fiche suit."
+msgstr "Pour changer quelque chose, demandez-le dans le Chat : la fiche suit."
 
 msgid "Read all :count steps"
 msgstr "Lire les :count étapes"
@@ -51116,7 +51116,7 @@ msgid "Without asking"
 msgstr "Sans demander"
 
 msgid "This Agent already exists. To change it, open it or ask the chat for a new sheet under another name."
-msgstr "Cet Agent existe déjà. Pour le changer, ouvrez-le, ou demandez au chat une nouvelle fiche sous un autre nom."
+msgstr "Cet Agent existe déjà. Pour le changer, ouvrez-le, ou demandez au Chat une nouvelle fiche sous un autre nom."
 
 msgid "This conversation can’t be put in this folder."
 msgstr "Cette conversation ne peut pas être rangée dans ce dossier."
@@ -51144,10 +51144,10 @@ msgid "The savoir-faire"
 msgstr "Le savoir-faire"
 
 msgid "This savoir-faire already exists. To change it, open it, or ask the chat for a new one under another name."
-msgstr "Ce savoir-faire existe déjà. Pour le changer, ouvrez-le, ou demandez au chat un nouveau sous un autre nom."
+msgstr "Ce savoir-faire existe déjà. Pour le changer, ouvrez-le, ou demandez au Chat un nouveau sous un autre nom."
 
 msgid "The savoir-faire is made. Your Agents read it when a work calls for it."
-msgstr "Le savoir-faire est créé. Vos Agents le lisent quand un travail le demande."
+msgstr "Le savoir-faire est créé. Vos Agents le lisent quand ils en ont besoin."
 
 msgid "Open the savoir-faire"
 msgstr "Ouvrir le savoir-faire"
@@ -51162,7 +51162,7 @@ msgid "Who it serves"
 msgstr "Qui s’en sert"
 
 msgid "My work"
-msgstr "Mon travail"
+msgstr "Moi seul"
 
 msgid "Every Agent of the workspace can follow it, and every member can read it."
 msgstr "Tous les Agents de l’espace peuvent le suivre, et chaque membre peut le lire."
@@ -51178,7 +51178,7 @@ msgid "Savoir-faire"
 msgstr "Savoir-faire"
 
 msgid "Procedures your Agents follow when a work calls for one. Make one in the Chat: « Make a savoir-faire… »."
-msgstr "Des procédures que vos Agents suivent quand un travail le demande. Créez-en une dans le Chat : « Crée un savoir-faire… »."
+msgstr "Des procédures que vos Agents suivent quand ils en ont besoin. Créez-en un dans le Chat : « Crée un savoir-faire… »."
 
 msgid "Make one in the Chat"
 msgstr "En créer un dans le Chat"
@@ -51262,7 +51262,7 @@ msgid "Starts"
 msgstr "Démarre"
 
 msgid "Made with it"
-msgstr "Créé avec lui"
+msgstr "Créé en même temps"
 
 msgid "Agent :name"
 msgstr "Agent :name"
@@ -51293,32 +51293,32 @@ msgid "« Send » sends this text, as you leave it, from your Outlook. Nothing l
 msgstr "« Envoyer » envoie ce texte, tel que vous le laissez, depuis votre Outlook. Rien ne part avant."
 
 msgid "Mail sent. The process goes on."
-msgstr "Mail envoyé. Le processus continue."
+msgstr "E-mail envoyé. Le processus continue."
 
 msgid "Write a valid e-mail address for the recipient."
 msgstr "Écrivez une adresse e-mail valide pour le destinataire."
 
 msgid "The mail needs a subject and a text."
-msgstr "Le mail doit avoir un objet et un texte."
+msgstr "L’e-mail doit avoir un objet et un texte."
 
 msgid "This workspace’s plan doesn’t let Portia send mail. Nothing was approved."
-msgstr "Le forfait de cet espace ne permet pas à Portia d’envoyer des mails. Rien n’a été validé."
+msgstr "Le forfait de cet espace ne permet pas à Portia d’envoyer des e-mails. Rien n’a été validé."
 
 msgid "Connect your Outlook in Settings › Connectors to send this mail. Nothing was approved."
-msgstr "Connectez votre Outlook dans Paramètres › Connecteurs pour envoyer ce mail. Rien n’a été validé."
+msgstr "Connectez votre Outlook dans Paramètres › Connecteurs pour envoyer cet e-mail. Rien n’a été validé."
 
 msgid "Your Outlook settings forbid sending mail from Portia. Nothing was approved."
-msgstr "Vos réglages Outlook interdisent l’envoi de mails depuis Portia. Rien n’a été validé."
+msgstr "Vos réglages Outlook interdisent l’envoi d’e-mails depuis Portia. Rien n’a été validé."
 
 msgid "Outlook did not send the mail. Nothing was approved: try again."
-msgstr "Outlook n’a pas envoyé le mail. Rien n’a été validé : réessayez."
+msgstr "Outlook n’a pas envoyé l’e-mail. Rien n’a été validé : réessayez."
 
 msgctxt "button"
 msgid "Read the mail"
-msgstr "Relire le mail"
+msgstr "Relire l’e-mail"
 
 msgid "Open the task to read the mail before sending it."
-msgstr "Ouvrez la tâche pour relire le mail avant de l’envoyer."
+msgstr "Ouvrez la tâche pour relire l’e-mail avant de l’envoyer."
 
 msgid "Whoever launches it"
 msgstr "La personne qui le lance"
@@ -51346,7 +51346,7 @@ msgid "Would have done: :what"
 msgstr "Aurait fait : :what"
 
 msgid "Mail prepared for :to"
-msgstr "Mail préparé pour :to"
+msgstr "E-mail préparé pour :to"
 
 msgid ":days days"
 msgstr ":days jours"
@@ -51412,7 +51412,7 @@ msgid "By the Agent :name, asked: “:prompt”"
 msgstr "Par l’Agent :name, à qui on avait demandé : « :prompt »"
 
 msgid "You just did with :name:"
-msgstr "Vous venez de faire avec :name :"
+msgstr ":name vient de faire pour vous :"
 
 msgid "You just did:"
 msgstr "Vous venez de faire :"
@@ -51426,7 +51426,7 @@ msgstr "Oui, en faire un processus"
 
 msgctxt "button"
 msgid "Not now"
-msgstr "Pas maintenant"
+msgstr "Non merci"
 
 msgid "The process “%s” could not start on its own on this folder: %s"
 msgstr "Le processus « %s » n’a pas pu démarrer seul sur ce dossier : %s"
