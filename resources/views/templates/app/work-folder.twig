@@ -208,7 +208,9 @@
 					@folder-stage-changed.window="$event.detail.folderId === folderId && (stage = $event.detail.stage)"
 					@folder-statuses-changed.window="reload()">
 					<h2 class="text-sm font-semibold">{{ p__('heading', 'Client journey') }}</h2>
-					<ol class="flex overflow-x-auto gap-3 items-start pb-1 scrollbar-hairline">
+					{# A long journey opens on where the client stands now, not on its first status (17/11). #}
+					<ol class="flex overflow-x-auto gap-3 items-start pb-1 scrollbar-hairline"
+						x-effect="journey(); $nextTick(() => { const current = $el.querySelector('[aria-current=step]'); if (current) $el.scrollLeft += current.getBoundingClientRect().left - $el.getBoundingClientRect().left - 48; })">
 						<template x-for="(step, index) in journey()" :key="index">
 							<li class="flex gap-3 items-start shrink-0" :class="step.state === 'next' ? 'opacity-50' : null" :aria-current="step.state === 'current' ? 'step' : null">
 								<span class="mt-2 w-6 h-0.5 rounded-full sm:w-10 shrink-0" x-show="index > 0" :class="step.state === 'next' ? 'bg-line' : 'bg-content'"></span>
