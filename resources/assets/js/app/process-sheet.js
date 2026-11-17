@@ -38,15 +38,16 @@ export function processSheetPane() {
         folderId: '',
         trial: null,
         trying: false,
-        // « Automatique la prochaine fois » (lot 6, 16/11): the work just done, offered on the Chat's home.
-        offer: null,
+        // « Automatique la prochaine fois » (lot 6, 16/11): the work just done, offered on the Chat's home. Not named
+        // `offer`: that is the method below, which a same-named field replaced (17/11).
+        automateOffer: null,
 
         async loadOffer() {
-            try { this.offer = (await api.get('/missions/process-sheet/offer')).data.offer || null; } catch (_) { this.offer = null; }
+            try { this.automateOffer = (await api.get('/missions/process-sheet/offer')).data.offer || null; } catch (_) { this.automateOffer = null; }
         },
         // The message the Chat sends for « Yes »: what was done, for the sheet to write it as a process.
         offerMessage() {
-            const offer = this.offer;
+            const offer = this.automateOffer;
             if (!offer) return '';
             return [
                 __('Make it a process, so that it happens on its own next time. What was done:'),
@@ -56,8 +57,8 @@ export function processSheetPane() {
             ].filter(Boolean).join('\n');
         },
         answerOffer() {
-            const id = this.offer?.mission_id;
-            this.offer = null;
+            const id = this.automateOffer?.mission_id;
+            this.automateOffer = null;
             if (id) api.post(`/missions/process-sheet/offer/${id}`, {}).catch(() => {});
         },
 
