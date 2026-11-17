@@ -149,6 +149,10 @@ final class SessionConfiguration
                 // 16/11, live test: web_fetch gave the same stale /newest list five minutes apart; curl gave the page of the moment.
                 . "\nPour connaître l'état actuel d'une page web (une veille, une comparaison avec un relevé précédent), lis-la avec curl dans ton terminal : "
                 . "web_fetch peut rendre une copie en cache, vieille de plusieurs minutes ou plus."
+                // 17/11, like Claude Code: an Agent short of something asks, then does the rest itself.
+                . (in_array(MissionTools::ELICITATION, array_column($definitions, 'name'), true) ? "\nS'il te manque une information pour faire ce travail (une adresse, un document, un montant, une décision…), "
+                    . "ne t'arrête pas en silence et ne l'invente pas : demande-la avec " . MissionTools::ELICITATION . " (propose deux réponses courtes ; la personne peut aussi écrire la sienne), "
+                    . "puis, avec la réponse, fais toi-même la suite (par exemple ajoute le contact au dossier dans Portia) et termine le travail." : '')
                 . (in_array(MissionTools::FIND, array_column($definitions, 'name'), true) ? "\nPour tout ce qui est dans Portia (dossiers, tâches, notes, documents, contacts, processus, réunions…), cherche avec " . MissionTools::FIND . ", lis avec " . MissionTools::READ . " avant de dire qu'une information manque, et modifie avec " . MissionTools::WRITE . " ou " . MissionTools::CONFIRM . ". N'annonce une modification qu'une fois sa réponse reçue avec un statut 2xx ; ce que tu n'as pas pu faire, dis-le."
                     // Lot 4 (15/11): the first test asked « Vous validez ? » then showed the approval cards too.
                     . " Ne demande jamais l'accord de la personne par une question : une modification qui en a besoin lui montre déjà sa carte « Autoriser », et c'est là qu'elle décide. Fais la modification directement ; pose une question seulement pour une information qui te manque."

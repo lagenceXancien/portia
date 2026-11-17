@@ -51,6 +51,17 @@ final class MissionNotificationsTest extends TestCase
         self::assertTrue($sent[0]['needs_action']);
     }
 
+    /** 17/11: a routine's question reaches its owner; a process step's is a task, told as tasks are. */
+    public function testARoutinesQuestionIsToldToItsOwnerAndAProcessStepsIsNot(): void
+    {
+        $question = fn (string $trigger): array => ['id' => 'm-' . $trigger, 'status' => 'waiting_user', 'payload' => ['created_by_trigger' => $trigger,
+            'notify_email' => false, 'configuration' => ['unattended' => true], 'execution_status' => 'waiting_user', 'attempt_id' => 'a']];
+        $asking = [['id' => 'op-1', 'status' => 'waiting_answer', 'payload' => []]];
+
+        self::assertCount(1, \AgentWork\Application\MissionNotificationRequests::current($question('0193-routine'), $asking));
+        self::assertSame([], \AgentWork\Application\MissionNotificationRequests::current($question('process'), $asking));
+    }
+
 
     public function testLostTransportResponseRequiresEvidenceBeforeOneAuthorizedRetry(): void
     {

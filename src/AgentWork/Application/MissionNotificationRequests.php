@@ -38,11 +38,15 @@ final class MissionNotificationRequests
 
     /**
      * The person asked for e-mails, or a run nobody watches (a routine) waits
-     * for an approval: only its owner can unblock it, so they always hear of it.
+     * for an approval or asks a question (17/11): only its owner can unblock it,
+     * so they always hear of it. A process step's question is a task given to
+     * its launcher, told as tasks are: not told twice here.
      */
     private static function wanted(array $payload, string $status): bool
     {
+        $unattended = ($payload['configuration']['unattended'] ?? false) === true;
         return ($payload['notify_email'] ?? false) === true
-            || (($payload['configuration']['unattended'] ?? false) === true && $status === 'waiting_approval');
+            || ($unattended && $status === 'waiting_approval')
+            || ($unattended && $status === 'waiting_user' && ($payload['created_by_trigger'] ?? '') !== 'process');
     }
 }

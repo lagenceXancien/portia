@@ -120,11 +120,73 @@ export async function answerStep(task, action, extra = {}) {
     return true;
 }
 
+/**
+ * The questions an Agent asks in a task (17/11): the first, then its others, each with its offered
+ * answers and room to write one's own. Empty for any other task.
+ */
+export function questionRows(task) {
+    const asked = task?.metadata?.agent_question;
+    if (!asked) {
+        return [];
+    }
+
+    return [asked, ...(asked.more_questions || [])].map((row) => ({
+        question: String(row.question || ''),
+        options: (row.options || []).filter((option) => typeof option === 'string' && option.trim()),
+        multiple: row.multiple === true,
+        picked: [],
+        text: '',
+    }));
+}
+
+/** What the answer route takes, from the rows filled in; null while the first question has no answer. */
+export function questionAnswer(task, rows) {
+    const [first, ...more] = rows;
+    if (!first || (!first.picked.length && !first.text.trim())) {
+        return null;
+    }
+    const answer = (row) => ({ selected: row.picked, text: row.text.trim() });
+
+    return { fingerprint: task.metadata.agent_question.fingerprint, ...answer(first), more: more.map(answer) };
+}
+
+/**
+ * Answers an Agent's question from its task, on the route the chat uses. Resolves 'answered', 'closed'
+ * (already answered or dropped: the task closes) or null when it did not go through.
+ */
+export async function answerQuestion(task, rows) {
+    const body = questionAnswer(task, rows);
+    if (!body) {
+        toast.error(__('Choose an answer or write your own.'));
+        return null;
+    }
+    const { mission_id: mission, operation_id: operation } = task.metadata.agent_question;
+    const key = globalThis.crypto?.randomUUID ? crypto.randomUUID() : `answer-${Date.now()}`;
+    try {
+        const response = await api.post(`/missions/${mission}/operations/${operation}/answer`, body, {
+            errorHandler: false,
+            headers: { 'Idempotency-Key': key },
+        });
+        const status = response.data?.status === 'closed' ? 'closed' : 'answered';
+        if (status === 'closed') {
+            toast.error(__('This question was already answered or is no longer asked.'));
+        } else {
+            toast.success(__('Answer sent. The Agent goes on with its work.'));
+        }
+
+        return status;
+    } catch (error) {
+        toast.error(error?.response?.data?.message || FAILED());
+        return null;
+    }
+}
+
 export function taskPaneView() {
     Alpine.data('taskPane', () => ({
         task: null,
         model: modelOf(null),
         origin: null,
+        askedTask: null,
         assignees: [],
         assigneesFolder: null,
         loading: false,
@@ -132,6 +194,8 @@ export function taskPaneView() {
         reason: '',
         // The mail a process approval shows (lot 2, 15/11): corrected here, sent with « Send ».
         mail: null,
+        // An Agent's questions (17/11): what the person picks and writes, per question.
+        asked: [],
         taskMenu: null,
         menuOpen: false,
         saved: '',
@@ -196,6 +260,10 @@ export function taskPaneView() {
             this.model = model;
             const mail = task.metadata?.process_mail;
             this.mail = mail && this.mail?.taskId !== task.id ? { taskId: task.id, to: mail.to, subject: mail.subject, body: mail.body } : (mail ? this.mail : null);
+            if (this.askedTask !== task.id) {
+                this.askedTask = task.id;
+                this.asked = questionRows(task);
+            }
             this.loadAssignees(task.folder_id);
         },
 
@@ -333,6 +401,35 @@ export function taskPaneView() {
             } finally {
                 this.busy = false;
             }
+        },
+
+        /** An Agent's question still waiting for this person's answer. */
+        question() {
+            return Boolean(this.task?.metadata?.agent_question) && !['done', 'cancelled'].includes(this.task.status);
+        },
+
+        pick(row, option) {
+            if (!row.multiple) {
+                row.picked = row.picked[0] === option ? [] : [option];
+                return;
+            }
+            row.picked = row.picked.includes(option) ? row.picked.filter((one) => one !== option) : [...row.picked, option];
+        },
+
+        async sendAnswer() {
+            if (this.busy || !this.task) {
+                return;
+            }
+            this.busy = true;
+            const task = this.task;
+            const status = await answerQuestion(task, this.asked);
+            this.busy = false;
+            if (!status) {
+                return;
+            }
+            this.askedTask = null;
+            this.changed({ ...task, status: status === 'answered' ? 'done' : task.status });
+            this.open({ id: task.id });
         },
 
         late() {

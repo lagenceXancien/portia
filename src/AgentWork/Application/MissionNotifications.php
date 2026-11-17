@@ -6,7 +6,8 @@ use AgentWork\Infrastructure\RuntimeProfile;
 use Shared\Infrastructure\Email\EmailService;
 final class MissionNotifications
 {
-    public function __construct(private MissionStore $store, private RuntimeProfile $profile, private MissionAccess $access, private EmailService $email, private \Presentation\Security\CanonicalPublicUrl $urls) {}
+    public function __construct(private MissionStore $store, private RuntimeProfile $profile, private MissionAccess $access, private EmailService $email, private \Presentation\Security\CanonicalPublicUrl $urls,
+        private ?\Shared\Infrastructure\Notifications\Notifications $bell = null, private ?\Shared\Infrastructure\I18n\LocaleTranslator $locales = null) {}
     public function dispatch(): void
     {
         foreach ($this->profile->get('workspace_ids', []) as $ws) {
@@ -31,6 +32,15 @@ final class MissionNotifications
                 $this->email->sendTemplateOrFail($user->requireContactEmail()->value, '@emails/mission-notification.twig',
                     ['locale' => $user->getLanguage()->value, 'mission_id' => $mission['id'], 'needs_action' => str_starts_with($job['payload']['status'], 'waiting_'), 'mission_url' => $this->urls->forPath('/app/missions?mission_id=' . rawurlencode($mission['id']))], messageId: 'mission-' . $job['id'] . '@avatawork.local');
                 $job['status'] = 'done'; $this->store->save($job);
+                // An Agent's question (17/11) shows in the bell too, with the place to answer it.
+                if ($job['payload']['status'] === 'waiting_user' && $this->bell !== null) {
+                    $agent = trim((string) ($mission['payload']['configuration']['agent_label'] ?? '')) ?: 'Agent';
+                    $line = fn (): string => __(':agent asks you a question', [':agent' => $agent]);
+                    $conversation = $mission['payload']['conversation_id'] ?? null;
+                    $this->bell->notify((string) $user->getId(), $mission['workspace_id'], 'agent',
+                        $this->locales?->within($user->getLanguage()->value, $line) ?? $line(),
+                        is_string($conversation) && $conversation !== '' ? '/app/chat/' . $conversation : '/app/missions?mission_id=' . rawurlencode($mission['id']));
+                }
             } catch (\Throwable $error) {
                 $job = $this->store->get($job['id']); $job['payload']['attempts'] = ($job['payload']['attempts'] ?? 0) + 1;
                 if ($error instanceof \AgentWork\Domain\MissionException && in_array($error->httpStatus, [401, 403, 404], true)) {

@@ -77,7 +77,9 @@ final class OperationGateway
             // « Ignorer les permissions » veut dire ne jamais s'arrêter :
             // l'outil n'est pas proposé, et s'il est appelé quand même le
             // modèle reçoit un refus plutôt que d'immobiliser la demande.
-            $refusal = AuthorizationMode::allowsElicitation($operation['payload']['authorization_mode'] ?? AuthorizationMode::DEFAULT)
+            // The mode copied at the operation's birth, read with the rule of who may ask (17/11).
+            $asking = ['payload' => ['authorization_mode' => $operation['payload']['authorization_mode'] ?? AuthorizationMode::DEFAULT] + $mission['payload']] + $mission;
+            $refusal = MissionTools::canAsk($asking)
                 ? MissionTools::elicitationRefusal($arguments)
                 : 'elicitation_not_offered';
             if ($refusal !== null) {
