@@ -103,3 +103,49 @@
     transform: rotate(360deg) scale(1);
   }
 }
+
+/* The statuses of the folders (17/11): seven colors, each a dot and a tinted pill. The ink is set per color so
+   the text reads at 4.5:1 or more on its tint, in light and in dark mode (checked: 5.5 to 7.5). */
+[data-status-color] {
+  --status: rgb(154 160 166);
+  --status-ink: rgb(75 79 84);
+  --status-tint: color-mix(in srgb, var(--status) 14%, var(--color-main));
+}
+[data-status-color='blue'] { --status: var(--color-info); --status-ink: rgb(5 90 134); }
+[data-status-color='purple'] { --status: rgb(152 76 248); --status-ink: rgb(91 33 182); }
+[data-status-color='orange'] { --status: rgb(247 127 0); --status-ink: rgb(154 62 0); }
+[data-status-color='yellow'] { --status: rgb(224 168 0); --status-ink: rgb(122 89 0); }
+[data-status-color='green'] { --status: var(--color-success); --status-ink: rgb(21 107 50); }
+[data-status-color='red'] { --status: var(--color-failure); --status-ink: rgb(180 35 42); }
+[data-mode='dark'] [data-status-color] {
+  --status-ink: color-mix(in srgb, var(--status) 35%, white);
+  --status-tint: color-mix(in srgb, var(--status) 22%, var(--color-main));
+}
+
+.status-dot {
+  @apply size-2 rounded-full shrink-0;
+  background: var(--status);
+}
+
+.status-dot-ring {
+  box-shadow: 0 0 0 4px var(--status-tint);
+}
+
+.status-pill {
+  @apply inline-flex items-center gap-1.5 h-7 px-2.5 max-w-full rounded-full text-xs font-semibold whitespace-nowrap;
+  background: var(--status-tint);
+  color: var(--status-ink);
+
+  & > span:not(.status-dot) {
+    @apply truncate;
+  }
+
+  button& {
+    @apply cursor-pointer transition-shadow hover:shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-line;
+  }
+}
+
+/* No status yet: the same shape, dashed, for whoever may set one. */
+.status-pill-empty {
+  @apply bg-transparent border border-dashed border-line text-content-dimmed font-medium;
+}

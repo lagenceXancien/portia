@@ -1,0 +1,101 @@
+{#
+  « Statuts des dossiers » (17/11): the workspace's one list of statuses, for its managers. Two sections,
+  reordered by dragging, a color and a name each, and the clients of a status removed handed to another.
+  Opened by $store.folderStatuses.manage(); driven by folderStatusEditor in app/work-folder.js.
+#}
+<modal-element name="folder-statuses">
+	<form class="flex flex-col gap-6 modal" x-data="folderStatusEditor" @folder-statuses-manage.window="open()" @submit.prevent="save()">
+		<div class="flex gap-4 justify-between items-start">
+			<div class="min-w-0">
+				<h2 class="text-xl">{{ p__('heading', 'Folder statuses') }}</h2>
+				<p class="mt-1 text-sm text-content-dimmed">{{ __('One list for the whole workspace. The columns follow this order, and the processes pick from this list.') }}</p>
+			</div>
+			{% include "snippets/modal-close.twig" %}
+		</div>
+
+		<div class="flex flex-col gap-2" x-show="loading" aria-hidden="true">
+			{% for i in range(1, 4) %}
+				<div class="h-10 rounded-xl loading"></div>
+			{% endfor %}
+		</div>
+
+		<template x-for="done in [false, true]" :key="String(done)">
+			<section class="flex flex-col gap-1" x-show="!loading">
+				<h3 class="flex gap-1.5 items-center px-2 text-xs font-semibold text-content-dimmed">
+					<span x-text="done ? `{{ __('Done')|e('js') }}` : `{{ __('In progress')|e('js') }}`"></span>
+					<span class="font-normal" x-show="done">· {{ __('kept apart, right of the columns') }}</span>
+				</h3>
+				<ul class="flex flex-col min-h-10" x-sort="reorder($item, $position, done)" x-sort:group="folder-statuses">
+					<template x-for="row in section(done)" :key="row.key + ':' + version">
+						<li class="flex flex-col rounded-xl hover:bg-line-super-dimmed" x-sort:item="row.key">
+							<div class="grid grid-cols-[1.25rem_2rem_minmax(0,1fr)_auto_2rem] gap-2 items-center px-2 py-1.5">
+								<i class="ti ti-grip-vertical cursor-grab text-content-dimmed" x-sort:handle aria-hidden="true"></i>
+								<button type="button" class="grid place-items-center rounded-lg size-8 bg-(--status-tint) hover:ring-1 hover:ring-line" :data-status-color="row.color"
+									aria-label="{{ p__('label', 'Color') }}" :aria-expanded="picking === row.key ? 'true' : 'false'" @click="picking = picking === row.key ? null : row.key">
+									<span class="size-2.5 status-dot"></span>
+								</button>
+								<input type="text" class="px-2.5 h-9 bg-transparent border-transparent input hover:border-line-dimmed focus:border-line" maxlength="60" required
+									:id="`folder-status-${row.key}`" x-model="row.name" aria-label="{{ __('Status name') }}" placeholder="{{ __('Status name') }}">
+								<span class="flex gap-2 items-center text-xs whitespace-nowrap text-content-dimmed">
+									<template x-if="done">
+										<button type="button" class="badge" :class="row.group === 'won' ? 'badge-success' : 'badge-failure'"
+											:aria-label="row.group === 'won' ? `{{ __('Counts as won: switch to lost')|e('js') }}` : `{{ __('Counts as lost: switch to won')|e('js') }}`"
+											@click="row.group = row.group === 'won' ? 'lost' : 'won'"
+											x-text="row.group === 'won' ? `{{ __('Won')|e('js') }}` : `{{ __('Lost')|e('js') }}`"></button>
+									</template>
+									<span x-text="usage(row)"></span>
+								</span>
+								<button type="button" class="grid place-items-center rounded-lg size-8 text-content-dimmed hover:text-failure hover:bg-line-dimmed" aria-label="{{ __('Delete the status') }}" @click="remove(row)">
+									<i class="text-lg ti ti-x" aria-hidden="true"></i>
+								</button>
+							</div>
+
+							<template x-if="picking === row.key">
+								<div class="flex flex-wrap gap-1.5 px-2 pb-2 ps-[3.75rem]" role="group" aria-label="{{ p__('label', 'Color') }}">
+									<template x-for="color in colors" :key="color">
+										<button type="button" class="grid place-items-center rounded-lg size-8 bg-(--status-tint)" :data-status-color="color"
+											:class="row.color === color ? 'ring-2 ring-content' : 'hover:ring-1 hover:ring-line'"
+											:aria-pressed="row.color === color ? 'true' : 'false'" :aria-label="colorName(color)" x-tooltip="colorName(color)"
+											@click="row.color = color; picking = null">
+											<span class="size-2.5 status-dot"></span>
+										</button>
+									</template>
+								</div>
+							</template>
+
+							<template x-if="removing === row.key">
+								<div class="flex flex-col gap-3 mx-2 mb-2 text-sm box">
+									<label :for="`folder-status-target-${row.key}`" x-text="(row.count === 1 ? `{{ __('Where does its client go?')|e('js') }}` : `{{ __('Where do its :count clients go?')|e('js') }}`).replace(':count', row.count)"></label>
+									<select class="input" :id="`folder-status-target-${row.key}`" x-model="target">
+										<option value="">{{ __('No stage') }}</option>
+										<template x-for="other in targetsFor(row)" :key="other.key">
+											<option :value="other.id" x-text="other.name"></option>
+										</template>
+									</select>
+									<div class="flex flex-wrap-reverse gap-2 items-center">
+										<button type="button" class="grow button button-sm button-outline" @click="removing = null">{{ p__('button', 'Cancel') }}</button>
+										<button type="button" class="grow button button-sm button-failure" @click="drop(row, target)">{{ __('Delete the status') }}</button>
+									</div>
+								</div>
+							</template>
+						</li>
+					</template>
+				</ul>
+				<button type="button" class="flex gap-2 items-center self-start px-2 py-1.5 text-sm font-semibold rounded-lg hover:bg-line-dimmed" @click="add(done)">
+					<i class="ti ti-plus" aria-hidden="true"></i>{{ __('Add a status') }}
+				</button>
+			</section>
+		</template>
+
+		<div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+			<p class="text-xs text-content-dimmed grow">{{ __('Deleting a status in use asks where its clients go.') }}</p>
+			<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+				<button type="button" class="justify-center w-full button button-outline sm:w-auto" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
+				<button type="submit" class="justify-center w-full button sm:w-auto" :disabled="!canSave()" :processing="saving">
+					{% include "/snippets/spinner.twig" %}
+					{{ p__('button', 'Save') }}
+				</button>
+			</div>
+		</div>
+	</form>
+</modal-element>

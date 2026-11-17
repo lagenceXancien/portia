@@ -57,7 +57,7 @@ final class ListFolderStagesRequestHandler extends Api implements RequestHandler
         // The pipeline (10/11): each card says how far its process has gone, what is under way, who holds it.
         $figures = $this->progress?->forIds(array_map('strval', array_keys($board['folders'])), (string) $workspace->getId()) ?? [];
         foreach ($board['folders'] as $id => $where) {
-            $board['folders'][$id] = $where + array_diff_key($figures[$id] ?? [], ['stage' => true]);
+            $board['folders'][$id] = $where + array_diff_key($figures[$id] ?? [], ['stage' => true, 'stage_at' => true]);
         }
 
         // The workload (11/11): the open tasks of each person over the folders shown, the most loaded first.
