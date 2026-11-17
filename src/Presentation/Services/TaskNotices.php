@@ -74,12 +74,16 @@ class TaskNotices
         $this->tell($task, $assignee, 'task', $line);
     }
 
-    /** An Agent asks its question in a task (17/11). */
+    /**
+     * An Agent asks its question in a task (17/11). The bell and the e-mail carry the question itself, already
+     * written in the person's language in the task's title: it can be understood without opening Portia.
+     */
     public function question(WorkFolderTaskEntity $task, string $agent): void
     {
         $assignee = $task->getAssignee();
         if ($assignee !== null) {
-            $this->tell($task, $assignee, 'task', fn (): string => __(':agent asks you a question', [':agent' => $agent]));
+            $title = $task->getTitle();
+            $this->tell($task, $assignee, 'task', static fn (): string => $title !== '' ? $title : __(':agent asks you a question', [':agent' => $agent]));
         }
     }
 
