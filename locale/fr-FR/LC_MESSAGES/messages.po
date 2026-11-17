@@ -51442,3 +51442,31 @@ msgstr "Le processus « %s » n’a pas pu démarrer seul sur ce dossier : %s"
 
 msgid "an error stopped it."
 msgstr "une erreur l’a arrêté."
+
+msgid ":agent asks you a question"
+msgstr ":agent vous pose une question"
+
+msgid ":agent asks you: :question"
+msgstr ":agent vous demande : :question"
+
+msgid "The Agent waits for your answer"
+msgstr "L’Agent attend votre réponse"
+
+msgid "Your own answer"
+msgstr "Votre propre réponse"
+
+msgid "Or write your answer…"
+msgstr "Ou écrivez votre réponse…"
+
+msgctxt "button"
+msgid "Answer"
+msgstr "Répondre"
+
+msgid "Choose an answer or write your own."
+msgstr "Choisissez une réponse ou écrivez la vôtre."
+
+msgid "This question was already answered or is no longer asked."
+msgstr "Cette question a déjà reçu une réponse ou n’est plus posée."
+
+msgid "Answer sent. The Agent goes on with its work."
+msgstr "Réponse envoyée. L’Agent poursuit son travail."

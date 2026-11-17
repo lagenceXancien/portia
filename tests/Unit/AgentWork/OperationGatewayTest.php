@@ -893,19 +893,20 @@ final class OperationGatewayTest extends TestCase
         self::assertSame('answer_required', $asked['status']);
     }
 
-    public function testAnAutomatedRequestIsNeverOfferedTheQuestionTool(): void
+    /** 17/11, like Claude Code: a routine or a process step asks even in « ignore permissions »; someone is told and answers later. */
+    public function testARoutineOrAProcessStepAsksWhateverItsMode(): void
     {
-        $automated = $this->store->create('mission', $this->mission['workspace_id'], $this->mission['owner_id'], 'mission-sans-personne',
-            ['sources' => [], 'collaborators' => [], 'context_revoked' => false, 'credit_cap' => 100, 'created_by_trigger' => 'trigger-1',
-                'configuration' => ['connections' => [], 'tools' => []]], status: 'running');
+        $gateway = $this->gatewayFor([MissionTools::ELICITATION => MissionTools::elicitation()]);
+        foreach (['trigger-1', 'process'] as $trigger) {
+            $unattended = $this->store->create('mission', $this->mission['workspace_id'], $this->mission['owner_id'], 'mission-sans-personne-' . $trigger,
+                ['sources' => [], 'collaborators' => [], 'context_revoked' => false, 'credit_cap' => 100, 'created_by_trigger' => $trigger,
+                    'authorization_mode' => 'bypass', 'configuration' => ['connections' => [], 'tools' => []]], status: 'running');
 
-        self::assertFalse(MissionTools::canAsk($automated));
-        self::assertTrue(MissionTools::canAsk($this->missionInMode('auto')));
-
-        // Sans personne devant l'écran, la question n'est pas proposée au
-        // modèle : aucune demande ne peut donc rester en attente d'une réponse.
-        self::assertSame([], array_filter($this->store->list('operation', $automated['workspace_id'], $automated['id']),
-            fn ($op) => $op['status'] === 'waiting_answer'));
+            self::assertTrue(MissionTools::canAsk($unattended));
+            $asked = $gateway->call($unattended, MissionTools::ELICITATION, ['question' => 'Quelle adresse ?', 'options' => ['Je l’écris', 'Je ne sais pas']], 'q-' . $trigger);
+            self::assertSame('answer_required', $asked['status']);
+            self::assertSame('waiting_answer', $this->store->get($asked['operation_id'])['status']);
+        }
     }
 
     // ------------------------------------------------- modes d'autorisation --

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it } from 'vitest';
-import { isDecision, isLate, modelOf, payloadOf, pickerValue, processKind } from '../../resources/assets/js/app/task-pane.js';
+import { isDecision, isLate, modelOf, payloadOf, pickerValue, processKind, questionAnswer, questionRows } from '../../resources/assets/js/app/task-pane.js';
 
 describe('task card (lot 1, 09/11)', () => {
     const task = {
@@ -125,5 +125,33 @@ describe('a folder in four tabs (lot 3, 09/11)', async () => {
         expect(isPastRun({ status: 'blocked' })).toBe(false);
         expect(isPastRun({ status: 'done' })).toBe(true);
         expect(isPastRun({ status: 'cancelled' })).toBe(true);
+    });
+});
+
+describe('an Agent asks in a task (17/11)', () => {
+    const task = {
+        id: 'q1',
+        status: 'todo',
+        metadata: { agent_question: {
+            mission_id: 'm1', operation_id: 'o1', fingerprint: 'fp',
+            question: 'Quelle adresse ?', options: ['Je l’écris', ''], multiple: false,
+            more_questions: [{ question: 'Quel budget ?', options: ['5 000 €', '10 000 €'], multiple: true }],
+        } },
+    };
+
+    it('shows each question with its answers, and sends what was picked or written', () => {
+        const rows = questionRows(task);
+        expect(rows.map((row) => [row.question, row.options, row.multiple])).toEqual([
+            ['Quelle adresse ?', ['Je l’écris'], false],
+            ['Quel budget ?', ['5 000 €', '10 000 €'], true],
+        ]);
+        expect(questionAnswer(task, rows)).toBeNull();
+        rows[0].text = '  12 rue des Jardins ';
+        rows[1].picked = ['5 000 €'];
+        expect(questionAnswer(task, rows)).toEqual({
+            fingerprint: 'fp', selected: [], text: '12 rue des Jardins', more: [{ selected: ['5 000 €'], text: '' }],
+        });
+        expect(questionRows({ metadata: {} })).toEqual([]);
+        expect(isDecision(task)).toBe(false);
     });
 });

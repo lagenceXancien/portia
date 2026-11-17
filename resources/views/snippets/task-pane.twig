@@ -64,7 +64,7 @@
 		<div class="flex overflow-y-auto flex-col gap-5 p-4 min-h-0 grow scrollbar-hairline" @click="taskMenu = null">
 			{# Ticked here, unless a process waits for an answer instead. #}
 			<div class="flex gap-3 items-start">
-				<button type="button" class="mt-px text-2xl shrink-0" x-show="!decision()"
+				<button type="button" class="mt-px text-2xl shrink-0" x-show="!decision() && !question()"
 					:aria-label="model.status === 'done' ? `{{ p__('button', 'Reopen')|e('js') }}` : `{{ p__('button', 'Complete')|e('js') }}`"
 					@click.stop="toggleDone()">
 					<i class="ti ti-square-rounded text-content-dimmed hover:text-content" x-show="model.status !== 'done'"></i>
@@ -137,6 +137,30 @@
 							</template>
 						</div>
 					</template>
+				</div>
+			</template>
+
+			{# An Agent asks (17/11): its question, its answers to choose from, and room to write one's own. #}
+			<template x-if="question()">
+				<div class="flex flex-col gap-3 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-question">
+					<span class="text-xs font-semibold">{{ __('The Agent waits for your answer') }}</span>
+					<template x-for="(row, index) in asked" :key="index">
+						<div class="flex flex-col gap-2">
+							<p class="text-sm" x-text="row.question"></p>
+							<div class="flex flex-wrap gap-2" x-show="row.options.length">
+								<template x-for="option in row.options" :key="option">
+									<button type="button" class="button button-sm" :class="row.picked.includes(option) ? '' : 'button-outline bg-main'"
+										:aria-pressed="row.picked.includes(option)" :disabled="busy" @click.stop="pick(row, option)" x-text="option"></button>
+								</template>
+							</div>
+							<label class="sr-only" :for="`task-pane-question-${index}`">{{ __('Your own answer') }}</label>
+							<textarea :id="`task-pane-question-${index}`" rows="2" class="input input-sm bg-main" maxlength="2000"
+								placeholder="{{ __('Or write your answer…') }}" x-model="row.text"></textarea>
+						</div>
+					</template>
+					<button type="button" class="self-start button button-sm" :disabled="busy" @click.stop="sendAnswer()" data-testid="task-pane-question-answer">
+						<i class="ti ti-send"></i>{{ p__('button', 'Answer') }}
+					</button>
 				</div>
 			</template>
 

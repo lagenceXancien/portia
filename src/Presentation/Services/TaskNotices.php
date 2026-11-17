@@ -74,6 +74,21 @@ class TaskNotices
         $this->tell($task, $assignee, 'task', $line);
     }
 
+    /** An Agent asks its question in a task (17/11). */
+    public function question(WorkFolderTaskEntity $task, string $agent): void
+    {
+        $assignee = $task->getAssignee();
+        if ($assignee !== null) {
+            $this->tell($task, $assignee, 'task', fn (): string => __(':agent asks you a question', [':agent' => $agent]));
+        }
+    }
+
+    /** @param callable():string $line written in the person's language */
+    public function within(UserEntity $person, callable $line): string
+    {
+        return (string) $this->locales->within($person->getLanguage()->value, $line);
+    }
+
     public function remind(WorkFolderTaskEntity $task): void
     {
         $assignee = $task->getAssignee();
