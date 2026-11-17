@@ -450,9 +450,10 @@
 		</ul>
 
 		<template x-if="!isLoading && hasMore">
-			<div class="flex justify-center py-4" :class="isLoadingMore ? 'animate-pulse' : null">
-				<button type="button" class="text-sm font-semibold hover:underline disabled:pointer-events-none disabled:opacity-50" :disabled="isLoadingMore" @click="loadMore()">
-					{{ p__('button', 'Load more') }}
+			<div class="flex justify-center py-4">
+				<button type="button" class="px-4 rounded-full button button-sm button-outline" :processing="isLoadingMore" :disabled="isLoadingMore" @click="loadMore()">
+					{% include "/snippets/spinner.twig" %}
+					<i class="ti ti-chevron-down" aria-hidden="true"></i>{{ p__('button', 'Load more') }}
 				</button>
 			</div>
 		</template>
