@@ -16760,128 +16760,6 @@
                 }
             }
         },
-        "/work-folders/work-folders/{folder_id}/web-import/crawl": {
-            "post": {
-                "summary": "Crawl Work Folder Web Import",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-39b35d22d3fa7387",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\WebImport\\CrawlWorkFolderWebImportRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/work-folders/work-folders/{folder_id}/web-import/preview": {
-            "post": {
-                "summary": "Preview Work Folder Web Import",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-1fe53dbca23928d3",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\WebImport\\PreviewWorkFolderWebImportRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/work-folders/work-folders/{folder_id}/web-import/jobs/{job_id}": {
-            "get": {
-                "summary": "Read Work Folder Web Import Job",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-a3fc3ebaa5f5c1bd",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\WebImport\\ReadWorkFolderWebImportJobRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "name": "job_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
         "/workspaces/{wid}/datasets/usage": {
             "get": {
                 "summary": "Dataset Api",
@@ -30353,7 +30231,7 @@
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
         "operation_count": 475,
-        "generated_operation_count": 435,
+        "generated_operation_count": 432,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

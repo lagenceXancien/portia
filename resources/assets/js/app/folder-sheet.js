@@ -9,8 +9,8 @@ export const stampOfDay = (day) => (/^\d{4}-\d{2}-\d{2}$/.test(day || '') ? Date
 
 /**
  * The board of the folders as a table (11/11): one line per folder, with its stage, what is under way, the
- * answers of its form and the date it reached each stage. Each cell carries the words shown and what it
- * sorts by. The same lines make the sheet a spreadsheet opens, in place of a tracking file kept by hand.
+ * answers of its form and the date it reached each stage. These lines make the sheet a spreadsheet opens,
+ * in place of a tracking file kept by hand (the table view itself went with the statuses, 17/11).
  *
  * @param {{stages: string[], folders: Object<string, object>}} board
  * @param {Object<string, {name: string}>} named the folders shown, by id
@@ -44,20 +44,6 @@ export function boardTable(board, named, words) {
             ],
         })),
     };
-}
-
-/** The lines sorted by a column, the empty cells last whichever way. */
-export function sortRows(rows, index, down = false) {
-    if (index < 0) return rows;
-    const empty = (cell) => cell.sort === '' || cell.sort === null || cell.sort === undefined;
-    return [...rows].sort((left, right) => {
-        const [one, other] = [left.cells[index], right.cells[index]];
-        if (empty(one) || empty(other)) return empty(one) - empty(other);
-        const order = typeof one.sort === 'number' && typeof other.sort === 'number'
-            ? one.sort - other.sort
-            : String(one.sort).localeCompare(String(other.sort));
-        return down ? -order : order;
-    });
 }
 
 /** The head line, then one line per folder: what the sheet holds. */
