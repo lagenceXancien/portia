@@ -527,15 +527,20 @@
 							<h2>{{ p__('heading', 'Agents') }}</h2>
 							<div class="text-sm text-content-dimmed">
 								{{ __('An Agent stays hidden from members until you open it. You always see every Agent.') }}
-								<span x-show="$store.ownedAgents.models.length && $store.ownedAgents.left !== null" x-text="'{{ __(':count more allowed by your plan.')|e('js') }}'.replace(':count', $store.ownedAgents.left)"></span>
+								<span x-show="$store.ownedAgents.models.length && $store.ownedAgents.left" x-text="'{{ __(':count more allowed by your plan.')|e('js') }}'.replace(':count', $store.ownedAgents.left)"></span>
 							</div>
+							{# Why « Make an Agent » is out of reach, written out (17/11): a tooltip never shows on a disabled link, nor on a phone. #}
+							<p class="mt-1 text-sm" x-cloak x-show="$store.ownedAgents.available && !$store.ownedAgents.canCreate" data-testid="owned-agent-new-reason">
+								<span x-text="$store.ownedAgents.left === 0 ? '{{ __('Your plan’s number of Agents is reached.')|e('js') }}' : '{{ __('Your plan offers no way to make an Agent.')|e('js') }}'"></span>
+								<a href="app/billing" class="font-semibold hover:underline">{{ p__('button', 'See plans') }}</a>
+							</p>
 						</div>
 
 						{# Making an Agent happens on its own page since 14/11 (after Claude Console). #}
 						<a href="/app/workspace/agents/new" class="w-9 h-9 rounded-full md:rounded-md md:w-auto button button-sm button-accent shrink-0" data-testid="owned-agent-new"
 							x-show="$store.ownedAgents.available && ($store.ownedAgents.models.length || $store.ownedAgents.scratch.models.length)"
 							:class="!$store.ownedAgents.canCreate && 'pointer-events-none opacity-50'" :aria-disabled="!$store.ownedAgents.canCreate"
-							:title="$store.ownedAgents.left === 0 ? '{{ __('Your plan’s number of Agents is reached.')|e('js') }}' : ''">
+							aria-label="{{ p__('button', 'Make an Agent') }}">
 							<i class="ti ti-plus"></i>
 							<span class="hidden md:inline">{{ p__('button', 'Make an Agent') }}</span>
 						</a>
@@ -543,7 +548,12 @@
 
 					<div x-show="!$store.agentAccess.loaded" class="h-24 loading" aria-hidden="true"></div>
 					<template x-if="$store.agentAccess.loaded && !$store.agentAccess.agentList.length">
-						<p class="text-sm text-content-dimmed">{{ __('No Agent is open to this workspace yet.') }}</p>
+						<div class="flex flex-col gap-3 items-start">
+							<p class="text-sm text-content-dimmed">{{ __('No Agent is open to this workspace yet.') }}</p>
+							<a href="/app/workspace/agents/new" class="button button-sm button-outline" x-show="$store.ownedAgents.canCreate">
+								<i class="ti ti-plus"></i>{{ p__('button', 'Make an Agent') }}
+							</a>
+						</div>
 					</template>
 
 					<ul class="grid gap-2 md:grid-cols-2" x-show="$store.agentAccess.agentList.length">
@@ -573,10 +583,9 @@
 											<a class="button button-sm button-outline" aria-label="{{ p__('button', 'Edit') }}" x-tooltip.raw="{{ p__('button', 'Edit') }}" :href="`/app/workspace/agents/${a.id}`">
 												<i class="ti ti-pencil"></i>
 											</a>
-											<button type="button" class="button button-sm button-outline" :class="{ 'text-failure border-failure': $store.ownedAgents.removing === a.id }" aria-label="{{ p__('button', 'Delete') }}"
-												@click="$store.ownedAgents.remove($store.ownedAgents.mine(a.id))" @click.outside="if ($store.ownedAgents.removing === a.id) $store.ownedAgents.removing = null">
+											<button type="button" class="button button-sm button-outline" aria-label="{{ p__('button', 'Delete') }}" x-tooltip.raw="{{ p__('button', 'Delete') }}"
+												@click="$store.ownedAgents.removing = $store.ownedAgents.mine(a.id); modal.open('owned-agent-delete-modal')">
 												<i class="ti ti-trash"></i>
-												<span x-show="$store.ownedAgents.removing === a.id">{{ __('Remove for good?') }}</span>
 											</button>
 										</div>
 									</template>
@@ -622,6 +631,11 @@
 												<p class="text-sm text-content-dimmed">{{ __('No member yet.') }}</p>
 											</template>
 										</div>
+										{# Each tick saves at once (17/11): say so, and give a way to close. #}
+										<div class="flex gap-3 justify-end items-center md:col-span-2">
+											<span class="flex gap-1 items-center text-xs text-success" x-show="$store.agentAccess.saved" x-transition.opacity role="status"><i class="ti ti-check" aria-hidden="true"></i>{{ __('Saved') }}</span>
+											<button type="button" class="button button-sm button-outline" @click="$store.agentAccess.open = null">{{ __('OK') }}</button>
+										</div>
 									</div>
 								</template>
 							</li>
@@ -640,14 +654,14 @@
 											<div class="text-xs text-content-dimmed" x-show="a.template_name" x-text="'{{ __('Made from “:name”')|e('js') }}'.replace(':name', a.template_name)"></div>
 										</div>
 										<div class="flex gap-2 items-center shrink-0">
-											<a class="button button-sm button-outline" :href="`/app/workspace/agents/${a.id}`">
+											<a class="button button-sm button-outline" :href="`/app/workspace/agents/${a.id}`" aria-label="{{ p__('button', 'Edit') }}">
 												<i class="ti ti-pencil"></i>
 												<span class="hidden md:inline">{{ p__('button', 'Edit') }}</span>
 											</a>
-											<button type="button" class="button button-sm button-outline" :class="{ 'text-failure border-failure': $store.ownedAgents.removing === a.id }"
-												@click="$store.ownedAgents.remove(a)" @click.outside="if ($store.ownedAgents.removing === a.id) $store.ownedAgents.removing = null">
+											<button type="button" class="button button-sm button-outline" aria-label="{{ p__('button', 'Delete') }}"
+												@click="$store.ownedAgents.removing = a; modal.open('owned-agent-delete-modal')">
 												<i class="ti ti-trash"></i>
-												<span x-text="$store.ownedAgents.removing === a.id ? '{{ __('Remove for good?')|e('js') }}' : '{{ p__('button', 'Delete')|e('js') }}'" :class="{ 'hidden md:inline': $store.ownedAgents.removing !== a.id }"></span>
+												<span class="hidden md:inline">{{ p__('button', 'Delete') }}</span>
 											</button>
 										</div>
 									</li>
@@ -664,7 +678,7 @@
 							<div class="text-sm text-content-dimmed">{{ __('Give each member their positions, one or several. Agents open to a position, or to a person.') }}</div>
 						</div>
 
-						<button type="button" class="w-9 h-9 rounded-full md:rounded-md md:w-auto button button-sm button-accent" @click="$store.agentAccess.edit()" :disabled="!$store.agentAccess.loaded || $store.agentAccess.failed">
+						<button type="button" class="w-9 h-9 rounded-full md:rounded-md md:w-auto button button-sm button-accent" aria-label="{{ p__('button', 'Add position') }}" @click="$store.agentAccess.edit()" :disabled="!$store.agentAccess.loaded || $store.agentAccess.failed">
 							<i class="ti ti-plus"></i>
 							<span class="hidden md:inline">{{ p__('button', 'Add position') }}</span>
 						</button>
@@ -720,7 +734,7 @@
 												</button>
 											</li>
 											<li>
-												<button class="menu-item" @click.prevent="$refs.context.removeAttribute('data-open'); $store.agentAccess.remove(p)">
+												<button class="menu-item" @click.prevent="$refs.context.removeAttribute('data-open'); $store.agentAccess.removing = p; modal.open('position-delete-modal')">
 													<i class="ti ti-x"></i>
 													{{ p__('button', 'Delete') }}
 												</button>
@@ -1122,6 +1136,30 @@
 		</template>
 		</div>
 	</div>
+
+	{% include "sections/delete-modal.twig" with {
+		heading: __('Delete this Agent?'),
+		name: 'owned-agent-delete-modal',
+		resource: '$store.ownedAgents.removing',
+		title: '$store.ownedAgents.removing.name',
+		action: '$store.ownedAgents.remove($store.ownedAgents.removing); modal.close()',
+		processing: 'false',
+		message: __('Delete :title for good?'),
+		details: __('Its routines are deleted too. This cannot be undone.'),
+		cancel_action: 'modal.close(); $store.ownedAgents.removing = null',
+	} %}
+
+	{% include "sections/delete-modal.twig" with {
+		heading: __('Delete this position?'),
+		name: 'position-delete-modal',
+		resource: '$store.agentAccess.removing',
+		title: '$store.agentAccess.removing.name',
+		action: '$store.agentAccess.remove($store.agentAccess.removing); modal.close()',
+		processing: 'false',
+		message: __('Delete the position :title?'),
+		details: __('It is taken away from the members who hold it and from the Agents open to it.'),
+		cancel_action: 'modal.close(); $store.agentAccess.removing = null',
+	} %}
 
 	{% include "sections/delete-modal.twig" with {
 		name: 'delete-workspace-key-modal',

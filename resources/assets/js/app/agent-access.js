@@ -18,6 +18,10 @@ export function agentAccess() {
         teamList: [],
         draft: null,
         open: null,
+        // The position the delete window asks about, and « Saved » shown a moment after each change (17/11).
+        removing: null,
+        saved: false,
+        savedTimer: null,
         saving: Promise.resolve(),
         turn: 0,
 
@@ -43,10 +47,17 @@ export function agentAccess() {
         save() {
             // A later change is already on screen: an earlier answer must not undo it.
             const turn = ++this.turn;
+            this.saved = false;
             this.saving = this.saving.then(() => api.post('/missions/agent-access', {
                 positions: this.positions, members: this.members, agents: this.agents,
             })).then(
-                (response) => { if (turn === this.turn) this.apply(response.data); },
+                (response) => {
+                    if (turn !== this.turn) return;
+                    this.apply(response.data);
+                    this.saved = true;
+                    clearTimeout(this.savedTimer);
+                    this.savedTimer = setTimeout(() => { this.saved = false; }, 2000);
+                },
                 () => {
                     window.toast?.error(__('The change couldn’t be saved. Reload the page and try again.'));
                     return this.load();
@@ -71,6 +82,8 @@ export function agentAccess() {
         },
 
         remove(position) {
+            this.removing = null;
+            if (!position) return;
             this.positions = this.positions.filter((item) => item.id !== position.id);
             for (const userId of Object.keys(this.members)) {
                 this.keep(userId, this.positionsOf(userId).filter((id) => id !== position.id));
