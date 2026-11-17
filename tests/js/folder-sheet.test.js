@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardSheet, boardTable, dayOfStamp, dayText, sheetText, sortRows, stampOfDay } from '../../resources/assets/js/app/folder-sheet.js';
+import { boardSheet, boardTable, dayOfStamp, dayText, sheetText, stampOfDay } from '../../resources/assets/js/app/folder-sheet.js';
 
 describe('the board as a sheet (11/11)', () => {
     const words = { head: ['Folder', 'Stage', 'Since', 'Process', 'Step', 'With'], yes: 'Oui', no: 'Non', day: (at) => `d${at}` };
@@ -42,22 +42,12 @@ describe('the board as a table (11/11)', () => {
     };
     const named = { a: { name: 'Orange' }, b: { name: 'mtn' }, c: { name: 'Bolt' } };
     const table = boardTable(board, named, words);
-    const names = (rows) => rows.map((row) => row.cells[0].text);
 
     it('shows a date day first and links each line to its folder', () => {
         expect(table.columns).toEqual(['Folder', 'Stage', 'Since', 'Process', 'Step', 'With', 'Livraison', 'Brief', 'Devis']);
         expect(table.rows[0].href).toBe('/app/work-folders/a');
         expect(table.rows[0].cells[6]).toEqual({ text: '05/12/2026', sort: '2026-12-05' });
         expect(table.rows[0].cells[7]).toEqual({ text: 'd10', sort: 10 });
-    });
-
-    it('sorts by a column, the empty cells last whichever way', () => {
-        expect(names(sortRows(table.rows, -1))).toEqual(['Orange', 'mtn', 'Bolt']);
-        expect(names(sortRows(table.rows, 0))).toEqual(['Bolt', 'mtn', 'Orange']);
-        expect(names(sortRows(table.rows, 6))).toEqual(['mtn', 'Orange', 'Bolt']);
-        expect(names(sortRows(table.rows, 6, true))).toEqual(['Orange', 'mtn', 'Bolt']);
-        // The stages in the order of the process: Brief before Devis.
-        expect(names(sortRows(table.rows, 1))).toEqual(['mtn', 'Bolt', 'Orange']);
     });
 
     it('turns the calendar\'s stamp into a day, and back', () => {

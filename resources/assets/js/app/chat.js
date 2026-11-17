@@ -376,16 +376,8 @@ export function chat() {
             return chosen === PLAN_MODE ? 'manual' : chosen;
         },
 
-        toggleAgentPlanning() {
-            this.agentPlanning = !this.agentPlanning;
-        },
-
         agentModeLabel() {
             return agentModeLabel(this.agentModeId());
-        },
-
-        agentModeHelp() {
-            return agentModes().find(mode => mode.id === this.agentModeId())?.help || '';
         },
 
         /** « @Rap » en fin de saisie propose les Agents, comme chez Atoms (25/09). */
@@ -664,7 +656,6 @@ export function chat() {
         workFolder: null,
         workFolderLoading: false,
         memorySaveDraft: null,
-        workFolderOutputSaving: false,
 
         connectorTools: options.connectorTools || {},
         connectorInterfaces: Boolean(options.connectorInterfaces),
@@ -2650,26 +2641,6 @@ ${edit.text}`;
             return __('No folder');
         },
 
-        workFolderDisplayLabel() {
-            if (!this.selectedWorkFolderId) {
-                return __('No folder');
-            }
-
-            if (this.workFolderLoading && !this.workFolder?.name) {
-                return __('Loading context');
-            }
-
-            return this.workFolderContextLabel(this.workFolder);
-        },
-
-        workFolderDisplayDescription() {
-            if (!this.selectedWorkFolderId) {
-                return __('Conversation without folder context.');
-            }
-
-            return this.workFolderContextDescription(this.workFolder);
-        },
-
         fetchWorkFolders(force = false) {
             if (!force && (this.workFoldersLoading || (this.workFoldersLoaded && !this.workFolderQuery))) {
                 return;
@@ -3014,60 +2985,6 @@ ${edit.text}`;
                     if (this.memorySaveDraft) {
                         this.memorySaveDraft.isSaving = false;
                     }
-                });
-        },
-
-        saveWorkFolderOutput(message) {
-            const folderId = this.selectedWorkFolderId;
-            const body = this.messagePlainText(message).trim();
-
-            if (!folderId) {
-                toast.error(__('Select a work folder first.'));
-                return;
-            }
-
-            if (!body) {
-                toast.error(__('No AI output to save.'));
-                return;
-            }
-
-            if (message.work_folder_saving || this.workFolderOutputSaving) {
-                return;
-            }
-
-            message.work_folder_saving = true;
-            this.workFolderOutputSaving = true;
-
-            const currentUrl = new URL(window.location.href);
-            const payload = {
-                type: 'artifact',
-                title: this.workFolderOutputTitle(message, body),
-                body,
-                is_done: true,
-            };
-
-            api.post(`/work-folders/${folderId}/items`, payload)
-                .then((response) => {
-                    if (response.data?.id) {
-                        message.work_folder_saved_item_id = response.data.id;
-                        message.work_folder_saved_at = Date.now();
-                    }
-
-                    window.dispatchEvent(new CustomEvent('work-folder-item-saved', {
-                        detail: {
-                            folder_id: folderId,
-                            item: response.data || null,
-                            conversation_id: this.conversation?.id || null,
-                            message_id: message?.id || null,
-                            saved_from_path: currentUrl.pathname,
-                        },
-                    }));
-
-                    toast.success(__('The output was saved to folder memory.'));
-                })
-                .finally(() => {
-                    message.work_folder_saving = false;
-                    this.workFolderOutputSaving = false;
                 });
         },
 
@@ -3556,25 +3473,6 @@ ${edit.text}`;
             }
 
             return null;
-        },
-
-        markAsSilent(exceptIds = []) {
-            const keepVisible = new Set(exceptIds);
-
-            // Mark processing messages as silent in both current conversation and history
-            if (this.history) {
-                this.history.forEach(conversation => {
-                    (conversation.messages || []).forEach(message => {
-                        if (message.isProcessing && !keepVisible.has(message.id)) message.silent = true;
-                    });
-                });
-            }
-
-            if (this.conversation?.messages) {
-                this.conversation.messages.forEach(message => {
-                    if (message.isProcessing && !keepVisible.has(message.id)) message.silent = true;
-                });
-            }
         },
 
         isMessageVisible(messageId) {

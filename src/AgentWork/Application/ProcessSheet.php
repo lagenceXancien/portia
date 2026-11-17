@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AgentWork\Application;
 
-use Ai\Infrastructure\Services\Tools\ProcessDrawingContext;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use Presentation\Services\ProcessDrafts;
 use Presentation\Services\ProcessTags;
@@ -27,6 +26,48 @@ final class ProcessSheet
     /** A sheet already made, by its text: made again, or opened again after a reload, it gives the same process. */
     private const MADE = 'process_sheet_made';
     private const OFFERED = 'automate_offer';
+    /** How a process is written as tagged text: the blocks and their settings, read back by ProcessTags. */
+    private const TAGS = <<<'GUIDE'
+        A process is text made of tags in square brackets; the blocks run in the order written.
+        Tag names and settings are read in French or English; keep the language of the quoted text.
+
+        Head, once, first:
+        [Processus : Name ; description : one sentence ; lancé par : @Position ; au lancement, demander : Question, Other question oui/non, Size (A / B / C), Delivery date (date) ; étape du dossier : Stage name ; délais : jours ouvrés]
+        Every setting of the head but the name is optional.
+
+        A block: [Type #ref : label ; setting : value ; setting : value]
+        « #ref » is optional: a short name without spaces, needed only when an arrow points to the block.
+        After a block comes the next one written, unless it ends with « → #ref ».
+        People are written @Position, @First Last, or @lanceur (whoever launches). {Question} in a label,
+        a message or an instruction is replaced by the answer given.
+
+        Types and their own settings:
+        - Tâche: a person does something. qui ; délai : 3 jours (or « 5 jours ouvrés ») ; message : « … »
+        - Agent: an AI Agent works alone on the folder. agent : exact name ; consigne : what to do
+        - Validation: a person approves or refuses. qui ; si oui → #ref ; si non → #ref
+          Several people: qui : @A, @B ; type : en chaîne | tous | premier
+        - Choix: a person picks an answer. qui ; si « Answer » → #ref (two answers at least)
+        - Si: Portia decides alone. [Si : {Question} = value ; si oui → #ref ; si non → #ref]
+        - Désigner: a person names who does what follows. qui ; parmi : @A, @B ; devient : @Role
+        - Répartir: a person hands out tasks on the way. qui ; parmi : @A, @B
+        - Demander: a person answers questions on the way. qui ; questions : written like those of the head
+        - Avis du client: waits for the client's answer. délai ; relance : 3 jours, 7 jours, puis 14 jours ;
+          si pas de réponse : oui | non | refus | attendre ; si oui → #ref ; si non → #ref ; si refus → #ref
+        - Présentation client: a person sends the folder's presentation to the client. qui
+        - Réunion: a person holds a meeting; goes on once its transcript is in the folder. qui ; délai
+        - Document: a person puts a document in the folder. qui ; délai ; relance : tous les 3 jours
+        - Dossier: acts on the folder. sous-dossiers : A, B and/or ranger dans : Team name (one is required)
+        - Prévenir: tells a person. qui ; message : « … »
+        - Attendre: pendant : 3 jours
+        - Jalon: a marker, nothing to do.
+        - Fin: the process ends. Write it once, as [Fin #fin].
+        Any working block may add: facultatif : oui ; à la demande : oui ; étape du dossier : Stage name.
+
+        Phases group blocks; the blocks sit inside the phase's brackets, one per line:
+        [Phase : Name ; délai : 21 jours
+          [Tâche : … ; qui : @Position]
+        ]
+        GUIDE;
 
     public function __construct(
         private AgentDefinitions $agents,
@@ -63,7 +104,7 @@ at most two rounds. Never say it is made: the person makes it from the card.
 Agents that already work alone here:
 {$names}
 
-GUIDE . ProcessDrawingContext::GUIDE;
+GUIDE . self::TAGS;
     }
 
     /**

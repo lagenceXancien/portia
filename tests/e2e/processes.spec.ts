@@ -832,12 +832,12 @@ test('The folder stage is set by the process and shown on the folder', async ({ 
   await page.goto('/app/processes');
   await page.getByText(name).click({ timeout: 30000 });
   await page.locator('.react-flow__node-card', { hasText: 'Écrire la recommandation' }).click({ timeout: 30000 });
-  await expect(page.getByRole('button', { name: /^Étape du dossier, une fois terminé/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Statut du dossier, une fois terminé/ })).toBeVisible();
   await page.screenshot({ path: 'test-results/processes/31-etape-bloc.png' });
   await page.getByRole('button', { name: 'Texte', exact: true }).click();
   const text = page.locator('textarea.font-mono');
-  await expect(text).toHaveValue(/étape du dossier : Nouveau prospect/);
-  await expect(text).toHaveValue(/Écrire la recommandation[^\]]*étape du dossier : Recommandation\]/);
+  await expect(text).toHaveValue(/statut du dossier : Nouveau prospect/);
+  await expect(text).toHaveValue(/Écrire la recommandation[^\]]*statut du dossier : Recommandation\]/);
 
   // Launched on a folder: its stage shows under its name.
   const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });

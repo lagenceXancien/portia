@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Presentation;
 
-use Ai\Infrastructure\Services\Tools\ProcessDrawingContext;
+use AgentWork\Application\ProcessSheet;
 use PHPUnit\Framework\TestCase;
 use Presentation\Services\ProcessTags;
 use Presentation\Services\ProcessTemplates;
@@ -27,10 +27,9 @@ final class ProcessChatTest extends TestCase
     /** What the guide teaches is what Portia reads: every form it shows becomes its block, none is refused. */
     public function testTheGuideWritesWhatPortiaReads(): void
     {
-        $guide = (string) (new ProcessDrawingContext())->getSystemInstructions();
-        self::assertStringContainsString('```processus', $guide);
-        self::assertStringContainsString('Never invent an Agent', $guide);
-        self::assertStringContainsString('Never write that link when the quote does not give the address', $guide);
+        $guide = ProcessSheet::guide([]);
+        self::assertStringContainsString('Head, once, first', $guide);
+        self::assertStringContainsString('Fin: the process ends', $guide);
 
         $text = <<<'TEXT'
             [Processus : Devis ; description : Du brief au devis signé. ; lancé par : @Direction ; au lancement, demander : Client, Urgent oui/non, Taille (A / B / C), Livraison (date) ; délais : jours ouvrés]

@@ -158,6 +158,12 @@ Le détail des onze modules majeurs, flux, dépendances, données et points de v
 | `Stat` | Statistiques agrégées. |
 | `VisualStudio` | Projets de canvas/graphes visuels et routage de modèles. |
 | `Cron` | Orchestration des tâches périodiques. |
+| `Access` | Décision d'accès commune : partages, rôles et mode `ACCESS_POLICY_MODE`. |
+| `AgentWork` | Agents et Routines : passages, outils, budgets, Temporal et répartiteur. |
+| `Composio` | Outils reliés par Composio, avec les comptes connectés de chacun. |
+| `Mcp` | Connexions MCP par espace et serveur MCP de Portia. |
+| `Microsoft` | Connexion Entra, SharePoint, Graph et départs des personnes. |
+| `Rag` | Recherche dans les documents (Pinecone) et droits SharePoint effectifs. |
 | `Presentation` | Toutes les interfaces web, API, admin, authentification et rendus. |
 
 ### 5.1 Workspace et isolation multi-tenant
