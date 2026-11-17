@@ -51470,3 +51470,10 @@ msgstr "Cette question a déjà reçu une réponse ou n’est plus posée."
 
 msgid "Answer sent. The Agent goes on with its work."
 msgstr "Réponse envoyée. L’Agent poursuit son travail."
+
+msgid ":count actions are waiting for your approval."
+msgstr ":count actions attendent votre accord."
+
+msgctxt "button"
+msgid "Allow the :count"
+msgstr "Autoriser les :count"
