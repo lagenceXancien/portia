@@ -140,7 +140,7 @@
 					<i class="text-base ti ti-gavel text-content-dimmed"></i>
 					<span class="font-semibold">{{ p__('task-group', 'To decide') }}</span>
 					<span class="text-content-dimmed" x-text="decisions().length"></span>
-					<span class="text-xs ms-auto text-content-dimmed">{{ __('The process waits for your answer to go on.') }}</span>
+					<span class="text-xs ms-auto text-content-dimmed">{{ __('Each one waits for your answer to go on.') }}</span>
 				</div>
 				<ul class="flex flex-col gap-1 text-sm">
 					<template x-for="task in decisions()" :key="task.id">
@@ -151,6 +151,11 @@
 									<i class="ti ti-folder"></i><span class="truncate" x-text="path(task) + (stepOf(task) ? ' · ' + stepOf(task) : '')"></span>
 								</span>
 							</button>
+
+							{# An Agent's question (17/11): answered in its card, where its questions are laid out. #}
+							<template x-if="task.metadata?.agent_question">
+								<button type="button" class="button button-sm" @click="openTask(task)"><i class="ti ti-message-question"></i>{{ p__('button', 'Answer') }}</button>
+							</template>
 
 							{# An approval that sends a mail (lot 2, 15/11): read in the task's pane before anything leaves. #}
 							<template x-if="kind(task) === 'approval' && task.metadata?.process_mail">
@@ -199,7 +204,7 @@
 						<ul class="flex flex-col gap-1 text-sm" x-show="!collapsed[group.key]">
 							<template x-for="task in group.tasks" :key="task.id">
 								<li class="flex gap-3 items-center px-3 py-2.5 box hover:border-line" :class="openTaskId === task.id ? 'box-selected border-line' : ''">
-									<template x-if="view === 'todo'">
+									<template x-if="view === 'todo' && !waitsForAnswer(task)">
 										<button type="button" class="text-2xl shrink-0" aria-label="{{ p__('button', 'Complete') }}" :disabled="busy" @click="complete(task)">
 											<i class="ti ti-square-rounded text-content-dimmed hover:text-content"></i>
 										</button>

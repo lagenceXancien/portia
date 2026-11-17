@@ -64,7 +64,7 @@
 		<div class="flex overflow-y-auto flex-col gap-5 p-4 min-h-0 grow scrollbar-hairline" @click="taskMenu = null">
 			{# Ticked here, unless a process waits for an answer instead. #}
 			<div class="flex gap-3 items-start">
-				<button type="button" class="mt-px text-2xl shrink-0" x-show="!decision() && !question()"
+				<button type="button" class="mt-px text-2xl shrink-0" x-show="!waitsForAnswer()"
 					:aria-label="model.status === 'done' ? `{{ p__('button', 'Reopen')|e('js') }}` : `{{ p__('button', 'Complete')|e('js') }}`"
 					@click.stop="toggleDone()">
 					<i class="ti ti-square-rounded text-content-dimmed hover:text-content" x-show="model.status !== 'done'"></i>
@@ -188,6 +188,11 @@
 
 			<div class="rounded-2xl border divide-y border-line-dimmed divide-line-dimmed">
 				{{ taskFields.person('user', p__('label', 'Assignee'), 'model.assignee_id', 'assignees', 'assigneeName()', p__('input-value', 'Nobody yet')) }}
+				{# A task that waits for an answer only closes through it (17/11): its state is not picked by hand. #}
+				<p class="flex gap-2 items-center px-3 py-2.5 text-sm text-content-dimmed" x-show="waitsForAnswer()">
+					<i class="ti ti-circle-dashed"></i>{{ __('Answer above to finish this task.') }}
+				</p>
+				<div x-show="!waitsForAnswer()">
 				{{ taskFields.choice('status', 'circle-dashed', p__('label', 'State'), 'model.status', [
 					{value: 'todo', label: p__('input-value', 'To do')},
 					{value: 'in_progress', label: p__('input-value', 'In progress')},
@@ -195,6 +200,7 @@
 					{value: 'done', label: p__('input-value', 'Done')},
 					{value: 'cancelled', label: p__('input-value', 'Canceled')},
 				]) }}
+				</div>
 				{{ taskFields.priority('model.priority') }}
 				<div :class="late() ? '[&_.input]:text-failure' : ''">
 					{{ taskFields.date('task-pane-due', 'calendar', p__('label', 'Due date'), 'model.due_at', __('No date')) }}

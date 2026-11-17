@@ -29,17 +29,18 @@ final class MissionNotifications
                 $job['payload']['message_id'] = 'mission-' . $job['id'] . '@avatawork.local';
                 $job['payload']['send_started_at'] = time();
                 $job = $this->store->save($job);
+                // The mail and the bell name the Agent and open where it waits: its conversation (17/11).
+                $agent = trim((string) ($mission['payload']['configuration']['agent_label'] ?? '')) ?: 'Agent';
+                $conversation = $mission['payload']['conversation_id'] ?? null;
+                $path = is_string($conversation) && $conversation !== '' ? '/app/chat/' . $conversation : '/app/missions?mission_id=' . rawurlencode($mission['id']);
                 $this->email->sendTemplateOrFail($user->requireContactEmail()->value, '@emails/mission-notification.twig',
-                    ['locale' => $user->getLanguage()->value, 'mission_id' => $mission['id'], 'needs_action' => str_starts_with($job['payload']['status'], 'waiting_'), 'mission_url' => $this->urls->forPath('/app/missions?mission_id=' . rawurlencode($mission['id']))], messageId: 'mission-' . $job['id'] . '@avatawork.local');
+                    ['locale' => $user->getLanguage()->value, 'agent' => $agent, 'needs_action' => str_starts_with($job['payload']['status'], 'waiting_'), 'mission_url' => $this->urls->forPath($path)], messageId: 'mission-' . $job['id'] . '@avatawork.local');
                 $job['status'] = 'done'; $this->store->save($job);
                 // An Agent's question (17/11) shows in the bell too, with the place to answer it.
                 if ($job['payload']['status'] === 'waiting_user' && $this->bell !== null) {
-                    $agent = trim((string) ($mission['payload']['configuration']['agent_label'] ?? '')) ?: 'Agent';
                     $line = fn (): string => __(':agent asks you a question', [':agent' => $agent]);
-                    $conversation = $mission['payload']['conversation_id'] ?? null;
                     $this->bell->notify((string) $user->getId(), $mission['workspace_id'], 'agent',
-                        $this->locales?->within($user->getLanguage()->value, $line) ?? $line(),
-                        is_string($conversation) && $conversation !== '' ? '/app/chat/' . $conversation : '/app/missions?mission_id=' . rawurlencode($mission['id']));
+                        $this->locales?->within($user->getLanguage()->value, $line) ?? $line(), $path);
                 }
             } catch (\Throwable $error) {
                 $job = $this->store->get($job['id']); $job['payload']['attempts'] = ($job['payload']['attempts'] ?? 0) + 1;
