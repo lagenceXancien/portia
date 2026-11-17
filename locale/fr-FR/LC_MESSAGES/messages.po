@@ -51477,3 +51477,31 @@ msgstr ":count actions attendent votre accord."
 msgctxt "button"
 msgid "Allow the :count"
 msgstr "Autoriser les :count"
+
+msgid "Each one waits for your answer to go on."
+msgstr "Chacune attend votre réponse pour continuer."
+
+msgid "Answer above to finish this task."
+msgstr "Répondez ci-dessus pour terminer cette tâche."
+
+msgid "Avatawork — :agent is waiting for your answer"
+msgstr "Avatawork — :agent attend votre réponse"
+
+msgid "Avatawork — :agent has finished"
+msgstr "Avatawork — :agent a terminé"
+
+msgid ":agent is waiting for your answer"
+msgstr ":agent attend votre réponse"
+
+msgid ":agent has finished"
+msgstr ":agent a terminé"
+
+msgid "It goes on as soon as you answer."
+msgstr "Il reprend dès que vous répondez."
+
+msgid "Its result is waiting for you in Avatawork."
+msgstr "Son résultat vous attend dans Avatawork."
+
+msgctxt "button"
+msgid "See the result"
+msgstr "Voir le résultat"

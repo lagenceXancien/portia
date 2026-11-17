@@ -1,11 +1,14 @@
 {% extends "@emails/layout.twig" %}
 
-{% block subject %}{{ __('Avatawork — a mission was updated') }}{% endblock %}
+{# Says which Agent and what to do (17/11): it read « one of your missions », with a reference number. #}
+{% block subject %}{% if needs_action %}{{ __('Avatawork — :agent is waiting for your answer')|replace({':agent': agent}) }}{% else %}{{ __('Avatawork — :agent has finished')|replace({':agent': agent}) }}{% endif %}{% endblock %}
 
-{% block title %}{% if needs_action %}{{ __('One of your missions needs your input.') }}{% else %}{{ __('One of your missions has finished running.') }}{% endif %}{% endblock %}
+{% block title %}{% if needs_action %}{{ __(':agent is waiting for your answer')|replace({':agent': agent}) }}{% else %}{{ __(':agent has finished')|replace({':agent': agent}) }}{% endif %}{% endblock %}
 
 {% block content %}
-<p>{{ __('<a href=":url">View progress in Avatawork</a>. You need to sign in and have viewing rights.')|replace({':url': mission_url|e('html_attr')})|raw }}</p>
+<p>{% if needs_action %}{{ __('It goes on as soon as you answer.') }}{% else %}{{ __('Its result is waiting for you in Avatawork.') }}{% endif %}</p>
 {% endblock %}
 
-{% block note %}{{ __('Reference: :id')|replace({':id': mission_id}) }}{% endblock %}
+{% block action %}<a class="button" href="{{ mission_url }}">{% if needs_action %}{{ p__('button', 'Answer') }}{% else %}{{ p__('button', 'See the result') }}{% endif %}</a>{% endblock %}
+
+{% block note %}{{ __('Sign-in required.') }}{% endblock %}
