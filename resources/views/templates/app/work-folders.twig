@@ -164,7 +164,12 @@
 				</div>
 			</template>
 
-			<div class="flex overflow-x-auto relative gap-3 items-start pb-2 scrollbar-hairline lg:left-1/2 lg:w-[min(110rem,calc(100vw-19rem))] lg:-translate-x-1/2" x-show="isLoading || board.stages.length" data-testid="pipeline" @dragend.window="dragging = null; dropOn = null">
+			{# Pulled by hand (17/11): a press on the empty board and a drag scroll it sideways; a card still drags itself. #}
+			<div class="flex overflow-x-auto relative gap-3 items-start pb-2 scrollbar-hairline lg:left-1/2 lg:w-[min(110rem,calc(100vw-19rem))] lg:-translate-x-1/2" x-show="isLoading || board.stages.length" data-testid="pipeline" @dragend.window="dragging = null; dropOn = null"
+				x-data="{ pan: null }" :class="pan ? 'cursor-grabbing select-none' : 'cursor-grab'"
+				@mousedown="if ($event.button !== 0 || $event.target.closest('[draggable=true], button, a, input, [role=menu]')) return; $event.preventDefault(); pan = { x: $event.clientX, left: $el.scrollLeft }"
+				@mousemove.window="if (pan) $el.scrollLeft = pan.left - ($event.clientX - pan.x)"
+				@mouseup.window="pan = null">
 				<template x-if="isLoading">
 					<div class="h-40 rounded-xl loading grow"></div>
 				</template>
