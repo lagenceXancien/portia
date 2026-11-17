@@ -60,7 +60,7 @@
             <button type="button" class="{{ icon_button }}" @click="$refs.sortMenu.toggleAttribute('data-open')" x-tooltip.raw="{{ p__('label', 'Sort by') }}"><i class="text-xl ti ti-arrows-sort"></i></button>
           </div>
 
-          <button type="button" class="button button-sm button-outline shrink-0 ms-2" @click="openRoutineForm()">{{ p__('button', 'New routine') }}</button>
+          <button type="button" class="button button-sm shrink-0 ms-2" @click="openRoutineForm()">{{ p__('button', 'New routine') }}</button>
         </div>
       </div>
 
@@ -147,6 +147,8 @@
                   <div class="line-clamp-1" x-text="routineName(routine)"></div>
                   <div class="mt-1 text-xs text-content-dimmed truncate" x-text="[routine.payload?.agent, routineRhythm(routine)].filter(Boolean).join(' · ')"></div>
                   <div class="mt-1 text-xs text-failure" x-show="routineError(routine)" x-text="routineError(routine)"></div>
+                  {# Phones hide the State column: the badge goes under the name, so a paused or blocked routine does not look active. #}
+                  <span class="mt-1 badge whitespace-nowrap md:hidden" :class="routine.status === 'blocked' && 'badge-alert'" x-text="routineStatusLabel(routine)"></span>
                 </div>
               </div>
 
@@ -166,7 +168,7 @@
                       <li><button type="button" class="menu-item" @click="openRoutineForm(routine)"><i class="ti ti-pencil"></i>{{ p__('button', 'Edit') }}</button></li>
                       <li><button type="button" class="menu-item" :disabled="routineBusy" @click="runRoutineNow(routine)"><i class="ti ti-bolt"></i>{{ p__('button', 'Run once now') }}</button></li>
                       <template x-if="routine.payload?.error === 'mandate_requires_renewal'">
-                        <li><button type="button" class="menu-item" :disabled="routineBusy" @click="renewRoutine(routine)"><i class="ti ti-calendar-plus"></i>{{ p__('button', 'Extend by one year') }}</button></li>
+                        <li><button type="button" class="menu-item" :disabled="routineBusy" @click="renewRoutine(routine)"><i class="ti ti-calendar-plus"></i><span class="flex flex-col"><span>{{ p__('button', 'Extend by one year') }}</span><span class="text-xs font-normal text-content-dimmed">{{ __('It stops after one year: extend it.') }}</span></span></button></li>
                       </template>
                       <template x-if="routine.status !== 'completed'">
                         <li><button type="button" class="menu-item" :disabled="routineBusy" @click="routineAction(routine, routine.status === 'active' ? 'pause' : 'resume')"><i class="ti" :class="routine.status === 'active' ? 'ti-player-pause' : 'ti-power'"></i><span x-text="routine.status === 'active' ? '{{ p__('button', 'Pause')|e('js') }}' : '{{ __('Reactivate')|e('js') }}'"></span></button></li>
@@ -201,26 +203,30 @@
         <input id="routine-name" type="text" class="mt-2 input" maxlength="120" required x-model="routineForm.name" placeholder="{{ p__('placeholder', 'Morning briefing') }}">
       </div>
 
+      {# The Agent is required: its own field under the name, the folder next to it. #}
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label for="routine-agent">{{ p__('label', 'Agent') }}</label>
+          <select id="routine-agent" class="mt-2 input" x-model="routineForm.agent_id" :disabled="!routineAgents?.length">
+            <option value="" disabled>{{ p__('placeholder', 'Agent') }}</option>
+            <template x-for="agent in (routineAgents || [])" :key="agent.id"><option :value="agent.id" x-text="agent.name" :selected="agent.id === routineForm.agent_id"></option></template>
+          </select>
+          <p class="mt-2 text-xs text-content-dimmed" x-show="routineAgents && !routineAgents.length" x-cloak>{{ __('No Agent can run on its own. Your administrator can enable one on its page.') }}</p>
+        </div>
+        <div>
+          <label for="routine-folder">{{ p__('label', 'Folder') }}</label>
+          <select id="routine-folder" class="mt-2 input" x-model="routineForm.folder_id">
+            <option value="">{{ p__('placeholder', 'Folder') }}</option>
+            <template x-for="folder in routineFolders" :key="folder.id"><option :value="folder.id" x-text="folder.name" :selected="folder.id === routineForm.folder_id"></option></template>
+          </select>
+        </div>
+      </div>
+
       <div>
         <label for="routine-task">{{ p__('label', 'Instructions') }}</label>
         <div class="mt-2 rounded-2xl border border-line focus-within:border-content/40 overflow-hidden">
           <textarea id="routine-task" rows="7" class="block p-4 w-full bg-transparent border-0 resize-y focus:outline-none" maxlength="20000" required x-model="routineForm.task" placeholder="{{ p__('placeholder', 'Describe what the Agent should do on each run.') }}"></textarea>
-          <div class="flex flex-wrap gap-2 justify-between items-center px-3 py-2 border-t border-line-dimmed bg-intermediate">
-            <div class="flex gap-2 items-center min-w-0">
-              <select id="routine-folder" class="w-48 input input-sm" x-model="routineForm.folder_id" aria-label="{{ p__('label', 'Folder') }}">
-                <option value="">{{ p__('placeholder', 'Folder') }}</option>
-                <template x-for="folder in routineFolders" :key="folder.id"><option :value="folder.id" x-text="folder.name" :selected="folder.id === routineForm.folder_id"></option></template>
-              </select>
-            </div>
-            <div class="flex gap-2 items-center min-w-0">
-              <select id="routine-agent" class="w-56 input input-sm" x-model="routineForm.agent_id" aria-label="{{ p__('label', 'Agent') }}" :disabled="!routineAgents?.length">
-                <option value="" disabled>{{ p__('placeholder', 'Agent') }}</option>
-                <template x-for="agent in (routineAgents || [])" :key="agent.id"><option :value="agent.id" x-text="agent.name" :selected="agent.id === routineForm.agent_id"></option></template>
-              </select>
-            </div>
-          </div>
         </div>
-        <p class="mt-2 text-xs text-content-dimmed" x-show="routineAgents && !routineAgents.length" x-cloak>{{ __('No Agent can run on its own. Your administrator can enable one on its page.') }}</p>
       </div>
 
       <div class="flex flex-col gap-2">
@@ -284,29 +290,37 @@
             <button type="button" class="text-content-dimmed hover:text-content" @click="removeEvent(event)" :aria-label="'{{ __('Remove :name')|e('js') }}'.replace(':name', eventLabel(event))"><i class="ti ti-x"></i></button>
           </div>
         </template>
-        <template x-if="routineForm.api">
-          <div class="flex gap-3 items-center box">
-            <i class="text-lg ti ti-code text-content-dimmed" aria-hidden="true"></i>
-            <div class="grow min-w-0">
-              <p class="font-semibold">{{ __('Call through the API') }}</p>
-              <p class="text-sm text-content-dimmed" x-show="!routineForm.api_hint">{{ __('The token will be generated when you save.') }}</p>
-              {# Trou n°12: an e-mail received starts a routine through Power Automate, which the agency already has. #}
-              <p class="text-sm text-content-dimmed">{{ __('To start it when an e-mail arrives, call this address from Power Automate.') }}</p>
-              <p class="text-sm text-content-dimmed" x-show="routineForm.api_hint"><span>{{ __('Token ending in') }}</span> <span class="font-mono" x-text="routineForm.api_hint"></span></p>
-              <label class="flex gap-2 items-center mt-2 text-sm cursor-pointer" x-show="routineForm.api_hint"><input type="checkbox" class="checkbox" x-model="routineForm.api_regenerate"><span>{{ __('Replace the token when saving') }}</span></label>
-            </div>
-            <button type="button" class="text-content-dimmed hover:text-content" @click="routineForm.api = false" aria-label="{{ __('Remove the API call') }}"><i class="ti ti-x"></i></button>
-          </div>
-        </template>
-        <div class="relative self-start" @click.outside="$refs.moreTriggers.removeAttribute('data-open')" x-show="triggerChoices().length">
+        <div class="relative self-start" @click.outside="$refs.moreTriggers.removeAttribute('data-open')" x-show="triggerChoices().some((choice) => choice.id !== 'api')">
           <button type="button" class="flex gap-1 items-center text-sm text-content-dimmed hover:text-content" @click="$refs.moreTriggers.toggleAttribute('data-open')"><i class="ti ti-plus"></i>{{ __('Add another trigger') }}</button>
           <div class="z-10 menu min-w-72 start-0 end-auto" x-ref="moreTriggers" @click="$el.removeAttribute('data-open')">
             <ul>
-              <template x-for="choice in triggerChoices()" :key="choice.id">
+              <template x-for="choice in triggerChoices().filter((choice) => choice.id !== 'api')" :key="choice.id">
                 <li><button type="button" class="menu-item items-start" :disabled="choice.needsFolder && !routineForm.folder_id" @click="addTrigger(choice)"><i class="ti" :class="'ti-' + choice.icon"></i><span class="flex flex-col"><span x-text="choice.label"></span><span class="text-xs font-normal text-content-dimmed" x-show="choice.needsFolder && !routineForm.folder_id">{{ __('Choose a folder first.') }}</span></span></button></li>
               </template>
             </ul>
           </div>
+        </div>
+
+        {# « Avancé », folded: the API call (and Power Automate through it) is not an everyday choice. #}
+        <div class="flex flex-col gap-2" x-data="{ advanced: false }">
+          <button type="button" class="flex gap-1 items-center self-start text-sm text-content-dimmed hover:text-content" @click="advanced = !advanced" :aria-expanded="advanced.toString()" x-show="!routineForm.api"><i class="ti ti-chevron-right transition-transform" :class="advanced && 'rotate-90'" aria-hidden="true"></i>{{ __('Advanced') }}</button>
+          <template x-if="advanced && !routineForm.api">
+            <button type="button" class="flex gap-1 items-center self-start text-sm text-content-dimmed hover:text-content ps-5" @click="routineForm.api = true"><i class="ti ti-code"></i>{{ __('Call through the API') }}</button>
+          </template>
+          <template x-if="routineForm.api">
+            <div class="flex gap-3 items-center box">
+              <i class="text-lg ti ti-code text-content-dimmed" aria-hidden="true"></i>
+              <div class="grow min-w-0">
+                <p class="font-semibold">{{ __('Call through the API') }}</p>
+                <p class="text-sm text-content-dimmed" x-show="!routineForm.api_hint">{{ __('The token will be generated when you save.') }}</p>
+                {# Trou n°12: an e-mail received starts a routine through Power Automate, which the agency already has. #}
+                <p class="text-sm text-content-dimmed">{{ __('To start it when an e-mail arrives, call this address from Power Automate.') }}</p>
+                <p class="text-sm text-content-dimmed" x-show="routineForm.api_hint"><span>{{ __('Token ending in') }}</span> <span class="font-mono" x-text="routineForm.api_hint"></span></p>
+                <label class="flex gap-2 items-center mt-2 text-sm cursor-pointer" x-show="routineForm.api_hint"><input type="checkbox" class="checkbox" x-model="routineForm.api_regenerate"><span>{{ __('Replace the token when saving') }}</span></label>
+              </div>
+              <button type="button" class="text-content-dimmed hover:text-content" @click="routineForm.api = false" aria-label="{{ __('Remove the API call') }}"><i class="ti ti-x"></i></button>
+            </div>
+          </template>
         </div>
       </div>
 
@@ -371,13 +385,18 @@
          what it cost, and its conversation to read and continue. #}
       <template x-if="routineForm.id">
         <div class="flex flex-col gap-2">
-          <span class="label">{{ p__('label', 'Runs') }}</span>
+          <div class="flex gap-3 justify-between items-center">
+            <span class="label">{{ p__('label', 'Runs') }}</span>
+            <template x-if="openRoutine()">
+              <button type="button" class="button button-xs button-outline" :disabled="routineBusy" @click="runRoutineNow(openRoutine())"><i class="ti ti-bolt"></i>{{ p__('button', 'Run once now') }}</button>
+            </template>
+          </div>
           {# The signed budget never rises by itself: when runs come close to it, say so and offer the raise. #}
           <template x-if="budgetAdvice()">
             <div class="flex flex-wrap gap-3 items-center box text-alert bg-alert/5" role="note">
               <i class="ti ti-coin" aria-hidden="true"></i>
               <p class="text-sm grow min-w-0" x-text="'{{ __('Recent runs cost up to :cost credits against a budget of :cap. Raise it to avoid runs stopping at the cap.')|e('js') }}'.replace(':cost', budgetAdvice().highest).replace(':cap', budgetAdvice().cap)"></p>
-              <button type="button" class="button button-xs button-outline" @click="routineForm.credit_cap = budgetAdvice().suggested; routineFormTab = 'behaviour'" x-text="'{{ __('Raise to :n credits')|e('js') }}'.replace(':n', budgetAdvice().suggested)"></button>
+              <button type="button" class="button button-xs button-outline" :disabled="routineBusy || !routineFormValid()" @click="raiseBudget(budgetAdvice().suggested)" x-text="'{{ __('Raise to :n credits')|e('js') }}'.replace(':n', budgetAdvice().suggested)"></button>
             </div>
           </template>
           <template x-if="routineRuns === null">
@@ -412,7 +431,8 @@
 
       <p x-show="routineFormError" x-text="routineFormError" role="alert" class="text-sm text-failure" x-cloak></p>
 
-      <div class="flex gap-2 justify-end items-center">
+      <div class="flex flex-wrap gap-2 justify-end items-center">
+        <p class="text-sm text-content-dimmed me-auto" x-show="routineFormMissing()" x-text="routineFormMissing()"></p>
         <button type="button" class="button button-outline" @click="closeRoutineForm()">{{ p__('button', 'Cancel') }}</button>
         <button type="submit" class="button" :processing="routineBusy" :disabled="!routineFormValid()">{% include "/snippets/spinner.twig" %}<span x-text="routineForm.id ? '{{ p__('button', 'Save')|e('js') }}' : '{{ p__('button', 'Create')|e('js') }}'"></span></button>
       </div>

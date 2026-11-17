@@ -15,7 +15,7 @@
 			<p class="text-content-dimmed line-clamp-3" x-show="sheet.usage" x-text="sheet.usage"></p>
 			<p class="text-xs text-content-dimmed">
 				<template x-if="(sheet.connectors || []).length">
-					<span class="capitalize" x-text="sheet.connectors.join(', ')"></span>
+					<span x-text="connectorNames"></span>
 				</template>
 				<template x-if="(sheet.connectors || []).length && sheet.automation">
 					<span> · </span>

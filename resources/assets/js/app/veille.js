@@ -373,10 +373,18 @@ export function watchView() {
       return [1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: new Date(Date.UTC(2024, 0, n)).toLocaleDateString(undefined, { weekday: 'long', timeZone: 'UTC' }) }));
     },
 
-    routineFormValid() {
+    routineFormValid() { return Boolean(this.routineForm) && !this.routineFormMissing(); },
+
+    /** What still keeps « Créer » greyed, said next to it: the first missing field. */
+    routineFormMissing() {
       const f = this.routineForm;
-      const triggered = f?.every !== 'none' || f.events.length > 0 || f.api;
-      return Boolean(f && f.name.trim() && f.task.trim() && f.agent_id && (f.every === 'none' || f.time) && (f.every !== 'once' || f.date) && triggered);
+      if (!f) return '';
+      if (!f.name.trim()) return __('Give the routine a name.');
+      if (!f.agent_id) return __('Choose an Agent.');
+      if (!f.task.trim()) return __('The work to redo isn’t described.');
+      if ((f.every !== 'none' && !f.time) || (f.every === 'once' && !f.date)) return __('Choose a time, and for “just once” a future date.');
+      if (f.every === 'none' && !f.events.length && !f.api) return __('Choose a schedule, or add another trigger.');
+      return '';
     },
 
     /** « Ajouter un autre déclencheur », comme chez Claude. Un événement de dossier demande d'abord un dossier. */
@@ -385,6 +393,15 @@ export function watchView() {
         ...this.folderEvents(),
         { id: 'api', label: __('Call through the API'), icon: 'code', needsFolder: false },
       ].filter((choice) => (choice.id === 'api' ? !this.routineForm.api : !this.routineForm.events.includes(choice.id)));
+    },
+
+    /** The routine open in the form, as the list knows it: for « Lancer une fois maintenant ». */
+    openRoutine() { return this.agentRoutines.find((routine) => routine.id === this.routineForm?.id) || null; },
+
+    /** « Porter à :n crédits » saves at once: changing the field alone looked done and wasn't. */
+    async raiseBudget(credits) {
+      this.routineForm.credit_cap = credits;
+      await this.saveRoutineForm();
     },
 
     /** The folder's events a routine can listen to, in its folder or one below it (trou n°12). */
@@ -515,7 +532,10 @@ export function watchView() {
     },
 
     async runRoutineNow(routine) {
-      if (await this.routineAction(routine, 'run')) globalThis.toast?.success(__('Run started. The result will be sent to you.'));
+      if (await this.routineAction(routine, 'run')) {
+        globalThis.toast?.success(__('Run started. The result will be sent to you.'));
+        if (this.routineForm?.id === routine.id) this.loadRoutineRuns(routine.id);
+      }
     },
 
     async confirmDeleteRoutine() {

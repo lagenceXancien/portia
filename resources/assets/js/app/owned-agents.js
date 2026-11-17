@@ -19,9 +19,24 @@ export function refusal(code) {
     })[code] || __('The Agent couldn’t be saved. Reload the page and try again.');
 }
 
+/** Why the Agent's page could not load (17/11): not the owner (403), else the network or the server. */
+export function loadFailure(error) {
+    const status = error?.response?.status;
+    return status === 401 || status === 403 || error?.response?.data?.code === 'workspace_owner_required' ? 'owner' : 'network';
+}
+
 /** How many more Agents the plan allows: null = no limit. */
 export function left(cap, count) {
     return cap === null || cap === undefined ? null : Math.max(0, cap - count);
+}
+
+/** The title of a connector action (17/11): its description, else its code in words (GMAIL_SEND_EMAIL → « Send email »). */
+export function actionTitle(action, toolkit = '') {
+    if (action?.description) return action.description;
+    const prefix = `${toolkit}_`.toUpperCase();
+    const slug = String(action?.slug || '');
+    const words = (slug.toUpperCase().startsWith(prefix) && slug.length > prefix.length ? slug.slice(prefix.length) : slug).replace(/_/g, ' ').toLowerCase();
+    return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /** What an Agent made from scratch may do in Portia until the owner says otherwise: everything, like the platform's. */
@@ -184,14 +199,11 @@ export function ownedAgents() {
         /** On pause, an Agent is offered to nobody, so it has no card: it is listed apart. */
         get paused() { return this.agents.filter((agent) => !agent.status); },
 
-        /** Asked twice: an Agent removed takes its routines with it. */
+        /** The Agent the delete window asks about (17/11): it takes its routines with it, and the window says so. */
         removing: null,
         async remove(agent) {
-            if (this.removing !== agent.id) {
-                this.removing = agent.id;
-                return;
-            }
             this.removing = null;
+            if (!agent) return;
             try {
                 this.apply((await api.post(`/missions/owned-agents/${agent.id}/delete`)).data);
                 window.Alpine?.store('agentAccess')?.load();
@@ -274,6 +286,10 @@ export function agentSheetCard(part) {
         },
         open() {
             if (!this.$store.agentSheet?.show(this.sheet)) openOnPage(this.sheet);
+        },
+        /** Its connectors by name (« Google Drive, Outlook »), as the pane shows them; the code until the pane has loaded. */
+        get connectorNames() {
+            return (this.sheet?.connectors || []).map((toolkit) => this.$store.agentSheet?.connector?.(toolkit)?.label || toolkit).join(', ');
         },
     };
 }
@@ -405,15 +421,15 @@ export function agentBuilder(agentId = null) {
         async init() {
             try {
                 this.apply((await api.get('/missions/owned-agents')).data);
-            } catch (_) {
-                this.failed = true;
+            } catch (error) {
+                this.failed = loadFailure(error);
                 this.loaded = true;
                 return;
             }
             if (agentId) {
                 const agent = this.agents.find((row) => row.id === agentId);
                 if (agent) this.draft = draftOf(agent, this.models, this.scratch);
-                else this.failed = true;
+                else this.failed = 'missing';
             } else {
                 this.fromChat() || this.fromLink();
             }
@@ -530,6 +546,7 @@ export function agentBuilder(agentId = null) {
             const needle = (this.connectorQuery[toolkit] || '').trim().toLowerCase();
             return (this.connectorActions[toolkit] || []).filter((action) => !needle || `${action.slug} ${action.description}`.toLowerCase().includes(needle));
         },
+        actionTitle,
         connectorActionOn(toolkit, slug) {
             const chosen = this.draft.connector_actions?.[toolkit];
             return !Array.isArray(chosen) || chosen.includes(slug);

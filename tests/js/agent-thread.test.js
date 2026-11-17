@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({ data: vi.fn(), post: vi.fn(), get: vi.fn(), st
 vi.mock('alpinejs', () => ({ default: { data: mocks.data, store: mocks.store } }));
 vi.mock('../../resources/assets/js/app/api.js', () => ({ default: { post: mocks.post, get: mocks.get } }));
 vi.mock('../../resources/assets/js/app/api', () => ({ default: { post: mocks.post, get: mocks.get } }));
-vi.mock('../../resources/assets/js/base/translate', () => ({ __: text => text }));
+vi.mock('../../resources/assets/js/base/translate', () => ({ __: text => text, p__: (context, text) => text }));
 
 import { agentThread } from '../../resources/assets/js/app/agent-thread.js';
 
@@ -148,11 +148,24 @@ describe('agent call card in a chat answer', () => {
 
     it('finds a launched work after its proposal expired', async () => {
         mocks.get.mockImplementation(url => url.startsWith('/missions/preparations/')
-            ? Promise.reject(new Error('gone'))
+            ? Promise.reject(Object.assign(new Error('gone'), { response: { status: 404 } }))
             : Promise.resolve({ data: { data: [{ id: 'mis-3', preparation_id: 'prep-3' }] } }));
         const view = card({ status: 'awaiting_confirmation', preparation_id: 'prep-3' });
         await view.resolve();
         expect(events).toContainEqual({ messageId: 'm-1', missionId: 'mis-3' });
+    });
+
+    it('tells a network failure apart from an expired proposal, and tries again', async () => {
+        mocks.get.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+        const view = card({ status: 'awaiting_confirmation', preparation_id: 'prep-4' });
+        await view.resolve();
+        expect(view.expired).toBe(false);
+        expect(view.phase()).toBe('load_failed');
+
+        mocks.get.mockResolvedValueOnce({ data: { id: 'prep-4', mission_id: null, status: 'active', credit_cap: 5 } });
+        view.loadFailed = false;
+        await view.resolve();
+        expect(view.pending).toBe(true);
     });
 });
 
@@ -778,6 +791,12 @@ describe('automation proposed in a chat answer', () => {
         expect(mocks.post).not.toHaveBeenCalled();
         expect(view.state()).toBe('To enable');
         expect(view.rhythm()).toContain('Every week');
+        // « En semaine » and « Une seule fois » had no label: the card showed nothing.
+        view.proposal = { ...proposal, every: 'weekdays' };
+        expect(view.rhythm()).toContain('Weekdays');
+        view.proposal = { ...proposal, every: 'once' };
+        expect(view.rhythm()).toContain('Once');
+        view.proposal = proposal;
         expect(view.budget).toBe(12);
 
         // Sans budget valable, rien ne s'active.
@@ -792,7 +811,7 @@ describe('automation proposed in a chat answer', () => {
         expect(path).toBe('/missions/schedules/sch-1/accept');
         expect(body.timezone).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
         expect(body.credit_cap).toBe(25);
-        expect(view.state()).toBe('Enabled');
+        expect(view.state()).toBe('Turned on');
     });
 });
 

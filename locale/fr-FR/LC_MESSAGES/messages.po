@@ -32550,7 +32550,7 @@ msgid "Extend by one year"
 msgstr "Prolonger d’un an"
 
 msgid "No runs yet. “Run now” starts one right away."
-msgstr "Aucun passage pour l’instant. Menu « ⋮ » › « Lancer une fois maintenant » en lance un tout de suite."
+msgstr "Aucun passage pour l’instant. « Lancer une fois maintenant » en lance un tout de suite."
 
 msgid "Open the run from :date"
 msgstr "Ouvrir le passage du :date"
@@ -51505,3 +51505,90 @@ msgstr "Son résultat vous attend dans Avatawork."
 msgctxt "button"
 msgid "See the result"
 msgstr "Voir le résultat"
+
+msgid "Wait for the current work to finish."
+msgstr "Attendez la fin du passage en cours."
+
+msgid "Your plan offers no way to make an Agent."
+msgstr "Votre forfait ne permet pas de créer un Agent."
+
+msgid "Delete this Agent?"
+msgstr "Supprimer cet Agent ?"
+
+msgid "Delete :title for good?"
+msgstr "Supprimer :title pour de bon ?"
+
+msgid "Its routines are deleted too. This cannot be undone."
+msgstr "Ses Routines seront supprimées aussi. Impossible de revenir en arrière."
+
+msgid "Delete this position?"
+msgstr "Supprimer ce poste ?"
+
+msgid "Delete the position :title?"
+msgstr "Supprimer le poste :title ?"
+
+msgid "It is taken away from the members who hold it and from the Agents open to it."
+msgstr "Il sera retiré aux membres qui l’occupent et aux Agents qui lui sont ouverts."
+
+msgid "This Agent no longer exists. It may have been deleted."
+msgstr "Cet Agent n’existe plus. Il a peut-être été supprimé."
+
+msgid "The Agent couldn’t be loaded. Check your connection and reload the page."
+msgstr "Impossible de charger cet Agent. Vérifiez votre connexion et rechargez la page."
+
+msgid "A word shown under its name, e.g. Analyst."
+msgstr "Un mot affiché sous son nom, ex. Analyste."
+
+msgid "Couldn’t load"
+msgstr "Chargement impossible"
+
+msgid "couldn’t be loaded. Check your connection."
+msgstr "n’a pas pu être chargé. Vérifiez votre connexion."
+
+msgctxt "routine"
+msgid "Turned on"
+msgstr "Activée"
+
+msgctxt "routine"
+msgid "Not turned on"
+msgstr "Non activée"
+
+msgctxt "button"
+msgid "Don’t turn on"
+msgstr "Ne pas activer"
+
+msgid "Choose an Agent."
+msgstr "Choisissez un Agent."
+
+msgid "It stops after one year: extend it."
+msgstr "Elle s’arrête au bout d’un an : prolongez-la."
+
+msgid "The Routine “:name” delivered its result."
+msgstr "La Routine « :name » a livré son résultat."
+
+msgid "The Routine “:name” finished its run, with no file."
+msgstr "La Routine « :name » a terminé son passage, sans fichier."
+
+msgid "The Routine “:name” stopped: budget reached."
+msgstr "La Routine « :name » s’est arrêtée : budget atteint."
+
+msgid "The run of the Routine “:name” failed."
+msgstr "Le passage de la Routine « :name » a échoué."
+
+msgid "The run of the Routine “:name” was stopped."
+msgstr "Le passage de la Routine « :name » a été arrêté."
+
+msgid "The Routine “:name” finished without being able to do the work."
+msgstr "La Routine « :name » a terminé sans pouvoir faire le travail."
+
+msgid "The Routine “:name” delivered its result, then stopped: budget reached."
+msgstr "La Routine « :name » a livré son résultat, puis s’est arrêtée : budget atteint."
+
+msgid "The Routine “:name” finished its run."
+msgstr "La Routine « :name » a terminé son passage."
+
+msgid "Stop receiving the alerts of “:name”?"
+msgstr "Ne plus recevoir les alertes de « :name » ?"
+
+msgid "Available with Agents"
+msgstr "Disponible avec les Agents"
