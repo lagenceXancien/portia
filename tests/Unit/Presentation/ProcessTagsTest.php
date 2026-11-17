@@ -327,6 +327,20 @@ final class ProcessTagsTest extends TestCase
         self::assertSame(['Recommandation', 'Devis'], $stages);
     }
 
+    /** 17/11: the folder « stage » is called « statut » on screen; both words are read, old processes keep working. */
+    public function testTheFolderStatusIsReadUnderItsNewName(): void
+    {
+        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
+            [Processus : Prospect ; statut du dossier : Nouveau prospect]
+            [Tâche : Écrire la recommandation ; qui : @lanceur ; statut du dossier : Recommandation]
+            [Fin : étape du dossier : Devis]
+            TEXT));
+
+        self::assertSame('Nouveau prospect', $checked['stage']);
+        $stages = array_column(array_column($checked['nodes'], 'config', 'type'), 'stage');
+        self::assertSame(['Recommandation', 'Devis'], $stages);
+    }
+
     /** 07/11: « Phase » groups the blocks it holds under a name; they run as written, one after the other. */
     public function testAPhaseGroupsTheBlocksItHolds(): void
     {
