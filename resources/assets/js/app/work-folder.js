@@ -1506,7 +1506,8 @@ export function workFolderView() {
     /** « since 6 d » on a card. */
     cardSince(folder) {
       const days = daysSince(folder.since);
-      return days === null ? '' : __('since :count d', { ':count': days });
+      if (days === null) return '';
+      return days === 0 ? __('since today') : __('since :count d', { ':count': days });
     },
 
     /** « Won on 12 Nov » on a finished card. */
