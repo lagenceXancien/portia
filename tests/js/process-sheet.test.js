@@ -16,7 +16,7 @@ import { processSheetPane } from '../../resources/assets/js/app/process-sheet.js
 describe('the offer of the work just done', () => {
     it('writes what was done, then the Agent and what it was asked', () => {
         const pane = processSheetPane();
-        pane.offer = { mission_id: 'm1', agent: 'Assistant', did: ['Créer le dossier', 'Ajouter le contact'], prompt: 'Traite le prospect' };
+        pane.automateOffer = { mission_id: 'm1', agent: 'Assistant', did: ['Créer le dossier', 'Ajouter le contact'], prompt: 'Traite le prospect' };
 
         expect(pane.offerMessage().split('\n')).toEqual([
             'Make it a process, so that it happens on its own next time. What was done:',
@@ -25,5 +25,14 @@ describe('the offer of the work just done', () => {
             '',
             'By the Agent Assistant, asked: “Traite le prospect”',
         ]);
+    });
+
+    // 17/11: the offer had the name of the method that opens a sheet; loading it removed the method.
+    it('leaves the method that opens a sheet in place once loaded', async () => {
+        const pane = processSheetPane();
+        await pane.loadOffer();
+
+        expect(typeof pane.offer).toBe('function');
+        expect(pane.automateOffer).toBeNull();
     });
 });
