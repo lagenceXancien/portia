@@ -516,6 +516,89 @@ final class LibrarySourceAuthorizationTest extends TestCase
         }
     }
 
+    /**
+     * R-A1, both endpoints, every source kind, as a file reference and as a
+     * URL (and with the casing and brackets a form client might use): none of
+     * it reaches the command.
+     *
+     * @return iterable<string,array{string,string,string}>
+     */
+    public static function forgedSourceKeys(): iterable
+    {
+        foreach (['image', 'video'] as $endpoint) {
+            foreach (['image', 'video', 'audio'] as $kind) {
+                foreach (['object_key', 'url', 'filename', 'content_type'] as $suffix) {
+                    yield "$endpoint endpoint, $kind $suffix" => [$endpoint, "source_{$kind}_{$suffix}", "x-$kind"];
+                }
+            }
+        }
+        yield 'image endpoint, url list' => ['image', 'source_image_url[]', 'x'];
+        yield 'image endpoint, mixed case' => ['image', 'Source_Image_Object_Key', 'x'];
+        yield 'video endpoint, padded' => ['video', ' source_video_url', 'x'];
+        yield 'video endpoint, unknown source key' => ['video', 'source_audio_path', 'x'];
+    }
+
+    /** @dataProvider forgedSourceKeys */
+    public function testNoEndpointLetsAClientWriteAServerOnlySourceKey(string $endpoint, string $key, string $value): void
+    {
+        [, $colleague, $workspace] = $this->sharedActors();
+        $repo = $this->createMock(LibraryItemRepositoryInterface::class);
+        $repo->expects(self::never())->method('ofId');
+        $request = $this->request($workspace, $colleague, [
+            'model' => 'target-' . $endpoint, 'prompt' => 'p', $key => $value,
+        ]);
+
+        $cmd = $endpoint === 'image' ? $this->dispatchImage($repo, $request) : $this->dispatchVideo($repo, $request);
+
+        self::assertSame('p', $cmd->params['prompt']);
+        foreach (array_keys($cmd->params) as $sent) {
+            self::assertFalse(
+                \Ai\Domain\Services\SourceParamPolicy::isServerOnly($sent),
+                "server-only key `$sent` reached the command"
+            );
+            self::assertStringStartsNotWith('source_', strtolower(trim((string) $sent)));
+        }
+    }
+
+    /**
+     * Handler to provider service: what the request handler hands the command
+     * is what the fal services read. With a forged key and URL the storage is
+     * never read and no URL is forwarded; the same params unfiltered would
+     * have been (control).
+     */
+    public function testForgedSourceNeverReachesTheProviderServices(): void
+    {
+        [, $colleague, $workspace] = $this->sharedActors();
+        $forged = self::forged('image') + self::forged('video') + self::forged('audio');
+        $repo = $this->createStub(LibraryItemRepositoryInterface::class);
+
+        $image = $this->dispatchImage($repo, $this->request($workspace, $colleague, ['model' => 'target-image'] + $forged));
+        $video = $this->dispatchVideo($repo, $this->request($workspace, $colleague, ['model' => 'target-video'] + $forged));
+
+        $cdn = $this->createMock(CdnInterface::class);
+        $cdn->expects(self::never())->method(self::anything());
+        $images = (new \ReflectionClass(\Ai\Infrastructure\Services\FalAi\ImageGeneratorService::class))->newInstanceWithoutConstructor();
+        $videos = (new \ReflectionClass(\Ai\Infrastructure\Services\FalAi\VideoService::class))->newInstanceWithoutConstructor();
+        foreach ([$images, $videos] as $service) {
+            $property = new \ReflectionProperty($service, 'cdn');
+            $property->setValue($service, $cdn);
+        }
+        $call = static fn(object $service, string $method, array $params): mixed
+            => (new \ReflectionMethod($service, $method))->invoke($service, $params);
+
+        self::assertNull($call($images, 'resolveSourceImageUrl', $image->params));
+        self::assertNull($call($videos, 'resolveSourceVideoUrl', $video->params));
+        self::assertNull($call($videos, 'resolveSourceAudioUrl', $video->params));
+        self::assertFalse($call($videos, 'hasSourceVideoParams', $video->params));
+        self::assertFalse($call($videos, 'hasSourceAudioParams', $video->params));
+
+        // Control: unfiltered, a URL is forwarded as the provider source.
+        self::assertSame(
+            'https://cdn.test/ws-b/u/x.image',
+            $call($images, 'resolveSourceImageUrl', ['source_image_url' => 'https://cdn.test/ws-b/u/x.image'])
+        );
+    }
+
     /** @return array<string,string> what a forged request would point at */
     private static function forged(string $kind): array
     {
