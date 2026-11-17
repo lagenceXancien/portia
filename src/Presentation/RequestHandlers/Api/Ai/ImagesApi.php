@@ -95,7 +95,7 @@ class ImagesApi extends AiServicesApi implements
             // Object keys, URLs and file types of a source are written by
             // resolveSource*() below, from an id it has checked. Sent by the
             // client, they would point the provider at any stored file (R-A1).
-            if (SourceParamPolicy::isServerOnly($key)) {
+            if (SourceParamPolicy::rejects($key, $value)) {
                 continue;
             }
 

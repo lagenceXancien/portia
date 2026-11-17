@@ -48,6 +48,33 @@ final class SourceParamPolicy
     }
 
     /**
+     * A URL on any other key (`video`, `image`, `references`, `mask`, ...) is
+     * read by the provider services as that model's media input, with no
+     * workspace check. Media inputs come as uploads or library ids, never as a
+     * URL in the params. A prompt may contain a link; it is not a media input.
+     */
+    public static function carriesUrl(string|int $key, mixed $value): bool
+    {
+        if (str_contains(strtolower((string) $key), 'prompt')) {
+            return false;
+        }
+
+        foreach (is_array($value) ? $value : [$value] as $item) {
+            if (is_string($item) && preg_match('~^\s*(https?:|data:)\S*\s*$~i', $item) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Whether a client-, preset- or agent-supplied param must not reach the command. */
+    public static function rejects(string|int $key, mixed $value): bool
+    {
+        return self::isServerOnly($key) || self::carriesUrl($key, $value);
+    }
+
+    /**
      * @template T
      * @param array<array-key,T> $params
      * @return array<array-key,T>
@@ -56,8 +83,8 @@ final class SourceParamPolicy
     {
         return array_filter(
             $params,
-            fn(string|int $key): bool => !self::isServerOnly($key),
-            ARRAY_FILTER_USE_KEY
+            fn(mixed $value, string|int $key): bool => !self::rejects($key, $value),
+            ARRAY_FILTER_USE_BOTH
         );
     }
 }
