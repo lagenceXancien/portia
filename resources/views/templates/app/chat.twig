@@ -180,13 +180,13 @@ chat(
 					{# « Automatique la prochaine fois » (lot 6, 16/11): the work an Agent just did, offered as a process once. #}
 					<template x-if="!assistant && !$store.privateMode?.active">
 						<div x-init="$store.processSheet?.loadOffer()">
-							<template x-if="$store.processSheet?.offer">
+							<template x-if="$store.processSheet?.automateOffer">
 								<div class="flex flex-col gap-3 p-4 w-full max-w-xl box" data-testid="automate-offer">
 									<div class="flex gap-3 items-start">
 										<i class="text-xl ti ti-bolt text-content-dimmed"></i>
 										<div class="flex flex-col gap-1 min-w-0 text-sm">
-											<span class="font-medium" x-text="$store.processSheet.offer.agent ? '{{ __('You just did with :name:')|e('js') }}'.replace(':name', $store.processSheet.offer.agent) : '{{ __('You just did:')|e('js') }}'"></span>
-											<span class="text-content-dimmed" x-text="$store.processSheet.offer.did.join(' · ')"></span>
+											<span class="font-medium" x-text="$store.processSheet.automateOffer.agent ? '{{ __('You just did with :name:')|e('js') }}'.replace(':name', $store.processSheet.automateOffer.agent) : '{{ __('You just did:')|e('js') }}'"></span>
+											<span class="text-content-dimmed" x-text="$store.processSheet.automateOffer.did.join(' · ')"></span>
 											<span>{{ __('Make it happen on its own next time?') }}</span>
 										</div>
 									</div>
