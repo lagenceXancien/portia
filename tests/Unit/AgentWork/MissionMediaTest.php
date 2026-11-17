@@ -736,10 +736,8 @@ final class MissionMediaTest extends TestCase
             new BillingService($this->createMock(UsageWindowService::class), $this->createMock(ByokCreditEligibility::class), $this->createMock(EventDispatcherInterface::class)),
             $em, $this->createMock(FileService::class), $store, $this->createMock(QueueItemSynchronizer::class),
             $this->createMock(\Ai\Infrastructure\Services\FalAi\CompositionService::class), $this->createMock(\Ai\Application\CommandHandlers\GenerateCompositionCommandHandler::class));
-        // Also a URL on a model's media-input key (`video`, `references`, ...): read by the provider as is.
         $forged = ['source_video_object_key' => 'ws-b/u/x.mp4', 'source_video_url' => 'https://cdn.test/ws-b/x.mp4',
-            'source_audio_object_key' => 'ws-b/u/x.mp3', 'source_image_object_key' => 'ws-b/u/x.png',
-            'video' => 'https://cdn.test/ws-b/x.mp4', 'references' => ['https://cdn.test/ws-b/x.png']];
+            'source_audio_object_key' => 'ws-b/u/x.mp3', 'source_image_object_key' => 'ws-b/u/x.png'];
 
         $media->execute($mission, MissionMedia::VIDEO, ['model' => 'kling', 'prompt' => 'Une tasse', 'params' => ['duration' => '10', 'source_video_target' => 'media:video'] + $forged]);
         self::assertSame(['10', 'media:video'], [$sent->params['duration'], $sent->params['source_video_target']]);

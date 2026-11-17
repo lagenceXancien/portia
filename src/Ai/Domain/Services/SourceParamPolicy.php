@@ -48,30 +48,24 @@ final class SourceParamPolicy
     }
 
     /**
-     * A URL on any other key (`video`, `image`, `references`, `mask`, ...) is
-     * read by the provider services as that model's media input, with no
-     * workspace check. Media inputs come as uploads or library ids, never as a
-     * URL in the params. A prompt may contain a link; it is not a media input.
+     * Last line of defence, whoever built the command: a derived source key
+     * (object key or URL) is only ever written next to the id it came from.
+     * Without that id, nothing checked the file.
+     *
+     * @param array<array-key,mixed> $params
      */
-    public static function carriesUrl(string|int $key, mixed $value): bool
+    public static function assertDerivedKeysHaveTheirId(array $params): void
     {
-        if (str_contains(strtolower((string) $key), 'prompt')) {
-            return false;
-        }
-
-        foreach (is_array($value) ? $value : [$value] as $item) {
-            if (is_string($item) && preg_match('~^\s*(https?:|data:)\S*\s*$~i', $item) === 1) {
-                return true;
+        foreach (['image', 'video', 'audio'] as $kind) {
+            $has = static fn(string $suffix): bool => trim(
+                is_scalar($params["source_{$kind}_{$suffix}"] ?? null) ? (string) $params["source_{$kind}_{$suffix}"] : ''
+            ) !== '';
+            if (($has('object_key') || $has('url')) && !$has('id')) {
+                throw new \Ai\Domain\Exceptions\DomainException(
+                    'A source file must come from an authorized library item.'
+                );
             }
         }
-
-        return false;
-    }
-
-    /** Whether a client-, preset- or agent-supplied param must not reach the command. */
-    public static function rejects(string|int $key, mixed $value): bool
-    {
-        return self::isServerOnly($key) || self::carriesUrl($key, $value);
     }
 
     /**
@@ -83,8 +77,8 @@ final class SourceParamPolicy
     {
         return array_filter(
             $params,
-            fn(mixed $value, string|int $key): bool => !self::rejects($key, $value),
-            ARRAY_FILTER_USE_BOTH
+            fn(string|int $key): bool => !self::isServerOnly($key),
+            ARRAY_FILTER_USE_KEY
         );
     }
 }

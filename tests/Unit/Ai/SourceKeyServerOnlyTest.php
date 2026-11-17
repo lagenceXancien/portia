@@ -187,27 +187,50 @@ final class SourceKeyServerOnlyTest extends TestCase
             ->invoke($videos, $cmd->params, ['key' => 'video', 'field' => 'video_url'], $workspace, $user));
     }
 
-    /** A preset pins settings: a URL pinned on a media key is dropped, a link in a prompt is not. */
-    public function testAPresetNeverPinsAUrlOnAMediaInputKey(): void
-    {
-        $settings = new \Preset\Domain\ValueObjects\Settings(['params' => [
-            'duration' => '5', 'video' => 'https://cdn.test/ws-b/x.mp4', 'mask' => 'data:image/png;base64,AAAA',
-            'negative_prompt' => 'https://example.test/style',
-        ]]);
-
-        self::assertSame(['duration' => '5', 'negative_prompt' => 'https://example.test/style'], $settings->getParams());
-    }
-
-    public function testTheHandlersKeepAPromptLinkAndDropAMediaUrl(): void
+    /** A preset can pin settings, and so can an Agent: neither gets a URL to the provider as a media input. */
+    public function testAPinnedOrAgentUrlOnAMediaInputKeyNeverReachesTheProvider(): void
     {
         [$user, $workspace] = $this->actor();
-        $payload = ['model' => 'm', 'prompt' => 'https://example.test/brief', 'video' => 'https://cdn.test/ws-b/x.mp4', 'mask' => 'data:image/png;base64,AAAA'];
+        $pinned = (new \Preset\Domain\ValueObjects\Settings(['params' => [
+            'video' => 'https://cdn.test/ws-b/x.mp4', 'mask' => 'data:image/png;base64,AAAA',
+        ]]))->getParams();
 
-        foreach ([$this->image($this->repo([]), $this->request($workspace, $user, $payload)), $this->video($this->repo([]), $this->request($workspace, $user, $payload))] as $cmd) {
-            self::assertSame('https://example.test/brief', $cmd->params['prompt']);
-            self::assertArrayNotHasKey('video', $cmd->params);
-            self::assertArrayNotHasKey('mask', $cmd->params);
-        }
+        $videos = (new \ReflectionClass(VideoService::class))->newInstanceWithoutConstructor();
+        $images = (new \ReflectionClass(ImageGeneratorService::class))->newInstanceWithoutConstructor();
+        self::assertSame([], (new \ReflectionMethod($videos, 'resolveMediaInputUrls'))
+            ->invoke($videos, $pinned, ['key' => 'video', 'field' => 'video_url'], $workspace, $user));
+        self::assertSame([], (new \ReflectionMethod($images, 'resolveMediaInputUrls'))
+            ->invoke($images, $pinned, ['key' => 'mask', 'field' => 'mask_url'], $workspace, $user));
+    }
+
+    /**
+     * Every spelling of a URL the fal services accept (normalizeUrlList trims,
+     * reads the scheme case-insensitively and takes http as well as https,
+     * and any item of a list) must be dropped too: the provider would get it.
+     *
+     * @return iterable<string,array{mixed}>
+     */
+    public static function urlSpellings(): iterable
+    {
+        $u = 'cdn.test/ws-b/x.png';
+        yield 'upper-case scheme' => ["HTTPS://$u"];
+        yield 'plain http' => ["http://$u"];
+        yield 'leading space' => ["  https://$u"];
+        yield 'trailing spaces' => ["https://$u \t"];
+        yield 'URL second in a list' => [['not-a-url', "https://$u"]];
+        yield 'leading NUL, trimmed by the resolver' => ["\0https://$u"];
+    }
+
+    /** @dataProvider urlSpellings */
+    public function testNoSpellingOfAUrlOnAMediaInputKeyReachesTheProvider(mixed $value): void
+    {
+        [$user, $workspace] = $this->actor();
+        $images = (new \ReflectionClass(ImageGeneratorService::class))->newInstanceWithoutConstructor();
+        $inputs = new \ReflectionMethod($images, 'resolveMediaInputUrls');
+
+        $cmd = $this->image($this->repo([]), $this->request($workspace, $user, ['model' => 'm', 'prompt' => 'p', 'references' => $value]));
+
+        self::assertSame([], $inputs->invoke($images, $cmd->params, ['key' => 'references', 'field' => 'image_urls', 'limit' => 4], $workspace, $user));
     }
 
     /** @param list<object> $items */

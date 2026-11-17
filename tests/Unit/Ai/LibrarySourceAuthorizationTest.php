@@ -712,6 +712,44 @@ final class LibrarySourceAuthorizationTest extends TestCase
         self::assertSame('resource_not_found', $error->errorCode);
     }
 
+    /**
+     * Whoever builds the command, a derived source key without the id it came
+     * from is refused before billing, provider or persistence.
+     *
+     * @return iterable<string,array{string,string,string}>
+     */
+    public static function derivedKeysWithoutTheirId(): iterable
+    {
+        foreach (['image', 'video'] as $command) {
+            foreach (['image', 'video', 'audio'] as $kind) {
+                foreach (['object_key', 'url'] as $suffix) {
+                    yield "$command command, $kind $suffix" => [$command, "source_{$kind}_{$suffix}", 'ws-b/u/x'];
+                }
+            }
+        }
+    }
+
+    /** @dataProvider derivedKeysWithoutTheirId */
+    public function testACommandCarryingADerivedKeyWithoutItsIdIsRefused(string $command, string $key, string $value): void
+    {
+        [, $colleague, $workspace] = $this->sharedActors();
+        $factory = $this->providerFactoryWithNoCalls();
+        $repo = $this->createMock(LibraryItemRepositoryInterface::class);
+        $repo->expects(self::never())->method(self::anything());
+        $args = [
+            new Titler($factory), $factory, $this->createStub(WorkspaceRepositoryInterface::class),
+            $this->createStub(UserRepositoryInterface::class), $repo,
+            $this->billingWithNoCalls(), $this->inputsWithNoWrites(), new LibraryItemReadPolicy(),
+        ];
+        [$handler, $cmd] = $command === 'image'
+            ? [new GenerateImageCommandHandler(...$args), new GenerateImageCommand($workspace, $colleague, 'target-image')]
+            : [new GenerateVideoCommandHandler(...$args), new GenerateVideoCommand($workspace, $colleague, 'target-video')];
+        $cmd->param($key, $value);
+
+        $this->expectException(\Ai\Domain\Exceptions\DomainException::class);
+        $handler->handle($cmd);
+    }
+
     private function assertVideoCommandRejects(
         AbstractLibraryItemEntity $source,
         string $field,
