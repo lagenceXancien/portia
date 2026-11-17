@@ -7,7 +7,7 @@ import { confirmWindow } from '../base/confirm';
 import { __, p__ } from '../base/translate';
 import { createIdempotencyKey } from './chat-utils.js';
 import { accessSummary } from './access-summary.js';
-import { isLate, openTaskCard } from './task-pane.js';
+import { isLate, openTaskCard, waitsForAnswer } from './task-pane.js';
 import { BLOCKS, blockTitle, waitEvents } from './process-blocks.js';
 import { readingOrder } from './process-layout.js';
 import { boardSheet, boardTable, dayOfStamp, dayText, sheetText, sortRows, stampOfDay } from './folder-sheet.js';
@@ -3902,7 +3902,16 @@ export function workFolderView() {
       ) / 1000));
     },
 
+    waitsForAnswer(task) {
+      return waitsForAnswer(task);
+    },
+
     toggleTaskDone(task) {
+      // A task that waits for an answer opens its card instead (17/11), as in My tasks.
+      if (waitsForAnswer(task)) {
+        this.openTask(task);
+        return;
+      }
       const status = task.status === 'done' ? 'todo' : 'done';
       api.patch(`/work-folder-tasks/${task.id}`, { status })
         .then((response) => {

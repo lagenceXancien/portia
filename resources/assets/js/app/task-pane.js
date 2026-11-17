@@ -35,6 +35,21 @@ export function isDecision(task) {
     return DECISIONS.includes(processKind(task));
 }
 
+/** An Agent's question still open: it waits for an answer, written in the task's card (17/11). */
+export function isQuestion(task) {
+    return Boolean(task?.metadata?.agent_question) && !['done', 'cancelled'].includes(task?.status);
+}
+
+/**
+ * A task that only closes with an answer (17/11): a decision, an Agent's question, a task an Agent gave.
+ * Ticked or set to done, the process stopped, an approval passed without a reason, or the Agent waited
+ * forever; so its box opens the card instead, everywhere.
+ */
+export function waitsForAnswer(task) {
+    // A decision never reopens by hand, even done: its process has already gone on.
+    return isDecision(task) || isQuestion(task) || (Boolean(task?.metadata?.agent_mission) && !['done', 'cancelled'].includes(task?.status));
+}
+
 /** A timestamp (seconds) as the date pickers hold it: a string of seconds, or ''. */
 export function pickerValue(value) {
     return value ? String(Math.trunc(Number(value))) : '';
@@ -405,7 +420,11 @@ export function taskPaneView() {
 
         /** An Agent's question still waiting for this person's answer. */
         question() {
-            return Boolean(this.task?.metadata?.agent_question) && !['done', 'cancelled'].includes(this.task.status);
+            return isQuestion(this.task);
+        },
+
+        waitsForAnswer() {
+            return waitsForAnswer(this.task);
         },
 
         pick(row, option) {
