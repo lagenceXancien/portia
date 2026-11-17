@@ -424,17 +424,21 @@ final class MissionTools implements MissionToolRegistryInterface
     public const MAX_PLAN_STEPS = 12;
 
     /**
-     * L'élicitation n'est offerte qu'aux demandes que quelqu'un suit, et qu'aux
-     * modes qui acceptent d'être interrompus.
+     * Whether the Agent may stop and ask a person (17/11, like Claude Code).
      *
-     * Un automatisme part sans personne devant l'écran : une question y
-     * resterait sans réponse jusqu'à l'expiration. Et « Ignorer les
-     * permissions » veut dire ne jamais s'arrêter : demander, c'est s'arrêter.
+     * Work someone follows (chat, by hand) asks unless its mode is « Ignorer
+     * les permissions ». A process step or a routine asks whatever its mode:
+     * no one watches, but someone is told and answers later (the launcher in a
+     * task, the routine's owner in its conversation). A question is not an
+     * approval: approvals keep their own rules. A dry run and the admin's
+     * automated test have no one to answer.
      */
     public static function canAsk(array $mission): bool
     {
-        return in_array($mission['payload']['created_by_trigger'] ?? 'manual', ['manual', 'chat'], true)
-            && \AgentWork\Domain\AuthorizationMode::allowsElicitation(
+        $trigger = $mission['payload']['created_by_trigger'] ?? 'manual';
+        if ($trigger === 'agent_test' || ($mission['payload']['configuration']['dry_run'] ?? false) === true) { return false; }
+        return !in_array($trigger, ['manual', 'chat'], true)
+            || \AgentWork\Domain\AuthorizationMode::allowsElicitation(
                 $mission['payload']['authorization_mode'] ?? \AgentWork\Domain\AuthorizationMode::DEFAULT
             );
     }

@@ -7,6 +7,7 @@ namespace Presentation\Services;
 use AgentWork\Application\AgentAudience;
 use AgentWork\Application\AgentDefinitions;
 use AgentWork\Application\MissionService;
+use AgentWork\Application\MissionTools;
 use AgentWork\Domain\AuthorizationMode;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use Ai\Application\Services\EditorDocumentFormatter;
@@ -56,6 +57,8 @@ class ProcessSteps
     public const OPEN = '~open';
     /** A meeting came (08/11): the port says which, for the tasks decided in it. */
     public const HELD_PORT = '~held:';
+    /** The record that ties an Agent's question to the task it became (17/11), keyed by the operation. */
+    public const AGENT_QUESTION = 'agent_question';
 
     /** @SuppressWarnings(PHPMD.ExcessiveParameterList) */
     public function __construct(
@@ -636,6 +639,120 @@ class ProcessSteps
         $this->tasks->add($task)->flush();
         // Told even when it is the launcher's own task: the process gives it, at its turn (27/10).
         $this->notices->fromProcess($task, (string) $run['payload']['name']);
+
+        return $task;
+    }
+
+    /**
+     * An Agent step that lacks something asks (17/11, like Claude Code): each question becomes one task for
+     * whoever launched the run, answered in the task's card. A question answered or dropped elsewhere closes it.
+     */
+    public function agentQuestions(array $run, WorkFolderEntity $taskFolder, UserEntity $launcher): void
+    {
+        $workspaceId = (string) $run['workspace_id'];
+        foreach ((array) ($run['payload']['steps'] ?? []) as $step) {
+            $missionId = (string) ($step['mission_id'] ?? '');
+            if ($missionId === '') {
+                continue;
+            }
+            try {
+                $mission = $this->store->get($missionId, $workspaceId);
+            } catch (Throwable) {
+                continue;
+            }
+            foreach ($this->store->all('operation', $workspaceId, $missionId) as $operation) {
+                if (($operation['payload']['name'] ?? '') === MissionTools::ELICITATION) {
+                    $this->question($mission, $operation, $taskFolder, $launcher);
+                }
+            }
+        }
+    }
+
+    /** One task per question, whatever the number of passes: the record says which, and a lease keeps two passes apart. */
+    private function question(array $mission, array $operation, WorkFolderEntity $folder, UserEntity $launcher): void
+    {
+        $workspaceId = (string) $mission['workspace_id'];
+        $open = $operation['status'] === 'waiting_answer';
+        $record = $this->store->byKey(self::AGENT_QUESTION, $workspaceId, (string) $operation['id']);
+        if ($record === null && !$open) {
+            return;
+        }
+        $record ??= $this->store->create(self::AGENT_QUESTION, $workspaceId, (string) $mission['owner_id'], (string) $operation['id'], [], (string) $mission['id']);
+        if ($record['status'] === 'pending' && $open) {
+            $token = $this->store->claim($record['id']);
+            if ($token === null) {
+                return;
+            }
+            try {
+                $record = $this->store->get($record['id']);
+                if ($record['status'] === 'pending') {
+                    $record['payload']['task_id'] = (string) $this->questionTask($mission, $operation, $folder, $launcher)->getId();
+                    $record['status'] = 'active';
+                    $this->store->save($record);
+                }
+            } finally {
+                $this->store->release($record['id'], $token);
+            }
+
+            return;
+        }
+        if ($record['status'] === 'active' && !$open) {
+            self::closeQuestion($this->tasks, $this->store, $record, $operation['status'] === 'done');
+        }
+    }
+
+    /** The question's task closes: done once answered, cancelled when the work dropped it. */
+    public static function closeQuestion(WorkFolderTaskRepositoryInterface $tasks, MissionStore $store, array $record, bool $answered): void
+    {
+        try {
+            $task = $tasks->ofId(new Id((string) ($record['payload']['task_id'] ?? '')));
+            if (!in_array($task->getStatus(), [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED], true)) {
+                $task->setStatus($answered ? WorkFolderTaskStatus::DONE : WorkFolderTaskStatus::CANCELLED);
+                $tasks->add($task)->flush();
+            }
+        } catch (Throwable $error) {
+            error_log('agent question task: ' . $error->getMessage());
+        }
+        $record['status'] = 'done';
+        $store->save($record);
+    }
+
+    private function questionTask(array $mission, array $operation, WorkFolderEntity $folder, UserEntity $launcher): WorkFolderTaskEntity
+    {
+        // The launcher, unless they no longer see the folder: then whoever the Agent works for.
+        $person = $launcher;
+        if (!$this->assignees->canBeAssigned($launcher, $folder)) {
+            $person = $this->entityManager->find(UserEntity::class, new Id((string) $mission['owner_id'])) ?? $launcher;
+        }
+        $agent = trim((string) ($mission['payload']['configuration']['agent_label'] ?? '')) ?: 'Agent';
+        $arguments = (array) ($operation['payload']['arguments'] ?? []);
+        $asked = static fn (array $one): array => [
+            'question' => (string) ($one['question'] ?? ''),
+            'options' => array_values(array_filter((array) ($one['options'] ?? []), 'is_string')),
+            'multiple' => ($one['multiple'] ?? false) === true,
+        ];
+        $title = mb_substr($this->notices->within($person, static fn (): string => __(':agent asks you: :question', [
+            ':agent' => $agent, ':question' => (string) ($arguments['question'] ?? ''),
+        ])), 0, 255);
+        $document = new DocumentEntity($folder->getWorkspace(), $person, new Model(null), new Title($title));
+        $document->setContent(new Content(''));
+        $document->setVisibility(Visibility::WORKSPACE);
+        $document->setWorkFolder($folder);
+        $task = new WorkFolderTaskEntity($folder, $title, $document, $person);
+        $task->setAssignee($person)->setMetadata([
+            'agent_question' => [
+                'mission_id' => (string) $mission['id'], 'operation_id' => (string) $operation['id'],
+                'fingerprint' => (string) ($operation['payload']['fingerprint'] ?? ''),
+            ] + $asked($arguments) + ['more_questions' => array_map($asked, array_values(array_filter((array) ($arguments['more_questions'] ?? []), 'is_array')))],
+            'process_name' => $agent,
+        ]);
+        $document->setExternalId(new ExternalId('work-folder-task:' . (string) $task->getId() . ':document'));
+        $document->addMeta('work_folder_id', (string) $folder->getId())
+            ->addMeta('work_folder_name', $folder->getName())
+            ->addMeta('work_folder_task_id', (string) $task->getId());
+        $this->documents->add($document);
+        $this->tasks->add($task)->flush();
+        $this->notices->question($task, $agent);
 
         return $task;
     }

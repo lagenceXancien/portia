@@ -379,6 +379,12 @@ class ProcessRuns
             }
         }
         $run = $this->followUps($run, $taskFolder, $launcher);
+        // An Agent step that asks (17/11): its question goes to the launcher as a task. Its trouble is never the run's.
+        try {
+            $this->steps->agentQuestions($run, $taskFolder, $launcher);
+        } catch (Throwable $error) {
+            error_log('process run ' . $run['id'] . ' question: ' . $error->getMessage());
+        }
         $was = $run['status'];
         $run['status'] = self::status($run);
         $run['next_at'] = time() + 60;

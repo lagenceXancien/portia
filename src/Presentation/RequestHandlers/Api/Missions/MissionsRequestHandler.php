@@ -66,7 +66,8 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
         private \AgentWork\Application\MissionDeliverableSharing $deliverables,
         private ?AgentDefinitions $agentDefinitions = null, private ?\AgentWork\Application\AgentSchedules $schedules = null,
         private ?\AgentWork\Application\AgentConnectors $connectors = null, private ?\AgentWork\Application\RoutineTemplates $templates = null,
-        private ?\AgentWork\Application\MissionMedia $media = null, private ?\AgentWork\Application\McpForAgents $mcp = null) {}
+        private ?\AgentWork\Application\MissionMedia $media = null, private ?\AgentWork\Application\McpForAgents $mcp = null,
+        private ?\WorkFolder\Domain\Repositories\WorkFolderTaskRepositoryInterface $tasks = null) {}
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         try {
@@ -209,6 +210,9 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                 return $this->json(['data' => array_slice($rows, 0, 50), 'next_offset' => count($rows) > 50 ? $offset + 50 : null]);
             }
             $mission = $this->store->get($missionId, $ws);
+            if ($request->getAttribute('operationAction') === 'answer') {
+                return $this->answer($mission, (string) $request->getAttribute('operationId'), $workspace, $user, $input);
+            }
             $stopping = in_array($request->getAttribute('action'), ['cancel', 'delete', 'resume'], true);
             $this->access->assert($mission, $workspace, $user, $stopping, !$stopping);
             if (str_ends_with($path, '/commands')) {
@@ -259,12 +263,6 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                 $this->access->assert($mission, $workspace, $user, true);
                 $operation = $this->store->get($operationId, $ws);
                 if ($operation['parent_id'] !== $missionId) { throw new MissionException('operation_not_found', 404); }
-                if ($request->getAttribute('operationAction') === 'answer') {
-                    $this->operations->answer($operation, (string) $user->getId(), (string) ($input['fingerprint'] ?? ''),
-                        is_array($input['selected'] ?? null) ? $input['selected'] : [], (string) ($input['text'] ?? ''),
-                        is_array($input['more'] ?? null) ? $input['more'] : []);
-                    return $this->json(['status' => 'answered']);
-                }
                 // Le coût de la version modifiée, avant de l'autoriser (27/09).
                 if ($request->getAttribute('operationAction') === 'estimate') {
                     $tools = $mission['payload']['configuration']['profile']['tools'] ?? [];
@@ -302,6 +300,39 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                 'creations' => $this->media?->creations($mission) ?? []]);
         } catch (MissionException $error) { return new JsonResponse(['code' => $error->reason, 'message' => $error->reason], StatusCode::from($error->httpStatus)); }
     }
+    /**
+     * An Agent's question answered: by the work's owner, or (17/11) by the person a process step's question
+     * was given to as a task, for this answer alone. The task closes with it; a question already closed says so.
+     */
+    private function answer(array $mission, string $operationId, WorkspaceEntity $workspace, UserEntity $user, array $input): ResponseInterface
+    {
+        $question = $this->store->byKey(\Presentation\Services\ProcessSteps::AGENT_QUESTION, (string) $workspace->getId(), $operationId);
+        $question = $question !== null && $question['parent_id'] === $mission['id'] && $this->tasks !== null ? $question : null;
+        $assignee = false;
+        if ($question !== null) {
+            try {
+                $task = $this->tasks->ofId(new \Shared\Domain\ValueObjects\Id((string) ($question['payload']['task_id'] ?? '')));
+                $assignee = $task->getAssignee()?->getId()->equals($user->getId()) === true;
+            } catch (\Throwable) {
+                $assignee = false;
+            }
+        }
+        if (!$assignee) { $this->access->assert($mission, $workspace, $user, true); }
+        $operation = $this->store->get($operationId, (string) $workspace->getId());
+        if ($operation['parent_id'] !== $mission['id']) { throw new MissionException('operation_not_found', 404); }
+        if ($assignee && ($operation['status'] !== 'waiting_answer' || $question['status'] === 'done')) {
+            if ($question['status'] !== 'done') { \Presentation\Services\ProcessSteps::closeQuestion($this->tasks, $this->store, $question, $operation['status'] === 'done'); }
+            return $this->json(['status' => 'closed']);
+        }
+        $this->operations->answer($operation, (string) $user->getId(), (string) ($input['fingerprint'] ?? ''),
+            is_array($input['selected'] ?? null) ? $input['selected'] : [], (string) ($input['text'] ?? ''),
+            is_array($input['more'] ?? null) ? $input['more'] : []);
+        if ($question !== null && $question['status'] !== 'done') {
+            \Presentation\Services\ProcessSteps::closeQuestion($this->tasks, $this->store, $this->store->get($question['id']), true);
+        }
+        return $this->json(['status' => 'answered']);
+    }
+
     /**
      * Le travail qui occupe la place quand celui-ci attend son tour : « attend son tour »
      * ne disait pas qui, et un travail en pause depuis 6 h bloquait sans qu'on le sache (25/09).
