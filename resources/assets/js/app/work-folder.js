@@ -83,13 +83,6 @@ export const folderMover = () => ({
     }
   },
 
-  moveDestinationPath() {
-    if (!this.moveDestination) {
-      return __('Top level, unfiled');
-    }
-    return this.moveCandidates.find((candidate) => String(candidate.id) === String(this.moveDestination))?.path || '';
-  },
-
   moveIsNoop() {
     return String(this.moveDestination || '') === String(this.moveTarget?.parent?.id || '');
   },
@@ -1389,60 +1382,9 @@ export function workFolderView() {
       return params;
     },
 
-    views() {
-      return [
-        {
-          id: 'tree',
-          label: __('Tree'),
-          icon: 'ti ti-binary-tree-2',
-          description: __('Clients, their projects and subfolders. Open a line to see what it holds.'),
-        },
-        {
-          id: 'actionable',
-          label: __('To handle'),
-          icon: 'ti ti-list-check',
-          description: __('Folders with open tasks, items or recent signals.'),
-        },
-        {
-          id: 'recent',
-          label: __('Recent'),
-          icon: 'ti ti-clock',
-          description: __('Most recently active folders, newest first.'),
-        },
-        {
-          id: 'stages',
-          label: __('By stage'),
-          icon: 'ti ti-layout-kanban',
-          description: __('Where each folder stands, as its processes set it. The columns follow the order of the processes.'),
-        },
-        {
-          id: 'shared_with_me',
-          label: __('Shared with me'),
-          icon: 'ti ti-user-share',
-          description: __('Folders you can access through direct or workspace sharing, even if their parent stays hidden.'),
-        },
-      ];
-    },
-
-    /** Reached from the link under the list, not from the tabs. */
-    trashView() {
-      return {
-        id: 'trash',
-        label: __('Trash'),
-        icon: 'ti ti-trash',
-        description: __('Deleted folders, kept for 30 days before they’re automatically purged.'),
-      };
-    },
-
-    currentView() {
-      if (this.view === 'trash') {
-        return this.trashView();
-      }
-      return this.views().find((view) => view.id === this.view) || this.views()[0];
-    },
-
-    currentViewDescription() {
-      return this.currentView().description;
+    /** Above the trash, reached from the link under the list: the other views became filters (09/11). */
+    trashDescription() {
+      return __('Deleted folders, kept for 30 days before they’re automatically purged.');
     },
 
     setView(view) {
@@ -1811,10 +1753,6 @@ export function workFolderView() {
     },
 
     folderPath,
-
-    activityAt(folder) {
-      return folder?.stats?.last_activity_at || folder?.updated_at || folder?.created_at || null;
-    },
 
     inspectorLinkCategoryDefinitions() {
       return [
@@ -2763,10 +2701,6 @@ export function workFolderView() {
       return Object.values(this.childTaskCounts).reduce((total, count) => total + (Number(count) || 0), 0);
     },
 
-    childOpenTasksCount() {
-      return this.childOpenTasks.length || this.totalOpenChildTasks();
-    },
-
     childTaskCount(child) {
       return Number(this.childTaskCounts[child?.id] || 0);
     },
@@ -2815,10 +2749,6 @@ export function workFolderView() {
       }
 
       return this.folder.parent.href || `/app/work-folders/${this.folder.parent.id}`;
-    },
-
-    parentFolderName() {
-      return this.folder.parent?.name || __('Client');
     },
 
     compactPeople(limit = 2) {
@@ -4142,28 +4072,6 @@ export function workFolderView() {
       return current > this.startOfToday();
     },
 
-    dateInputValue(value) {
-      if (!value) {
-        return '';
-      }
-
-      if (Number.isFinite(Number(value))) {
-        return String(Number(value));
-      }
-
-      const date = new Date(value);
-      if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
-        return '';
-      }
-
-      return String(Math.floor(Date.UTC(
-        date.getFullYear(),
-        date.getMonth(),
-        date.getDate(),
-        0, 0, 0, 0
-      ) / 1000));
-    },
-
     waitsForAnswer(task) {
       return waitsForAnswer(task);
     },
@@ -4335,13 +4243,6 @@ export function workFolderView() {
         })
         .finally(() => {
           this.isProcessing = false;
-        });
-    },
-
-    toggleItem(item) {
-      api.post(this.endpoint('items', item.id), { is_done: !item.is_done })
-        .then((response) => {
-          this.items = this.items.map((current) => current.id === item.id ? response.data : current);
         });
     },
 
@@ -4616,14 +4517,6 @@ export function workFolderView() {
         && this.linkAccessPreviews.length === this.selectedLinkResourceIds.length;
     },
 
-    linkShareModeLabel(mode) {
-      return {
-        locked: __('Locked link'),
-        viewer: __('Viewer'),
-        folder_role: __('Folder role'),
-      }[mode] || mode;
-    },
-
     isLinkResourceSelected(resource) {
       return this.selectedLinkResourceIds.includes(resource.id);
     },
@@ -4677,10 +4570,6 @@ export function workFolderView() {
         this.selectedLinkResourceMeta = this.selectedLinkResourceMeta
           .filter((item) => item.id !== resource.id);
       }
-    },
-
-    deleteLink(link) {
-      this.deleteResource('links', link);
     },
 
     openCreatePerson() {

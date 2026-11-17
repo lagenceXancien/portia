@@ -29556,10 +29556,6 @@ msgid "Stop request"
 msgstr "Arrêter la demande"
 
 msgctxt "button"
-msgid "Work in chat"
-msgstr "Travailler dans le Chat"
-
-msgctxt "button"
 msgid "Nouveau projet"
 msgstr "Nouveau projet"
 
@@ -33450,14 +33446,8 @@ msgstr "Impossible de lier cet objet au dossier."
 msgid "To handle"
 msgstr "À traiter"
 
-msgid "Folders with open tasks, items or recent signals."
-msgstr "Dossiers avec tâches ouvertes, objets ou signaux récents."
-
 msgid "Recent"
 msgstr "Récents"
-
-msgid "Most recently active folders, newest first."
-msgstr "Derniers dossiers actifs, du plus récent au plus ancien."
 
 msgid "Root client folders and their working context."
 msgstr "Dossiers clients racines et leur contexte de travail."
@@ -33476,9 +33466,6 @@ msgstr "Projets sans client parent à ranger plus tard."
 
 msgid "Shared with me"
 msgstr "Partagés avec moi"
-
-msgid "Folders you can access through direct or workspace sharing, even if their parent stays hidden."
-msgstr "Dossiers accessibles par un partage direct ou par l’espace de travail, même si leur dossier parent reste masqué."
 
 msgid "Deleted folders, kept for 30 days before they’re automatically purged."
 msgstr "Dossiers supprimés, conservés 30 jours avant leur purge automatique."
@@ -33698,9 +33685,6 @@ msgstr "Objets liés."
 
 msgid "Locked link"
 msgstr "Lien verrouillé"
-
-msgid "Folder role"
-msgstr "Rôle du dossier"
 
 msgid "Client contact saved."
 msgstr "Contact client sauvegardé."
@@ -34073,12 +34057,6 @@ msgstr "Remplacer dans le document de tâche"
 
 msgid "Loading folder..."
 msgstr "Chargement du dossier..."
-
-msgid "Loading context"
-msgstr "Contexte en cours de chargement"
-
-msgid "Conversation without folder context."
-msgstr "Conversation sans contexte de dossier."
 
 msgid "Client folder"
 msgstr "Dossier client"
@@ -46849,12 +46827,6 @@ msgstr "Décochez-la quand chaque sous-dossier a son propre dossier ici."
 msgid "Inside :name"
 msgstr "Dans :name"
 
-msgid "Tree"
-msgstr "Arborescence"
-
-msgid "Clients, their projects and subfolders. Open a line to see what it holds."
-msgstr "Les clients, leurs projets et leurs sous-dossiers. Dépliez une ligne pour voir ce qu’elle contient."
-
 msgctxt "button"
 msgid "Fold"
 msgstr "Replier"
@@ -48862,9 +48834,6 @@ msgctxt "process-tag"
 msgid "folder stage"
 msgstr "statut du dossier"
 
-msgid "Set by the process “:name”"
-msgstr "Posée par le processus « :name »"
-
 msgid "Phase “:name”"
 msgstr "Phase « :name »"
 
@@ -48936,19 +48905,6 @@ msgstr "Les blocs que répète « :label » ne mènent qu’entre eux ; la suite
 msgid "“:tag” needs a {list} answered at launch, and the blocks it repeats written inside it."
 msgstr "« :tag » a besoin d’une {liste} répondue au lancement, et des blocs qu’il répète écrits à l’intérieur."
 
-msgid "By stage"
-msgstr "Par statut"
-
-msgid "Where each folder stands, as its processes set it. The columns follow the order of the processes."
-msgstr "Où en est chaque dossier, d’après ses processus. Les colonnes suivent l’ordre des processus."
-
-msgctxt "heading"
-msgid "No stage yet"
-msgstr "Pas encore de statut"
-
-msgid "Give a process a « Folder stage », at launch or on a block: its folders then line up here."
-msgstr "Aucun dossier n’a encore de statut. Un processus peut en poser un (« Statut du dossier ») ; vous pouvez aussi le changer à la main."
-
 msgid "No folder at this stage."
 msgstr "Aucun dossier avec ce statut."
 
@@ -48958,12 +48914,6 @@ msgstr "Changer de statut"
 
 msgid "By hand"
 msgstr "À la main"
-
-msgid "Every client has a stage."
-msgstr "Tous les clients ont un statut."
-
-msgid "Drag a folder to another column, or use its arrows, to change its stage by hand. A process that moves on sets it again."
-msgstr "Glissez un dossier dans une autre colonne, ou utilisez ses flèches, pour changer son statut à la main. Si un processus avance, il le change à nouveau."
 
 msgid "No stage"
 msgstr "Sans statut"
@@ -49588,10 +49538,6 @@ msgctxt "tab"
 msgid "List"
 msgstr "Liste"
 
-msgctxt "tab"
-msgid "By stage"
-msgstr "Par statut"
-
 msgctxt "label"
 msgid "Show"
 msgstr "Afficher"
@@ -49897,21 +49843,6 @@ msgstr "Chaque semaine à partir du :date"
 msgid "Every month from :date"
 msgstr "Chaque mois à partir du :date"
 
-msgid "No client at this stage."
-msgstr "Aucun client avec ce statut."
-
-msgid "1 client without a stage"
-msgstr "1 client sans statut"
-
-msgid ":count clients without a stage"
-msgstr ":count clients sans statut"
-
-msgid "Hide them"
-msgstr "Les masquer"
-
-msgid "Show them"
-msgstr "Les afficher"
-
 msgctxt "heading"
 msgid "Remove the block"
 msgstr "Retirer le bloc"
@@ -50140,10 +50071,6 @@ msgstr "Chaque tâche demande un nom et une personne de l’étape."
 msgid "Add at least one task to hand out."
 msgstr "Ajoutez au moins une tâche à distribuer."
 
-msgctxt "button"
-msgid "Export the tracking sheet"
-msgstr "Exporter le suivi"
-
 msgid "Since"
 msgstr "Depuis le"
 
@@ -50166,10 +50093,6 @@ msgctxt "label"
 msgid "Workload"
 msgstr "Charge"
 
-msgctxt "label"
-msgid "Read the board as"
-msgstr "Lire le tableau en"
-
 msgctxt "tab"
 msgid "Columns"
 msgstr "Colonnes"
@@ -50177,9 +50100,6 @@ msgstr "Colonnes"
 msgctxt "tab"
 msgid "Table"
 msgstr "Tableau"
-
-msgid "No client at a stage yet."
-msgstr "Aucun client n’a encore de statut."
 
 msgctxt "tracking"
 msgid "Stage"
