@@ -51496,3 +51496,36 @@ msgstr "Son résultat vous attend dans Avatawork."
 msgctxt "button"
 msgid "See the result"
 msgstr "Voir le résultat"
+
+msgid "Wait for the current work to finish."
+msgstr "Attendez la fin du travail en cours."
+
+msgid "Your plan offers no way to make an Agent."
+msgstr "Votre forfait ne permet pas de créer un Agent."
+
+msgid "Delete this Agent?"
+msgstr "Supprimer cet Agent ?"
+
+msgid "Delete :title for good?"
+msgstr "Supprimer :title pour de bon ?"
+
+msgid "Its routines are deleted too. This cannot be undone."
+msgstr "Ses routines seront supprimées aussi. Impossible de revenir en arrière."
+
+msgid "Delete this position?"
+msgstr "Supprimer ce poste ?"
+
+msgid "Delete the position :title?"
+msgstr "Supprimer le poste :title ?"
+
+msgid "It is taken away from the members who hold it and from the Agents open to it."
+msgstr "Il sera retiré aux membres qui l’occupent et aux Agents qui lui sont ouverts."
+
+msgid "This Agent no longer exists. It may have been deleted."
+msgstr "Cet Agent n’existe plus. Il a peut-être été supprimé."
+
+msgid "The Agent couldn’t be loaded. Check your connection and reload the page."
+msgstr "Impossible de charger cet Agent. Vérifiez votre connexion et rechargez la page."
+
+msgid "A word shown under its name, e.g. Analyst."
+msgstr "Un mot affiché sous son nom, ex. Analyste."

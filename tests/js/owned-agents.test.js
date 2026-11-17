@@ -4,7 +4,7 @@ vi.mock('../../resources/assets/js/app/agent-api.js', () => ({ default: { get: v
 vi.mock('../../resources/assets/js/base/sidebar.js', () => ({ default: { hasPane: () => false, isOpen: () => false, open: vi.fn(), close: vi.fn() } }));
 import api from '../../resources/assets/js/app/agent-api.js';
 import sidebar from '../../resources/assets/js/base/sidebar.js';
-import { CHAT_SHEET, agentSheetCard, agentSheetPane, asked, stepsOf, bodyOf, copyOf, draftOf, groupTools, left, refusal, shortDescription, takeChatSheet } from '../../resources/assets/js/app/owned-agents.js';
+import { CHAT_SHEET, actionTitle, agentSheetCard, agentSheetPane, asked, stepsOf, bodyOf, copyOf, draftOf, groupTools, left, loadFailure, refusal, shortDescription, takeChatSheet } from '../../resources/assets/js/app/owned-agents.js';
 
 describe('the Agents a workspace owner makes (11/11, lot 3)', () => {
     it('counts what the plan still allows', () => {
@@ -142,5 +142,19 @@ describe('making an Agent in the chat (14/11)', () => {
         pane.sheet = { name: 'Relanceur de devis' };
         await pane.prepare();
         expect(pane.made).toEqual({ id: 'a1', name: 'Relanceur de devis', already: true });
+    });
+});
+
+describe('the Agent sheet, in words (17/11)', () => {
+    it('titles a connector action by its description, else its code in words', () => {
+        expect(actionTitle({ slug: 'GMAIL_SEND_EMAIL', description: 'Sends an email.' }, 'gmail')).toBe('Sends an email.');
+        expect(actionTitle({ slug: 'GMAIL_SEND_EMAIL', description: '' }, 'gmail')).toBe('Send email');
+        expect(actionTitle({ slug: 'OUTLOOK_LIST', description: '' }, 'gmail')).toBe('Outlook list');
+    });
+
+    it('tells a refusal from a network failure when the page loads', () => {
+        expect(loadFailure({ response: { status: 403, data: { code: 'workspace_owner_required' } } })).toBe('owner');
+        expect(loadFailure({ response: { status: 500 } })).toBe('network');
+        expect(loadFailure(new Error('Network Error'))).toBe('network');
     });
 });

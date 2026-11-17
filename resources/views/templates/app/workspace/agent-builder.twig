@@ -25,9 +25,19 @@
 		</div>
 	</template>
 
+	{# Why it can't open, by cause (17/11): the network, an Agent gone, or not the owner; and a way back. #}
 	<template x-if="loaded && failed">
-		<div>
-			{% include "sections/empty.twig" with { title: __('This Agent can’t be opened here'), message: __('Only the owner of a shared workspace makes and changes its Agents.') } %}
+		<div class="flex flex-col gap-4 items-center">
+			<template x-if="failed === 'owner'">
+				<div>{% include "sections/empty.twig" with { title: __('This Agent can’t be opened here'), message: __('Only the owner of a shared workspace makes and changes its Agents.') } %}</div>
+			</template>
+			<template x-if="failed === 'missing'">
+				<div>{% include "sections/empty.twig" with { title: __('This Agent can’t be opened here'), message: __('This Agent no longer exists. It may have been deleted.') } %}</div>
+			</template>
+			<template x-if="failed === 'network'">
+				<div>{% include "sections/empty.twig" with { title: __('This Agent can’t be opened here'), message: __('The Agent couldn’t be loaded. Check your connection and reload the page.') } %}</div>
+			</template>
+			<a href="/app/workspace#agents" class="button button-sm button-outline">{{ __('Back to the Agents') }}</a>
 		</div>
 	</template>
 
@@ -60,6 +70,12 @@
 					</ul>
 				</div>
 			</template>
+
+			{# The limit, above every way in (17/11): the chat block that also says it may not show. #}
+			<p class="text-sm text-center" x-show="full" data-testid="agent-builder-full">
+				{{ __('Your plan’s number of Agents is reached.') }}
+				<a href="app/billing" class="font-semibold hover:underline">{{ p__('button', 'See plans') }}</a>
+			</p>
 
 			<div class="flex flex-col gap-2" x-show="models.length">
 				<h2>{{ __('Start from a model') }}</h2>
@@ -130,6 +146,7 @@
 						<div>
 							<label for="agent-role">{{ p__('label', 'Role') }}</label>
 							<input id="agent-role" type="text" class="mt-2 input" maxlength="40" autocomplete="off" x-model="draft.role" placeholder="{{ __('E.g. Analyst')|e('html_attr') }}">
+							<ul class="mt-2 info"><li>{{ __('A word shown under its name, e.g. Analyst.') }}</li></ul>
 						</div>
 						<template x-if="own">
 							<div class="md:col-span-2">
@@ -144,7 +161,8 @@
 						</template>
 						<div class="md:col-span-2">
 							<label for="agent-usage">{{ p__('label', 'When to call it') }}</label>
-							<input id="agent-usage" type="text" class="mt-2 input" maxlength="500" autocomplete="off" x-model="draft.usage" placeholder="{{ __('What it is for. The chat reads this to choose the right Agent.')|e('html_attr') }}">
+							<input id="agent-usage" type="text" class="mt-2 input" maxlength="500" autocomplete="off" x-model="draft.usage">
+							<ul class="mt-2 info"><li>{{ __('What it is for. The chat reads this to choose the right Agent.') }}</li></ul>
 						</div>
 						<div class="md:col-span-2">
 							<label for="agent-instructions" x-text="own ? '{{ p__('label', 'Instructions')|e('js') }}' : '{{ p__('label', 'Your instructions')|e('js') }}'"></label>
@@ -216,8 +234,8 @@
 																<input type="checkbox" class="sr-only peer" :checked="connectorActionOn(toolkit, action.slug)" @change="toggleConnectorAction(toolkit, action.slug, $event.target.checked)">
 																{{ check }}
 																<span class="grid min-w-0">
-																	<span class="font-normal" x-text="action.slug"></span>
-																	<span class="text-xs font-normal text-content-dimmed line-clamp-1" x-text="(action.read_only ? '{{ __('Reads')|e('js') }}' : '{{ __('Writes')|e('js') }}') + (action.description ? ' · ' + action.description : '')"></span>
+																	<span class="font-normal line-clamp-2" x-text="actionTitle(action, toolkit)"></span>
+																	<span class="text-xs font-normal text-content-dimmed line-clamp-1"><span x-text="action.read_only ? '{{ __('Reads')|e('js') }}' : '{{ __('Writes')|e('js') }}'"></span> · <span class="font-mono" x-text="action.slug"></span></span>
 																</span>
 															</label>
 														</template>
