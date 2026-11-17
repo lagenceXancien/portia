@@ -36,6 +36,8 @@ final class FolderStages
     public function place(string $workspaceId, string $ownerId, string $folderId, array $payload): void
     {
         $key = 'folder-stage:' . $folderId;
+        // 17/11: whoever sets it, the stage is one of the workspace's statuses (a name it did not know joins it).
+        $payload['stage'] = (new FolderStatuses($this->store))->canonical($workspaceId, (string) $payload['stage']);
         $mark = $payload['stage'] === '' ? [] : [['stage' => $payload['stage'], 'at' => $payload['at']]];
         $first = $payload + ['history' => $mark];
         $record = $this->store->create(self::KIND, $workspaceId, $ownerId, $key, $first, $folderId, 'active');
