@@ -51591,3 +51591,15 @@ msgstr "Redemander"
 msgctxt "routine"
 msgid "Active"
 msgstr "Active"
+
+msgid "A list holds :count statuses at most."
+msgstr "Une liste compte :count statuts au plus."
+
+msgid "Each status needs a name of its own."
+msgstr "Chaque statut doit avoir un nom, différent des autres."
+
+msgid "Unknown color or group for the status :name."
+msgstr "Couleur ou groupe inconnu pour le statut :name."
+
+msgid "The folders of a removed status go to a status of the list."
+msgstr "Les dossiers d’un statut supprimé doivent aller vers un statut de la liste."
