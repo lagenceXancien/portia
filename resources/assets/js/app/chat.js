@@ -995,6 +995,20 @@ export function chat() {
             };
         },
 
+        /**
+         * « Allow all » (17/11): one sentence gave twelve cards to click one by one. Allows exactly the cards
+         * shown, one after the other; unlike « Always for this work », later actions still ask.
+         */
+        async allowAllRequests(message) {
+            const thread = this.messageController(message);
+            if (!thread?.canSteer() || thread.busy) return;
+            for (const operation of [...thread.pendingApprovals()]) {
+                thread.refusals[operation.id] = '';
+                thread.blanket[operation.id] = false;
+                await thread.decide(operation, true);
+            }
+        },
+
         async respondToMessage(message, request, response) {
             const thread = this.messageController(message);
             if (!thread?.canSteer() || thread.busy) return;
