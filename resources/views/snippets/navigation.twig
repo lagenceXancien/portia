@@ -27,7 +27,7 @@
 
 					{{ p__('nav', item.label) }}
 					{% if item_locked and not lock %}
-						<i class="hidden ms-auto text-base ti ti-lock group-hover:block" x-tooltip.raw.placement.right="{{ __('Not included in your plan') }}"></i>
+						<i class="hidden ms-auto text-base ti ti-lock group-hover:block" x-tooltip.raw.placement.right="{{ item.url == '/app/routines' ? __('Available with Agents') : __('Not included in your plan') }}"></i>
 					{% endif %}
 					{{ lock }}
 				</a>
@@ -93,6 +93,10 @@
 		'/app/composer': workspace.subscription.plan.config.composer.is_enabled is defined ? workspace.subscription.plan.config.composer.is_enabled : true,
 		'/app/voice-isolator': workspace.subscription.plan.config.voice_isolator.is_enabled is defined ? workspace.subscription.plan.config.voice_isolator.is_enabled : true
 	}|filter(enabled => not enabled)|keys %}
+	{# Without Agents, Routines stay listed with the lock instead of vanishing (lot 4). #}
+	{% if not routines_enabled %}
+		{% set locked_urls = locked_urls|merge(['/app/routines']) %}
+	{% endif %}
 {% endif %}
 
 <nav class="flex overflow-y-auto overflow-x-hidden flex-col gap-4 px-2 min-h-0 lg:flex-1 group-data-collapsed/html:overflow-visible scrollbar scrollbar-hairline">
@@ -114,7 +118,7 @@
 		{% set items = section.items|default([])|filter(item => item.url not in hidden_urls) %}
 
 		{% if nav_mode != 'settings' and view_namespace == 'app' %}
-			{% set items = items|filter(item => (item.url != '/app/coach' or coach_enabled) and (item.url != '/app/visual-studio' or visual_studio_global_enabled) and (item.url != '/app/routines' or routines_enabled)) %}
+			{% set items = items|filter(item => (item.url != '/app/coach' or coach_enabled) and (item.url != '/app/visual-studio' or visual_studio_global_enabled)) %}
 		{% endif %}
 
 		{% if items|length > 0 %}

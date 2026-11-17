@@ -2,7 +2,7 @@ import Alpine from 'alpinejs';
 import api from './agent-api.js';
 import { statusLabel, friendlyError } from './missions.js';
 import { operationFields, plainAction, editableFields, editsFrom } from './agent-operations.js';
-import { __ } from '../base/translate';
+import { __, p__ } from '../base/translate';
 import { agentModeLabel } from './agent-modes.js';
 import { agentMessageParts, agentMessageFiles, agentArtifactLinks, agentStepSegments } from './agent-message.js';
 
@@ -1048,6 +1048,7 @@ export function agentThread() {
     missionId: null,
     pending: false,
     expired: false,
+    loadFailed: false,
     dismissed: false,
     busy: false,
     error: '',
@@ -1090,7 +1091,9 @@ export function agentThread() {
         this.budget = proposal.credit_cap;
         this.available = proposal.available_credits;
         this.pending = true;
-      } catch {
+      } catch (error) {
+        // No answer from the server (network down): not an expiry, it can be tried again.
+        if (!error?.response) { this.loadFailed = true; return; }
         // Une proposition expire au bout d'une heure : le travail lancé la
         // garde en mémoire, on le retrouve dans ceux de la conversation.
         try {
@@ -1125,6 +1128,7 @@ export function agentThread() {
       if (this.result?.status === 'unavailable') return __('Unavailable');
       if (this.dismissed) return __('Aborted');
       if (this.expired) return __('Proposal expired');
+      if (this.loadFailed) return __('Couldn’t load');
       return this.pending ? __('Awaiting your approval') : '';
     },
 
@@ -1154,6 +1158,7 @@ export function agentThread() {
       if (this.result?.status === 'unavailable') return 'unavailable';
       if (this.dismissed) return 'dismissed';
       if (this.expired) return 'expired';
+      if (this.loadFailed) return 'load_failed';
       return 'loading';
     },
 
@@ -1248,7 +1253,7 @@ export function agentThread() {
         pending: 'ti-player-play', loading: 'ti-sparkles', running: 'ti-sparkles',
         waiting_user: 'ti-message-question', waiting_approval: 'ti-shield-question', waiting_budget: 'ti-coins',
         succeeded: 'ti-check', failed: 'ti-alert-circle', cancelled: 'ti-player-stop', dismissed: 'ti-player-stop',
-        expired: 'ti-clock-off', unavailable: 'ti-circle-off', gone: 'ti-circle-off',
+        expired: 'ti-clock-off', load_failed: 'ti-wifi-off', unavailable: 'ti-circle-off', gone: 'ti-circle-off',
       }[this.phase()];
     },
 
@@ -1262,7 +1267,7 @@ export function agentThread() {
         pending: __('ready to start'), loading: __('Getting the Agent’s tracking ready…'),
         waiting_user: __('is waiting for your answers'), waiting_approval: __('needs your approval'), waiting_budget: __('has reached its budget'),
         succeeded: __('is done'), failed: __('did not finish'), cancelled: __('was stopped'), dismissed: __('cancelled'),
-        expired: __('proposal expired'), unavailable: __('unavailable'), gone: __('work erased'),
+        expired: __('proposal expired'), load_failed: __('couldn’t be loaded. Check your connection.'), unavailable: __('unavailable'), gone: __('work erased'),
       }[phase];
     },
 
@@ -1368,7 +1373,7 @@ export function agentThread() {
 
     rhythm() {
       const p = this.proposal || this.result || {};
-      const every = { hour: __('Hourly'), day: __('Every day'), week: __('Every week'), month: __('Every month'), quarter: __('Every quarter') }[p.every] || '';
+      const every = { hour: __('Hourly'), day: __('Every day'), weekdays: __('Weekdays'), week: __('Every week'), month: __('Every month'), quarter: __('Every quarter'), once: __('Once') }[p.every] || '';
       const first = p.first_run ? new Date(p.first_run) : null;
       const from = first && !isNaN(first) ? first.toLocaleString(undefined, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
       const until = p.until ? new Date(p.until + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
@@ -1377,7 +1382,7 @@ export function agentThread() {
 
     state() {
       if (this.result?.status === 'unavailable') return __('Unavailable');
-      return { active: __('To enable'), accepted: __('Enabled'), declined: __('Aborted') }[this.proposal?.status] || '';
+      return { active: __('To enable'), accepted: p__('routine', 'Turned on'), declined: p__('routine', 'Not turned on') }[this.proposal?.status] || '';
     },
 
     unavailableReason() {
