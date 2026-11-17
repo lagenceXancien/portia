@@ -52,7 +52,7 @@ final class MissionGestures
     /** How each one reads in the work's steps. */
     public const LABELS = [
         self::GIVE => 'Confier une tâche', self::APPROVAL => 'Demander une validation', self::NOTIFY => 'Prévenir quelqu’un',
-        self::STAGE => 'Poser l’étape du dossier', self::SUBFOLDERS => 'Créer des sous-dossiers',
+        self::STAGE => 'Poser le statut du dossier', self::SUBFOLDERS => 'Créer des sous-dossiers',
         self::WAIT => 'Attendre une réponse', self::PLAN => 'Tenir son plan à jour', self::MAIL => 'Préparer un mail',
     ];
 
