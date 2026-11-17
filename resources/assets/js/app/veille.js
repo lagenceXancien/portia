@@ -197,7 +197,7 @@ export function watchView() {
 
     routineStatusLabel(routine) {
       return {
-        active: __('Active'), disabled: __('Paused'), blocked: __('Needs review'), catchup_pending: __('Resume to confirm'), completed: p__('routine', 'Completed'),
+        active: p__('routine', 'Active'), disabled: __('Paused'), blocked: __('Needs review'), catchup_pending: __('Resume to confirm'), completed: p__('routine', 'Completed'),
       }[routine.status] || __('Unknown status');
     },
 
