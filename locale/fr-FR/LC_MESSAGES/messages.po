@@ -51498,7 +51498,7 @@ msgid "See the result"
 msgstr "Voir le résultat"
 
 msgid "Wait for the current work to finish."
-msgstr "Attendez la fin du travail en cours."
+msgstr "Attendez la fin du passage en cours."
 
 msgid "Your plan offers no way to make an Agent."
 msgstr "Votre forfait ne permet pas de créer un Agent."
@@ -51510,7 +51510,7 @@ msgid "Delete :title for good?"
 msgstr "Supprimer :title pour de bon ?"
 
 msgid "Its routines are deleted too. This cannot be undone."
-msgstr "Ses routines seront supprimées aussi. Impossible de revenir en arrière."
+msgstr "Ses Routines seront supprimées aussi. Impossible de revenir en arrière."
 
 msgid "Delete this position?"
 msgstr "Supprimer ce poste ?"
