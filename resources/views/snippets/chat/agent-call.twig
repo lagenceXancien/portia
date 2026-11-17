@@ -60,7 +60,7 @@
 	<div class="text-xs text-content-dimmed truncate" x-show="missionId && profile()?.mcp_connections?.length"
 		x-text="`{{ __('Uses: :names')|e('js') }}`.replace(':names', (profile()?.mcp_connections || []).join(', '))"></div>
 
-	<div class="flex flex-col gap-2 min-w-0 ps-8" x-show="missionId || unavailableReason() || error || ['dismissed', 'expired'].includes(phase())">
+	<div class="flex flex-col gap-2 min-w-0 ps-8" x-show="missionId || unavailableReason() || error || ['dismissed', 'expired', 'load_failed'].includes(phase())">
 		{# Son déroulé : la ligne d'activité V5, repliable, vivante pendant le travail. #}
 		<template x-if="group.steps.length > 0 || phase() === 'running' || phase() === 'loading'">
 			<div>
@@ -216,11 +216,14 @@
 		{# Ce qu'il attend de vous. #}
 		{% include 'snippets/chat/message-requests.twig' with { ref: ref } %}
 
-		<template x-if="waiting() || ['failed', 'cancelled', 'dismissed', 'expired', 'unavailable', 'gone'].includes(phase())">
+		<template x-if="waiting() || ['failed', 'cancelled', 'dismissed', 'expired', 'load_failed', 'unavailable', 'gone'].includes(phase())">
 			<p class="flex gap-2 items-center" :class="phase() === 'failed' ? 'text-failure' : 'text-content-dimmed'">
 				<i class="text-base ti" :class="icon()" aria-hidden="true"></i>
 				<span x-text="agentName + ' ' + headline()"></span>
 			</p>
+		</template>
+		<template x-if="phase() === 'load_failed'">
+			<button type="button" class="self-start button button-xs button-outline" @click="loadFailed = false; resolve()">{{ p__('button', 'Retry') }}</button>
 		</template>
 
 		{# Sa réponse, en texte normal ; les livrables et le dossier qu'elle nomme s'ouvrent d'un clic. #}

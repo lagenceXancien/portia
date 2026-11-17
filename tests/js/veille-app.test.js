@@ -248,6 +248,11 @@ describe('routines application', () => {
     await state.openRoutineForm();
     Object.assign(state.routineForm, { name: 'Relance', task: 'Prépare la relance.', every: 'none' });
     expect(state.routineFormValid()).toBe(false);
+    // « Créer » greyed says why (lot 4): the first missing piece, here the trigger.
+    expect(state.routineFormMissing()).toBe('Choose a schedule, or add another trigger.');
+    state.routineForm.agent_id = '';
+    expect(state.routineFormMissing()).toBe('Choose an Agent.');
+    state.routineForm.agent_id = 'agent-alone';
 
     const choice = (id) => state.triggerChoices().find((item) => item.id === id);
     const [added, api] = [choice('folder.document_added'), choice('api')];
