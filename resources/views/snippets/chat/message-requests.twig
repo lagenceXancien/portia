@@ -22,15 +22,6 @@
 	</div>
 </template>
 
-{# « Allow all » (17/11): several cards waiting, one click for exactly those; each card still opens on its own. #}
-<template x-if="messageController({{ ref }})?.canSteer() && messageController({{ ref }}).pendingApprovals().length > 1">
-	<div class="flex flex-wrap gap-3 justify-between items-center p-3 max-w-2xl text-sm box" data-testid="allow-all-requests">
-		<span x-text="'{{ __(':count actions are waiting for your approval.')|e('js') }}'.replace(':count', messageController({{ ref }}).pendingApprovals().length)"></span>
-		<button type="button" class="button button-sm" :disabled="messageController({{ ref }}).busy" @click="allowAllRequests({{ ref }})"
-			x-text="'{{ p__('button', 'Allow the :count')|e('js') }}'.replace(':count', messageController({{ ref }}).pendingApprovals().length)"></button>
-	</div>
-</template>
-
 <template x-for="request in messageRequests({{ ref }})" :key="request.id">
 	<div class="max-w-2xl text-sm">
 		<template x-if="request.type === 'questions' && messageController({{ ref }}).canSteer()">
@@ -170,5 +161,14 @@
 				</template>
 			</div>
 		</template>
+	</div>
+</template>
+
+{# « Allow all » (17/11), under the cards: read from top to bottom, then allow them all; each card still opens on its own. #}
+<template x-if="messageController({{ ref }})?.canSteer() && messageController({{ ref }}).pendingApprovals().length > 1">
+	<div class="flex flex-wrap gap-3 justify-between items-center p-3 max-w-2xl text-sm box" data-testid="allow-all-requests">
+		<span x-text="'{{ __(':count actions are waiting for your approval.')|e('js') }}'.replace(':count', messageController({{ ref }}).pendingApprovals().length)"></span>
+		<button type="button" class="button button-sm" :disabled="messageController({{ ref }}).busy" @click="allowAllRequests({{ ref }})"
+			x-text="'{{ p__('button', 'Allow the :count')|e('js') }}'.replace(':count', messageController({{ ref }}).pendingApprovals().length)"></button>
 	</div>
 </template>
