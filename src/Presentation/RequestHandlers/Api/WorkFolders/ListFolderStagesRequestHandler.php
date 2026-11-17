@@ -10,6 +10,7 @@ use Access\Infrastructure\AccessQueryScope;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
+use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\RequestHandlers\Api\Api;
 use Presentation\Response\JsonResponse;
 use Presentation\Services\FolderProgress;
@@ -33,6 +34,7 @@ final class ListFolderStagesRequestHandler extends Api implements RequestHandler
         private ProcessRuns $runs,
         private ?AccessQueryScope $accessScope = null,
         private ?FolderProgress $progress = null,
+        private ?WorkspaceAccessControl $access = null,
     ) {
     }
 
@@ -55,7 +57,7 @@ final class ListFolderStagesRequestHandler extends Api implements RequestHandler
         // The pipeline (10/11): each card says how far its process has gone, what is under way, who holds it.
         $figures = $this->progress?->forIds(array_map('strval', array_keys($board['folders'])), (string) $workspace->getId()) ?? [];
         foreach ($board['folders'] as $id => $where) {
-            $board['folders'][$id] = $where + array_diff_key($figures[$id] ?? [], ['stage' => true]);
+            $board['folders'][$id] = $where + array_diff_key($figures[$id] ?? [], ['stage' => true, 'stage_at' => true]);
         }
 
         // The workload (11/11): the open tasks of each person over the folders shown, the most loaded first.
@@ -82,7 +84,10 @@ final class ListFolderStagesRequestHandler extends Api implements RequestHandler
         }
 
         return new JsonResponse([
-            'stages' => $board['stages'], 'folders' => (object) $board['folders'], 'others' => (object) $others,
+            // 17/11: the managed statuses, with their colors and groups, so the board needs no second call.
+            'stages' => $board['stages'], 'statuses' => $board['statuses'],
+            'can_manage' => $user instanceof UserEntity && $this->access?->canManageWorkspace($user, $workspace) === true,
+            'folders' => (object) $board['folders'], 'others' => (object) $others,
             'load' => array_slice($load, 0, 12),
         ]);
     }

@@ -38,7 +38,7 @@ final class FolderProgress
 
     /**
      * @param list<WorkFolderEntity> $folders
-     * @return array<string, array{stage: ?string, run: ?array, tasks_count: int, late_tasks_count: int, people: list<array{id: string, name: string}>}>
+     * @return array<string, array{stage: ?string, stage_at: ?int, run: ?array, tasks_count: int, late_tasks_count: int, people: list<array{id: string, name: string}>}>
      */
     public function forFolders(array $folders, string $workspaceId): array
     {
@@ -51,7 +51,7 @@ final class FolderProgress
      * @SuppressWarnings(PHPMD.StaticAccess)
      *
      * @param list<string> $ids
-     * @return array<string, array{stage: ?string, run: ?array, tasks_count: int, late_tasks_count: int, people: list<array{id: string, name: string}>}>
+     * @return array<string, array{stage: ?string, stage_at: ?int, run: ?array, tasks_count: int, late_tasks_count: int, people: list<array{id: string, name: string}>}>
      */
     public function forIds(array $ids, string $workspaceId): array
     {
@@ -75,6 +75,8 @@ final class FolderProgress
         foreach ($ids as $id) {
             $out[$id] = [
                 'stage' => isset($stages[$id]['stage']) && $stages[$id]['stage'] !== '' ? (string) $stages[$id]['stage'] : null,
+                // Since when (17/11): the list's « Since » column.
+                'stage_at' => isset($stages[$id]['at']) ? (int) $stages[$id]['at'] : null,
                 'run' => $under[$id] ?? null,
                 'tasks_count' => $tasks[$id]['open'] ?? 0,
                 'late_tasks_count' => $tasks[$id]['late'] ?? 0,

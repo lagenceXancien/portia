@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('alpinejs', () => ({
-  default: { data: mocks.data },
+  default: { data: mocks.data, store: () => {} },
 }));
 
 vi.mock('../../resources/assets/js/app/api.js', () => ({

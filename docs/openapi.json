@@ -25751,6 +25751,60 @@
                     }
                 }
             }
+        },
+        "/work-folders/statuses": {
+            "get": {
+                "summary": "List Folder Statuses",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-70acf55c63ab43b5",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\ListFolderStatusesRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "put": {
+                "summary": "Update Folder Statuses",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-b6416287e62dbe20",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\UpdateFolderStatusesRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -30298,8 +30352,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 473,
-        "generated_operation_count": 433,
+        "operation_count": 475,
+        "generated_operation_count": 435,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

@@ -1,0 +1,57 @@
+{#
+  The one « change status » menu of a page (17/11): a search field past seven statuses, « In progress » then
+  « Done », a check on the current one, « Remove the status », and « Manage statuses… » for the managers.
+  Opened by $store.folderStatuses.open(key, button, current, pick), from a card, a line or the folder page.
+#}
+<div class="z-50 w-72 menu" x-data="folderStatusMenu" role="menu" aria-label="{{ p__('button', 'Change stage') }}"
+	:data-open="$store.folderStatuses.menu ? '' : null"
+	@click.outside="$store.folderStatuses.close()"
+	@keydown.escape.window="$store.folderStatuses.close(true)"
+	@scroll.window="place()" @resize.window="place()">
+	<template x-if="$store.folderStatuses.menu && $store.folderStatuses.list.length > 7">
+		<div class="flex gap-2 items-center px-3 mb-1 h-10 border-b border-line-dimmed">
+			<i class="text-lg ti ti-search text-content-dimmed" aria-hidden="true"></i>
+			<input type="search" class="p-0 w-full text-sm bg-transparent border-0 focus:ring-0 placeholder:text-content-dimmed" autocomplete="off"
+				placeholder="{{ __('Change the status…') }}" aria-label="{{ __('Change the status…') }}"
+				x-model="$store.folderStatuses.query" @keydown.enter.prevent="first()">
+		</div>
+	</template>
+	<ul class="overflow-y-auto max-h-[min(24rem,60vh)]">
+		<template x-for="section in [{ key: 'open', label: `{{ __('In progress')|e('js') }}` }, { key: 'done', label: `{{ __('Done')|e('js') }}` }]" :key="section.key">
+			<li class="overflow-visible! rounded-none!" x-show="$store.folderStatuses.sections()[section.key].length">
+				<p class="px-4 pt-2 pb-1 text-xs font-semibold text-content-dimmed" x-text="section.label"></p>
+				<ul>
+					<template x-for="status in $store.folderStatuses.sections()[section.key]" :key="status.id || status.name">
+						<li>
+							<button type="button" role="menuitemradio" class="menu-item" :data-status-color="status.color"
+								:class="$store.folderStatuses.isCurrent(status) ? 'bg-intermediate font-semibold' : null"
+								:aria-checked="$store.folderStatuses.isCurrent(status) ? 'true' : 'false'"
+								@click="$store.folderStatuses.choose(status.name)">
+								<span class="status-dot"></span>
+								<span class="truncate grow" x-text="status.name"></span>
+								<i class="ti ti-check" x-show="$store.folderStatuses.isCurrent(status)" aria-hidden="true"></i>
+							</button>
+						</li>
+					</template>
+				</ul>
+			</li>
+		</template>
+		<li class="px-4 py-3 text-xs text-content-dimmed" x-show="!$store.folderStatuses.sections().open.length && !$store.folderStatuses.sections().done.length">{{ __('No status matches.') }}</li>
+		<li class="pt-1 mt-1 border-t rounded-none! border-line-dimmed" x-show="$store.folderStatuses.menu?.current || $store.folderStatuses.canManage">
+			<ul>
+				<li x-show="$store.folderStatuses.menu?.current">
+					<button type="button" role="menuitem" class="menu-item text-content-dimmed" @click="$store.folderStatuses.choose('')">
+						<span class="rounded-full border border-dashed size-2 border-content-dimmed shrink-0"></span>
+						{{ __('Remove the status') }}
+					</button>
+				</li>
+				<li x-show="$store.folderStatuses.canManage">
+					<button type="button" role="menuitem" class="menu-item text-content-dimmed" @click="$store.folderStatuses.manage()">
+						<i class="ti ti-adjustments-horizontal" aria-hidden="true"></i>
+						{{ __('Manage statuses…') }}
+					</button>
+				</li>
+			</ul>
+		</li>
+	</ul>
+</div>

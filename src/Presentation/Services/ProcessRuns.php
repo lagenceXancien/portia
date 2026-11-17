@@ -338,10 +338,10 @@ class ProcessRuns
     }
 
     /**
-     * Where each folder of the workspace stands (08/11), for the board by stage: the stages in the order the
-     * processes set them, and the folders under each.
+     * Where each folder of the workspace stands (08/11), for the board by stage: the stages in the order of the
+     * workspace's statuses (17/11), and the folders under each.
      *
-     * @return array{stages: list<string>, folders: array<string, array{stage: string, process: string, at: int}>}
+     * @return array{stages: list<string>, statuses: list<array<string, mixed>>, folders: array<string, array{stage: string, process: string, at: int}>}
      */
     public function board(string $workspaceId): array
     {
@@ -351,14 +351,15 @@ class ProcessRuns
                 $folders[(string) $record['parent_id']] = $record['payload'];
             }
         }
-        $stages = ProcessTemplates::stages($this->templates->all($workspaceId));
+        $statuses = (new FolderStatuses($this->store))->all($workspaceId);
+        $stages = array_column($statuses, 'name');
         foreach ($folders as $where) {
             if (!in_array($where['stage'], $stages, true)) {
                 $stages[] = $where['stage'];
             }
         }
 
-        return ['stages' => $stages, 'folders' => $folders];
+        return ['stages' => $stages, 'statuses' => $statuses, 'folders' => $folders];
     }
 
     /** Moves the run as far as it can go now, then saves it. */

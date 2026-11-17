@@ -979,26 +979,26 @@ test('The board by stage lines up the folders where their processes left them', 
   await expect(leads).toContainText(`Orange ${stamp}`, { timeout: 30000 });
   await expect(quotes).toContainText(`Wave ${stamp}`);
   await expect(leads).not.toContainText(`Wave ${stamp}`);
-  // Lot 4 (09/11): « By stage » is the layout of the V5 filter bar.
-  await expect(page.getByRole('button', { name: 'Par étape' })).toHaveClass(/active/);
+  // Lot 4 (09/11): the board is a layout of the V5 filter bar, « Colonnes » since 17/11.
+  await expect(page.getByRole('button', { name: 'Colonnes' })).toHaveClass(/active/);
   await leads.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/processes/37-tableau-etapes.png' });
 
   // 08/11: moved by hand, from the arrows' menu, then by dragging; « No stage » holds the clients without one.
   const orange = leads.locator('.box', { hasText: `Orange ${stamp}` });
-  await orange.getByRole('button', { name: 'Changer d’étape' }).click();
+  await orange.getByRole('button', { name: 'Changer de statut' }).click();
   await page.screenshot({ path: 'test-results/processes/38-tableau-menu.png' });
-  await page.locator('.menu[data-open]').getByRole('button', { name: quote }).click();
+  await page.locator('.menu[data-open]').getByRole('menuitemradio', { name: quote }).click();
   await expect(quotes).toContainText(`Orange ${stamp}`);
-  await expect(quotes.locator('.box', { hasText: `Orange ${stamp}` })).toContainText('À la main');
+  await expect(quotes.locator('.box', { hasText: `Orange ${stamp}` })).toContainText('Ajouté à la main');
   // The pipeline (10/11): a client's card says where its process stands; the clients with no stage are
-  // counted under the board, and shown as a last column on demand.
+  // a narrow strip first, opened into a column on demand (17/11).
   await expect(leads.locator('.box', { hasText: `Orange ${stamp}` }).or(quotes.locator('.box', { hasText: `Orange ${stamp}` }))).toBeVisible();
-  await quotes.locator('.box', { hasText: `Wave ${stamp}` }).getByRole('button', { name: 'Changer d’étape' }).click();
-  await page.locator('.menu[data-open]').getByRole('button', { name: 'Sans étape' }).click();
+  await quotes.locator('.box', { hasText: `Wave ${stamp}` }).getByRole('button', { name: 'Changer de statut' }).click();
+  await page.locator('.menu[data-open]').getByRole('menuitem', { name: 'Retirer le statut' }).click();
   await expect(quotes).not.toContainText(`Wave ${stamp}`);
-  await page.getByRole('button', { name: /clients? sans étape/ }).click();
-  const none = page.locator('section[aria-label="Sans étape"]');
+  await page.getByRole('button', { name: 'Sans statut', exact: true }).click();
+  const none = page.locator('section[aria-label="Sans statut"]');
   await expect(none).toContainText(`Wave ${stamp}`);
   // A card dragged onto a column moves there too.
   await none.locator('.box', { hasText: `Wave ${stamp}` }).dragTo(leads);
@@ -1007,9 +1007,9 @@ test('The board by stage lines up the folders where their processes left them', 
   await expect(none).toContainText(`Wave ${stamp}`);
   await page.screenshot({ path: 'test-results/processes/101-pipeline.png' });
   await page.reload();
-  await page.getByRole('button', { name: /clients? sans étape/ }).click({ timeout: 30000 });
+  await page.getByRole('button', { name: 'Sans statut', exact: true }).click({ timeout: 30000 });
   await expect(page.locator(`section[aria-label="${quote}"]`)).toContainText(`Orange ${stamp}`, { timeout: 30000 });
-  await expect(page.locator('section[aria-label="Sans étape"]')).toContainText(`Wave ${stamp}`);
+  await expect(page.locator('section[aria-label="Sans statut"]')).toContainText(`Wave ${stamp}`);
   await page.screenshot({ path: 'test-results/processes/39-tableau-a-la-main.png' });
   expect(errors).toEqual([]);
 });
