@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Ai\Domain\Services;
 
-/** Retraits confirmés au 2026-09-06 ; sources dans docs/audit-retrait-modeles-2026-09-06.md. Pika 2.2 et Veo 3.1 Lite : fal.ai, 2026-11-17. */
+/** Retraits confirmés au 2026-09-06 (docs/audit-retrait-modeles-2026-09-06.md), puis Pika 2.2 et Veo 3.1 Lite le 2026-11-17. */
 final class RetiredModelPolicy
 {
     public const KEYS = [
