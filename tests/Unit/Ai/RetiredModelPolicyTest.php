@@ -96,7 +96,6 @@ final class RetiredModelPolicyTest extends TestCase
         foreach (['fal-ai/veo3.1', 'fal-ai/veo3.1/fast', 'fal-ai/veo3.1/fast/image-to-video'] as $key) {
             self::assertFalse(RetiredModelPolicy::isRetired($key), $key);
         }
-
     }
 
     public function testFactoryRejectsPikaAndVeoLiteBeforeCallingFal(): void
