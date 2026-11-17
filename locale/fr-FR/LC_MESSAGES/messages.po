@@ -51726,3 +51726,6 @@ msgstr "Parcours du client"
 msgctxt "label"
 msgid "Since"
 msgstr "Depuis"
+
+msgid ":alternative is the suggested alternative."
+msgstr ":alternative est l’alternative proposée."

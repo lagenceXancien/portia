@@ -10404,7 +10404,7 @@
                     "type": "video",
                     "key": "fal-ai/veo3.1/fast",
                     "name": "Veo 3.1 (Fast)",
-                    "description": "Version plus rapide et économique de Veo 3.1 pour itérer sur des idées vidéo. Remplace Veo 3.1 Lite, retiré par fal.ai.",
+                    "description": "Version plus rapide et économique de Veo 3.1 pour itérer sur des idées vidéo. Alternative à Veo 3.1 Lite, retiré par fal.ai.",
                     "provider": {
                         "name": "Google",
                         "icon": "/assets/icons/monochrome/google.svg"

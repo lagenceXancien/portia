@@ -325,13 +325,28 @@ export function groupAdaptersByBrand(adapters) {
 }
 
 /**
+ * Models fal.ai retired and dropped from the catalogue, by key: a readable name
+ * for the Remix notice and, where one exists, the model to try instead. Pika 2.2
+ * has none (replacing it is a product decision).
+ */
+const RETIRED_MODELS = {
+    'fal-ai/veo3.1/lite': { name: 'Veo 3.1 Lite', alternative: 'Veo 3.1 (Fast)' },
+    'fal-ai/pika/v2.2': { name: 'Pika 2.2' },
+};
+
+/**
  * On reusing a creation: says whether its model is no longer offered, or
  * retired, so a Remix never changes tool in silence.
  */
 export function reviseNotice(original, modelKey, chosenName) {
     if (!original) {
-        return __('Created with :model, which is no longer available. Its settings carry over to :chosen.')
-            .replace(':model', modelKey).replace(':chosen', chosenName);
+        const known = RETIRED_MODELS[modelKey];
+        const notice = __('Created with :model, which is no longer available. Its settings carry over to :chosen.')
+            .replace(':model', known?.name || modelKey).replace(':chosen', chosenName);
+
+        return known?.alternative
+            ? notice + ' ' + __(':alternative is the suggested alternative.').replace(':alternative', known.alternative)
+            : notice;
     }
 
     if (adapterRetired(original)) {

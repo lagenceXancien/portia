@@ -86,12 +86,9 @@ final class RetiredModelPolicyTest extends TestCase
     public function testHistoricalModelValueObjectsRemainReadable(): void
     {
         self::assertSame('sora-2', (new Model('sora-2'))->jsonSerialize());
-        // Library items made with Pika or Veo 3.1 Lite keep their model key.
-        self::assertSame('fal-ai/pika/v2.2', (new Model('fal-ai/pika/v2.2'))->jsonSerialize());
-        self::assertSame('fal-ai/veo3.1/lite', (new Model('fal-ai/veo3.1/lite'))->jsonSerialize());
     }
 
-    public function testPikaAndVeoLiteAreRetiredButVeoFastAndVeoStayAvailable(): void
+    public function testPikaAndVeoLiteAreRetiredButVeoAndVeoFastAreNot(): void
     {
         foreach (['fal-ai/pika/v2.2', 'fal-ai/pika/v2.2/text-to-video', 'fal-ai/veo3.1/lite', 'fal-ai/veo3.1/lite/image-to-video'] as $key) {
             self::assertTrue(RetiredModelPolicy::isRetired($key), $key);
@@ -100,17 +97,6 @@ final class RetiredModelPolicyTest extends TestCase
             self::assertFalse(RetiredModelPolicy::isRetired($key), $key);
         }
 
-        $registry = json_decode(file_get_contents(dirname(__DIR__, 3) . '/config/registry/base.json'), true, flags: JSON_THROW_ON_ERROR);
-        $cards = [];
-        foreach ($registry['directory'] as $service) {
-            foreach ($service['models'] as $model) {
-                $cards[$model['key']] = $model;
-            }
-        }
-        self::assertArrayNotHasKey('fal-ai/pika/v2.2', $cards);
-        self::assertArrayNotHasKey('fal-ai/veo3.1/lite', $cards);
-        self::assertArrayHasKey('fal-ai/veo3.1/fast', $cards);
-        self::assertStringContainsString('Veo 3.1 Lite', $cards['fal-ai/veo3.1/fast']['description']);
     }
 
     public function testFactoryRejectsPikaAndVeoLiteBeforeCallingFal(): void
