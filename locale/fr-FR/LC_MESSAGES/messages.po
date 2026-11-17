@@ -47014,7 +47014,7 @@ msgid "No Agent is open to this workspace yet."
 msgstr "Aucun Agent n’est encore partagé avec les membres."
 
 msgid "Open to:"
-msgstr "Ouvert à :"
+msgstr "Partagé avec :"
 
 msgid "Hidden from all members"
 msgstr "Caché pour tous les membres"
@@ -51583,3 +51583,11 @@ msgstr "Ne plus recevoir les alertes de « :name » ?"
 
 msgid "Available with Agents"
 msgstr "Disponible avec les Agents"
+
+msgctxt "button"
+msgid "Ask again"
+msgstr "Redemander"
+
+msgctxt "routine"
+msgid "Active"
+msgstr "Active"

@@ -222,6 +222,10 @@
 				<span x-text="agentName + ' ' + headline()"></span>
 			</p>
 		</template>
+		{# An expired proposal (17/11): its request goes back to the message bar, ready to send again. #}
+		<template x-if="phase() === 'expired' && group.part.params?.task">
+			<button type="button" class="self-start button button-xs button-outline" @click="prompt = group.part.params.task; $nextTick(() => $refs.prompt?.focus())"><i class="ti ti-refresh" aria-hidden="true"></i>{{ p__('button', 'Ask again') }}</button>
+		</template>
 		<template x-if="phase() === 'load_failed'">
 			<button type="button" class="self-start button button-xs button-outline" @click="loadFailed = false; resolve()">{{ p__('button', 'Retry') }}</button>
 		</template>
