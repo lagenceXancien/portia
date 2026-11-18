@@ -15,7 +15,7 @@ export const BLOCKS = {
     // A phase folded on the drawing (08/11): not a block of the process.
     phase: { icon: 'layers-subtract', help: () => '' },
     milestone: { icon: 'flag-3', help: () => __('A marker in the process, such as « Interviews over ». Reached, it is ticked; nothing to do.') },
-    folder: { icon: 'folders', help: () => __('Acts on the folder: makes its subfolders, puts it in a team, sets its stage.') },
+    folder: { icon: 'folders', help: () => __('Acts on the folder: makes its subfolders, puts it in a team.') },
     agent: { icon: 'sparkles', help: () => __('An Agent works on the folder with this instruction. The process goes on when it has finished.') },
     approval: { icon: 'circle-check', help: () => __('One or several people approve or refuse, with a reason. Each answer has its own arrow.') },
     choice: { icon: 'arrows-split', help: () => __('A person picks one of the answers you name. Each answer has its own arrow.') },

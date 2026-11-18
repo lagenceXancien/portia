@@ -25048,72 +25048,6 @@
                 }
             }
         },
-        "/work-folders/stages": {
-            "get": {
-                "summary": "List Folder Stages",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-9643796db31f9847",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\ListFolderStagesRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/work-folders/{id}/stage": {
-            "post": {
-                "summary": "Set Folder Stage",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-0d7577b84afaf74c",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\SetFolderStageRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
         "/mcp/studios": {
             "post": {
                 "summary": "Studio Mcp",
@@ -25615,60 +25549,6 @@
                         "schema": {
                             "type": "string"
                         }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/work-folders/statuses": {
-            "get": {
-                "summary": "List Folder Statuses",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-70acf55c63ab43b5",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\ListFolderStatusesRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            },
-            "put": {
-                "summary": "Update Folder Statuses",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-b6416287e62dbe20",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\UpdateFolderStatusesRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
                     }
                 ],
                 "responses": {
@@ -27961,7 +27841,7 @@
             "ObjectKey": {
                 "type": "string",
                 "format": "regex",
-                "pattern": "^[a-z0-9\\-_\\/\\.]+$",
+                "pattern": "^[a-z0-9\\-_/\\.]+$",
                 "x-apidog-folder": "File"
             },
             "Size": {
@@ -30337,8 +30217,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 478,
-        "generated_operation_count": 435,
+        "operation_count": 474,
+        "generated_operation_count": 431,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

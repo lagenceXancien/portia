@@ -131,7 +131,6 @@ test.describe.serial('parcours mobile authentifié', () => {
 
     const screens: Array<[string, string]> = [
       ['dossiers-liste', '/app/work-folders?layout=list'],
-      ['dossiers-par-etape', '/app/work-folders?layout=stages'],
       ['client', `/app/work-folders/${client.id}`],
       ['projet-vue', `/app/work-folders/${project.id}`],
       ['projet-taches', `/app/work-folders/${project.id}?panel=tasks`],

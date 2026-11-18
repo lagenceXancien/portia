@@ -810,51 +810,6 @@ test('A process that starts alone shows what starts it', async ({ page, baseURL 
   expect(errors).toEqual([]);
 });
 
-// 07/11, lot 3: the folder stage, set at launch, shown under the folder's name.
-test('The folder stage is set by the process and shown on the folder', async ({ page, baseURL }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/app/work-folders');
-  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
-  const name = `Prospect étape ${Date.now()}`;
-  await api(page, baseURL, 'post', '/api/processes', {
-    name,
-    stage: 'Nouveau prospect',
-    nodes: [
-      { id: 'start', type: 'start', x: 0, y: 0 },
-      { id: 'reco', type: 'task', label: 'Écrire la recommandation', config: { who: launcher, stage: 'Recommandation' }, x: 0, y: 0 },
-      { id: 'end', type: 'end', config: { stage: 'Devis' }, x: 0, y: 0 },
-    ],
-    edges: [{ from: 'start', to: 'reco' }, { from: 'reco', to: 'end' }],
-  });
-
-  // In the editor: the stage at launch on the start, the stage once done on the task, and in the text.
-  await page.goto('/app/processes');
-  await page.getByText(name).click({ timeout: 30000 });
-  await page.locator('.react-flow__node-card', { hasText: 'Écrire la recommandation' }).click({ timeout: 30000 });
-  await expect(page.getByRole('button', { name: /^Statut du dossier, une fois terminé/ })).toBeVisible();
-  await page.screenshot({ path: 'test-results/processes/31-etape-bloc.png' });
-  await page.getByRole('button', { name: 'Texte', exact: true }).click();
-  const text = page.locator('textarea.font-mono');
-  await expect(text).toHaveValue(/statut du dossier : Nouveau prospect/);
-  await expect(text).toHaveValue(/Écrire la recommandation[^\]]*statut du dossier : Recommandation\]/);
-
-  // Launched on a folder: its stage shows under its name.
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
-  await page.goto(`/app/work-folders/${client.id}`);
-  await openProcesses(page);
-  await page.locator('select[aria-label="Processus"]').evaluate((select: HTMLSelectElement, wanted) => {
-    select.value = [...select.options].find((option) => option.text === wanted)?.value ?? '';
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-  }, name);
-  await page.getByRole('button', { name: 'Lancer', exact: true }).click();
-  await expect(page.locator('section', { hasText: 'Lancé le' }).first()).toContainText('Écrire la recommandation', { timeout: 30000 });
-  await page.reload();
-  await expect(page.locator('.badge', { hasText: 'Nouveau prospect' })).toBeVisible({ timeout: 30000 });
-  await page.screenshot({ path: 'test-results/processes/32-etape-dossier.png' });
-  expect(errors).toEqual([]);
-});
-
 // 07/11, lot 3: a phase groups blocks under a name, on the cards, in the text and in the folder.
 test('A phase groups its blocks under its name', async ({ page, baseURL }) => {
   const errors: string[] = [];
@@ -946,71 +901,6 @@ test('For each repeats its blocks for each item of the list', async ({ page, bas
   await expect(run).toContainText('Pour chaque : Awa, Kofi');
   await expect(run.locator('li span.uppercase', { hasText: /^(Awa|Kofi)$/ })).toHaveCount(2);
   await run.screenshot({ path: 'test-results/processes/36-pour-chaque-dossier.png' });
-  expect(errors).toEqual([]);
-});
-
-// 08/11, lot 4: the folders lined up by the stage their processes set.
-test('The board by stage lines up the folders where their processes left them', async ({ page, baseURL }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/app/work-folders');
-  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
-  const stamp = Date.now();
-  const lead = `Nouveau prospect ${stamp}`;
-  const quote = `Devis ${stamp}`;
-  const process = await api(page, baseURL, 'post', '/api/processes', {
-    name: `Prospect tableau ${stamp}`, stage: lead,
-    nodes: [
-      { id: 'start', type: 'start', x: 0, y: 0 },
-      { id: 'qualify', type: 'task', label: 'Qualifier', config: { who: launcher }, x: 0, y: 0 },
-      { id: 'end', type: 'end', config: { stage: quote }, x: 0, y: 0 },
-    ],
-    edges: [{ from: 'start', to: 'qualify' }, { from: 'qualify', to: 'end' }],
-  });
-  const first = await api(page, baseURL, 'post', '/api/work-folders', { name: `Orange ${stamp}`, type: 'client' });
-  const second = await api(page, baseURL, 'post', '/api/work-folders', { name: `Wave ${stamp}`, type: 'client' });
-  await api(page, baseURL, 'post', `/api/work-folders/${first.id}/processes`, { process_id: process.id });
-  const run = await api(page, baseURL, 'post', `/api/work-folders/${second.id}/processes`, { process_id: process.id });
-  await api(page, baseURL, 'patch', `/api/work-folder-tasks/${run.steps.qualify.task_id}`, { status: 'done' });
-
-  await page.goto('/app/work-folders?layout=stages');
-  const leads = page.locator(`section[aria-label="${lead}"]`);
-  const quotes = page.locator(`section[aria-label="${quote}"]`);
-  await expect(leads).toContainText(`Orange ${stamp}`, { timeout: 30000 });
-  await expect(quotes).toContainText(`Wave ${stamp}`);
-  await expect(leads).not.toContainText(`Wave ${stamp}`);
-  // Lot 4 (09/11): the board is a layout of the V5 filter bar, « Colonnes » since 17/11.
-  await expect(page.getByRole('button', { name: 'Colonnes' })).toHaveClass(/active/);
-  await leads.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: 'test-results/processes/37-tableau-etapes.png' });
-
-  // 08/11: moved by hand, from the arrows' menu, then by dragging; « No stage » holds the clients without one.
-  const orange = leads.locator('.box', { hasText: `Orange ${stamp}` });
-  await orange.getByRole('button', { name: 'Changer de statut' }).click();
-  await page.screenshot({ path: 'test-results/processes/38-tableau-menu.png' });
-  await page.locator('.menu[data-open]').getByRole('menuitemradio', { name: quote }).click();
-  await expect(quotes).toContainText(`Orange ${stamp}`);
-  await expect(quotes.locator('.box', { hasText: `Orange ${stamp}` })).toContainText('Ajouté à la main');
-  // The pipeline (10/11): a client's card says where its process stands; the clients with no stage are
-  // a narrow strip first, opened into a column on demand (17/11).
-  await expect(leads.locator('.box', { hasText: `Orange ${stamp}` }).or(quotes.locator('.box', { hasText: `Orange ${stamp}` }))).toBeVisible();
-  await quotes.locator('.box', { hasText: `Wave ${stamp}` }).getByRole('button', { name: 'Changer de statut' }).click();
-  await page.locator('.menu[data-open]').getByRole('menuitem', { name: 'Retirer le statut' }).click();
-  await expect(quotes).not.toContainText(`Wave ${stamp}`);
-  await page.getByRole('button', { name: 'Sans statut', exact: true }).click();
-  const none = page.locator('section[aria-label="Sans statut"]');
-  await expect(none).toContainText(`Wave ${stamp}`);
-  // A card dragged onto a column moves there too.
-  await none.locator('.box', { hasText: `Wave ${stamp}` }).dragTo(leads);
-  await expect(leads).toContainText(`Wave ${stamp}`);
-  await leads.locator('.box', { hasText: `Wave ${stamp}` }).dragTo(none);
-  await expect(none).toContainText(`Wave ${stamp}`);
-  await page.screenshot({ path: 'test-results/processes/101-pipeline.png' });
-  await page.reload();
-  await page.getByRole('button', { name: 'Sans statut', exact: true }).click({ timeout: 30000 });
-  await expect(page.locator(`section[aria-label="${quote}"]`)).toContainText(`Orange ${stamp}`, { timeout: 30000 });
-  await expect(page.locator('section[aria-label="Sans statut"]')).toContainText(`Wave ${stamp}`);
-  await page.screenshot({ path: 'test-results/processes/39-tableau-a-la-main.png' });
   expect(errors).toEqual([]);
 });
 
@@ -1478,7 +1368,7 @@ test('My tasks reads by moment, searches, adds to the personal folder and lists 
 });
 
 // Lot 4 de la refonte (09/11) : la liste des dossiers dit l'étape, le processus en cours, les tâches et qui y travaille.
-test('The folder list shows each folder\'s stage, process, tasks and people, and filters by type', async ({ page, baseURL }) => {
+test('The folder list shows each folder\'s process, tasks and people, and filters by type', async ({ page, baseURL }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/app/work-folders');
@@ -1487,7 +1377,6 @@ test('The folder list shows each folder\'s stage, process, tasks and people, and
   const name = `Colonnes ${stamp}`;
   const process = await api(page, baseURL, 'post', '/api/processes', {
     name,
-    stage: `Prospect ${stamp}`,
     nodes: [
       { id: 'start', type: 'start', x: 0, y: 0 },
       { id: 'brief', type: 'task', label: 'Relire le brief', config: { who: launcher }, x: 0, y: 0 },
@@ -1509,11 +1398,10 @@ test('The folder list shows each folder\'s stage, process, tasks and people, and
 
   await page.goto('/app/work-folders');
   // The filter bar loads after the page: typed before, the search would be wiped.
-  await expect(page.getByRole('button', { name: 'Liste', exact: true })).toHaveClass(/active/, { timeout: 30000 });
+  await expect(page.getByPlaceholder('Rechercher...')).toBeVisible({ timeout: 30000 });
   await page.getByPlaceholder('Rechercher...').fill(name);
   const clientRow = page.locator('li', { has: page.getByText(`Client ${name}`, { exact: true }) });
-  await expect(clientRow).toContainText(`Prospect ${stamp}`, { timeout: 30000 });
-  await expect(clientRow).toContainText('0/2 · Relire le brief');
+  await expect(clientRow).toContainText('0/2 · Relire le brief', { timeout: 30000 });
   // The process's task lives in its own project: the client's row counts it all the same.
   await expect(clientRow.getByText('1', { exact: true })).toBeVisible();
   const projectRow = page.locator('li', { has: page.getByText(name, { exact: true }) });
@@ -1526,7 +1414,7 @@ test('The folder list shows each folder\'s stage, process, tasks and people, and
   await page.goto(`/app/work-folders/${run.task_folder_id}`);
   await expect(page.getByTestId('folder-overview-run')).toContainText('Relire le brief', { timeout: 30000 });
   await page.goto('/app/work-folders');
-  await expect(page.getByRole('button', { name: 'Liste', exact: true })).toHaveClass(/active/, { timeout: 30000 });
+  await expect(page.getByPlaceholder('Rechercher...')).toBeVisible({ timeout: 30000 });
   await page.getByPlaceholder('Rechercher...').fill(name);
 
   // The type, from the filter bar: the client leaves the list.

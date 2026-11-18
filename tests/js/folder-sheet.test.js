@@ -1,55 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { boardSheet, boardTable, dayOfStamp, dayText, sheetText, stampOfDay } from '../../resources/assets/js/app/folder-sheet.js';
+import { dayOfStamp, dayText, stampOfDay } from '../../resources/assets/js/app/folder-sheet.js';
 
-describe('the board as a sheet (11/11)', () => {
-    const words = { head: ['Folder', 'Stage', 'Since', 'Process', 'Step', 'With'], yes: 'Oui', no: 'Non', day: (at) => `d${at}` };
-    const board = {
-        stages: ['Brief', 'Devis'],
-        folders: {
-            a: {
-                stage: 'Devis', at: 30, run: { name: 'Prospect', current: 'Chiffrer' }, people: [{ name: 'Awa' }, { name: 'Bob' }],
-                answers: [{ label: 'Taille', type: 'choice', value: 'PME' }, { label: 'Appel', type: 'yesno', value: 'no' }],
-                history: [{ stage: 'Brief', at: 10 }, { stage: 'Devis', at: 30 }],
-            },
-            b: { stage: 'Brief', at: 20, answers: [{ label: 'Secteur', type: 'text', value: 'Banque "privée"' }] },
-            hidden: { stage: 'Brief', at: 5 },
-        },
-    };
-    const named = { a: { name: 'Orange' }, b: { name: 'MTN' } };
-
-    it('gives one line per folder shown, a column per answer and per stage', () => {
-        expect(boardSheet(board, named, words)).toEqual([
-            ['Folder', 'Stage', 'Since', 'Process', 'Step', 'With', 'Taille', 'Appel', 'Secteur', 'Brief', 'Devis'],
-            ['Orange', 'Devis', 'd30', 'Prospect', 'Chiffrer', 'Awa, Bob', 'PME', 'Non', '', 'd10', 'd30'],
-            ['MTN', 'Brief', 'd20', '', '', '', '', '', 'Banque "privée"', '', ''],
-        ]);
-    });
-
-    it('writes text a spreadsheet opens', () => {
-        expect(sheetText([['a', 'b"c'], [1, null]])).toBe('\uFEFF"a";"b""c"\r\n"1";""');
-    });
-});
-
-describe('the board as a table (11/11)', () => {
-    const words = { head: ['Folder', 'Stage', 'Since', 'Process', 'Step', 'With'], yes: 'Oui', no: 'Non', day: (at) => `d${at}` };
-    const board = {
-        stages: ['Brief', 'Devis'],
-        folders: {
-            a: { stage: 'Devis', at: 30, answers: [{ label: 'Livraison', type: 'date', value: '2026-12-05' }], history: [{ stage: 'Brief', at: 10 }] },
-            b: { stage: 'Brief', at: 20, answers: [{ label: 'Livraison', type: 'date', value: '2026-11-30' }] },
-            c: { stage: 'Brief', at: 25 },
-        },
-    };
-    const named = { a: { name: 'Orange' }, b: { name: 'mtn' }, c: { name: 'Bolt' } };
-    const table = boardTable(board, named, words);
-
-    it('shows a date day first and links each line to its folder', () => {
-        expect(table.columns).toEqual(['Folder', 'Stage', 'Since', 'Process', 'Step', 'With', 'Livraison', 'Brief', 'Devis']);
-        expect(table.rows[0].href).toBe('/app/work-folders/a');
-        expect(table.rows[0].cells[6]).toEqual({ text: '05/12/2026', sort: '2026-12-05' });
-        expect(table.rows[0].cells[7]).toEqual({ text: 'd10', sort: 10 });
-    });
-
+// The days of a process's date questions, read on Portia's calendar.
+describe('a day on the calendar', () => {
     it('turns the calendar\'s stamp into a day, and back', () => {
         const midnight = Date.UTC(2026, 10, 30) / 1000;
         expect(dayOfStamp(midnight)).toBe('2026-11-30');

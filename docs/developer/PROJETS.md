@@ -1,0 +1,55 @@
+# Projets : la carte du module
+
+Le module « Dossiers » devient « Projets », un rangement grand public (plan :
+document « Projets : le module repensé sur une page blanche », onglet « Plan de
+mise en œuvre »). Cette carte est tenue à jour à chaque lot : ce qui existe, ce
+qui a été retiré, et les règles à ne pas casser.
+
+## Glossaire produit ↔ code
+
+| À l'écran | Dans le code |
+| --- | --- |
+| Projet | `WorkFolderEntity` de type `project` à la racine ou sous une équipe |
+| Dossier (dans un projet) | `WorkFolderEntity` de type `project` sous un projet |
+| Équipe | `WorkFolderEntity` de type `team`, toujours à la racine |
+| Personnel | le dossier `project` personnel de chacun (Mes tâches) |
+| Workflow | un processus (`ProcessTemplates`, `ProcessRuns`) |
+
+Les noms techniques restent : les renommer obligerait à migrer les données et
+casserait l'API des Agents, le MCP et les liens déjà envoyés.
+
+## Règles
+
+- **Un projet ne démarre rien** (Yves, 17/11). Les Agents et les workflows se
+  lancent, se suivent et se valident dans le Chat. Un projet ou un dossier ne
+  porte aucun bouton qui lance un Agent ou un workflow. Une Routine réglée dans
+  le Chat peut se déclencher sur un événement d'un projet, d'un dossier ou d'un
+  sous-dossier.
+- **Chaque lot retire ce qu'il remplace** : rien n'est gardé « au cas où ».
+- Les textes sont écrits en anglais dans le code et traduits à la main dans
+  `locale/fr-FR/LC_MESSAGES/messages.po`, puis `php scripts/build-locales.php`.
+  Ne jamais lancer `app:locale:extract`.
+- Une route ajoutée ou retirée : `php bin/sync-openapi-routes.php --sync`. Le
+  script n'enlève pas les chemins disparus : les retirer de `docs/openapi.json`.
+
+## Retiré
+
+| Lot | Quoi | Restes en base |
+| --- | --- | --- |
+| 0 (17/11, #405) | Code déjà mort : fonctions jamais appelées, « Travailler dans le Chat », l'outil « dessin de processus », 3 faux chemins d'API | aucun |
+| 1 (18/11) | Statuts des dossiers et vue en colonnes : pastille, « Parcours du client », menu et fenêtre des statuts, export du tableau, charge de travail, réglage « statut du dossier » des workflows, geste d'Agent `folder_set_stage`, routes `/work-folders/stages`, `/work-folders/statuses`, `/work-folders/{id}/stage` | lignes `agent_work_record` de sortes `folder_stage` et `folder_status_list` ; champs `stage` dans les workflows enregistrés, ignorés à la lecture |
+
+## Encore là, en attendant leur lot
+
+- L'onglet Processus d'un dossier : il part quand le Chat porte les gestes des
+  workflows (lancer, remplir, répartir, noter une réponse, passer ou ajouter
+  une étape, arrêter).
+- Le type `client`, les contacts, le budget mensuel, les présentations client et
+  la création d'un dossier client par l'IA : lot 1, PR suivantes.
+
+## Tests à lancer
+
+- `npx vitest run`
+- `php vendor/bin/phpunit tests/Unit` (échecs connus sous Windows : liens
+  symboliques, scripts de sauvegarde et de livraison)
+- `tests/e2e/processes.spec.ts` pour les workflows
