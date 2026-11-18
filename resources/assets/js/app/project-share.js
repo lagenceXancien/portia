@@ -188,6 +188,47 @@ export function projectShare() {
         && !(this.state?.workspace_members || []).some((member) => String(member.email || '').toLowerCase() === query.toLowerCase());
     },
 
+    /** Someone outside the workspace: the owner and managers of the workspace may invite them to it. */
+    canInviteOutside() {
+      return Boolean(this.state?.can_invite) && this.kind !== 'team';
+    },
+
+    /** Invited from outside and not joined yet: they get the access when they join. */
+    pending() {
+      return this.state?.pending || [];
+    },
+
+    inviteOutside() {
+      const email = this.query.trim().toLowerCase();
+      if (!this.outsider() || !this.canInviteOutside() || this.saving) return Promise.resolve();
+      this.saving = true;
+      this.failure = '';
+      this.notice = '';
+
+      return api.post(this.endpoint('/invitations'), { email, role: this.role.toLowerCase() }, { errorHandler: false })
+        .then(() => {
+          this.query = '';
+          this.notice = __(':email is invited to the workspace: the access comes when they join.').replace(':email', email);
+          return this.load();
+        })
+        .catch((error) => {
+          this.failure = error?.response?.data?.message || __('This person could not be invited. Try again.');
+        })
+        .finally(() => { this.saving = false; });
+    },
+
+    withdraw(invitation) {
+      if (!this.canShare() || this.saving) return Promise.resolve();
+      this.saving = true;
+
+      return api.delete(this.endpoint(`/invitations/${invitation.id}`), { errorHandler: false })
+        .then(() => this.load())
+        .catch(() => {
+          this.failure = __('This invitation could not be withdrawn. Try again.');
+        })
+        .finally(() => { this.saving = false; });
+    },
+
     isPicked(member) {
       return this.picked.includes(String(member.id));
     },

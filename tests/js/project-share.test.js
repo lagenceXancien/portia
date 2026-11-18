@@ -82,6 +82,22 @@ describe('« Partager » (lot 5 of « Projets »)', () => {
     expect(share.outsider()).toBe(false);
   });
 
+  it('invites someone outside the workspace when the reader may, and lists them until they join', async () => {
+    mocks.get.mockResolvedValue({ data: access([], { can_invite: true, pending: [{ id: 'inv1', email: 'zoe@example.test', role: 'EDITOR' }] }) });
+    mocks.post.mockResolvedValue({});
+    const share = projectShare();
+    await share.openFor({ kind: 'project', id: 'p1', name: 'Promo' });
+
+    expect(share.pending().map((invitation) => invitation.email)).toEqual(['zoe@example.test']);
+    share.query = 'Lea@Example.test';
+    expect(share.outsider()).toBe(true);
+    await share.inviteOutside();
+    expect(mocks.post).toHaveBeenCalledWith('/access/work_folder/p1/invitations', { email: 'lea@example.test', role: 'editor' }, { errorHandler: false });
+
+    await share.withdraw(share.pending()[0]);
+    expect(mocks.delete).toHaveBeenCalledWith('/access/work_folder/p1/invitations/inv1', { errorHandler: false });
+  });
+
   it('shows who sees a folder with its project, and invites to the folder alone', async () => {
     mocks.get.mockImplementation((url) => Promise.resolve({
       data: url === '/access/work_folder/p1' ? access([{ user: awa, role: 'EDITOR' }]) : access(),
