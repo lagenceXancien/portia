@@ -51427,3 +51427,7 @@ msgstr "L’équipe"
 
 msgid "Team « :name »"
 msgstr "Équipe « :name »"
+
+msgctxt "button"
+msgid "All done"
+msgstr "Terminé"
