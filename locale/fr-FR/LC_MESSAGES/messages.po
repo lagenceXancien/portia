@@ -51862,3 +51862,9 @@ msgstr "Logo, couleurs et ton de « :name »"
 
 msgid "Project style"
 msgstr "Style du projet"
+
+msgid "The AI provider could not complete this request."
+msgstr "Le fournisseur d’IA n’a pas pu traiter cette demande."
+
+msgid "The AI provider could not be reached. Please try again."
+msgstr "Le fournisseur d’IA est injoignable. Réessayez."
