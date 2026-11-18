@@ -98,6 +98,35 @@ describe('« Partager » (lot 5 of « Projets »)', () => {
     expect(mocks.delete).toHaveBeenCalledWith('/access/work_folder/p1/invitations/inv1', { errorHandler: false });
   });
 
+  it('reserves a folder to the people ticked, then opens it to its project again', async () => {
+    let restricted = false;
+    mocks.get.mockImplementation((url) => Promise.resolve({
+      data: url === '/access/work_folder/p1'
+        ? access([{ user: awa, role: 'EDITOR' }, { user: ben, role: 'VIEWER' }])
+        : access([], { restricted }),
+    }));
+    mocks.put.mockImplementation((url, body) => {
+      if (url.endsWith('/restriction')) restricted = body.restricted;
+      return Promise.resolve({});
+    });
+    const share = projectShare();
+    await share.openFor({ kind: 'folder', id: 'f1', name: 'Contrats', project: { id: 'p1', name: 'Promo' } });
+
+    expect(share.restrictedView()).toBe(false);
+    share.chooseRestricted();
+    expect(share.projectPeopleWithRoles().map((person) => [person.id, person.owner])).toEqual([['me', true], ['awa', false], ['ben', false]]);
+    expect(share.keeps(share.projectPeopleWithRoles()[0])).toBe(true);
+    await share.toggleKeep(share.projectPeopleWithRoles()[2]);
+    await share.reserve();
+
+    expect(mocks.put).toHaveBeenCalledWith('/access/work_folder/f1/restriction', { restricted: true, members: [{ id: 'ben', role: 'viewer' }] }, { errorHandler: false });
+    expect(share.restrictedView()).toBe(true);
+
+    await share.openToProject();
+    expect(mocks.put).toHaveBeenLastCalledWith('/access/work_folder/f1/restriction', { restricted: false }, { errorHandler: false });
+    expect(share.restrictedView()).toBe(false);
+  });
+
   it('shows who sees a folder with its project, and invites to the folder alone', async () => {
     mocks.get.mockImplementation((url) => Promise.resolve({
       data: url === '/access/work_folder/p1' ? access([{ user: awa, role: 'EDITOR' }]) : access(),

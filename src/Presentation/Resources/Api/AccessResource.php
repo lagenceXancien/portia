@@ -46,6 +46,10 @@ final class AccessResource implements JsonSerializable
                 ? new UserResource($this->descriptor->owner)
                 : null,
             'access' => $this->decision,
+            // Reserved to certain people (decision 5 of « Projets »): only a folder can be.
+            'restricted' => $this->descriptor->resource instanceof \WorkFolder\Domain\Entities\WorkFolderEntity
+                ? $this->descriptor->resource->isRestricted()
+                : null,
             'publication' => $this->publication(),
             'community' => $this->community(),
             'available_roles' => [
