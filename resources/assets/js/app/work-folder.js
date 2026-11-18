@@ -2304,10 +2304,10 @@ export function workFolderView() {
       }, () => {});
     },
 
-    openCreateLink(task = null) {
+    openCreateLink(task = null, type = null) {
       this.currentLink = null;
       this.currentTaskForLink = task;
-      this.linkModel = blankLink();
+      this.linkModel = { ...blankLink(), ...(type ? { type } : {}) };
       this.linkResourceQuery = '';
       this.selectedLinkResourceIds = [];
       this.selectedLinkResourceMeta = [];

@@ -40,6 +40,9 @@ export function projectShare() {
     notice: '',
     failure: '',
     removed: null,
+    transferOpen: false,
+    transferTo: '',
+    transferArmed: false,
 
     openFor(detail = {}) {
       if (!detail.id) return Promise.resolve();
@@ -56,6 +59,9 @@ export function projectShare() {
       this.notice = '';
       this.failure = '';
       this.removed = null;
+      this.transferOpen = false;
+      this.transferTo = '';
+      this.transferArmed = false;
       window.modal.open('project-share');
 
       return this.load();
@@ -182,6 +188,47 @@ export function projectShare() {
         && !(this.state?.workspace_members || []).some((member) => String(member.email || '').toLowerCase() === query.toLowerCase());
     },
 
+    /** Someone outside the workspace: the owner and managers of the workspace may invite them to it. */
+    canInviteOutside() {
+      return Boolean(this.state?.can_invite) && this.kind !== 'team';
+    },
+
+    /** Invited from outside and not joined yet: they get the access when they join. */
+    pending() {
+      return this.state?.pending || [];
+    },
+
+    inviteOutside() {
+      const email = this.query.trim().toLowerCase();
+      if (!this.outsider() || !this.canInviteOutside() || this.saving) return Promise.resolve();
+      this.saving = true;
+      this.failure = '';
+      this.notice = '';
+
+      return api.post(this.endpoint('/invitations'), { email, role: this.role.toLowerCase() }, { errorHandler: false })
+        .then(() => {
+          this.query = '';
+          this.notice = __(':email is invited to the workspace: the access comes when they join.').replace(':email', email);
+          return this.load();
+        })
+        .catch((error) => {
+          this.failure = error?.response?.data?.message || __('This person could not be invited. Try again.');
+        })
+        .finally(() => { this.saving = false; });
+    },
+
+    withdraw(invitation) {
+      if (!this.canShare() || this.saving) return Promise.resolve();
+      this.saving = true;
+
+      return api.delete(this.endpoint(`/invitations/${invitation.id}`), { errorHandler: false })
+        .then(() => this.load())
+        .catch(() => {
+          this.failure = __('This invitation could not be withdrawn. Try again.');
+        })
+        .finally(() => { this.saving = false; });
+    },
+
     isPicked(member) {
       return this.picked.includes(String(member.id));
     },
@@ -297,6 +344,39 @@ export function projectShare() {
       } finally {
         this.saving = false;
       }
+    },
+
+    /** The owner may hand a project or a team to another member, who can then do anything with it. */
+    canTransfer() {
+      return this.kind !== 'folder' && Boolean(this.state?.access?.capabilities?.transfer);
+    },
+
+    transferCandidates() {
+      const ownerId = this.ownerId();
+      return (this.state?.workspace_members || []).filter((member) => String(member.id) !== ownerId);
+    },
+
+    /** Irreversible for whoever hands it over: a second click confirms, as the button says. */
+    transfer() {
+      const id = String(this.transferTo || '');
+      if (!id || !this.canTransfer() || this.saving) return Promise.resolve();
+      if (!this.transferArmed) {
+        this.transferArmed = true;
+        setTimeout(() => { this.transferArmed = false; }, 4000);
+        return Promise.resolve();
+      }
+      this.transferArmed = false;
+      this.saving = true;
+
+      return api.post(this.endpoint('/transfer'), { user_id: id })
+        .then(() => {
+          this.transferOpen = false;
+          this.transferTo = '';
+          this.notice = __('The ownership is handed over.');
+          window.dispatchEvent(new CustomEvent('project-share-moved', { detail: { id: this.target.id } }));
+          return this.load();
+        })
+        .finally(() => { this.saving = false; });
     },
 
     link() {
