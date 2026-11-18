@@ -90,6 +90,24 @@ final class ProjectFilingTest extends TestCase
         self::assertSame($to, $left[0]->getFolder());
     }
 
+    public function testTheProjectStyleJoinsThePromptOnlyWhenTurnedOn(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $project = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Promo', $user);
+        $project->setBrandKit(['colors' => [['name' => 'Rouge', 'hex' => '#b3262e']], 'tone' => 'Chaleureux',
+            'files' => [['id' => '01a1f000-0000-7000-8000-000000000001', 'role' => 'logo']]]);
+        $folder = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Visuels', $user))->setParent($project);
+        $filing = $this->filing(new InMemoryWorkFolderRepository());
+
+        self::assertSame('A candle', $filing->styledPrompt($this->request($workspace, $user, []), $folder, 'A candle'));
+        self::assertSame('A candle', $filing->styledPrompt($this->request($workspace, $user, ['project_style' => '1']), null, 'A candle'));
+        // A folder works under its project's style.
+        self::assertSame('A candle. Use the brand colours Rouge #B3262E. Mood: Chaleureux.',
+            $filing->styledPrompt($this->request($workspace, $user, ['project_style' => '1']), $folder, 'A candle.'));
+        self::assertStringEndsWith('Place the brand logo from the reference image discreetly, unchanged.',
+            $filing->styledPrompt($this->request($workspace, $user, ['project_style' => '1', 'source_image_ids' => ['01a1f000-0000-7000-8000-000000000001']]), $folder, 'A candle'));
+    }
+
     private function filing(InMemoryWorkFolderRepository $folders): ProjectFiling
     {
         return new ProjectFiling($folders, new InMemoryWorkFolderLinkRepository(), $this->createMock(EntityManagerInterface::class));
