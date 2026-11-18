@@ -680,6 +680,12 @@ export const projectPage = () => ({
       });
   },
 
+  /** « Crédits utilisés » (lot 6): what the AI made in the whole project, its folders and conversations included. */
+  openConsumption() {
+    const project = this.rootFolder || this.rootProject();
+    window.dispatchEvent(new CustomEvent('project-consumption-open', { detail: { id: project.id, name: project.name } }));
+  },
+
   /** Confided to a team from « Partager » (lot 5): the header and the path say so. */
   reloadFolder() {
     return api.get(`/work-folders/${this.folder.id}`)

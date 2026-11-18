@@ -487,6 +487,7 @@
 		{% include "snippets/work-folder-move-modal.twig" %}
 		{% include "/snippets/project/ranger-modal.twig" %}
 		{% include "/snippets/project/share-modal.twig" %}
+		{% include "/snippets/project/consumption-modal.twig" %}
 		{# Confided to a team from « Partager »: the header says so. #}
 		<div class="hidden" @project-share-moved.window="reloadFolder()"></div>
 
@@ -947,17 +948,17 @@
 			</template>
 		</modal-element>
 
-		{# The head bar's Delete: the folder goes to the trash, restorable
-		   from the folder list. #}
+		{# « … › Supprimer »: a project, a folder or a team goes to the trash, restorable from the list. The list's
+		   words, which fit all three (« Supprimer le dossier » said of a project, 18/11). #}
 		{% include "sections/delete-modal.twig" with {
 			name: 'work-folder-trash-modal',
 			resource: 'folder',
 			action: 'trashFolder()',
 			processing: 'deletingId !== null',
 			title: 'folder.name',
-			heading: p__('heading', 'Delete folder'),
+			heading: p__('heading', 'Delete'),
 			message: __('Delete :title?'),
-			details: __('The folder goes to the trash: you can restore it for 30 days.'),
+			details: __('It goes to the trash: you can restore it for 30 days.'),
 			cancel_label: p__('button', 'Cancel'),
 			confirm_label: p__('button', 'Delete')
 		} %}

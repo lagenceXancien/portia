@@ -132,6 +132,20 @@ liste rend le haut de ce que chacun voit (`filterVisibleRoots()`, un dossier don
 le parent n'est pas visible). Sa page n'a que « Tout » (`sharedAlone()`, clé
 `nested` de l'API) : son invité ne voit ni le projet au-dessus, ni ses tâches.
 
+## Crédits utilisés
+
+Lot 6 (18/11). Le total de l'en-tête d'un projet (« 380 crédits utilisés ») ouvre
+la fenêtre `snippets/project/consumption-modal.twig` : le rapport de
+`consumption.js` (`consumptionReport`, celui de la page de l'espace) sur
+`/work-folders/{projet}/consumption`, sous-dossiers et conversations compris.
+Périodes « 30 jours » (`days30`), « Ce mois » (`month`), « Depuis le début »
+(`all`) ; sortes regroupées comme on les dit (`kindGroups()` : images, vidéos,
+textes et conversations, voix et musique, Agents et Routines) ; par personne
+pour le propriétaire du projet, celui de l'espace et les administrateurs
+(décision 4) ; par mois (`by_month` de `CreditConsumption::summary()`) ;
+« Télécharger le détail » (`?format=csv`). Le panneau Détails ne garde ce
+rapport que pour une équipe.
+
 ## Retiré
 
 | Lot | Quoi | Restes en base |
