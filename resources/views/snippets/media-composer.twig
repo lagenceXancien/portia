@@ -93,6 +93,11 @@
 					{% include "/snippets/composer-attachments.twig" %}
 				{% endif %}
 
+				{# On the Studio's own page only: a host (Chat, editor, timeline) files in its own place. #}
+				{% if project|default(false) %}
+					{% include "/snippets/studio-project-chip.twig" %}
+				{% endif %}
+
 				{% if brush|default(false) %}
 					{# The brush, once there is an image to edit. #}
 					<template x-if="editSource() && workflow !== 'image.create' && (supportsTargetedEdit() || hasGrantedMaskEditModel())">

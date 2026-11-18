@@ -1901,10 +1901,6 @@ msgctxt "button"
 msgid "Lier à un dossier"
 msgstr ""
 
-msgctxt "button"
-msgid "Link to a folder"
-msgstr "Lier à un dossier"
-
 #: /resources/views/snippets/media-history.twig:78
 #: /resources/views/templates/admin/settings/index.twig:665
 #: /resources/views/templates/app/sources.twig:304
@@ -4796,14 +4792,6 @@ msgctxt "heading"
 msgid "Lier à un dossier"
 msgstr ""
 
-msgctxt "heading"
-msgid "Link to a folder"
-msgstr "Lier à un dossier"
-
-#: /resources/views/snippets/library/work-folder-link-modal.twig:9
-msgid "Add this item to a folder to open it quickly and feed the AI context."
-msgstr "Ajouter cet objet à un dossier pour l'ouvrir rapidement et nourrir le contexte IA."
-
 #: /resources/views/snippets/library/work-folder-link-modal.twig:20
 #: /resources/views/templates/app/presets.twig:64
 #: /resources/views/templates/app/transcriber.twig:504
@@ -4829,14 +4817,6 @@ msgstr "Dossier"
 #: /resources/views/templates/app/veille.twig:362
 msgid "Loading folders..."
 msgstr "Chargement des dossiers..."
-
-#: /resources/views/snippets/library/work-folder-link-modal.twig:39
-msgid "Create a folder before linking this item."
-msgstr "Créez un dossier avant de lier cet objet."
-
-#: /resources/views/snippets/library/work-folder-link-modal.twig:45
-msgid "No folders match this search."
-msgstr "Aucun dossier ne correspond à cette recherche."
 
 #: /resources/views/snippets/library/work-folder-link-modal.twig:70
 #: /resources/views/templates/app/client-presentation.twig:23
@@ -15965,14 +15945,6 @@ msgstr ""
 msgctxt "input-value"
 msgid "Choose a folder"
 msgstr "Choisir un dossier"
-
-#: /resources/views/templates/app/transcriber.twig:505
-msgid "e.g. Client interview, June 14"
-msgstr "ex. Entretien client du 14 juin"
-
-#: /resources/views/templates/app/transcriber.twig:510
-msgid "Create a folder before linking this transcription."
-msgstr "Créez un dossier avant de lier cette transcription."
 
 #: /resources/views/templates/app/transcriber.twig:535
 msgctxt "heading"
@@ -33249,12 +33221,6 @@ msgstr "Impossible d’ajouter la ressource."
 
 msgid "Task"
 msgstr "Tâche"
-
-msgid "Item linked to the folder."
-msgstr "Objet lié au dossier."
-
-msgid "Couldn’t link this item to the folder."
-msgstr "Impossible de lier cet objet au dossier."
 
 msgid "To handle"
 msgstr "À traiter"
@@ -51170,3 +51136,55 @@ msgstr "Modifier l’équipe"
 msgctxt "heading"
 msgid "In the same team"
 msgstr "Dans la même équipe"
+
+msgid "Choose a project from the list."
+msgstr "Choisissez un projet dans la liste."
+
+msgid "File in a project"
+msgstr "Ranger dans un projet"
+
+msgctxt "heading"
+msgid "File in a project"
+msgstr "Ranger dans un projet"
+
+msgctxt "button"
+msgid "File in a project"
+msgstr "Ranger dans un projet"
+
+msgctxt "button"
+msgid "File"
+msgstr "Ranger"
+
+msgid "What you create here goes in the project: its members see it, and it counts in its credits."
+msgstr "Ce que vous créez ici va dans le projet : ses membres le voient, et il compte dans ses crédits."
+
+msgctxt "placeholder"
+msgid "Search projects"
+msgstr "Rechercher un projet"
+
+msgid "No project"
+msgstr "Aucun projet"
+
+msgid "Your creations stay in your Library only."
+msgstr "Vos créations restent seulement dans votre Bibliothèque."
+
+msgid "No project found."
+msgstr "Aucun projet trouvé."
+
+msgid "It goes in the project: its members see it, and it counts in its credits."
+msgstr "Il va dans le projet : ses membres le voient, et il compte dans ses crédits."
+
+msgid "Create a project first."
+msgstr "Créez d’abord un projet."
+
+msgid "Checking who will see it…"
+msgstr "On vérifie qui le verra…"
+
+msgid "This item can’t go in this project."
+msgstr "Cet élément ne peut pas aller dans ce projet."
+
+msgid "It is already in this project."
+msgstr "Il est déjà dans ce projet."
+
+msgid "Filed in « :name »."
+msgstr "Rangé dans « :name »."

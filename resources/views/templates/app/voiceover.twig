@@ -143,7 +143,8 @@ voiceover(
 		<div class="h-8 to-transparent bg-linear-to-t from-main"></div>
 
 		<div class="bg-main">
-			{% include "/snippets/voiceover-composer.twig" %}
+			{% include "/snippets/voiceover-composer.twig" with {project: true} %}
+			{% include "/snippets/studio-project-modal.twig" %}
 
 			{% include "/sections/footer.twig" %}
 		</div>

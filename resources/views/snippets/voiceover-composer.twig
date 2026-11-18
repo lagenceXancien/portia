@@ -39,6 +39,9 @@
 							</div>
 
 							<div class="flex gap-2 items-center ms-auto">
+								{% if project|default(false) %}
+									{% include "/snippets/studio-project-chip.twig" %}
+								{% endif %}
 								{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
 									<template x-if="estimate() > 0">
 										<span class="flex gap-1 items-center text-xs font-semibold text-content-dimmed" x-tooltip.raw="{{ __('Credits for this text with this voice') }}">

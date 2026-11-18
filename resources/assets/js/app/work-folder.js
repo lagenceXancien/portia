@@ -285,6 +285,33 @@ const blankWebImport = () => ({
   save_initial_source: true,
 });
 
+const filedHrefs = {
+  image: 'imagine',
+  video: 'video',
+  transcription: 'transcriber',
+  speech: 'voiceover',
+  conversation: 'chat',
+  isolated_voice: 'voice-isolator',
+  classification: 'classifier',
+  composition: 'composer',
+};
+
+// A Library item filed in the folder, shaped like a link so the content cards list it; it has no link to edit.
+export function filedContent(item) {
+  const page = filedHrefs[item.object];
+
+  return {
+    id: `filed-${item.id}`,
+    filed: true,
+    type: item.object === 'conversation' ? 'conversation' : 'library_item',
+    resource_id: item.id,
+    resolved_title: item.title || null,
+    resolved_object: item.object,
+    href: page ? `/app/${page}/${item.id}` : '/app/library',
+    metadata: {},
+  };
+}
+
 const linkResourceSources = {
   library_item: {
     endpoint: '/library',
@@ -1650,6 +1677,7 @@ export function workFolderView() {
     tasks: [],
     visualStudioProjects: [],
     documents: [],
+    filedItems: [],
     taskLinks: {},
     childTaskCounts: {},
     childOpenTasks: [],
@@ -1732,6 +1760,7 @@ export function workFolderView() {
     init() {
       this.listenToTaskCard();
       this.fetchDocuments();
+      this.fetchFiledItems();
       if (this.overviewEnabled) {
         this.fetchOverview();
       } else {
@@ -1861,6 +1890,31 @@ export function workFolderView() {
         .finally(() => {
           this.loading.documents = false;
         });
+    },
+
+    // What is filed in the folder (the column that rights and credits read), conversations included: a creation
+    // filed from a Studio or the Chat shows here even without a link (lot 2 of « Projets », 18/11).
+    fetchFiledItems() {
+      return api.get('/library', { work_folder: this.folder.id, sort: 'updated_at:desc', limit: 50 })
+        .then((response) => {
+          this.filedItems = response.data.data || [];
+        })
+        .catch(() => {
+          this.filedItems = [];
+        });
+    },
+
+    // The links, then what is filed and not linked yet. Pages and memories have their own sections.
+    folderContents() {
+      const linked = new Set(this.links.map((link) => link.resource_id));
+      const pages = new Set(this.documents.map((page) => page.id));
+
+      return [
+        ...this.links,
+        ...this.filedItems
+          .filter((item) => !linked.has(item.id) && !pages.has(item.id) && !['memory', 'document'].includes(item.object))
+          .map(filedContent),
+      ];
     },
 
     // Held and linked pages together, the latest worked on first.
@@ -2978,7 +3032,7 @@ export function workFolderView() {
 
     // What « Contents » holds, as its tab says.
     contentsCount() {
-      return this.folderDocuments().length + this.links.length
+      return this.folderDocuments().length + this.folderContents().length
         + (this.folder.type === 'project' ? this.items.length + this.visualStudioProjects.length : 0);
     },
 
@@ -4027,14 +4081,14 @@ export function workFolderView() {
       return this.linkCategoryDefinitions()
         .map((category) => ({
           ...category,
-          count: this.links.filter((link) => this.linkCategoryId(link) === category.id).length,
+          count: this.folderContents().filter((link) => this.linkCategoryId(link) === category.id).length,
         }))
         .filter((category) => category.count > 0);
     },
 
     linkCategoryLinks(categoryId = null) {
       const id = categoryId || this.currentLinkCategoryId;
-      return this.links.filter((link) => this.linkCategoryId(link) === id);
+      return this.folderContents().filter((link) => this.linkCategoryId(link) === id);
     },
 
     openLinkCategory(category) {
