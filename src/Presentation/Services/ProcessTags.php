@@ -39,8 +39,6 @@ final class ProcessTags
         'dossier' => 'folder', 'folder' => 'folder',
         'jalon' => 'milestone', 'milestone' => 'milestone',
         'demander' => 'ask', 'ask' => 'ask', 'question' => 'ask',
-        'presentation client' => 'present', 'presentation' => 'present', 'presenter' => 'present',
-        'client presentation' => 'present',
         'fin' => 'end', 'end' => 'end',
         'depart' => 'start', 'start' => 'start',
         'processus' => 'process', 'process' => 'process',

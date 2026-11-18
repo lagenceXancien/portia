@@ -137,7 +137,6 @@ final class MissionTools implements MissionToolRegistryInterface
             'documents' => ['/api/library/documents', '/api/editor', '/api/sources', '/api/sharepoint-sources', '/api/rag'],
             'library' => ['/api/library', '/api/presets', '/api/styles', '/api/assistants', '/api/promptkit'],
             'media' => ['/api/visual-studio', '/api/voices'],
-            'pages' => ['/api/presentations'],
         ] as $domain => $prefixes) {
             foreach ($prefixes as $prefix) {
                 if ($path === $prefix || str_starts_with($path, $prefix . '/')) { return $domain; }

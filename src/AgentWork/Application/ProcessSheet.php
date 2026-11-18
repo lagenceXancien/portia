@@ -53,7 +53,6 @@ final class ProcessSheet
         - Demander: a person answers questions on the way. qui ; questions : written like those of the head
         - Avis du client: waits for the client's answer. délai ; relance : 3 jours, 7 jours, puis 14 jours ;
           si pas de réponse : oui | non | refus | attendre ; si oui → #ref ; si non → #ref ; si refus → #ref
-        - Présentation client: a person sends the folder's presentation to the client. qui
         - Réunion: a person holds a meeting; goes on once its transcript is in the folder. qui ; délai
         - Document: a person puts a document in the folder. qui ; délai ; relance : tous les 3 jours
         - Dossier: acts on the folder. sous-dossiers : A, B and/or ranger dans : Team name (one is required)

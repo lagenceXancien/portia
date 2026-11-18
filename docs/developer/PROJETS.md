@@ -37,6 +37,7 @@ casserait l'API des Agents, le MCP et les liens déjà envoyés.
 | Lot | Quoi | Restes en base |
 | --- | --- | --- |
 | 0 (17/11, #405) | Code déjà mort : fonctions jamais appelées, « Travailler dans le Chat », l'outil « dessin de processus », 3 faux chemins d'API | aucun |
+| 1 (18/11) | Accès aux présentations client : bouton « Présenter » d'un dossier, « Présenter au client » de l'Éditeur, bloc « Présentation client » des workflows (menu, balises, guides de l'IA), choix de Routine « le client approuve / demande des changements », routes `POST /work-folders/{id}/presentations` et `POST /editor/documents/{id}/present`, chemin `/api/presentations` des Agents. Le module `ClientPresentation` reste : les présentations déjà envoyées et leurs pages publiques `/p/…` s'ouvrent toujours | tables `client_presentation*` ; blocs `present` des workflows enregistrés, encore lus |
 | 1 (18/11) | Budget mensuel d'un dossier : champ de la fiche, barre du suivi et de la consommation, alerte à 80 % et 100 % (`CheckFolderBudgets`, e-mail `folder-budget`) | colonne `work_folder.monthly_credit_budget`, lignes `agent_work_record` `folder_budget_alert`, notifications `budget` |
 | 1 (18/11) | Contacts d'un dossier client : section de la page, panneau Détails, aperçu de la liste, fenêtres, routes `/work-folders/{id}/contacts`, blocs `client_contact` du contexte de l'IA, choix d'un contact pour envoyer une présentation (on tape le nom et l'adresse) | table `work_folder_contact`, colonne `client_presentation_recipient.contact_id` (plus lue) |
 | 1 (18/11) | Création d'un dossier client par l'IA : bouton « Créer avec l'IA », assistant en trois étapes, routes `/work-systems` et `/work-systems/drafts`, outil d'Agent `fill_work_folder` (un Agent enregistré avec lui ne l'a simplement plus). Le modèle utilitaire qui répond en JSON reste, pour dessiner un workflow d'une phrase : `Presentation\Services\UtilityModelJson` | aucun |
@@ -47,7 +48,9 @@ casserait l'API des Agents, le MCP et les liens déjà envoyés.
 - L'onglet Processus d'un dossier : il part quand le Chat porte les gestes des
   workflows (lancer, remplir, répartir, noter une réponse, passer ou ajouter
   une étape, arrêter).
-- Le type `client` et les accès aux présentations client : lot 1, PR suivantes.
+- Le type `client` : lot 1, PR suivante.
+- Le module `ClientPresentation` lui-même (éditeur des présentations existantes,
+  pages publiques, revues) : avec la migration de données du lot 10.
 
 ## Tests à lancer
 

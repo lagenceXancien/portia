@@ -543,15 +543,6 @@ export function workFolderView() {
       }
     },
 
-    /** « Client presentation » (08/11): a presentation of this folder, opened to be prepared and sent. */
-    present() {
-      if (this.busy) return;
-      this.busy = true;
-      api.post(`/work-folders/${folderId}/presentations`, {})
-        .then((response) => { window.location.href = `/app/presentations/${response.data.id}`; })
-        .catch(() => { this.busy = false; });
-    },
-
     /** The client's answer received outside Portia (08/11), with what they said. */
     async clientAnswered(run, nodeId, answer) {
       if (this.busy) return;
@@ -1737,7 +1728,6 @@ export function workFolderView() {
       visualStudioProjects: true,
       documents: true,
       linkResources: false,
-      presentation: false,
       webImport: false,
     },
 
@@ -1835,7 +1825,7 @@ export function workFolderView() {
         }
 
         Object.keys(this.loading).forEach((key) => {
-          if (!['linkResources', 'presentation', 'webImport', 'documents'].includes(key)) {
+          if (!['linkResources', 'webImport', 'documents'].includes(key)) {
             this.loading[key] = false;
           }
         });
@@ -2105,21 +2095,6 @@ export function workFolderView() {
         })
         .catch(() => {
           this.deletingId = null;
-        });
-    },
-
-    openPresentation() {
-      if (this.loading.presentation) {
-        return;
-      }
-
-      this.loading.presentation = true;
-      api.post(`/work-folders/${this.folder.id}/presentations`, {})
-        .then((response) => {
-          window.location.href = `/app/presentations/${response.data.id}`;
-        })
-        .finally(() => {
-          this.loading.presentation = false;
         });
     },
 

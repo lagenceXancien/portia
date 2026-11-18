@@ -33571,9 +33571,6 @@ msgstr "Réactiver"
 msgid ":count items"
 msgstr ":count éléments"
 
-msgid "Presentation - :name"
-msgstr "Présentation - :name"
-
 msgid "Draft"
 msgstr "Brouillon"
 
@@ -43729,27 +43726,6 @@ msgstr "Supprimé définitivement."
 msgid "The document goes to the trash, where it can be restored for 30 days."
 msgstr "Le document part à la corbeille, où il reste restaurable 30 jours."
 
-msgid "Present to the client"
-msgstr "Présenter au client"
-
-msgid "The page’s text and media become a presentation of its folder; the instructions and grey hints stay here. The client’s view opens next, nothing is sent."
-msgstr "Le texte et les médias de la page deviennent une présentation de son dossier ; les consignes et indications grises restent ici. La vue du client s’ouvre ensuite, rien n’est envoyé."
-
-msgid "Put the document in a folder to present it."
-msgstr "Rangez le document dans un dossier pour le présenter."
-
-msgid "Add to the folder’s presentation"
-msgstr "Ajouter à la présentation du dossier"
-
-msgid "New presentation"
-msgstr "Nouvelle présentation"
-
-msgid "The presentation is ready: here is what the client will see."
-msgstr "La présentation est prête : voici ce que verra le client."
-
-msgid "Could not make the presentation."
-msgstr "Impossible de créer la présentation."
-
 msgid "Edit a film from the attached media, in this order, without generating anything:"
 msgstr "Monte un film avec les médias joints, dans cet ordre, sans rien générer :"
 
@@ -46504,9 +46480,6 @@ msgctxt "shortcut"
 msgid "Redo"
 msgstr "Rétablir"
 
-msgid "This folder had no presentation yet: a new one was made with this page."
-msgstr "Ce dossier n’avait pas encore de présentation : une nouvelle a été créée avec cette page."
-
 msgid "Write in Markdown: headings (#), lists (-), bold (**text**) and links."
 msgstr "Le contenu s’écrit en Markdown : titres (#), listes (-), gras (**texte**) et liens."
 
@@ -47133,18 +47106,6 @@ msgstr "Une réunion transcrite arrive"
 
 msgid "A transcript filed in the routine’s folder or one below it. It is attached to the run."
 msgstr "Une transcription rangée dans le dossier de la Routine ou un dossier en dessous. Elle est jointe au passage."
-
-msgid "The client approves a presentation"
-msgstr "Le client approuve une présentation"
-
-msgid "A presentation of the routine’s folder or one below it. The run is told which one."
-msgstr "Une présentation du dossier de la Routine ou d’un dossier en dessous. Le passage sait laquelle."
-
-msgid "The client asks for changes"
-msgstr "Le client demande des modifications"
-
-msgid "A presentation of the routine’s folder or one below it. The run gets the client’s comment."
-msgstr "Une présentation du dossier de la Routine ou d’un dossier en dessous. Le passage reçoit le commentaire du client."
 
 msgid "A task is completed"
 msgstr "Une tâche est terminée"
@@ -48838,10 +48799,6 @@ msgstr "Confié à :name : en attente de l’envoi de la présentation"
 
 msgid "The task was closed but no presentation was sent to the client."
 msgstr "La tâche a été fermée, mais aucune présentation n’a été envoyée au client."
-
-msgctxt "button"
-msgid "Prepare the presentation"
-msgstr "Préparer la présentation"
 
 msgid "This step can no longer be skipped."
 msgstr "Cette étape ne peut plus être passée."
