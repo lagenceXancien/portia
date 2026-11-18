@@ -192,11 +192,16 @@ export const projectsList = () => ({
     return parts.join(' · ');
   },
 
+  // A team's project is seen by the team: its access comes from the team, not from a share of its own.
   accessText(project) {
+    if (project.parent?.type === 'team') return __('The team');
+
     return { WORKSPACE: __('The whole workspace'), RESTRICTED: __('Shared') }[project.access?.scope] || __('Only you');
   },
 
   accessIcon(project) {
+    if (project.parent?.type === 'team') return 'ti-users';
+
     return { WORKSPACE: 'ti-building', RESTRICTED: 'ti-users' }[project.access?.scope] || 'ti-lock';
   },
 

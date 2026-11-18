@@ -72,3 +72,12 @@ describe('« Projets » (lot 4 of « Projets »)', () => {
     expect(state.accessText({ access: { scope: 'PRIVATE' } })).toBe('Only you');
   });
 });
+
+describe('a team project (lot 4 of « Projets »)', () => {
+  it('is seen by its team, whatever its own share says', () => {
+    const state = projectsList();
+
+    expect(state.accessText({ parent: { type: 'team', name: 'Lucioles' }, access: { scope: 'PRIVATE' } })).toBe('The team');
+    expect(state.accessIcon({ parent: { type: 'team' } })).toBe('ti-users');
+  });
+});
