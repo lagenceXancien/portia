@@ -88,6 +88,22 @@ final class InMemoryWorkFolderRepository implements WorkFolderRepositoryInterfac
         return $this->withFilter(fn(WorkFolderEntity $folder): bool => $folder->getParent() === null);
     }
 
+    public function filterVisibleRoots(array $visibleIds): static
+    {
+        return $this->withFilter(static function (WorkFolderEntity $folder) use ($visibleIds): bool {
+            $parent = $folder->getParent();
+            if ($parent === null) {
+                return true;
+            }
+            foreach ($visibleIds as $id) {
+                if ($parent->getId()->equals($id)) {
+                    return false;
+                }
+            }
+            return true;
+        });
+    }
+
     public function filterNotTrashed(): static
     {
         return $this->withFilter(fn(WorkFolderEntity $folder): bool => !$folder->isTrashed());

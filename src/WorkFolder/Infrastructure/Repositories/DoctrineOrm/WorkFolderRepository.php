@@ -122,6 +122,23 @@ class WorkFolderRepository extends AbstractRepository implements WorkFolderRepos
     }
 
     #[Override]
+    public function filterVisibleRoots(array $visibleIds): static
+    {
+        if ($visibleIds === []) {
+            return $this->filterRoot();
+        }
+
+        return $this->filter(static function (QueryBuilder $qb) use ($visibleIds) {
+            $qb->andWhere(self::ALIAS . '.parent IS NULL OR IDENTITY(' . self::ALIAS . '.parent) NOT IN (:visibleParents)')
+                ->setParameter(
+                    'visibleParents',
+                    array_map(static fn(Id $id): string => $id->getValue()->getBytes(), $visibleIds),
+                    \Doctrine\DBAL\ArrayParameterType::BINARY,
+                );
+        });
+    }
+
+    #[Override]
     public function filterNotTrashed(): static
     {
         return $this->filter(static function (QueryBuilder $qb) {

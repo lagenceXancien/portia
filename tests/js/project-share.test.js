@@ -1,0 +1,106 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), delete: vi.fn(), post: vi.fn(), show: vi.fn() }));
+
+vi.mock('../../resources/assets/js/app/api.js', () => ({ default: { get: mocks.get, put: mocks.put, delete: mocks.delete, post: mocks.post } }));
+vi.mock('../../resources/assets/js/base/toast.js', () => ({ toast: { success: vi.fn(), error: vi.fn(), show: mocks.show } }));
+vi.mock('../../resources/assets/js/base/translate.js', () => ({
+  __: (message) => message,
+  p__: (context, message) => message,
+}));
+
+import { projectShare } from '../../resources/assets/js/app/project-share.js';
+
+const me = { id: 'me', name: 'Yves Sieni', email: 'yves@example.test' };
+const awa = { id: 'awa', name: 'Awa Mensah', email: 'awa@example.test' };
+const ben = { id: 'ben', name: 'Ben Diallo', email: 'ben@example.test' };
+const access = (members = [], extra = {}) => ({
+  owner: me,
+  access: { capabilities: { share: true, move: true } },
+  grants: { workspace: null, members },
+  workspace_members: [me, awa, ben],
+  ...extra,
+});
+
+describe('« Partager » (lot 5 of « Projets »)', () => {
+  beforeEach(() => {
+    Object.values(mocks).forEach((mock) => mock.mockReset());
+    window.modal = { open: vi.fn(), close: vi.fn() };
+    window.Alpine = { store: () => ({ id: 'me' }) };
+    mocks.put.mockResolvedValue({});
+    mocks.delete.mockResolvedValue({});
+  });
+
+  it('invites a chosen member to a project, able to change it unless told otherwise', async () => {
+    mocks.get.mockImplementation((url) => Promise.resolve({
+      data: url.startsWith('/work-folders') ? { data: [] } : access([{ user: awa, role: 'VIEWER' }]),
+    }));
+    const share = projectShare();
+    await share.openFor({ kind: 'project', id: 'p1', name: 'Promo' });
+
+    expect(share.title()).toBe('Share « :name »'.replace(':name', 'Promo'));
+    expect(share.roleChoices()).toEqual(['VIEWER', 'EDITOR']);
+    expect(share.grants().map((grant) => grant.user.id)).toEqual(['awa']);
+    expect(share.available().map((member) => member.id)).toEqual(['ben']);
+
+    share.query = 'ben';
+    share.pick(share.matches()[0]);
+    await share.invite();
+
+    expect(mocks.put).toHaveBeenCalledWith('/access/work_folder/p1/members/ben', { role: 'editor' }, { errorHandler: false });
+    expect(share.picked).toEqual([]);
+  });
+
+  it('takes an access away at once, with « Undo » giving it back', async () => {
+    mocks.get.mockResolvedValue({ data: access([{ user: awa, role: 'VIEWER' }]) });
+    const share = projectShare();
+    await share.openFor({ kind: 'project', id: 'p1', name: 'Promo', team: { id: 't1', name: 'Lucioles' } });
+
+    await share.remove(share.grants()[0]);
+
+    expect(mocks.delete).toHaveBeenCalledWith('/access/work_folder/p1/members/awa');
+    const [, , undo] = mocks.show.mock.calls[0];
+    await undo.run();
+    expect(mocks.put).toHaveBeenCalledWith('/access/work_folder/p1/members/awa', { role: 'viewer' });
+    // In a team, the project is not offered to another one.
+    expect(share.canEntrust()).toBe(false);
+  });
+
+  it('says someone outside the workspace must join it first', async () => {
+    mocks.get.mockImplementation((url) => Promise.resolve({ data: url.startsWith('/work-folders') ? { data: [] } : access() }));
+    const share = projectShare();
+    await share.openFor({ kind: 'project', id: 'p1', name: 'Promo' });
+
+    share.query = 'stranger@example.test';
+    expect(share.outsider()).toBe(true);
+    share.query = 'awa@example.test';
+    expect(share.outsider()).toBe(false);
+  });
+
+  it('shows who sees a folder with its project, and invites to the folder alone', async () => {
+    mocks.get.mockImplementation((url) => Promise.resolve({
+      data: url === '/access/work_folder/p1' ? access([{ user: awa, role: 'EDITOR' }]) : access(),
+    }));
+    const share = projectShare();
+    await share.openFor({ kind: 'folder', id: 'f1', name: 'Visuels', project: { id: 'p1', name: 'Promo' }, team: { id: 't1', name: 'Lucioles' } });
+
+    expect(share.projectPeopleText()).toBe(':list and :last'.replace(':list', 'You, Awa Mensah').replace(':last', 'team « :name »'.replace(':name', 'Lucioles')));
+    // Awa already sees it with the project: only Ben is left to invite to the folder.
+    expect(share.available().map((member) => member.id)).toEqual(['ben']);
+    expect(share.role).toBe('VIEWER');
+  });
+
+  it('adds a team’s members able to change its projects, without a choice', async () => {
+    mocks.get.mockResolvedValue({ data: access() });
+    const share = projectShare();
+    await share.openFor({ kind: 'team', id: 't1', name: 'Lucioles' });
+
+    expect(share.roleChoices()).toEqual([]);
+    share.pick(awa);
+    share.role = 'VIEWER';
+    await share.invite();
+
+    expect(mocks.put).toHaveBeenCalledWith('/access/work_folder/t1/members/awa', { role: 'editor' }, { errorHandler: false });
+  });
+});

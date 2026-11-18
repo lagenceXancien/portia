@@ -6,6 +6,7 @@ import { confirmWindow } from '../base/confirm';
 import { __ } from '../base/translate';
 import { accessSummary } from './access-summary.js';
 import { isLate, waitsForAnswer } from './task-pane.js';
+import { openProjectShare } from './project-share.js';
 
 /**
  * A project's page (lot 3 of « Projets », 18/11): « Tout » holds what the project holds, its folders first,
@@ -199,6 +200,11 @@ export const projectPage = () => ({
 
   inSubfolder() {
     return String(this.rootProject().id) !== String(this.folder.id);
+  },
+
+  /** A folder shared alone (lot 5): its guest sees it and its folders, not the project above, nor its tasks. */
+  sharedAlone() {
+    return Boolean(this.folder?.nested && !this.folder?.parent && !this.folder?.root_project?.id);
   },
 
   /** « Tout › Visuels › Réseaux sociaux »: the folders from the project down to this one. */
@@ -674,7 +680,16 @@ export const projectPage = () => ({
       });
   },
 
+  /** « Partager » (lot 5): the project's window, or in a folder « Qui voit ce dossier ? ». */
   shareProject() {
-    window.openResourceAccessPanel?.('work_folder', this.rootProject().id);
+    const teamOf = (project) => (project?.parent?.type === 'team' ? project.parent : null);
+    if (this.inSubfolder() || this.sharedAlone()) {
+      const root = this.inSubfolder() ? (this.rootFolder || this.rootProject()) : null;
+      openProjectShare({
+        kind: 'folder', id: this.folder.id, name: this.folder.name, project: root, team: teamOf(root),
+      });
+      return;
+    }
+    openProjectShare({ kind: 'project', id: this.folder.id, name: this.folder.name, team: teamOf(this.folder) });
   },
 });

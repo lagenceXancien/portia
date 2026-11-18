@@ -10,6 +10,7 @@ import { accessSummary } from './access-summary.js';
 import { isLate, openTaskCard, waitsForAnswer } from './task-pane.js';
 import { BLOCKS, blockTitle, waitEvents } from './process-blocks.js';
 import { readingOrder } from './process-layout.js';
+import { openProjectShare, projectShare } from './project-share.js';
 import { dayOfStamp, dayText, stampOfDay } from './folder-sheet.js';
 import { projectPage, projectTabFromAddress } from './project-page.js';
 import { projectsList } from './projects-list.js';
@@ -770,7 +771,7 @@ export function workFolderView() {
    * A team's members, on its page (26/10): the people its folder is shared with, as the
    * share window sets them. Shown to whoever may share the team; refreshed by that window.
    */
-  Alpine.data('teamMembers', (folderId) => ({
+  Alpine.data('teamMembers', (folderId, folderName = '') => ({
     owner: null,
     members: [],
     wholeWorkspace: false,
@@ -809,7 +810,7 @@ export function workFolderView() {
     },
 
     add() {
-      window.openResourceAccessPanel?.('work_folder', folderId);
+      openProjectShare({ kind: 'team', id: folderId, name: folderName });
     },
   }));
 
@@ -872,6 +873,7 @@ export function workFolderView() {
 
   // « Projets » (lot 4 of « Projets », 18/11): the list of one's projects and teams, as cards.
   Alpine.data('projectsList', projectsList);
+  Alpine.data('projectShare', projectShare);
 
   Alpine.data('workFolderDetail', (initialFolder, options = {}) => ({
     ...folderMover(),
