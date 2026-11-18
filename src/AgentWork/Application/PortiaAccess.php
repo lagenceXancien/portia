@@ -109,7 +109,6 @@ final class PortiaAccess
 
         return match ($handler) {
             'folder_context' => ['folders', false],
-            'work_system' => ['folders', true],
             'source' => ['library', false],
             'render_template' => ['library', true],
             'knowledge', 'sharepoint_folder' => ['documents', false],

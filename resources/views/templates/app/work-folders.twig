@@ -32,11 +32,6 @@
 		</div>
 
 		<div class="flex gap-2 items-center shrink-0">
-			<button type="button" class="button button-sm button-outline" @click="openCreateWithAi()">
-				<i class="ti ti-sparkles"></i>
-				<span class="hidden sm:inline">{{ p__('button', 'Create with AI') }}</span>
-			</button>
-
 			<button type="button" class="button button-sm pe-3" @click="openCreate()">
 				<i class="ti ti-plus"></i>
 				{{ p__('button', 'New folder') }}
@@ -258,43 +253,29 @@
 
 		<modal-element name="create-work-folder">
 			<x-form>
-				<form class="flex flex-col gap-6 modal" @submit.prevent="creationMode === 'manual' ? create() : (workSystemStep < 3 ? nextWorkSystemStep() : generateWorkSystemDraft())">
+				<form class="flex flex-col gap-6 modal" @submit.prevent="create()">
 					<div class="flex justify-between items-center">
 						<div>
 							<h2 class="text-xl">{{ p__('heading', 'New folder') }}</h2>
-							<p class="text-sm text-content-dimmed mt-1" x-show="creationMode === 'ai'">
-								{{ __('Describe the folder structure you want, approve the draft, then Avatawork creates the workspace.') }}
-							</p>
 						</div>
 
 						{% include "snippets/modal-close.twig" %}
 					</div>
 
-					{# The way in: two equal halves rather than a pill lost on the left (06/10). #}
-					<div class="tabs w-full *:flex-1" role="radiogroup" aria-label="{{ p__('label', 'Creation mode') }}">
-						<button type="button" :class="creationMode === 'manual' ? 'active' : null" role="radio" :aria-checked="creationMode === 'manual' ? 'true' : 'false'" @click="setCreationMode('manual')">
-							{{ p__('button', 'Manual') }}
-						</button>
-
-						<button type="button" :class="creationMode === 'ai' ? 'active' : null" role="radio" :aria-checked="creationMode === 'ai' ? 'true' : 'false'" @click="setCreationMode('ai')">
-							{{ p__('button', 'AI assistant') }}
-						</button>
-					</div>
-
-					{# Manual: what it is, what it is called, then what frames it -- the essential first, the rest marked optional. #}
-					<div class="grid gap-6" x-show="creationMode === 'manual'">
+					{# What it is, what it is called, then what frames it -- the essential first, the rest marked optional. #}
+					<div class="grid gap-6">
 						{# Another type, another place: the parent picked for the previous type no longer applies. #}
 						<fieldset @change="model.parent_id = ''">
 							<legend class="mb-1 label">{{ p__('label', 'Type') }}</legend>
 							<div class="grid gap-2" :class="canCreateTeam ? 'sm:grid-cols-3' : 'sm:grid-cols-2'">
 								<label class="flex gap-3 items-start p-3.5 font-normal rounded-xl border transition-colors cursor-pointer border-line-dimmed hover:border-line has-[:checked]:border-content has-[:checked]:bg-intermediate has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-line">
-									<input type="radio" class="sr-only" name="work-folder-type" value="client" x-model="model.type" :disabled="creationMode !== 'manual'">
+									<input type="radio" class="sr-only" name="work-folder-type" value="client" x-model="model.type">
 									<i class="mt-0.5 text-lg ti ti-building" aria-hidden="true"></i>
 									<span><span class="block text-sm font-medium">{{ p__('input-value', 'Client folder') }}</span><span class="block text-xs text-content-dimmed">{{ __('A company or a person.') }}</span></span>
 								</label>
 
 								<label class="flex gap-3 items-start p-3.5 font-normal rounded-xl border transition-colors cursor-pointer border-line-dimmed hover:border-line has-[:checked]:border-content has-[:checked]:bg-intermediate has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-line">
-									<input type="radio" class="sr-only" name="work-folder-type" value="project" x-model="model.type" :disabled="creationMode !== 'manual'">
+									<input type="radio" class="sr-only" name="work-folder-type" value="project" x-model="model.type">
 									<i class="mt-0.5 text-lg ti ti-folder" aria-hidden="true"></i>
 									<span><span class="block text-sm font-medium">{{ p__('input-value', 'Project folder') }}</span><span class="block text-xs text-content-dimmed">{{ __('A job, usually under a client.') }}</span></span>
 								</label>
@@ -302,7 +283,7 @@
 								{# A team (trou n°7): offered to the workspace owner and managers only. #}
 								<template x-if="canCreateTeam">
 									<label class="flex gap-3 items-start p-3.5 font-normal rounded-xl border transition-colors cursor-pointer border-line-dimmed hover:border-line has-[:checked]:border-content has-[:checked]:bg-intermediate has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-line">
-										<input type="radio" class="sr-only" name="work-folder-type" value="team" x-model="model.type" :disabled="creationMode !== 'manual'">
+										<input type="radio" class="sr-only" name="work-folder-type" value="team" x-model="model.type">
 										<i class="mt-0.5 text-lg ti ti-building-community" aria-hidden="true"></i>
 										<span><span class="block text-sm font-medium" x-text="$store.workspace.team_labels?.singular || '{{ p__('input-value', 'Team')|e('js') }}'"></span><span class="block text-xs text-content-dimmed">{{ __('A group of people and its clients. Only its members see it.') }}</span></span>
 									</label>
@@ -312,12 +293,12 @@
 
 						<div>
 							<label for="work-folder-name">{{ p__('label', 'Name') }}</label>
-							<input id="work-folder-name" type="text" class="mt-2 input" :required="creationMode === 'manual'" :disabled="creationMode !== 'manual'" x-model="model.name" placeholder="{{ __('e.g. Acme client') }}" autocomplete="off">
+							<input id="work-folder-name" type="text" class="mt-2 input" required x-model="model.name" placeholder="{{ __('e.g. Acme client') }}" autocomplete="off">
 						</div>
 
 						<div x-show="model.type === 'client' && teams().length">
 							<label for="work-folder-unit" x-text="$store.workspace.team_labels?.singular || '{{ p__('input-value', 'Team')|e('js') }}'"></label>
-							<select id="work-folder-unit" class="mt-2 input" x-model="model.parent_id" :disabled="creationMode !== 'manual' || model.type !== 'client'">
+							<select id="work-folder-unit" class="mt-2 input" x-model="model.parent_id" :disabled="model.type !== 'client'">
 								<option value="">{{ p__('input-value', 'At the top') }}</option>
 								<template x-for="unit in teams()" :key="unit.id">
 									<option :value="unit.id" x-text="unit.name || unit.path"></option>
@@ -327,7 +308,7 @@
 
 						<div x-show="model.type === 'project'">
 							<label for="work-folder-parent">{{ p__('label', 'Inside folder') }}</label>
-							<select id="work-folder-parent" class="mt-2 input" x-model="model.parent_id" :disabled="creationMode !== 'manual' || model.type !== 'project'">
+							<select id="work-folder-parent" class="mt-2 input" x-model="model.parent_id" :disabled="model.type !== 'project'">
 								<option value="">{{ p__('input-value', 'No parent — unfiled') }}</option>
 								<template x-for="root in rootFolders" :key="root.id">
 									<option :value="root.id" x-text="root.path"></option>
@@ -345,187 +326,23 @@
 							<div class="grid gap-4 sm:grid-cols-2" x-show="model.type === 'client'">
 								<div>
 									<label for="work-folder-industry">{{ p__('label', 'Activity') }}</label>
-									<input id="work-folder-industry" type="text" class="mt-2 input" :disabled="creationMode !== 'manual'" x-model="model.industry" placeholder="{{ __('e.g. Real estate') }}">
+									<input id="work-folder-industry" type="text" class="mt-2 input" x-model="model.industry" placeholder="{{ __('e.g. Real estate') }}">
 								</div>
 
 								<div>
 									<label for="work-folder-website">{{ p__('label', 'Website') }}</label>
-									<input id="work-folder-website" type="url" class="mt-2 input" :disabled="creationMode !== 'manual'" x-model="model.website" placeholder="https://">
+									<input id="work-folder-website" type="url" class="mt-2 input" x-model="model.website" placeholder="https://">
 								</div>
 							</div>
 
 							<div x-show="model.type === 'client'">
 								<label for="work-folder-primary-need">{{ p__('label', 'Main need') }}</label>
-								<textarea id="work-folder-primary-need" class="mt-2 input" rows="2" :disabled="creationMode !== 'manual'" x-model="model.primary_need" placeholder="{{ __('e.g. Structure client follow-up and deliverables') }}"></textarea>
+								<textarea id="work-folder-primary-need" class="mt-2 input" rows="2" x-model="model.primary_need" placeholder="{{ __('e.g. Structure client follow-up and deliverables') }}"></textarea>
 							</div>
 
 							<div>
 								<label for="work-folder-summary">{{ p__('label', 'Context') }}</label>
-								<textarea id="work-folder-summary" class="mt-2 input" rows="2" :disabled="creationMode !== 'manual'" x-model="model.summary" placeholder="{{ __('Useful notes, goals, constraints...') }}"></textarea>
-							</div>
-						</div>
-					</div>
-
-					<div class="grid gap-4" x-show="creationMode === 'ai'">
-						{# Where the wizard stands, the way V5's writer wizard says it. #}
-						{% set step_index %}<span x-text="workSystemStep"></span>{% endset %}
-						<p class="text-xs text-content-dimmed">
-							{{ __('Step %s of %s', step_index, 3)|raw }}
-							&middot;
-							<span x-text="workSystemSteps().find((step) => step.id === workSystemStep)?.label"></span>
-						</p>
-
-						<div class="grid gap-4" x-show="workSystemStep === 1">
-							<div>
-								<h3>{{ p__('heading', 'Frame the folder') }}</h3>
-								<p class="mt-1 text-sm text-content-dimmed">
-									{{ __('Describe the expected outcome, then let the AI build the structure.') }}
-								</p>
-							</div>
-
-							<div class="grid gap-3 sm:grid-cols-2">
-								<div>
-									<label for="work-system-root-name-step">{{ p__('label', 'Folder name') }}</label>
-									<input id="work-system-root-name-step" type="text" class="mt-2 input" x-model="systemDraftModel.root_name" placeholder="{{ __('e.g. Client management') }}">
-								</div>
-
-								<div>
-									<label for="work-system-profile-step">{{ p__('label', 'Business profile') }}</label>
-									<input id="work-system-profile-step" type="text" class="mt-2 input" x-model="systemDraftModel.profile" placeholder="{{ __('e.g. Marketing, lawyer, consultant') }}">
-								</div>
-							</div>
-
-							<div>
-								<label for="work-system-prompt-step">{{ p__('label', 'Request') }}</label>
-								<textarea id="work-system-prompt-step" class="mt-2 input" rows="4" x-model="systemDraftModel.prompt" placeholder="{{ __('Describe the folder to create, its deliverables, steps and constraints.') }}"></textarea>
-							</div>
-						</div>
-
-						<div class="grid gap-4" x-show="workSystemStep === 2">
-							<div>
-								<h3>{{ p__('heading', 'Add context') }}</h3>
-								<p class="mt-1 text-sm text-content-dimmed">
-									{{ __('Specify the business constraints that will guide the suggested building blocks.') }}
-								</p>
-							</div>
-
-							<div class="grid gap-4 sm:grid-cols-2 sm:items-stretch">
-								<div class="flex min-h-0 flex-col">
-									<label for="work-system-context-step">{{ p__('label', 'Useful context') }}</label>
-									<textarea id="work-system-context-step" class="mt-2 input min-h-[8rem] flex-1 resize-none sm:min-h-[10.5rem]" rows="5" x-model="systemDraftModel.context" placeholder="{{ __('Sources, stakeholders, internal rules, tools already in use, friction points.') }}"></textarea>
-								</div>
-
-								<div class="flex min-h-0 flex-col">
-									<label for="work-system-deadline-step">{{ p__('label', 'Due date') }}</label>
-									<x-datepicker class="mt-2 block" id="work-system-deadline-step" placeholder="{{ __('No date') }}" :data-value="systemDraftModel.deadline || null" @change="systemDraftModel.deadline = $el.getValue() ? String($el.getValue()) : ''"></x-datepicker>
-
-									<ul class="info">
-										<li>{{ __('No folder is created until you give final approval.') }}</li>
-									</ul>
-								</div>
-							</div>
-						</div>
-
-						<div class="grid gap-4" x-show="workSystemStep === 3">
-							<div>
-								<h3>{{ p__('heading', 'Approve the draft') }}</h3>
-								<p class="mt-1 text-sm text-content-dimmed" x-show="!systemBlueprintJson">
-									{{ __('Generate the proposal, review it, then create the full folder.') }}
-								</p>
-								<p class="mt-1 text-sm text-content-dimmed" x-show="systemBlueprintJson">
-									<span x-text="systemDraft?.title || systemDraft?.root?.name || ''"></span>
-									<span x-show="systemDraft?.blocks"> - </span>
-									<span x-show="systemDraft?.blocks" x-text="workSystemItemsLabel(systemDraft?.blocks?.length || 0)"></span>
-								</p>
-							</div>
-
-							<div class="flex gap-4 items-center box">
-								<div class="grow">
-									<h4>{{ p__('heading', 'AI draft') }}</h4>
-									<p class="text-sm text-content-dimmed" x-show="!isGeneratingSystem">
-										{{ __('Rename, move up or remove a folder before it’s created.') }}
-									</p>
-									<p class="text-sm shimmer" x-show="isGeneratingSystem" x-text="workSystemGenerationMessage()"></p>
-								</div>
-
-								<button type="button" class="button button-sm button-outline shrink-0" :disabled="!systemDraftModel.prompt.trim() || isGeneratingSystem" :processing="isGeneratingSystem" @click="generateWorkSystemDraft()">
-									{% include "/snippets/spinner.twig" %}
-									<span x-text="systemBlueprintJson ? '{{ p__('button', 'Regenerate')|e('js') }}' : '{{ p__('button', 'Generate')|e('js') }}'"></span>
-								</button>
-							</div>
-
-							<div class="grid gap-3" x-show="systemDraft">
-								<div class="box">
-									<div class="flex flex-wrap items-center gap-2">
-										<span class="badge w-fit">{{ p__('label', 'Client folder') }}</span>
-										<h4 x-text="systemDraft?.root?.name || systemDraft?.title"></h4>
-									</div>
-									<p class="mt-2 text-sm text-content-dimmed" x-text="systemDraft?.summary || systemDraft?.root?.summary || ''"></p>
-									<p class="mt-2 text-xs text-content-dimmed" x-show="systemDraft?.profile" x-text="systemDraft?.profile"></p>
-								</div>
-
-								<template x-for="phase in workSystemPhases()" :key="phase.key">
-									<section class="box" :style="`margin-inline-start: ${workSystemPhaseDepth(phase) * 1.25}rem`">
-										<div class="flex items-start justify-between gap-3">
-											<div class="min-w-0 grow">
-												<span class="badge w-fit" x-text="workSystemPhaseDepth(phase) > 0 ? `{{ p__('input-value', 'Subfolder') }}` : workSystemTypeLabel(phase.type)"></span>
-												<template x-if="editingPhaseKey !== phase.key">
-													<h4 class="mt-2 break-words" x-text="phase.title"></h4>
-												</template>
-												<template x-if="editingPhaseKey === phase.key">
-													<input :id="`draft-phase-${phase.key}`" type="text" class="mt-2 input" maxlength="255" x-model="editingPhaseTitle" aria-label="{{ p__('label', 'Folder name') }}" @keydown.enter.prevent="saveRenameDraftPhase(phase)" @keydown.escape.prevent.stop="editingPhaseKey = null" @blur="saveRenameDraftPhase(phase)">
-												</template>
-												<p class="mt-0.5 text-xs text-content-dimmed" x-show="workSystemPhaseParentTitle(phase)" x-text="`{{ __('Inside :name')|e('js') }}`.replace(':name', workSystemPhaseParentTitle(phase))"></p>
-												<p class="mt-0.5 text-xs text-content-dimmed" x-text="workSystemItemsLabel(workSystemBlocksForPhase(phase.key).length)"></p>
-											</div>
-											{# Retouch before creating: rename, one level up, remove. #}
-											<div class="flex gap-0.5 items-center shrink-0">
-												<button type="button" class="flex justify-center items-center rounded-md size-8 text-content-dimmed hover:text-content hover:bg-line-dimmed" @click="startRenameDraftPhase(phase)" aria-label="{{ p__('button', 'Rename') }}" title="{{ p__('button', 'Rename') }}">
-													<i class="text-lg ti ti-pencil" aria-hidden="true"></i>
-												</button>
-												<button type="button" class="flex justify-center items-center rounded-md size-8 text-content-dimmed hover:text-content hover:bg-line-dimmed" x-show="workSystemPhaseDepth(phase) > 0" @click="outdentDraftPhase(phase)" aria-label="{{ p__('button', 'Move up a level') }}" title="{{ p__('button', 'Move up a level') }}">
-													<i class="text-lg ti ti-arrow-bar-to-left" aria-hidden="true"></i>
-												</button>
-												<button type="button" class="flex justify-center items-center rounded-md size-8 text-content-dimmed hover:text-failure hover:bg-line-dimmed" @click="removeDraftPhase(phase)" aria-label="{{ p__('button', 'Remove from the draft') }}" title="{{ p__('button', 'Remove from the draft') }}">
-													<i class="text-lg ti ti-trash" aria-hidden="true"></i>
-												</button>
-											</div>
-										</div>
-										<p class="mt-2 text-sm text-content-dimmed" x-show="phase.description" x-text="phase.description"></p>
-
-										<div class="mt-3 grid gap-2">
-											<template x-for="block in workSystemBlocksForPhase(phase.key)" :key="block.key">
-												<div class="pt-2 border-t border-line-dimmed">
-													<div class="flex flex-wrap items-center gap-2">
-														<span class="badge w-fit" x-text="workSystemTypeLabel(block.type)"></span>
-														<strong class="text-sm" x-text="block.title"></strong>
-													</div>
-													<p class="mt-1 text-xs text-content-dimmed" x-show="block.description" x-text="block.description"></p>
-													<ul class="mt-2 list-disc pl-5 text-xs text-content-dimmed" x-show="block.items?.length">
-														<template x-for="item in block.items" :key="item">
-															<li x-text="item"></li>
-														</template>
-													</ul>
-												</div>
-											</template>
-										</div>
-									</section>
-								</template>
-
-								<div class="box" x-show="workSystemUngroupedBlocks().length">
-									<h4>{{ p__('heading', 'Other items') }}</h4>
-									<div class="mt-3 grid gap-2">
-										<template x-for="block in workSystemUngroupedBlocks()" :key="block.key">
-											<div class="pt-2 border-t border-line-dimmed">
-												<div class="flex flex-wrap items-center gap-2">
-													<span class="badge w-fit" x-text="workSystemTypeLabel(block.type)"></span>
-													<strong class="text-sm" x-text="block.title"></strong>
-												</div>
-												<p class="mt-1 text-xs text-content-dimmed" x-show="block.description" x-text="block.description"></p>
-											</div>
-										</template>
-									</div>
-								</div>
+								<textarea id="work-folder-summary" class="mt-2 input" rows="2" x-model="model.summary" placeholder="{{ __('Useful notes, goals, constraints...') }}"></textarea>
 							</div>
 						</div>
 					</div>
@@ -536,24 +353,9 @@
 							{{ p__('button', 'Cancel') }}
 						</button>
 
-						<button type="button" class="button button-outline justify-center flex-1 sm:flex-none" x-show="creationMode === 'ai' && workSystemStep > 1" @click="previousWorkSystemStep()">
-							<i class="ti ti-arrow-left"></i>
-							{{ p__('button', 'Back') }}
-						</button>
-
-						<button type="button" class="button justify-center flex-1 sm:flex-none" x-show="creationMode === 'ai' && workSystemStep < 3" :disabled="!canAdvanceWorkSystemStep()" @click="nextWorkSystemStep()">
-							{{ p__('button', 'Continue') }}
-							<i class="ti ti-arrow-right"></i>
-						</button>
-
-						<button type="submit" class="button justify-center flex-1 sm:flex-none" x-show="creationMode === 'manual'" :processing="isProcessing">
+						<button type="submit" class="button justify-center flex-1 sm:flex-none" :processing="isProcessing">
 							{% include "/snippets/spinner.twig" %}
 							{{ p__('button', 'Create') }}
-						</button>
-						<button type="button" class="button justify-center flex-1 sm:flex-none" x-show="creationMode === 'ai' && workSystemStep === 3" :disabled="!systemBlueprintJson.trim()" :processing="isApplyingSystem" @click="applyWorkSystemDraft()">
-							{% include "/snippets/spinner.twig" %}
-							<i class="ti ti-check"></i>
-							{{ p__('button', 'Create folder') }}
 						</button>
 					</div>
 				</form>

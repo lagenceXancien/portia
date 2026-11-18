@@ -16882,74 +16882,6 @@
                 }
             }
         },
-        "/work-systems/drafts": {
-            "post": {
-                "summary": "Create Work System Draft",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-3ea2447011d79229",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkSystems\\CreateWorkSystemDraftRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                },
-                "x-avatawork-fields": {
-                    "prompt": "required|string",
-                    "profile": "sometimes|nullable|string",
-                    "root_name": "sometimes|nullable|string",
-                    "context": "sometimes|nullable|string",
-                    "deadline": "sometimes|nullable|string",
-                    "root_folder_id": "sometimes|nullable|uuid"
-                }
-            }
-        },
-        "/work-systems": {
-            "post": {
-                "summary": "Create Work System",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-c9e39a1994e593e9",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkSystems\\CreateWorkSystemRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                },
-                "x-avatawork-fields": {
-                    "blueprint": "required|array",
-                    "root_folder_id": "sometimes|nullable|uuid"
-                }
-            }
-        },
         "/auth/recovery/{id}": {
             "post": {
                 "summary": "Password Reset",
@@ -30110,8 +30042,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 471,
-        "generated_operation_count": 428,
+        "operation_count": 469,
+        "generated_operation_count": 426,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }
