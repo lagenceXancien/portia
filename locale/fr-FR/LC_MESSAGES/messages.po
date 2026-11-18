@@ -51421,3 +51421,9 @@ msgstr "Ouvrir dans un nouvel onglet"
 
 msgid "New project in the team"
 msgstr "Nouveau projet dans l’équipe"
+
+msgid "This model accepts at most :max image(s); :sent were sent."
+msgstr "Ce modèle accepte au plus :max image(s) ; :sent ont été envoyées."
+
+msgid "This model takes :count image(s) at most: :left were left out."
+msgstr "Ce modèle accepte :count image(s) au plus : :left n’ont pas été reprises."

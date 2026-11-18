@@ -1004,7 +1004,7 @@ export function videoView() {
                         this.frameItems = [
                             { source: 'library', resource },
                             ...this.frameItems.filter(entry => entry.resource?.id !== resource.id),
-                        ];
+                        ].slice(0, this.activeFramesConfig()?.limit || 1);
 
                         toast.show(
                             switched
@@ -1370,6 +1370,29 @@ export function videoView() {
             });
         },
 
+        /**
+         * A remix puts back every picture the old generation was made from, but
+         * the model now chosen may take fewer (Veo 3.1 Fast went from ten to
+         * two). Keep the first ones and say how many were left out.
+         */
+        capRestoredFrames(files) {
+            const limit = this.activeFramesConfig()?.limit || 1;
+
+            if (files.length <= limit) {
+                return files;
+            }
+
+            toast.show(
+                __('This model takes :count image(s) at most: :left were left out.', {
+                    ':count': limit,
+                    ':left': files.length - limit,
+                }),
+                'ti ti-alert-square-rounded'
+            );
+
+            return files.slice(0, limit);
+        },
+
         addFrame($event) {
             const files = Array.from($event.target.files);
             const frameConfig = this.activeFramesConfig();
@@ -1649,7 +1672,7 @@ export function videoView() {
             // Each picture back in its zone: the model's own ones, then frames (27/10).
             if ((preview.input_files || []).length) {
                 this.$nextTick(() => this.restoreInputFiles(preview).then(frames => {
-                    this.frameItems = frames.map(file => ({ source: 'file', file }));
+                    this.frameItems = this.capRestoredFrames(frames).map(file => ({ source: 'file', file }));
                 }));
             }
 
@@ -1663,10 +1686,11 @@ export function videoView() {
 
             Promise.all(framePromises).then(results => {
                 // Sort by original index and extract just the files
-                this.frameItems = results
+                this.frameItems = this.capRestoredFrames(results
                     .filter(result => this.isImageFile(result.file))
                     .sort((a, b) => a.index - b.index)
-                    .map(result => ({ source: 'file', file: result.file }));
+                    .map(result => result.file))
+                    .map(file => ({ source: 'file', file }));
             });
 
             let params = { ...this.preview.params };

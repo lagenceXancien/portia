@@ -871,6 +871,51 @@ final class FalAiPayloadBuilderTest extends TestCase
         ]);
     }
 
+    /**
+     * The Studio, the Agent and the chat tool send frames as uploads, never
+     * as frame_urls (VideoApi refuses those): the refusal must hold there,
+     * and before anything is uploaded to fal.
+     */
+    public function testVeo31FastRefusesAThirdUploadedFrameBeforeUploadingAny(): void
+    {
+        $card = $this->falAiCard('fal-ai/veo3.1/fast');
+        $client = $this->createMock(FalAiClient::class);
+        $client->expects(self::never())->method('uploadFileToCdn');
+
+        try {
+            $this->buildVideoPayload($card, [
+                'prompt' => 'A slow dolly in',
+                'frames' => [
+                    $this->uploadedFile('1.png'),
+                    $this->uploadedFile('2.png'),
+                    $this->uploadedFile('3.png'),
+                ],
+            ], client: $client);
+            self::fail('A third uploaded frame was accepted.');
+        } catch (\Ai\Domain\Exceptions\DomainException $e) {
+            self::assertSame('This model accepts at most 2 image(s); 3 were sent.', $e->getMessage());
+        }
+    }
+
+    public function testVeo31FastSendsTwoUploadedFramesAsStartAndEnd(): void
+    {
+        $card = $this->falAiCard('fal-ai/veo3.1/fast');
+        $client = $this->createMock(FalAiClient::class);
+        $client->expects(self::exactly(2))
+            ->method('uploadFileToCdn')
+            ->willReturnOnConsecutiveCalls('https://v3.fal.media/files/start.png', 'https://v3.fal.media/files/end.png');
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'A slow dolly in',
+            'frames' => [$this->uploadedFile('start.png'), $this->uploadedFile('end.png')],
+        ], client: $client);
+
+        self::assertSame('/fal-ai/veo3.1/fast/first-last-frame-to-video', $endpoint);
+        self::assertSame('https://v3.fal.media/files/start.png', $payload['first_frame_url']);
+        self::assertSame('https://v3.fal.media/files/end.png', $payload['last_frame_url']);
+        self::assertArrayNotHasKey('image_urls', $payload);
+    }
+
     public function testSeedance25TakesReferenceVideosWithItsPicturesAsReferences(): void
     {
         $card = $this->falAiCard('bytedance/seedance-2.5');
@@ -1281,6 +1326,58 @@ final class FalAiPayloadBuilderTest extends TestCase
         );
 
         self::assertSame(State::QUEUED, $entity->getState());
+    }
+
+    public function testTooManyFramesIsRefusedBeforeAnyCreditIsReserved(): void
+    {
+        $card = $this->falAiCard('fal-ai/veo3.1/fast');
+
+        $registry = $this->createMock(ModelRegistry::class);
+        $registry->method('offsetGet')->with('directory')->willReturn([
+            ['key' => 'falai', 'models' => [$card]],
+        ]);
+
+        $billing = $this->createMock(\Billing\Domain\Services\BillingService::class);
+        $billing->expects(self::never())->method('reserve');
+        $workspace = $this->createMock(WorkspaceEntity::class);
+        $workspace->expects(self::never())->method('allocate');
+        $em = $this->createMock(EntityManagerInterface::class);
+        $em->expects(self::never())->method('flush');
+        $client = $this->createMock(FalAiClient::class);
+        $client->expects(self::never())->method('sendRequest');
+        $cdn = $this->createMock(CdnInterface::class);
+        $cdn->expects(self::never())->method('write');
+
+        $service = new VideoService(
+            $client,
+            new Helper('example.test', '1'),
+            $this->createMock(CostCalculator::class),
+            $registry,
+            $cdn,
+            $em,
+            $this->createMock(KlingVoiceService::class),
+            $billing,
+        );
+
+        try {
+            $service->generateVideo(
+                $workspace,
+                $this->createMock(UserEntity::class),
+                new Model('fal-ai/veo3.1/fast'),
+                [
+                    'prompt' => 'A slow dolly in',
+                    'frames' => [
+                        $this->uploadedFile('1.png'),
+                        $this->uploadedFile('2.png'),
+                        $this->uploadedFile('3.png'),
+                    ],
+                ]
+            );
+            self::fail('Three frames on a two-frame model must be refused.');
+        } catch (\Ai\Domain\Exceptions\FrameLimitExceededException $error) {
+            self::assertSame(3, $error->sent);
+            self::assertSame(2, $error->limit);
+        }
     }
 
     public function testBuildsKlingV3StartAndEndFramePayload(): void

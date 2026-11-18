@@ -7,6 +7,7 @@ namespace Ai\Infrastructure\Services\FalAi;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\Entities\VideoEntity;
 use Ai\Domain\Exceptions\DomainException;
+use Ai\Domain\Exceptions\FrameLimitExceededException;
 use Ai\Domain\Exceptions\InsufficientCreditsException;
 use Ai\Domain\ValueObjects\RequestParams;
 use Ai\Domain\ValueObjects\State;
@@ -60,6 +61,14 @@ class VideoService implements VideoServiceInterface
         $card = $this->models[$model->value] ?? null;
         if (!$card) {
             throw new DomainException('Unsupported model: ' . $model->value);
+        }
+
+        // Refused before the reservation: nothing is held for a request that cannot run.
+        if (isset($card['config']['frames'])) {
+            $this->assertWithinFrameLimit(
+                $this->countFrames($params),
+                (int) ($card['config']['frames']['limit'] ?? 1)
+            );
         }
 
         $requiresPrompt = ($card['config']['prompt'] ?? true) !== false;
@@ -403,11 +412,7 @@ class VideoService implements VideoServiceInterface
     private function assertWithinFrameLimit(int $count, int $limit): void
     {
         if ($count > $limit) {
-            throw new DomainException(sprintf(
-                'This model accepts at most %d image(s); %d were sent.',
-                $limit,
-                $count
-            ));
+            throw new FrameLimitExceededException($count, $limit);
         }
     }
 

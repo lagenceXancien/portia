@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,8 +9,9 @@ vi.mock('alpinejs', () => ({ default: { data: vi.fn() } }));
 vi.mock('../../resources/assets/js/app/api.js', () => ({
     default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
 }));
+const show = vi.fn();
 vi.mock('../../resources/assets/js/base/toast.js', () => ({
-    toast: { show: vi.fn(), success: vi.fn(), error: vi.fn() },
+    toast: { show: (...args) => show(...args), success: vi.fn(), error: vi.fn() },
 }));
 vi.mock('../../resources/assets/js/app/last-used.js', () => ({
     lastUsed: { getLastUsed: vi.fn(() => null), setLastUsed: vi.fn() },
@@ -48,14 +50,45 @@ describe('Veo 3.1 Fast takes a start frame and an end frame', () => {
         expect(slot.positions.map(p => p.short)).toEqual(['Départ', 'Fin']);
     });
 
-    it('keeps the first two images of a pick of five, and names them', () => {
+    // The references zone's file input (composer-attachments.twig) calls
+    // addReferenceFiles(slot, $event); addFrame has no caller in the views.
+    it('the references zone takes two of three files, then refuses a third', () => {
         const component = studio();
 
-        component.addFrame({ target: { files: files(5), value: '' } });
+        const [first] = component.referenceSlots();
+        component.addReferenceFiles(first, { target: { files: files(3), value: '' } });
 
         const [slot] = component.referenceSlots();
         expect(slot.items.map(item => item.name)).toEqual(['f0.png', 'f1.png']);
         expect(slot.items.map(item => item.positionLabel)).toEqual(['Départ', 'Fin']);
         expect(slot.canAdd).toBe(false);
+
+        component.addReferenceFiles(slot, { target: { files: files(1), value: '' } });
+        expect(component.frameCount()).toBe(2);
+    });
+});
+
+describe('remixing an old Veo 3.1 Fast generation made with four images', () => {
+    it('restores the two the card takes and says how many were left out', async () => {
+        const component = studio();
+        component.$nextTick = callback => callback();
+        component.selectModel = vi.fn();
+        component.$refs = {};
+        vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
+            blob: () => Promise.resolve(new Blob(['x'], { type: 'image/png' })),
+        })));
+        component.preview = {
+            model: card.key,
+            params: { prompt: 'A slow dolly in' },
+            input_files: [1, 2, 3, 4].map(n => ({ url: `https://example.test/${n}.png`, meta: { name: `old${n}.png` } })),
+        };
+        show.mockClear();
+
+        component.actionRemix();
+        await new Promise(resolve => setTimeout(resolve, 0));
+
+        expect(component.frameItems.map(entry => entry.file.name)).toEqual(['old1.png', 'old2.png']);
+        expect(show.mock.calls.map(call => call[0]).join(' ')).toContain('2 were left out');
+        vi.unstubAllGlobals();
     });
 });
