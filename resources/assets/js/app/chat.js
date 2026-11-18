@@ -21,6 +21,7 @@ import { selectionText } from '../base/selection';
 import { ItemState } from './item-state';
 import { accessSummary } from './access-summary.js';
 import { readProjectStyle } from './studio-project.js';
+import { libraryWorkFolderLinkBindings } from './library-work-folder-link.js';
 import {
     appendReasoningToFormData,
     conversationPath,
@@ -575,6 +576,8 @@ export function chat() {
         // Des images de la Bibliothèque jointes par identifiant (library-attachments.js).
         ...libraryAttachmentsState(),
         ...libraryAttachmentsMethods,
+        // « Ranger ailleurs » under what a message made (mockup « Chat », lot 2 of « Projets »).
+        ...libraryWorkFolderLinkBindings(),
 
         // Le mode Studio : les pastilles du Studio Image ou Vidéo dans le composeur. Leurs
         // réglages partent avec le message ; l'outil du chat ou l'Agent les applique.

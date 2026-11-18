@@ -57,6 +57,7 @@
 	own_delete_modal: false,
 	buttons: '/snippets/head/chat.twig',
 	actions: '/snippets/head/chat-actions.twig',
+	before: '/snippets/head/chat-project.twig',
 } %}
 {% set xdata %}
 chat(
@@ -412,6 +413,12 @@ chat(
 			</template>
 
 			{% include "snippets/chat/composer.twig" with {studio_mode: 'generate_media' in capabilities} %}
+
+			{# Mockup « Chat » (lot 2 of « Projets »): where what the conversation makes goes. #}
+			<template x-if="selectedWorkFolderId && workFolder?.name && !$store.privateMode?.active">
+				<p class="mt-2 text-xs text-center text-content-dimmed" data-testid="chat-project-line" x-text="`{{ __('Everything this conversation makes is filed in « :name ».')|e('js') }}`.replace(':name', workFolder.name)"></p>
+			</template>
+			{% include "/snippets/library/work-folder-link-modal.twig" %}
 
 			{% include "/sections/footer.twig" %}
 		</div>
