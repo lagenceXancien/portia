@@ -148,64 +148,6 @@ x-composer-input {
   @apply text-content-dimmed pointer-events-none absolute;
 }
 
-/*
-  …unless the host supplies its own placeholder row, which carries the same
-  text plus something after it. Drawing both would double the text.
-*/
-x-composer-input[data-has-overlay] .composer-input-editable.composer-input-empty::before {
-  content: none;
-}
-
-/*
-  A host-supplied placeholder row: the placeholder text, and inline after it
-  whatever the composer wants to offer while the field is empty. Laid out as a
-  wrapping flex line so a long placeholder pushes that button onto the next
-  line rather than colliding with it.
-
-  Shown only while the field is empty, driven by the element's own emptiness
-  rather than host state, so it can never lag a keystroke behind.
-*/
-.composer-input-overlay {
-  @apply absolute inset-x-0 top-0 flex flex-wrap items-center gap-2
-    text-content-dimmed pointer-events-none;
-
-  /* Above the editable, which is positioned and comes later in the DOM, so
-     would otherwise paint over this row and swallow clicks meant for the
-     button in it. The row stays pointer-events-none, so only that button
-     takes the click and everything else still falls through to focus the
-     field. */
-  @apply z-10;
-}
-
-x-composer-input:not([data-empty]) .composer-input-overlay {
-  @apply hidden;
-}
-
-/* The text is decoration; only what the host puts after it is clickable. */
-.composer-input-overlay [data-placeholder-action] {
-  @apply pointer-events-auto;
-}
-
-/*
-  The trailing action — the Enhance button — parked at the end of whatever is
-  typed. Same slot the placeholder row's button occupies while the field is
-  empty; the two are never wanted at once, so they read as one affordance that
-  swaps.
-
-  Only once there is a prompt worth acting on *and* typing has stopped for a
-  beat: anchored to the end of the text it would otherwise sit under the caret
-  and chase every keystroke. The element positions it and sets both flags --
-  [data-has-prompt] is a stricter test than [data-empty], so a lone space or a
-  single stray character does not offer to be enhanced.
-*/
-.composer-input-trailing {
-  @apply absolute z-10 hidden;
-}
-
-x-composer-input[data-idle][data-has-prompt] .composer-input-trailing {
-  @apply flex items-center;
-}
-
 .composer-input-paragraph {
   @apply m-0;
 }

@@ -1,6 +1,6 @@
 {#
 	The composer of the media studios (Imagine, Video, Music): V5's box at
-	the foot of the page -- the prompt with Surprise me / Enhance, then one row
+	the foot of the page -- the prompt, a small row of Surprise me / Enhance / Undo under it, then one row
 	of references, chips, cost and send.
 
 	Takes:
@@ -39,28 +39,33 @@
 					{% if pattern is defined %}:pattern="{{ pattern }}"{% endif %}
 					:disabled="isTemplateLocked() && !allowsExtraPrompt()"
 					@keydown.enter="{{ plan_enabled ? enter|default('enter') : '' }}">
-				{% if option.features.prompt_composer.surprise_enabled|default(false) and plan != 'composer' %}
-					{# The placeholder row: the element writes its placeholder into the
-					   span, and the chip sits inline right after it. #}
-					<div data-placeholder-overlay class="composer-input-overlay">
-						<span data-placeholder-text></span>
-						<button type="button" data-placeholder-action class="flex gap-1 items-center px-2 h-6 text-xs font-semibold rounded-lg border border-line-dimmed text-content-dimmed bg-main hover:text-content hover:border-line disabled:opacity-50" @click.stop="surprise()" :disabled="!!promptMode || isProcessing" x-show="!isTemplateLocked()" x-tooltip.raw="{{ __('Let the model write a prompt') }}">
+				</x-composer-input>
+			</div>
+
+			{% if (option.features.prompt_composer.surprise_enabled|default(false) or option.features.prompt_composer.enhance_enabled|default(false)) and plan != 'composer' %}
+				{# The two prompt tools, under the text and not in it: a click next to the
+				   last word must put the caret there, never rewrite the prompt. A row of
+				   fixed height, so the buttons do not move the box while typing; Surprise
+				   me on an empty field, Enhance from 3 characters, then Undo for a moment. #}
+				<div class="flex flex-wrap gap-2 items-center min-h-6" x-show="!isTemplateLocked()" data-prompt-tools>
+					{% if option.features.prompt_composer.surprise_enabled|default(false) %}
+						<button type="button" class="flex gap-1 items-center px-2 h-6 text-xs font-semibold rounded-lg border border-line-dimmed text-content-dimmed bg-main hover:text-content hover:border-line disabled:opacity-50" @click="surprise()" :disabled="!!promptMode || isProcessing" x-show="!prompt" x-tooltip.raw="{{ __('Let the model write a prompt') }}" data-prompt-surprise>
 							<i class="text-sm ti" :class="promptMode === 'generate' ? 'ti-loader-2 animate-spin' : 'ti-sparkles'"></i>
 							<span>{{ p__('button', 'Surprise me') }}</span>
 						</button>
-					</div>
-				{% endif %}
-				{% if option.features.prompt_composer.enhance_enabled|default(false) and plan != 'composer' %}
-					{# Parked at the end of the text once typing has stopped. #}
-					<div data-trailing-action class="composer-input-trailing">
-						<button type="button" class="flex gap-1 items-center px-2 h-6 text-xs font-semibold rounded-lg border border-line-dimmed text-content-dimmed bg-main hover:text-content hover:border-line disabled:opacity-50" @click.stop="enhance()" :disabled="!!promptMode || isProcessing" x-show="!isTemplateLocked()" x-tooltip.raw="{{ p__('button', 'Enhance prompt') }}">
+					{% endif %}
+					{% if option.features.prompt_composer.enhance_enabled|default(false) %}
+						<button type="button" class="flex gap-1 items-center px-2 h-6 text-xs font-semibold rounded-lg border border-line-dimmed text-content-dimmed bg-main hover:text-content hover:border-line disabled:opacity-50" @click="enhance()" :disabled="!!promptMode || isProcessing" x-show="(prompt || '').trim().length >= 3" x-tooltip.raw="{{ p__('button', 'Enhance prompt') }}" data-prompt-enhance>
 							<i class="text-sm ti" :class="promptMode === 'enhance' ? 'ti-loader-2 animate-spin' : 'ti-wand'"></i>
 							<span>{{ p__('button', 'Enhance') }}</span>
 						</button>
-					</div>
-				{% endif %}
-				</x-composer-input>
-			</div>
+					{% endif %}
+					<button type="button" class="flex gap-1 items-center px-2 h-6 text-xs font-semibold rounded-lg text-content-dimmed hover:text-content" @click="undoPrompt()" x-show="canUndoPrompt()" data-prompt-undo>
+						<i class="text-sm ti ti-arrow-back-up"></i>
+						<span>{{ p__('button', 'Undo') }}</span>
+					</button>
+				</div>
+			{% endif %}
 
 			{% if cinema|default(false) %}
 				{# Les réglages cinéma retenus, à la suite sur une ligne qui passe
