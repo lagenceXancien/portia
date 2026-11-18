@@ -81,6 +81,11 @@ Le script des onglets est `resources/assets/js/app/project-page.js`
   « À faire » et « À savoir » mènent au projet (`root_project`).
 - Le panneau Processus reste, ouvert depuis « À faire » ou le menu « … ».
 
+Ce qu'on garde pour un projet va dans « À savoir » : « Garder pour le projet »
+d'une réponse du Chat (une note `artifact`) et « Résumer pour le projet » d'une
+réunion (une note `note`). Les mots « mémoire du dossier » ont quitté l'écran ;
+le code garde ses noms (`memory`, `WorkFolderItemEntity`).
+
 Adresses : `?tab=todo|know|processes`. Les anciennes (`?panel=tasks`, `memory`,
 `documents`, `links`, `canvas`, `overview`, `activity`…) mènent à l'onglet qui
 a repris leur contenu (`projectTabFromAddress`). Les avis de tâche ouvrent
@@ -110,6 +115,10 @@ a repris leur contenu (`projectTabFromAddress`). Les avis de tâche ouvrent
   sélection multiple (lot 7).
 - La page d'une équipe (vue d'ensemble, documents, liens, processus) : jusqu'à
   « Mes projets » et « Gérer l'équipe » (lot 4).
+- Routines : « Un dossier est créé » entend encore aussi les projets créés dans
+  une équipe. La distinction « un projet est créé » / « un dossier est créé »
+  vient avec les projets d'équipe (lot 4). Les workflows la font déjà
+  (`folder_type` `top`).
 - L'onglet Processus d'un dossier : il part quand le Chat porte les gestes des
   workflows (lancer, remplir, répartir, noter une réponse, passer ou ajouter
   une étape, arrêter).

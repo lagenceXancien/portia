@@ -4,7 +4,7 @@
 	<div class="tabs w-max" role="tablist" aria-label="{{ p__('label', 'Project tabs') }}">
 		<button type="button" role="tab" :aria-selected="activePanel === 'all'" :class="{ 'active': activePanel === 'all' }" @click="openProjectTab('all')" data-testid="project-tab-all">
 			{{ p__('folder-tab', 'All') }}
-			<span class="ms-1 text-xs opacity-75" x-show="projectCards().length + children.length > 0" x-text="projectCards().length + children.length"></span>
+			<span class="ms-1 text-xs opacity-75" x-show="projectCards().length > 0" x-text="projectCards().length"></span>
 		</button>
 		<button type="button" role="tab" :aria-selected="activePanel === 'todo'" :class="{ 'active': activePanel === 'todo' }" @click="openProjectTab('todo')" data-testid="project-tab-todo">
 			{{ p__('folder-tab', 'To do') }}
