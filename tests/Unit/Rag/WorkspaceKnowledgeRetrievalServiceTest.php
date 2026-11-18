@@ -154,7 +154,7 @@ final class WorkspaceKnowledgeRetrievalServiceTest extends TestCase
             return $this->service($provider, $connection, $assistant, [$document], $this->allowingPolicy())
                 ->search($user, $workspace, 'What is the retention policy?', 12, $folder)->jsonSerialize();
         };
-        $emptyFolder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Empty', $user);
+        $emptyFolder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Empty', $user);
 
         $own = $search($document->getBinding()->getWorkFolder()->getId());
         $empty = $search($emptyFolder->getId());
@@ -406,7 +406,7 @@ final class WorkspaceKnowledgeRetrievalServiceTest extends TestCase
             'https://tenant-' . $lower . '.sharepoint.com/sites/team/Documents',
             $urls,
         );
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Client ' . $suffix, $owner);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Client ' . $suffix, $owner);
         $binding = new SharePointBindingEntity($folder, $site, $drive, 'root-' . $lower, '/');
         $file = new FileEntity(
             new Storage(PrivateStorageInterface::LOOKUP_KEY),

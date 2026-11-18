@@ -38,8 +38,7 @@ function listed(process) {
     const short = !starts ? __('By hand') : starts.event === 'schedule'
         ? ({ week: __('Every week'), month: __('Every month') }[starts.every] || (starts.at || '').split('-').reverse().join('/'))
         : {
-            'folder.created|client': __('Client created'),
-            'folder.created|project': __('Project created'),
+            'folder.created|top': __('Project created'),
             'folder.created|': __('Folder created'),
             'folder.document_added|': __('Document added'),
             'meeting.transcribed|': __('Meeting transcribed'),

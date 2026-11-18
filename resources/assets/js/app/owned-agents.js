@@ -240,7 +240,7 @@ export function shortDescription(text) {
 }
 
 /** The gestures, in the order the sheet lists them. */
-export const GESTURES = ['folder_give_task', 'folder_request_approval', 'folder_notify', 'folder_set_stage', 'folder_create_subfolders'];
+export const GESTURES = ['folder_give_task', 'folder_request_approval', 'folder_notify', 'folder_create_subfolders'];
 
 /** Open the sheet on the Agent's page (« Edit in detail », or where the chat has no right pane). */
 export function openOnPage(sheet) {

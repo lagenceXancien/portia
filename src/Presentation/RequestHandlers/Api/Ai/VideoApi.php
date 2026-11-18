@@ -68,6 +68,7 @@ class VideoApi extends AiServicesApi implements
         private PresetAccessControl $presets,
         private PresetRequestComposer $composer,
         private ?\Presentation\Services\StudioFeatureGate $features = null,
+        private ?\Presentation\Services\ProjectFiling $filing = null,
     ) {
     }
 
@@ -82,6 +83,8 @@ class VideoApi extends AiServicesApi implements
         $this->features?->assert($ws, 'video');
 
         $this->validateRequest($request);
+        // The project chosen on the Studio's page, checked before anything is generated (lot 2 of « Projets »).
+        $folder = $this->filing?->folder($request);
 
         $payload = (object) $request->getParsedBody();
         $frameUrls = $payload->frame_urls ?? ($payload->{'frame_urls[]'} ?? null);
@@ -102,7 +105,7 @@ class VideoApi extends AiServicesApi implements
             // `images` and `frames` are uploads, and arrive through
             // getUploadedFiles() below. A client echoing a stored value back
             // would otherwise land a string where a list of files is expected.
-            if (in_array($key, ['images', 'frames', 'preset'], true)) {
+            if (in_array($key, ['images', 'frames', 'preset', 'work_folder_id'], true)) {
                 continue;
             }
 
@@ -173,6 +176,8 @@ class VideoApi extends AiServicesApi implements
         } catch (ClientExceptionInterface $th) {
             throw new AiProviderUnreachableException($th);
         }
+
+        $this->filing?->file($folder, $video, $user);
 
         return new JsonResponse(new VideoResource($video));
     }

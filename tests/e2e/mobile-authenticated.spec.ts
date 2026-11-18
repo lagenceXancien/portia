@@ -125,13 +125,12 @@ test.describe.serial('parcours mobile authentifié', () => {
       return response.json();
     };
     const stamp = Date.now();
-    const client = await post('/api/work-folders', { name: `Client téléphone ${stamp}`, type: 'client' });
+    const client = await post('/api/work-folders', { name: `Client téléphone ${stamp}`, type: 'project' });
     const project = await post('/api/work-folders', { name: `Projet téléphone avec un nom assez long ${stamp}`, type: 'project', parent_id: client.id });
     await post(`/api/work-folders/${project.id}/tasks`, { title: `Relire la proposition commerciale avant l’envoi ${stamp}` });
 
     const screens: Array<[string, string]> = [
       ['dossiers-liste', '/app/work-folders?layout=list'],
-      ['dossiers-par-etape', '/app/work-folders?layout=stages'],
       ['client', `/app/work-folders/${client.id}`],
       ['projet-vue', `/app/work-folders/${project.id}`],
       ['projet-taches', `/app/work-folders/${project.id}?panel=tasks`],

@@ -1,0 +1,189 @@
+# Projets : la carte du module
+
+Le module « Dossiers » devient « Projets », un rangement grand public (plan :
+document « Projets : le module repensé sur une page blanche », onglet « Plan de
+mise en œuvre »). Cette carte est tenue à jour à chaque lot : ce qui existe, ce
+qui a été retiré, et les règles à ne pas casser.
+
+## Glossaire produit ↔ code
+
+| À l'écran | Dans le code |
+| --- | --- |
+| Projet | `WorkFolderEntity` de type `project` à la racine ou sous une équipe |
+| Dossier (dans un projet) | `WorkFolderEntity` de type `project` sous un projet |
+| Équipe | `WorkFolderEntity` de type `team`, toujours à la racine |
+| Personnel | le dossier `project` personnel de chacun (Mes tâches) |
+| Workflow | un processus (`ProcessTemplates`, `ProcessRuns`) |
+
+Les noms techniques restent : les renommer obligerait à migrer les données et
+casserait l'API des Agents, le MCP et les liens déjà envoyés.
+
+## Règles
+
+- **Un projet ne démarre rien** (Yves, 17/11). Les Agents et les workflows se
+  lancent, se suivent et se valident dans le Chat. Un projet ou un dossier ne
+  porte aucun bouton qui lance un Agent ou un workflow. Une Routine réglée dans
+  le Chat peut se déclencher sur un événement d'un projet, d'un dossier ou d'un
+  sous-dossier.
+- **Chaque lot retire ce qu'il remplace** : rien n'est gardé « au cas où ».
+- Les textes sont écrits en anglais dans le code et traduits à la main dans
+  `locale/fr-FR/LC_MESSAGES/messages.po`, puis `php scripts/build-locales.php`.
+  Ne jamais lancer `app:locale:extract`.
+- Une route ajoutée ou retirée : `php bin/sync-openapi-routes.php --sync`. Le
+  script n'enlève pas les chemins disparus : les retirer de `docs/openapi.json`.
+
+## Où une création est rangée
+
+Un seul rangement (lot 2, 18/11) : la colonne `work_folder_id` d'un élément de
+la Bibliothèque dit où il est. Les droits (`AccessResourceDescriptorFactory`),
+les crédits (`CreditConsumption`) et la page du projet la lisent. Le lien
+`WorkFolderLinkEntity` de type `library_item` ou `conversation` la suit, pour
+ce qui lit encore les liens (contexte des Agents, kit de marque, Routines
+« un document est ajouté »).
+
+- Créer dans un Studio avec un projet choisi : le Studio envoie
+  `work_folder_id`, vérifié avant la génération (droit d'ajouter au projet),
+  retiré des réglages du modèle, puis `Presentation\Services\ProjectFiling::file()`
+  pose la colonne et le lien (`ChatCreationFiler::fileIn()`, le même que le Chat).
+- « Ranger dans un projet » (Bibliothèque, Studios, Réunions) : déplacement
+  par `POST /access/library_item/{id}/move-preview` puis `/move`, qui dit
+  avant qui gagne ou perd l'accès ; `ProjectFiling::moved()` déplace le lien.
+- La page d'un projet lit `/library?work_folder=` en plus des liens : une
+  conversation ou une création rangée sans lien y apparaît.
+- Un Studio s'ouvre avec un projet choisi par `?work_folder_id=`.
+
+## La page d'un projet
+
+Lot 3 (18/11). `templates/app/work-folder.twig` montre trois onglets pour un
+dossier `project`, une page d'équipe sinon (ses onglets restent jusqu'au lot 4).
+Le script des onglets est `resources/assets/js/app/project-page.js`
+(`projectPage()`, mêlé à `workFolderDetail`), les gabarits sont sous
+`resources/views/snippets/project/`.
+
+- **Tout** : les dossiers du projet, puis tout ce qu'il contient, le plus
+  récent d'abord : ce qui est rangé (`/library?work_folder=`, conversations et
+  documents compris, mémoires exclues), les canvas, puis ce qui est seulement
+  lié (sources, assistants, créations rangées ailleurs). Filtres Images, Vidéos,
+  Textes, Sons. Glisser une création sur un dossier (ou sur un dossier du fil
+  d'Ariane) la range par le déplacement d'accès, avec confirmation si l'accès
+  change. « Nouveau » : dossier, page web (import du web), élément déjà dans
+  Portia (fenêtre de lien).
+- **À faire** : une ligne ajoute une tâche (date et priorité lues dans les
+  mots, la tâche est à son auteur) ; les tâches ouvertes par date (en retard,
+  aujourd'hui, cette semaine, plus tard, sans date), les faites repliées. La
+  fiche de droite édite le reste. Les processus en cours s'y annoncent.
+- **À savoir** : « De quoi il s'agit » (le `summary` du projet, modifiable sur
+  place) et les notes (`WorkFolderItemEntity`, notes et sorties de l'IA).
+- **Créer** : le Chat (`/app/chat?work_folder_id=`), l'Éditeur
+  (`/app/editor?folder=`), puis les Studios que la plateforme et le forfait
+  ouvrent (`?work_folder_id=`).
+- Un dossier dans un projet a la même page : en-tête et « Tout » à lui,
+  « À faire » et « À savoir » mènent au projet (`root_project`).
+- Le panneau Processus reste, ouvert depuis « À faire » ou le menu « … ».
+
+## La liste des projets
+
+Lot 4 (18/11). `templates/app/work-folders.twig` et `resources/assets/js/app/projects-list.js`
+(`projectsList`, enregistré par `workFolderView()`) : « À moi », « Partagés avec moi »,
+puis une section par équipe, en cartes (gabarits `snippets/projects/`) ou en lignes
+(vue Liste, et toujours sur téléphone). Une carte lit trois créations récentes
+(`/library?work_folder=`), leur nombre (`/library/count?work_folder=`) et ses
+crédits (`/work-folders/{id}/consumption?period=all`). « Personnel » est masqué (ses
+noms : `personalNames()`), ses tâches restent dans Mes tâches. « N créations sans
+projet » : `/library/count?work_folder=none`. « Nouveau projet » : un nom, « Pour »
+(moi ou une équipe), « De quoi s'agit-il ? » ; « Nouvelle équipe » (propriétaire et
+gestionnaires de l'espace, `can_create_team`) puis « Gérer l'équipe » (nom, membres
+par la fenêtre « Partager », suppression). La corbeille : `?show=trash`, seul
+le haut de ce qui est supprimé s'y montre.
+
+Ce qu'on garde pour un projet va dans « À savoir » : « Garder pour le projet »
+d'une réponse du Chat (une note `artifact`) et « Résumer pour le projet » d'une
+réunion (une note `note`). Les mots « mémoire du dossier » ont quitté l'écran ;
+le code garde ses noms (`memory`, `WorkFolderItemEntity`).
+
+Adresses : `?tab=todo|know|processes`. Les anciennes (`?panel=tasks`, `memory`,
+`documents`, `links`, `canvas`, `overview`, `activity`…) mènent à l'onglet qui
+a repris leur contenu (`projectTabFromAddress`). Les avis de tâche ouvrent
+`?tab=todo`.
+
+## Partager
+
+Lot 5 (18/11). Une seule fenêtre, `snippets/project/share-modal.twig` et
+`resources/assets/js/app/project-share.js` (`projectShare`, ouverte par
+`openProjectShare({ kind, id, name, project?, team? })`), pour trois cas :
+
+- un projet (« Partager » de l'en-tête) : inviter des membres de l'espace qui
+  peuvent voir (`viewer`) ou modifier (`editor`), changer ou retirer un accès
+  (« Annuler » dans le message), « Confier à une équipe » (déplacement
+  `/access/work_folder/{id}/move`), « Copier le lien » ;
+- un dossier (« Partager » dans un dossier) : « Comme le projet » (qui le voit
+  avec son projet) et « Inviter à ce dossier seulement ». « Seulement certaines
+  personnes » attend la décision n° 5 (les droits s'additionnent de haut en bas) ;
+- une équipe (« Ajouter des personnes » de « Gérer l'équipe ») : ses membres
+  modifient tous ses projets, sans choix de rôle. Les membres ajoutés avant en
+  lecture seule passent en `editor` (migration `Version46860`).
+
+Elle lit et écrit `/access/work_folder/{id}` ; le panneau de partage générique
+(`snippets/access/share-panel.twig`) reste pour les autres contenus. Une personne
+qui n'est pas dans l'espace doit y être invitée d'abord.
+
+Un dossier partagé seul apparaît dans « Partagés avec moi » : avec `root=1`, la
+liste rend le haut de ce que chacun voit (`filterVisibleRoots()`, un dossier dont
+le parent n'est pas visible). Sa page n'a que « Tout » (`sharedAlone()`, clé
+`nested` de l'API) : son invité ne voit ni le projet au-dessus, ni ses tâches.
+
+## Crédits utilisés
+
+Lot 6 (18/11). Le total de l'en-tête d'un projet (« 380 crédits utilisés ») ouvre
+la fenêtre `snippets/project/consumption-modal.twig` : le rapport de
+`consumption.js` (`consumptionReport`, celui de la page de l'espace) sur
+`/work-folders/{projet}/consumption`, sous-dossiers et conversations compris.
+Périodes « 30 jours » (`days30`), « Ce mois » (`month`), « Depuis le début »
+(`all`) ; sortes regroupées comme on les dit (`kindGroups()` : images, vidéos,
+textes et conversations, voix et musique, Agents et Routines) ; par personne
+pour le propriétaire du projet, celui de l'espace et les administrateurs
+(décision 4) ; par mois (`by_month` de `CreditConsumption::summary()`) ;
+« Télécharger le détail » (`?format=csv`). Le panneau Détails ne garde ce
+rapport que pour une équipe.
+
+## Retiré
+
+| Lot | Quoi | Restes en base |
+| --- | --- | --- |
+| 0 (17/11, #405) | Code déjà mort : fonctions jamais appelées, « Travailler dans le Chat », l'outil « dessin de processus », 3 faux chemins d'API | aucun |
+| 1 (18/11) | Type de dossier `client` : un ancien client devient un projet (migration `Version46840`), un projet à la racine ou dans une équipe est un Projet (`WorkFolderEntity::getRootProject()`, `isProjet()`, clé `root_project` de l'API au lieu de `root_client`). Le profil (`client_profile`, kit de marque) appartient au Projet ; les champs Activité, Site web et Besoin principal quittent les écrans. Workflows : « quand un dossier client est créé » se lit « quand un projet est créé » (`folder_type` `top`, `ProcessTemplates::folderType()`), sans réécrire les workflows enregistrés | colonnes `client_website`, `client_industry`, `client_primary_need` (plus affichées) |
+| 1 (18/11) | Accès aux présentations client : bouton « Présenter » d'un dossier, « Présenter au client » de l'Éditeur, bloc « Présentation client » des workflows (menu, balises, guides de l'IA), choix de Routine « le client approuve / demande des changements », routes `POST /work-folders/{id}/presentations` et `POST /editor/documents/{id}/present`, chemin `/api/presentations` des Agents. Le module `ClientPresentation` reste : les présentations déjà envoyées et leurs pages publiques `/p/…` s'ouvrent toujours | tables `client_presentation*` ; blocs `present` des workflows enregistrés, encore lus |
+| 1 (18/11) | Budget mensuel d'un dossier : champ de la fiche, barre du suivi et de la consommation, alerte à 80 % et 100 % (`CheckFolderBudgets`, e-mail `folder-budget`) | colonne `work_folder.monthly_credit_budget`, lignes `agent_work_record` `folder_budget_alert`, notifications `budget` |
+| 1 (18/11) | Contacts d'un dossier client : section de la page, panneau Détails, aperçu de la liste, fenêtres, routes `/work-folders/{id}/contacts`, blocs `client_contact` du contexte de l'IA, choix d'un contact pour envoyer une présentation (on tape le nom et l'adresse) | table `work_folder_contact`, colonne `client_presentation_recipient.contact_id` (plus lue) |
+| 1 (18/11) | Création d'un dossier client par l'IA : bouton « Créer avec l'IA », assistant en trois étapes, routes `/work-systems` et `/work-systems/drafts`, outil d'Agent `fill_work_folder` (un Agent enregistré avec lui ne l'a simplement plus). Le modèle utilitaire qui répond en JSON reste, pour dessiner un workflow d'une phrase : `Presentation\Services\UtilityModelJson` | aucun |
+| 2 (18/11) | « Lier à un dossier » des 13 écrans (Bibliothèque, têtes des Studios, menu des créations, Réunions) : un lien sans colonne, qui ne comptait ni les crédits ni les droits. Remplacé par « Ranger dans un projet ». La fenêtre de lien propre aux Réunions (liste native) | liens `library_item` déjà posés sans colonne (lus comme avant) |
+| 4 (18/11) | Ancienne liste des dossiers : vue arbre, filtres « À traiter / Récents / Partagés », type, colonnes processus et tâches, aperçu dans le panneau Détails (`details/work-folder-preview.twig`), fenêtre « Nouveau dossier » avec liste native du parent | aucun |
+| 3 (18/11) | Ancienne page d'un projet : vue d'ensemble, onglets Contenus (documents, canvas, mémoire, liens) et Activité, liste des tâches avec filtres « Encore ouvertes / En attente / Faites », « Les miennes », la saisie détaillée (responsable, dates, priorité, élément joint) et « Monter / Descendre ». Le second chemin de chargement de la page et son interrupteur `WORK_FOLDER_OVERVIEW_ENABLED`. L'ancien élément « tâche » des notes : devient une note (migration `Version46850`) | colonne `sort_order` des tâches (plus modifiée depuis la page) ; colonnes `is_done` et `due_at` des notes (plus remplies) |
+| 1 (18/11) | Statuts des dossiers et vue en colonnes : pastille, « Parcours du client », menu et fenêtre des statuts, export du tableau, charge de travail, réglage « statut du dossier » des workflows, geste d'Agent `folder_set_stage`, routes `/work-folders/stages`, `/work-folders/statuses`, `/work-folders/{id}/stage` | lignes `agent_work_record` de sortes `folder_stage` et `folder_status_list` ; champs `stage` dans les workflows enregistrés, ignorés à la lecture |
+
+## Encore là, en attendant leur lot
+
+- Les liens posés tout seuls par l'Éditeur (média créé dans un document) et
+  par le Visual Studio (« Enregistrer dans la bibliothèque ») : ils lient sans
+  ranger. Le canvas lui-même est rangé dans son projet.
+- « Un élément déjà dans Portia » de « Tout » lie encore (sources, assistants,
+  modèles, créations) : ranger plusieurs créations d'un coup vient avec la
+  sélection multiple (lot 7).
+- La page d'une équipe (vue d'ensemble, documents, liens, processus) existe encore
+  par son adresse ; la liste ne l'ouvre plus (« Gérer l'équipe » à la place).
+- Routines : « Un dossier est créé » entend encore aussi les projets créés dans
+  une équipe. La distinction « un projet est créé » / « un dossier est créé »
+  vient avec les projets d'équipe (lot 4). Les workflows la font déjà
+  (`folder_type` `top`).
+- L'onglet Processus d'un dossier : il part quand le Chat porte les gestes des
+  workflows (lancer, remplir, répartir, noter une réponse, passer ou ajouter
+  une étape, arrêter).
+- Le module `ClientPresentation` lui-même (éditeur des présentations existantes,
+  pages publiques, revues) : avec la migration de données du lot 10.
+
+## Tests à lancer
+
+- `npx vitest run`
+- `php vendor/bin/phpunit tests/Unit` (échecs connus sous Windows : liens
+  symboliques, scripts de sauvegarde et de livraison)
+- `tests/e2e/processes.spec.ts` pour les workflows

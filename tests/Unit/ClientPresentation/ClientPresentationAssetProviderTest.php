@@ -14,7 +14,6 @@ use Dataset\Domain\Repositories\DataUnitRepositoryInterface;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Fixtures;
 use Tests\Support\InMemoryLibraryItemRepository;
-use Tests\Support\InMemoryWorkFolderContactRepository;
 use Tests\Support\InMemoryWorkFolderItemRepository;
 use Tests\Support\InMemoryWorkFolderLinkRepository;
 use Tests\Support\InMemoryWorkFolderTaskRepository;
@@ -115,7 +114,7 @@ final class ClientPresentationAssetProviderTest extends TestCase
     public function testLinkedConversationBecomesNativePresentationText(): void
     {
         [$owner, $workspace] = Fixtures::userAndWorkspace();
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Agence X', $owner);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Agence X', $owner);
         $conversation = Fixtures::conversation($workspace, $owner);
         Fixtures::userMessage($conversation, $owner, 'Préparer la recommandation créative.');
         $link = new WorkFolderLinkEntity(
@@ -192,7 +191,6 @@ final class ClientPresentationAssetProviderTest extends TestCase
             $items,
             $links,
             $tasks,
-            new InMemoryWorkFolderContactRepository(),
             $libraryItems,
             new WorkFolderLinkResolver(
                 $libraryItems,

@@ -16,7 +16,7 @@ test('An approval asked by an Agent is answered from My tasks', async ({ page, b
   await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
   const me = await (await page.request.get('/api/account')).json();
   const stamp = Date.now();
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Prospect Agent ${stamp}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Prospect Agent ${stamp}`, type: 'project' });
   const project = await api(page, baseURL, 'post', '/api/work-folders', { name: `Agent Prospects ${stamp}`, type: 'project', parent_id: client.id });
   const subject = `Valider le devis ${stamp}`;
   const task = await api(page, baseURL, 'post', `/api/work-folders/${project.id}/tasks`, {
@@ -59,7 +59,7 @@ test('A folder opens a chat with itself joined', async ({ page, baseURL }) => {
   await page.goto('/app/tasks');
   await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
   const name = `Prospect chat ${Date.now()}`;
-  const folder = await api(page, baseURL, 'post', '/api/work-folders', { name, type: 'client' });
+  const folder = await api(page, baseURL, 'post', '/api/work-folders', { name, type: 'project' });
 
   await page.goto(`/app/work-folders/${folder.id}`);
   await page.getByTestId('folder-chat-button').click();
@@ -77,7 +77,7 @@ test('A task an Agent gave is done from its card with an answer for the Agent', 
   await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
   const me = await (await page.request.get('/api/account')).json();
   const stamp = Date.now();
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Prospect tâche ${stamp}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Prospect tâche ${stamp}`, type: 'project' });
   const project = await api(page, baseURL, 'post', '/api/work-folders', { name: `Nouveau prospect ${stamp}`, type: 'project', parent_id: client.id });
   const title = `Désigner le lead reco ${stamp}`;
   const task = await api(page, baseURL, 'post', `/api/work-folders/${project.id}/tasks`, {

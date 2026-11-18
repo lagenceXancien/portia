@@ -46,10 +46,11 @@ class WorkFolderResource implements JsonSerializable
                 'name' => $ancestor->getName(),
             ]);
         }
-        $rootClient = $folder->getRootClient();
-        $readableRoot = $ancestors[0]['id'] ?? null;
-        if ($rootClient !== null && $rootClient !== $folder && $readableRoot !== (string) $rootClient->getId()) {
-            $rootClient = null;
+        // The Projet it belongs to (lot 1 of « Projets », 18/11), when the reader sees that far up.
+        $rootProject = $folder->getRootProject();
+        $readableIds = array_column($ancestors, 'id');
+        if ($rootProject !== null && $rootProject !== $folder && !in_array((string) $rootProject->getId(), $readableIds, true)) {
+            $rootProject = null;
         }
 
         $data = [
@@ -67,12 +68,15 @@ class WorkFolderResource implements JsonSerializable
                 'name' => $parent->getName(),
             ] : null,
             'ancestors' => $ancestors,
+            // Inside another folder, seen or not: a folder shared alone is not its guest's project (lot 5).
+            'nested' => $folder->getParent() !== null,
             'depth' => count($folder->getAncestors()),
-            'root_client' => $rootClient ? [
-                'id' => (string) $rootClient->getId(),
-                'name' => $rootClient->getName(),
+            'root_project' => $rootProject ? [
+                'id' => (string) $rootProject->getId(),
+                'name' => $rootProject->getName(),
             ] : null,
-            'client_profile' => $folder->getType() === WorkFolderType::CLIENT ? [
+            // A Projet's profile and brand kit (former client profile; its style comes with lot 8).
+            'client_profile' => $folder->isProjet() ? [
                 'id' => (string) $folder->getId(),
                 'name' => $folder->getName(),
                 'website' => $folder->getClientWebsite(),
@@ -80,7 +84,6 @@ class WorkFolderResource implements JsonSerializable
                 'summary' => $folder->getSummary(),
                 'primary_need' => $folder->getClientPrimaryNeed(),
                 'brand_kit' => \WorkFolder\Domain\ValueObjects\WorkFolderBrandKit::forScreen($folder->getBrandKit()),
-                'monthly_budget' => $folder->getMonthlyCreditBudget(),
             ] : null,
             'href' => '/app/work-folders/' . (string) $folder->getId(),
             'created_at' => new DateTimeResource($folder->getCreatedAt()),
@@ -97,14 +100,11 @@ class WorkFolderResource implements JsonSerializable
                 'open_tasks_count' => (int) ($this->stats['open_tasks_count'] ?? 0),
                 'memory_count' => (int) ($this->stats['memory_count'] ?? 0),
                 'links_count' => (int) ($this->stats['links_count'] ?? 0),
-                'contacts_count' => (int) ($this->stats['contacts_count'] ?? 0),
                 'last_activity_at' => new DateTimeResource($this->stats['last_activity_at'] ?? null),
             ];
-            // Lot 4 (09/11): where the folder stands, for the list's columns.
+            // Lot 4 (09/11): the process under way and the tasks, for the list's columns.
             if (array_key_exists('run', $this->stats)) {
                 $data['stats'] += [
-                    'stage' => $this->stats['stage'] ?? null,
-                    'stage_at' => $this->stats['stage_at'] ?? null,
                     'run' => $this->stats['run'] ?? null,
                     'tasks_count' => (int) ($this->stats['tasks_count'] ?? 0),
                     'late_tasks_count' => (int) ($this->stats['late_tasks_count'] ?? 0),
@@ -125,7 +125,6 @@ class WorkFolderResource implements JsonSerializable
         }
 
         return match ($folder->getType()) {
-            WorkFolderType::CLIENT => p__('input-value', 'Client folder'),
             WorkFolderType::PROJECT => p__('input-value', 'Project folder'),
             WorkFolderType::TEAM => $folder->getWorkspace()->getTeamLabels()['singular'] ?? p__('input-value', 'Team'),
         };

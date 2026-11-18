@@ -35,8 +35,6 @@ use WorkFolder\Domain\ValueObjects\WorkFolderType;
 class ProcessRuns
 {
     public const KIND = 'process_run';
-    /** Where a folder stands (07/11), set by its processes: one record per folder. */
-    public const STAGE = FolderStages::KIND;
     /** « For each » reached its number of items over (08/11): the others close, the process goes on. */
     private const ENOUGH = '~enough';
     /** A block started this many times in one run is a loop no one is answering: the run stops. */
@@ -116,8 +114,6 @@ class ProcessRuns
         // step, closed it as done, and the launch's own save then failed. The run is held while it starts.
         $lease = $this->store->claim($run['id'], 120);
         try {
-            $this->stage($run, (string) ($process['stage'] ?? ''));
-
             return $this->advance($this->activate($run, (string) $start, $folder, $taskFolder, $launcher));
         } finally {
             if ($lease !== null) {
@@ -231,48 +227,6 @@ class ProcessRuns
         return null;
     }
 
-    /** The stage of the run's folder (07/11): the last one a process set, with the process that set it. */
-    private function stage(array $run, string $stage): void
-    {
-        if ($stage === '') {
-            return;
-        }
-        $payload = ['stage' => $stage, 'process' => $run['payload']['name'], 'at' => time()];
-        // The answers of the form go with the stage (11/11): they stay once the run is over, for the tracking sheet.
-        $answers = array_values(array_map(
-            static fn (array $answer): array => [
-                'label' => (string) $answer['label'], 'type' => (string) $answer['type'], 'value' => (string) $answer['value'],
-            ],
-            array_filter((array) ($run['payload']['answers'] ?? []), static fn (array $answer): bool => ($answer['value'] ?? '') !== ''),
-        ));
-        if ($answers !== []) {
-            $payload['answers'] = $answers;
-        }
-        $this->placed($run['workspace_id'], $run['owner_id'], (string) $run['payload']['folder_id'], $payload);
-    }
-
-    /**
-     * The stage of a folder set by hand (08/11), from the board: until a process sets another. Empty: none.
-     *
-     * @return array{stage: string, process: string, by: string, at: int}|null
-     */
-    public function setStage(WorkFolderEntity $folder, UserEntity $person, string $stage): ?array
-    {
-        return (new FolderStages($this->store))->set($folder, $person, $stage);
-    }
-
-    /** The one record that says where a folder stands, created or rewritten. */
-    private function placed(string $workspaceId, string $ownerId, string $folderId, array $payload): void
-    {
-        (new FolderStages($this->store))->place($workspaceId, $ownerId, $folderId, $payload);
-    }
-
-    /** @return array{stage: string, process: string, at: int}|null where the folder stands, if anyone said */
-    public function stageOf(WorkFolderEntity $folder): ?array
-    {
-        return (new FolderStages($this->store))->of($folder);
-    }
-
     /**
      * Where each process runs and when it was last launched (lot 6 of the redesign, 09/11): the list of the
      * processes says it in its « Running » and « Last launch » columns.
@@ -335,31 +289,6 @@ class ProcessRuns
         }
 
         return $out;
-    }
-
-    /**
-     * Where each folder of the workspace stands (08/11), for the board by stage: the stages in the order of the
-     * workspace's statuses (17/11), and the folders under each.
-     *
-     * @return array{stages: list<string>, statuses: list<array<string, mixed>>, folders: array<string, array{stage: string, process: string, at: int}>}
-     */
-    public function board(string $workspaceId): array
-    {
-        $folders = [];
-        foreach ($this->store->list(self::STAGE, $workspaceId, null, 500) as $record) {
-            if (($record['payload']['stage'] ?? '') !== '') {
-                $folders[(string) $record['parent_id']] = $record['payload'];
-            }
-        }
-        $statuses = (new FolderStatuses($this->store))->all($workspaceId);
-        $stages = array_column($statuses, 'name');
-        foreach ($folders as $where) {
-            if (!in_array($where['stage'], $stages, true)) {
-                $stages[] = $where['stage'];
-            }
-        }
-
-        return ['stages' => $stages, 'statuses' => $statuses, 'folders' => $folders];
     }
 
     /** Moves the run as far as it can go now, then saves it. */
@@ -858,7 +787,7 @@ class ProcessRuns
         ];
     }
 
-    /** The tasks of a run go in a project: the folder itself, or a project made for the run beneath it. */
+    /** The tasks of a run go in a project: the folder itself, or, on a team, a project made for the run in it. */
     private function taskFolder(WorkFolderEntity $folder, string $name, UserEntity $launcher): WorkFolderEntity
     {
         if ($folder->getType() === WorkFolderType::PROJECT) {
@@ -874,10 +803,10 @@ class ProcessRuns
                 parent: $folder,
             );
         } catch (Throwable $error) {
-            $message = __('A process starts on a client or a project.');
+            $message = __('A process starts on a project or a team.');
             throw new ValidationException($message, 'folder_id', previous: $error);
         }
-        // The client's routines hear the project a process opens, as one created by hand (27/10).
+        // The team's routines hear the project a process opens, as one created by hand (27/10).
         $this->missionEvents?->folderCreated($project);
 
         return $project;
@@ -1071,7 +1000,6 @@ class ProcessRuns
         $run['payload']['steps'][$nodeId]['port'] = $port;
         $run['payload']['steps'][$nodeId]['ended_at'] = time();
         $run['payload']['history'][] = ['node' => $nodeId, 'port' => $port, 'at' => time()];
-        $this->stage($run, (string) ($run['payload']['nodes'][$nodeId]['config']['stage'] ?? ''));
         $run = $this->closeRivals($run, $nodeId);
         foreach ($run['payload']['edges'] as $edge) {
             if ($edge['from'] === $nodeId && $edge['port'] === $port) {

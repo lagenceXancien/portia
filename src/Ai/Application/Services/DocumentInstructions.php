@@ -37,8 +37,8 @@ final class DocumentInstructions
         $folder = $this->folderOf($document);
         $lines = [];
         if ($folder !== null) {
-            // The kit is set on the client; its projects and subfolders use it.
-            $kit = ($folder->getRootClient() ?? $folder)->getBrandKit();
+            // The kit is set on the Projet; its folders use it.
+            $kit = ($folder->getRootProject() ?? $folder)->getBrandKit();
             if (($kit['instructions'] ?? '') !== '') { $lines[] = $kit['instructions']; }
             if (($kit['tone'] ?? '') !== '') { $lines[] = 'Tone: ' . $kit['tone']; }
             if (($kit['tagline'] ?? '') !== '') { $lines[] = 'Signature: « ' . $kit['tagline'] . ' »'; }

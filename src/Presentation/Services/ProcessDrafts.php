@@ -6,7 +6,6 @@ namespace Presentation\Services;
 
 use AgentWork\Application\AgentAudience;
 use Throwable;
-use WorkFolder\Application\WorkSystems\WorkSystemBlueprintGenerator;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -24,7 +23,7 @@ class ProcessDrafts
 {
     private const TYPES = [
         'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate', 'race',
-        'together', 'if', 'each', 'meeting', 'document', 'folder', 'present', 'milestone', 'ask', 'share',
+        'together', 'if', 'each', 'meeting', 'document', 'folder', 'milestone', 'ask', 'share',
     ];
     private const WAIT_EVENTS = ['task.completed', 'meeting.transcribed', 'folder.document_added', 'folder.created'];
 
@@ -34,7 +33,7 @@ class ProcessDrafts
     private array $roles = [];
 
     public function __construct(
-        private WorkSystemBlueprintGenerator $generator,
+        private UtilityModelJson $generator,
         private AgentAudience $audience,
         private ?ProcessTemplates $templates = null,
     ) {
@@ -79,7 +78,6 @@ class ProcessDrafts
             'then' => $read['then'],
             'ask' => $read['ask'],
             'starts' => $read['starts'],
-            'stage' => $read['stage'],
             'working_days' => $read['working_days'],
             'phases' => $read['phases'],
         ];
@@ -138,7 +136,6 @@ class ProcessDrafts
             'then' => $this->next(trim((string) ($answer['then'] ?? '')), $processes),
             'ask' => ProcessTemplates::questions($answer['ask'] ?? null),
             'starts' => ProcessTemplates::starts($answer['starts'] ?? null),
-            'stage' => mb_substr(trim((string) ($answer['stage'] ?? '')), 0, 60),
             'working_days' => ($answer['working_days'] ?? false) === true,
             'phases' => array_map(fn (array $phase): array => isset($phase['late_who']) && is_string($phase['late_who'])
                 ? ['late_who' => $this->who($phase['late_who'], $phase['name'], $positions, $people)] + $phase
@@ -195,7 +192,6 @@ class ProcessDrafts
         array $people,
     ): array {
         $kept = array_filter([
-            'stage' => mb_substr(trim((string) ($step['stage'] ?? '')), 0, 60),
             'phase' => mb_substr(trim((string) ($step['phase'] ?? '')), 0, 60),
         ], static fn (string $value): bool => $value !== '');
 
@@ -315,7 +311,6 @@ class ProcessDrafts
             'folder' => [
                 'subfolders' => array_slice(array_map('strval', (array) ($step['subfolders'] ?? [])), 0, 12),
                 'team' => (string) ($step['team'] ?? ''),
-                'stage' => (string) ($step['stage'] ?? ''),
             ],
             // How long the client's answer is awaited, and the way on without it (08/11).
             'client' => [
@@ -636,14 +631,13 @@ class ProcessDrafts
             - "approval": a person approves or refuses. Add "position", "yes" and "no" (ids of the steps to go to).
               When several people approve, add "others" (more positions) and "mode": "chain" (one after the
               other), "all" (everyone must approve) or "first" (the first answer decides).
-            - "client": wait for the client's answer to a presentation. Add "yes" and "no". If a delay is said, add "due_days", and "silent": "yes" or "no", the way on when no answer came by then.
+            - "client": wait for the client's answer, noted by hand in the folder. Add "yes" and "no". If a delay is said, add "due_days", and "silent": "yes" or "no", the way on when no answer came by then.
             - "choice": a person picks one of several named answers. Add "position" and "branches":
               [["answer", "id of the step to go to"], ...], at least two.
             - "designate": a person picks who does what follows. Add "position" (who picks), "among" (a list of
               positions or people to pick from) and "becomes" (a role name; later steps may use it as "position").
             - "meeting": a person holds a meeting; it goes on once its transcript is in the folder. Add "position".
             - "document": a person puts a document in the folder; it goes on once it is there. Add "position".
-            - "present": a person sends a presentation of the folder to the client for review; it goes on once sent. Add "position".
             - "folder": acts on the folder. Add "subfolders" (names to create) and "team" (a team to put it in, or "").
             - "ask": a person answers "questions" on the way (list of {"label","type":"text"|"yesno"}); later blocks use them like those of the start. Add "position".
             - "milestone": a marker such as « Interviews over »; nothing to do.

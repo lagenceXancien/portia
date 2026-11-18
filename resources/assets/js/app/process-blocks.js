@@ -15,7 +15,7 @@ export const BLOCKS = {
     // A phase folded on the drawing (08/11): not a block of the process.
     phase: { icon: 'layers-subtract', help: () => '' },
     milestone: { icon: 'flag-3', help: () => __('A marker in the process, such as « Interviews over ». Reached, it is ticked; nothing to do.') },
-    folder: { icon: 'folders', help: () => __('Acts on the folder: makes its subfolders, puts it in a team, sets its stage.') },
+    folder: { icon: 'folders', help: () => __('Acts on the folder: makes its subfolders, puts it in a team.') },
     agent: { icon: 'sparkles', help: () => __('An Agent works on the folder with this instruction. The process goes on when it has finished.') },
     approval: { icon: 'circle-check', help: () => __('One or several people approve or refuse, with a reason. Each answer has its own arrow.') },
     choice: { icon: 'arrows-split', help: () => __('A person picks one of the answers you name. Each answer has its own arrow.') },
@@ -44,7 +44,7 @@ export const BLOCKS = {
  */
 export function blockFamilies() {
     return [
-        [__('People do'), ['task', 'meeting', 'document', 'present', 'ask']],
+        [__('People do'), ['task', 'meeting', 'document', 'ask']],
         [__('Someone decides'), ['approval', 'choice', 'designate', 'share', 'client']],
         [__('Portia does'), ['agent', 'notify', 'folder']],
         [__('Chain'), ['if', 'each', 'together', 'race', 'wait']],
@@ -183,8 +183,7 @@ export function instructionStarter(agentId, prompt, name = '') {
 export function startsChoices() {
     return [
         ['', __('By hand, from a folder')],
-        ['folder.created|client', __('When a client folder is created')],
-        ['folder.created|project', __('When a project is created')],
+        ['folder.created|top', __('When a project is created')],
         ['folder.created|', __('When a folder is created')],
         ['folder.document_added|', __('When a document is added to the folder')],
         ['meeting.transcribed|', __('When a meeting is transcribed')],
@@ -194,7 +193,7 @@ export function startsChoices() {
 
 export const startsKey = (starts) => (starts?.event ? `${starts.event}|${starts.folder_type || ''}` : '');
 
-/** « When a client folder is created »: what starts it, in words; empty when launched by hand. */
+/** « When a project is created »: what starts it, in words; empty when launched by hand. */
 export function startsText(starts) {
     if (starts?.event === 'schedule') {
         // On a date (08/11), written as the server reads it back.

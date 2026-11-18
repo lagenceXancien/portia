@@ -7145,7 +7145,7 @@ function VisualStudioWorkFolderPickerModal({ activeFolderId, linkedWorkFolder, o
             .map((folder) => ({
                 badge: folder.typeLabel || (VS_LOCALE === 'fr' ? 'Dossier projet' : 'Project folder'),
                 description: folder.summary || '',
-                icon: folder.type === 'client' ? 'ti-building' : 'ti-folder',
+                icon: 'ti-folder',
                 meta: folder.parentName || '',
                 title: folder.name || formatWorkFolderOption(folder),
                 value: folder.id,
@@ -7155,7 +7155,7 @@ function VisualStudioWorkFolderPickerModal({ activeFolderId, linkedWorkFolder, o
             mapped.unshift({
                 badge: linkedWorkFolder.typeLabel || (VS_LOCALE === 'fr' ? 'Dossier projet' : 'Project folder'),
                 description: linkedWorkFolder.summary || '',
-                icon: linkedWorkFolder.type === 'client' ? 'ti-building' : 'ti-folder',
+                icon: 'ti-folder',
                 meta: linkedWorkFolder.parentName || '',
                 title: linkedWorkFolder.name || formatWorkFolderOption(linkedWorkFolder),
                 value: linkedWorkFolder.id,

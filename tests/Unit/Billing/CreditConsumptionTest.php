@@ -21,6 +21,20 @@ final class CreditConsumptionTest extends TestCase
     private const CLIENT = '01a0adfd-c8d7-739e-84f8-d7ed2b0d11de';
     private const SUB = '01a0adf9-9a0a-71e6-927e-b16f849d27eb';
 
+    /** Lot 6 of « Projets »: a project's credits month by month, newest first; « 30 jours » counts back from today. */
+    public function testTheCreditsAddUpMonthByMonthNewestFirst(): void
+    {
+        $entry = fn (float $credits, string $day): array => ['kind' => 'image', 'credits' => $credits, 'user_id' => self::YVES,
+            'folder_id' => self::CLIENT, 'trashed' => false, 'id' => Uuid::uuid7()->toString(), 'title' => '', 'at' => (new DateTimeImmutable($day))->getTimestamp()];
+
+        $summary = CreditConsumption::summary([$entry(60, '2026-10-12 10:00'), $entry(200, '2026-11-02 10:00'), $entry(120, '2026-11-17 10:00')]);
+
+        self::assertSame(['2026-11' => 320.0, '2026-10' => 60.0], $summary['by_month']);
+        [$from, $to] = CreditConsumption::period('days30', new DateTimeImmutable('2026-11-18 15:00'));
+        self::assertSame('2026-10-19 00:00:00', $from?->format('Y-m-d H:i:s'));
+        self::assertNull($to);
+    }
+
     public function testEachCostIsCountedOnceInTheRightFolderAndForTheRightMember(): void
     {
         $db = $this->database();

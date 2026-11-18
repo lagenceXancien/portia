@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Presentation;
 
-use Ai\Infrastructure\Services\Tools\ProcessDrawingContext;
+use AgentWork\Application\ProcessSheet;
 use PHPUnit\Framework\TestCase;
 use Presentation\Services\ProcessTags;
 use Presentation\Services\ProcessTemplates;
@@ -27,10 +27,9 @@ final class ProcessChatTest extends TestCase
     /** What the guide teaches is what Portia reads: every form it shows becomes its block, none is refused. */
     public function testTheGuideWritesWhatPortiaReads(): void
     {
-        $guide = (string) (new ProcessDrawingContext())->getSystemInstructions();
-        self::assertStringContainsString('```processus', $guide);
-        self::assertStringContainsString('Never invent an Agent', $guide);
-        self::assertStringContainsString('Never write that link when the quote does not give the address', $guide);
+        $guide = ProcessSheet::guide([]);
+        self::assertStringContainsString('Head, once, first', $guide);
+        self::assertStringContainsString('Fin: the process ends', $guide);
 
         $text = <<<'TEXT'
             [Processus : Devis ; description : Du brief au devis signé. ; lancé par : @Direction ; au lancement, demander : Client, Urgent oui/non, Taille (A / B / C), Livraison (date) ; délais : jours ouvrés]
@@ -48,7 +47,6 @@ final class ProcessChatTest extends TestCase
             [Demander : Compléter ; qui : @Suivi ; questions : Budget, Signé oui/non]
             [Réunion : Lancer le projet ; qui : @Suivi ; délai : 3 jours]
             [Document : Le contrat signé ; qui : @Suivi ; relance : tous les 3 jours]
-            [Présentation client : Envoyer la présentation ; qui : @Suivi]
             [Prévenir : Dire que c'est signé ; qui : @Direction ; message : « Signé »]
             [Attendre : Laisser passer ; pendant : 3 jours]
             [Jalon : Projet lancé]
@@ -64,7 +62,7 @@ final class ProcessChatTest extends TestCase
         self::assertTrue($read['working_days']);
         self::assertCount(4, $read['ask']);
         self::assertNotContains('todo', $types);
-        foreach (['task', 'agent', 'if', 'choice', 'approval', 'client', 'folder', 'designate', 'share', 'ask', 'meeting', 'document', 'present', 'notify', 'wait', 'milestone', 'end'] as $type) {
+        foreach (['task', 'agent', 'if', 'choice', 'approval', 'client', 'folder', 'designate', 'share', 'ask', 'meeting', 'document', 'notify', 'wait', 'milestone', 'end'] as $type) {
             self::assertContains($type, $types, $type);
         }
         self::assertSame([], array_values(array_filter($read['notes'], static fn (array $note): bool => $note['level'] !== 'ok')), json_encode($read['notes'], JSON_UNESCAPED_UNICODE));

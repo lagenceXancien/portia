@@ -300,8 +300,9 @@ final class ProcessTagsTest extends TestCase
         $starts = fn (string $value): ?array => ProcessTemplates::checked($this->drawn(
             "[Processus : P ; démarre : {$value}]\n[Tâche : Appeler]",
         ))['starts'];
-        self::assertSame(['event' => 'folder.created', 'folder_type' => 'client'], $starts('quand un dossier client est créé'));
-        self::assertSame(['event' => 'folder.created', 'folder_type' => 'project'], $starts('quand un projet est créé'));
+        // Lot 1 of « Projets » (18/11): a client created reads as a Projet created.
+        self::assertSame(['event' => 'folder.created', 'folder_type' => 'top'], $starts('quand un dossier client est créé'));
+        self::assertSame(['event' => 'folder.created', 'folder_type' => 'top'], $starts('quand un projet est créé'));
         self::assertSame(['event' => 'folder.created', 'folder_type' => ''], $starts('quand un dossier est créé'));
         self::assertSame(['event' => 'meeting.transcribed', 'folder_type' => ''], $starts('quand une réunion est transcrite'));
         self::assertNull($starts('à la main'));
@@ -311,34 +312,6 @@ final class ProcessTagsTest extends TestCase
         // 08/11: « dans … » is built: kept, no warning.
         self::assertSame('RH / Fiches', ProcessTemplates::checked($drawing)['starts']['in']);
         self::assertNotContains('warn', array_column($drawing['notes'], 'level'));
-    }
-
-    /** 07/11: « étape du dossier » in the head is set at launch; on a block, once the block is over. */
-    public function testTheFolderStageIsReadFromTheHeadAndTheBlocks(): void
-    {
-        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
-            [Processus : Prospect ; étape du dossier : Nouveau prospect]
-            [Tâche : Écrire la recommandation ; qui : @lanceur ; étape du dossier : Recommandation]
-            [Fin : étape du dossier : Devis]
-            TEXT));
-
-        self::assertSame('Nouveau prospect', $checked['stage']);
-        $stages = array_column(array_column($checked['nodes'], 'config', 'type'), 'stage');
-        self::assertSame(['Recommandation', 'Devis'], $stages);
-    }
-
-    /** 17/11: the folder « stage » is called « statut » on screen; both words are read, old processes keep working. */
-    public function testTheFolderStatusIsReadUnderItsNewName(): void
-    {
-        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
-            [Processus : Prospect ; statut du dossier : Nouveau prospect]
-            [Tâche : Écrire la recommandation ; qui : @lanceur ; statut du dossier : Recommandation]
-            [Fin : étape du dossier : Devis]
-            TEXT));
-
-        self::assertSame('Nouveau prospect', $checked['stage']);
-        $stages = array_column(array_column($checked['nodes'], 'config', 'type'), 'stage');
-        self::assertSame(['Recommandation', 'Devis'], $stages);
     }
 
     /** 07/11: « Phase » groups the blocks it holds under a name; they run as written, one after the other. */
@@ -395,14 +368,13 @@ final class ProcessTagsTest extends TestCase
     {
         $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
             [Processus : Prospect]
-            [Dossier : Préparer le dossier ; sous-dossiers : Brief, Budget, brief ; ranger dans : Ventes ; étape du dossier : Brief]
+            [Dossier : Préparer le dossier ; sous-dossiers : Brief, Budget, brief ; ranger dans : Ventes]
             [Fin]
             TEXT));
         $folder = array_column($checked['nodes'], null, 'label')['Préparer le dossier'];
         self::assertSame('folder', $folder['type']);
         self::assertSame(['Brief', 'Budget'], $folder['config']['subfolders']);
         self::assertSame('Ventes', $folder['config']['team']);
-        self::assertSame('Brief', $folder['config']['stage']);
 
         $this->expectException(ValidationException::class);
         ProcessTemplates::checked($this->drawn("[Processus : Vide]
@@ -549,19 +521,6 @@ final class ProcessTagsTest extends TestCase
         self::assertTrue($nodes['Former au CRM']['config']['on_demand']);
         self::assertSame('milestone', $nodes['Entretiens terminés']['type']);
         self::assertFalse(ProcessTemplates::hasTodo($checked));
-    }
-
-    /** 08/11: « Présentation client » is a task a presentation sent to the client ends. */
-    public function testTheClientPresentationIsRead(): void
-    {
-        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
-            [Processus : Offre]
-            [Présentation client : L'offre ; qui : @lanceur ; délai : 2 jours]
-            [Fin]
-            TEXT));
-        $present = array_column($checked['nodes'], null, 'label')["L'offre"];
-        self::assertSame('present', $present['type']);
-        self::assertSame(2, $present['config']['due_days']);
     }
 
     /** 08/11: « Réunion » and « Document » are tasks the folder's meeting or document ends. */
@@ -984,7 +943,7 @@ final class ProcessTagsTest extends TestCase
             [
                 'name' => $read['name'], 'description' => $read['description'], 'steps' => $steps,
                 'launched_by' => $read['launched_by'], 'then' => $read['then'], 'ask' => $read['ask'],
-                'starts' => $read['starts'], 'stage' => $read['stage'], 'phases' => $read['phases'],
+                'starts' => $read['starts'], 'phases' => $read['phases'],
                 'working_days' => $read['working_days'],
             ],
             self::POSITIONS,

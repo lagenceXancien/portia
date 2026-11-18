@@ -39,8 +39,6 @@ final class ProcessTags
         'dossier' => 'folder', 'folder' => 'folder',
         'jalon' => 'milestone', 'milestone' => 'milestone',
         'demander' => 'ask', 'ask' => 'ask', 'question' => 'ask',
-        'presentation client' => 'present', 'presentation' => 'present', 'presenter' => 'present',
-        'client presentation' => 'present',
         'fin' => 'end', 'end' => 'end',
         'depart' => 'start', 'start' => 'start',
         'processus' => 'process', 'process' => 'process',
@@ -73,7 +71,6 @@ final class ProcessTags
         'sous-dossiers' => 'subfolders', 'sous dossiers' => 'subfolders', 'subfolders' => 'subfolders',
         'ranger dans' => 'team', 'equipe' => 'team', 'team' => 'team', 'put in' => 'team',
         'compte rendu' => 'report', 'report' => 'report',
-        'statut du dossier' => 'stage', 'statut' => 'stage', 'etape du dossier' => 'stage', 'etape' => 'stage', 'folder stage' => 'stage', 'stage' => 'stage',
         'demarre' => 'starts', 'starts' => 'starts', 'starts when' => 'starts',
         'interdit' => 'forbidden', 'interdits' => 'forbidden', 'forbidden' => 'forbidden', 'sauf' => 'forbidden',
         'delais' => 'working', 'les delais' => 'working', 'deadlines' => 'working',
@@ -127,7 +124,7 @@ final class ProcessTags
     {
         $read = [
             'name' => '', 'description' => '', 'launched_by' => [], 'then' => '', 'ask' => [], 'starts' => null,
-            'stage' => '', 'phases' => [], 'working_days' => false,
+            'phases' => [], 'working_days' => false,
             'segments' => [], 'notes' => [],
         ];
         $prose = '';
@@ -443,7 +440,6 @@ final class ProcessTags
             $read['then'] = $step['next'] ?? $read['then'];
             $read['ask'] = $step['ask'] ?? $read['ask'];
             $read['starts'] = $step['starts'] ?? $read['starts'];
-            $read['stage'] = $step['stage'] ?? $read['stage'];
             $read['working_days'] = $read['working_days'] || ($step['working_days'] ?? false);
 
             return null;
@@ -645,9 +641,6 @@ final class ProcessTags
                 break;
             case 'launched_by':
                 $step['launched_by'] = $names;
-                break;
-            case 'stage':
-                $step['stage'] = mb_substr($value, 0, 60);
                 break;
             case 'working':
                 $step['working_days'] = self::working($value);
@@ -898,7 +891,7 @@ final class ProcessTags
     }
 
     /**
-     * « démarre : quand un dossier client est créé » (07/11): what starts the process alone. « à la main »:
+     * « démarre : quand un projet est créé » (07/11): what starts the process alone. « à la main »:
      * nothing. A folder named (« dans RH ») is not built yet: said, and every folder counts.
      */
     private static function starts(string $value, array &$read): ?array
@@ -932,7 +925,7 @@ final class ProcessTags
             $has('reunion|meeting') => ['event' => 'meeting.transcribed', 'folder_type' => ''],
             $has('dossier|folder|client|projet|project') => [
                 'event' => 'folder.created',
-                'folder_type' => $has('client') ? 'client' : ($has('projet|project') ? 'project' : ''),
+                'folder_type' => $has('projet|project|client') ? 'top' : '',
             ],
             default => null,
         };

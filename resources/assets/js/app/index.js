@@ -20,6 +20,7 @@ import { agentBuilder, agentSheetCard, agentSheetPane, ownedAgents } from './own
 import { savoirFaireCard, savoirFaireList, savoirFairePane } from './savoir-faire.js';
 import { processSheetCard, processSheetPane } from './process-sheet.js';
 import { montageFrom, montagePick } from './montage.js';
+import { studioProjectStore } from './studio-project.js';
 import { sharePointSources, sharePointSourcePicker } from './sharepoint-sources.js';
 import {
     collectAlpineUsage,
@@ -229,7 +230,7 @@ const alpineComponentLoaders = [
         load: () => import('./editor.js').then(({ editorView }) => editorView()),
     },
     {
-        names: ['workFolders', 'workFolderDetail', 'alertStop', 'folderTracking', 'folderProcesses', 'teamMembers', 'folderStage', 'folderStatusMenu', 'folderStatusEditor'],
+        names: ['projectsList', 'workFolderDetail', 'alertStop', 'folderTracking', 'folderProcesses', 'teamMembers', 'projectShare'],
         load: () => import('./work-folder.js').then(({ workFolderView }) => workFolderView()),
     },
     {
@@ -322,6 +323,8 @@ async function bootstrap() {
     Alpine.store('agentSheet', agentSheetPane());
     Alpine.store('savoirFaire', savoirFairePane());
     Alpine.store('processSheet', processSheetPane());
+    // The project a Studio files its creations in (lot 2 of « Projets »).
+    Alpine.store('studioProject', studioProjectStore());
     // The page where the owner makes or changes an Agent (14/11, after Claude Console).
     Alpine.data('agentBuilder', agentBuilder);
     Alpine.data('agentSheetCard', agentSheetCard);

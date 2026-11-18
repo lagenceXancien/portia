@@ -10,25 +10,12 @@ import { accessSummary } from './access-summary.js';
 import { isLate, openTaskCard, waitsForAnswer } from './task-pane.js';
 import { BLOCKS, blockTitle, waitEvents } from './process-blocks.js';
 import { readingOrder } from './process-layout.js';
-import { boardSheet, dayOfStamp, dayText, sheetText, stampOfDay } from './folder-sheet.js';
-import { STATUS_COLORS, boardColumns, daysSince, isDone, statusJourney, statusMoves, statusOf, statusSections } from './folder-statuses.js';
-import { position } from '../base/anchored.js';
+import { openProjectShare, projectShare } from './project-share.js';
+import { dayOfStamp, dayText, stampOfDay } from './folder-sheet.js';
+import { projectPage, projectTabFromAddress } from './project-page.js';
+import { projectsList } from './projects-list.js';
 
-const blankFolder = () => ({
-  type: 'client',
-  name: '',
-  summary: '',
-  parent_id: '',
-  website: '',
-  industry: '',
-  primary_need: '',
-});
 
-/** "Client / Project / Subfolder": the folder's readable path, itself last. */
-export const folderPath = (folder) => [
-  ...(folder?.ancestors || []).map((ancestor) => ancestor.name),
-  folder?.name,
-].filter(Boolean).join(' / ');
 
 /**
  * Every folder of the workspace with its path, for the "Inside folder" and
@@ -76,18 +63,10 @@ export const folderMover = () => ({
       const id = String(folder.id);
       // Not into itself nor into one of its own subfolders.
       this.moveCandidates = (await fetchFolderPaths()).filter((candidate) => String(candidate.id) !== id
-        && !(candidate.ancestor_ids || []).includes(id)
-        && (folder.type !== 'client' || candidate.type === 'team'));
+        && !(candidate.ancestor_ids || []).includes(id));
     } finally {
       this.moveLoading = false;
     }
-  },
-
-  moveDestinationPath() {
-    if (!this.moveDestination) {
-      return __('Top level, unfiled');
-    }
-    return this.moveCandidates.find((candidate) => String(candidate.id) === String(this.moveDestination))?.path || '';
   },
 
   moveIsNoop() {
@@ -136,45 +115,20 @@ export const folderMover = () => ({
   },
 });
 
-const blankWorkSystemDraft = () => ({
-  root_name: '',
-  profile: '',
-  prompt: '',
-  context: '',
-  deadline: '',
-});
-
 const blankItem = () => ({
   type: 'note',
   title: '',
   body: '',
-  is_done: false,
-  due_at: '',
 });
 
 const memoryItemTypes = ['note', 'artifact'];
 
-// `?panel=processes` opens a folder's tab directly (the task card's process badge, 09/11).
-const FOLDER_PANELS = ['overview', 'tasks', 'processes', 'documents', 'canvas', 'memory', 'links'];
-
-/**
- * A folder's four tabs (lot 3 of the redesign, 09/11): what each panel belongs to.
- * Contents and Activity hold several panels, picked under the tab.
- */
-export const FOLDER_TABS = {
-  overview: ['overview'],
-  tasks: ['tasks'],
-  contents: ['documents', 'canvas', 'memory', 'links'],
-  activity: ['processes'],
-};
-
-export function folderTabOf(panel) {
-  return Object.keys(FOLDER_TABS).find((tab) => FOLDER_TABS[tab].includes(panel)) || 'overview';
-}
+// `?panel=processes` opens a team's tab directly (the task card's process badge, 09/11). A project's tabs are
+// project-page.js's (lot 3 of « Projets », 18/11).
+const FOLDER_PANELS = ['overview', 'processes', 'documents', 'links'];
 
 export function panelFromAddress(fallback, search = typeof window === 'undefined' ? '' : window.location?.search) {
   // Tracking and consumption had tabs until 09/11: the overview and the Details pane hold them now.
-  // A tab's own name opens its first panel (11/11): « ?panel=activity » showed the overview.
   const panel = { tracking: 'overview', consumption: 'overview', activity: 'processes', contents: 'documents' }[new URLSearchParams(search || '').get('panel')]
     ?? new URLSearchParams(search || '').get('panel');
 
@@ -303,6 +257,33 @@ const blankWebImport = () => ({
   save_initial_source: true,
 });
 
+const filedHrefs = {
+  image: 'imagine',
+  video: 'video',
+  transcription: 'transcriber',
+  speech: 'voiceover',
+  conversation: 'chat',
+  isolated_voice: 'voice-isolator',
+  classification: 'classifier',
+  composition: 'composer',
+};
+
+// A Library item filed in the folder, shaped like a link so the content cards list it; it has no link to edit.
+export function filedContent(item) {
+  const page = filedHrefs[item.object];
+
+  return {
+    id: `filed-${item.id}`,
+    filed: true,
+    type: item.object === 'conversation' ? 'conversation' : 'library_item',
+    resource_id: item.id,
+    resolved_title: item.title || null,
+    resolved_object: item.object,
+    href: page ? `/app/${page}/${item.id}` : '/app/library',
+    metadata: {},
+  };
+}
+
 const linkResourceSources = {
   library_item: {
     endpoint: '/library',
@@ -338,267 +319,13 @@ const linkResourceSources = {
   },
 };
 
-const blankPerson = () => ({
-  name: '',
-  email: '',
-  phone: '',
-  role: '',
-  notes: '',
-  is_primary: false,
-});
-
 // The V5 head bar and Details pane read an item's `title`; a folder has a name.
 const withTitle = (folder) => (folder ? { ...folder, title: folder.name } : folder);
 
-const blankInspector = () => ({
-  children: [],
-  tasks: [],
-  items: [],
-  links: [],
-  people: [],
-});
-
-// The statuses of the folders (17/11), read once per page, and the one menu that changes a folder's status.
-// The button that opened it and what a pick does stay out of Alpine's reach: a proxied element loses its methods.
-let menuTrigger = null;
-let menuPick = null;
-const folderStatusStore = () => ({
-  list: [],
-  canManage: false,
-  menu: null,
-  query: '',
-  request: null,
-  load() {
-    this.request ??= api.get('/work-folders/statuses', {}, { errorHandler: false })
-      .then((response) => this.set(response.data))
-      .catch(() => { this.request = null; });
-    return this.request;
-  },
-  set(data) {
-    this.list = data?.statuses || [];
-    this.canManage = data?.can_manage === true;
-  },
-  of(name) {
-    return statusOf(this.list, name);
-  },
-  sections() {
-    return statusSections(this.list, this.query);
-  },
-  /** Opened by the button of a card, a line or the folder page; `pick` gets the name chosen, or '' to remove it. */
-  open(key, trigger, current, pick) {
-    if (this.menu?.key === key) {
-      this.close();
-      return;
-    }
-    menuTrigger = trigger;
-    menuPick = pick;
-    this.query = '';
-    this.menu = { key, current: current || '' };
-  },
-  close(focus = false) {
-    if (!this.menu) return;
-    this.menu = null;
-    if (focus) menuTrigger?.focus();
-  },
-  isOpen(key) {
-    return this.menu?.key === key;
-  },
-  isCurrent(status) {
-    return Boolean(this.menu?.current) && statusOf(this.list, this.menu.current)?.name === status.name;
-  },
-  choose(name) {
-    const current = this.menu?.current || '';
-    this.close(true);
-    if (name !== current) menuPick?.(name);
-  },
-  manage() {
-    this.close();
-    window.dispatchEvent(new CustomEvent('folder-statuses-manage'));
-  },
-});
-
-// Where a folder stands, asked once for the header and the « Client journey » of its page.
-const stageRequests = {};
-const stageOf = (folderId) => (stageRequests[folderId] ??= api.get(`/work-folders/${folderId}/processes`, {}, { errorHandler: false })
-  .then((response) => response.data.stage || null)
-  .catch(() => null));
 
 export function workFolderView() {
   // « Tracking » of a team or a client (trou n°10): what the viewer can read below it.
   // Trou n°13: the processes launched on the folder, step by step, and one to launch.
-  Alpine.store('folderStatuses', folderStatusStore());
-
-  // The one « change status » menu of the page (17/11), fixed to the screen beside the button that opened it.
-  Alpine.data('folderStatusMenu', () => ({
-    init() {
-      this.$watch('$store.folderStatuses.menu', (menu) => {
-        if (!menu) return;
-        this.$nextTick(() => {
-          this.place();
-          (this.$el.querySelector('input') || this.$el.querySelector('[aria-checked="true"]') || this.$el.querySelector('button'))?.focus();
-        });
-      });
-    },
-    place() {
-      if (this.$store.folderStatuses.menu && menuTrigger?.isConnected) position(this.$el, menuTrigger, { placement: 'bottom' });
-    },
-    /** Enter in the search field takes the first status shown. */
-    first() {
-      const { open, done } = this.$store.folderStatuses.sections();
-      const status = open[0] || done[0];
-      if (status) this.$store.folderStatuses.choose(status.name);
-    },
-  }));
-
-  // « Statuts des dossiers » (17/11): the list in two sections, reordered by dragging, colors, names, and the
-  // clients of a status removed handed to another one.
-  Alpine.data('folderStatusEditor', () => ({
-    rows: [],
-    targets: {},
-    removing: null,
-    target: '',
-    picking: null,
-    loading: false,
-    saving: false,
-    version: 0,
-    colors: STATUS_COLORS,
-    colorName(color) {
-      return { gray: __('Gray'), blue: __('Blue'), purple: __('Purple'), orange: __('Orange'), yellow: __('Yellow'), green: __('Green'), red: __('Red') }[color] || color;
-    },
-    async open() {
-      Object.assign(this, { rows: [], targets: {}, removing: null, picking: null, loading: true });
-      window.modal.open('folder-statuses');
-      try {
-        // The board says how many clients each status holds.
-        const { data } = await api.get('/work-folders/stages');
-        Alpine.store('folderStatuses').set(data);
-        const counts = {};
-        Object.values(data.folders || {}).forEach((where) => { counts[where.stage] = (counts[where.stage] || 0) + 1; });
-        this.rows = (data.statuses || []).map((status) => ({ ...status, key: status.id, count: counts[status.name] || 0 }));
-      } catch {
-        window.modal.close('folder-statuses');
-        return;
-      } finally {
-        this.loading = false;
-      }
-      if (!this.rows.length) this.add('open');
-    },
-    section(done) {
-      return this.rows.filter((row) => isDone(row) === done);
-    },
-    add(done) {
-      const open = this.section(false).length;
-      const row = {
-        key: 'new-' + Math.random().toString(36).slice(2), id: '', name: '', count: 0,
-        color: done ? 'green' : STATUS_COLORS[open % 5], group: done ? 'won' : 'open',
-      };
-      this.rows = done ? [...this.rows, row] : [...this.section(false), row, ...this.section(true)];
-      this.$nextTick(() => document.getElementById(`folder-status-${row.key}`)?.focus());
-    },
-    /** A row dropped in a section, at a place: an open one dropped among the finished counts as won. */
-    reorder(key, at, done) {
-      const row = this.rows.find((one) => one.key === key);
-      if (!row) return;
-      const moved = { ...row, group: done ? (isDone(row) ? row.group : 'won') : 'open' };
-      const rest = this.rows.filter((one) => one.key !== key);
-      const open = rest.filter((one) => !isDone(one));
-      const finished = rest.filter(isDone);
-      (done ? finished : open).splice(at, 0, moved);
-      this.rows = [...open, ...finished];
-      // Drawn again from scratch: the dragged line was moved by hand, under Alpine's feet.
-      this.version++;
-    },
-    usage(row) {
-      if (!row.count) return __('no client');
-      return row.count === 1 ? __('1 client') : __(':count clients', { ':count': row.count });
-    },
-    remove(row) {
-      if (row.count) {
-        this.removing = row.key;
-        this.target = '';
-        return;
-      }
-      this.drop(row, null);
-    },
-    drop(row, target) {
-      if (row.id) this.targets = { ...this.targets, [row.id]: target || null };
-      this.rows = this.rows.filter((one) => one.key !== row.key);
-      this.removing = null;
-    },
-    /** Where the clients of a removed status may go: a status already saved (a new one has no id yet). */
-    targetsFor(row) {
-      return this.rows.filter((one) => one.id && one.key !== row.key);
-    },
-    canSave() {
-      const names = this.rows.map((row) => row.name.trim().toLowerCase());
-      return !this.saving && !this.loading && names.every(Boolean) && new Set(names).size === names.length;
-    },
-    async save() {
-      if (!this.canSave()) return;
-      this.saving = true;
-      const statuses = this.rows.map((row) => ({ ...(row.id ? { id: row.id } : {}), name: row.name.trim(), color: row.color, group: row.group }));
-      const moves = statusMoves(this.targets, this.rows.map((row) => row.id).filter(Boolean));
-      try {
-        const { data } = await api.put('/work-folders/statuses', { statuses, moves });
-        Alpine.store('folderStatuses').set(data);
-        window.modal.close('folder-statuses');
-        window.dispatchEvent(new CustomEvent('folder-statuses-changed'));
-        toast.success(__('The statuses are saved.'));
-      } finally {
-        this.saving = false;
-      }
-    },
-  }));
-
-  // Where the folder stands (07/11), as its processes last set it: shown under its name. 17/11: as a status,
-  // changed from its menu by whoever may edit the folder, and told as the way the client went.
-  Alpine.data('folderStage', (folderId) => ({
-    folderId,
-    stage: null,
-    async init() {
-      Alpine.store('folderStatuses').load();
-      this.stage = await stageOf(folderId);
-    },
-    async reload() {
-      delete stageRequests[folderId];
-      this.stage = await stageOf(folderId);
-    },
-    status() {
-      return this.stage ? Alpine.store('folderStatuses').of(this.stage.stage) : null;
-    },
-    /** « since 12 days · set by the process “Nouveau prospect” » */
-    origin() {
-      if (!this.stage) return '';
-      const days = daysSince(this.stage.at);
-      const since = days === null ? '' : days < 1 ? __('since today') : days === 1 ? __('since 1 day') : __('since :count days', { ':count': days });
-      const by = this.stage.process
-        ? __('set by the process “:name”', { ':name': this.stage.process })
-        : (this.stage.by ? __('set by hand by :name', { ':name': this.stage.by }) : __('set by hand'));
-      return [since, by].filter(Boolean).join(' · ');
-    },
-    journey() {
-      return statusJourney(Alpine.store('folderStatuses').list, this.stage?.history || [], this.stage?.stage || '');
-    },
-    stepText(step) {
-      const day = step.at ? new Date(step.at * 1000).toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'short' }) : '';
-      if (step.state === 'next') return __('to come');
-      if (step.state === 'current' && !isDone(step.status)) return [day, __('in progress')].filter(Boolean).join(' · ');
-      return day;
-    },
-    openMenu(button) {
-      Alpine.store('folderStatuses').open('folder:' + folderId, button, this.stage?.stage || '', (name) => this.change(name));
-    },
-    async change(name) {
-      try {
-        const response = await api.post(`/work-folders/${folderId}/stage`, { stage: name }, { errorHandler: false });
-        stageRequests[folderId] = Promise.resolve(response.data.stage || null);
-        window.dispatchEvent(new CustomEvent('folder-stage-changed', { detail: { folderId, stage: response.data.stage || null } }));
-      } catch (error) {
-        toast.error(error?.response?.data?.message || __('The stage didn’t change: you may not have the right to edit this folder.'));
-      }
-    },
-  }));
-
   // « Since 2 days · reminder on 24 Nov » (lot 4, 16/11): how long a step under way has waited, its next reminder.
   const waitedText = (step) => {
     if (!step?.started_at) return '';
@@ -806,15 +533,6 @@ export function workFolderView() {
       } finally {
         this.busy = false;
       }
-    },
-
-    /** « Client presentation » (08/11): a presentation of this folder, opened to be prepared and sent. */
-    present() {
-      if (this.busy) return;
-      this.busy = true;
-      api.post(`/work-folders/${folderId}/presentations`, {})
-        .then((response) => { window.location.href = `/app/presentations/${response.data.id}`; })
-        .catch(() => { this.busy = false; });
     },
 
     /** The client's answer received outside Portia (08/11), with what they said. */
@@ -1031,7 +749,7 @@ export function workFolderView() {
         no_presentation: __('The task was closed but no presentation was sent to the client.'),
         folder_forbidden: __('Whoever launched may not add subfolders to this folder.'),
         team_missing: __('The team written in the block no longer exists.'),
-        team_refused: __('The folder could not be put in the team: only a client folder goes in a team, by someone who may move it.'),
+        team_refused: __('The folder could not be put in the team: a team holds projects only, put there by someone who may move them.'),
       }[code] || __('The process stopped here.');
     },
 
@@ -1053,7 +771,7 @@ export function workFolderView() {
    * A team's members, on its page (26/10): the people its folder is shared with, as the
    * share window sets them. Shown to whoever may share the team; refreshed by that window.
    */
-  Alpine.data('teamMembers', (folderId) => ({
+  Alpine.data('teamMembers', (folderId, folderName = '') => ({
     owner: null,
     members: [],
     wholeWorkspace: false,
@@ -1081,9 +799,14 @@ export function workFolderView() {
 
     apply(state) {
       this.canShare = Boolean(state?.grants);
-      this.owner = state?.owner || null;
+      // The owner's e-mail, as the workspace knows it, under their name like everyone else's.
+      const ownerId = String(state?.owner?.id || '');
+      this.owner = state?.owner ? {
+        ...state.owner,
+        email: state.owner.email
+          || (state.workspace_members || []).find((member) => String(member.id) === ownerId)?.email || '',
+      } : null;
       this.wholeWorkspace = Boolean(state?.grants?.workspace);
-      const ownerId = String(this.owner?.id || '');
       this.members = (state?.grants?.members || []).map((grant) => grant.user).filter((user) => String(user.id) !== ownerId);
     },
 
@@ -1092,7 +815,7 @@ export function workFolderView() {
     },
 
     add() {
-      window.openResourceAccessPanel?.('work_folder', folderId);
+      openProjectShare({ kind: 'team', id: folderId, name: folderName });
     },
   }));
 
@@ -1116,10 +839,6 @@ export function workFolderView() {
 
     credits(value) {
       return new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 0 }).format(Number(value || 0));
-    },
-
-    share(row) {
-      return row.budget ? Math.round((row.credits * 100) / row.budget) : 0;
     },
 
     date(timestamp) {
@@ -1157,1317 +876,13 @@ export function workFolderView() {
     },
   }));
 
-  Alpine.data('workFolders', () => ({
-    ...folderMover(),
-    // Lot 4 (09/11): a type kept from the filter bar (clients, projects, teams), the list flat while set.
-    typeFilter: '',
-    folders: [],
-    rootFolders: [],
-    canCreateTeam: false,
-    selectedFolderId: null,
-    selectedFolder: null,
-    view: 'tree',
-    // The board by stage (08/11): the stages in order, and where each folder stands.
-    board: { stages: [], folders: {} },
-    // The card being dragged on the board, and the column under it (08/11).
-    dragging: null,
-    dropOn: null,
-    // The clients with no status (pipeline, 10/11): a narrow strip first, opened into a column on demand (17/11).
-    showUnstaged: false,
-    // The list sorted by status, in the order of the list of statuses (17/11).
-    statusSort: false,
-    expanded: {},
-    sort: 'recent',
-    isLoading: true,
-    isLoadingMore: false,
-    hasMore: false,
-    nextCursor: '',
-    fetchRequestId: 0,
-    inspectorLoading: false,
-    inspectorRequestId: 0,
-    inspector: blankInspector(),
-    isProcessing: false,
-    isGeneratingSystem: false,
-    isApplyingSystem: false,
-    workSystemGenerationStep: 0,
-    workSystemGenerationTimer: null,
-    deletingId: null,
-    trashTarget: null,
-    purgeTarget: null,
-    query: '',
-    creationMode: 'manual',
-    workSystemStep: 1,
-    model: blankFolder(),
-    systemDraftModel: blankWorkSystemDraft(),
-    systemDraft: null,
-    systemDraftCatalog: [],
-    systemBlueprintJson: '',
-    editingPhaseKey: null,
-    editingPhaseTitle: '',
-
-    init() {
-      const params = new URLSearchParams(window.location.search);
-      // Lot 4 (09/11): the address speaks the filter bar's words (layout, show, type), read by both;
-      // ?view= still opens the view it named.
-      const type = params.get('type');
-      if (['client', 'project', 'team'].includes(type)) {
-        this.typeFilter = type;
-      }
-      const requestedView = params.get('layout') === 'stages'
-        ? 'stages'
-        : (params.get('show') || params.get('view') || this.viewFromLegacyType(type) || this.view);
-      this.view = this.normalizeView(requestedView);
-      this.query = params.get('query') || '';
-      if (requestedView !== this.view || params.has('view')) {
-        this.replaceUrl();
-      }
-      this.fetch({ reset: true });
-      this.fetchRootFolders();
-      Alpine.store('folderStatuses').load();
-      // A status renamed or removed takes its clients along (17/11): the page reads them again.
-      window.addEventListener('folder-statuses-changed', () => this.fetch({ reset: true }));
-      // Back from the folder just created (16/11): the browser shows the list it kept, without it.
-      window.addEventListener('avatawork:bfcache-restored', () => {
-        this.fetch({ reset: true });
-        this.fetchRootFolders();
-      });
-      this.$watch('query', () => {
-        this.replaceUrl();
-        this.fetch({ reset: true });
-      });
-
-      if (params.has('create')) {
-        window.requestAnimationFrame(() => {
-          this.openCreate(params.get('type') || 'client', params.get('parent_id') || '');
-        });
-      }
-    },
-
-    fetch({ reset = true } = {}) {
-      if (!reset && (!this.hasMore || this.isLoadingMore)) {
-        return Promise.resolve();
-      }
-
-      const requestId = ++this.fetchRequestId;
-
-      if (this.view === 'stages') {
-        this.isLoading = true;
-        return api.get('/work-folders/stages', this.showUnstaged ? { unstaged: 1 } : {})
-          .then((response) => {
-            if (requestId !== this.fetchRequestId) return;
-            this.board = response.data;
-            Alpine.store('folderStatuses').set(response.data);
-          })
-          .finally(() => {
-            if (requestId === this.fetchRequestId) this.isLoading = false;
-          });
-      }
-
-      if (reset) {
-        this.isLoading = true;
-        this.nextCursor = '';
-        this.hasMore = false;
-      } else {
-        this.isLoadingMore = true;
-      }
-
-      return api.get('/work-folders', this.params({ reset }))
-        .then((response) => {
-          if (requestId !== this.fetchRequestId) {
-            return null;
-          }
-
-          const folders = (response.data.data || []).map(withTitle).map((folder) => ({ ...folder, _depth: 0 }));
-          if (reset) {
-            this.expanded = {};
-          }
-          this.folders = reset ? folders : [...this.folders, ...folders];
-          this.hasMore = Boolean(response.data.has_more);
-          this.nextCursor = response.data.next_cursor || '';
-
-          // The preview lives in the Details pane: only worth fetching
-          // while that pane is showing.
-          if (reset && window.sidebar?.isOpen('details')) {
-            const selected = this.selectedFolderId
-              ? this.folders.find((folder) => folder.id === this.selectedFolderId)
-              : null;
-
-            this.selectFolder(selected || this.folders[0] || null, { force: !selected });
-          }
-
-          return null;
-        })
-        .finally(() => {
-          if (requestId === this.fetchRequestId) {
-            this.isLoading = false;
-            this.isLoadingMore = false;
-          }
-        });
-    },
-
-    loadMore() {
-      return this.fetch({ reset: false });
-    },
-
-    /** Every folder a new one can go into: clients and projects, by path. */
-    async fetchRootFolders() {
-      const response = await api.get('/work-folders/paths');
-      this.rootFolders = response.data.data || [];
-      this.canCreateTeam = response.data.can_create_team === true;
-    },
-
-    /** The teams a client can go into (trou n°7). */
-    teams() {
-      return this.rootFolders.filter((folder) => folder.type === 'team');
-    },
-
-    afterMove() {
-      this.fetch({ reset: true });
-      this.fetchRootFolders();
-    },
-
-    /** The parent picked in the creation form, to say what the new folder becomes. */
-    selectedParent() {
-      return this.rootFolders.find((folder) => folder.id === this.model.parent_id) || null;
-    },
-
-    /** The tree shows the top level and opens on demand; a search or a type lists matches with their path. */
-    isTree() {
-      return this.view === 'tree' && !this.query.trim() && !this.typeFilter;
-    },
-
-    /** The filter bar changed (lot 4, 09/11): the five views became a layout and two filters. */
-    onFilters(detail = {}) {
-      const query = detail.query || '';
-      const type = detail.type || '';
-      const view = detail.layout === 'stages' ? 'stages' : (detail.show || 'tree');
-      const typeChanged = type !== this.typeFilter;
-      this.typeFilter = type;
-      if (view !== this.view) {
-        this.query = query;
-        this.setView(view);
-        return;
-      }
-      if (query !== this.query) {
-        // The query watcher fetches.
-        this.query = query;
-        return;
-      }
-      if (typeChanged) {
-        this.fetch({ reset: true });
-      }
-    },
-
-    params({ reset = true } = {}) {
-      const params = {
-        limit: 20,
-        include_stats: 1,
-        sort: this.sort,
-        view: this.view,
-      };
-
-      if (this.view === 'tree') {
-        params.view = 'all';
-        params.sort = 'name:asc';
-        if (!this.query.trim() && !this.typeFilter) {
-          params.root = 1;
-        }
-      }
-
-      if (this.typeFilter) {
-        params.type = this.typeFilter;
-      }
-
-      if (this.query.trim()) {
-        params.query = this.query.trim();
-      }
-
-      if (!reset && this.nextCursor) {
-        params.cursor = this.nextCursor;
-      }
-
-      return params;
-    },
-
-    views() {
-      return [
-        {
-          id: 'tree',
-          label: __('Tree'),
-          icon: 'ti ti-binary-tree-2',
-          description: __('Clients, their projects and subfolders. Open a line to see what it holds.'),
-        },
-        {
-          id: 'actionable',
-          label: __('To handle'),
-          icon: 'ti ti-list-check',
-          description: __('Folders with open tasks, items or recent signals.'),
-        },
-        {
-          id: 'recent',
-          label: __('Recent'),
-          icon: 'ti ti-clock',
-          description: __('Most recently active folders, newest first.'),
-        },
-        {
-          id: 'stages',
-          label: __('By stage'),
-          icon: 'ti ti-layout-kanban',
-          description: __('Where each folder stands, as its processes set it. The columns follow the order of the processes.'),
-        },
-        {
-          id: 'shared_with_me',
-          label: __('Shared with me'),
-          icon: 'ti ti-user-share',
-          description: __('Folders you can access through direct or workspace sharing, even if their parent stays hidden.'),
-        },
-      ];
-    },
-
-    /** Reached from the link under the list, not from the tabs. */
-    trashView() {
-      return {
-        id: 'trash',
-        label: __('Trash'),
-        icon: 'ti ti-trash',
-        description: __('Deleted folders, kept for 30 days before they’re automatically purged.'),
-      };
-    },
-
-    currentView() {
-      if (this.view === 'trash') {
-        return this.trashView();
-      }
-      return this.views().find((view) => view.id === this.view) || this.views()[0];
-    },
-
-    currentViewDescription() {
-      return this.currentView().description;
-    },
-
-    setView(view) {
-      const nextView = this.normalizeView(view);
-      if (nextView === this.view) {
-        return;
-      }
-
-      this.view = nextView;
-      this.replaceUrl();
-      this.fetch({ reset: true });
-    },
-
-    setType(type) {
-      this.setView(this.viewFromLegacyType(type) || 'all');
-    },
-
-    normalizeView(view) {
-      // The old cuts by type all live in the tree now.
-      if (['systems', 'clients', 'projects', 'unfiled', 'all'].includes(view)) {
-        return 'tree';
-      }
-
-      const views = ['tree', 'actionable', 'recent', 'stages', 'shared_with_me', 'trash'];
-      return views.includes(view) ? view : 'tree';
-    },
-
-    viewFromLegacyType(type) {
-      return ['client', 'project', 'system'].includes(type) ? 'tree' : null;
-    },
-
-    /**
-     * The pipeline (10/11, after Yves found the board unclear): the clients only, a column per status in the
-     * order of the list of statuses (17/11), the finished ones (won, lost) together in a last quieter column.
-     * Each card says how far its process has gone, what is under way and who holds it.
-     */
-    pipeline() {
-      const named = Object.fromEntries(this.rootFolders.map((folder) => [folder.id, folder]));
-      const placed = Object.entries(this.board.folders || {})
-        .filter(([id]) => named[id]?.type === 'client' && this.onBoard(named[id]))
-        .map(([id, where]) => ({
-          ...named[id], ...where, href: `/app/work-folders/${id}`, since: where.at,
-          stats: { run: where.run || null, late_tasks_count: where.late_tasks_count || 0, people: where.people || [] },
-        }))
-        .sort((left, right) => (right.since || 0) - (left.since || 0));
-
-      return boardColumns(this.board.statuses || [], this.board.stages || [], placed);
-    },
-
-    /** Under a card's name: its process and step, where its status came from, or its team. */
-    cardLine(folder) {
-      const run = this.runOf(folder);
-      if (run) {
-        return `${run.name} · ` + __('step :current of :total', { ':current': Math.min(run.done + 1, run.total), ':total': run.total });
-      }
-      if (folder.stage) return folder.process || __('Added by hand');
-
-      return folder.path !== folder.name ? folder.path.split(' / ').slice(0, -1).join(' / ') : '';
-    },
-
-    /** « since 6 d » on a card. */
-    cardSince(folder) {
-      const days = daysSince(folder.since);
-      if (days === null) return '';
-      return days === 0 ? __('since today') : __('since :count d', { ':count': days });
-    },
-
-    /** « Won on 12 Nov » on a finished card. */
-    cardEnded(folder) {
-      const day = folder.since ? new Date(folder.since * 1000).toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'short' }) : '';
-      return day ? __(':status on :date', { ':status': folder.stage, ':date': day }) : folder.stage;
-    },
-
-    /** The status menu of a card, a line, or anything else on this page that says where a client stands. */
-    openStatusMenu(folderId, current, button) {
-      Alpine.store('folderStatuses').open(folderId, button, current, (name) => this.placeFolder(folderId, name));
-    },
-
-    onBoard(folder) {
-      const query = this.query.trim().toLowerCase();
-
-      return !query || folder.path.toLowerCase().includes(query);
-    },
-
-    unstaged() {
-      return this.rootFolders
-        .filter((folder) => folder.type === 'client' && !this.board.folders?.[folder.id] && this.onBoard(folder))
-        .map((folder) => ({ ...folder, href: `/app/work-folders/${folder.id}`, stats: this.board.others?.[folder.id] || {} }));
-    },
-
-    /** The clients the board shows, by id, and the words of its sheet. */
-    boardNamed() {
-      return Object.fromEntries(this.rootFolders.filter((folder) => folder.type === 'client' && this.onBoard(folder)).map((folder) => [folder.id, folder]));
-    },
-
-    boardWords() {
-      return {
-        head: [__('Folder'), p__('tracking', 'Stage'), __('Since'), __('Process under way'), __('Step under way'), __('With')],
-        yes: p__('process', 'Yes'), no: p__('process', 'No'),
-        day: (at) => new Date(at * 1000).toLocaleDateString(document.documentElement.lang || undefined),
-      };
-    },
-
-    /** The board handed out as a sheet (11/11): the clients shown, their answers and the date of each status. */
-    async exportBoard() {
-      const board = this.view === 'stages' ? this.board : (await api.get('/work-folders/stages')).data;
-      const lines = boardSheet(board, this.boardNamed(), this.boardWords());
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(new Blob([sheetText(lines)], { type: 'text/csv;charset=utf-8' }));
-      link.download = __('folders-tracking') + '.csv';
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-    },
-
-    /** The « No status » strip opened into a column, or closed; its cards' figures are fetched the first time (10/11). */
-    toggleUnstaged() {
-      this.showUnstaged = !this.showUnstaged;
-      if (!this.showUnstaged || Object.keys(this.board.others || {}).length) return;
-      // Asked for quietly: the board stays in place while the figures come.
-      api.get('/work-folders/stages', { unstaged: 1 })
-        .then((response) => { this.board = { ...this.board, others: response.data.others || {} }; })
-        .catch(() => {});
-    },
-
-    /** The list's lines in the order of the statuses (17/11), each opened folder kept under its parent. */
-    listFolders() {
-      if (!this.statusSort) return this.folders;
-      const statuses = Alpine.store('folderStatuses').list;
-      const rank = (folder) => {
-        const at = statuses.findIndex((status) => status.name === statusOf(statuses, folder.stats?.stage)?.name);
-        return at < 0 ? (folder.stats?.stage ? statuses.length : statuses.length + 1) : at;
-      };
-      let top = 0;
-
-      return this.folders
-        .map((folder, at) => {
-          if (!folder._depth) top = rank(folder);
-          return { folder, top, at };
-        })
-        .sort((one, other) => one.top - other.top || one.at - other.at)
-        .map((line) => line.folder);
-    },
-
-    canEditFolder(folder) {
-      return folder.access?.capabilities?.edit !== false;
-    },
-
-    /** A line's status changed from its pill (17/11). */
-    openListStatus(folder, button) {
-      Alpine.store('folderStatuses').open(folder.id, button, folder.stats?.stage || '', async (stage) => {
-        try {
-          const response = await api.post(`/work-folders/${folder.id}/stage`, { stage }, { errorHandler: false });
-          const line = this.folders.find((one) => one.id === folder.id);
-          if (line) line.stats = { ...line.stats, stage: response.data.stage?.stage || null, stage_at: response.data.stage?.at || null };
-        } catch (error) {
-          toast.error(error?.response?.data?.message || __('The stage didn’t change: you may not have the right to edit this folder.'));
-        }
-      });
-    },
-
-    /** « 6 days » in the list's « Since » column. */
-    listSince(folder) {
-      const days = daysSince(folder.stats?.stage_at);
-      if (days === null || !folder.stats?.stage) return '';
-      return days < 1 ? __('today') : days === 1 ? __('1 day') : __(':count days', { ':count': days });
-    },
-
-    /** A folder moved to another column, by hand (08/11): shown at once, put back if the server refuses. */
-    async placeFolder(folderId, stage) {
-      // The card dropped is drawn again in its new column: its own « dragend » never comes (10/11).
-      this.dragging = null;
-      if (!folderId || (this.board.folders?.[folderId]?.stage || '') === stage) return;
-      const before = this.board.folders[folderId];
-      const folders = { ...this.board.folders };
-      // The card keeps its figures (process, tasks, people) while its status changes.
-      const figures = before || this.board.others?.[folderId] || {};
-      if (stage) folders[folderId] = { ...figures, stage, process: '', by: '', at: Math.floor(Date.now() / 1000) };
-      else delete folders[folderId];
-      this.board = { ...this.board, folders };
-      try {
-        const response = await api.post(`/work-folders/${folderId}/stage`, { stage }, { errorHandler: false });
-        const placed = { ...this.board.folders };
-        if (response.data.stage) placed[folderId] = { ...figures, ...response.data.stage };
-        this.board = { ...this.board, folders: placed };
-      } catch (error) {
-        const back = { ...this.board.folders };
-        if (before) back[folderId] = before;
-        else delete back[folderId];
-        this.board = { ...this.board, folders: back };
-        toast.error(error?.response?.data?.message || __('The stage didn’t change: you may not have the right to edit this folder.'));
-      }
-    },
-
-    hasChildren(folder) {
-      return this.stat(folder, 'children_count') > 0;
-    },
-
-    isExpanded(folder) {
-      return Boolean(this.expanded[folder.id]);
-    },
-
-    /** Opens a line of the tree in place, or folds it with everything under it. */
-    toggleFolder(folder) {
-      const index = this.folders.findIndex((item) => item.id === folder.id);
-      if (index < 0) {
-        return Promise.resolve();
-      }
-
-      if (this.isExpanded(folder)) {
-        let end = index + 1;
-        while (end < this.folders.length && this.folders[end]._depth > folder._depth) {
-          delete this.expanded[this.folders[end].id];
-          end += 1;
-        }
-        this.folders.splice(index + 1, end - index - 1);
-        delete this.expanded[folder.id];
-        return Promise.resolve();
-      }
-
-      this.expanded[folder.id] = 'loading';
-      // ponytail: first 50 children of a folder; paginate here if one holds more.
-      return api.get('/work-folders', {
-        view: 'all', parent_id: folder.id, include_stats: 1, sort: 'name:asc', limit: 50,
-      })
-        .then((response) => {
-          const at = this.folders.findIndex((item) => item.id === folder.id);
-          if (at < 0 || this.expanded[folder.id] !== 'loading') {
-            return;
-          }
-          const children = (response.data.data || [])
-            .map(withTitle)
-            .map((child) => ({ ...child, _depth: (folder._depth || 0) + 1 }));
-          this.folders.splice(at + 1, 0, ...children);
-          this.expanded[folder.id] = true;
-        })
-        .catch(() => {
-          delete this.expanded[folder.id];
-        });
-    },
-
-    rowIndent(folder) {
-      // The whole line steps in, so each level reads as sitting inside the one above.
-      return this.isTree() && folder._depth ? `margin-inline-start: ${folder._depth * 1.75}rem` : '';
-    },
-
-    replaceUrl() {
-      const params = new URLSearchParams(window.location.search);
-      // The filter bar's words (lot 4, 09/11); « view » is left for the trash.
-      params.delete('view');
-      params.delete('layout');
-      params.delete('show');
-      params.delete('type');
-      if (this.view === 'trash') {
-        params.set('view', 'trash');
-      } else if (this.view === 'stages') {
-        params.set('layout', 'stages');
-      } else if (this.view && this.view !== 'tree') {
-        params.set('show', this.view);
-      }
-      if (this.typeFilter) {
-        params.set('type', this.typeFilter);
-      }
-
-      if (this.query.trim()) {
-        params.set('query', this.query.trim());
-      } else {
-        params.delete('query');
-      }
-
-      const query = params.toString();
-      window.history.replaceState({}, '', query ? `${window.location.pathname}?${query}` : window.location.pathname);
-    },
-
-    selectFolder(folder, { force = false } = {}) {
-      if (!folder) {
-        this.selectedFolderId = null;
-        this.selectedFolder = null;
-        this.inspectorLoading = false;
-        this.inspector = blankInspector();
-        return;
-      }
-
-      const changed = this.selectedFolderId !== folder.id;
-      this.selectedFolderId = folder.id;
-      this.selectedFolder = folder;
-
-      if (this.view === 'trash') {
-        this.inspectorLoading = false;
-        this.inspector = blankInspector();
-        return;
-      }
-
-      if (changed || force) {
-        this.fetchInspector(folder);
-      }
-    },
-
-    fetchInspector(folder) {
-      const requestId = ++this.inspectorRequestId;
-      this.inspectorLoading = true;
-      this.inspector = blankInspector();
-      const clientId = this.folderClientId(folder);
-
-      const requests = {
-        children: api.get(`/work-folders/${folder.id}/children`, { limit: 4 }),
-        links: api.get(`/work-folders/${folder.id}/links`, { limit: 3 }),
-      };
-
-      if (folder.type === 'project') {
-        requests.tasks = api.get(`/work-folders/${folder.id}/tasks`, { limit: 4, open: 1 });
-        requests.items = api.get(`/work-folders/${folder.id}/items`, { limit: 3 });
-      }
-
-      if (clientId) {
-        requests.people = api.get(`/work-folders/${clientId}/contacts`, { limit: 3 });
-      }
-
-      return Promise.allSettled(Object.entries(requests).map(([key, promise]) => (
-        promise.then((response) => [key, response.data.data || []])
-      )))
-        .then((results) => {
-          if (requestId !== this.inspectorRequestId || this.selectedFolderId !== folder.id) {
-            return;
-          }
-
-          const inspector = blankInspector();
-          results.forEach((result) => {
-            if (result.status === 'fulfilled') {
-              const [key, data] = result.value;
-              inspector[key] = data;
-            }
-          });
-
-          this.inspector = inspector;
-        })
-        .finally(() => {
-          if (requestId === this.inspectorRequestId) {
-            this.inspectorLoading = false;
-          }
-        });
-    },
-
-    openSelectedInChat() {
-      if (!this.selectedFolderId) {
-        return;
-      }
-
-      window.location.href = `/app/chat?work_folder_id=${this.selectedFolderId}`;
-    },
-
-    stat(folder, key) {
-      return Number(folder?.stats?.[key] || 0);
-    },
-
-    statLabel(folder, key, singular, plural) {
-      const count = this.stat(folder, key);
-      return `${count} ${count > 1 ? plural : singular}`;
-    },
-
-    folderClientId(folder) {
-      if (folder?.type === 'client') {
-        return folder.id;
-      }
-
-      return folder?.root_client?.id || null;
-    },
-
-    folderPath,
-
-    activityAt(folder) {
-      return folder?.stats?.last_activity_at || folder?.updated_at || folder?.created_at || null;
-    },
-
-    inspectorLinkCategoryDefinitions() {
-      return [
-        {
-          id: 'conversations',
-          label: __('Conversations'),
-          description: __('Chat conversations linked to the folder.'),
-          icon: 'ti ti-message-circle',
-          iconKey: 'chat',
-          color: 'bg-linear-to-br from-[#00A6FB] to-[#006ABF]',
-        },
-        {
-          id: 'documents',
-          label: __('Documents'),
-          description: __('Documents linked to the folder.'),
-          icon: 'ti ti-pencil',
-          iconKey: 'writer',
-          color: 'bg-linear-to-br from-[#FCBF49] to-[#F77F00]',
-        },
-        {
-          id: 'images',
-          label: __('Images'),
-          description: __('Images linked to the folder.'),
-          icon: 'ti ti-photo',
-          iconKey: 'imagine',
-          color: 'bg-linear-to-br from-[#E6C0FE] to-[#984CF8]',
-        },
-        {
-          id: 'videos',
-          label: __('Videos'),
-          description: __('Videos linked to the folder.'),
-          icon: 'ti ti-player-play-filled',
-          iconKey: 'video',
-          color: 'bg-linear-to-br from-[#FF188F] to-[#F38383]',
-        },
-        {
-          id: 'transcriptions',
-          label: __('Meetings'),
-          description: __('Transcriptions, summaries and meeting notes linked to the folder.'),
-          icon: 'ti ti-headphones',
-          iconKey: 'transcriber',
-          color: 'bg-linear-to-br from-[#30C862] to-[#00A6FB]',
-        },
-        {
-          id: 'speeches',
-          label: __('Voice-over'),
-          description: __('Generated voices linked to the folder.'),
-          icon: 'ti ti-microphone',
-          iconKey: 'voiceover',
-          color: 'bg-linear-to-br from-[#BCE143] to-[#30C862]',
-        },
-        {
-          id: 'isolated_voices',
-          label: __('Isolated voices'),
-          description: __('Cleaned-up voices linked to the folder.'),
-          icon: 'ti ti-wave-sine',
-          iconKey: 'voice-isolator',
-          color: 'bg-linear-to-br from-[#6283FB] to-[#C883F3]',
-        },
-        {
-          id: 'classifications',
-          label: __('Classifications'),
-          description: __('Classification reports linked to the folder.'),
-          icon: 'ti ti-list-details',
-          iconKey: 'classifier',
-          color: 'bg-linear-to-br from-[#E562FB] to-[#F8C06D]',
-        },
-        {
-          id: 'compositions',
-          label: __('Music tracks'),
-          description: __('Music, sound effects and tracks linked to the folder.'),
-          icon: 'ti ti-music',
-          iconKey: 'composer',
-          color: 'bg-linear-to-br from-[#600989] to-[#CF83F3]',
-        },
-        {
-          id: 'sources',
-          label: __('Sources'),
-          description: __('Sources and reference links.'),
-          icon: 'ti ti-database',
-          color: 'bg-linear-to-br from-[#64748B] to-[#111827]',
-        },
-        {
-          id: 'assistants',
-          label: __('Assistants'),
-          description: __('Assistants linked to the folder.'),
-          icon: 'ti ti-robot',
-          color: 'bg-linear-to-br from-[#14B8A6] to-[#0F766E]',
-        },
-        {
-          id: 'files',
-          label: __('Files'),
-          description: __('Files attached to the folder.'),
-          icon: 'ti ti-file',
-          color: 'bg-linear-to-br from-[#94A3B8] to-[#475569]',
-        },
-        {
-          id: 'library',
-          label: __('Library'),
-          description: __('Other Library items.'),
-          icon: 'ti ti-files',
-          color: 'bg-linear-to-br from-[#A78BFA] to-[#6D28D9]',
-        },
-      ];
-    },
-
-    inspectorLinkCategoryId(link) {
-      const object = link?.metadata?.resource_object || link?.resolved_object || '';
-
-      if (link?.type === 'conversation' || object === 'conversation') {
-        return 'conversations';
-      }
-
-      if (link?.type === 'assistant' || object === 'assistant') {
-        return 'assistants';
-      }
-
-      if (link?.type === 'source' || object === 'link_unit') {
-        return 'sources';
-      }
-
-      if (link?.type === 'file' || object === 'file_unit') {
-        return 'files';
-      }
-
-      return {
-        document: 'documents',
-        code_document: 'documents',
-        image: 'images',
-        video: 'videos',
-        transcription: 'transcriptions',
-        speech: 'speeches',
-        isolated_voice: 'isolated_voices',
-        classification: 'classifications',
-        composition: 'compositions',
-      }[object] || (link?.type === 'library_item' ? 'documents' : 'library');
-    },
-
-    inspectorLinkCategory(link) {
-      const definitions = this.inspectorLinkCategoryDefinitions();
-
-      return definitions
-        .find((category) => category.id === this.inspectorLinkCategoryId(link))
-        || definitions[definitions.length - 1];
-    },
-
-    inspectorLinkTitle(link) {
-      return link?.resolved_title
-        || link?.title
-        || link?.resource_id
-        || __('Linked item');
-    },
-
-    inspectorLinkMeta(link) {
-      return link?.resolved_description
-        || link?.type_label
-        || this.inspectorLinkCategory(link)?.label
-        || link?.type
-        || __('Linked item');
-    },
-
-    inspectorLinkHref(link) {
-      if (link?.href) {
-        return link.href;
-      }
-
-      if (link?.metadata?.resource_href) {
-        return link.metadata.resource_href;
-      }
-
-      const sourceQuery = link?.type === 'file' ? '?type=file' : '?type=link';
-
-      return {
-        conversation: `/app/chat/${link?.resource_id || ''}`,
-        assistant: `/app/assistants/${link?.resource_id || ''}`,
-        source: `/app/sources${sourceQuery}`,
-        file: `/app/sources${sourceQuery}`,
-        library_item: '/app/library',
-      }[link?.type] || '#';
-    },
-
-    inspectorLinkIsOpenable(link) {
-      const href = this.inspectorLinkHref(link);
-      return Boolean(href && href !== '#' && !href.endsWith('/'));
-    },
-
-    openCreate(type = 'client', parentId = '') {
-      this.creationMode = 'manual';
-      this.model = { ...blankFolder(), type, parent_id: parentId };
-      this.resetWorkSystemDraft();
-      window.modal.open('create-work-folder');
-    },
-
-    openCreateWithAi() {
-      this.creationMode = 'ai';
-      this.model = blankFolder();
-      this.resetWorkSystemDraft();
-      this.workSystemStep = 1;
-      window.modal.open('create-work-folder');
-    },
-
-    setCreationMode(mode) {
-      this.creationMode = mode === 'ai' ? 'ai' : 'manual';
-      if (this.creationMode === 'ai') {
-        this.workSystemStep = 1;
-      }
-    },
-
-    workSystemSteps() {
-      return [
-        { id: 1, label: __('Scoping'), hint: __('Need'), icon: 'ti ti-target-arrow' },
-        { id: 2, label: __('Context'), hint: __('Constraints'), icon: 'ti ti-adjustments-horizontal' },
-        { id: 3, label: __('Draft'), hint: __('Approval'), icon: 'ti ti-checkup-list' },
-      ];
-    },
-
-    setWorkSystemStep(step) {
-      this.workSystemStep = Math.min(3, Math.max(1, Number(step) || 1));
-    },
-
-    nextWorkSystemStep() {
-      if (!this.canAdvanceWorkSystemStep()) {
-        return;
-      }
-
-      this.setWorkSystemStep(this.workSystemStep + 1);
-    },
-
-    previousWorkSystemStep() {
-      this.setWorkSystemStep(this.workSystemStep - 1);
-    },
-
-    canAdvanceWorkSystemStep() {
-      if (this.workSystemStep === 1) {
-        return this.systemDraftModel.prompt.trim().length > 0;
-      }
-
-      return true;
-    },
-
-    /** Row menu "Details": preview the folder in the right-hand pane. */
-    openDetails(folder) {
-      this.selectFolder(folder);
-      window.sidebar.open('details');
-    },
-
-    /** Figures under a row's name: type, parent, and what the folder holds. */
-    rowMeta(folder) {
-      return [
-        folder.type_label || folder.type,
-        // In the tree the indentation already says where a folder sits.
-        this.isTree() ? null : ((folder.ancestors || []).map((ancestor) => ancestor.name).join(' / ') || null),
-        this.stat(folder, 'children_count') > 0
-          ? ({
-            client: () => this.statLabel(folder, 'children_count', __('project'), __('projects')),
-            team: () => this.statLabel(folder, 'children_count', __('client'), __('clients')),
-          }[folder.type] || (() => this.statLabel(folder, 'children_count', __('subfolder'), __('subfolders'))))()
-          : null,
-      ].filter(Boolean).join(' · ');
-    },
-
-    // The list's columns (lot 4, 09/11): the process under way and how far.
-    runOf(folder) {
-      return folder.stats?.run || null;
-    },
-
-    runShare(folder) {
-      const run = this.runOf(folder);
-
-      return run ? Math.round(100 * run.done / Math.max(1, run.total)) : 0;
-    },
-
-    runText(folder) {
-      const run = this.runOf(folder);
-      if (!run) {
-        return '';
-      }
-
-      // The steps done, as the bar beside it (09/11: « 2/2 » by a half bar read as finished).
-      return [`${run.done}/${run.total}`, run.current].filter(Boolean).join(' · ');
-    },
-
-    lateCount(folder) {
-      return Number(folder.stats?.late_tasks_count || 0);
-    },
-
-    people(folder) {
-      return folder.stats?.people || [];
-    },
-
-    /** sections/empty.twig offers "reset filters" when this is true. */
-    get isFiltered() {
-      return this.query.trim() !== '' || this.typeFilter !== '';
-    },
-
-    create() {
-      if (this.isProcessing) {
-        return;
-      }
-
-      this.isProcessing = true;
-      api.post('/work-folders', this.payload({
-        ...this.model,
-        // A BU stays at the top; a client goes at the top or into a BU.
-        parent_id: this.model.type === 'team' ? '' : this.model.parent_id,
-      }))
-        .then((response) => {
-          toast.success(__('Folder created.'));
-          if (this.model.type === 'team') {
-            // A BU is seen by its members only: choose them right away.
-            window.modal.close();
-            this.fetch({ reset: true });
-            this.fetchRootFolders();
-            window.openResourceAccessPanel?.('work_folder', response.data.id);
-            return;
-          }
-          window.location.href = response.data.href || `/app/work-folders/${response.data.id}`;
-        })
-        .finally(() => {
-          this.isProcessing = false;
-        });
-    },
-
-    generateWorkSystemDraft() {
-      if (this.isGeneratingSystem || !this.systemDraftModel.prompt.trim()) {
-        return;
-      }
-
-      this.isGeneratingSystem = true;
-      this.startWorkSystemGenerationProgress();
-      api.post('/work-systems/drafts', this.payload(this.systemDraftModel))
-        .then((response) => {
-          this.systemDraft = response.data.blueprint || null;
-          this.systemDraftCatalog = response.data.catalog || [];
-          this.systemBlueprintJson = JSON.stringify(this.systemDraft, null, 2);
-          this.workSystemStep = 3;
-          toast.success(__('Draft generated.'));
-        })
-        .finally(() => {
-          this.isGeneratingSystem = false;
-          this.stopWorkSystemGenerationProgress();
-        });
-    },
-
-    startWorkSystemGenerationProgress() {
-      this.stopWorkSystemGenerationProgress();
-      this.workSystemGenerationStep = 0;
-      this.workSystemGenerationTimer = window.setInterval(() => {
-        this.workSystemGenerationStep = (this.workSystemGenerationStep + 1) % this.workSystemGenerationMessages().length;
-      }, 2400);
-    },
-
-    stopWorkSystemGenerationProgress() {
-      if (this.workSystemGenerationTimer) {
-        window.clearInterval(this.workSystemGenerationTimer);
-        this.workSystemGenerationTimer = null;
-      }
-    },
-
-    workSystemGenerationMessages() {
-      return [
-        __('Analyzing the need and context...'),
-        __('Identifying the folder’s steps...'),
-        __('Organizing tasks and deliverables...'),
-        __('Preparing the draft for approval...'),
-      ];
-    },
-
-    workSystemGenerationMessage() {
-      const messages = this.workSystemGenerationMessages();
-      return messages[this.workSystemGenerationStep] || messages[0];
-    },
-
-    applyWorkSystemDraft() {
-      if (this.isApplyingSystem || !this.systemBlueprintJson.trim()) {
-        return;
-      }
-
-      const blueprint = this.normalizedSystemDraft();
-      if (!blueprint) {
-        return;
-      }
-
-      this.isApplyingSystem = true;
-      api.post('/work-systems', { blueprint })
-        .then((response) => {
-          toast.success(__('Client folder created.'));
-          window.location.href = response.data.root_folder_href || `/app/work-folders/${response.data.root_folder_id}`;
-        })
-        .finally(() => {
-          this.isApplyingSystem = false;
-        });
-    },
-
-    parseSystemBlueprint() {
-      try {
-        return JSON.parse(this.systemBlueprintJson);
-      } catch (error) {
-        toast.error(__('The JSON draft is invalid.'));
-        return null;
-      }
-    },
-
-    normalizedSystemDraft() {
-      if (this.systemDraft && typeof this.systemDraft === 'object') {
-        return this.cloneWorkSystemDraft(this.systemDraft);
-      }
-
-      return this.parseSystemBlueprint();
-    },
-
-    cloneWorkSystemDraft(draft) {
-      if (!draft || typeof draft !== 'object') {
-        return null;
-      }
-
-      try {
-        return JSON.parse(JSON.stringify(draft));
-      } catch (error) {
-        return null;
-      }
-    },
-
-    workSystemTypeLabel(type) {
-      const labels = {
-        phase: __('Project'),
-        task: __('Task'),
-        checklist: __('Checklist'),
-        note: __('Note'),
-        document: __('Document'),
-        deliverable: __('Deliverable'),
-        contact_role: __('Role'),
-        deadline: __('Due date'),
-        decision: __('Decision'),
-        risk: __('Risk'),
-        resource: __('Resource'),
-      };
-
-      return labels[type] || type || __('Item');
-    },
-
-    workSystemPhases() {
-      const blocks = Array.isArray(this.systemDraft?.blocks) ? this.systemDraft.blocks : [];
-      return blocks.filter((block) => block?.type === 'phase');
-    },
-
-    /** The draft's phases and the keys of one phase and all its sub-phases. */
-    draftSubtreeKeys(phase) {
-      const keys = new Set([phase.key]);
-      let grew = true;
-      while (grew) {
-        grew = false;
-        this.workSystemPhases().forEach((item) => {
-          if (!keys.has(item.key) && keys.has(item.parent_key)) {
-            keys.add(item.key);
-            grew = true;
-          }
-        });
-      }
-      return keys;
-    },
-
-    /** Keeps phases parent first, depth first, as the server orders them. */
-    reorderDraftPhases() {
-      const blocks = this.systemDraft?.blocks || [];
-      const phases = blocks.filter((block) => block.type === 'phase');
-      const keys = new Set(phases.map((phase) => phase.key));
-      const ordered = [];
-      const visit = (parentKey) => phases
-        .filter((phase) => (keys.has(phase.parent_key) ? phase.parent_key : '') === parentKey)
-        .forEach((phase) => {
-          ordered.push(phase);
-          visit(phase.key);
-        });
-      visit('');
-      this.systemDraft.blocks = [...ordered, ...blocks.filter((block) => block.type !== 'phase')];
-    },
-
-    syncDraftJson() {
-      this.systemBlueprintJson = JSON.stringify(this.systemDraft, null, 2);
-    },
-
-    startRenameDraftPhase(phase) {
-      this.editingPhaseKey = phase.key;
-      this.editingPhaseTitle = phase.title;
-      this.$nextTick(() => document.getElementById(`draft-phase-${phase.key}`)?.focus());
-    },
-
-    saveRenameDraftPhase(phase) {
-      const title = this.editingPhaseTitle.trim();
-      if (this.editingPhaseKey === phase.key && title) {
-        phase.title = title.slice(0, 255);
-        this.syncDraftJson();
-      }
-      this.editingPhaseKey = null;
-    },
-
-    /** Takes the folder out of the draft, with its subfolders and what they hold. */
-    removeDraftPhase(phase) {
-      const keys = this.draftSubtreeKeys(phase);
-      this.systemDraft.blocks = (this.systemDraft.blocks || []).filter((block) => !keys.has(block.key)
-        && !(block.type !== 'phase' && keys.has(block.parent_key)));
-      this.syncDraftJson();
-    },
-
-    /** One level up: the subfolder joins its parent's level, its own subfolders with it. */
-    outdentDraftPhase(phase) {
-      const parent = this.workSystemPhases().find((item) => item.key === phase.parent_key);
-      if (!parent) {
-        return;
-      }
-      phase.parent_key = parent.parent_key || '';
-      this.reorderDraftPhases();
-      this.syncDraftJson();
-    },
-
-    workSystemItemsLabel(count) {
-      return count <= 1
-        ? __(':count element').replace(':count', count)
-        : __(':count elements').replace(':count', count);
-    },
-
-    /** 0 for a phase under the client, 1 for a sub-phase, and so on. */
-    workSystemPhaseDepth(phase) {
-      const byKey = Object.fromEntries(this.workSystemPhases().map((item) => [item.key, item]));
-      let depth = 0;
-      for (let parent = byKey[phase?.parent_key]; parent && depth < 5; parent = byKey[parent.parent_key]) {
-        depth += 1;
-      }
-      return depth;
-    },
-
-    workSystemPhaseParentTitle(phase) {
-      return this.workSystemPhases().find((item) => item.key === phase?.parent_key)?.title || '';
-    },
-
-    workSystemBlocksForPhase(phaseKey) {
-      const blocks = Array.isArray(this.systemDraft?.blocks) ? this.systemDraft.blocks : [];
-      return blocks.filter((block) => block?.type !== 'phase' && block?.parent_key === phaseKey);
-    },
-
-    workSystemUngroupedBlocks() {
-      const blocks = Array.isArray(this.systemDraft?.blocks) ? this.systemDraft.blocks : [];
-      const phaseKeys = new Set(this.workSystemPhases().map((phase) => phase.key));
-      return blocks.filter((block) => block?.type !== 'phase' && !phaseKeys.has(block?.parent_key));
-    },
-
-    resetWorkSystemDraft() {
-      this.systemDraftModel = blankWorkSystemDraft();
-      this.systemDraft = null;
-      this.systemDraftCatalog = [];
-      this.systemBlueprintJson = '';
-      this.workSystemStep = 1;
-      this.isGeneratingSystem = false;
-      this.stopWorkSystemGenerationProgress();
-      this.isApplyingSystem = false;
-    },
-
-    confirmTrash(folder) {
-      if (this.deletingId) return;
-      this.trashTarget = folder;
-      window.modal.open('work-folder-trash-modal');
-    },
-
-    deleteFolder(folder) {
-      if (this.deletingId || !folder) {
-        return;
-      }
-
-      this.deletingId = folder.id;
-      api.delete(`/work-folders/${folder.id}`)
-        .then(() => {
-          window.modal.close();
-          this.trashTarget = null;
-          this.folders = this.folders.filter((item) => item.id !== folder.id);
-          if (this.selectedFolderId === folder.id) {
-            this.selectFolder(null);
-          }
-          toast.show(__('Folder deleted.'), 'ti ti-trash');
-        })
-        .finally(() => {
-          this.deletingId = null;
-        });
-    },
-
-    restoreFolder(folder) {
-      if (this.deletingId) return;
-      this.deletingId = folder.id;
-      api.post(`/access/work_folder/${folder.id}/restore`)
-        .then(() => {
-          this.folders = this.folders.filter((item) => item.id !== folder.id);
-          if (this.selectedFolderId === folder.id) {
-            this.selectFolder(null);
-          }
-          toast.success(__('Folder restored.'));
-        })
-        .finally(() => { this.deletingId = null; });
-    },
-
-    askPurgeFolder(folder) {
-      if (this.deletingId) return;
-      this.purgeTarget = folder;
-      window.modal.open('work-folder-delete-modal');
-    },
-
-    purgeFolder(folder) {
-      if (this.deletingId || !folder) return;
-      this.deletingId = folder.id;
-      api.delete(`/access/work_folder/${folder.id}/permanent`)
-        .then(() => {
-          window.modal.close();
-          this.purgeTarget = null;
-          this.folders = this.folders.filter((item) => item.id !== folder.id);
-          if (this.selectedFolderId === folder.id) {
-            this.selectFolder(null);
-          }
-          toast.show(__('Folder permanently deleted.'), 'ti ti-trash');
-        })
-        .finally(() => { this.deletingId = null; });
-    },
-
-    payload(model) {
-      return Object.entries(model).reduce((payload, [key, value]) => {
-        if (value === '' || value === null || value === undefined) {
-          return payload;
-        }
-        payload[key] = value;
-        return payload;
-      }, {});
-    },
-
-    icon(folder) {
-      return { client: 'ti ti-building', team: 'ti ti-building-community' }[folder.type] || 'ti ti-folder';
-    },
-  }));
+  // « Projets » (lot 4 of « Projets », 18/11): the list of one's projects and teams, as cards.
+  Alpine.data('projectsList', projectsList);
+  Alpine.data('projectShare', projectShare);
 
   Alpine.data('workFolderDetail', (initialFolder, options = {}) => ({
     ...folderMover(),
-    childrenLimit: 6,
-    showAllChildren: false,
-
-    visibleChildren() {
-      return this.showAllChildren ? this.children : this.children.slice(0, this.childrenLimit);
-    },
-
-    childMeta(child) {
-      const count = Number(this.childTaskCounts[child?.id] || child?.open_tasks_count || 0);
-      return [
-        count > 0 ? this.childTaskCountLabel(child) : null,
-        child.status !== 'active' ? (child.status_label || child.status) : null,
-        child.summary || null,
-      ].filter(Boolean).join(' · ');
-    },
+    ...projectPage(),
 
     afterMove() {
       window.location.reload();
@@ -2475,43 +890,23 @@ export function workFolderView() {
 
     folder: withTitle(initialFolder),
     visualStudioEnabled: Boolean(options.visualStudioEnabled),
-    overviewEnabled: options.overviewEnabled !== false,
     overviewController: null,
     collectionMeta: {},
     items: [],
     links: [],
     children: [],
     siblings: [],
-    people: [],
     tasks: [],
     visualStudioProjects: [],
     documents: [],
+    filedItems: [],
     taskLinks: {},
     childTaskCounts: {},
     childOpenTasks: [],
-    taskDraftLinks: [],
-    taskDueTouched: false,
-    taskPriorityTouched: false,
     taskModel: blankTask(),
     folderProfileModel: blankFolderProfile(),
-    monthlyBudget: '',
-
-    /** The workspace's owner sets a client's budget (t29); the server holds the same rule. */
-    ownsWorkspace() {
-      return Alpine.store('workspace')?.owner?.id === Alpine.store('user')?.id;
-    },
-    taskComposerOpen: false,
-    taskMenu: null,
-    taskFilter: 'open',
-    taskMineOnly: false,
-    // Who a task can be given to: members who see this folder (trou n°8).
-    taskAssignees: [],
-    taskAssigneesRequest: null,
-    // Projects and subfolders show above the tabs; the tabs hold the work.
-    // The overview first (lot 3, 09/11), whatever the folder.
-    activePanel: panelFromAddress('overview'),
-    // The panel last open under each tab, found again when the tab is.
-    lastPanels: {},
+    // A project opens on « Tout » (lot 3 of « Projets », 18/11), a team on its overview.
+    activePanel: initialFolder?.type === 'project' ? projectTabFromAddress() : panelFromAddress('overview'),
     isProcessing: false,
     deletingId: null,
     pendingTaskDelete: null,
@@ -2551,7 +946,6 @@ export function workFolderView() {
     selectedLinkResourceIds: [],
     selectedLinkResourceMeta: [],
     linkAccessPreviews: [],
-    personModel: blankPerson(),
     currentItem: null,
     viewItem: null,
     currentLink: null,
@@ -2559,30 +953,24 @@ export function workFolderView() {
     currentTaskForLink: null,
     // The task open in the card on the right (lot 1, 09/11), for its row to show it.
     openTaskId: null,
-    currentPerson: null,
     loading: {
       items: true,
       links: true,
       children: true,
       childTasks: false,
       siblings: true,
-      people: true,
       tasks: true,
       visualStudioProjects: true,
       documents: true,
       linkResources: false,
-      presentation: false,
       webImport: false,
     },
 
     init() {
       this.listenToTaskCard();
       this.fetchDocuments();
-      if (this.overviewEnabled) {
-        this.fetchOverview();
-      } else {
-        this.fetchLegacyOverview();
-      }
+      this.fetchFiledItems();
+      this.fetchOverview().then(() => this.loadProjectExtras());
       this.$watch('linkModel.type', () => {
         this.linkModel.resource_id = '';
         this.linkModel.title = '';
@@ -2609,7 +997,6 @@ export function workFolderView() {
       this.overviewController?.abort();
 
       const controller = new AbortController();
-      let fallbackStarted = false;
       this.overviewController = controller;
 
       return api.get(`/work-folders/${this.folder.id}/overview`, { limit: 20 }, {
@@ -2637,7 +1024,6 @@ export function workFolderView() {
         if (this.folder.type === 'project' && this.siblings.length === 0) {
           this.siblings = [this.folder];
         }
-        this.people = collection('contacts').data || [];
         this.tasks = tasks;
         this.taskLinks = tasks.reduce((links, task) => ({
           ...links,
@@ -2656,39 +1042,20 @@ export function workFolderView() {
           return;
         }
 
-        this.overviewEnabled = false;
-        fallbackStarted = true;
-        this.fetchLegacyOverview();
+        toast.error(__('This folder could not be loaded. Reload the page.'));
       }).finally(() => {
         if (this.overviewController !== controller) {
           return;
         }
 
         this.overviewController = null;
-        if (fallbackStarted) {
-          return;
-        }
 
         Object.keys(this.loading).forEach((key) => {
-          if (!['linkResources', 'presentation', 'webImport', 'documents'].includes(key)) {
+          if (!['linkResources', 'webImport', 'documents'].includes(key)) {
             this.loading[key] = false;
           }
         });
       });
-    },
-
-    fetchLegacyOverview() {
-      this.fetchItems();
-      this.fetchLinks();
-      this.fetchChildren();
-      this.fetchSiblings();
-      this.fetchPeople();
-      this.fetchTasks();
-      if (this.visualStudioEnabled) {
-        this.fetchVisualStudioProjects();
-      } else {
-        this.loading.visualStudioProjects = false;
-      }
     },
 
     endpoint(collection, id = null) {
@@ -2709,6 +1076,31 @@ export function workFolderView() {
         .finally(() => {
           this.loading.documents = false;
         });
+    },
+
+    // What is filed in the folder (the column that rights and credits read), conversations included: a creation
+    // filed from a Studio or the Chat shows here even without a link (lot 2 of « Projets », 18/11).
+    fetchFiledItems() {
+      return api.get('/library', { work_folder: this.folder.id, sort: 'updated_at:desc', limit: 50 })
+        .then((response) => {
+          this.filedItems = response.data.data || [];
+        })
+        .catch(() => {
+          this.filedItems = [];
+        });
+    },
+
+    // The links, then what is filed and not linked yet. Pages and memories have their own sections.
+    folderContents() {
+      const linked = new Set(this.links.map((link) => link.resource_id));
+      const pages = new Set(this.documents.map((page) => page.id));
+
+      return [
+        ...this.links,
+        ...this.filedItems
+          .filter((item) => !linked.has(item.id) && !pages.has(item.id) && !['memory', 'document'].includes(item.object))
+          .map(filedContent),
+      ];
     },
 
     // Held and linked pages together, the latest worked on first.
@@ -2735,14 +1127,6 @@ export function workFolderView() {
       return [...held, ...linked].sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
     },
 
-    clientCompanyId() {
-      if (this.folder.type === 'client') {
-        return this.folder.id;
-      }
-
-      return this.folder.root_client?.id || null;
-    },
-
     /** Root first, for the breadcrumb: the readable folders above this one. */
     ancestors() {
       return this.folder.ancestors || [];
@@ -2761,30 +1145,6 @@ export function workFolderView() {
 
     totalOpenChildTasks() {
       return Object.values(this.childTaskCounts).reduce((total, count) => total + (Number(count) || 0), 0);
-    },
-
-    childOpenTasksCount() {
-      return this.childOpenTasks.length || this.totalOpenChildTasks();
-    },
-
-    childTaskCount(child) {
-      return Number(this.childTaskCounts[child?.id] || 0);
-    },
-
-    childTaskCountLabel(child) {
-      const count = this.childTaskCount(child);
-      return count === 1 ? __('1 task') : __('%s tasks').replace('%s', count);
-    },
-
-    normalizedLabel(value) {
-      return String(value || '')
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase();
-    },
-
-    isGeneralChild(child) {
-      return this.normalizedLabel(child?.name).trim() === 'general';
     },
 
     projectSiblings() {
@@ -2817,20 +1177,6 @@ export function workFolderView() {
       return this.folder.parent.href || `/app/work-folders/${this.folder.parent.id}`;
     },
 
-    parentFolderName() {
-      return this.folder.parent?.name || __('Client');
-    },
-
-    compactPeople(limit = 2) {
-      return [...this.people]
-        .sort((a, b) => Number(Boolean(b.is_primary)) - Number(Boolean(a.is_primary)))
-        .slice(0, limit);
-    },
-
-    openPeopleList() {
-      window.modal.open('work-folder-people-list');
-    },
-
     openEditFolderProfile() {
       this.folderProfileModel = {
         name: this.folder.name || '',
@@ -2840,8 +1186,6 @@ export function workFolderView() {
         industry: this.folder.client_profile?.industry || '',
         primary_need: this.folder.client_profile?.primary_need || '',
       };
-      // The client's monthly budget (t29), set by the workspace's owner only; empty means none.
-      this.monthlyBudget = this.folder.client_profile?.monthly_budget ?? '';
       // The client's brand kit (t13), edited on a copy until saved.
       const kit = this.folder.client_profile?.brand_kit || {};
       this.brandKitModel = {
@@ -2877,7 +1221,7 @@ export function workFolderView() {
     /** The trained models, asked again every 30 s while one is still training. */
     loadLoras() {
       clearTimeout(this.loraTimer);
-      if (this.folder.type !== 'client') return;
+      if (!this.folder.client_profile) return;
       api.get(`/work-folders/${this.folder.id}/brand-loras`)
         .then((response) => this.showLoras(response.data))
         .catch(() => {});
@@ -2921,7 +1265,7 @@ export function workFolderView() {
 
     brandKitPayload() {
       const model = this.brandKitModel;
-      if (!model || this.folder.type !== 'client') return {};
+      if (!model || !this.folder.client_profile) return {};
       return { brand_kit: {
         // Sent as typed: a code that is not hexadecimal is refused by the server, in words (not dropped without a word).
         colors: model.colors.map((color) => ({ name: color.name, hex: String(color.hex || '').trim() })),
@@ -2938,10 +1282,7 @@ export function workFolderView() {
       }
 
       this.isProcessing = true;
-      const budget = this.folder.type === 'client' && this.ownsWorkspace()
-        ? { monthly_budget: this.monthlyBudget === '' || this.monthlyBudget === null ? null : Number(this.monthlyBudget) }
-        : {};
-      api.patch(`/work-folders/${this.folder.id}`, { ...this.payload(this.folderProfileModel), ...this.brandKitPayload(), ...budget })
+      api.patch(`/work-folders/${this.folder.id}`, { ...this.payload(this.folderProfileModel), ...this.brandKitPayload() })
         .then((response) => {
           this.folder = withTitle(response.data);
           window.modal.close('work-folder-profile');
@@ -2972,21 +1313,6 @@ export function workFolderView() {
         })
         .catch(() => {
           this.deletingId = null;
-        });
-    },
-
-    openPresentation() {
-      if (this.loading.presentation) {
-        return;
-      }
-
-      this.loading.presentation = true;
-      api.post(`/work-folders/${this.folder.id}/presentations`, {})
-        .then((response) => {
-          window.location.href = `/app/presentations/${response.data.id}`;
-        })
-        .finally(() => {
-          this.loading.presentation = false;
         });
     },
 
@@ -3521,23 +1847,6 @@ export function workFolderView() {
         });
     },
 
-    fetchItems() {
-      if (this.folder.type !== 'project') {
-        this.items = [];
-        this.loading.items = false;
-        return;
-      }
-
-      this.loading.items = true;
-      api.get(this.endpoint('items'), { limit: 50 })
-        .then((response) => {
-          this.items = response.data.data || [];
-        })
-        .finally(() => {
-          this.loading.items = false;
-        });
-    },
-
     fetchLinks() {
       this.loading.links = true;
       api.get(this.endpoint('links'), { limit: 50 })
@@ -3546,106 +1855,6 @@ export function workFolderView() {
         })
         .finally(() => {
           this.loading.links = false;
-        });
-    },
-
-    fetchChildren() {
-      this.loading.children = true;
-      api.get(`/work-folders/${this.folder.id}/children`, { limit: 50 })
-        .then((response) => {
-          this.children = response.data.data || [];
-          this.childTaskCounts = {};
-          this.childOpenTasks = [];
-          this.fetchChildTaskCounts();
-        })
-        .finally(() => {
-          this.loading.children = false;
-        });
-    },
-
-    fetchSiblings() {
-      if (this.folder.type !== 'project' || !this.folder.parent?.id) {
-        this.siblings = [];
-        this.loading.siblings = false;
-        return;
-      }
-
-      this.loading.siblings = true;
-      api.get('/work-folders', {
-        parent_id: this.folder.parent.id,
-        type: 'project',
-        limit: 50,
-        sort: 'name:asc',
-      })
-        .then((response) => {
-          const siblings = response.data.data || [];
-          this.siblings = siblings.length > 0 ? siblings : [this.folder];
-        })
-        .catch(() => {
-          this.siblings = [this.folder];
-        })
-        .finally(() => {
-          this.loading.siblings = false;
-        });
-    },
-
-    fetchChildTaskCounts() {
-      if (this.children.length === 0) {
-        this.childTaskCounts = {};
-        this.childOpenTasks = [];
-        this.loading.childTasks = false;
-        return;
-      }
-
-      this.loading.childTasks = true;
-      Promise.all(this.children.map((child) => {
-        return api.get(`/work-folders/${child.id}/tasks`, { limit: 50, open: 1 })
-          .then((response) => {
-            const tasks = (response.data.data || []).map((task) => ({
-              ...task,
-              work_folder_id: child.id,
-              work_folder_name: child.name,
-              work_folder_href: child.href || `/app/work-folders/${child.id}`,
-            }));
-
-            return { id: child.id, count: tasks.length, tasks };
-          })
-          .catch(() => ({ id: child.id, count: 0, tasks: [] }));
-      })).then((results) => {
-        const childOrder = new Map(this.children.map((child, index) => [String(child.id), index]));
-
-        this.childTaskCounts = results.reduce((carry, item) => ({
-          ...carry,
-          [item.id]: item.count,
-        }), {});
-        this.childOpenTasks = results
-          .flatMap((item) => item.tasks)
-          .sort((a, b) => {
-            const folderDelta = (childOrder.get(String(a.work_folder_id)) ?? 0)
-              - (childOrder.get(String(b.work_folder_id)) ?? 0);
-
-            return folderDelta || (this.taskSortValue(a) - this.taskSortValue(b));
-          });
-      }).finally(() => {
-        this.loading.childTasks = false;
-      });
-    },
-
-    fetchPeople() {
-      const companyId = this.clientCompanyId();
-      if (!companyId) {
-        this.people = [];
-        this.loading.people = false;
-        return;
-      }
-
-      this.loading.people = true;
-      api.get(`/work-folders/${companyId}/contacts`, { limit: 50 })
-        .then((response) => {
-          this.people = response.data.data || [];
-        })
-        .finally(() => {
-          this.loading.people = false;
         });
     },
 
@@ -3665,23 +1874,6 @@ export function workFolderView() {
         })
         .finally(() => {
           this.loading.tasks = false;
-        });
-    },
-
-    fetchVisualStudioProjects() {
-      if (!this.visualStudioEnabled || this.folder.type !== 'project') {
-        this.visualStudioProjects = [];
-        this.loading.visualStudioProjects = false;
-        return;
-      }
-
-      this.loading.visualStudioProjects = true;
-      api.get('/visual-studio/projects', { limit: 50, work_folder_id: this.folder.id })
-        .then((response) => {
-          this.visualStudioProjects = response.data.data || [];
-        })
-        .finally(() => {
-          this.loading.visualStudioProjects = false;
         });
     },
 
@@ -3713,49 +1905,6 @@ export function workFolderView() {
       return task?.id ? (this.taskLinks[task.id] || []) : [];
     },
 
-    taskLevelLinks() {
-      return this.tasks.flatMap((task) => {
-        return this.taskAttachedLinks(task).map((link) => ({
-          ...link,
-          task_id: task.id,
-          task_title: task.title || __('Task'),
-        }));
-      });
-    },
-
-    openTaskComposer() {
-      if (this.folder.type !== 'project') {
-        return;
-      }
-
-      this.taskComposerOpen = true;
-      this.fetchTaskAssignees().then(() => {
-        this.taskModel.assignee_id ||= this.myId();
-      });
-      this.$nextTick(() => this.$refs.taskTitle?.focus());
-    },
-
-    // Who a task can be given to, read once per page: members who see this folder (trou n°8).
-    fetchTaskAssignees() {
-      this.taskAssigneesRequest ||= api.get(this.endpoint('tasks/assignees'))
-        .then((response) => {
-          this.taskAssignees = response.data.data || [];
-        })
-        .catch(() => {
-          this.taskAssigneesRequest = null;
-        });
-
-      return this.taskAssigneesRequest;
-    },
-
-    cancelTaskComposer() {
-      this.taskComposerOpen = false;
-      this.taskModel = blankTask();
-      this.taskDraftLinks = [];
-      this.taskDueTouched = false;
-      this.taskPriorityTouched = false;
-    },
-
     createTask() {
       if (this.isProcessing || this.folder.type !== 'project') {
         return;
@@ -3769,81 +1918,20 @@ export function workFolderView() {
       }
 
       this.isProcessing = true;
-      const draftLinks = [...this.taskDraftLinks];
-
       api.post(this.endpoint('tasks'), payload)
-        .then(async (response) => {
+        .then((response) => {
           const task = response.data;
           this.tasks.unshift(task);
           this.taskLinks = {
             ...this.taskLinks,
             [task.id]: [],
           };
-
-          if (draftLinks.length > 0) {
-            await this.attachDraftLinksToTask(task, draftLinks);
-          }
-
           this.taskModel = blankTask();
-          this.taskDraftLinks = [];
-          this.taskDueTouched = false;
-          this.taskPriorityTouched = false;
-          this.taskComposerOpen = false;
           toast.success(__('Task created.'));
+          this.$nextTick(() => this.$refs.taskTitle?.focus());
         })
         .finally(() => {
           this.isProcessing = false;
-        });
-    },
-
-    openTaskDraftLinkPicker() {
-      if (this.folder.type !== 'project') {
-        return;
-      }
-
-      this.currentLink = null;
-      this.currentTaskForLink = {
-        id: '__draft__',
-        title: this.taskModel.title || __('New task'),
-        isDraft: true,
-      };
-      this.linkModel = blankLink();
-      this.linkResourceQuery = '';
-      this.selectedLinkResourceIds = [];
-      this.selectedLinkResourceMeta = [];
-      this.fetchLinkResources(true);
-      window.modal.open('work-folder-link');
-    },
-
-    attachDraftLinksToTask(task, draftLinks) {
-      if (!task?.id || draftLinks.length === 0) {
-        return Promise.resolve([]);
-      }
-
-      return Promise.all(draftLinks.map((link) => {
-        return api.post(`/work-folder-tasks/${task.id}/links`, this.payload({
-          type: link.type,
-          resource_id: link.resource_id,
-          title: link.title,
-          metadata: link.metadata || null,
-          share_mode: link.share_mode || 'viewer',
-        }));
-      }))
-        .then((responses) => {
-          const attached = responses.map((response) => response.data);
-          this.taskLinks = {
-            ...this.taskLinks,
-            [task.id]: [
-              ...(this.taskLinks[task.id] || []),
-              ...attached,
-            ],
-          };
-
-          return attached;
-        })
-        .catch(() => {
-          toast.error(__('The task was created, but some items couldn’t be attached.'));
-          return [];
         });
     },
 
@@ -3853,12 +1941,8 @@ export function workFolderView() {
         title: parsed.title,
         description: this.taskModel.description,
         status: this.taskModel.status,
-        priority: !this.taskPriorityTouched && this.taskModel.priority === 'normal' && parsed.priority
-          ? parsed.priority
-          : this.taskModel.priority,
-        due_at: this.taskDueTouched
-          ? (this.taskModel.due_at || '')
-          : (this.taskModel.due_at || parsed.due_at || ''),
+        priority: this.taskModel.priority === 'normal' && parsed.priority ? parsed.priority : this.taskModel.priority,
+        due_at: this.taskModel.due_at || parsed.due_at || '',
         remind_at: this.taskModel.remind_at,
         assignee_id: this.taskModel.assignee_id,
       };
@@ -3866,35 +1950,10 @@ export function workFolderView() {
       return this.payload(payload);
     },
 
-    folderTab() {
-      return folderTabOf(this.activePanel);
-    },
-
-    // A tab opens on the panel last seen under it, else its first one.
-    openFolderTab(tab) {
-      this.lastPanels = { ...this.lastPanels, [this.folderTab()]: this.activePanel };
-      this.activePanel = this.lastPanels[tab] || FOLDER_TABS[tab][0];
-    },
-
-    // The overview's « To do »: the open tasks, the earliest due first, five at most.
-    overviewTasks() {
-      return this.tasks
-        .filter((task) => !['done', 'cancelled'].includes(task.status))
-        .sort((left, right) => (left.due_at || Infinity) - (right.due_at || Infinity))
-        .slice(0, 5);
-    },
-
     taskLate(task) {
       return isLate(task);
     },
 
-    // What « Contents » holds, as its tab says.
-    contentsCount() {
-      return this.folderDocuments().length + this.links.length
-        + (this.folder.type === 'project' ? this.items.length + this.visualStudioProjects.length : 0);
-    },
-
-    // What the task card says (lot 1, 09/11): a task saved, the card closed, a tab to show.
     listenToTaskCard() {
       if (typeof window === 'undefined' || !window.addEventListener) {
         return;
@@ -4077,91 +2136,8 @@ export function workFolderView() {
       return today;
     },
 
-    filteredTasks() {
-      return this.tasks.filter((task) => !this.taskMineOnly || task.assignee?.id === this.myId()).filter((task) => {
-        if (this.taskFilter === 'done') {
-          return task.status === 'done';
-        }
-
-        if (this.taskFilter === 'waiting') {
-          return task.status === 'waiting';
-        }
-
-        if (this.taskFilter === 'mine') {
-          return task.status !== 'done' && task.status !== 'cancelled' && task.assignee?.id === this.myId();
-        }
-
-        if (this.taskFilter === 'today') {
-          return task.status !== 'done' && this.isSameDay(task.due_at, new Date());
-        }
-
-        if (this.taskFilter === 'upcoming') {
-          return task.status !== 'done' && this.isAfterToday(task.due_at);
-        }
-
-        return task.status !== 'done' && task.status !== 'cancelled';
-      });
-    },
-
-    taskEmptyMessage() {
-      const messages = {
-        open: __('Capture a task to start the work in a document.'),
-        today: __('No tasks scheduled for today. Add a date to a task to see it here.'),
-        upcoming: __('Tasks with a future due date will show up here.'),
-        waiting: __('Pending tasks will stay grouped here.'),
-        mine: __('No open task is yours in this folder.'),
-        done: __('Completed tasks will remain available here.'),
-      };
-
-      if (this.taskMineOnly && this.taskFilter === 'open') return messages.mine;
-      return messages[this.taskFilter] || messages.open;
-    },
-
     myId() {
       return Alpine.store('user')?.id || '';
-    },
-
-    isSameDay(timestamp, date) {
-      if (!timestamp) {
-        return false;
-      }
-
-      const current = new Date(timestamp * 1000);
-      return current.getFullYear() === date.getFullYear()
-        && current.getMonth() === date.getMonth()
-        && current.getDate() === date.getDate();
-    },
-
-    isAfterToday(timestamp) {
-      if (!timestamp) {
-        return false;
-      }
-
-      const current = new Date(timestamp * 1000);
-      current.setHours(0, 0, 0, 0);
-      return current > this.startOfToday();
-    },
-
-    dateInputValue(value) {
-      if (!value) {
-        return '';
-      }
-
-      if (Number.isFinite(Number(value))) {
-        return String(Number(value));
-      }
-
-      const date = new Date(value);
-      if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
-        return '';
-      }
-
-      return String(Math.floor(Date.UTC(
-        date.getFullYear(),
-        date.getMonth(),
-        date.getDate(),
-        0, 0, 0, 0
-      ) / 1000));
     },
 
     waitsForAnswer(task) {
@@ -4179,41 +2155,15 @@ export function workFolderView() {
         .then((response) => {
           this.tasks = this.tasks.map((current) => current.id === task.id ? response.data : current);
           // A process's step that closes can open the next one in this folder (09/11): read the list again.
-          if (task.metadata?.process_run) this.fetchTasks({ quiet: true });
+          if (task.metadata?.process_run) {
+            this.fetchTasks({ quiet: true });
+            return;
+          }
+          // A task ticked by mistake comes back in one click (lot 3 of « Projets », 18/11).
+          if (status === 'done') {
+            toast.show(__('Task completed.'), 'success', { label: __('Undo'), run: () => this.toggleTaskDone(response.data) });
+          }
         });
-    },
-
-    moveTask(task, direction) {
-      if (!task?.id || ![-1, 1].includes(direction)) {
-        return;
-      }
-
-      const ordered = [...this.tasks].sort((a, b) => this.taskSortValue(a) - this.taskSortValue(b));
-      const index = ordered.findIndex((current) => current.id === task.id);
-      const nextIndex = index + direction;
-
-      if (index < 0 || nextIndex < 0 || nextIndex >= ordered.length) {
-        return;
-      }
-
-      const [moved] = ordered.splice(index, 1);
-      ordered.splice(nextIndex, 0, moved);
-      this.tasks = ordered.map((current, order) => ({
-        ...current,
-        sort_order: order,
-      }));
-
-      Promise.all(this.tasks.map((current) => {
-        return api.patch(`/work-folder-tasks/${current.id}/reorder`, {
-          sort_order: current.sort_order,
-        });
-      })).catch(() => {
-        this.fetchTasks();
-      });
-    },
-
-    taskSortValue(task) {
-      return Number.isFinite(Number(task?.sort_order)) ? Number(task.sort_order) : 0;
     },
 
     confirmDeleteTask(task) {
@@ -4267,10 +2217,13 @@ export function workFolderView() {
         .then((response) => {
           this.children.unshift(response.data);
           window.modal.close('work-folder-child-project');
-          toast.success(this.folder.type === 'client'
-            ? __('Project created in this client folder.')
-            : __('Subfolder created.'));
-          window.location.href = response.data.href || `/app/work-folders/${response.data.id}`;
+          // A team's new project opens; a project's new folder shows in « Tout », to drop creations on.
+          if (this.folder.type === 'team') {
+            toast.success(__('Project created.'));
+            window.location.href = response.data.href || `/app/work-folders/${response.data.id}`;
+            return;
+          }
+          toast.success(__('Folder created.'));
         })
         .finally(() => {
           this.isProcessing = false;
@@ -4295,8 +2248,6 @@ export function workFolderView() {
         type: item.type || 'note',
         title: item.title || '',
         body: this.memoryItemReadableBody(item),
-        is_done: Boolean(item.is_done),
-        due_at: this.dateInput(item.due_at),
       };
       window.modal.open('work-folder-item');
       this.$nextTick(() => this.$refs.itemTitle?.focus());
@@ -4335,13 +2286,6 @@ export function workFolderView() {
         })
         .finally(() => {
           this.isProcessing = false;
-        });
-    },
-
-    toggleItem(item) {
-      api.post(this.endpoint('items', item.id), { is_done: !item.is_done })
-        .then((response) => {
-          this.items = this.items.map((current) => current.id === item.id ? response.data : current);
         });
     },
 
@@ -4493,33 +2437,6 @@ export function workFolderView() {
 
       const linkedTask = this.currentTaskForLink;
 
-      if (linkedTask?.isDraft) {
-        const staged = resources.map((resource) => ({
-          type: this.linkModel.type,
-          resource_id: resource.id,
-          title: this.linkResourceTitle(resource),
-          metadata: this.linkResourceMetadata(resource, this.linkModel.type),
-          share_mode: this.linkModel.share_mode,
-        }));
-
-        this.taskDraftLinks = [
-          ...this.taskDraftLinks,
-          ...staged.filter((resource) => {
-            return !this.taskDraftLinks.some((current) => {
-              return current.type === resource.type
-                && current.resource_id === resource.resource_id;
-            });
-          }),
-        ];
-
-        this.resetLink();
-        window.modal.close('work-folder-link');
-        toast.success(resources.length === 1
-          ? __('Item ready to be attached to the task.')
-          : __('Items ready to be attached to the task.'));
-        return;
-      }
-
       this.isProcessing = true;
       Promise.all(resources.map((resource) => {
         const endpoint = linkedTask
@@ -4616,26 +2533,11 @@ export function workFolderView() {
         && this.linkAccessPreviews.length === this.selectedLinkResourceIds.length;
     },
 
-    linkShareModeLabel(mode) {
-      return {
-        locked: __('Locked link'),
-        viewer: __('Viewer'),
-        folder_role: __('Folder role'),
-      }[mode] || mode;
-    },
-
     isLinkResourceSelected(resource) {
       return this.selectedLinkResourceIds.includes(resource.id);
     },
 
     isLinkResourceLinked(resource) {
-      if (this.currentTaskForLink?.isDraft) {
-        return this.taskDraftLinks.some((link) => {
-          return link.type === this.linkModel.type
-            && link.resource_id === resource.id;
-        });
-      }
-
       if (this.currentTaskForLink) {
         return this.taskAttachedLinks(this.currentTaskForLink).some((link) => {
           return link.type === this.linkModel.type
@@ -4677,61 +2579,6 @@ export function workFolderView() {
         this.selectedLinkResourceMeta = this.selectedLinkResourceMeta
           .filter((item) => item.id !== resource.id);
       }
-    },
-
-    deleteLink(link) {
-      this.deleteResource('links', link);
-    },
-
-    openCreatePerson() {
-      if (!this.clientCompanyId()) {
-        return;
-      }
-
-      this.currentPerson = null;
-      this.personModel = blankPerson();
-      window.modal.open('work-folder-person');
-    },
-
-    openEditPerson(person) {
-      this.currentPerson = person;
-      this.personModel = {
-        name: person.name || '',
-        email: person.email || '',
-        phone: person.phone || '',
-        role: person.role || '',
-        notes: person.notes || '',
-        is_primary: Boolean(person.is_primary),
-      };
-      window.modal.open('work-folder-person');
-    },
-
-    savePerson() {
-      if (this.isProcessing || !this.clientCompanyId()) {
-        return;
-      }
-
-      const base = `/work-folders/${this.clientCompanyId()}/contacts`;
-      const request = this.currentPerson
-        ? api.post(`${base}/${this.currentPerson.id}`, this.payload(this.personModel))
-        : api.post(base, this.payload(this.personModel));
-
-      this.isProcessing = true;
-      request
-        .then((response) => {
-          if (this.currentPerson) {
-            this.people = this.people.map((person) => person.id === response.data.id ? response.data : person);
-          } else {
-            this.people.unshift(response.data);
-          }
-          this.currentPerson = null;
-          this.personModel = blankPerson();
-          window.modal.close('work-folder-person');
-          toast.success(__('Client contact saved.'));
-        })
-        .finally(() => {
-          this.isProcessing = false;
-        });
     },
 
     deleteResource(collection, resource) {
@@ -4794,17 +2641,6 @@ export function workFolderView() {
 
     visualStudioProjectHref(project) {
       return `/app/visual-studio?project=${encodeURIComponent(project.id)}`;
-    },
-
-    visualStudioProjectStats(project) {
-      const flow = project?.flow || {};
-      const nodes = Array.isArray(flow.nodes) ? flow.nodes.length : 0;
-      const edges = Array.isArray(flow.edges) ? flow.edges.length : 0;
-      return `${nodes} noeuds / ${edges} liens`;
-    },
-
-    visualStudioProjectDate(project) {
-      return this.formatDateTime(project?.updated_at || project?.created_at || null);
     },
 
     taskStatusLabel(task) {
@@ -5033,14 +2869,14 @@ export function workFolderView() {
       return this.linkCategoryDefinitions()
         .map((category) => ({
           ...category,
-          count: this.links.filter((link) => this.linkCategoryId(link) === category.id).length,
+          count: this.folderContents().filter((link) => this.linkCategoryId(link) === category.id).length,
         }))
         .filter((category) => category.count > 0);
     },
 
     linkCategoryLinks(categoryId = null) {
       const id = categoryId || this.currentLinkCategoryId;
-      return this.links.filter((link) => this.linkCategoryId(link) === id);
+      return this.folderContents().filter((link) => this.linkCategoryId(link) === id);
     },
 
     openLinkCategory(category) {
@@ -5153,7 +2989,6 @@ export function workFolderView() {
     memoryItemTypeLabel(item) {
       return {
         note: __('Note'),
-        task: __('Legacy item'),
         artifact: __('AI output'),
       }[item?.type] || item?.type_label || item?.type || __('Item');
     },

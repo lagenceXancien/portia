@@ -1,0 +1,79 @@
+{# « À savoir » (lot 3 of « Projets », 18/11): what the AI reads before it creates in the project, its purpose and its
+   notes, the AI's own marked. The style section comes with lot 8. #}
+<section class="flex flex-col min-w-0 max-w-4xl" x-show="activePanel === 'know'" data-testid="project-know">
+	<p class="mb-2 text-sm text-content-dimmed">{{ __('The AI reads this page before each creation in the project. You no longer have to repeat yourself.') }}</p>
+
+	<div class="grid gap-3 py-6 border-t md:grid-cols-[12rem_minmax(0,1fr)] md:gap-8 border-line-dimmed">
+		<div>
+			<h2 class="text-sm font-semibold">{{ p__('heading', 'What it is about') }}</h2>
+			<p class="mt-1 text-xs text-content-dimmed">{{ __('The aim of the project, in a few sentences.') }}</p>
+		</div>
+
+		<div class="min-w-0">
+			<template x-if="!summaryEditing">
+				<button type="button" class="block px-3 py-2 -mx-3 -my-2 w-full rounded-xl text-start hover:bg-intermediate" @click="editSummary()" data-testid="project-summary">
+					<span class="text-sm whitespace-pre-line break-words" :class="folder.summary ? '' : 'text-content-dimmed'" x-text="folder.summary || `{{ __('Say what the project is for, who it speaks to, its tone…')|e('js') }}`"></span>
+				</button>
+			</template>
+
+			<template x-if="summaryEditing">
+				<div class="flex flex-col gap-2">
+					<textarea x-ref="projectSummary" class="input" rows="5" x-model="summaryDraft" x-init="$nextTick(() => { $el.focus(); $el.setSelectionRange($el.value.length, $el.value.length) })" aria-label="{{ p__('heading', 'What it is about') }}" @keydown.escape="summaryEditing = false"></textarea>
+					<div class="flex gap-2 justify-end">
+						<button type="button" class="button button-sm button-outline" @click="summaryEditing = false">{{ p__('button', 'Cancel') }}</button>
+						<button type="button" class="button button-sm" :processing="isProcessing" @click="saveSummary()" data-testid="project-summary-save">
+							{% include "/snippets/spinner.twig" %}
+							{{ p__('button', 'Save') }}
+						</button>
+					</div>
+				</div>
+			</template>
+		</div>
+	</div>
+
+	<div class="grid gap-3 py-6 border-t md:grid-cols-[12rem_minmax(0,1fr)] md:gap-8 border-line-dimmed">
+		<div>
+			<h2 class="text-sm font-semibold">{{ p__('heading', 'Notes') }}</h2>
+			<p class="mt-1 text-xs text-content-dimmed">{{ __('What the AI must remember. It can add some too, always marked.') }}</p>
+		</div>
+
+		<div class="flex flex-col min-w-0">
+			<template x-for="item in items" :key="item.id">
+				<div class="flex gap-3 items-start py-2.5 border-b border-line-dimmed" x-data data-testid="project-note">
+					<i class="mt-0.5 text-lg ti ti-bookmark text-content-dimmed"></i>
+
+					<button type="button" class="flex flex-col gap-0.5 min-w-0 text-start grow" @click="openViewItem(item)">
+						<span class="text-sm break-words" x-text="item.title || memoryItemExcerpt(item)"></span>
+						<span class="flex flex-wrap gap-1.5 items-center text-xs text-content-dimmed">
+							<span class="badge" x-show="item.type === 'artifact'"><i class="ti ti-sparkles"></i>{{ p__('label', 'AI') }}</span>
+							<span x-text="noteMeta(item)"></span>
+						</span>
+					</button>
+
+					<div class="relative shrink-0" @click.outside="$refs.noteMenu.removeAttribute('data-open')">
+						<button type="button" class="flex justify-center items-center rounded-lg size-7 text-content-dimmed hover:text-content" aria-label="{{ __('Actions') }}" @click="$refs.noteMenu.toggleAttribute('data-open')">
+							<i class="text-lg ti ti-dots"></i>
+						</button>
+						<div class="z-20 menu" x-ref="noteMenu" @click="$el.removeAttribute('data-open')">
+							<ul>
+								<li><button type="button" class="menu-item" @click="openEditItem(item)"><i class="ti ti-pencil"></i>{{ p__('button', 'Edit') }}</button></li>
+								<li><button type="button" class="menu-item" @click="confirmDeleteItem(item)"><i class="ti ti-trash"></i>{{ p__('button', 'Delete') }}</button></li>
+							</ul>
+						</div>
+					</div>
+				</div>
+			</template>
+
+			<p class="py-2 text-sm text-content-dimmed" x-show="!loading.items && items.length === 0">{{ __('No note yet.') }}</p>
+
+			{# A note of one line, typed in place (↵), as in the mockup. #}
+			<label class="flex gap-2 items-center py-2 mt-1 text-sm text-content-dimmed">
+				<i class="text-lg ti ti-plus"></i>
+				<input type="text" class="p-0 text-sm font-normal bg-transparent border-0 shadow-none outline-none grow min-w-0 text-content placeholder:text-content-dimmed focus:outline-none focus-visible:outline-none focus:ring-0"
+					placeholder="{{ p__('placeholder', 'Add a note…') }}" aria-label="{{ p__('button', 'Add a note') }}"
+					x-model="noteDraft" :disabled="isProcessing" @keydown.enter.prevent="addNote()" data-testid="project-note-add">
+				<kbd aria-hidden="true" x-show="noteDraft.trim()">↵</kbd>
+			</label>
+		</div>
+	</div>
+</section>
