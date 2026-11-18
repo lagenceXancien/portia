@@ -22,12 +22,14 @@ describe('« Crédits utilisés » (lot 6 of « Projets »)', () => {
       { kind: 'mystery', credits: 0 },
     ]);
 
-    expect(groups.map((group) => [group.label, group.credits, group.percent])).toEqual([
-      ['Images', 160, 42],
-      ['Videos', 150, 39],
-      ['Texts and conversations', 40, 11],
-      ['Voice and music', 30, 8],
+    expect(groups.map((group) => [group.label, group.credits, group.percent, group.shade])).toEqual([
+      ['Images', 160, 42, 'bg-content'],
+      ['Videos', 150, 39, 'bg-content/60'],
+      ['Texts and conversations', 40, 11, 'bg-content/35'],
+      ['Voice and music', 30, 8, 'bg-content/20'],
     ]);
+    // The largest share is the darkest, whatever its kind.
+    expect(kindGroups([{ kind: 'image', credits: 1 }, { kind: 'video', credits: 9 }])[0]).toMatchObject({ id: 'video', shade: 'bg-content' });
   });
 
   it('keeps a kind it does not know under « Other » rather than losing it', () => {
