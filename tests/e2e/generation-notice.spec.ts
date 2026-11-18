@@ -1,0 +1,62 @@
+import { expect, test } from '@playwright/test';
+
+/**
+ * The end of a generation (recette 10/11, G6): with the permission granted and
+ * the tab hidden, a finished image raises a browser notification, even with
+ * the Créations tab closed, and the tab title says it is ready.
+ *
+ * Generation and tracking answer from here (no provider on the bench), the
+ * permission is a stub, and the hidden tab is simulated.
+ */
+test.describe('generation notice', () => {
+    test.skip(process.env.AVATAWORK_E2E_SHOWCASE !== '1', 'showcase bench only');
+
+    test('a finished image notifies a hidden tab', async ({ page }) => {
+        await page.addInitScript(() => {
+            const calls: string[] = [];
+            (window as any).__notices = calls;
+            class FakeNotification {
+                static permission = 'granted';
+                static requestPermission = () => Promise.resolve('granted');
+                onclick: null | (() => void) = null;
+                constructor(title: string) { calls.push(title); }
+                close() {}
+            }
+            (window as any).Notification = FakeNotification;
+            Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true });
+        });
+
+        const id = '00000000-0000-4000-8000-000000000001';
+        await page.route('**/api/ai/images', route => route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+                id, object: 'image', state: 1, params: { prompt: 'bottle' },
+                output_file: null, output_files: [], created_at: Math.floor(Date.now() / 1000),
+            }),
+        }));
+        await page.route(`**/api/library/images/${id}`, route => route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+                id, object: 'image', state: 3, params: { prompt: 'bottle' }, meta: {}, input_files: [],
+                output_file: null, output_files: [], created_at: Math.floor(Date.now() / 1000),
+            }),
+        }));
+
+        await page.goto('/app/imagine', { waitUntil: 'domcontentloaded' });
+        const box = page.locator('form [contenteditable]').first();
+        await expect(box).toBeVisible({ timeout: 20_000 });
+        await box.click();
+        await page.keyboard.type('A perfume bottle on black sand');
+        await page.evaluate(`Alpine.store('workspace').total_credit_count = 1000000`);
+        await page.locator('form button[type="submit"].size-8').click();
+
+        // The watcher polls every 10 s, whichever tab is open.
+        await expect.poll(
+            () => page.evaluate(() => (window as any).__notices),
+            { timeout: 40_000 },
+        ).toEqual(['Image ready']);
+        await expect.poll(() => page.title()).toContain('Image ready');
+    });
+});

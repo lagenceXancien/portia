@@ -1,6 +1,7 @@
 'use strict';
 
 import api from './api';
+import { noticeGenerationEnd } from './generation-notice';
 
 /**
  * Template, tab and shelf behaviour shared by the Imagine and Video tools,
@@ -470,6 +471,11 @@ export const toolTemplates = {
             Promise.all(pending.map(item => api.get(`/library/${this.creationKindOf(item)}/${item.id}`)
                 .then(response => response.json())
                 .then(fresh => {
+                    // Running before, finished now: the one moment to say so.
+                    if (!this.$itemState.inFlight(fresh.state)) {
+                        noticeGenerationEnd(fresh);
+                    }
+
                     this.upsertCreation(fresh);
                     this.$store.recents?.upsert(fresh);
                 })

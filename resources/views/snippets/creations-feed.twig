@@ -124,7 +124,7 @@
 										<template x-if="item.object !== 'composition' && !item.output_file">
 											<div class="relative flex justify-center items-center max-w-full" :class="row.justify ? 'w-full' : [item.object === 'video' ? 'aspect-video' : 'aspect-square', 'w-80']" :style="row.justify ? `aspect-ratio: ${creationRatio(item)}` : null">
 												<template x-if="$itemState.inFlight(item.state)">
-													{% include "/snippets/media-progress.twig" with {note: '!row.justify'} %}
+													{% include "/snippets/media-progress.twig" with {note: '!row.justify', created: 'item.created_at'} %}
 												</template>
 
 												<template x-if="$itemState.failed(item.state)">
