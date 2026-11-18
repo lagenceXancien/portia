@@ -2857,7 +2857,7 @@ ${edit.text}`;
         },
 
         memorySaveModalTitle() {
-            return __('Save to folder memory');
+            return __('Keep for the project');
         },
 
         memoryArtifactType(action = null, body = '') {
@@ -2978,7 +2978,7 @@ ${edit.text}`;
                         },
                     }));
 
-                    toast.success(__('The output was saved to folder memory.'));
+                    toast.success(__('Kept for the project: the AI will read it before each creation.'));
                     window.modal.close();
                 })
                 .finally(() => {

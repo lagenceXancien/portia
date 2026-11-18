@@ -612,20 +612,20 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 			<x-form>
 				<form class="flex flex-col gap-6 modal" @submit.prevent="saveWorkFolderMemory(preview)">
 					<div class="flex justify-between items-center">
-						<h2 class="text-xl">{{ p__("heading", "Summarize to memory") }}</h2>
+						<h2 class="text-xl">{{ p__("heading", "Summarize for the project") }}</h2>
 
 						{% include "snippets/modal-close.twig" %}
 					</div>
 
 					<p class="text-sm text-content-dimmed">
-						{{ __("Avatawork will turn the raw transcript into a clear summary before adding it to the folder’s memory.") }}
+						{{ __("The transcript becomes a clear summary, added to the project’s « Good to know ».") }}
 					</p>
 
 					<div class="grid gap-4">
 						<div>
-							<label for="transcript-work-folder-memory-folder">{{ p__('label', 'Folder') }}</label>
+							<label for="transcript-work-folder-memory-folder">{{ p__('label', 'Project') }}</label>
 							<select id="transcript-work-folder-memory-folder" class="mt-2 input" required x-model="workFolderMemory.folder_id" :disabled="isLoadingWorkFolders || workFolders.length === 0">
-								<option value="">{{ p__('input-value', 'Choose a folder') }}</option>
+								<option value="">{{ p__('input-value', 'Choose a project') }}</option>
 
 								<template x-for="folder in workFolders" :key="folder.id">
 									<option :value="folder.id" x-text="[...(folder.ancestors || []).map((ancestor) => ancestor.name), folder.name].join(' / ')"></option>

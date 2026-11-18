@@ -1427,10 +1427,10 @@ export function transcriberView() {
             }, { errorHandler: false })
                 .then(() => {
                     window.modal.close();
-                    toast.success(__('Summary saved to the folder’s memory.'));
+                    toast.success(__('Summary added to « Good to know ».'));
                 })
                 .catch(() => {
-                    toast.error(__('Couldn’t save the summary to the folder’s memory.'));
+                    toast.error(__('Couldn’t add the summary to « Good to know ».'));
                 })
                 .finally(() => {
                     this.isSavingWorkFolderMemory = false;
