@@ -18,4 +18,12 @@
 	<template x-for="project in {{ items }}" :key="project.id">
 		{% include "/snippets/projects/row.twig" %}
 	</template>
+	{% if team is defined %}
+		<li>
+			<button type="button" class="flex gap-3 items-center py-2.5 w-full text-sm font-semibold text-start text-content-dimmed hover:text-content" @click="openNewProject({{ team }}.id)">
+				<span class="flex justify-center items-center rounded-xl border border-dashed size-13 shrink-0 border-line"><i class="text-lg ti ti-plus"></i></span>
+				{{ __('New project in the team') }}
+			</button>
+		</li>
+	{% endif %}
 </ul>
