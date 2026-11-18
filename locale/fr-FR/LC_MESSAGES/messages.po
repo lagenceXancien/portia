@@ -51442,12 +51442,6 @@ msgstr "Dossier de « :name ». Ses sous-dossiers suivent ce réglage."
 msgid "Its folders follow."
 msgstr "Ses sous-dossiers suivent ce réglage."
 
-msgid "They all see and change every project of the team."
-msgstr "Tous voient et modifient chaque projet de l’équipe."
-
-msgid "The people you invite see the whole project."
-msgstr "Les personnes invitées voient tout le projet."
-
 msgid "team « :name »"
 msgstr "l’équipe « :name »"
 
@@ -51787,3 +51781,21 @@ msgstr "Réservé à certaines personnes"
 
 msgid "Only a folder inside a project can be reserved to certain people."
 msgstr "Seul un dossier dans un projet peut être réservé à certaines personnes."
+
+msgid "They all see and change every project of the team."
+msgstr "Tous voient et modifient chaque projet de l’équipe."
+
+msgid "You cannot create in this folder: this text is kept in your creations."
+msgstr "Vous ne pouvez pas créer dans ce dossier : ce texte est gardé dans vos créations."
+
+msgid "The people you invite see the whole project, except the reserved folders."
+msgstr "Les personnes invitées voient tout le projet, sauf les dossiers réservés."
+
+msgid "Nothing here yet"
+msgstr "Rien ici pour l’instant"
+
+msgid "What is added here will show up here."
+msgstr "Ce qui y sera ajouté apparaîtra ici."
+
+msgid "Not said yet."
+msgstr "Pas encore précisé."

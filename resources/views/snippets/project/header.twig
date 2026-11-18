@@ -44,9 +44,11 @@
 			<button type="button" class="button button-sm button-outline icon-only" aria-label="{{ p__('label', 'More actions') }}" @click.stop="$dispatch('open-item-menu', { anchor: $el })" data-testid="project-more">
 				<i class="ti ti-dots"></i>
 			</button>
-			<div class="hidden sm:block">
-				{% include "/snippets/project/create-menu.twig" %}
-			</div>
+			{% if project_create %}
+				<div class="hidden sm:block">
+					{% include "/snippets/project/create-menu.twig" %}
+				</div>
+			{% endif %}
 		</div>
 	</div>
 
@@ -54,6 +56,7 @@
 </div>
 
 {# On a phone, « Créer dans ce projet » stays at the foot of the screen, as the montage bar does. #}
+{% if project_create %}
 <div class="fixed inset-x-4 bottom-6 z-30 sm:hidden" x-show="activePanel === 'all'" @click.outside="$refs.createMobile.removeAttribute('data-open')">
 	<button type="button" class="justify-center w-full shadow-lg button" @click="$refs.createMobile.toggleAttribute('data-open')">
 		<i class="ti ti-plus"></i>
@@ -72,3 +75,4 @@
 		</ul>
 	</div>
 </div>
+{% endif %}

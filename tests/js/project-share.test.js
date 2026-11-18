@@ -82,6 +82,19 @@ describe('« Partager » (lot 5 of « Projets »)', () => {
     expect(share.outsider()).toBe(false);
   });
 
+  it('shows a guest who may not share the creator and themself, with what they may do', async () => {
+    window.Alpine = { store: () => ({ id: 'ben', name: 'Ben Diallo', email: 'ben@example.test' }) };
+    mocks.get.mockImplementation((url) => Promise.resolve({
+      data: url.startsWith('/work-folders') ? { data: [] } : { owner: me, access: { effective_role: 'VIEWER', capabilities: { share: false } } },
+    }));
+    const share = projectShare();
+    await share.openFor({ kind: 'project', id: 'p1', name: 'Promo' });
+
+    expect(share.canShare()).toBe(false);
+    expect(share.subtitle()).toBe('The people you invite see the whole project, except the reserved folders.');
+    expect(share.grants()).toEqual([{ user: { id: 'ben', name: 'Ben Diallo', email: 'ben@example.test' }, role: 'VIEWER' }]);
+  });
+
   it('invites someone outside the workspace when the reader may, and lists them until they join', async () => {
     mocks.get.mockResolvedValue({ data: access([], { can_invite: true, pending: [{ id: 'inv1', email: 'zoe@example.test', role: 'EDITOR' }] }) });
     mocks.post.mockResolvedValue({});

@@ -157,6 +157,14 @@ describe('« Tout », « À faire » (lot 3 of « Projets »)', () => {
     expect(state.visibleCards().map((card) => card.id)).toEqual(['song-1']);
   });
 
+  it('lets only who may change the folder pick or drag its creations (the guest’s view)', () => {
+    const state = component();
+    state.filedItems = [{ id: 'img-1', object: 'image', title: 'Poster', updated_at: 300 }];
+    state.folder = { ...state.folder, access: { capabilities: { edit: false, create_child: false } } };
+
+    expect(state.projectCards()[0].movable).toBe(false);
+  });
+
   it('puts the open tasks under their date, the done ones apart', async () => {
     const { taskGroupOf } = await import('../../resources/assets/js/app/project-page.js');
     const now = new Date(2026, 10, 18, 10);
