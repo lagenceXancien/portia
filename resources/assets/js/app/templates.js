@@ -305,7 +305,7 @@ export const toolTemplates = {
 
         // Typing, a menu or a modal keeps its arrows.
         // The viewer pages with the same keys: the page behind keeps still.
-        const typing = event.target?.closest?.('input, textarea, select, [contenteditable]');
+        const typing = event.target?.closest?.('input, textarea, select, [contenteditable], [role=menu], [role=listbox], [role=slider], [role=separator]');
         if (typing || document.querySelector('modal-element.open, x-preview.open')) {
             return;
         }

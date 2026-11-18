@@ -37,9 +37,9 @@ function studio(register) {
 const barShown = s => !!(s.form && s.adapter?.model);
 
 describe.each([
-    ['video', videoView],
-    ['image', imagineView],
-])('%s studio: opening a creation', (_name, register) => {
+    ['video', videoView, s => { s.frameItems = [{ source: 'library', resource: { id: 'img-1' } }]; }],
+    ['image', imagineView, s => { s.images = [{ id: 'img-1' }]; }],
+])('%s studio: opening a creation', (_name, register, references) => {
     beforeEach(() => {
         window.history.replaceState({}, '', '/app/');
     });
@@ -47,17 +47,17 @@ describe.each([
     it('keeps the prompt bar and the work in progress', () => {
         const s = studio(register);
         s.prompt = 'a lighthouse';
-        s.frameItems = [{ source: 'library', resource: { id: 'img-1' } }];
-        s.media = [{ id: 'ref-1' }];
+        references(s);
+        s.media = { reference_images: [{ id: 'ref-1' }] };
         s.params = { duration: 8, resolution: '1080p', aspect_ratio: '16:9' };
-        const before = JSON.stringify([s.prompt, s.frameItems, s.media, s.params]);
+        const before = JSON.stringify([s.prompt, s.frameItems, s.images, s.media, s.params]);
         expect(barShown(s)).toBe(true);
 
         s.select({ id: 'abc', state: 3 });
 
         expect(s.preview.id).toBe('abc');
         expect(barShown(s)).toBe(true);
-        expect(JSON.stringify([s.prompt, s.frameItems, s.media, s.params])).toBe(before);
+        expect(JSON.stringify([s.prompt, s.frameItems, s.images, s.media, s.params])).toBe(before);
     });
 
     it('keeps the bar over five successive opens', () => {
