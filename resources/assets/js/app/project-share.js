@@ -124,7 +124,7 @@ export function projectShare() {
       }
       if (this.kind === 'team') return __('They all see and change every project of the team.');
 
-      return __('The people you invite see the whole project.');
+      return __('The people you invite see the whole project, except the reserved folders.');
     },
 
     ownerId(state = this.state) {
@@ -149,6 +149,13 @@ export function projectShare() {
     /** The people invited here, the owner apart. */
     grants() {
       const ownerId = this.ownerId();
+      // The server shows who else has access only to who may share: a guest sees themself, with what they may do.
+      if (this.state && !this.state.grants) {
+        const me = window.Alpine?.store('user');
+        const role = this.state.access?.effective_role;
+
+        return me?.id && role && String(me.id) !== ownerId ? [{ user: { id: me.id, name: me.name, email: me.email }, role }] : [];
+      }
       return (this.state?.grants?.members || []).filter((grant) => String(grant.user.id) !== ownerId);
     },
 

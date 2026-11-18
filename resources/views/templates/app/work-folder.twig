@@ -38,6 +38,16 @@
 	{% endif %}
 {% endfor %}
 
+{# What the reader may do here (« Projets », the guest's view, 18/11): what they cannot do is not offered, so a guest who
+   may only see finds no « Créer » that the server would refuse. The server still decides. #}
+{% set folder_rights = folder.jsonSerialize().access.capabilities ?? {} %}
+{% set can_create = folder_rights.create_child ?? true %}
+{% set can_edit = folder_rights.edit ?? true %}
+{% set can_share = folder_rights.share ?? true %}
+{% if not can_create %}
+	{% set project_create = [] %}
+{% endif %}
+
 {% set xdata %}workFolderDetail({{ folder|json_encode|raw }}, { visualStudioEnabled: {{ visual_studio_enabled|default(false) ? 'true' : 'false' }} }){% endset %}
 
 {# The project's page is as wide as its mockup, and draws « Partager » and « … » in its own header (lot 3 of
