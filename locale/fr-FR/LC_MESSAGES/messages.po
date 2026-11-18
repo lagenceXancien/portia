@@ -50205,3 +50205,23 @@ msgstr "Aucun client n’a encore d’étape."
 msgctxt "tracking"
 msgid "Stage"
 msgstr "Étape"
+
+msgid ":n image will not be sent with this model."
+msgid_plural ":n images will not be sent with this model."
+msgstr[0] ":n image ne sera pas envoyée avec ce modèle."
+msgstr[1] ":n images ne seront pas envoyées avec ce modèle."
+
+msgid ":n video will not be sent with this model."
+msgid_plural ":n videos will not be sent with this model."
+msgstr[0] ":n vidéo ne sera pas envoyée avec ce modèle."
+msgstr[1] ":n vidéos ne seront pas envoyées avec ce modèle."
+
+msgid ":n sound will not be sent with this model."
+msgid_plural ":n sounds will not be sent with this model."
+msgstr[0] ":n son ne sera pas envoyé avec ce modèle."
+msgstr[1] ":n sons ne seront pas envoyés avec ce modèle."
+
+msgid ":n file will not be sent with this model."
+msgid_plural ":n files will not be sent with this model."
+msgstr[0] ":n fichier ne sera pas envoyé avec ce modèle."
+msgstr[1] ":n fichiers ne seront pas envoyés avec ce modèle."
