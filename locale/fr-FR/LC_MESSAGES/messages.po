@@ -51719,13 +51719,6 @@ msgstr "Cette personne aura accès ici en rejoignant l’espace."
 msgid "This person is not in your workspace: only its owner and managers can invite them to it."
 msgstr "Cette personne n’est pas dans votre espace : seuls son propriétaire et ses gestionnaires peuvent l’y inviter."
 
-msgid "Invited · :role when they join"
-msgstr "Invitation envoyée · :role à son arrivée"
-
-msgctxt "button"
-msgid "Withdraw"
-msgstr "Retirer"
-
 msgid "Only a project or a folder takes someone from outside the workspace."
 msgstr "Seul un projet ou un dossier peut accueillir quelqu’un hors de l’espace."
 
