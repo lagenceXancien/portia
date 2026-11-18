@@ -1,7 +1,6 @@
 'use strict';
 
 import api from './api';
-import { toast } from '../base/toast';
 import { __ } from '../base/translate';
 
 /**
@@ -37,6 +36,10 @@ export function projectShare() {
     role: 'EDITOR',
     teams: [],
     linkCopied: false,
+    // Said in the window, which sits above the toasts: what an invitation did, and an access just taken away.
+    notice: '',
+    failure: '',
+    removed: null,
 
     openFor(detail = {}) {
       if (!detail.id) return Promise.resolve();
@@ -50,6 +53,9 @@ export function projectShare() {
       this.picked = [];
       this.role = this.kind === 'folder' ? 'VIEWER' : 'EDITOR';
       this.teams = [];
+      this.notice = '';
+      this.failure = '';
+      this.removed = null;
       window.modal.open('project-share');
 
       return this.load();
@@ -116,6 +122,13 @@ export function projectShare() {
 
     nameOf(user) {
       return user?.name || user?.email || '';
+    },
+
+    /** The owner as the workspace knows them: their e-mail under their name, as for everyone else. */
+    ownerEmail() {
+      const id = this.ownerId();
+      return this.state?.owner?.email
+        || (this.state?.workspace_members || []).find((member) => String(member.id) === id)?.email || '';
     },
 
     isMe(user) {
@@ -188,15 +201,21 @@ export function projectShare() {
       const ids = [...this.picked];
       if (!ids.length || !this.canShare() || this.saving) return Promise.resolve();
       this.saving = true;
+      this.removed = null;
       const role = (this.kind === 'team' ? 'EDITOR' : this.role).toLowerCase();
+      const people = this.pickedPeople();
 
       return Promise.allSettled(ids.map((id) => api.put(this.endpoint(`/members/${id}`), { role }, { errorHandler: false })))
         .then((results) => {
-          const added = results.filter((result) => result.status === 'fulfilled').length;
+          const added = people.filter((_, index) => results[index]?.status === 'fulfilled');
           this.picked = ids.filter((_, index) => results[index].status !== 'fulfilled');
-          if (added === 1) toast.success(__('Invited.'));
-          else if (added > 1) toast.success(__(':count people invited.').replace(':count', added));
-          if (this.picked.length) toast.error(__('Some people could not be invited. They are still chosen: try again.'));
+          // No message leaves Portia: the person simply finds it in their list.
+          this.notice = added.length === 1
+            ? __(':name now has access.').replace(':name', this.nameOf(added[0]))
+            : (added.length > 1 ? __(':count people now have access.').replace(':count', added.length) : '');
+          this.failure = this.picked.length
+            ? __('Some people could not be invited. They are still chosen: try again.')
+            : '';
 
           return this.load();
         })
@@ -212,18 +231,35 @@ export function projectShare() {
         .finally(() => { this.saving = false; });
     },
 
-    /** Taken away at once, with « Annuler » in the toast to give it back. */
+    /** Taken away at once; « Annuler », in the window, gives it back. */
     remove(grant) {
       if (!this.canShare() || this.saving) return Promise.resolve();
       this.saving = true;
+      this.notice = '';
       const { user, role } = grant;
 
       return api.delete(this.endpoint(`/members/${user.id}`))
-        .then(() => this.load())
-        .then(() => toast.show(__('Access removed.'), 'success', {
-          label: __('Undo'),
-          run: () => api.put(this.endpoint(`/members/${user.id}`), { role: role.toLowerCase() }).then(() => this.load()),
-        }))
+        .then(() => {
+          this.removed = { user, role };
+          return this.load();
+        })
+        .finally(() => { this.saving = false; });
+    },
+
+    removedText() {
+      return __(':name no longer has access.').replace(':name', this.nameOf(this.removed?.user));
+    },
+
+    undoRemove() {
+      const removed = this.removed;
+      if (!removed || this.saving) return Promise.resolve();
+      this.saving = true;
+
+      return api.put(this.endpoint(`/members/${removed.user.id}`), { role: removed.role.toLowerCase() })
+        .then(() => {
+          this.removed = null;
+          return this.load();
+        })
         .finally(() => { this.saving = false; });
     },
 
@@ -256,7 +292,6 @@ export function projectShare() {
         const preview = (await api.post(this.endpoint('/move-preview'), { folder_id: team.id })).data;
         await api.post(this.endpoint('/move'), { folder_id: team.id, fingerprint: preview.fingerprint });
         this.team = { id: String(team.id), name: team.name };
-        toast.success(__('Confided to the team « :name ».').replace(':name', team.name));
         window.dispatchEvent(new CustomEvent('project-share-moved', { detail: { id: this.target.id, team } }));
         await this.load();
       } finally {
