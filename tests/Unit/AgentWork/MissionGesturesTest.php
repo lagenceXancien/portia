@@ -102,7 +102,7 @@ final class MissionGesturesTest extends TestCase
         [$owner, $workspace] = Fixtures::userAndWorkspace();
         $awa = new UserEntity(new Email('awa@example.test'), new FirstName('Awa'), new LastName('Diop'));
         $omar = new UserEntity(new Email('omar@example.test'), new FirstName('Omar'), new LastName('Ba'));
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Client', $owner);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Client', $owner);
         $store->create('agent_audience', (string) $workspace->getId(), (string) $owner->getId(), 'settings', [
             'positions' => [['id' => 'p1', 'name' => 'Chargé de compte', 'description' => ''], ['id' => 'p2', 'name' => 'Direction', 'description' => '']],
             'members' => [(string) $awa->getId() => ['p1'], (string) $omar->getId() => 'p1'],

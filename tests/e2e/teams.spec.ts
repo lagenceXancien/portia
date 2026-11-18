@@ -9,8 +9,8 @@ const setLanguage = async (page: Page, baseURL: string | undefined, language: st
   expect(response.ok()).toBe(true);
 };
 
-// Trou n°7 : espace → équipes (« BU » chez L'Agence X) → clients → dossiers ; une équipe n'est vue que de ses membres.
-test('The owner creates a team, files a client in it and moves another one there', async ({ page, baseURL }) => {
+// Trou n°7 : espace → équipes → projets → dossiers ; une équipe n'est vue que de ses membres (projets depuis le 18/11).
+test('The owner creates a team, files a project in it and moves another one there', async ({ page, baseURL }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/app/work-folders');
@@ -23,14 +23,13 @@ test('The owner creates a team, files a client in it and moves another one there
     await form.locator(`input[name="work-folder-type"][value="${type}"]`).dispatchEvent('click');
     await form.locator('#work-folder-name').fill(name);
     if (unit) {
-      await expect(form.locator('label[for="work-folder-unit"]')).toBeVisible();
-      await form.locator('#work-folder-unit').selectOption({ label: unit }, { force: true });
+      await form.locator('#work-folder-parent').selectOption({ label: unit }, { force: true });
     }
     const created = page.waitForResponse((r) => r.url().endsWith('/api/work-folders') && r.request().method() === 'POST');
     await form.getByRole('button', { name: 'Créer', exact: true }).click();
     const response = await created;
     expect(response.ok()).toBe(true);
-    // A client opens its own page right away: its id is read from the new address.
+    // A project opens its own page right away: its id is read from the new address.
     const id = type === 'team'
       ? (await response.json()).id
       : (await page.waitForURL(/\/app\/work-folders\/[0-9a-f-]{36}/), page.url().match(/[0-9a-f-]{36}/)![0]);
@@ -39,7 +38,7 @@ test('The owner creates a team, files a client in it and moves another one there
 
   // The « Équipe » choice, then its members are chosen right away in « Qui a accès ».
   await page.getByRole('button', { name: 'Nouveau dossier' }).first().click();
-  await expect(form.getByText('Un groupe de personnes et ses clients. Seuls ses membres y ont accès.')).toBeVisible();
+  await expect(form.getByText('Un groupe de personnes et ses projets. Seuls ses membres le voient.')).toBeVisible();
   await expect(form.locator('input[value="team"]').locator('..')).toContainText('Équipe');
   await page.screenshot({ path: 'test-results/teams/1-type-equipe.png' });
   await page.keyboard.press('Escape');
@@ -48,21 +47,20 @@ test('The owner creates a team, files a client in it and moves another one there
   await page.screenshot({ path: 'test-results/teams/2-partage-de-l-equipe.png' });
   await page.keyboard.press('Escape');
 
-  // A client created straight into the team.
+  // A project created straight into the team.
   await page.goto('/app/work-folders');
-  const acme = await create('client', 'Acme', 'Équipe Nord');
+  const acme = await create('project', 'Acme', 'Équipe Nord');
   expect(acme.parent?.id).toBe(unit.id);
 
-  // An existing client moved into the team: the only destinations are the top and the team.
+  // An existing project moved into the team.
   await page.goto('/app/work-folders');
-  const beta = await create('client', 'Beta');
+  const beta = await create('project', 'Beta');
   await page.goto('/app/work-folders');
   const row = page.locator('li', { hasText: 'Beta' }).first();
   await row.getByRole('button', { name: 'Actions' }).click();
   await row.getByRole('button', { name: 'Déplacer…' }).click();
   const destination = page.locator('#work-folder-move-destination, form select').filter({ has: page.locator('option', { hasText: 'Équipe Nord' }) }).first();
-  // Other journeys leave teams in the bench's workspace: a client is never a destination.
-  await expect(destination.locator('option').first()).toHaveText('Tout en haut, non classé');
+  // Never into itself.
   await expect(destination.locator('option', { hasText: 'Équipe Nord' })).toHaveCount(1);
   await expect(destination.locator('option', { hasText: 'Beta' })).toHaveCount(0);
   await destination.selectOption({ label: 'Équipe Nord' }, { force: true });
@@ -71,11 +69,11 @@ test('The owner creates a team, files a client in it and moves another one there
   expect((await moved).ok()).toBe(true);
   expect((await (await page.request.get(`/api/work-folders/${beta.id}`)).json()).parent?.id).toBe(unit.id);
 
-  // The tree: the team on top with its own icon, its two clients inside.
+  // The tree: the team on top with its own icon, its two projects inside.
   await page.goto('/app/work-folders');
   const unitRow = page.locator('li', { hasText: 'Équipe Nord' }).first();
   await unitRow.getByRole('button', { name: 'Déplier' }).first().click();
-  await expect(unitRow.getByText('Équipe · 2 clients')).toBeVisible();
+  await expect(unitRow.getByText('Équipe · 2 projets')).toBeVisible();
   await expect(page.locator('li', { hasText: 'Acme' }).first()).toBeVisible();
   await expect(page.locator('li', { hasText: 'Beta' }).first()).toBeVisible();
   await page.screenshot({ path: 'test-results/teams/3-arbre.png' });
@@ -90,13 +88,13 @@ test('The owner creates a team, files a client in it and moves another one there
   await page.locator('#team-label-singular').scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/teams/4-nom-des-equipes.png' });
   await page.goto('/app/work-folders');
-  await expect(page.locator('li', { hasText: 'Équipe Nord' }).first().getByText('BU · 2 clients')).toBeVisible();
+  await expect(page.locator('li', { hasText: 'Équipe Nord' }).first().getByText('BU · 2 projets')).toBeVisible();
   await page.getByRole('button', { name: 'Nouveau dossier' }).first().click();
   await expect(form.locator('input[value="team"]').locator('..')).toContainText('BU');
   await page.screenshot({ path: 'test-results/teams/5-type-bu.png' });
   await page.keyboard.press('Escape');
 
-  // A team stays at the top: the server refuses one inside a client.
+  // A team stays at the top: the server refuses one inside a project.
   const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
   const refused = await page.request.post('/api/work-folders', {
     headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf },

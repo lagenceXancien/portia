@@ -215,8 +215,13 @@ class ProcessTemplates
 
     public static function view(array $row): array
     {
+        $payload = $row['payload'];
+        if (is_array($payload['starts'] ?? null) && array_key_exists('folder_type', $payload['starts'])) {
+            $payload['starts']['folder_type'] = self::folderType($payload['starts']);
+        }
+
         return ['id' => $row['id'], 'updated_at' => (int) $row['updated_at'], 'published' => ($row['status'] ?? '') !== self::DRAFT]
-            + $row['payload'];
+            + $payload;
     }
 
     /**
@@ -267,7 +272,7 @@ class ProcessTemplates
     }
 
     /**
-     * What starts the process alone (07/11): a folder created (a client, a project, or any), a document added
+     * What starts the process alone (07/11): a folder created (a Projet, or any folder), a document added
      * to a folder, a meeting transcribed. Nothing: it is launched by hand.
      *
      * @return array{event: string, folder_type: string}|null
@@ -281,11 +286,10 @@ class ProcessTemplates
         if (!in_array($event, self::STARTS, true)) {
             return null;
         }
-        $type = (string) ($starts['folder_type'] ?? '');
         // Only in one folder (08/11): « RH / Fiches de poste », its names from the top, as they are shown.
         $inside = mb_substr(trim((string) ($starts['in'] ?? ''), " \t\n/"), 0, 120);
 
-        return ['event' => $event, 'folder_type' => in_array($type, ['client', 'project'], true) ? $type : '']
+        return ['event' => $event, 'folder_type' => self::folderType($starts)]
             + ($inside === '' ? [] : ['in' => $inside]);
     }
 
@@ -372,13 +376,23 @@ class ProcessTemplates
         return array_values($kept);
     }
 
+    /**
+     * Which folders a « folder created » start listens to: « top » for a Projet only (at the top or in a team),
+     * empty for any. Lot 1 of « Projets » (18/11): a start saved as « a client » is read as « a Projet », one
+     * saved as « a project » as any folder, so no stored process needs rewriting.
+     */
+    public static function folderType(mixed $starts): string
+    {
+        $type = is_array($starts) ? (string) ($starts['folder_type'] ?? '') : '';
+
+        return in_array($type, ['top', 'client'], true) ? 'top' : '';
+    }
+
     /** Whether a process that starts alone starts on this event of this folder (07/11, 08/11). */
     public static function startsOn(mixed $starts, string $event, WorkFolderEntity $folder): bool
     {
-        $wanted = is_array($starts) ? (string) ($starts['folder_type'] ?? '') : '';
-
         return is_array($starts) && ($starts['event'] ?? '') === $event
-            && ($wanted === '' || $wanted === $folder->getType()->value)
+            && (self::folderType($starts) === '' || $folder->isProjet())
             && self::inside($folder, (string) ($starts['in'] ?? ''), $event === RoutineEvents::FOLDER_CREATED);
     }
 

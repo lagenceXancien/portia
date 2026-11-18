@@ -46,7 +46,7 @@
 					<template x-for="row in report.rows" :key="row.id">
 						<li class="flex flex-col gap-2 p-3 box hover:border-line sm:flex-row sm:items-center sm:gap-4">
 							<a class="flex gap-2 items-center min-w-0 font-medium grow" :href="`/app/work-folders/${row.id}`">
-								<i class="ti text-content-dimmed" aria-hidden="true" :class="row.type === 'client' ? 'ti-building' : 'ti-folder'"></i>
+								<i class="ti text-content-dimmed" aria-hidden="true" :class="row.type === 'team' ? 'ti-building-community' : 'ti-folder'"></i>
 								<span class="truncate" x-text="row.name"></span>
 							</a>
 							<span class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-content-dimmed shrink-0">

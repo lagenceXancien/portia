@@ -7,7 +7,7 @@
 
 <div class="flex flex-col gap-4">
 	<div class="flex justify-between items-center gap-2">
-		<h4 x-text="item.type === 'project' ? `{{ p__('heading', 'Project context') }}` : `{{ p__('heading', 'Client profile') }}`"></h4>
+		<h4 x-text="item.type === 'project' ? `{{ p__('heading', 'Project context') }}` : `{{ p__('heading', 'Team') }}`"></h4>
 
 		<button type="button" class="text-sm text-content-dimmed hover:text-content" @click="openEditFolderProfile()">
 			{{ p__('button', 'Edit') }}
@@ -16,19 +16,11 @@
 
 	<p class="text-sm whitespace-pre-line break-words" :class="item.summary || item.client_profile?.primary_need ? '' : 'text-content-dimmed'" x-text="folderContextText()"></p>
 
-	<template x-if="item.client_profile?.industry">
-		{{ stats.row(p__('label', 'Activity'), 'item.client_profile.industry') }}
+	<template x-if="item.root_project && item.root_project.id !== item.id">
+		{{ stats.row(p__('label', 'Project'), 'item.root_project.name', null, '`/app/work-folders/${item.root_project.id}`') }}
 	</template>
 
-	<template x-if="item.client_profile?.website">
-		{{ stats.row(p__('label', 'Website'), 'item.client_profile.website', null, 'item.client_profile.website') }}
-	</template>
-
-	<template x-if="item.root_client">
-		{{ stats.row(p__('label', 'Client'), 'item.root_client.name', null, '`/app/work-folders/${item.root_client.id}`') }}
-	</template>
-
-	<template x-if="item.parent && item.parent.id !== item.root_client?.id">
+	<template x-if="item.parent && item.parent.id !== item.root_project?.id">
 		{{ stats.row(p__('label', 'In folder'), 'item.parent.name', null, 'parentFolderHref()') }}
 	</template>
 
@@ -41,11 +33,11 @@
 	<h4>{{ p__('heading', 'Insights') }}</h4>
 
 	<div class="grid grid-cols-2 gap-1">
-		<template x-if="item.type === 'client' || children.length > 0">
+		<template x-if="item.type === 'team' || children.length > 0">
 			{{ stats.tile(p__('heading', 'Subfolders'), 'children.length') }}
 		</template>
 
-		<template x-if="item.type === 'client'">
+		<template x-if="item.type === 'team'">
 			{{ stats.tile(__('Open tasks'), 'totalOpenChildTasks()') }}
 		</template>
 
@@ -64,7 +56,7 @@
 
 <template x-if="item.type === 'project' && projectSiblings().length > 1">
 	<div class="flex flex-col gap-2">
-		<h4 x-text="item.parent?.type === 'project' ? `{{ p__('heading', 'In the same folder') }}` : `{{ p__('heading', 'Folders for the same client') }}`">{{ p__('heading', 'Folders for the same client') }}</h4>
+		<h4 x-text="item.parent?.type === 'project' ? `{{ p__('heading', 'In the same folder') }}` : `{{ p__('heading', 'In the same team') }}`">{{ p__('heading', 'In the same team') }}</h4>
 
 		<div class="flex flex-col gap-1">
 			<template x-for="sibling in compactProjectSiblings(5)" :key="sibling.id">
@@ -76,7 +68,7 @@
 		</div>
 
 		<a class="text-xs text-content-dimmed hover:text-content" x-show="parentFolderHref()" :href="parentFolderHref()">
-			{{ p__('button', 'See client folders') }}
+			{{ p__('button', 'See the folder above') }}
 		</a>
 	</div>
 </template>

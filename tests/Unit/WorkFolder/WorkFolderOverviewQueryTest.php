@@ -29,7 +29,7 @@ final class WorkFolderOverviewQueryTest extends TestCase
     public function testChildTaskCountsAndOpenTasksAreLoadedInBatches(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $client = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Acme', $user);
+        $client = new WorkFolderEntity($workspace, WorkFolderType::TEAM, 'Acme', $user);
         $first = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Alpha', $user);
         $second = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Beta', $user);
         $first->setParent($client);

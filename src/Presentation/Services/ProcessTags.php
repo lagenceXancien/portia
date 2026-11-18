@@ -891,7 +891,7 @@ final class ProcessTags
     }
 
     /**
-     * « démarre : quand un dossier client est créé » (07/11): what starts the process alone. « à la main »:
+     * « démarre : quand un projet est créé » (07/11): what starts the process alone. « à la main »:
      * nothing. A folder named (« dans RH ») is not built yet: said, and every folder counts.
      */
     private static function starts(string $value, array &$read): ?array
@@ -925,7 +925,7 @@ final class ProcessTags
             $has('reunion|meeting') => ['event' => 'meeting.transcribed', 'folder_type' => ''],
             $has('dossier|folder|client|projet|project') => [
                 'event' => 'folder.created',
-                'folder_type' => $has('client') ? 'client' : ($has('projet|project') ? 'project' : ''),
+                'folder_type' => $has('projet|project|client') ? 'top' : '',
             ],
             default => null,
         };

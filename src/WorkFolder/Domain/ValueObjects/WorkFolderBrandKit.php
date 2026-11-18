@@ -7,9 +7,9 @@ namespace WorkFolder\Domain\ValueObjects;
 use InvalidArgumentException;
 
 /**
- * A client's brand kit (t13, 28/09): what the video Agent must use exactly and never
+ * A Projet's brand kit (t13, 28/09; a client's until lot 1 of « Projets »): what the video Agent must use exactly and never
  * leave to a model — colors, typefaces, signature, legal lines, tone, and the real
- * files (logo, fonts, app screens, product photos) linked to the client folder.
+ * files (logo, fonts, app screens, product photos) linked to the Projet.
  */
 final class WorkFolderBrandKit
 {
@@ -88,7 +88,7 @@ final class WorkFolderBrandKit
     /** The kit as the Agent reads it, in French, with the file ids it mounts. */
     public static function describe(array $kit, string $client): string
     {
-        $lines = ["Kit de marque du client « $client » (à respecter exactement, jamais laissé à un modèle) :"];
+        $lines = ["Kit de marque du projet « $client » (à respecter exactement, jamais laissé à un modèle) :"];
         if ($kit['colors'] ?? []) { $lines[] = '- Couleurs : ' . implode(', ', array_map(fn ($c) => trim($c['name'] . ' ' . $c['hex']), $kit['colors'])); }
         if ($kit['fonts'] ?? []) { $lines[] = '- Polices : ' . implode(', ', $kit['fonts']); }
         if (($kit['tagline'] ?? '') !== '') { $lines[] = '- Signature : « ' . $kit['tagline'] . ' »'; }
