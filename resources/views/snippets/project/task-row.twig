@@ -1,12 +1,13 @@
-{# One task of « À faire »: its own scope, so each row's menu has its ref. Inside an x-for: one root. #}
-<div class="flex gap-3 items-center px-3 py-2.5 rounded-xl hover:bg-intermediate" :class="openTaskId === task.id ? 'bg-intermediate' : ''" x-data data-testid="project-task">
+{# One task of « À faire », ticked as in Mes tâches: its own scope, so each row's menu has its ref. Inside an x-for:
+   one root. #}
+<div class="flex gap-3 items-center px-2.5 py-2 rounded-xl min-h-12 hover:bg-intermediate" :class="openTaskId === task.id ? 'bg-intermediate' : ''" x-data data-testid="project-task">
 	<template x-if="!taskWaits(task)">
-		<button type="button" class="text-xl leading-none shrink-0" :aria-label="task.status === 'done' ? `{{ p__('button', 'Reopen') }}` : `{{ p__('button', 'Complete') }}`" @click="toggleTaskDone(task)">
-			<i class="ti" :class="task.status === 'done' ? 'ti-circle-check-filled text-success' : 'ti-circle text-content-dimmed hover:text-content'"></i>
+		<button type="button" class="text-2xl leading-none shrink-0" :aria-label="task.status === 'done' ? `{{ p__('button', 'Reopen') }}` : `{{ p__('button', 'Complete') }}`" @click="toggleTaskDone(task)">
+			<i class="ti" :class="task.status === 'done' ? 'ti-square-rounded-check-filled text-success' : 'ti-square-rounded text-content-dimmed hover:text-content'"></i>
 		</button>
 	</template>
 	<template x-if="taskWaits(task)">
-		<i class="text-xl leading-none ti ti-circle-dashed text-content-dimmed shrink-0" aria-hidden="true"></i>
+		<i class="text-2xl leading-none ti ti-square-rounded text-content-dimmed opacity-50 shrink-0" aria-hidden="true"></i>
 	</template>
 
 	<button type="button" class="flex flex-col min-w-0 text-start grow" @click="openTask(task)">
@@ -18,7 +19,10 @@
 		<button type="button" class="button button-sm button-outline shrink-0" @click="openTask(task)">{{ p__('button', 'Answer') }}</button>
 	</template>
 
-	<span class="text-xs whitespace-nowrap shrink-0" :class="taskLate(task) ? 'text-failure' : 'text-content-dimmed'" x-show="task.due_at" x-text="task.due_at ? formatDate(task.due_at) : ''"></span>
+	<span class="inline-flex gap-1 items-center text-xs font-medium whitespace-nowrap shrink-0" :class="taskLate(task) ? 'text-failure' : 'text-content-dimmed'" x-show="task.due_at">
+		<i class="ti ti-calendar"></i>
+		<span x-text="taskDay(task)"></span>
+	</span>
 
 	<div class="relative shrink-0" @click.outside="$refs.taskMenu.removeAttribute('data-open')">
 		<button type="button" class="flex justify-center items-center rounded-lg size-7 text-content-dimmed hover:text-content" aria-label="{{ __('Actions') }}" @click="$refs.taskMenu.toggleAttribute('data-open')">

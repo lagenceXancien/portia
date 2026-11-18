@@ -14,6 +14,8 @@
 	delete_modal: 'work-folder-trash-modal',
 	own_delete_modal: false,
 	actions: '/snippets/head/work-folder.twig',
+	share: folder.type != 'project',
+	menu_button: folder.type != 'project',
 	buttons: '/snippets/head/work-folder-buttons.twig',
 	uuid: false,
 } %}
@@ -37,6 +39,10 @@
 
 {% set xdata %}workFolderDetail({{ folder|json_encode|raw }}, { visualStudioEnabled: {{ visual_studio_enabled|default(false) ? 'true' : 'false' }} }){% endset %}
 
+{# The project's page is as wide as its mockup, and draws « Partager » and « … » in its own header (lot 3 of
+   « Projets »). #}
+{% set main_content_max_width = 'max-w-5xl' %}
+
 {% block title folder.name %}
 
 {% block head %}
@@ -53,7 +59,10 @@
 {% endblock %}
 
 {% block template %}
-	{# Header #}
+	{% if folder.type == 'project' %}
+		{% include "/snippets/project/header.twig" %}
+	{% else %}
+	{# A team's header, until « Mes projets » holds the teams (lot 4). #}
 	<div class="flex gap-4 justify-between items-end">
 		<div class="flex flex-col items-start gap-2 min-w-0">
 			<nav class="font-semibold text-xs text-content-dimmed flex flex-wrap items-center min-w-0" aria-label="{{ p__('label', 'Path') }}">
@@ -71,20 +80,10 @@
 				<h1 class="break-words" x-text="folder.name">{{ folder.name }}</h1>
 			</div>
 
-			<template x-if="isProjectPage()">
-				<p class="flex flex-wrap gap-x-2 items-center text-sm text-content-dimmed" data-testid="project-meta">
-					<span x-text="projectCards().length === 0 ? `{{ __('Nothing yet')|e('js') }}` : (projectCards().length === 1 ? `{{ __('1 item')|e('js') }}` : `{{ __(':count items')|e('js') }}`.replace(':count', projectCards().length))"></span>
-					<template x-if="folder.updated_at || folder.created_at">
-						<span x-text="'· ' + changedLabel(folder.updated_at || folder.created_at)"></span>
-					</template>
-				</p>
-			</template>
 		</div>
-
-		<template x-if="isProjectPage()">
-			{% include "/snippets/project/create-menu.twig" %}
-		</template>
 	</div>
+
+	{% endif %}
 
 	{# A team's members (26/10): the people its folder is shared with. Named here, since
 	   « share » alone never said that it is how someone joins the team. #}
@@ -126,10 +125,6 @@
 		</section>
 	</template>
 
-	<template x-if="isProjectPage()">
-		{% include "/snippets/project/tabs.twig" %}
-	</template>
-
 	{# A team's tabs, until « Mes projets » holds the teams (lot 4 of « Projets »). #}
 	<template x-if="!isProjectPage()">
 		<div class="overflow-x-auto scrollbar-hairline">
@@ -165,7 +160,8 @@
 		{% endfor %}
 	</div>
 
-	<div class="flex flex-col gap-8 min-w-0" data-work-folder-content x-show="!(loading.tasks && loading.items)" x-cloak>
+	{# A project's tabs sit 20 px under its header, as in the mockup. #}
+	<div class="flex flex-col min-w-0 {{ folder.type == 'project' ? 'gap-5 md:-mt-3' : 'gap-8' }}" data-work-folder-content x-show="!(loading.tasks && loading.items)" x-cloak>
 		{% include "/snippets/project/all.twig" %}
 		{% include "/snippets/project/todo.twig" %}
 		{% include "/snippets/project/know.twig" %}
@@ -489,6 +485,7 @@
 		</modal-element>
 
 		{% include "snippets/work-folder-move-modal.twig" %}
+		{% include "/snippets/project/ranger-modal.twig" %}
 
 		<modal-element name="work-folder-child-project">
 			<x-form>

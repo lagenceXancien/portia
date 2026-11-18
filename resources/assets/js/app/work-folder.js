@@ -1717,7 +1717,7 @@ export function workFolderView() {
       this.listenToTaskCard();
       this.fetchDocuments();
       this.fetchFiledItems();
-      this.fetchOverview();
+      this.fetchOverview().then(() => this.loadProjectExtras());
       this.$watch('linkModel.type', () => {
         this.linkModel.resource_id = '';
         this.linkModel.title = '';

@@ -46,7 +46,7 @@
 						<span class="text-sm break-words" x-text="item.title || memoryItemExcerpt(item)"></span>
 						<span class="flex flex-wrap gap-1.5 items-center text-xs text-content-dimmed">
 							<span class="badge" x-show="item.type === 'artifact'"><i class="ti ti-sparkles"></i>{{ p__('label', 'AI') }}</span>
-							<span x-text="memoryItemDate(item)"></span>
+							<span x-text="noteMeta(item)"></span>
 						</span>
 					</button>
 
