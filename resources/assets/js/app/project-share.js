@@ -14,6 +14,18 @@ export function openProjectShare(detail) {
   window.dispatchEvent(new CustomEvent('project-share-open', { detail }));
 }
 
+/** « Invitation envoyée le 15 nov. » (mockup « Équipe »), under an invitation not taken up yet. */
+export function invitedText(invitation) {
+  const day = invitation.invited_at ? new Intl.DateTimeFormat(document.documentElement.lang || undefined, { day: 'numeric', month: 'short' }).format(new Date(invitation.invited_at * 1000)) : '';
+  return day ? __('Invitation sent on :date').replace(':date', day) : __('Invitation sent');
+}
+
+/** « Renvoyer »: the invitation goes again, as a new one with the same access. */
+export async function resendInvitation(folderId, invitation) {
+  await api.delete(`/access/work_folder/${folderId}/invitations/${invitation.id}`, { errorHandler: false });
+  await api.post(`/access/work_folder/${folderId}/invitations`, { email: invitation.email, role: String(invitation.role || 'editor').toLowerCase() }, { errorHandler: false });
+}
+
 const ROLE_TEXT = {
   VIEWER: () => __('Can view'),
   COMMENTER: () => __('Can comment'),
@@ -327,6 +339,26 @@ export function projectShare() {
           this.failure = error?.response?.data?.message || __('This person could not be invited. Try again.');
         })
         .finally(() => { this.saving = false; });
+    },
+
+    invitedText,
+
+    resend(invitation) {
+      if (!this.canShare() || this.saving) return Promise.resolve();
+      this.saving = true;
+      this.failure = '';
+
+      return resendInvitation(this.target.id, invitation)
+        .then(() => {
+          this.notice = __('Invitation sent again to :email.').replace(':email', invitation.email);
+        })
+        .catch(() => {
+          this.failure = __('The invitation could not be sent again. Try again.');
+        })
+        .finally(() => {
+          this.saving = false;
+          return this.load();
+        });
     },
 
     withdraw(invitation) {
