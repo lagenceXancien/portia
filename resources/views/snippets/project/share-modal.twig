@@ -79,7 +79,16 @@
 										</li>
 									</template>
 								</ul>
-								<p class="p-3 text-xs text-content-dimmed" x-show="outsider()">{{ __('This person is not in your workspace yet: invite them to it first, then here.') }}</p>
+								<template x-if="outsider() && canInviteOutside()">
+									<button type="button" class="w-full menu-item" @click="inviteOutside(); open = false" data-testid="project-share-invite-outside">
+										<i class="ti ti-mail-plus"></i>
+										<span class="flex flex-col min-w-0 text-start">
+											<span class="truncate" x-text="'{{ __('Invite :email to the workspace')|e('js') }}'.replace(':email', query.trim())"></span>
+											<span class="text-xs text-content-dimmed">{{ __('They get access to this when they join.') }}</span>
+										</span>
+									</button>
+								</template>
+								<p class="p-3 text-xs text-content-dimmed" x-show="outsider() && !canInviteOutside()">{{ __('This person is not in your workspace: only its owner and managers can invite them to it.') }}</p>
 								<p class="p-3 text-xs text-content-dimmed" x-show="!outsider() && matches().length === 0">{{ __('Everyone in your workspace already has access.') }}</p>
 							</div>
 						</div>
@@ -131,6 +140,17 @@
 									</div>
 								</div>
 								<span class="text-xs text-content-dimmed shrink-0" x-show="!canShare()" x-text="roleText(grant.role)"></span>
+							</div>
+						</template>
+						{# Invited from outside the workspace, not joined yet. #}
+						<template x-for="invitation in pending()" :key="invitation.id">
+							<div class="flex gap-3 items-center py-2.5 border-t border-line-dimmed first:border-t-0" data-testid="project-share-pending">
+								<x-avatar class="size-8" icon="mail"></x-avatar>
+								<span class="flex flex-col min-w-0 grow">
+									<span class="text-sm font-semibold truncate" x-text="invitation.email"></span>
+									<span class="text-xs text-content-dimmed" x-text="`{{ __('Invited · :role when they join')|e('js') }}`.replace(':role', roleText(invitation.role).toLowerCase())"></span>
+								</span>
+								<button type="button" class="button button-xs button-ghost shrink-0" x-show="canShare()" @click="withdraw(invitation)" :disabled="saving">{{ p__('button', 'Withdraw') }}</button>
 							</div>
 						</template>
 						<template x-if="removed">

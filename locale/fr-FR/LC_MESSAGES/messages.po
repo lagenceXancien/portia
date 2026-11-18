@@ -51467,8 +51467,6 @@ msgctxt "button"
 msgid "Invite"
 msgstr "Inviter"
 
-msgid "This person is not in your workspace yet: invite them to it first, then here."
-msgstr "Cette personne n’est pas encore dans votre espace : invitez-la d’abord dans l’espace, puis ici."
 
 msgid "Everyone in your workspace already has access."
 msgstr "Tout le monde dans votre espace a déjà accès."
@@ -51698,3 +51696,46 @@ msgstr "Un dossier créé dans le projet de la Routine ou un dossier en dessous.
 
 msgid "This run was started by the project “:title” being created: it is the first attached source."
 msgstr "Ce passage a été lancé par la création du projet « :title » : c’est la première source jointe."
+
+msgid ":email is invited to the workspace: the access comes when they join."
+msgstr ":email est invité dans l’espace : l’accès suivra quand cette personne le rejoindra."
+
+msgid "This person could not be invited. Try again."
+msgstr "Cette personne n’a pas pu être invitée. Réessayez."
+
+msgid "This invitation could not be withdrawn. Try again."
+msgstr "Cette invitation n’a pas pu être retirée. Réessayez."
+
+msgid "Invite :email to the workspace"
+msgstr "Inviter :email dans l’espace"
+
+msgid "They get access to this when they join."
+msgstr "Cette personne aura accès ici en rejoignant l’espace."
+
+msgid "This person is not in your workspace: only its owner and managers can invite them to it."
+msgstr "Cette personne n’est pas dans votre espace : seuls son propriétaire et ses gestionnaires peuvent l’y inviter."
+
+msgid "Invited · :role when they join"
+msgstr "Invitation envoyée · :role à son arrivée"
+
+msgctxt "button"
+msgid "Withdraw"
+msgstr "Retirer"
+
+msgid "Only a project or a folder takes someone from outside the workspace."
+msgstr "Seul un projet ou un dossier peut accueillir quelqu’un hors de l’espace."
+
+msgid "Only the workspace’s owner and managers can invite someone to it."
+msgstr "Seuls le propriétaire et les gestionnaires de l’espace peuvent y inviter quelqu’un."
+
+msgid "Enter a valid e-mail address."
+msgstr "Saisissez une adresse e-mail valide."
+
+msgid "This person is already in the workspace: choose them in the list."
+msgstr "Cette personne est déjà dans l’espace : choisissez-la dans la liste."
+
+msgid "A personal workspace has no other members: share from a shared workspace."
+msgstr "Un espace personnel n’a pas d’autres membres : partagez depuis un espace partagé."
+
+msgid "The workspace needs a plan before anyone can be invited to it."
+msgstr "L’espace a besoin d’un forfait avant d’y inviter quelqu’un."
