@@ -148,6 +148,7 @@ final class AccessResource implements JsonSerializable
                         'id' => (string) $invitation->getId()->getValue(),
                         'email' => $invitation->getEmail()->value,
                         'role' => strtoupper($promise['role']),
+                        'invited_at' => $invitation->getCreatedAt()->getTimestamp(),
                     ];
                 }
             }

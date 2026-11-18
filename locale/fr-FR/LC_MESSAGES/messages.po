@@ -11353,7 +11353,7 @@ msgstr "Étendu"
 
 #: /resources/views/templates/admin/settings/models.twig:458
 msgid "Optional"
-msgstr "Optionnel"
+msgstr "Facultatif"
 
 #: /resources/views/templates/admin/settings/models.twig:459
 msgid "Intrinsic"
@@ -44486,7 +44486,7 @@ msgstr "3 derniers mois"
 
 msgctxt "tab"
 msgid "This month"
-msgstr "Ce mois-ci"
+msgstr "Ce mois"
 
 msgid "Nothing was spent over this period."
 msgstr "Rien n’a été dépensé sur cette période."
@@ -51902,3 +51902,124 @@ msgstr "Rangées dans"
 
 msgid "File elsewhere"
 msgstr "Ranger ailleurs"
+
+msgid ":action in :name"
+msgstr ":action dans :name"
+
+msgid "These files could not be added: :names. Images, videos and documents (PDF, Word, text) are accepted."
+msgstr "Ces fichiers n’ont pas pu être ajoutés : :names. Les images, les vidéos et les documents (PDF, Word, texte) sont acceptés."
+
+msgid "The folder could not be made. Try again."
+msgstr "Le dossier n’a pas pu être créé. Réessayez."
+
+msgid "This folder could not be saved. Try again."
+msgstr "Ce dossier n’a pas pu être enregistré. Réessayez."
+
+msgid "These addresses could not be invited: :list."
+msgstr "Ces adresses n’ont pas pu être invitées : :list."
+
+msgid "Invitation sent again to :email."
+msgstr "Invitation renvoyée à :email."
+
+msgid "The invitation could not be sent again. Try again."
+msgstr "L’invitation n’a pas pu être renvoyée. Réessayez."
+
+msgid "Invitation sent on :date"
+msgstr "Invitation envoyée le :date"
+
+msgid "Invitation sent"
+msgstr "Invitation envoyée"
+
+msgctxt "key"
+msgid "Esc"
+msgstr "Échap"
+
+msgid "or drop files here"
+msgstr "ou glissez des fichiers ici"
+
+msgctxt "button"
+msgid "Add a file"
+msgstr "Ajouter un fichier"
+
+msgid "Adding…"
+msgstr "Ajout…"
+
+msgid "Add your logo and your colours"
+msgstr "Ajoutez votre logo et vos couleurs"
+
+msgid "For the creations that must look like you."
+msgstr "Pour les créations qui doivent vous ressembler."
+
+msgid "New folder in « :name »"
+msgstr "Nouveau dossier dans « :name »"
+
+msgctxt "placeholder"
+msgid "Name of the folder"
+msgstr "Nom du dossier"
+
+msgid "File everything you create, by project"
+msgstr "Rangez tout ce que vous créez, par projet"
+
+msgid "A project brings your conversations, images, videos, texts and sounds together around one aim. The AI remembers it with every creation."
+msgstr "Un projet réunit vos conversations, images, vidéos, textes et sons autour d’un même but. L’IA s’en souvient à chaque création."
+
+msgid "Or start from an example"
+msgstr "Ou partez d’un exemple"
+
+msgid "My video channel"
+msgstr "Ma chaîne vidéo"
+
+msgid "Ideas, scripts, thumbnails and voice-overs in one place."
+msgstr "Idées, scripts, vignettes et voix off au même endroit."
+
+msgid "Launch my shop"
+msgstr "Lancer ma boutique"
+
+msgid "Posters, sales texts and a presentation video."
+msgstr "Affiches, textes de vente et vidéo de présentation."
+
+msgid "My courses"
+msgstr "Mes cours"
+
+msgid "Notes, transcriptions and summaries that cite their sources."
+msgstr "Notes, transcriptions et résumés qui citent leurs sources."
+
+msgid "You already have <strong class='font-semibold text-content'>:count creations</strong>: they stay in « No project » until you file them"
+msgstr "Vous avez déjà <strong class='font-semibold text-content'>:count créations</strong> : elles restent dans « Sans projet » jusqu’à ce que vous les rangiez"
+
+msgctxt "label"
+msgid "Invite"
+msgstr "Inviter"
+
+msgctxt "placeholder"
+msgid "Add an address"
+msgstr "Ajouter une adresse"
+
+msgid "They will receive an invitation e-mail. No roles to set: all of them can see and change the team’s projects."
+msgstr "Elles recevront un e-mail d’invitation. Pas de rôles à régler : toutes peuvent voir et modifier les projets de l’équipe."
+
+msgid "Also from « New project », in « For »"
+msgstr "Aussi depuis « Nouveau projet », dans « Pour »"
+
+msgctxt "placeholder"
+msgid "name@example.com, one or several addresses"
+msgstr "nom@exemple.fr, une ou plusieurs adresses"
+
+msgctxt "button"
+msgid "Take out"
+msgstr "Retirer"
+
+msgctxt "button"
+msgid "Send again"
+msgstr "Renvoyer"
+
+msgid "No one else sees this team yet. Invite its members."
+msgstr "Personne d’autre ne voit encore cette équipe. Invitez ses membres."
+
+msgctxt "heading"
+msgid "Recent"
+msgstr "Récents"
+
+msgctxt "button"
+msgid "Unfold"
+msgstr "Déplier"

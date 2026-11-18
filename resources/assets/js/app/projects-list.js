@@ -3,7 +3,7 @@
 import api from './api';
 import { toast } from '../base/toast';
 import { __, p__ } from '../base/translate';
-import { folderMover } from './work-folder.js';
+import { folderMover, inviteToTeam } from './work-folder.js';
 import { filedCard, isCreation } from './project-page.js';
 
 /**
@@ -50,7 +50,8 @@ export const projectsList = () => ({
   canCreateTeam: false,
   isProcessing: false,
   projectModel: { name: '', team_id: '', summary: '' },
-  teamModel: { name: '' },
+  teamModel: { name: '', emails: [] },
+  teamEmailDraft: '',
   managed: null,
   managedName: '',
   trashTarget: null,
@@ -254,15 +255,36 @@ export const projectsList = () => ({
 
   // « Nouvelle équipe »: a name, then its people, in « Gérer l'équipe ».
   openNewTeam() {
-    this.teamModel = { name: '' };
+    this.teamModel = { name: '', emails: [] };
+    this.teamEmailDraft = '';
     window.modal.open('new-team');
+  },
+
+  /** An address typed in « Inviter » becomes a chip (mockup « Nouvelle équipe »). */
+  addTeamEmail() {
+    const emails = this.teamEmailDraft.split(/[\s,;]+/).map((email) => email.trim().toLowerCase()).filter((email) => email.includes('@'));
+    this.teamModel.emails = [...new Set([...this.teamModel.emails, ...emails])];
+    this.teamEmailDraft = '';
+  },
+
+  /** No project yet, nor any shared or in a team (mockup « Projets, première visite »). */
+  firstVisit() {
+    return !this.loading && !this.trash && !this.query.trim() && this.mine.length === 0 && this.shared.length === 0 && this.teams.length === 0;
   },
 
   createTeam() {
     if (this.isProcessing || !this.teamModel.name.trim()) return;
     this.isProcessing = true;
+    this.addTeamEmail();
+    const emails = [...this.teamModel.emails];
     api.post('/work-folders', { type: 'team', name: this.teamModel.name.trim() })
-      .then((response) => {
+      .then(async (response) => {
+        // Its people, invited as « Gérer l'équipe » does.
+        if (emails.length) {
+          const access = (await api.get(`/access/work_folder/${response.data.id}`, {}, { errorHandler: false }).catch(() => ({ data: {} }))).data || {};
+          const refused = await inviteToTeam(response.data.id, emails.join(' '), access.workspace_members || [], Boolean(access.can_invite));
+          if (refused.length) toast.error(__('These addresses could not be invited: :list.').replace(':list', refused.join(', ')));
+        }
         window.modal.close('new-team');
         this.teams = [...this.teams, response.data].sort((a, b) => String(a.name).localeCompare(String(b.name)));
         this.teamProjects = { ...this.teamProjects, [response.data.id]: [] };

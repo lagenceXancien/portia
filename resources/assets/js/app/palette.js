@@ -48,19 +48,37 @@ export function creationRows(items) {
     }));
 }
 
-/** Folders as palette rows: a project, or a folder said with its project. */
+/** Folders as palette rows: a project, said as its reader has it (mine, a team's, shared), or a folder of a project. */
 export function projectRows(folders, me) {
+  const whose = (folder) => {
+    if (folder.parent?.type === 'project') return __('Folder of « :name »').replace(':name', folder.parent.name);
+    if (folder.parent?.type === 'team') return folder.parent.name;
+    return me && String(folder.owner?.id || '') === String(me) ? p__('heading', 'Mine') : p__('heading', 'Shared with me');
+  };
+
   return recentProjects(folders, me)
     .filter((folder) => folder.type === 'project')
     .map((folder) => ({
       key: `project-${folder.id}`,
       icon: 'folder',
       title: folder.name,
-      sub: folder.parent?.type === 'project'
-        ? __('Folder of « :name »').replace(':name', folder.parent.name)
-        : (folder.parent?.type === 'team' ? __('Team « :name »').replace(':name', folder.parent.name) : __('Project')),
+      sub: whose(folder),
       href: `app/work-folders/${folder.id}`,
     }));
+}
+
+/** A row's title in pieces, the searched words (or the project's name) in bold (mockup « Recherche rapide »). */
+export function titleParts(title, query = '', strong = '') {
+  const text = String(title || '');
+  const needle = String(query || '').trim() || String(strong || '');
+  const at = needle ? text.toLocaleLowerCase().indexOf(needle.toLocaleLowerCase()) : -1;
+  if (at < 0) return [{ text, bold: false }];
+
+  return [
+    { text: text.slice(0, at), bold: false },
+    { text: text.slice(at, at + needle.length), bold: true },
+    { text: text.slice(at + needle.length), bold: false },
+  ].filter((part) => part.text !== '');
 }
 
 export function paletteView() {
@@ -107,14 +125,20 @@ export function paletteView() {
       const rows = (project?.create || []).map((tool) => ({
         key: `create-${tool.href}`,
         icon: tool.icon,
-        title: __(':action in « :name »').replace(':action', tool.palette || tool.label).replace(':name', project.name),
+        title: __(':action in :name').replace(':action', tool.palette || tool.label).replace(':name', project.name),
+        strong: project.name,
         sub: '',
+        kbd: tool.hotkey || '',
         href: tool.href,
       }));
-      rows.push({ key: 'new-project', icon: 'plus', title: p__('button', 'New project'), sub: '', href: 'app/work-folders?create=1' });
+      rows.push({ key: 'new-project', icon: 'plus', title: p__('button', 'New project'), sub: '', kbd: window.shortcuts?.hint?.('create') || 'N', href: 'app/work-folders?create=1' });
       const query = this.query.trim().toLocaleLowerCase();
 
       return query ? rows.filter((row) => row.title.toLocaleLowerCase().includes(query)) : rows;
+    },
+
+    parts(row) {
+      return titleParts(row.title, this.query, row.strong);
     },
 
     /** Every row, in the order they show: projects, creations, actions. */

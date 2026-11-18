@@ -44,10 +44,16 @@ final class ListWorkFolderPathsRequestHandler extends Api implements RequestHand
 
         $folders = $this->folders($workspace);
         $readable = $this->readable($request, $workspace);
+        $counts = $this->counts($workspace);
         $data = [];
         foreach (array_keys($folders) as $folderId) {
             if ($readable === null || isset($readable[$folderId])) {
-                $data[] = $this->entry($folderId, $folders, $readable);
+                $data[] = $this->entry($folderId, $folders, $readable) + [
+                    // The picker's tree (mockup « Ranger dans… »): whose, reserved, how many creations.
+                    'owner_id' => $folders[$folderId]['owner'],
+                    'restricted' => $folders[$folderId]['restricted'],
+                    'count' => $counts[$folderId] ?? 0,
+                ];
             }
         }
         usort($data, static fn(array $left, array $right): int => strcasecmp($left['path'], $right['path']));
@@ -60,11 +66,11 @@ final class ListWorkFolderPathsRequestHandler extends Api implements RequestHand
         return new JsonResponse(['object' => 'list', 'data' => $data, 'can_create_team' => $canCreateTeam]);
     }
 
-    /** @return array<string,array{parent:?string,name:string,type:string}> */
+    /** @return array<string,array{parent:?string,name:string,type:string,owner:?string,restricted:bool}> */
     private function folders(WorkspaceEntity $workspace): array
     {
         $rows = $this->entityManager->getConnection()->fetchAllAssociative(
-            'SELECT id, parent_id, name, type FROM work_folder'
+            'SELECT id, parent_id, name, type, owner_user_id, restricted FROM work_folder'
             . ' WHERE workspace_id = :workspace AND deleted_at IS NULL',
             ['workspace' => $workspace->getId()->getValue()->getBytes()],
             // Typed as binary: SQLite never matches a binary id sent as text.
@@ -76,10 +82,37 @@ final class ListWorkFolderPathsRequestHandler extends Api implements RequestHand
                 'parent' => $row['parent_id'] === null ? null : self::uuid((string) $row['parent_id']),
                 'name' => (string) $row['name'],
                 'type' => (string) $row['type'],
+                'owner' => $row['owner_user_id'] === null ? null : self::uuid((string) $row['owner_user_id']),
+                'restricted' => (bool) $row['restricted'],
             ];
         }
 
         return $folders;
+    }
+
+    /**
+     * The creations filed in each folder, as the project's page counts them: no note, no conversation without a
+     * message, nothing in the trash.
+     *
+     * @return array<string,int>
+     */
+    private function counts(WorkspaceEntity $workspace): array
+    {
+        $rows = $this->entityManager->getConnection()->fetchAllAssociative(
+            "SELECT li.work_folder_id AS folder, COUNT(*) AS total FROM library_item li"
+            . " WHERE li.workspace_id = :workspace AND li.deleted_at IS NULL AND li.work_folder_id IS NOT NULL"
+            . " AND li.discr <> 'memory'"
+            . " AND (li.discr <> 'conversation' OR EXISTS (SELECT 1 FROM message m WHERE m.conversation_id = li.id))"
+            . ' GROUP BY li.work_folder_id',
+            ['workspace' => $workspace->getId()->getValue()->getBytes()],
+            ['workspace' => \Doctrine\DBAL\ParameterType::BINARY],
+        );
+        $counts = [];
+        foreach ($rows as $row) {
+            $counts[self::uuid((string) $row['folder'])] = (int) $row['total'];
+        }
+
+        return $counts;
     }
 
     /**
@@ -129,6 +162,8 @@ final class ListWorkFolderPathsRequestHandler extends Api implements RequestHand
             'type' => $folders[$folderId]['type'],
             'path' => implode(' / ', [...$names, $folders[$folderId]['name']]),
             'ancestor_ids' => $ancestorIds,
+            // The nearest folder above it the viewer can read, as its tree draws it.
+            'parent_id' => $ancestorIds === [] ? null : $ancestorIds[array_key_last($ancestorIds)],
         ];
     }
 
