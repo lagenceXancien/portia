@@ -1,6 +1,25 @@
 import api from './api.js';
 
 /**
+ * A project's style (lot 8 of « Projets »), read from the project above a folder: `{ logo }` when it has one, else null.
+ */
+export function readProjectStyle(id) {
+  const read = (folderId) => api.get(`/work-folders/${folderId}`, {}, { errorHandler: false }).then((response) => response.data);
+
+  return read(id)
+    .then((folder) => (folder?.root_project?.id && folder.root_project.id !== folder.id ? read(folder.root_project.id) : folder))
+    .then((project) => {
+      const kit = project?.client_profile?.brand_kit || {};
+      const logo = (kit.files || []).find((file) => file.role === 'logo')?.id || null;
+      const has = Boolean(logo || (kit.colors || []).length || String(kit.tone || '').trim()
+        || [kit.tagline, kit.legal, kit.instructions].some((text) => String(text || '').trim()));
+
+      return has ? { logo } : null;
+    })
+    .catch(() => null);
+}
+
+/**
  * The project a Studio files what it makes in (lot 2 of « Projets », 18/11): one per page, sent with each
  * creation as `work_folder_id`, which the server checks. `?work_folder_id=` opens a Studio with it chosen.
  * A team holds no creation, so it is not offered.
@@ -79,16 +98,11 @@ export function studioProjectStore() {
 
     /** The project's style, read from the project: its logo, if any; nothing when it has none. */
     loadStyle(id, withStyle = false) {
-      return api.get(`/work-folders/${id}`, {}, { errorHandler: false })
-        .then((response) => {
-          if (this.id !== id) return;
-          const kit = response.data?.client_profile?.brand_kit || {};
-          const logo = (kit.files || []).find((file) => file.role === 'logo')?.id || null;
-          const has = Boolean(logo || (kit.colors || []).length || String(kit.tone || '').trim());
-          this.style = has ? { logo } : null;
-          this.withStyle = has && withStyle;
-        })
-        .catch(() => {});
+      return readProjectStyle(id).then((style) => {
+        if (this.id !== id) return;
+        this.style = style;
+        this.withStyle = Boolean(style) && withStyle;
+      });
     },
 
     clear() {

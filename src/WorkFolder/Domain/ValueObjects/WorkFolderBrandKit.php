@@ -110,6 +110,32 @@ final class WorkFolderBrandKit
         return $parts === [] ? '' : implode('. ', $parts) . '.';
     }
 
+    /**
+     * What « Avec le style du projet » asks of the Chat (lot 8 of « Projets »): the project's style in what it writes
+     * and in the prompts of what it makes. Empty when the kit holds nothing.
+     */
+    public static function forWriting(array $kit, string $project): string
+    {
+        $lines = [];
+        if ($kit['colors'] ?? []) {
+            $lines[] = '- Colours: ' . implode(', ', array_map(static fn (array $color): string => trim($color['name'] . ' ' . $color['hex']), $kit['colors']));
+        }
+        if (($kit['tone'] ?? '') !== '') { $lines[] = '- Tone: ' . $kit['tone']; }
+        if ($kit['fonts'] ?? []) { $lines[] = '- Typefaces: ' . implode(', ', $kit['fonts']); }
+        if (($kit['tagline'] ?? '') !== '') { $lines[] = '- Signature: « ' . $kit['tagline'] . ' »'; }
+        if (($kit['legal'] ?? '') !== '') { $lines[] = '- Legal lines, word for word: ' . $kit['legal']; }
+        if (($kit['instructions'] ?? '') !== '') { $lines[] = '- Instructions: ' . $kit['instructions']; }
+        if (($logo = self::logoId($kit)) !== null) {
+            $lines[] = '- Logo: the library image ' . $logo . '; where a tool takes a reference image, give it this one and ask to place it unchanged.';
+        }
+        if ($lines === []) {
+            return '';
+        }
+
+        return "The person turned on « With the project's style » for this message. Follow the style of the project « $project » "
+            . "in what you write and in the prompts of the images and videos you make:\n" . implode("\n", $lines);
+    }
+
     /** The kit as the Agent reads it, in French, with the file ids it mounts. */
     public static function describe(array $kit, string $client): string
     {

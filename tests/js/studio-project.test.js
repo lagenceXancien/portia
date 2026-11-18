@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({ get: vi.fn() }));
 
 vi.mock('../../resources/assets/js/app/api.js', () => ({ default: { get: mocks.get } }));
 
-import { studioProjectField, studioProjectStore } from '../../resources/assets/js/app/studio-project.js';
+import { readProjectStyle, studioProjectField, studioProjectStore } from '../../resources/assets/js/app/studio-project.js';
 
 const paths = [
   { id: 'team-1', name: 'Marketing', type: 'team', path: 'Marketing' },
@@ -56,6 +56,18 @@ describe('the project a Studio files in (lot 2 of « Projets »)', () => {
     await store.choose(paths[2]);
     expect(store.style).toBe(null);
     expect(studioProjectField(store)).toEqual({ work_folder_id: 'p-2' });
+  });
+
+  it('reads a folder’s style from its project', async () => {
+    mocks.get.mockImplementation((url) => Promise.resolve({
+      data: {
+        '/work-folders/p-2': { id: 'p-2', root_project: { id: 'p-1' }, client_profile: null },
+        '/work-folders/p-1': { id: 'p-1', root_project: { id: 'p-1' }, client_profile: { brand_kit: { tone: 'Chaleureux' } } },
+      }[url] || { data: paths },
+    }));
+
+    expect(await readProjectStyle('p-2')).toEqual({ logo: null });
+    expect(mocks.get).toHaveBeenCalledWith('/work-folders/p-1', {}, { errorHandler: false });
   });
 
   it('sends the chosen project, and nothing once it is removed', () => {

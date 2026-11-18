@@ -1,10 +1,14 @@
-{# « Style du projet » (lot 8 of « Projets », mockup « Studio »): the chosen project's style for what is made here, off
-   until turned on. An image takes its logo (as a reference, where the model takes one), colours and tone; a video its
-   colours and tone. Shown once the project has a style. #}
-<template x-if="$store.studioProject.style">
-	<label class="flex gap-2 items-center px-2.5 h-8 text-sm rounded-xl border cursor-pointer shrink-0 border-line hover:bg-line-dimmed" :class="$store.studioProject.withStyle ? 'bg-line-dimmed text-content' : 'text-content-dimmed'"
-		x-tooltip="`{{ (plan|default('') == 'video' ? __('Colours and tone of « :name »') : __('Logo, colours and tone of « :name »'))|e('js') }}`.replace(':name', $store.studioProject.name)" data-testid="studio-style-chip">
-		<input type="checkbox" class="sr-only peer" x-model="$store.studioProject.withStyle">
+{# « Style du projet » (lot 8 of « Projets », mockups « Studio » and « Chat »): the chosen project's style for what is
+   made here, off until turned on. An image takes its logo (as a reference, where the model takes one), colours and
+   tone; a video its colours and tone. Shown once the project has a style. The Chat passes its own `shown`, `model`
+   and `name` expressions. #}
+{% set shown = shown|default('$store.studioProject.style') %}
+{% set model = model|default('$store.studioProject.withStyle') %}
+{% set name = name|default('$store.studioProject.name') %}
+<template x-if="{{ shown }}">
+	<label class="flex gap-2 items-center px-2.5 h-8 text-sm rounded-xl border cursor-pointer shrink-0 border-line hover:bg-line-dimmed" :class="{{ model }} ? 'bg-line-dimmed text-content' : 'text-content-dimmed'"
+		x-tooltip="`{{ (plan|default('') == 'video' ? __('Colours and tone of « :name »') : __('Logo, colours and tone of « :name »'))|e('js') }}`.replace(':name', {{ name }})" data-testid="studio-style-chip">
+		<input type="checkbox" class="sr-only peer" x-model="{{ model }}">
 		<span class="block relative w-7 h-4 rounded-3xl transition-colors shrink-0 bg-line peer-checked:bg-success after:size-3 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-3" aria-hidden="true"></span>
 		{{ __('Project style') }}
 	</label>

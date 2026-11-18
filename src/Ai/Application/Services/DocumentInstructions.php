@@ -36,7 +36,8 @@ final class DocumentInstructions
 
         $folder = $this->folderOf($document);
         $lines = [];
-        if ($folder !== null) {
+        // The kit is the project's style: followed only in a page made with it on (lot 8 of « Projets »).
+        if ($folder !== null && $document->getMeta('project_style') === true) {
             // The kit is set on the Projet; its folders use it.
             $kit = ($folder->getRootProject() ?? $folder)->getBrandKit();
             if (($kit['instructions'] ?? '') !== '') { $lines[] = $kit['instructions']; }
