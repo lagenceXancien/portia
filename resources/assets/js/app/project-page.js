@@ -680,6 +680,13 @@ export const projectPage = () => ({
       });
   },
 
+  /** Confided to a team from « Partager » (lot 5): the header and the path say so. */
+  reloadFolder() {
+    return api.get(`/work-folders/${this.folder.id}`)
+      .then((response) => { this.folder = { ...response.data, title: response.data.name }; })
+      .then(() => this.loadProjectExtras());
+  },
+
   /** « Partager » (lot 5): the project's window, or in a folder « Qui voit ce dossier ? ». */
   shareProject() {
     const teamOf = (project) => (project?.parent?.type === 'team' ? project.parent : null);

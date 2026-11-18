@@ -488,7 +488,7 @@
 		{% include "/snippets/project/ranger-modal.twig" %}
 		{% include "/snippets/project/share-modal.twig" %}
 		{# Confided to a team from « Partager »: the header says so. #}
-		<div class="hidden" @project-share-moved.window="fetchOverview().then(() => loadProjectExtras())"></div>
+		<div class="hidden" @project-share-moved.window="reloadFolder()"></div>
 
 		<modal-element name="work-folder-child-project">
 			<x-form>
