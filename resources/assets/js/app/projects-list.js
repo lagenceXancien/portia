@@ -4,7 +4,7 @@ import api from './api';
 import { toast } from '../base/toast';
 import { __, p__ } from '../base/translate';
 import { folderMover } from './work-folder.js';
-import { filedCard } from './project-page.js';
+import { filedCard, isCreation } from './project-page.js';
 
 /**
  * « Projets » (lot 4 of « Projets », mockup « Mes projets », 18/11): the person's projects first, then one section
@@ -28,7 +28,7 @@ export const personalNames = () => [p__('heading', 'Personal'), p__('heading', '
 /** Three of a project's latest creations, as its card shows them; what has no picture shows its icon. */
 export function coverOf(items) {
   return items
-    .filter((item) => item.object !== 'memory' && !(item.object === 'conversation' && !item.message_count))
+    .filter(isCreation)
     .slice(0, 3)
     .map(filedCard);
 }

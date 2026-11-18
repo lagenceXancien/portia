@@ -90,7 +90,8 @@ class CountLibraryItemsCommandHandler
             $items = $items->filterByMetaValue('work_folder_id', $cmd->workFolderId)
                 ->excludeMetaKey('work_folder_task_id');
         } elseif ($cmd->withoutWorkFolder) {
-            $items = $items->excludeMetaKey('work_folder_id');
+            // « Sans projet » counts and lists the same creations (18/11).
+            $items = $items->excludeMetaKey('work_folder_id')->onlyCreations();
         }
 
         if ($cmd->montages) {
