@@ -324,6 +324,32 @@ const linkResourceSources = {
 const withTitle = (folder) => (folder ? { ...folder, title: folder.name } : folder);
 
 
+/**
+ * Addresses invited to a team (mockups « Nouvelle équipe » and « Gérer l'équipe »): a member of the workspace is added
+ * at once, anyone else is invited to the workspace with the team promised (an e-mail goes) when the reader may.
+ * Gives back the addresses that could not be invited.
+ */
+export async function inviteToTeam(teamId, text, workspaceMembers = [], canInvite = false) {
+  const emails = [...new Set(String(text || '').split(/[\s,;]+/).map((email) => email.trim().toLowerCase()).filter((email) => email.includes('@')))];
+  const refused = [];
+  for (const email of emails) {
+    const member = workspaceMembers.find((person) => String(person.email || '').toLowerCase() === email);
+    try {
+      if (member) {
+        await api.put(`/access/work_folder/${teamId}/members/${member.id}`, { role: 'editor' }, { errorHandler: false });
+      } else if (canInvite) {
+        await api.post(`/access/work_folder/${teamId}/invitations`, { email, role: 'editor' }, { errorHandler: false });
+      } else {
+        refused.push(email);
+      }
+    } catch {
+      refused.push(email);
+    }
+  }
+
+  return refused;
+}
+
 export function workFolderView() {
   // « Tracking » of a team or a client (trou n°10): what the viewer can read below it.
   // Trou n°13: the processes launched on the folder, step by step, and one to launch.
@@ -775,9 +801,15 @@ export function workFolderView() {
   Alpine.data('teamMembers', (folderId, folderName = '') => ({
     owner: null,
     members: [],
+    pending: [],
+    workspaceMembers: [],
+    canInvite: false,
     wholeWorkspace: false,
     canShare: false,
     loaded: false,
+    inviteText: '',
+    inviting: false,
+    teamFailure: '',
 
     init() {
       this.load();
@@ -809,6 +841,47 @@ export function workFolderView() {
       } : null;
       this.wholeWorkspace = Boolean(state?.grants?.workspace);
       this.members = (state?.grants?.members || []).map((grant) => grant.user).filter((user) => String(user.id) !== ownerId);
+      this.pending = state?.pending || [];
+      this.workspaceMembers = state?.workspace_members || [];
+      this.canInvite = Boolean(state?.can_invite);
+    },
+
+    /** « Inviter »: each address, a member of the workspace added at once, anyone else invited to it (an e-mail). */
+    async invite() {
+      if (this.inviting || !this.inviteText.trim()) return;
+      this.inviting = true;
+      const refused = await inviteToTeam(folderId, this.inviteText, this.workspaceMembers, this.canInvite);
+      this.inviting = false;
+      this.inviteText = refused.join(', ');
+      this.teamFailure = refused.length ? __('These addresses could not be invited: :list.').replace(':list', refused.join(', ')) : '';
+      this.load();
+    },
+
+    async remove(person) {
+      await api.delete(`/access/work_folder/${folderId}/members/${person.id}`, { errorHandler: false }).catch(() => {});
+      this.load();
+    },
+
+    async withdraw(invitation) {
+      await api.delete(`/access/work_folder/${folderId}/invitations/${invitation.id}`, { errorHandler: false }).catch(() => {});
+      this.load();
+    },
+
+    /** « Renvoyer »: the invitation goes again, as a new one. */
+    async resend(invitation) {
+      try {
+        await api.delete(`/access/work_folder/${folderId}/invitations/${invitation.id}`, { errorHandler: false });
+        await api.post(`/access/work_folder/${folderId}/invitations`, { email: invitation.email, role: 'editor' }, { errorHandler: false });
+        toast.success(__('Invitation sent again to :email.').replace(':email', invitation.email));
+      } catch {
+        this.teamFailure = __('The invitation could not be sent again. Try again.');
+      }
+      this.load();
+    },
+
+    invitedText(invitation) {
+      const day = invitation.invited_at ? new Intl.DateTimeFormat(document.documentElement.lang || undefined, { day: 'numeric', month: 'short' }).format(new Date(invitation.invited_at * 1000)) : '';
+      return day ? __('Invitation sent on :date').replace(':date', day) : __('Invitation sent');
     },
 
     nameOf(user) {

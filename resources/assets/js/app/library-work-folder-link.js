@@ -4,6 +4,7 @@ import api from './api';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
 import { accessSummary } from './access-summary.js';
+import { folderTreeRows, recentPlaces, rememberPlace } from './folder-tree.js';
 
 /**
  * « Ranger dans un projet » (lot 2 of « Projets », 18/11; « Lier à un dossier » before): a Library item or a
@@ -17,6 +18,8 @@ export function libraryWorkFolderLinkBindings() {
         // Filed with it (a chat message's creations, « Ranger ailleurs »).
         otherResources: [],
         workFoldersForLink: [],
+        workFolderEntriesForLink: [],
+        workFolderLinkOpen: {},
         workFoldersForLinkLoaded: false,
         isLoadingWorkFoldersForLink: false,
         isLinkingWorkFolder: false,
@@ -64,7 +67,8 @@ export function libraryWorkFolderLinkBindings() {
 
             api.get('/work-folders/paths')
                 .then((response) => {
-                    this.workFoldersForLink = (response.data.data || []).filter((folder) => folder.type !== 'team');
+                    this.workFolderEntriesForLink = response.data.data || [];
+                    this.workFoldersForLink = this.workFolderEntriesForLink.filter((folder) => folder.type !== 'team');
                     this.workFoldersForLinkLoaded = true;
                 })
                 .finally(() => {
@@ -90,6 +94,24 @@ export function libraryWorkFolderLinkBindings() {
             } finally {
                 this.libraryWorkFolderLink.previewing = false;
             }
+        },
+
+        /** The one picker's tree (mockup « Ranger dans… »). */
+        workFolderLinkRows() {
+            const me = window.Alpine?.store('user')?.id || '';
+            return folderTreeRows(this.workFolderEntriesForLink, { me, query: this.libraryWorkFolderLink.query, open: this.workFolderLinkOpen, recent: recentPlaces() });
+        },
+
+        toggleWorkFolderLinkRow(row) {
+            this.workFolderLinkOpen = { ...this.workFolderLinkOpen, [row.id]: !this.workFolderLinkOpen[row.id] };
+        },
+
+        chooseWorkFolderLinkRow(row) {
+            return this.chooseFolderForLink(row.folder);
+        },
+
+        workFolderLinkHere() {
+            return false;
         },
 
         workFolderLinkSummary() {
@@ -130,6 +152,7 @@ export function libraryWorkFolderLinkBindings() {
                 this.otherResources = [];
                 window.modal.close('library-work-folder-link-modal');
                 toast.success(__('Filed in « :name ».').replace(':name', folder.name));
+                rememberPlace(folder.id);
                 this.currentResource = null;
             } catch {
                 // Access changed since it was shown: choose the project again to see it as it is now.

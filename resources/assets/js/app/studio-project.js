@@ -1,4 +1,5 @@
 import api from './api.js';
+import { folderTreeRows, openTowards, recentPlaces, rememberPlace } from './folder-tree.js';
 
 /**
  * A project's style (lot 8 of « Projets »), read from the project above a folder: `{ logo }` when it has one, else null.
@@ -30,6 +31,9 @@ export function studioProjectStore() {
     name: '',
     path: '',
     projects: [],
+    // The paths list with its teams, and what is unfolded: the one picker's tree (mockup « Ranger dans… »).
+    entries: [],
+    unfolded: {},
     query: '',
     loading: false,
     loaded: false,
@@ -61,7 +65,8 @@ export function studioProjectStore() {
       this.loading = true;
       return api.get('/work-folders/paths')
         .then((response) => {
-          this.projects = (response.data.data || []).filter((folder) => folder.type !== 'team');
+          this.entries = response.data.data || [];
+          this.projects = this.entries.filter((folder) => folder.type !== 'team');
           this.loaded = true;
         })
         .catch(() => {
@@ -74,8 +79,28 @@ export function studioProjectStore() {
 
     open() {
       this.query = '';
-      this.load();
+      this.load().then(() => {
+        if (this.id) this.unfolded = { ...openTowards(this.entries, this.id) };
+      });
       window.modal.open('studio-project');
+    },
+
+    rows() {
+      const me = window.Alpine?.store('user')?.id || '';
+      return folderTreeRows(this.entries, { me, query: this.query, open: this.unfolded, recent: recentPlaces() });
+    },
+
+    toggle(row) {
+      this.unfolded = { ...this.unfolded, [row.id]: !this.unfolded[row.id] };
+    },
+
+    chooseRow(row) {
+      rememberPlace(row.id);
+      return this.choose(row.folder);
+    },
+
+    isHere() {
+      return false;
     },
 
     filtered() {

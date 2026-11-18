@@ -72,7 +72,7 @@
 {% block template %}
 	{% if folder.type == 'project' %}
 		{# What ⌘K offers to make here (snippets/palette.twig). #}
-		<script type="application/json" id="palette-project">{{ {name: folder.name, create: project_create|map(tool => {label: tool.label, palette: tool.palette, icon: tool.icon, href: tool.href ~ folder.id})}|json_encode|raw }}</script>
+		<script type="application/json" id="palette-project">{{ {name: folder.name, create: project_create|map(tool => {label: tool.label, palette: tool.palette, icon: tool.icon, hotkey: tool.hotkey, href: tool.href ~ folder.id})}|json_encode|raw }}</script>
 		{% include "/snippets/project/header.twig" %}
 	{% else %}
 	{# A team's header, until « Mes projets » holds the teams (lot 4). #}
