@@ -1,7 +1,8 @@
 {# A project's three tabs (lot 3 of « Projets », 18/11), with the V5 tabs. In a folder of the project, « À faire »
    and « À savoir » lead to the project's: a folder only files things. The processes show as a tab while their panel
    is open. #}
-<div class="overflow-x-auto scrollbar-hairline">
+{# A folder shared alone is only its files: no tab. #}
+<div class="overflow-x-auto scrollbar-hairline" x-show="!sharedAlone()">
 	<div class="tabs w-max" role="tablist" aria-label="{{ p__('label', 'Project tabs') }}">
 		{% for tab in [
 			{ id: 'all', label: p__('folder-tab', 'All'), count: 'projectCards().length' },

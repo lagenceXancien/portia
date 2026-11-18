@@ -93,7 +93,8 @@ noms : `personalNames()`), ses tâches restent dans Mes tâches. « N créations
 projet » : `/library/count?work_folder=none`. « Nouveau projet » : un nom, « Pour »
 (moi ou une équipe), « De quoi s'agit-il ? » ; « Nouvelle équipe » (propriétaire et
 gestionnaires de l'espace, `can_create_team`) puis « Gérer l'équipe » (nom, membres
-par le panneau de partage, suppression). La corbeille : `?show=trash`.
+par la fenêtre « Partager », suppression). La corbeille : `?show=trash`, seul
+le haut de ce qui est supprimé s'y montre.
 
 Ce qu'on garde pour un projet va dans « À savoir » : « Garder pour le projet »
 d'une réponse du Chat (une note `artifact`) et « Résumer pour le projet » d'une
@@ -104,6 +105,32 @@ Adresses : `?tab=todo|know|processes`. Les anciennes (`?panel=tasks`, `memory`,
 `documents`, `links`, `canvas`, `overview`, `activity`…) mènent à l'onglet qui
 a repris leur contenu (`projectTabFromAddress`). Les avis de tâche ouvrent
 `?tab=todo`.
+
+## Partager
+
+Lot 5 (18/11). Une seule fenêtre, `snippets/project/share-modal.twig` et
+`resources/assets/js/app/project-share.js` (`projectShare`, ouverte par
+`openProjectShare({ kind, id, name, project?, team? })`), pour trois cas :
+
+- un projet (« Partager » de l'en-tête) : inviter des membres de l'espace qui
+  peuvent voir (`viewer`) ou modifier (`editor`), changer ou retirer un accès
+  (« Annuler » dans le message), « Confier à une équipe » (déplacement
+  `/access/work_folder/{id}/move`), « Copier le lien » ;
+- un dossier (« Partager » dans un dossier) : « Comme le projet » (qui le voit
+  avec son projet) et « Inviter à ce dossier seulement ». « Seulement certaines
+  personnes » attend la décision n° 5 (les droits s'additionnent de haut en bas) ;
+- une équipe (« Ajouter des personnes » de « Gérer l'équipe ») : ses membres
+  modifient tous ses projets, sans choix de rôle. Les membres ajoutés avant en
+  lecture seule passent en `editor` (migration `Version46860`).
+
+Elle lit et écrit `/access/work_folder/{id}` ; le panneau de partage générique
+(`snippets/access/share-panel.twig`) reste pour les autres contenus. Une personne
+qui n'est pas dans l'espace doit y être invitée d'abord.
+
+Un dossier partagé seul apparaît dans « Partagés avec moi » : avec `root=1`, la
+liste rend le haut de ce que chacun voit (`filterVisibleRoots()`, un dossier dont
+le parent n'est pas visible). Sa page n'a que « Tout » (`sharedAlone()`, clé
+`nested` de l'API) : son invité ne voit ni le projet au-dessus, ni ses tâches.
 
 ## Retiré
 

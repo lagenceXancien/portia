@@ -92,7 +92,7 @@
 					{# One section per team #}
 					<template x-for="team in teams" :key="team.id">
 						<section class="flex flex-col gap-3" data-testid="team-section">
-							<div class="flex flex-wrap gap-2.5 items-center" x-data="teamMembers(team.id)">
+							<div class="flex flex-wrap gap-2.5 items-center" x-data="teamMembers(team.id, team.name)">
 								<h2 class="text-sm font-semibold" x-text="team.name"></h2>
 								<span class="flex gap-1" x-show="loaded">
 									<template x-for="person in [owner, ...members].filter(Boolean).slice(0, 4)" :key="person.id">
@@ -144,6 +144,7 @@
 	</template>
 
 	{% include "snippets/work-folder-move-modal.twig" %}
+	{% include "/snippets/project/share-modal.twig" %}
 
 	{# « Nouveau projet »: a name is enough; for oneself or a team; what it is about, if one wants. #}
 	<modal-element name="new-project">
@@ -231,7 +232,7 @@
 	<modal-element name="manage-team">
 		{# Keyed by the team, so another team's window reads its own people. #}
 		<template x-for="team in (managed ? [managed] : [])" :key="team.id">
-			<div class="flex flex-col gap-6 modal" x-data="teamMembers(team.id)" data-testid="manage-team-modal">
+			<div class="flex flex-col gap-6 modal" x-data="teamMembers(team.id, team.name)" data-testid="manage-team-modal">
 				<div class="flex justify-between items-start">
 					<div>
 						<h2 class="text-xl" x-text="managed.name"></h2>

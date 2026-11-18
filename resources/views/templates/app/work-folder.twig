@@ -88,7 +88,7 @@
 	{# A team's members (26/10): the people its folder is shared with. Named here, since
 	   « share » alone never said that it is how someone joins the team. #}
 	<template x-if="folder.type === 'team'">
-		<section class="flex flex-col gap-3 min-w-0" x-data="teamMembers(folder.id)" x-show="loaded && canShare" x-cloak>
+		<section class="flex flex-col gap-3 min-w-0" x-data="teamMembers(folder.id, folder.name)" x-show="loaded && canShare" x-cloak>
 			<div class="flex gap-4 justify-between items-center">
 				<h2 class="text-sm font-semibold">
 					{{ p__('heading', 'Members') }}
@@ -486,6 +486,9 @@
 
 		{% include "snippets/work-folder-move-modal.twig" %}
 		{% include "/snippets/project/ranger-modal.twig" %}
+		{% include "/snippets/project/share-modal.twig" %}
+		{# Confided to a team from « Partager »: the header says so. #}
+		<div class="hidden" @project-share-moved.window="fetchOverview().then(() => loadProjectExtras())"></div>
 
 		<modal-element name="work-folder-child-project">
 			<x-form>
