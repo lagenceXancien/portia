@@ -58,5 +58,25 @@ final class SqliteListsTest extends TestCase
             static fn (WorkFolderEntity $folder): string => $folder->getName(),
             iterator_to_array($folders, false),
         ));
+
+        // The trash (18/11): it came back empty, « deleted » on top of the default « not deleted ».
+        // It lists this workspace's deleted folders only, not another's.
+        $other = new UserEntity(new Email('other@example.test'), new FirstName('Bob'), new LastName('Other'));
+        $em->persist($other);
+        $em->persist($other->getCurrentWorkspace());
+        $gone = new WorkFolderEntity($em->find(WorkspaceEntity::class, $workspace->getId()), WorkFolderType::PROJECT, 'Gone', $em->find(UserEntity::class, $owner->getId()));
+        $elsewhere = new WorkFolderEntity($other->getCurrentWorkspace(), WorkFolderType::PROJECT, 'Elsewhere', $other);
+        $em->persist($gone->trash($em->find(UserEntity::class, $owner->getId())));
+        $em->persist($elsewhere->trash($other));
+        $em->flush();
+        $em->clear();
+
+        $trash = (new WorkFolderRepository($em))
+            ->filterByWorkspace($em->find(WorkspaceEntity::class, $workspace->getId()))
+            ->filterTrashed();
+        self::assertSame(['Gone'], array_map(
+            static fn (WorkFolderEntity $folder): string => $folder->getName(),
+            iterator_to_array($trash, false),
+        ));
     }
 }
