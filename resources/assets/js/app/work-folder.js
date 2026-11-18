@@ -799,9 +799,14 @@ export function workFolderView() {
 
     apply(state) {
       this.canShare = Boolean(state?.grants);
-      this.owner = state?.owner || null;
+      // The owner's e-mail, as the workspace knows it, under their name like everyone else's.
+      const ownerId = String(state?.owner?.id || '');
+      this.owner = state?.owner ? {
+        ...state.owner,
+        email: state.owner.email
+          || (state.workspace_members || []).find((member) => String(member.id) === ownerId)?.email || '',
+      } : null;
       this.wholeWorkspace = Boolean(state?.grants?.workspace);
-      const ownerId = String(this.owner?.id || '');
       this.members = (state?.grants?.members || []).map((grant) => grant.user).filter((user) => String(user.id) !== ownerId);
     },
 
