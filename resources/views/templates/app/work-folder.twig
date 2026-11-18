@@ -300,40 +300,6 @@
 					</section>
 				</template>
 
-				{# A client's contacts (16/11): only in the details panel before, where no one found them. #}
-				<template x-if="folder.type === 'client'">
-					<section class="flex flex-col gap-3 min-w-0">
-						<div class="flex gap-4 justify-between items-center">
-							<h2 class="text-sm font-semibold">
-								{{ p__('heading', 'Client contacts') }}
-								<span class="font-normal ms-1 text-content-dimmed" x-show="people.length > 0" x-text="people.length"></span>
-							</h2>
-							<button type="button" class="button button-sm button-outline pe-3 shrink-0" @click="openCreatePerson()">
-								<i class="ti ti-plus"></i>
-								<span>{{ p__('button', 'Add') }}</span>
-							</button>
-						</div>
-						<p class="text-sm text-content-dimmed" x-show="!loading.people && people.length === 0">{{ __('No client contacts added.') }}</p>
-						<ul class="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
-							<template x-for="person in compactPeople(6)" :key="person.id">
-								<li>
-									<button type="button" class="flex gap-3 items-center p-3 w-full min-w-0 text-start box hover:border-line" @click="openEditPerson(person)">
-										<x-avatar class="avatar-sm" :title="person.name"></x-avatar>
-										<span class="min-w-0 grow">
-											<span class="flex gap-2 items-center min-w-0">
-												<span class="truncate" x-text="person.name"></span>
-												<span class="badge shrink-0" x-show="person.is_primary">{{ p__('label', 'Primary') }}</span>
-											</span>
-											<span class="block text-xs truncate text-content-dimmed" x-text="person.email || person.role || person.phone || `{{ __('Client contact') }}`"></span>
-										</span>
-									</button>
-								</li>
-							</template>
-						</ul>
-						<button type="button" class="self-start text-xs font-semibold hover:underline" x-show="people.length > 6" @click="openPeopleList()">{{ p__('button', 'Manage') }}</button>
-					</section>
-				</template>
-
 				<template x-if="folder.type !== 'project'">
 					<section class="flex flex-col gap-4 min-w-0">
 						<div class="flex gap-4 justify-between items-center">
@@ -760,16 +726,6 @@
 							<textarea id="work-folder-profile-primary-need" class="mt-2 input" rows="3" x-model="folderProfileModel.primary_need" placeholder="{{ __('Describe the main need, the constraints and the expected outcome') }}"></textarea>
 						</div>
 
-						{# The client's monthly budget (t29): the owner is told at 80 % and 100 % of it. #}
-						<div x-show="folder.type === 'client' && ownsWorkspace()">
-							<label for="work-folder-profile-budget">{{ p__('label', 'Monthly budget') }}</label>
-							<div class="relative mt-2">
-								<input id="work-folder-profile-budget" type="number" min="0" step="100" inputmode="numeric" class="input pe-20" x-model="monthlyBudget" placeholder="{{ __('No budget') }}">
-								<span class="absolute end-3 top-1/2 text-sm -translate-y-1/2 pointer-events-none text-content-dimmed">{{ __('credits') }}</span>
-							</div>
-							<p class="mt-1 text-xs text-content-dimmed">{{ __('Credits this client may use each month. You are told at 80 % and 100 %; nothing is stopped.') }}</p>
-						</div>
-
 						{# The client's brand kit (t13): used exactly by the video Agent, never left to a model. #}
 						<template x-if="folder.type === 'client' && brandKitModel">
 						<fieldset class="grid grid-cols-1 gap-4 min-w-0">
@@ -937,65 +893,6 @@
 						<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isProcessing">
 							{% include"/snippets/spinner.twig" %}
 							{{ p__('button', 'Create') }}
-						</button>
-					</div>
-				</form>
-			</x-form>
-		</modal-element>
-
-		<modal-element name="work-folder-person">
-			<x-form>
-				<form class="modal flex flex-col gap-6" @submit.prevent="savePerson()">
-					<div class="flex justify-between items-center">
-						<h2 class="text-xl">
-							<span x-show="!currentPerson">{{ p__('heading', 'Add a client contact') }}</span>
-							<span x-show="currentPerson">{{ p__('heading', 'Edit client contact') }}</span>
-						</h2>
-						{% include "snippets/modal-close.twig" %}
-					</div>
-
-					<div class="grid gap-4">
-						<div>
-							<label for="work-folder-person-name">{{ p__('label', 'Name') }}</label>
-							<input id="work-folder-person-name" type="text" class="mt-2 input" required x-model="personModel.name" placeholder="{{ __('e.g. Jane Smith') }}">
-						</div>
-
-						<div class="grid gap-4 md:grid-cols-2">
-							<div>
-								<label for="work-folder-person-email">{{ p__('label', 'Email') }}</label>
-								<input id="work-folder-person-email" type="email" class="mt-2 input" x-model="personModel.email" placeholder="{{ __('jane@client.com') }}">
-							</div>
-							<div>
-								<label for="work-folder-person-phone">{{ p__('label', 'Phone') }}</label>
-								<input id="work-folder-person-phone" type="text" class="mt-2 input" x-model="personModel.phone" placeholder="{{ __('+33 6 00 00 00 00') }}">
-							</div>
-						</div>
-
-						<div>
-							<label for="work-folder-person-role">{{ p__('label', 'Role') }}</label>
-							<input id="work-folder-person-role" type="text" class="mt-2 input" x-model="personModel.role" placeholder="{{ __('e.g. Decision-maker, marketing, technical') }}">
-						</div>
-
-						<label class="inline-flex gap-2 items-center cursor-pointer">
-							<input type="checkbox" class="hidden peer" x-model="personModel.is_primary">
-							<i class="text-2xl ti ti-square-rounded text-content-dimmed peer-checked:hidden"></i>
-							<i class="hidden text-2xl ti ti-square-rounded-check-filled text-success peer-checked:block"></i>
-							<span>{{ p__('label', 'Primary') }}</span>
-						</label>
-
-						<div>
-							<label for="work-folder-person-notes">{{ p__('label', 'Notes') }}</label>
-							<textarea id="work-folder-person-notes" class="mt-2 input" rows="3" x-model="personModel.notes" placeholder="{{ __('Preferences, availability, relationship context') }}"></textarea>
-						</div>
-					</div>
-
-					<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-						<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()">
-							{{ p__('button', 'Cancel') }}
-						</button>
-						<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isProcessing">
-							{% include"/snippets/spinner.twig" %}
-							{{ p__('button', 'Save') }}
 						</button>
 					</div>
 				</form>
@@ -1424,53 +1321,6 @@
 					</div>
 				</div>
 			</template>
-		</modal-element>
-
-		<modal-element name="work-folder-people-list">
-			<div class="flex flex-col gap-6 modal">
-				<div class="flex gap-4 justify-between items-start">
-					<div class="min-w-0">
-						<div class="flex flex-wrap gap-2 items-center min-w-0">
-							<h2 class="text-xl">{{ p__('heading', 'Client contacts') }}</h2>
-							<span class="badge shrink-0" x-text="people.length"></span>
-						</div>
-						<p class="text-sm text-content-dimmed mt-1">{{ __('Full list of people linked to the client folder.') }}</p>
-					</div>
-
-					{% include "snippets/modal-close.twig" %}
-				</div>
-
-				<template x-if="loading.people">
-					<div class="h-14 box loading"></div>
-				</template>
-
-				<template x-if="!loading.people && people.length === 0">
-					<p class="text-sm text-content-dimmed">{{ __('No client contacts added.') }}</p>
-				</template>
-
-				<div class="flex flex-col gap-1 text-sm scroll-area" x-show="!loading.people && people.length > 0">
-					<template x-for="person in people" :key="person.id">
-						<button type="button" class="flex gap-3 items-center p-3 min-w-0 text-start box hover:border-line" @click="modal.close(); openEditPerson(person)">
-							<x-avatar :title="person.name"></x-avatar>
-							<div class="min-w-0 grow">
-								<div class="flex gap-2 items-center min-w-0">
-									<div class="truncate" x-text="person.name"></div>
-									<span class="badge" x-show="person.is_primary">{{ p__('label', 'Primary') }}</span>
-								</div>
-								<div class="text-xs text-content-dimmed truncate" x-text="person.role || person.email || person.phone || '{{ __('Client contact')|e('js') }}'"></div>
-							</div>
-							<i class="ti ti-pencil text-content-dimmed shrink-0"></i>
-						</button>
-					</template>
-				</div>
-
-				<div class="flex justify-end">
-					<button type="button" class="button button-sm button-outline" @click="modal.close(); openCreatePerson()">
-						<i class="ti ti-user-plus"></i>
-						{{ p__('button', 'Add') }}
-					</button>
-				</div>
-			</div>
 		</modal-element>
 
 		{# The head bar's Delete: the folder goes to the trash, restorable

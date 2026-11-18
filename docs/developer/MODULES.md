@@ -252,7 +252,7 @@ Décision à prendre : activer et durcir, ou retirer les routes.
 
 ## 7. WorkFolder et ClientPresentation
 
-**Rôle.** `WorkFolder` : dossiers de clients et de projets, avec contacts,
+**Rôle.** `WorkFolder` : dossiers de clients et de projets, avec
 tâches, éléments liés, et un contexte indexé pour l'IA.
 `ClientPresentation` : présentations construites depuis un dossier,
 partagées par lien public avec mot de passe facultatif, commentaires et
@@ -261,7 +261,7 @@ validation.
 | | |
 | --- | --- |
 | Taille | 52 et 19 fichiers ; 70 gestionnaires de requête |
-| Données | `work_folder`, `work_folder_contact`, `_item`, `_link`, `_task`, `_work`, `_context_block` ; `client_presentation`, `_recipient`, `_comment` |
+| Données | `work_folder`, `_item`, `_link`, `_task`, `_work`, `_context_block` ; `client_presentation`, `_recipient`, `_comment` |
 | Dépend de | Ai, fortement ; Workspace, User, Billing, Dataset, Assistant |
 | Utilisé par | Ai, Progression |
 | Commande | `app:work-folder:index-context` |

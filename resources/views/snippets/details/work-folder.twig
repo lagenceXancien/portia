@@ -59,50 +59,8 @@
 
 		{{ stats.tile(p__('heading', 'Linked items'), 'links.length') }}
 
-		<template x-if="clientCompanyId()">
-			{{ stats.tile(p__('heading', 'Contacts'), 'people.length') }}
-		</template>
 	</div>
 </div>
-
-<template x-if="clientCompanyId()">
-	<div class="flex flex-col gap-2">
-		<div class="flex justify-between items-center gap-2">
-			<h4>{{ p__('heading', 'Client contacts') }}</h4>
-
-			<div class="flex gap-3 items-center text-sm text-content-dimmed">
-				<button type="button" class="hover:text-content" x-show="people.length > 0" @click="openPeopleList()">{{ p__('button', 'Manage') }}</button>
-				<button type="button" class="hover:text-content" @click="openCreatePerson()">{{ p__('button', 'Add') }}</button>
-			</div>
-		</div>
-
-		<template x-if="loading.people">
-			<div class="h-14 box loading"></div>
-		</template>
-
-		<template x-if="!loading.people && people.length === 0">
-			<p class="text-sm text-content-dimmed">{{ __('No client contacts added.') }}</p>
-		</template>
-
-		<div class="flex flex-col gap-1">
-			<template x-for="person in compactPeople(3)" :key="person.id">
-				<button type="button" class="flex gap-3 items-center p-3 min-w-0 text-sm text-start box hover:border-line" @click="openEditPerson(person)">
-					<x-avatar class="avatar-sm" :title="person.name"></x-avatar>
-
-					<span class="min-w-0 grow">
-						<span class="flex gap-2 items-center min-w-0">
-							<span class="truncate" x-text="person.name"></span>
-							<span class="badge shrink-0" x-show="person.is_primary">{{ p__('label', 'Primary') }}</span>
-						</span>
-						<span class="block text-xs truncate text-content-dimmed" x-text="person.role || person.email || person.phone || `{{ __('Client contact') }}`"></span>
-					</span>
-				</button>
-			</template>
-		</div>
-
-		<p class="text-xs text-content-dimmed" x-show="people.length > 3" x-text="overflowCountLabel(people.length - 3)"></p>
-	</div>
-</template>
 
 <template x-if="item.type === 'project' && projectSiblings().length > 1">
 	<div class="flex flex-col gap-2">

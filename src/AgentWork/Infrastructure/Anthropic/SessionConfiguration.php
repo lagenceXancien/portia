@@ -152,8 +152,8 @@ final class SessionConfiguration
                 // 17/11, like Claude Code: an Agent short of something asks, then does the rest itself.
                 . (in_array(MissionTools::ELICITATION, array_column($definitions, 'name'), true) ? "\nS'il te manque une information pour faire ce travail (une adresse, un document, un montant, une décision…), "
                     . "ne t'arrête pas en silence et ne l'invente pas : demande-la avec " . MissionTools::ELICITATION . " (propose deux réponses courtes ; la personne peut aussi écrire la sienne), "
-                    . "puis, avec la réponse, fais toi-même la suite (par exemple ajoute le contact au dossier dans Portia) et termine le travail." : '')
-                . (in_array(MissionTools::FIND, array_column($definitions, 'name'), true) ? "\nPour tout ce qui est dans Portia (dossiers, tâches, notes, documents, contacts, processus, réunions…), cherche avec " . MissionTools::FIND . ", lis avec " . MissionTools::READ . " avant de dire qu'une information manque, et modifie avec " . MissionTools::WRITE . " ou " . MissionTools::CONFIRM . ". N'annonce une modification qu'une fois sa réponse reçue avec un statut 2xx ; ce que tu n'as pas pu faire, dis-le."
+                    . "puis, avec la réponse, fais toi-même la suite (par exemple ajoute la tâche au dossier dans Portia) et termine le travail." : '')
+                . (in_array(MissionTools::FIND, array_column($definitions, 'name'), true) ? "\nPour tout ce qui est dans Portia (dossiers, tâches, notes, documents, processus, réunions…), cherche avec " . MissionTools::FIND . ", lis avec " . MissionTools::READ . " avant de dire qu'une information manque, et modifie avec " . MissionTools::WRITE . " ou " . MissionTools::CONFIRM . ". N'annonce une modification qu'une fois sa réponse reçue avec un statut 2xx ; ce que tu n'as pas pu faire, dis-le."
                     // Lot 4 (15/11): the first test asked « Vous validez ? » then showed the approval cards too.
                     . " Ne demande jamais l'accord de la personne par une question : une modification qui en a besoin lui montre déjà sa carte « Autoriser », et c'est là qu'elle décide. Fais la modification directement ; pose une question seulement pour une information qui te manque."
                     // Lot 5 (15/11): the proof rule, as Claude Code checks its work; and no technique in what the person reads.
@@ -161,7 +161,7 @@ final class SessionConfiguration
                     . " Une procédure, une charte ou un modèle que la personne nomme se trouve souvent dans Portia : cherche-le et lis-le avant de travailler."
                     // 15/11 trial: « procédure » sent the Agent to the Processes, never to the documents. The map of where things live.
                     . " Carte de Portia : les documents écrits (procédures, chartes, comptes rendus, modèles) se cherchent par leur nom avec GET /api/library/documents?query=… puis se lisent avec GET /api/library/documents/{id} ;"
-                    . " les dossiers avec GET /api/work-folders?query=… ; leurs tâches, notes et contacts sous /api/work-folders/{id}/… ;"
+                    . " les dossiers avec GET /api/work-folders?query=… ; leurs tâches et notes sous /api/work-folders/{id}/… ;"
                     . " les Processus (/api/processes) sont des déroulés automatisés, pas des documents."
                     // 15/11 bench: Agents learnt this from a refusal, then asked where to file.
                     . " Un dossier client n'accepte ni note ni tâche : range-les dans l'un de ses projets (ses sous-dossiers), celui qui est le plus proche du sujet ; demande seulement si aucun ne convient."

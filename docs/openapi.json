@@ -10663,7 +10663,6 @@
                     }
                 },
                 "x-avatawork-fields": {
-                    "contact_id": "sometimes|nullable|string",
                     "name": "sometimes|nullable|string|max:255",
                     "email": "sometimes|nullable|string|max:255"
                 }
@@ -15309,238 +15308,6 @@
                 }
             }
         },
-        "/work-folders/{folder_id}/contacts": {
-            "post": {
-                "summary": "Create Work Folder Contact",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-dd51a06d7fde6e6e",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\Contacts\\CreateWorkFolderContactRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                },
-                "x-avatawork-fields": {
-                    "name": "required|string",
-                    "email": "sometimes|nullable|string",
-                    "phone": "sometimes|nullable|string",
-                    "role": "sometimes|nullable|string",
-                    "notes": "sometimes|nullable|string",
-                    "is_primary": "boolean"
-                }
-            },
-            "get": {
-                "summary": "List Work Folder Contacts",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-26564ac6bfded3eb",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\Contacts\\ListWorkFolderContactsRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/work-folders/{folder_id}/contacts/{contact_id}": {
-            "delete": {
-                "summary": "Delete Work Folder Contact",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-c2f19c46951bfffd",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\Contacts\\DeleteWorkFolderContactRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "name": "contact_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            },
-            "patch": {
-                "summary": "Update Work Folder Contact",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-c6a07a1e08ebc090",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\Contacts\\UpdateWorkFolderContactRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "name": "contact_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                },
-                "x-avatawork-fields": {
-                    "name": "string",
-                    "email": "sometimes|nullable|string",
-                    "phone": "sometimes|nullable|string",
-                    "role": "sometimes|nullable|string",
-                    "notes": "sometimes|nullable|string",
-                    "is_primary": "boolean"
-                }
-            },
-            "post": {
-                "summary": "Update Work Folder Contact",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-13b3466ecdf15d34",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\Contacts\\UpdateWorkFolderContactRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "name": "contact_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                },
-                "x-avatawork-fields": {
-                    "name": "string",
-                    "email": "sometimes|nullable|string",
-                    "phone": "sometimes|nullable|string",
-                    "role": "sometimes|nullable|string",
-                    "notes": "sometimes|nullable|string",
-                    "is_primary": "boolean"
-                }
-            }
-        },
         "/work-folders": {
             "post": {
                 "summary": "Create Work Folder",
@@ -15720,8 +15487,7 @@
                     "website": "sometimes|nullable|string",
                     "industry": "sometimes|nullable|string",
                     "primary_need": "sometimes|nullable|string",
-                    "brand_kit": "sometimes|nullable|array",
-                    "monthly_budget": "sometimes|nullable|numeric|min:0"
+                    "brand_kit": "sometimes|nullable|array"
                 }
             },
             "post": {
@@ -15766,8 +15532,7 @@
                     "website": "sometimes|nullable|string",
                     "industry": "sometimes|nullable|string",
                     "primary_need": "sometimes|nullable|string",
-                    "brand_kit": "sometimes|nullable|array",
-                    "monthly_budget": "sometimes|nullable|numeric|min:0"
+                    "brand_kit": "sometimes|nullable|array"
                 }
             }
         },
@@ -30149,8 +29914,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 472,
-        "generated_operation_count": 429,
+        "operation_count": 467,
+        "generated_operation_count": 424,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

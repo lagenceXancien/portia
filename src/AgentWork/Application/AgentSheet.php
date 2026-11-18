@@ -36,7 +36,7 @@ How to write the sheet, then call agent_sheet again with the whole of it each ti
   or write. This is where approvals are set.
 - automation: true only when it works alone, on a schedule or with nobody in front of the screen.
 - An Agent finds, reads and changes anything in Portia the person who launches it can (folders, tasks, notes,
-  contacts, documents, processes, meetings…), within its portia_access, plus its connectors. A folder chosen at
+  documents, processes, meetings…), within its portia_access, plus its connectors. A folder chosen at
   launch is where it starts. Approvals are settings, never steps: what needs a person's approval is a portia_access
   level « ask »; never write « ask the user's approval » in its instructions.
 Ask what you cannot guess and that changes the Agent (who it works with, what needs approval, whether it works

@@ -14237,13 +14237,6 @@ msgstr "Enregistrer les options"
 msgid "Contact client"
 msgstr ""
 
-msgid "Client contact"
-msgstr "Contact client"
-
-#: /resources/views/templates/app/client-presentation.twig:393
-msgid "Enter manually"
-msgstr "Saisir manuellement"
-
 #: /resources/views/templates/app/client-presentation.twig:402
 msgid "Nom"
 msgstr ""
@@ -18980,20 +18973,9 @@ msgctxt "button"
 msgid "See client folders"
 msgstr "Voir les dossiers client"
 
-#: /resources/views/templates/app/work-folder.twig:671
-#: /resources/views/templates/app/work-folder.twig:1456
-msgctxt "heading"
-msgid "Client contacts"
-msgstr "Contacts client"
-
 #: /resources/views/templates/app/work-folder.twig:672
 msgid "Responsables et contacts utiles, pas tout le carnet."
 msgstr ""
-
-#: /resources/views/templates/app/work-folder.twig:683
-#: /resources/views/templates/app/work-folder.twig:1473
-msgid "No client contacts added."
-msgstr "Aucun contact client ajouté."
 
 #: /resources/views/templates/app/work-folder.twig:702
 #: /resources/views/templates/app/work-folder.twig:939
@@ -19238,24 +19220,6 @@ msgctxt "button"
 msgid "Créer"
 msgstr ""
 
-#: /resources/views/templates/app/work-folder.twig:905
-msgctxt "heading"
-msgid "Add a client contact"
-msgstr "Ajouter un contact client"
-
-#: /resources/views/templates/app/work-folder.twig:906
-msgctxt "heading"
-msgid "Edit client contact"
-msgstr "Modifier le contact client"
-
-#: /resources/views/templates/app/work-folder.twig:916
-msgid "e.g. Jane Smith"
-msgstr "ex. Marie Dupont"
-
-#: /resources/views/templates/app/work-folder.twig:922
-msgid "jane@client.com"
-msgstr "marie@client.com"
-
 #: /resources/views/templates/app/work-folder.twig:925
 msgctxt "label"
 msgid "Téléphone"
@@ -19265,22 +19229,10 @@ msgctxt "label"
 msgid "Phone"
 msgstr "Téléphone"
 
-#: /resources/views/templates/app/work-folder.twig:926
-msgid "+33 6 00 00 00 00"
-msgstr ""
-
 #: /resources/views/templates/app/work-folder.twig:931
 msgctxt "label"
 msgid "Rôle"
 msgstr ""
-
-#: /resources/views/templates/app/work-folder.twig:932
-msgid "e.g. Decision-maker, marketing, technical"
-msgstr "ex. Décisionnaire, marketing, technique"
-
-#: /resources/views/templates/app/work-folder.twig:944
-msgid "Preferences, availability, relationship context"
-msgstr "Préférences, disponibilité, contexte relationnel"
 
 #: /resources/views/templates/app/work-folder.twig:983
 msgid "e.g. Decision on the creative direction"
@@ -19595,10 +19547,6 @@ msgstr "Accès limité : lien verrouillé uniquement"
 msgctxt "button"
 msgid "Attach"
 msgstr "Attacher"
-
-#: /resources/views/templates/app/work-folder.twig:1459
-msgid "Full list of people linked to the client folder."
-msgstr "Liste complète des personnes liées au dossier client."
 
 #: /resources/views/templates/app/work-folders.twig:7
 msgctxt "title"
@@ -33587,9 +33535,6 @@ msgstr "Objets liés."
 msgid "Locked link"
 msgstr "Lien verrouillé"
 
-msgid "Client contact saved."
-msgstr "Contact client sauvegardé."
-
 msgid "Item deleted."
 msgstr "Élément supprimé."
 
@@ -44908,31 +44853,6 @@ msgstr "Travaux d’Agent"
 
 msgid "Voice-overs"
 msgstr "Voix off"
-
-msgid ":share % of the budget used this month"
-msgstr ":share % du budget utilisés ce mois-ci"
-
-msgid "“:name” has used :share % of its monthly budget."
-msgstr "« :name » a utilisé :share % de son budget mensuel."
-
-msgid "Credits this client may use each month. You are told at 80 % and 100 %; nothing is stopped."
-msgstr "Les crédits que ce client peut utiliser chaque mois. Vous êtes prévenu à 80 % et à 100 % ; rien n’est bloqué."
-
-msgctxt "label"
-msgid "Monthly budget"
-msgstr "Budget mensuel"
-
-msgid "No budget"
-msgstr "Aucun budget"
-
-msgid "Only the workspace owner can set a budget."
-msgstr "Seul le propriétaire de l’espace de travail peut fixer un budget."
-
-msgid "Avatawork — “:name” has used :share % of its monthly budget"
-msgstr "Avatawork — « :name » a utilisé :share % de son budget mensuel"
-
-msgid "The folder “:name” has spent :spent credits this month, :share % of its :budget-credit budget."
-msgstr "Le dossier « :name » a dépensé :spent crédits ce mois-ci, soit :share % de son budget de :budget crédits."
 
 msgid "to see what it was spent on. Sign-in required."
 msgstr "pour voir à quoi ils ont servi. Connexion requise."

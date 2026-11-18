@@ -31,7 +31,7 @@ final class WorkFolderActivityQueryTest extends TestCase
      */
     public static function activityTables(): iterable
     {
-        foreach (['work_folder_task', 'work_folder_item', 'work_folder_link', 'work_folder_contact'] as $table) {
+        foreach (['work_folder_task', 'work_folder_item', 'work_folder_link'] as $table) {
             yield $table => [$table];
         }
     }

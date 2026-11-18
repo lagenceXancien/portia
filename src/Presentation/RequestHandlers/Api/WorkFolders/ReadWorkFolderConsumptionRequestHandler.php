@@ -52,16 +52,6 @@ final class ReadWorkFolderConsumptionRequestHandler extends WorkFoldersApi imple
             return ConsumptionResource::csv($entries, $workspace, ConsumptionResource::seesMembers($workspace, $user), $this->consumption->folderNames((string) $workspace->getId()), (string) $user->getId());
         }
         $report = ConsumptionResource::build($entries, $period, $workspace, ConsumptionResource::seesMembers($workspace, $user), (string) $user->getId());
-        // A client's monthly budget (t29): what this calendar month spent against it, whatever period is shown.
-        $budget = $folder->getMonthlyCreditBudget();
-        if ($budget !== null) {
-            $month = $period === 'month' ? $report['total'] : CreditConsumption::summary(array_values(array_filter(
-                $this->consumption->entries((string) $workspace->getId(), ...CreditConsumption::period('month')),
-                fn (array $entry): bool => in_array($entry['folder_id'], $tree, true),
-            )))['total'];
-            $report['budget'] = ['monthly' => $budget, 'spent' => round($month, 2), 'share' => (int) floor($month * 100 / $budget)];
-        }
-
         return new JsonResponse($report);
     }
 }
