@@ -10428,14 +10428,24 @@
                             "endpoint_2": "/fal-ai/veo3.1/fast/first-last-frame-to-video",
                             "required": false,
                             "size": 8388608,
-                            "limit": 10,
+                            "limit": 2,
                             "mime": [
                                 "image/png",
                                 "image/jpeg",
                                 "image/webp"
                             ],
-                            "label": "Images",
-                            "short_label": "Images"
+                            "label": "Images clés",
+                            "short_label": "Images clés",
+                            "labels": [
+                                {
+                                    "label": "Image de départ",
+                                    "short": "Départ"
+                                },
+                                {
+                                    "label": "Image de fin",
+                                    "short": "Fin"
+                                }
+                            ]
                         },
                         "params": [
                             {

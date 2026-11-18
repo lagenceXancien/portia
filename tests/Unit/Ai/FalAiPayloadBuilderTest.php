@@ -823,6 +823,54 @@ final class FalAiPayloadBuilderTest extends TestCase
         self::assertArrayNotHasKey('prompt', $payload);
     }
 
+    public function testVeo31FastTakesTwoFramesAndSendsBothToFirstLastFrame(): void
+    {
+        $card = $this->falAiCard('fal-ai/veo3.1/fast');
+
+        self::assertSame(2, $card['config']['frames']['limit']);
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'A slow dolly in',
+            'frame_urls' => ['https://cdn.test/start.png', 'https://cdn.test/end.png'],
+        ]);
+
+        self::assertSame('/fal-ai/veo3.1/fast/first-last-frame-to-video', $endpoint);
+        self::assertSame('https://cdn.test/start.png', $payload['first_frame_url']);
+        self::assertSame('https://cdn.test/end.png', $payload['last_frame_url']);
+        self::assertArrayNotHasKey('image_urls', $payload);
+    }
+
+    public function testVeo31FastSendsOneFrameToImageToVideo(): void
+    {
+        $card = $this->falAiCard('fal-ai/veo3.1/fast');
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'A slow dolly in',
+            'frame_urls' => ['https://cdn.test/start.png'],
+        ]);
+
+        self::assertSame('/fal-ai/veo3.1/fast/image-to-video', $endpoint);
+        self::assertSame('https://cdn.test/start.png', $payload['image_url']);
+        self::assertArrayNotHasKey('last_frame_url', $payload);
+    }
+
+    public function testVeo31FastRefusesAThirdFrameInsteadOfDroppingItAfterCharging(): void
+    {
+        $card = $this->falAiCard('fal-ai/veo3.1/fast');
+
+        $this->expectException(\DomainException::class);
+        $this->expectExceptionMessage('at most 2');
+
+        $this->buildVideoPayload($card, [
+            'prompt' => 'A slow dolly in',
+            'frame_urls' => [
+                'https://cdn.test/1.png',
+                'https://cdn.test/2.png',
+                'https://cdn.test/3.png',
+            ],
+        ]);
+    }
+
     public function testSeedance25TakesReferenceVideosWithItsPicturesAsReferences(): void
     {
         $card = $this->falAiCard('bytedance/seedance-2.5');

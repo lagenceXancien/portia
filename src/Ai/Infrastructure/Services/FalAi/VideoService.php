@@ -244,10 +244,7 @@ class VideoService implements VideoServiceInterface
 
             if ($frameUrls) {
                 $count = count($frameUrls);
-                if ($count > $limit) {
-                    $count = $limit;
-                    $frameUrls = array_slice($frameUrls, 0, $limit);
-                }
+                $this->assertWithinFrameLimit($count, $limit);
 
                 foreach ($frameUrls as $url) {
                     $urls[] = $url;
@@ -256,10 +253,7 @@ class VideoService implements VideoServiceInterface
                 }
             } else {
                 $count = count($params['frames']);
-                if ($count > $limit) {
-                    $count = $limit;
-                    $params['frames'] = array_slice($params['frames'], 0, $limit);
-                }
+                $this->assertWithinFrameLimit($count, $limit);
 
                 /** @var UploadedFileInterface $frame */
                 foreach ($params['frames'] as $frame) {
@@ -400,6 +394,21 @@ class VideoService implements VideoServiceInterface
         }
 
         return false;
+    }
+
+    /**
+     * Extra frames used to be cut off silently while the generation was still
+     * charged; the card says how many it takes, so more is refused.
+     */
+    private function assertWithinFrameLimit(int $count, int $limit): void
+    {
+        if ($count > $limit) {
+            throw new DomainException(sprintf(
+                'This model accepts at most %d image(s); %d were sent.',
+                $limit,
+                $count
+            ));
+        }
     }
 
     private function countFrames(array $params): int
