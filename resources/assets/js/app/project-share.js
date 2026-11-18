@@ -43,9 +43,10 @@ export function projectShare() {
     transferOpen: false,
     transferTo: '',
     transferArmed: false,
-    // « Seulement certaines personnes » being chosen, before it is applied (decision 5 of « Projets »).
-    restrictDraft: false,
+    // A folder's « Qui voit ce dossier ? » (decision 5 of « Projets », mockup « Qui voit… »): a draft until « Enregistrer ».
+    choice: 'project',
     keepIds: [],
+    draftPending: true,
 
     openFor(detail = {}) {
       if (!detail.id) return Promise.resolve();
@@ -65,8 +66,9 @@ export function projectShare() {
       this.transferOpen = false;
       this.transferTo = '';
       this.transferArmed = false;
-      this.restrictDraft = false;
+      this.choice = 'project';
       this.keepIds = [];
+      this.draftPending = true;
       window.modal.open('project-share');
 
       return this.load();
@@ -86,6 +88,12 @@ export function projectShare() {
         .then(([state, projectState]) => {
           this.state = state;
           this.projectState = projectState;
+          // The draft starts from what is saved, once per opening (an invitation meanwhile keeps it).
+          if (this.draftPending) {
+            this.draftPending = false;
+            this.choice = state?.restricted ? 'restricted' : 'project';
+            this.keepIds = this.grants().map((grant) => String(grant.user.id));
+          }
           // The team's members and the page's header follow (teamMembers listens).
           window.dispatchEvent(new CustomEvent('resource-access-updated', {
             detail: { type: 'work_folder', id: this.target.id, state },
@@ -179,9 +187,9 @@ export function projectShare() {
       return __(':list and :last').replace(':list', names.slice(0, -1).join(', ')).replace(':last', names[names.length - 1]);
     },
 
-    /** A folder reserved to certain people, or being reserved. */
+    /** « Seulement certaines personnes » chosen in the draft. */
     restrictedView() {
-      return Boolean(this.state?.restricted) || this.restrictDraft;
+      return this.choice === 'restricted';
     },
 
     /** The project's people, each with what they may do there; its creator first, always kept. */
@@ -202,72 +210,73 @@ export function projectShare() {
     },
 
     keeps(person) {
-      if (person.owner) return true;
-      return this.state?.restricted ? this.hasFolderGrant(person.id) : this.keepIds.includes(String(person.id));
+      return person.owner || this.keepIds.includes(String(person.id));
     },
 
     chooseRestricted() {
-      if (this.restrictedView() || !this.canShare()) return;
-      this.restrictDraft = true;
-      this.keepIds = this.grants().map((grant) => String(grant.user.id));
+      if (this.canShare()) this.choice = 'restricted';
     },
 
-    /** Reserved, a tick gives or takes the folder at once; while choosing, it only marks. */
-    toggleKeep(person) {
-      if (person.owner || this.saving) return Promise.resolve();
-      const id = String(person.id);
-      if (!this.state?.restricted) {
-        this.keepIds = this.keepIds.includes(id) ? this.keepIds.filter((item) => item !== id) : [...this.keepIds, id];
-        return Promise.resolve();
-      }
-      this.saving = true;
-      const request = this.hasFolderGrant(id)
-        ? api.delete(this.endpoint(`/members/${id}`), { errorHandler: false })
-        : api.put(this.endpoint(`/members/${id}`), { role: String(person.role || 'VIEWER').toLowerCase() }, { errorHandler: false });
-
-      return request.then(() => this.load())
-        .catch(() => { this.failure = __('This access could not be changed. Try again.'); })
-        .finally(() => { this.saving = false; });
-    },
-
-    /** « Réserver à ces personnes »: they get the folder itself, then what is shared above stops reaching it. */
-    reserve() {
-      if (!this.restrictDraft || this.saving) return Promise.resolve();
-      this.saving = true;
-      const people = this.projectPeopleWithRoles();
-      const members = this.keepIds
-        .map((id) => people.find((person) => String(person.id) === id))
-        .filter((person) => person && !person.owner)
-        .map((person) => ({ id: person.id, role: String(person.role || 'VIEWER').toLowerCase() }));
-
-      return api.put(this.endpoint('/restriction'), { restricted: true, members }, { errorHandler: false })
-        .then(() => {
-          this.restrictDraft = false;
-          this.notice = __('Only these people see this folder now.');
-          window.dispatchEvent(new CustomEvent('project-share-moved', { detail: { id: this.target.id } }));
-          return this.load();
-        })
-        .catch((error) => { this.failure = error?.response?.data?.message || __('This folder could not be reserved. Try again.'); })
-        .finally(() => { this.saving = false; });
-    },
-
-    /** « Comme le projet »: a draft is dropped; a reserved folder follows its project again. */
     openToProject() {
-      if (this.restrictDraft) {
-        this.restrictDraft = false;
-        return Promise.resolve();
-      }
-      if (!this.state?.restricted || !this.canShare() || this.saving) return Promise.resolve();
-      this.saving = true;
+      if (this.canShare()) this.choice = 'project';
+    },
 
-      return api.put(this.endpoint('/restriction'), { restricted: false }, { errorHandler: false })
-        .then(() => {
-          this.notice = __('This folder follows its project again.');
-          window.dispatchEvent(new CustomEvent('project-share-moved', { detail: { id: this.target.id } }));
-          return this.load();
-        })
-        .catch(() => { this.failure = __('This folder could not be opened to its project. Try again.'); })
-        .finally(() => { this.saving = false; });
+    toggleKeep(person) {
+      if (person.owner || this.saving) return;
+      const id = String(person.id);
+      this.keepIds = this.keepIds.includes(id) ? this.keepIds.filter((item) => item !== id) : [...this.keepIds, id];
+    },
+
+    /** Whether « Enregistrer » has something to save. */
+    folderDirty() {
+      const saved = this.state?.restricted ? 'restricted' : 'project';
+      if (this.choice !== saved) return true;
+      if (this.choice !== 'restricted') return false;
+      const granted = new Set(this.grants().map((grant) => String(grant.user.id)));
+      const people = this.projectPeopleWithRoles().filter((person) => !person.owner).map((person) => String(person.id));
+
+      return people.some((id) => granted.has(id) !== this.keepIds.includes(id));
+    },
+
+    /**
+     * « Enregistrer »: reserve the folder to the people ticked (they get it themselves, then what is shared above stops
+     * reaching it), change who keeps a reserved one, or let it follow its project again.
+     */
+    async saveFolder() {
+      if (this.saving || !this.canShare()) return;
+      if (!this.folderDirty()) {
+        window.modal.close();
+        return;
+      }
+      this.saving = true;
+      this.failure = '';
+      const people = this.projectPeopleWithRoles().filter((person) => !person.owner);
+      const role = (person) => String(person.role || 'VIEWER').toLowerCase();
+      try {
+        if (this.choice === 'project') {
+          await api.put(this.endpoint('/restriction'), { restricted: false }, { errorHandler: false });
+        } else if (!this.state?.restricted) {
+          const members = people.filter((person) => this.keepIds.includes(String(person.id))).map((person) => ({ id: person.id, role: role(person) }));
+          await api.put(this.endpoint('/restriction'), { restricted: true, members }, { errorHandler: false });
+        } else {
+          for (const person of people) {
+            const id = String(person.id);
+            if (this.keepIds.includes(id) && !this.hasFolderGrant(id)) {
+              await api.put(this.endpoint(`/members/${id}`), { role: role(person) }, { errorHandler: false });
+            } else if (!this.keepIds.includes(id) && this.hasFolderGrant(id)) {
+              await api.delete(this.endpoint(`/members/${id}`), { errorHandler: false });
+            }
+          }
+        }
+        window.dispatchEvent(new CustomEvent('project-share-moved', { detail: { id: this.target.id } }));
+        this.draftPending = true;
+        await this.load();
+        window.modal.close();
+      } catch (error) {
+        this.failure = error?.response?.data?.message || __('This folder could not be saved. Try again.');
+      } finally {
+        this.saving = false;
+      }
     },
 
     /** Members of the workspace not here yet (nor, for a folder, already in its project). */

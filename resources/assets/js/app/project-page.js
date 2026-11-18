@@ -7,6 +7,7 @@ import { __ } from '../base/translate';
 import { accessSummary } from './access-summary.js';
 import { isLate, waitsForAnswer } from './task-pane.js';
 import { openProjectShare } from './project-share.js';
+import { folderTreeRows, openTowards, recentPlaces, rememberPlace } from './folder-tree.js';
 
 /**
  * A project's page (lot 3 of « Projets », 18/11): « Tout » holds what the project holds, its folders first,
@@ -159,6 +160,18 @@ export function taskGroupOf(task, now = new Date()) {
 }
 
 /** « Ven. 20 nov. » in the coming week, « 14 nov. » otherwise, the year only when it is not this one. */
+/** « 15 nov. », the year said only when it is not this one (mockups « À savoir », « Tout »). */
+export function shortDay(at, now = new Date(), lang = locale()) {
+  const value = typeof at === 'object' && at !== null ? (at.timestamp ?? at.date ?? null) : at;
+  if (value === null || value === undefined || value === '') return '';
+  const day = typeof value === 'number' ? new Date(value * 1000) : new Date(value);
+  if (Number.isNaN(day.getTime())) return '';
+
+  return new Intl.DateTimeFormat(lang, {
+    day: 'numeric', month: 'short', ...(day.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+  }).format(day);
+}
+
 export function taskDayText(timestamp, now = new Date(), lang = locale()) {
   if (!timestamp) return '';
   const day = new Date(Number(timestamp) * 1000);
@@ -190,9 +203,17 @@ export const projectPage = () => ({
   rangerTarget: null,
   rangerPreview: null,
   rangerBusy: false,
+  // The tree of « Ranger dans… » (mockup): the paths list, teams included, and what is unfolded.
+  rangerEntries: [],
+  rangerOpen: {},
+  rangerNewName: '',
+  rangerNewOpen: false,
   rootFolder: null,
   noteDraft: '',
   projectLogo: null,
+  dropping: false,
+  importing: false,
+  importFailure: '',
   // « Avec le style du projet » in « Créer » (lot 8): off each time the page opens.
   withStyle: false,
 
@@ -261,6 +282,47 @@ export const projectPage = () => ({
     const kit = this.styleKit();
     return Boolean((kit.colors || []).length || (kit.files || []).length || (kit.fonts || []).length
       || [kit.tone, kit.tagline, kit.legal, kit.instructions].some((text) => String(text || '').trim()));
+  },
+
+  /**
+   * Files dropped on the project or chosen with « Ajouter un fichier » (mockup « Projet tout neuf »): an image or a
+   * video is imported and filed here; a document becomes a page of the project. Anything else is said, not lost.
+   */
+  async importFiles(files) {
+    const list = [...(files || [])];
+    if (!list.length || this.importing) return;
+    this.importing = true;
+    this.importFailure = '';
+    const refused = [];
+    for (const file of list) {
+      const kind = file.type.startsWith('image/') ? 'images' : (file.type.startsWith('video/') ? 'videos' : 'document');
+      try {
+        if (kind === 'document') {
+          if (!/\.(pdf|docx?|odt|txt|md|html?)$/i.test(file.name)) throw new Error('kind');
+          const page = (await api.post('/editor/documents', { title: file.name.replace(/\.[^.]+$/, ''), content: '', work_folder_id: this.folder.id }, { errorHandler: false })).data;
+          const body = new FormData();
+          body.append('file', file);
+          await api.post(`/editor/documents/${page.id}/import`, body, { errorHandler: false });
+        } else {
+          const body = new FormData();
+          body.append('file', file);
+          body.append('work_folder_id', this.folder.id);
+          await api.post(`/library/${kind}`, body, { errorHandler: false });
+        }
+      } catch {
+        refused.push(file.name);
+      }
+    }
+    this.importing = false;
+    if (refused.length) {
+      this.importFailure = __('These files could not be added: :names. Images, videos and documents (PDF, Word, text) are accepted.').replace(':names', refused.join(', '));
+    }
+    if (refused.length < list.length) { this.fetchFiledItems(); this.fetchLinks(); }
+  },
+
+  /** « Pour bien démarrer » (mockup « Projet tout neuf »): its aim said, its style given, someone invited. */
+  startSteps() {
+    return [Boolean(this.folder.summary), this.hasStyle(), Boolean(this.projectScope() && this.projectScope() !== 'PRIVATE')];
   },
 
   /** The logo is one of the project's images: its picture is read once. */
@@ -409,6 +471,7 @@ export const projectPage = () => ({
 
   cardDay(at) {
     if (!at) return '';
+    if (typeof at === 'object') at = at.timestamp ?? at.date ?? null;
     const day = new Date(at * 1000);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -418,7 +481,7 @@ export const projectPage = () => ({
     if (days === 0) return __('today');
     if (days === 1) return __('yesterday');
 
-    return this.formatDate(at);
+    return shortDay(at);
   },
 
   changedLabel(at) {
@@ -494,18 +557,49 @@ export const projectPage = () => ({
     this.rangerQuery = '';
     this.rangerTarget = null;
     this.rangerPreview = null;
+    this.rangerNewOpen = false;
     window.modal.open('project-ranger');
-    if (this.rangerTargets.length === 0) {
-      api.get('/work-folders/paths').then((response) => {
-        this.rangerTargets = (response.data?.data || []).filter((folder) => folder.type !== 'team');
-      });
-    }
+    api.get('/work-folders/paths').then((response) => {
+      this.rangerEntries = response.data?.data || [];
+      this.rangerTargets = this.rangerEntries.filter((folder) => folder.type !== 'team');
+      // Where things are now shows unfolded.
+      this.rangerOpen = { ...openTowards(this.rangerEntries, this.folder.id), [this.folder.id]: true };
+    });
   },
 
-  rangerList() {
-    const query = this.rangerQuery.trim().toLowerCase();
+  rangerRows() {
+    return folderTreeRows(this.rangerEntries, { me: this.myId(), query: this.rangerQuery, open: this.rangerOpen, recent: recentPlaces() });
+  },
 
-    return this.rangerTargets.filter((folder) => !query || `${folder.path} ${folder.name}`.toLowerCase().includes(query));
+  chooseRangerRow(row) {
+    this.chooseRanger(row.folder);
+  },
+
+  toggleRanger(row) {
+    this.rangerOpen = { ...this.rangerOpen, [row.id]: !this.rangerOpen[row.id] };
+  },
+
+  /** « + Nouveau dossier dans « … » »: made in the folder chosen, then chosen. */
+  async createRangerFolder() {
+    const name = this.rangerNewName.trim();
+    const parent = this.rangerTarget;
+    if (!name || !parent || this.rangerBusy) return;
+    this.rangerBusy = true;
+    try {
+      const made = (await api.post('/work-folders', { type: 'project', parent_id: parent.id, name }, { errorHandler: false })).data;
+      const entry = { id: made.id, name: made.name, type: 'project', path: `${parent.path} / ${made.name}`,
+        ancestor_ids: [...(parent.ancestor_ids || []), parent.id], parent_id: parent.id, owner_id: this.myId(), restricted: false, count: 0 };
+      this.rangerEntries = [...this.rangerEntries, entry];
+      this.rangerTargets = [...this.rangerTargets, entry];
+      this.rangerOpen = { ...this.rangerOpen, [parent.id]: true };
+      this.rangerNewName = '';
+      this.rangerNewOpen = false;
+      this.rangerBusy = false;
+      this.chooseRanger(entry);
+    } catch (error) {
+      this.rangerBusy = false;
+      toast.error(error?.response?.data?.message || __('The folder could not be made. Try again.'));
+    }
   },
 
   rangerDepth(folder) {
@@ -531,7 +625,7 @@ export const projectPage = () => ({
   },
 
   isHere(target) {
-    return String(target.id) === String(this.folder.id);
+    return String(target?.id) === String(this.folder.id);
   },
 
   rangerPath(target) {
@@ -564,6 +658,7 @@ export const projectPage = () => ({
     }
     this.rangerBusy = false;
     this.selected = [];
+    if (filed > 0) rememberPlace(target.id);
     window.modal.close('project-ranger');
     if (filed === cards.length) {
       toast.success(__('Filed in « :name ».').replace(':name', target.name));
@@ -689,7 +784,7 @@ export const projectPage = () => ({
   noteMeta(item) {
     const mine = item.user?.id && String(item.user.id) === String(this.myId());
     const who = mine ? __('You') : (item.user?.first_name || item.user?.name || '');
-    const date = this.memoryItemDate(item);
+    const date = shortDay(item?.updated_at || item?.created_at);
 
     return who && date ? __(':who, on :date').replace(':who', who).replace(':date', date) : (who || date);
   },

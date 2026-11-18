@@ -5,7 +5,9 @@
 	<modal-element name="project-share">
 		<div class="flex flex-col gap-5 modal" data-testid="project-share">
 			<div class="flex gap-4 justify-between items-start">
-				<div class="min-w-0">
+				{# A folder's window says it is a folder (mockup « Qui voit… »). #}
+				<span class="flex justify-center items-center rounded-xl size-9 bg-intermediate shrink-0" x-show="kind === 'folder'"><i class="text-lg ti ti-folder"></i></span>
+				<div class="min-w-0 grow">
 					<h2 class="text-xl break-words" x-text="title()"></h2>
 					<p class="mt-1 text-sm text-content-dimmed" x-text="subtitle()"></p>
 				</div>
@@ -56,9 +58,6 @@
 											</label>
 										</template>
 										<p class="pt-1 text-xs text-content-dimmed" x-show="team" x-text="'{{ __('The team « :name » no longer sees it: tick or invite below who must.')|e('js') }}'.replace(':name', team?.name || '')"></p>
-										<template x-if="restrictDraft">
-											<button type="button" class="self-start mt-2 button button-sm" @click="reserve()" :disabled="saving" data-testid="project-share-reserve">{{ p__('button', 'Reserve it to these people') }}</button>
-										</template>
 									</div>
 								</template>
 							</div>
@@ -255,7 +254,18 @@
 				</div>
 			</template>
 
-			<div class="flex gap-3 justify-between items-center pt-4 border-t border-line-dimmed">
+			{# A folder with its project: its choice saved or dropped (mockup « Qui voit… »). #}
+			<template x-if="kind === 'folder' && project && canShare()">
+				<div class="flex gap-3 justify-end items-center pt-4 border-t border-line-dimmed">
+					<button type="button" class="button button-sm button-outline" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
+					<button type="button" class="button button-sm" :processing="saving" @click="saveFolder()" data-testid="project-share-save">
+						{% include "/snippets/spinner.twig" %}
+						{{ p__('button', 'Save') }}
+					</button>
+				</div>
+			</template>
+
+			<div class="flex gap-3 justify-between items-center pt-4 border-t border-line-dimmed" x-show="!(kind === 'folder' && project && canShare())">
 				<button type="button" class="button button-sm button-ghost" x-show="kind !== 'team'" @click="copyLink()">
 					<i class="ti" :class="linkCopied ? 'ti-check' : 'ti-link'"></i>
 					<span x-text="linkCopied ? '{{ __('Link copied')|e('js') }}' : '{{ p__('button', 'Copy the link')|e('js') }}'"></span>

@@ -141,6 +141,7 @@ class CreateImageRequestHandler extends LibraryApi implements RequestHandlerInte
     private function handleVideoUpload(ServerRequestInterface $request): ResponseInterface
     {
         $this->validateVideoRequest($request);
+        $folder = $this->filing?->folder($request);
 
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
@@ -188,6 +189,7 @@ class CreateImageRequestHandler extends LibraryApi implements RequestHandlerInte
 
         $this->repo->add($video);
         $this->em->flush();
+        $this->filing?->file($folder, $video, $user);
 
         return new JsonResponse(
             new VideoResource($video),

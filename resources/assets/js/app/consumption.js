@@ -108,7 +108,7 @@ export function consumptionView() {
         /** Credits as the page writes numbers: no decimals past a hundred, one below. */
         credits(value) {
             const amount = Number(value) || 0;
-            return amount.toLocaleString(document.documentElement.lang || undefined, { maximumFractionDigits: amount >= 100 ? 0 : 1 });
+            return amount.toLocaleString(document.documentElement.lang || undefined, { maximumFractionDigits: amount >= 10 ? 0 : 1 });
         },
 
         /** A row's share of the largest row, for its bar. */
