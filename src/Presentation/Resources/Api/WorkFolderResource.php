@@ -76,7 +76,7 @@ class WorkFolderResource implements JsonSerializable
                 'id' => (string) $rootProject->getId(),
                 'name' => $rootProject->getName(),
             ] : null,
-            // A Projet's profile and brand kit (former client profile; its style comes with lot 8).
+            // A Projet's profile and its style (the brand kit, lot 8 of « Projets »).
             'client_profile' => $folder->isProjet() ? [
                 'id' => (string) $folder->getId(),
                 'name' => $folder->getName(),

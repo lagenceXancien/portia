@@ -192,6 +192,7 @@ export const projectPage = () => ({
   rangerBusy: false,
   rootFolder: null,
   noteDraft: '',
+  projectLogo: null,
 
   /** A project, not a team: the folders under a project share its page. */
   isProjectPage() {
@@ -249,10 +250,39 @@ export const projectPage = () => ({
     }
   },
 
+  /** The project's style (lot 8): its kit, as « À savoir » shows it and « Avec le style du projet » adds it. */
+  styleKit() {
+    return this.folder?.client_profile?.brand_kit || {};
+  },
+
+  hasStyle() {
+    const kit = this.styleKit();
+    return Boolean((kit.colors || []).length || (kit.files || []).length || (kit.fonts || []).length
+      || [kit.tone, kit.tagline, kit.legal, kit.instructions].some((text) => String(text || '').trim()));
+  },
+
+  /** The logo is one of the project's images: its picture is read once. */
+  loadStyleLogo() {
+    const id = (this.styleKit().files || []).find((file) => file.role === 'logo')?.id;
+    if (!id) {
+      this.projectLogo = null;
+      return Promise.resolve();
+    }
+
+    return api.get(`/library/images/${id}`, {}, { errorHandler: false })
+      .then((response) => {
+        this.projectLogo = { id, url: response.data?.output_file?.url || null };
+      })
+      .catch(() => {
+        this.projectLogo = null;
+      });
+  },
+
   /** What the header and the folder cards count, once the folder is read. */
   loadProjectExtras() {
     if (!this.isProjectPage()) return;
     this.fetchChildCounts();
+    if (!this.inSubfolder()) this.loadStyleLogo();
     // A folder's header speaks of its project: who sees it, what it costs.
     if (this.inSubfolder()) {
       api.get(`/work-folders/${this.rootProject().id}`, {}, { errorHandler: false })

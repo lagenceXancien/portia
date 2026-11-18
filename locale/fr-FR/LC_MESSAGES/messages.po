@@ -51789,3 +51789,51 @@ msgstr "Ce qui y sera ajouté apparaîtra ici."
 
 msgid "Not said yet."
 msgstr "Pas encore précisé."
+
+msgid "The logo could not be imported. Try again."
+msgstr "Le logo n’a pas pu être importé. Réessayez."
+
+msgid "Style saved."
+msgstr "Style enregistré."
+
+msgctxt "heading"
+msgid "Style"
+msgstr "Style"
+
+msgid "Added to a creation only if you turn it on as you create."
+msgstr "Ajouté à une création seulement si vous l’activez au moment de créer."
+
+msgid "« With the project’s style » is off by default in the Create menu."
+msgstr "« Avec le style du projet » est désactivé par défaut dans le menu Créer."
+
+msgid "No style yet: a logo, colours and a tone, added only when you turn them on as you create."
+msgstr "Pas encore de style : un logo, des couleurs et un ton, ajoutés seulement quand vous les activez au moment de créer."
+
+msgctxt "button"
+msgid "Edit the style"
+msgstr "Modifier le style"
+
+msgctxt "button"
+msgid "Add a style"
+msgstr "Ajouter un style"
+
+msgctxt "heading"
+msgid "Project style"
+msgstr "Style du projet"
+
+msgctxt "button"
+msgid "Import a logo"
+msgstr "Importer un logo"
+
+msgid "PNG, JPG or WebP. It is filed in the project."
+msgstr "PNG, JPG ou WebP. Il est rangé dans le projet."
+
+msgid "e.g. Warm and simple; we speak to the customer as a friend."
+msgstr "ex. Chaleureux et simple ; on tutoie la cliente."
+
+msgctxt "button"
+msgid "More settings"
+msgstr "Plus de réglages"
+
+msgid "File the logo, fonts, app screens or product photos in this project, then give each its role here."
+msgstr "Rangez le logo, les polices, les captures d’écran ou les photos produit dans ce projet, puis donnez à chacun son rôle ici."

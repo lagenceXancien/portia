@@ -51,6 +51,8 @@ class CreateImageRequestHandler extends LibraryApi implements RequestHandlerInte
         private LibraryItemRepositoryInterface $repo,
         private EntityManagerInterface $em,
         private CdnInterface $cdn,
+        // An image imported for a project (its logo, lot 8 of « Projets ») is filed in it.
+        private ?\Presentation\Services\ProjectFiling $filing = null,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -69,6 +71,7 @@ class CreateImageRequestHandler extends LibraryApi implements RequestHandlerInte
         }
 
         $this->validateRequest($request);
+        $folder = $this->filing?->folder($request);
 
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
@@ -127,6 +130,7 @@ class CreateImageRequestHandler extends LibraryApi implements RequestHandlerInte
 
         $this->repo->add($image);
         $this->em->flush();
+        $this->filing?->file($folder, $image, $user);
 
         return new JsonResponse(
             new ImageResource($image),

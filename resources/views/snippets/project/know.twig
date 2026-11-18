@@ -1,5 +1,5 @@
 {# « À savoir » (lot 3 of « Projets », 18/11): what the AI reads before it creates in the project, its purpose and its
-   notes, the AI's own marked. The style section comes with lot 8. #}
+   notes, the AI's own marked; its style (lot 8), added to a creation only when turned on as it is made. #}
 <section class="flex flex-col min-w-0 max-w-4xl" x-show="activePanel === 'know'" data-testid="project-know">
 	<p class="mb-2 text-sm text-content-dimmed">{{ __('The AI reads this page before each creation in the project. You no longer have to repeat yourself.') }}</p>
 
@@ -81,6 +81,54 @@
 					x-model="noteDraft" :disabled="isProcessing" @keydown.enter.prevent="addNote()" data-testid="project-note-add">
 				<kbd aria-hidden="true" x-show="noteDraft.trim()">↵</kbd>
 			</label>
+			{% endif %}
+		</div>
+	</div>
+
+	{# « Style » (lot 8, mockup « À savoir »): the logo, the colours, the tone. #}
+	<div class="grid gap-3 py-6 border-t md:grid-cols-[12rem_minmax(0,1fr)] md:gap-8 border-line-dimmed" data-testid="project-style">
+		<div>
+			<h2 class="text-sm font-semibold">{{ p__('heading', 'Style') }}</h2>
+			<p class="mt-1 text-xs text-content-dimmed">{{ __('Added to a creation only if you turn it on as you create.') }}</p>
+		</div>
+
+		<div class="flex flex-col gap-4 items-start min-w-0">
+			<template x-if="hasStyle()">
+				<div class="flex flex-col gap-4">
+					<div class="flex flex-wrap gap-6 items-start">
+						<div class="flex flex-col gap-1.5 items-start">
+							<span class="flex overflow-hidden justify-center items-center px-2 h-10 rounded-lg border border-dashed min-w-18 border-line bg-intermediate">
+								<template x-if="projectLogo?.url">
+									<img :src="projectLogo.url" alt="" class="object-contain max-w-32 h-8">
+								</template>
+								<template x-if="!projectLogo?.url">
+									<i class="ti ti-photo text-content-dimmed"></i>
+								</template>
+							</span>
+							<span class="text-xs text-content-dimmed">{{ __('Logo') }}</span>
+						</div>
+						<template x-for="color in styleKit().colors || []" :key="color.hex + color.name">
+							<div class="flex flex-col gap-1.5 items-start">
+								<span class="w-14 h-10 rounded-lg ring-1 ring-inset ring-black/5" :style="`background:${color.hex}`"></span>
+								<span class="text-xs text-content-dimmed" x-text="color.name || color.hex"></span>
+							</div>
+						</template>
+					</div>
+					<div x-show="styleKit().tone">
+						<p class="mb-1 text-xs text-content-dimmed">{{ __('Tone') }}</p>
+						<p class="text-sm whitespace-pre-line break-words" x-text="styleKit().tone"></p>
+					</div>
+					<p class="flex gap-2.5 items-center px-3 py-2.5 max-w-md text-xs box text-content-dimmed">
+						<span class="block relative w-8 h-5 rounded-3xl shrink-0 bg-line after:size-4 after:top-0.5 after:absolute after:left-0.5 after:rounded-full after:bg-white" aria-hidden="true"></span>
+						{{ __('« With the project’s style » is off by default in the Create menu.') }}
+					</p>
+				</div>
+			</template>
+
+			<p class="text-sm text-content-dimmed" x-show="!hasStyle()">{{ __('No style yet: a logo, colours and a tone, added only when you turn them on as you create.') }}</p>
+
+			{% if can_edit %}
+				<button type="button" class="button button-sm button-outline" @click="openStyle()" data-testid="project-style-edit" x-text="hasStyle() ? `{{ p__('button', 'Edit the style')|e('js') }}` : `{{ p__('button', 'Add a style')|e('js') }}`"></button>
 			{% endif %}
 		</div>
 	</div>
