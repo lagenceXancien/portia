@@ -94,6 +94,11 @@ export function clipLength(seconds) {
 }
 
 /** A Library item filed in the folder, as a card of « Tout ». */
+/** A creation, not a note nor a conversation without a message (the Editor's, opened beside a text). */
+export function isCreation(item) {
+  return item.object !== 'memory' && !(item.object === 'conversation' && !item.message_count);
+}
+
 export function filedCard(item) {
   const page = PAGES[item.object];
   const image = item.object === 'image' ? item.output_file?.url : (item.object === 'video' ? item.cover_image?.url : null);
@@ -270,7 +275,7 @@ export const projectPage = () => ({
     this.children.slice(0, 12).forEach((child) => {
       api.get('/library', { work_folder: child.id, limit: 50 }, { errorHandler: false })
         .then((response) => {
-          const count = (response.data?.data || []).filter((item) => item.object !== 'memory').length;
+          const count = (response.data?.data || []).filter(isCreation).length;
           this.childCounts = { ...this.childCounts, [child.id]: count >= 50 ? '50+' : count };
         })
         .catch(() => {});
@@ -322,7 +327,7 @@ export const projectPage = () => ({
   projectCards() {
     // Empty conversations (the Editor's, opened with a text) are not creations.
     const filed = this.filedItems
-      .filter((item) => item.object !== 'memory' && !(item.object === 'conversation' && !item.message_count))
+      .filter(isCreation)
       .map((item) => ({ ...filedCard(item), movable: this.folder?.access?.capabilities?.edit !== false }));
     const ids = new Set(filed.map((card) => String(card.id)));
     const canvases = this.visualStudioProjects.map((project) => ({
