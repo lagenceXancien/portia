@@ -1,11 +1,13 @@
 {# A work folder's entries in the head bar "…" menu
-   (templates/app/work-folder.twig). #}
-<li>
-	<button type="button" class="menu-item" @click="closeMenu(); openCreateChildProject()">
-		<i class="ti ti-folder-plus"></i>
-		<span x-text="item.type === 'team' ? `{{ p__('button', 'New project') }}` : `{{ p__('button', 'New subfolder') }}`">{{ p__('button', 'New subfolder') }}</span>
-	</button>
-</li>
+   (templates/app/work-folder.twig). A project adds from « Tout » (lot 3 of « Projets »). #}
+<template x-if="item.type === 'team'">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); openCreateChildProject()">
+			<i class="ti ti-folder-plus"></i>
+			{{ p__('button', 'New project') }}
+		</button>
+	</li>
+</template>
 
 <template x-if="canMove(item)">
 	<li>
@@ -16,37 +18,33 @@
 	</li>
 </template>
 
-<template x-if="item.type === 'project'">
+<template x-if="item.type === 'team'">
 	<li>
-		<button type="button" class="menu-item" @click="closeMenu(); openCreateItem('note')">
-			<i class="ti ti-notes"></i>
-			{{ p__('button', 'Note') }}
+		<button type="button" class="menu-item" @click="closeMenu(); openCreateLink()">
+			<i class="ti ti-link"></i>
+			{{ p__('button', 'Link an item') }}
 		</button>
 	</li>
 </template>
 
-<template x-if="item.type === 'project'">
+<template x-if="item.type === 'team'">
 	<li>
-		<button type="button" class="menu-item" @click="closeMenu(); openCreateItem('artifact')">
-			<i class="ti ti-sparkles"></i>
-			{{ p__('button', 'AI output') }}
+		<button type="button" class="menu-item" @click="closeMenu(); openWebImport()">
+			<i class="ti ti-world-plus"></i>
+			{{ p__('button', 'Import from the web') }}
 		</button>
 	</li>
 </template>
 
-<li>
-	<button type="button" class="menu-item" @click="closeMenu(); openCreateLink()">
-		<i class="ti ti-link"></i>
-		{{ p__('button', 'Link an item') }}
-	</button>
-</li>
-
-<li>
-	<button type="button" class="menu-item" @click="closeMenu(); openWebImport()">
-		<i class="ti ti-world-plus"></i>
-		{{ p__('button', 'Import from the web') }}
-	</button>
-</li>
+{# The processes keep their panel until the Chat runs them (lot « Workflows dans le Chat »). #}
+<template x-if="item.type === 'project'">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); activePanel = 'processes'">
+			<i class="ti ti-sitemap"></i>
+			{{ p__('button', 'Processes') }}
+		</button>
+	</li>
+</template>
 
 <li>
 	<button type="button" class="menu-item" @click="closeMenu(); openEditFolderProfile()">

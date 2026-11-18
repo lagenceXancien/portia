@@ -52,6 +52,40 @@ ce qui lit encore les liens (contexte des Agents, kit de marque, Routines
   conversation ou une création rangée sans lien y apparaît.
 - Un Studio s'ouvre avec un projet choisi par `?work_folder_id=`.
 
+## La page d'un projet
+
+Lot 3 (18/11). `templates/app/work-folder.twig` montre trois onglets pour un
+dossier `project`, une page d'équipe sinon (ses onglets restent jusqu'au lot 4).
+Le script des onglets est `resources/assets/js/app/project-page.js`
+(`projectPage()`, mêlé à `workFolderDetail`), les gabarits sont sous
+`resources/views/snippets/project/`.
+
+- **Tout** : les dossiers du projet, puis tout ce qu'il contient, le plus
+  récent d'abord : ce qui est rangé (`/library?work_folder=`, conversations et
+  documents compris, mémoires exclues), les canvas, puis ce qui est seulement
+  lié (sources, assistants, créations rangées ailleurs). Filtres Images, Vidéos,
+  Textes, Sons. Glisser une création sur un dossier (ou sur un dossier du fil
+  d'Ariane) la range par le déplacement d'accès, avec confirmation si l'accès
+  change. « Nouveau » : dossier, page web (import du web), élément déjà dans
+  Portia (fenêtre de lien).
+- **À faire** : une ligne ajoute une tâche (date et priorité lues dans les
+  mots, la tâche est à son auteur) ; les tâches ouvertes par date (en retard,
+  aujourd'hui, cette semaine, plus tard, sans date), les faites repliées. La
+  fiche de droite édite le reste. Les processus en cours s'y annoncent.
+- **À savoir** : « De quoi il s'agit » (le `summary` du projet, modifiable sur
+  place) et les notes (`WorkFolderItemEntity`, notes et sorties de l'IA).
+- **Créer** : le Chat (`/app/chat?work_folder_id=`), l'Éditeur
+  (`/app/editor?folder=`), puis les Studios que la plateforme et le forfait
+  ouvrent (`?work_folder_id=`).
+- Un dossier dans un projet a la même page : en-tête et « Tout » à lui,
+  « À faire » et « À savoir » mènent au projet (`root_project`).
+- Le panneau Processus reste, ouvert depuis « À faire » ou le menu « … ».
+
+Adresses : `?tab=todo|know|processes`. Les anciennes (`?panel=tasks`, `memory`,
+`documents`, `links`, `canvas`, `overview`, `activity`…) mènent à l'onglet qui
+a repris leur contenu (`projectTabFromAddress`). Les avis de tâche ouvrent
+`?tab=todo`.
+
 ## Retiré
 
 | Lot | Quoi | Restes en base |
@@ -63,6 +97,7 @@ ce qui lit encore les liens (contexte des Agents, kit de marque, Routines
 | 1 (18/11) | Contacts d'un dossier client : section de la page, panneau Détails, aperçu de la liste, fenêtres, routes `/work-folders/{id}/contacts`, blocs `client_contact` du contexte de l'IA, choix d'un contact pour envoyer une présentation (on tape le nom et l'adresse) | table `work_folder_contact`, colonne `client_presentation_recipient.contact_id` (plus lue) |
 | 1 (18/11) | Création d'un dossier client par l'IA : bouton « Créer avec l'IA », assistant en trois étapes, routes `/work-systems` et `/work-systems/drafts`, outil d'Agent `fill_work_folder` (un Agent enregistré avec lui ne l'a simplement plus). Le modèle utilitaire qui répond en JSON reste, pour dessiner un workflow d'une phrase : `Presentation\Services\UtilityModelJson` | aucun |
 | 2 (18/11) | « Lier à un dossier » des 13 écrans (Bibliothèque, têtes des Studios, menu des créations, Réunions) : un lien sans colonne, qui ne comptait ni les crédits ni les droits. Remplacé par « Ranger dans un projet ». La fenêtre de lien propre aux Réunions (liste native) | liens `library_item` déjà posés sans colonne (lus comme avant) |
+| 3 (18/11) | Ancienne page d'un projet : vue d'ensemble, onglets Contenus (documents, canvas, mémoire, liens) et Activité, liste des tâches avec filtres « Encore ouvertes / En attente / Faites », « Les miennes », la saisie détaillée (responsable, dates, priorité, élément joint) et « Monter / Descendre ». Le second chemin de chargement de la page et son interrupteur `WORK_FOLDER_OVERVIEW_ENABLED`. L'ancien élément « tâche » des notes : devient une note (migration `Version46850`) | colonne `sort_order` des tâches (plus modifiée depuis la page) ; colonnes `is_done` et `due_at` des notes (plus remplies) |
 | 1 (18/11) | Statuts des dossiers et vue en colonnes : pastille, « Parcours du client », menu et fenêtre des statuts, export du tableau, charge de travail, réglage « statut du dossier » des workflows, geste d'Agent `folder_set_stage`, routes `/work-folders/stages`, `/work-folders/statuses`, `/work-folders/{id}/stage` | lignes `agent_work_record` de sortes `folder_stage` et `folder_status_list` ; champs `stage` dans les workflows enregistrés, ignorés à la lecture |
 
 ## Encore là, en attendant leur lot
@@ -70,8 +105,11 @@ ce qui lit encore les liens (contexte des Agents, kit de marque, Routines
 - Les liens posés tout seuls par l'Éditeur (média créé dans un document) et
   par le Visual Studio (« Enregistrer dans la bibliothèque ») : ils lient sans
   ranger. Le canvas lui-même est rangé dans son projet.
-- « Lier » depuis la page d'un dossier (sources, assistants, modèles…) : avec
-  la nouvelle page du projet (lot 3).
+- « Un élément déjà dans Portia » de « Tout » lie encore (sources, assistants,
+  modèles, créations) : ranger plusieurs créations d'un coup vient avec la
+  sélection multiple (lot 7).
+- La page d'une équipe (vue d'ensemble, documents, liens, processus) : jusqu'à
+  « Mes projets » et « Gérer l'équipe » (lot 4).
 - L'onglet Processus d'un dossier : il part quand le Chat porte les gestes des
   workflows (lancer, remplir, répartir, noter une réponse, passer ou ajouter
   une étape, arrêter).
