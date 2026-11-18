@@ -19,7 +19,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
  * What a folder and the folders under it cost over a period (t29). Whoever reads the folder sees its total; what each
- * member spent in it, only the workspace's owner and the admins.
+ * member spent in it, the workspace's owner, the admins and the owner of its project (decision 4 of « Projets »).
  */
 #[Route(path: '/[uuid:id]/consumption', method: RequestMethod::GET)]
 final class ReadWorkFolderConsumptionRequestHandler extends WorkFoldersApi implements RequestHandlerInterface
@@ -48,10 +48,13 @@ final class ReadWorkFolderConsumptionRequestHandler extends WorkFoldersApi imple
             fn (array $entry): bool => in_array($entry['folder_id'], $tree, true),
         ));
 
+        $project = $folder->getRootProject() ?? $folder;
+        $members = ConsumptionResource::seesMembers($workspace, $user)
+            || ($project->getOwner()?->getId()->equals($user->getId()) ?? false);
         if (($request->getQueryParams()['format'] ?? '') === 'csv') {
-            return ConsumptionResource::csv($entries, $workspace, ConsumptionResource::seesMembers($workspace, $user), $this->consumption->folderNames((string) $workspace->getId()), (string) $user->getId());
+            return ConsumptionResource::csv($entries, $workspace, $members, $this->consumption->folderNames((string) $workspace->getId()), (string) $user->getId());
         }
-        $report = ConsumptionResource::build($entries, $period, $workspace, ConsumptionResource::seesMembers($workspace, $user), (string) $user->getId());
+        $report = ConsumptionResource::build($entries, $period, $workspace, $members, (string) $user->getId());
         return new JsonResponse($report);
     }
 }
