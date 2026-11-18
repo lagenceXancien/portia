@@ -95,7 +95,10 @@ export const projectsList = () => ({
     try {
       if (this.trash) {
         const response = await api.get('/work-folders', { view: 'trash', limit: 100 });
-        this.trashed = response.data.data || [];
+        const list = response.data.data || [];
+        // A folder whose parent is in the trash too comes back with it: only the top of what was deleted shows.
+        const ids = new Set(list.map((folder) => folder.id));
+        this.trashed = list.filter((folder) => !ids.has(folder.parent?.id));
         return;
       }
       const [projects, teams] = await Promise.all([
