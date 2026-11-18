@@ -46772,8 +46772,6 @@ msgstr "Une tâche du dossier de la Routine ou d’un dossier en dessous. Son do
 msgid "A folder is created"
 msgstr "Un dossier est créé"
 
-msgid "A folder created inside the routine’s folder or one below it. It is attached to the run."
-msgstr "Un dossier créé dans le dossier de la Routine ou un dossier en dessous. Il est joint au passage."
 
 msgid "To start it when an e-mail arrives, call this address from Power Automate."
 msgstr "Pour la lancer à l’arrivée d’un e-mail, appelez cette adresse depuis Power Automate."
@@ -51671,3 +51669,32 @@ msgstr "Écrire un texte"
 
 msgid "Create music"
 msgstr "Créer une musique"
+
+msgid "The ownership is handed over."
+msgstr "La propriété est transférée."
+
+msgctxt "button"
+msgid "Transfer the ownership…"
+msgstr "Transférer la propriété…"
+
+msgid "The new owner will be able to do anything with this team, including removing your access."
+msgstr "Le nouveau propriétaire pourra tout faire avec cette équipe, y compris vous retirer l’accès."
+
+msgid "The new owner will be able to do anything with this project, including removing your access."
+msgstr "Le nouveau propriétaire pourra tout faire avec ce projet, y compris vous retirer l’accès."
+
+msgctxt "button"
+msgid "Link a source or an assistant"
+msgstr "Lier une source ou un assistant"
+
+msgid "A project is created"
+msgstr "Un projet est créé"
+
+msgid "A project created in the routine’s team. It is attached to the run."
+msgstr "Un projet créé dans l’équipe de la Routine. Il est joint au passage."
+
+msgid "A folder created inside the routine’s project or one below it. It is attached to the run."
+msgstr "Un dossier créé dans le projet de la Routine ou un dossier en dessous. Il est joint au passage."
+
+msgid "This run was started by the project “:title” being created: it is the first attached source."
+msgstr "Ce passage a été lancé par la création du projet « :title » : c’est la première source jointe."

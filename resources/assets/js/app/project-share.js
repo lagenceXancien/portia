@@ -40,6 +40,9 @@ export function projectShare() {
     notice: '',
     failure: '',
     removed: null,
+    transferOpen: false,
+    transferTo: '',
+    transferArmed: false,
 
     openFor(detail = {}) {
       if (!detail.id) return Promise.resolve();
@@ -56,6 +59,9 @@ export function projectShare() {
       this.notice = '';
       this.failure = '';
       this.removed = null;
+      this.transferOpen = false;
+      this.transferTo = '';
+      this.transferArmed = false;
       window.modal.open('project-share');
 
       return this.load();
@@ -297,6 +303,39 @@ export function projectShare() {
       } finally {
         this.saving = false;
       }
+    },
+
+    /** The owner may hand a project or a team to another member, who can then do anything with it. */
+    canTransfer() {
+      return this.kind !== 'folder' && Boolean(this.state?.access?.capabilities?.transfer);
+    },
+
+    transferCandidates() {
+      const ownerId = this.ownerId();
+      return (this.state?.workspace_members || []).filter((member) => String(member.id) !== ownerId);
+    },
+
+    /** Irreversible for whoever hands it over: a second click confirms, as the button says. */
+    transfer() {
+      const id = String(this.transferTo || '');
+      if (!id || !this.canTransfer() || this.saving) return Promise.resolve();
+      if (!this.transferArmed) {
+        this.transferArmed = true;
+        setTimeout(() => { this.transferArmed = false; }, 4000);
+        return Promise.resolve();
+      }
+      this.transferArmed = false;
+      this.saving = true;
+
+      return api.post(this.endpoint('/transfer'), { user_id: id })
+        .then(() => {
+          this.transferOpen = false;
+          this.transferTo = '';
+          this.notice = __('The ownership is handed over.');
+          window.dispatchEvent(new CustomEvent('project-share-moved', { detail: { id: this.target.id } }));
+          return this.load();
+        })
+        .finally(() => { this.saving = false; });
     },
 
     link() {
