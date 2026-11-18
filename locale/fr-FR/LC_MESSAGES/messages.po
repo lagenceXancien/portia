@@ -51104,7 +51104,7 @@ msgid "Nothing of this kind in this project yet."
 msgstr "Rien de ce genre dans ce projet pour l’instant."
 
 msgid "Drag a creation onto a folder to file it there."
-msgstr "Glissez une création sur un dossier pour l’y ranger."
+msgstr "Glissez une création sur un dossier pour la ranger."
 
 msgid "Create in this project"
 msgstr "Créer dans ce projet"
@@ -51234,5 +51234,74 @@ msgstr "Résumé ajouté à « À savoir »."
 msgid "Couldn’t add the summary to « Good to know »."
 msgstr "Impossible d’ajouter le résumé à « À savoir »."
 
-msgid "Nothing yet"
-msgstr "Rien pour l’instant"
+msgid "No creation yet"
+msgstr "Aucune création"
+
+msgid "1 creation"
+msgstr "1 création"
+
+msgid ":count credits used"
+msgstr ":count crédits utilisés"
+
+msgid "1 selected"
+msgstr "1 sélectionnée"
+
+msgid ":count selected"
+msgstr ":count sélectionnées"
+
+msgid "Nothing to download in this selection."
+msgstr "Rien à télécharger dans cette sélection."
+
+msgid "Delete 1 creation?"
+msgstr "Supprimer 1 création ?"
+
+msgid "Delete :count creations?"
+msgstr "Supprimer :count créations ?"
+
+msgid "They go to the trash, where they can be restored for a while."
+msgstr "Elles vont dans la corbeille, d’où vous pouvez les restaurer pendant un temps."
+
+msgid "Sent to the trash."
+msgstr "Mis à la corbeille."
+
+msgid "File 1 creation"
+msgstr "Ranger 1 création"
+
+msgid "File :count creations"
+msgstr "Ranger :count créations"
+
+msgid ":done of :total filed. Access changed in the meantime, or the move was refused."
+msgstr ":done sur :total rangées. L’accès a changé entre-temps, ou le déplacement a été refusé."
+
+msgid "For :name"
+msgstr "Pour :name"
+
+msgid ":who, on :date"
+msgstr ":who, le :date"
+
+msgid "Select"
+msgstr "Sélectionner"
+
+msgid "Hold ⇧ to pick several."
+msgstr "Maintenez ⇧ pour en choisir plusieurs."
+
+msgctxt "button"
+msgid "File in…"
+msgstr "Ranger dans…"
+
+msgid "Create right in this folder"
+msgstr "Créez directement dans ce dossier"
+
+msgid ":done of :total"
+msgstr ":done sur :total"
+
+msgctxt "label"
+msgid "More actions"
+msgstr "Plus d’actions"
+
+msgid "Choose a project, or a folder inside one."
+msgstr "Choisissez un projet, ou un dossier à l’intérieur."
+
+msgctxt "placeholder"
+msgid "Search a project or a folder"
+msgstr "Rechercher un projet ou un dossier"
