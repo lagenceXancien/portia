@@ -57,6 +57,16 @@ export const promptTools = {
         }
 
         this.forgetPromptUndo();
+
+        // The field's own undo, the very step Ctrl+Z takes: a second Ctrl+Z
+        // then goes further back instead of bringing the replacement back. A
+        // plain field has no history and is just set.
+        const input = this.$refs.prompt;
+
+        if (typeof input?.undo === 'function' && input.undo()) {
+            return;
+        }
+
         this.writePrompt(state.previous);
     },
 

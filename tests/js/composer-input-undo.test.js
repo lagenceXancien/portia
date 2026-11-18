@@ -68,11 +68,32 @@ describe('x-composer-input replaceText', () => {
     });
 
     it('leaves the caret at the end of the replacement', async () => {
-        const el = await mount('first');
+        const el = await mount();
+        await type(el, 'first');
+        // Caret elsewhere first: at the start of the old text.
+        el._editor.update(() => lexical.$getRoot().selectStart());
+        await settle();
+
         el.replaceText('second');
         await settle();
-        await type(el, '!');
+        // Insert where the caret is, without moving it.
+        el._editor.update(() => lexical.$getSelection().insertText('!'));
+        await settle();
         expect(el.value).toBe('second!');
+    });
+
+    it('undo() is the same step as Ctrl+Z, and reports whether it ran', async () => {
+        const el = await mount();
+        await type(el, 'typed');
+        el.replaceText('replaced');
+        await settle();
+
+        expect(el.undo()).toBe(true);
+        await settle();
+        expect(el.value).toBe('typed');
+
+        el.remove();
+        expect(el.undo()).toBe(false);
     });
 
     it('keeps a bound value out of the history, as before', async () => {

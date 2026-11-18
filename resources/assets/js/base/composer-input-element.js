@@ -10,15 +10,6 @@
 /** How long the typing has to stop before the field is marked idle. */
 const IDLE_DELAY = 1000;
 
-/**
- * How much has to be typed before data-has-prompt is set.
- *
- * Emptiness is not the test: a lone space or a stray keystroke is nothing to
- * enhance, and a button that offers to improve "a" is noise. Overridable per
- * composer with the min-prompt-length attribute.
- */
-const MIN_PROMPT_LENGTH = 3;
-
 let enginePromise = null;
 
 function loadEngine() {
@@ -115,7 +106,6 @@ export class ComposerInputElement extends HTMLElement {
     static get observedAttributes() {
         return [
             'value', 'placeholder', 'maxlength', 'pattern', 'disabled',
-            'min-prompt-length',
         ];
     }
 
@@ -278,9 +268,6 @@ export class ComposerInputElement extends HTMLElement {
             case 'disabled':
                 this._applyDisabled();
                 break;
-            case 'min-prompt-length':
-                this._syncEmptyState();
-                break;
             default:
                 break;
         }
@@ -303,11 +290,6 @@ export class ComposerInputElement extends HTMLElement {
     get maxLength() {
         const raw = parseInt(this.getAttribute('maxlength') || '', 10);
         return Number.isFinite(raw) && raw > 0 ? raw : null;
-    }
-
-    get minPromptLength() {
-        const raw = parseInt(this.getAttribute('min-prompt-length') || '', 10);
-        return Number.isFinite(raw) && raw >= 0 ? raw : MIN_PROMPT_LENGTH;
     }
 
     get disabled() {
@@ -347,6 +329,16 @@ export class ComposerInputElement extends HTMLElement {
     replaceText(next) {
         this._setText(next == null ? '' : String(next), true, null, 'history-push');
         this.focus();
+    }
+
+    /** The field's own undo, the one Ctrl+Z runs. False when there is no editor yet. */
+    undo() {
+        if (!this._editor) {
+            return false;
+        }
+
+        this._editor.dispatchCommand(this._lex.UNDO_COMMAND, undefined);
+        return true;
     }
 
     /* ----------------------------------------------------------- internals */
@@ -599,15 +591,6 @@ export class ComposerInputElement extends HTMLElement {
 
         this._editable?.classList.toggle('composer-input-empty', empty);
         this.toggleAttribute('data-empty', empty);
-
-        // A separate, stricter test than emptiness. The placeholder has to go
-        // the instant anything is typed, the way a native field behaves; an
-        // action that offers to work on the prompt should wait until there is
-        // a prompt to work on.
-        this.toggleAttribute(
-            'data-has-prompt',
-            this._value.trim().length >= this.minPromptLength
-        );
     }
 
     _applyPlaceholder() {
