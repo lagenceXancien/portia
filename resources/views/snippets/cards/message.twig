@@ -1112,7 +1112,7 @@
 			</template>
 
 			{# « Rangées dans Promo de Noël · 12 crédits · Ranger ailleurs » (mockup « Chat », lot 2 of « Projets »). #}
-			<template x-if="!editing && !{{ ref }}.isProcessing && filedMedia.length > 0 && $data.selectedWorkFolderId && $data.workFolder?.name && $data.openWorkFolderLinkModal">
+			<template x-if="!editing && !{{ ref }}.isProcessing && filedMedia.length > 0 && $data.selectedWorkFolderId && $data.workFolder?.name && typeof $data.openWorkFolderLinkModal === 'function'">
 				<p class="flex flex-wrap gap-x-2 gap-y-1 items-center text-xs text-content-dimmed" data-testid="message-filed">
 					<i class="ti ti-folder"></i>
 					<span>
