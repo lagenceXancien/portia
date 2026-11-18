@@ -1298,7 +1298,6 @@ export function videoView() {
             this.closeTab();
 
             this.preview = video;
-            this.form = false;
             this.loadGenerationFeedback(video);
 
             let url = new URL(window.location.href);

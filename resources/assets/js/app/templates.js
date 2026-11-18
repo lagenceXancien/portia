@@ -295,7 +295,7 @@ export const toolTemplates = {
     },
 
     stepCreationByKey(event) {
-        if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || !this.preview || this.form) {
+        if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || !this.preview) {
             return;
         }
 
@@ -650,11 +650,8 @@ export const toolTemplates = {
             return;
         }
 
-        // Opening a generation hides the composer behind it (select() drops
-        // `form`). Choosing a template is a request to make something new, so
-        // the composer has to come back with it -- otherwise the template is
-        // selected, the options panel opens over nothing, and there is no way
-        // to act on any of it until New is pressed.
+        // Choosing a template is a request to make something new: leave the
+        // opened generation (and, in Music, bring the composer back).
         if (this.preview) {
             this.actionNew();
         }
