@@ -43,6 +43,9 @@ class CountLibraryItemsCommand
     /** The pages of a work folder (e19): those it holds, its tasks' own pages aside. */
     public ?string $workFolderId = null;
 
+    /** Only what is filed in no project (« N créations sans projet », lot 4 of « Projets »). */
+    public bool $withoutWorkFolder = false;
+
     /** The films rendered from a montage (t27), the Library's « Montages » filter. */
     public bool $montages = false;
 

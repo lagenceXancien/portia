@@ -2,354 +2,301 @@
 {# Private mode does not cover this screen yet (k04): no switch, nothing temporary. #}
 {% set private_mode_excluded = true %}
 
+{# « Projets » (lot 4 of « Projets », mockup « Mes projets », 18/11): one's projects, then each team's, as cards;
+   « Personnel » stays out, its tasks are in Mes tâches. #}
 {% set active_menu = '/app/work-folders' %}
-{% set new_button = { label: p__('button', 'New folder'), link: 'app/work-folders?create=1' } %}
-{% set xdata = 'workFolders' %}
-{# Lot 4 (09/11): a list with columns needs the room of a table. #}
-{% set main_content_max_width = 'max-w-6xl' %}
+{% set new_button = { label: p__('button', 'New project'), link: 'app/work-folders?create=1' } %}
+{% set xdata = 'projectsList' %}
+{% set main_content_max_width = 'max-w-5xl' %}
 
-{% block title p__('title', 'Work folders')|title %}
-
-{# The folder under the cursor, previewed in the Details pane without leaving
-   the list. #}
-{% block sidebar %}
-	{% include "/snippets/details.twig" with {
-		ref: 'selectedFolder',
-		insights: '/snippets/details/work-folder-preview.twig',
-		access_resource_type: 'work_folder',
-	} %}
-{% endblock %}
+{% block title p__('title', 'Projects')|title %}
 
 {% block template %}
-	{# Header #}
-	<div class="flex gap-4 justify-between items-center">
-		<div class="flex flex-col gap-1">
-			<h1>{{ p__('heading', 'Work folders') }}</h1>
+	<template x-if="!trash">
+		<div class="flex flex-col gap-7 min-w-0" data-testid="projects">
+			<div class="flex flex-wrap gap-4 justify-between items-end">
+				<div>
+					<h1>{{ p__('heading', 'Projects') }}</h1>
+					<p class="mt-1 text-sm text-content-dimmed">{{ __('Everything you create for one aim, in one place.') }}</p>
+				</div>
+				<button type="button" class="button" @click="openNewProject()" data-testid="new-project">
+					<i class="ti ti-plus"></i>
+					{{ p__('button', 'New project') }}
+				</button>
+			</div>
 
-			<p class="text-content-dimmed text-sm">
-				{{ __('Organize your projects, notes, linked items and AI outputs in context-aware folders.') }}
-			</p>
-		</div>
+			<div class="flex flex-wrap gap-3 items-center">
+				<label class="flex gap-2 items-center px-3 w-full h-9 text-sm sm:w-72 box text-content-dimmed focus-within:border-line">
+					<i class="ti ti-search"></i>
+					<input type="search" class="p-0 font-normal bg-transparent border-0 shadow-none outline-none grow min-w-0 text-content placeholder:text-content-dimmed focus:outline-none focus-visible:outline-none focus:ring-0" placeholder="{{ p__('placeholder', 'Search a project') }}" x-model="query">
+				</label>
+				<span class="grow"></span>
+				<div class="relative" @click.outside="$refs.sortMenu.removeAttribute('data-open')">
+					<button type="button" class="button button-sm button-ghost" @click="$refs.sortMenu.toggleAttribute('data-open')">
+						<span x-text="sort === 'name' ? `{{ p__('button', 'By name')|e('js') }}` : `{{ p__('button', 'Recently changed')|e('js') }}`"></span>
+						<i class="ti ti-chevron-down"></i>
+					</button>
+					<div class="z-20 menu min-w-48" x-ref="sortMenu" @click="$el.removeAttribute('data-open')">
+						<ul>
+							<li><button type="button" class="menu-item" @click="changeSort('recent')"><i class="ti" :class="sort === 'recent' ? 'ti-check' : 'ti-clock'"></i>{{ p__('button', 'Recently changed') }}</button></li>
+							<li><button type="button" class="menu-item" @click="changeSort('name')"><i class="ti" :class="sort === 'name' ? 'ti-check' : 'ti-sort-a-z'"></i>{{ p__('button', 'By name') }}</button></li>
+						</ul>
+					</div>
+				</div>
+				<div class="hidden tabs tabs-sm w-max sm:flex" role="radiogroup" aria-label="{{ p__('label', 'Display') }}">
+					<button type="button" role="radio" :aria-checked="view === 'cards'" :class="{ 'active': view === 'cards' }" aria-label="{{ p__('label', 'Cards') }}" @click="setView('cards')"><i class="ti ti-layout-grid"></i></button>
+					<button type="button" role="radio" :aria-checked="view === 'list'" :class="{ 'active': view === 'list' }" aria-label="{{ p__('label', 'List') }}" @click="setView('list')"><i class="ti ti-list"></i></button>
+				</div>
+			</div>
 
-		<div class="flex gap-2 items-center shrink-0">
-			<button type="button" class="button button-sm pe-3" @click="openCreate()">
-				<i class="ti ti-plus"></i>
-				{{ p__('button', 'New folder') }}
-			</button>
-		</div>
-	</div>
+			<template x-if="loading">
+				<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+					{% for i in range(1, 4) %}<div class="h-60 rounded-2xl loading"></div>{% endfor %}
+				</div>
+			</template>
 
-	{# Lot 4 (09/11): the five views became a layout (list, columns since 17/11) and two filters (what is shown,
-	   the type), in the V5 filter bar. The trash stays a link under the list. #}
-	<template x-if="view === 'trash'">
-		<div class="flex gap-3 justify-between items-center px-3">
-			<p class="text-xs text-content-dimmed" x-text="trashDescription()"></p>
-			<button type="button" class="text-xs font-semibold hover:underline shrink-0" @click="setView('tree')">{{ p__('button', 'Back to folders') }}</button>
+			<template x-if="!loading">
+				<div class="flex flex-col gap-9">
+					{# Mine #}
+					<section class="flex flex-col gap-3">
+						<h2 class="flex gap-2 items-baseline text-sm font-semibold">{{ p__('heading', 'Mine') }} <span class="text-xs font-normal text-content-dimmed" x-text="mineShown().length"></span></h2>
+						<template x-if="mine.length === 0">
+							<button type="button" class="flex flex-col gap-2 items-center px-6 py-10 text-center rounded-2xl border border-dashed border-line hover:border-content-dimmed" @click="openNewProject()">
+								<span class="flex justify-center items-center rounded-xl size-9 bg-intermediate"><i class="text-lg ti ti-plus"></i></span>
+								<span class="font-semibold">{{ __('Create your first project') }}</span>
+								<span class="text-sm text-content-dimmed">{{ __('A name is enough. Everything you create in it stays filed there.') }}</span>
+							</button>
+						</template>
+						{% include "/snippets/projects/list.twig" with { items: 'mineShown()' } only %}
+
+						<template x-if="unfiled > 0">
+							<a href="app/library" class="flex gap-3 items-center px-3 h-10 text-sm rounded-xl bg-intermediate text-content-dimmed hover:text-content hover:no-underline" data-testid="unfiled">
+								<i class="ti ti-inbox"></i>
+								<span class="truncate grow"><strong class="font-semibold text-content" x-text="unfiled === 1 ? `{{ __('1 creation without a project')|e('js') }}` : `{{ __(':count creations without a project')|e('js') }}`.replace(':count', unfiled)"></strong> — {{ __('file them when you like') }}</span>
+								<i class="ti ti-arrow-right"></i>
+							</a>
+						</template>
+					</section>
+
+					{# Shared with me #}
+					<template x-if="shared.length > 0">
+						<section class="flex flex-col gap-3">
+							<h2 class="flex gap-2 items-baseline text-sm font-semibold">{{ p__('heading', 'Shared with me') }} <span class="text-xs font-normal text-content-dimmed" x-text="sharedShown().length"></span></h2>
+							{% include "/snippets/projects/list.twig" with { items: 'sharedShown()' } only %}
+						</section>
+					</template>
+
+					{# One section per team #}
+					<template x-for="team in teams" :key="team.id">
+						<section class="flex flex-col gap-3" data-testid="team-section">
+							<div class="flex flex-wrap gap-2.5 items-center" x-data="teamMembers(team.id)">
+								<h2 class="text-sm font-semibold" x-text="team.name"></h2>
+								<span class="flex -space-x-1.5" x-show="loaded">
+									<template x-for="person in [owner, ...members].filter(Boolean).slice(0, 4)" :key="person.id">
+										<x-avatar class="avatar-xs ring-2 ring-main" :title="nameOf(person)"></x-avatar>
+									</template>
+								</span>
+								<span class="text-xs text-content-dimmed" x-show="loaded" x-text="([owner, ...members].filter(Boolean).length === 1) ? `{{ __('1 person')|e('js') }}` : `{{ __(':count people')|e('js') }}`.replace(':count', [owner, ...members].filter(Boolean).length)"></span>
+								<span class="grow"></span>
+								<button type="button" class="button button-sm button-ghost" @click="manageTeam(team)" data-testid="manage-team">
+									<i class="ti ti-users"></i>
+									{{ p__('button', 'Manage the team') }}
+								</button>
+							</div>
+							{% include "/snippets/projects/list.twig" with { items: 'teamShown(team)', team: 'team' } only %}
+						</section>
+					</template>
+
+					<p class="py-6 text-sm text-center text-content-dimmed" x-show="nothingFound()">{{ __('No project matches this search.') }}</p>
+
+					<div class="flex flex-wrap gap-4 justify-center pt-2 text-xs text-content-dimmed">
+						<button type="button" class="flex gap-1 items-center hover:text-content" x-show="canCreateTeam" @click="openNewTeam()"><i class="ti ti-users-plus"></i>{{ p__('button', 'New team') }}</button>
+						<a href="app/work-folders?show=trash" class="flex gap-1 items-center hover:text-content hover:no-underline"><i class="ti ti-trash"></i>{{ p__('button', 'Trash') }}</a>
+					</div>
+				</div>
+			</template>
 		</div>
 	</template>
 
-	<div x-show="view !== 'trash'" @lc-filtered.dot.window.debounce.300ms="onFilters($event.detail)">
-		{% include "/snippets/filters.twig" with {
-			search: true,
-			filters: [
-				{ model: 'show', label: p__('label', 'Show'), options: [
-					{ value: 'actionable', label: __('To handle') },
-					{ value: 'recent', label: __('Recent') },
-					{ value: 'shared_with_me', label: __('Shared with me') },
-				] },
-				{ model: 'type', label: p__('label', 'Type'), options: [
-					{ value: 'project', label: p__('folder-type', 'Projects') },
-					{ value: 'team', label: p__('folder-type', 'Teams') },
-				] },
-			],
-		} %}
-	</div>
-
-	{# List #}
-	<div class="flex flex-col gap-1">
-		<template x-if="!isLoading && folders.length === 0">
-			{% include "sections/empty.twig" with {
-				title: p__('heading', 'No folders found'),
-				message: __('Create a project to group context, notes, linked items and AI outputs.'),
-				reset: __('No folders match your search.')
-			} %}
-		</template>
-
-		<div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-content-dimmed text-xs" x-show="isLoading || folders.length > 0">
-			<div :class="view === 'trash' ? 'col-span-4' : 'col-span-5'">{{ p__('label', 'Folder') }}</div>
-			<template x-if="view !== 'trash'">
-				<div class="contents">
-					<div class="col-span-4">{{ __('Process under way') }}</div>
-					<div class="col-span-2">{{ p__('label', 'Tasks') }}</div>
-				</div>
-			</template>
-			<template x-if="view === 'trash'">
-				<div class="col-span-7">{{ __('Purge scheduled on') }}</div>
-			</template>
-			<div class="col-span-1"></div>
+	{# The trash: what was deleted, restorable for 30 days. #}
+	<template x-if="trash">
+		<div class="flex flex-col gap-6 min-w-0">
+			<div>
+				<a href="app/work-folders" class="text-xs font-semibold text-content-dimmed hover:text-content"><i class="ti ti-chevron-left"></i> {{ p__('button', 'Projects') }}</a>
+				<h1 class="mt-2">{{ p__('heading', 'Trash') }}</h1>
+				<p class="mt-1 text-sm text-content-dimmed">{{ __('Deleted projects and teams stay here 30 days before they go for good.') }}</p>
+			</div>
+			<p class="text-sm text-content-dimmed" x-show="!loading && trashed.length === 0">{{ __('The trash is empty.') }}</p>
+			<ul class="flex flex-col gap-1">
+				<template x-for="folder in trashed" :key="folder.id">
+					<li class="flex gap-3 items-center p-3 text-sm box">
+						<i class="text-lg ti text-content-dimmed" :class="folder.type === 'team' ? 'ti-users' : 'ti-folder'"></i>
+						<span class="truncate grow" x-text="folder.name"></span>
+						<button type="button" class="button button-sm button-outline" @click="restoreFolder(folder)">{{ p__('button', 'Restore') }}</button>
+						<button type="button" class="button button-sm button-ghost" @click="askPurgeFolder(folder)">{{ p__('button', 'Delete permanently') }}</button>
+					</li>
+				</template>
+			</ul>
 		</div>
-
-		<ul class="text-sm flex flex-col gap-1">
-			{% for i in range(1,5) %}
-				<li class="flex md:grid md:grid-cols-12 justify-between gap-3 items-center p-3 box" x-show="isLoading">
-					<div class="flex col-span-4 gap-3 items-center">
-						<div class="avatar loading"></div>
-
-						<div>
-							<div class="my-0.5 w-32 h-5 loading"></div>
-							<div class="my-0.5 w-48 h-4 loading"></div>
-						</div>
-					</div>
-
-					<div class="hidden md:block md:col-span-7">
-						<div class="w-40 h-5 loading"></div>
-					</div>
-
-					<div class="justify-self-end md:col-span-1">
-						<i class="text-2xl ti ti-dots-vertical text-content-dimmed"></i>
-					</div>
-				</li>
-			{% endfor %}
-
-			<template x-for="folder in folders" :key="folder.id">
-				<li class="flex relative gap-3 justify-between items-center p-3 md:grid md:grid-cols-12 box hover:border-line" :style="rowIndent(folder)" x-show="!isLoading" x-data>
-					<template x-if="view !== 'trash'">
-						<a :href="folder.href" class="absolute top-0 left-0 w-full h-full cursor-pointer" :aria-label="folder.name"></a>
-					</template>
-
-					<div class="flex gap-3 items-center min-w-0" :class="view === 'trash' ? 'md:col-span-4' : 'md:col-span-5'">
-						{# Tree: open or fold the line in place; a leaf keeps the same gutter. #}
-						<template x-if="isTree()">
-							<button type="button" class="relative z-10 flex justify-center items-center size-6 shrink-0 rounded-md text-content-dimmed hover:text-content disabled:invisible" :disabled="!hasChildren(folder)" :aria-expanded="isExpanded(folder) ? 'true' : 'false'" :aria-label="isExpanded(folder) ? `{{ p__('button', 'Fold')|e('js') }}` : `{{ p__('button', 'Open in the tree')|e('js') }}`" @click.stop="toggleFolder(folder)">
-								<i class="ti text-lg" :class="expanded[folder.id] === 'loading' ? 'ti-loader-2 animate-spin' : (isExpanded(folder) ? 'ti-chevron-down' : 'ti-chevron-right')" aria-hidden="true"></i>
-							</button>
-						</template>
-						<x-avatar :icon="{ team: 'building-community' }[folder.type] || 'folder'"></x-avatar>
-
-						<div class="min-w-0">
-							<div class="line-clamp-1" x-text="folder.name"></div>
-
-							<div class="mt-1 text-xs text-content-dimmed line-clamp-1" x-text="rowMeta(folder)"></div>
-						</div>
-					</div>
-
-					{# Lot 4 (09/11): its process, its tasks, who is on it. #}
-					<template x-if="view !== 'trash'">
-						<div class="hidden md:contents">
-							<div class="flex flex-col col-span-4 gap-1 min-w-0" :title="runOf(folder)?.name || ''">
-								<template x-if="runOf(folder)">
-									<div class="flex gap-2 items-center min-w-0">
-										<span class="block w-12 h-1.5 rounded-full bg-line-dimmed shrink-0"><span class="block h-full rounded-full" :class="runOf(folder).blocked ? 'bg-failure' : 'bg-content'" :style="`width: ${Math.max(6, runShare(folder))}%`"></span></span>
-										<span class="text-xs truncate" :class="runOf(folder).blocked ? 'text-failure' : ''" x-text="runText(folder)"></span>
-									</div>
-								</template>
-							</div>
-							{# The open tasks of the folder and of its processes under way, the late ones, and who holds them. #}
-							<div class="flex col-span-2 gap-2 items-center min-w-0 text-xs">
-								<span x-show="stat(folder, 'tasks_count') > 0" x-text="stat(folder, 'tasks_count')"></span>
-								<span class="whitespace-nowrap text-failure" x-show="lateCount(folder) > 0" x-text="`· {{ __(':count late')|e('js') }}`.replace(':count', lateCount(folder))"></span>
-								<span class="flex -space-x-1.5 ms-auto">
-									<template x-for="person in people(folder)" :key="person.id">
-										<x-avatar class="avatar-xs ring-2 ring-main" :title="person.name" x-tooltip="person.name"></x-avatar>
-									</template>
-								</span>
-							</div>
-						</div>
-					</template>
-					<template x-if="view === 'trash'">
-						<div class="hidden md:block md:col-span-7 text-content-dimmed">
-							<x-time :datetime="folder.trash?.purge_at" data-type="date"></x-time>
-						</div>
-					</template>
-
-					<div class="justify-self-end md:col-span-1">
-						<div class="relative" @click.outside="$refs.context.removeAttribute('data-open')">
-							<button type="button" class="relative z-10" aria-label="{{ __('Actions') }}" @click="$refs.context.toggleAttribute('data-open')">
-								<i class="text-2xl ti ti-dots-vertical text-content-dimmed hover:text-intermediate-content"></i>
-							</button>
-
-							<div class="z-20 menu" x-ref="context" @click="$el.removeAttribute('data-open')">
-								<ul>
-									<template x-if="view !== 'trash'">
-										<li>
-											<a :href="folder.href" class="menu-item">
-												<i class="ti ti-arrow-right"></i>
-												{{ p__('button', 'Open') }}
-											</a>
-										</li>
-									</template>
-
-									<li>
-										<button type="button" class="menu-item" @click="openDetails(folder)">
-											<i class="ti ti-info-circle"></i>
-											{{ p__('button', 'Details') }}
-										</button>
-									</li>
-
-									<template x-if="view !== 'trash' && canMove(folder)">
-										<li>
-											<button type="button" class="menu-item" @click="openMove(folder)">
-												<i class="ti ti-folder-symlink"></i>
-												{{ p__('button', 'Move…') }}
-											</button>
-										</li>
-									</template>
-
-									<template x-if="view !== 'trash'">
-										<li>
-											<button type="button" class="menu-item" @click="confirmTrash(folder)">
-												<i class="ti ti-trash"></i>
-												{{ p__('button', 'Delete') }}
-											</button>
-										</li>
-									</template>
-
-									<template x-if="view === 'trash'">
-										<li>
-											<button type="button" class="menu-item" @click="restoreFolder(folder)">
-												<i class="ti ti-restore"></i>
-												{{ p__('button', 'Restore') }}
-											</button>
-										</li>
-									</template>
-
-									<template x-if="view === 'trash'">
-										<li>
-											<button type="button" class="menu-item text-failure" @click="askPurgeFolder(folder)">
-												<i class="ti ti-trash"></i>
-												{{ p__('button', 'Delete permanently') }}
-											</button>
-										</li>
-									</template>
-								</ul>
-							</div>
-						</div>
-					</div>
-				</li>
-			</template>
-		</ul>
-
-		<template x-if="!isLoading && hasMore">
-			<div class="flex justify-center py-4">
-				<button type="button" class="px-4 rounded-full button button-sm button-outline" :processing="isLoadingMore" :disabled="isLoadingMore" @click="loadMore()">
-					{% include "/snippets/spinner.twig" %}
-					<i class="ti ti-chevron-down" aria-hidden="true"></i>{{ p__('button', 'Load more') }}
-				</button>
-			</div>
-		</template>
-
-		<template x-if="view !== 'trash'">
-			<div class="flex justify-center pt-2">
-				<button type="button" class="flex gap-1 items-center text-xs text-content-dimmed hover:text-content" @click="setView('trash')">
-					<i class="ti ti-trash" aria-hidden="true"></i>
-					{{ p__('button', 'Trash') }}
-				</button>
-			</div>
-		</template>
-	</div>
+	</template>
 
 	{% include "snippets/work-folder-move-modal.twig" %}
 
-		<modal-element name="create-work-folder">
-			<x-form>
-				<form class="flex flex-col gap-6 modal" @submit.prevent="create()">
-					<div class="flex justify-between items-center">
-						<div>
-							<h2 class="text-xl">{{ p__('heading', 'New folder') }}</h2>
-						</div>
+	{# « Nouveau projet »: a name is enough; for oneself or a team; what it is about, if one wants. #}
+	<modal-element name="new-project">
+		<x-form>
+			<form class="flex flex-col gap-6 modal" @submit.prevent="createProject()" data-testid="new-project-modal">
+				<div class="flex justify-between items-start">
+					<div>
+						<h2 class="text-xl">{{ p__('heading', 'New project') }}</h2>
+						<p class="mt-1 text-sm text-content-dimmed">{{ __('A name is enough. The rest can wait.') }}</p>
+					</div>
+					{% include "snippets/modal-close.twig" %}
+				</div>
 
-						{% include "snippets/modal-close.twig" %}
+				<div class="flex flex-col gap-5">
+					<div>
+						<label for="new-project-name">{{ p__('label', 'Name') }}</label>
+						<input id="new-project-name" type="text" class="mt-2 input" required x-model="projectModel.name" placeholder="{{ __('e.g. Christmas promo') }}" autocomplete="off">
 					</div>
 
-					{# What it is, what it is called, then what frames it -- the essential first, the rest marked optional. #}
-					<div class="grid gap-6">
-						{# Another type, another place: the parent picked for the previous type no longer applies. #}
-						<fieldset @change="model.parent_id = ''" x-show="canCreateTeam">
-							<legend class="mb-1 label">{{ p__('label', 'Type') }}</legend>
-							<div class="grid gap-2 sm:grid-cols-2">
-								<label class="flex gap-3 items-start p-3.5 font-normal rounded-xl border transition-colors cursor-pointer border-line-dimmed hover:border-line has-[:checked]:border-content has-[:checked]:bg-intermediate has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-line">
-									<input type="radio" class="sr-only" name="work-folder-type" value="project" x-model="model.type">
-									<i class="mt-0.5 text-lg ti ti-folder" aria-hidden="true"></i>
-									<span><span class="block text-sm font-medium">{{ p__('input-value', 'Project folder') }}</span><span class="block text-xs text-content-dimmed">{{ __('A project, or a folder inside one.') }}</span></span>
-								</label>
-
-								{# A team (trou n°7): offered to the workspace owner and managers only. #}
+					<div>
+						<span class="label">{{ p__('label', 'For') }}</span>
+						<div class="overflow-x-auto mt-2 scrollbar-hairline">
+							<div class="tabs w-max" role="radiogroup" aria-label="{{ p__('label', 'For') }}">
+								<button type="button" role="radio" :aria-checked="!projectModel.team_id" :class="{ 'active': !projectModel.team_id }" @click="projectModel.team_id = ''"><i class="ti ti-lock me-1"></i>{{ p__('button', 'Me') }}</button>
+								<template x-for="team in teams" :key="team.id">
+									<button type="button" role="radio" :aria-checked="projectModel.team_id === team.id" :class="{ 'active': projectModel.team_id === team.id }" @click="projectModel.team_id = team.id"><i class="ti ti-users me-1"></i><span x-text="team.name"></span></button>
+								</template>
 								<template x-if="canCreateTeam">
-									<label class="flex gap-3 items-start p-3.5 font-normal rounded-xl border transition-colors cursor-pointer border-line-dimmed hover:border-line has-[:checked]:border-content has-[:checked]:bg-intermediate has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-line">
-										<input type="radio" class="sr-only" name="work-folder-type" value="team" x-model="model.type">
-										<i class="mt-0.5 text-lg ti ti-building-community" aria-hidden="true"></i>
-										<span><span class="block text-sm font-medium" x-text="$store.workspace.team_labels?.singular || '{{ p__('input-value', 'Team')|e('js') }}'"></span><span class="block text-xs text-content-dimmed">{{ __('A group of people and its projects. Only its members see it.') }}</span></span>
-									</label>
+									<button type="button" @click="modal.close('new-project'); openNewTeam()"><i class="ti ti-plus me-1"></i>{{ p__('button', 'New team') }}</button>
 								</template>
 							</div>
-						</fieldset>
-
-						<div>
-							<label for="work-folder-name">{{ p__('label', 'Name') }}</label>
-							<input id="work-folder-name" type="text" class="mt-2 input" required x-model="model.name" placeholder="{{ __('e.g. Christmas promo') }}" autocomplete="off">
 						</div>
-
-						<div x-show="model.type === 'project'">
-							<label for="work-folder-parent">{{ p__('label', 'Inside folder') }}</label>
-							<select id="work-folder-parent" class="mt-2 input" x-model="model.parent_id" :disabled="model.type !== 'project'">
-								<option value="">{{ p__('input-value', 'At the top') }}</option>
-								<template x-for="root in rootFolders" :key="root.id">
-									<option :value="root.id" x-text="root.path"></option>
-								</template>
-							</select>
-							<p class="mt-1 text-xs text-content-dimmed" x-show="selectedParent()?.type === 'project'">{{ __('It will be a subfolder of this project.') }}</p>
-						</div>
-
-						<div class="grid gap-4 pt-6 border-t border-line-dimmed">
-							<div>
-								<h3 class="text-sm font-semibold">{{ p__('heading', 'To frame the folder') }}</h3>
-								<p class="mt-0.5 text-xs text-content-dimmed">{{ __('Optional: the AI uses it as context.') }}</p>
-							</div>
-
-							<div>
-								<label for="work-folder-summary">{{ p__('label', 'Context') }}</label>
-								<textarea id="work-folder-summary" class="mt-2 input" rows="2" x-model="model.summary" placeholder="{{ __('Useful notes, goals, constraints...') }}"></textarea>
-							</div>
-						</div>
+						<p class="mt-2 text-xs text-content-dimmed" x-text="projectFor() ? `{{ __('Seen and changed by every member of « :team ».')|e('js') }}`.replace(':team', projectFor().name) : `{{ __('Seen by you alone. You can share it whenever you like.')|e('js') }}`"></p>
 					</div>
 
-					{# Stays in view while the form scrolls: « Create » is never below the fold. #}
-					<div class="flex gap-3 sm:justify-end">
-						<button type="button" class="button button-outline justify-center flex-1 sm:flex-none" @click="modal.close()">
-							{{ p__('button', 'Cancel') }}
-						</button>
+					<div>
+						<label for="new-project-summary">{{ p__('label', 'What is it about?') }} <span class="font-normal text-content-dimmed">{{ __('Optional') }}</span></label>
+						<textarea id="new-project-summary" class="mt-2 input" rows="3" x-model="projectModel.summary" placeholder="{{ __('e.g. A -20 % promo for my candle shop, 1 to 24 December.') }}"></textarea>
+						<p class="mt-2 text-xs text-content-dimmed">{{ __('The AI will remember it with every creation. You will find it in « Good to know ».') }}</p>
+					</div>
+				</div>
 
-						<button type="submit" class="button justify-center flex-1 sm:flex-none" :processing="isProcessing">
-							{% include "/snippets/spinner.twig" %}
-							{{ p__('button', 'Create') }}
+				<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end sm:items-center">
+					<span class="hidden text-xs sm:block text-content-dimmed me-auto"><kbd>Esc</kbd> {{ __('to close') }}</span>
+					<button type="button" class="justify-center w-full button button-outline sm:w-auto" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
+					<button type="submit" class="justify-center w-full button sm:w-auto" :processing="isProcessing" data-testid="new-project-create">
+						{% include "/snippets/spinner.twig" %}
+						{{ p__('button', 'Create the project') }}
+					</button>
+				</div>
+			</form>
+		</x-form>
+	</modal-element>
+
+	{# « Nouvelle équipe »: a name, then its people in « Gérer l'équipe ». #}
+	<modal-element name="new-team">
+		<x-form>
+			<form class="flex flex-col gap-6 modal" @submit.prevent="createTeam()" data-testid="new-team-modal">
+				<div class="flex justify-between items-start">
+					<div>
+						<h2 class="text-xl">{{ p__('heading', 'New team') }}</h2>
+						<p class="mt-1 text-sm text-content-dimmed">{{ __('A name and people. They see every project of the team.') }}</p>
+					</div>
+					{% include "snippets/modal-close.twig" %}
+				</div>
+
+				<div>
+					<label for="new-team-name">{{ p__('label', 'Team name') }}</label>
+					<input id="new-team-name" type="text" class="mt-2 input" required x-model="teamModel.name" placeholder="{{ __('e.g. Neighbourhood photo club') }}" autocomplete="off">
+					<p class="mt-2 text-xs text-content-dimmed">{{ __('Then add its people. No roles to set: all of them can see and change the team’s projects.') }}</p>
+				</div>
+
+				<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+					<button type="button" class="justify-center w-full button button-outline sm:w-auto" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
+					<button type="submit" class="justify-center w-full button sm:w-auto" :processing="isProcessing" data-testid="new-team-create">
+						{% include "/snippets/spinner.twig" %}
+						{{ p__('button', 'Create the team') }}
+					</button>
+				</div>
+			</form>
+		</x-form>
+	</modal-element>
+
+	{# « Gérer l'équipe »: its name, its people (the share panel adds and removes them), deleting it. #}
+	<modal-element name="manage-team">
+		{# Keyed by the team, so another team's window reads its own people. #}
+		<template x-for="team in (managed ? [managed] : [])" :key="team.id">
+			<div class="flex flex-col gap-6 modal" x-data="teamMembers(team.id)" data-testid="manage-team-modal">
+				<div class="flex justify-between items-start">
+					<div>
+						<h2 class="text-xl" x-text="managed.name"></h2>
+						<p class="mt-1 text-sm text-content-dimmed">{{ __('Its members see and change every project of the team.') }}</p>
+					</div>
+					{% include "snippets/modal-close.twig" %}
+				</div>
+
+				<div>
+					<label for="manage-team-name">{{ p__('label', 'Team name') }}</label>
+					<input id="manage-team-name" type="text" class="mt-2 input" x-model="managedName" @change="renameTeam()" @keydown.enter.prevent="renameTeam(); $el.blur()">
+				</div>
+
+				<div class="flex flex-col gap-1">
+					<div class="flex gap-2 justify-between items-center">
+						<span class="label">{{ p__('label', 'Members') }} <span class="font-normal text-content-dimmed" x-text="[owner, ...members].filter(Boolean).length"></span></span>
+						<button type="button" class="button button-sm button-outline" x-show="canShare" @click="add()">
+							<i class="ti ti-user-plus"></i>
+							{{ p__('button', 'Add people') }}
 						</button>
 					</div>
-				</form>
-			</x-form>
-		</modal-element>
+					<template x-if="owner">
+						<div class="flex gap-3 items-center py-2.5">
+							<x-avatar class="size-8" :title="nameOf(owner)"></x-avatar>
+							<span class="flex flex-col min-w-0 grow"><span class="text-sm font-semibold truncate" x-text="nameOf(owner)"></span><span class="text-xs truncate text-content-dimmed" x-text="owner.email || ''"></span></span>
+							<span class="badge">{{ __('Created the team') }}</span>
+						</div>
+					</template>
+					<template x-for="person in members" :key="person.id">
+						<div class="flex gap-3 items-center py-2.5 border-t border-line-dimmed">
+							<x-avatar class="size-8" :title="nameOf(person)"></x-avatar>
+							<span class="flex flex-col min-w-0 grow"><span class="text-sm font-semibold truncate" x-text="nameOf(person)"></span><span class="text-xs truncate text-content-dimmed" x-text="person.email || ''"></span></span>
+						</div>
+					</template>
+					<p class="py-2 text-sm text-content-dimmed" x-show="loaded && members.length === 0 && !wholeWorkspace">{{ __('No one else sees this team yet. Add its members.') }}</p>
+					<p class="py-2 text-sm text-content-dimmed" x-show="wholeWorkspace">{{ __('Shared with the whole workspace: every member sees it.') }}</p>
+				</div>
 
-		{% include "sections/delete-modal.twig" with {
-			name: 'work-folder-trash-modal',
-			resource: 'trashTarget',
-			action: 'deleteFolder(trashTarget)',
-			processing: 'deletingId !== null',
-			title: 'trashTarget.name',
-			heading: p__('heading', 'Delete folder'),
-			message: __('Delete :title?'),
-			details: __('The folder goes to the trash: you can restore it for 30 days.'),
-			cancel_label: p__('button', 'Cancel'),
-			confirm_label: p__('button', 'Delete')
-		} %}
+				<div class="flex gap-3 justify-between items-center pt-4 border-t border-line-dimmed">
+					<button type="button" class="button button-sm button-ghost text-failure" @click="confirmTrash(managed)">{{ p__('button', 'Delete the team') }}</button>
+					<button type="button" class="button button-sm" @click="modal.close()">{{ p__('button', 'Done') }}</button>
+				</div>
+			</div>
+		</template>
+	</modal-element>
 
-		{% include "sections/delete-modal.twig" with {
-			name: 'work-folder-delete-modal',
-			resource: 'purgeTarget',
-			action: 'purgeFolder(purgeTarget)',
-			processing: 'deletingId !== null',
-			title: 'purgeTarget.name',
-			heading: p__('heading', 'Delete permanently'),
-			message: __('Permanently delete this folder and its contents?'),
-			cancel_label: p__('button', 'Cancel'),
-			confirm_label: p__('button', 'Delete')
-		} %}
+	{% include "sections/delete-modal.twig" with {
+		name: 'work-folder-trash-modal',
+		resource: 'trashTarget',
+		action: 'deleteFolder(trashTarget)',
+		processing: 'isProcessing',
+		title: 'trashTarget.name',
+		heading: p__('heading', 'Delete'),
+		message: __('Delete :title?'),
+		details: __('It goes to the trash: you can restore it for 30 days.'),
+		cancel_label: p__('button', 'Cancel'),
+		confirm_label: p__('button', 'Delete')
+	} %}
+
+	{% include "sections/delete-modal.twig" with {
+		name: 'work-folder-delete-modal',
+		resource: 'purgeTarget',
+		action: 'purgeFolder(purgeTarget)',
+		processing: 'isProcessing',
+		title: 'purgeTarget.name',
+		heading: p__('heading', 'Delete permanently'),
+		message: __('Permanently delete this folder and its contents?'),
+		cancel_label: p__('button', 'Cancel'),
+		confirm_label: p__('button', 'Delete')
+	} %}
 {% endblock %}

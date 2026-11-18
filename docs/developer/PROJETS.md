@@ -81,6 +81,20 @@ Le script des onglets est `resources/assets/js/app/project-page.js`
   « À faire » et « À savoir » mènent au projet (`root_project`).
 - Le panneau Processus reste, ouvert depuis « À faire » ou le menu « … ».
 
+## La liste des projets
+
+Lot 4 (18/11). `templates/app/work-folders.twig` et `resources/assets/js/app/projects-list.js`
+(`projectsList`, enregistré par `workFolderView()`) : « À moi », « Partagés avec moi »,
+puis une section par équipe, en cartes (gabarits `snippets/projects/`) ou en lignes
+(vue Liste, et toujours sur téléphone). Une carte lit trois créations récentes
+(`/library?work_folder=`), leur nombre (`/library/count?work_folder=`) et ses
+crédits (`/work-folders/{id}/consumption?period=all`). « Personnel » est masqué (ses
+noms : `personalNames()`), ses tâches restent dans Mes tâches. « N créations sans
+projet » : `/library/count?work_folder=none`. « Nouveau projet » : un nom, « Pour »
+(moi ou une équipe), « De quoi s'agit-il ? » ; « Nouvelle équipe » (propriétaire et
+gestionnaires de l'espace, `can_create_team`) puis « Gérer l'équipe » (nom, membres
+par le panneau de partage, suppression). La corbeille : `?show=trash`.
+
 Ce qu'on garde pour un projet va dans « À savoir » : « Garder pour le projet »
 d'une réponse du Chat (une note `artifact`) et « Résumer pour le projet » d'une
 réunion (une note `note`). Les mots « mémoire du dossier » ont quitté l'écran ;
@@ -102,6 +116,7 @@ a repris leur contenu (`projectTabFromAddress`). Les avis de tâche ouvrent
 | 1 (18/11) | Contacts d'un dossier client : section de la page, panneau Détails, aperçu de la liste, fenêtres, routes `/work-folders/{id}/contacts`, blocs `client_contact` du contexte de l'IA, choix d'un contact pour envoyer une présentation (on tape le nom et l'adresse) | table `work_folder_contact`, colonne `client_presentation_recipient.contact_id` (plus lue) |
 | 1 (18/11) | Création d'un dossier client par l'IA : bouton « Créer avec l'IA », assistant en trois étapes, routes `/work-systems` et `/work-systems/drafts`, outil d'Agent `fill_work_folder` (un Agent enregistré avec lui ne l'a simplement plus). Le modèle utilitaire qui répond en JSON reste, pour dessiner un workflow d'une phrase : `Presentation\Services\UtilityModelJson` | aucun |
 | 2 (18/11) | « Lier à un dossier » des 13 écrans (Bibliothèque, têtes des Studios, menu des créations, Réunions) : un lien sans colonne, qui ne comptait ni les crédits ni les droits. Remplacé par « Ranger dans un projet ». La fenêtre de lien propre aux Réunions (liste native) | liens `library_item` déjà posés sans colonne (lus comme avant) |
+| 4 (18/11) | Ancienne liste des dossiers : vue arbre, filtres « À traiter / Récents / Partagés », type, colonnes processus et tâches, aperçu dans le panneau Détails (`details/work-folder-preview.twig`), fenêtre « Nouveau dossier » avec liste native du parent | aucun |
 | 3 (18/11) | Ancienne page d'un projet : vue d'ensemble, onglets Contenus (documents, canvas, mémoire, liens) et Activité, liste des tâches avec filtres « Encore ouvertes / En attente / Faites », « Les miennes », la saisie détaillée (responsable, dates, priorité, élément joint) et « Monter / Descendre ». Le second chemin de chargement de la page et son interrupteur `WORK_FOLDER_OVERVIEW_ENABLED`. L'ancien élément « tâche » des notes : devient une note (migration `Version46850`) | colonne `sort_order` des tâches (plus modifiée depuis la page) ; colonnes `is_done` et `due_at` des notes (plus remplies) |
 | 1 (18/11) | Statuts des dossiers et vue en colonnes : pastille, « Parcours du client », menu et fenêtre des statuts, export du tableau, charge de travail, réglage « statut du dossier » des workflows, geste d'Agent `folder_set_stage`, routes `/work-folders/stages`, `/work-folders/statuses`, `/work-folders/{id}/stage` | lignes `agent_work_record` de sortes `folder_stage` et `folder_status_list` ; champs `stage` dans les workflows enregistrés, ignorés à la lecture |
 
@@ -113,8 +128,8 @@ a repris leur contenu (`projectTabFromAddress`). Les avis de tâche ouvrent
 - « Un élément déjà dans Portia » de « Tout » lie encore (sources, assistants,
   modèles, créations) : ranger plusieurs créations d'un coup vient avec la
   sélection multiple (lot 7).
-- La page d'une équipe (vue d'ensemble, documents, liens, processus) : jusqu'à
-  « Mes projets » et « Gérer l'équipe » (lot 4).
+- La page d'une équipe (vue d'ensemble, documents, liens, processus) existe encore
+  par son adresse ; la liste ne l'ouvre plus (« Gérer l'équipe » à la place).
 - Routines : « Un dossier est créé » entend encore aussi les projets créés dans
   une équipe. La distinction « un projet est créé » / « un dossier est créé »
   vient avec les projets d'équipe (lot 4). Les workflows la font déjà
