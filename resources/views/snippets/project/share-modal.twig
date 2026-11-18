@@ -172,13 +172,14 @@
 						</template>
 						{# Invited from outside the workspace, not joined yet. #}
 						<template x-for="invitation in pending()" :key="invitation.id">
+							{# The team window's row (mockup « Équipe »), with the access they get when they join. #}
 							<div class="flex gap-3 items-center py-2.5 border-t border-line-dimmed first:border-t-0" data-testid="project-share-pending">
-								<x-avatar class="size-8" icon="mail"></x-avatar>
+								<span class="flex justify-center items-center rounded-full border border-dashed size-8 border-line text-content-dimmed shrink-0"><i class="ti ti-mail"></i></span>
 								<span class="flex flex-col min-w-0 grow">
 									<span class="text-sm font-semibold truncate" x-text="invitation.email"></span>
-									<span class="text-xs text-content-dimmed" x-text="`{{ __('Invited · :role when they join')|e('js') }}`.replace(':role', roleText(invitation.role).toLowerCase())"></span>
+									<span class="text-xs text-content-dimmed"><span x-text="`${invitedText(invitation)} · ${roleText(invitation.role).toLowerCase()}`"></span><template x-if="canShare()"><span> · <button type="button" class="font-semibold underline underline-offset-2 hover:text-content" @click="resend(invitation)" :disabled="saving">{{ p__('button', 'Send again') }}</button></span></template></span>
 								</span>
-								<button type="button" class="button button-xs button-ghost shrink-0" x-show="canShare()" @click="withdraw(invitation)" :disabled="saving">{{ p__('button', 'Withdraw') }}</button>
+								<button type="button" class="button button-xs button-ghost shrink-0" x-show="canShare()" @click="withdraw(invitation)" :disabled="saving">{{ p__('button', 'Cancel') }}</button>
 							</div>
 						</template>
 						<template x-if="removed">

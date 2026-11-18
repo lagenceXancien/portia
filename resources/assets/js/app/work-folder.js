@@ -10,7 +10,7 @@ import { accessSummary } from './access-summary.js';
 import { isLate, openTaskCard, waitsForAnswer } from './task-pane.js';
 import { BLOCKS, blockTitle, waitEvents } from './process-blocks.js';
 import { readingOrder } from './process-layout.js';
-import { openProjectShare, projectShare } from './project-share.js';
+import { invitedText, openProjectShare, projectShare, resendInvitation } from './project-share.js';
 import { dayOfStamp, dayText, stampOfDay } from './folder-sheet.js';
 import { projectPage, projectTabFromAddress } from './project-page.js';
 import { projectPicker } from './project-picker.js';
@@ -867,11 +867,9 @@ export function workFolderView() {
       this.load();
     },
 
-    /** « Renvoyer »: the invitation goes again, as a new one. */
     async resend(invitation) {
       try {
-        await api.delete(`/access/work_folder/${folderId}/invitations/${invitation.id}`, { errorHandler: false });
-        await api.post(`/access/work_folder/${folderId}/invitations`, { email: invitation.email, role: 'editor' }, { errorHandler: false });
+        await resendInvitation(folderId, invitation);
         toast.success(__('Invitation sent again to :email.').replace(':email', invitation.email));
       } catch {
         this.teamFailure = __('The invitation could not be sent again. Try again.');
@@ -879,10 +877,7 @@ export function workFolderView() {
       this.load();
     },
 
-    invitedText(invitation) {
-      const day = invitation.invited_at ? new Intl.DateTimeFormat(document.documentElement.lang || undefined, { day: 'numeric', month: 'short' }).format(new Date(invitation.invited_at * 1000)) : '';
-      return day ? __('Invitation sent on :date').replace(':date', day) : __('Invitation sent');
-    },
+    invitedText,
 
     nameOf(user) {
       return user?.name || user?.email || '';
