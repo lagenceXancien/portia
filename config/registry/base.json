@@ -694,7 +694,7 @@
                     "type": "image",
                     "key": "grok-imagine-image",
                     "name": "Grok Image",
-                    "description": "Mod?le image xAI pour cr?er rapidement des visuels depuis une description.",
+                    "description": "Modèle image xAI pour créer rapidement des visuels depuis une description.",
                     "modalities": {
                         "input": [
                             "text",
@@ -1170,7 +1170,7 @@
                     "type": "video",
                     "key": "grok-imagine-video",
                     "name": "Grok Video",
-                    "description": "Mod?le xAI pour g?n?rer des vid?os, animer des images ou transformer une vid?o existante.",
+                    "description": "Modèle xAI pour générer des vidéos à partir d’un texte ou animer des images.",
                     "multiplier": 15,
                     "rates": [
                         {
@@ -12398,13 +12398,13 @@
                                 "key": "multi_prompt",
                                 "label": "Multi Prompt",
                                 "type": "json",
-                                "placeholder": "[{\"timestamp\":0,\"prompt\":\"Opening shot\"},{\"timestamp\":3,\"prompt\":\"Close-up\"}]"
+                                "placeholder": "[{\"prompt\":\"Opening shot\",\"duration\":\"3\"},{\"prompt\":\"Close-up\",\"duration\":\"3\"}]"
                             },
                             {
                                 "key": "elements",
                                 "label": "Elements",
                                 "type": "json",
-                                "placeholder": "[{\"image_url\":\"https://example.com/character.png\",\"text\":\"main character\"}]"
+                                "placeholder": "[{\"frontal_image_url\":\"https://example.com/character.png\",\"reference_image_urls\":[\"https://example.com/character-side.png\"]}]"
                             }
                         ],
                         "frames": {
@@ -12580,13 +12580,13 @@
                                 "key": "multi_prompt",
                                 "label": "Multi Prompt",
                                 "type": "json",
-                                "placeholder": "[{\"timestamp\":0,\"prompt\":\"Opening shot\"},{\"timestamp\":3,\"prompt\":\"Close-up\"}]"
+                                "placeholder": "[{\"prompt\":\"Opening shot\",\"duration\":\"3\"},{\"prompt\":\"Close-up\",\"duration\":\"3\"}]"
                             },
                             {
                                 "key": "elements",
                                 "label": "Elements",
                                 "type": "json",
-                                "placeholder": "[{\"image_url\":\"https://example.com/character.png\",\"text\":\"main character\"}]"
+                                "placeholder": "[{\"frontal_image_url\":\"https://example.com/character.png\",\"reference_image_urls\":[\"https://example.com/character-side.png\"]}]"
                             }
                         ],
                         "frames": {
@@ -12762,7 +12762,7 @@
                                 "key": "multi_prompt",
                                 "label": "Multi Prompt",
                                 "type": "json",
-                                "placeholder": "[{\"timestamp\":0,\"prompt\":\"Opening shot\"},{\"timestamp\":3,\"prompt\":\"Close-up\"}]"
+                                "placeholder": "[{\"prompt\":\"Opening shot\",\"duration\":\"3\"},{\"prompt\":\"Close-up\",\"duration\":\"3\"}]"
                             }
                         ],
                         "frames": {
@@ -19842,7 +19842,7 @@
                     "type": "image",
                     "key": "luma/photon-1",
                     "name": "Photon 1",
-                    "description": "Mod?le image Luma orient? cr?ativit?, personnalisation et rendu haute qualit?.",
+                    "description": "Modèle image Luma orienté créativité, personnalisation et rendu haute qualité.",
                     "rates": [
                         {
                             "key": "luma/photon-1",
@@ -19904,7 +19904,7 @@
                     "type": "image",
                     "key": "luma/photon-flash-1",
                     "name": "Photon Flash 1",
-                    "description": "Version rapide de Photon pour explorer des id?es visuelles avec un bon rendu et moins d?attente.",
+                    "description": "Version rapide de Photon pour explorer des idées visuelles avec un bon rendu et moins d’attente.",
                     "rates": [
                         {
                             "key": "luma/photon-flash-1",
