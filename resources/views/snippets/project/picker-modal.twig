@@ -53,9 +53,8 @@
 
 		<p class="py-6 text-sm text-center text-content-dimmed" x-show="!pickerLoading && pickerItems.length === 0">{{ __('No creation to file here.') }}</p>
 
-		<p class="text-xs text-content-dimmed" x-show="pickerChosen.length > 0 && pickerSummary()" x-text="pickerSummary()"></p>
-
-		<div class="flex gap-3 justify-end items-center pt-4 border-t border-line-dimmed">
+		<div class="flex gap-3 items-center pt-4 border-t border-line-dimmed">
+			<p class="min-w-0 text-xs grow text-content-dimmed" x-text="pickerChosen.length > 0 ? pickerSummary() : ''"></p>
 			<button type="button" class="button button-sm button-outline" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
 			<button type="button" class="button button-sm" :disabled="pickerChosen.length === 0 || pickerBusy" :processing="pickerBusy" @click="filePicked()" data-testid="project-picker-file">
 				{% include "/snippets/spinner.twig" %}

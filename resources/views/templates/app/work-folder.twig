@@ -23,15 +23,15 @@
 {# « Créer » (lot 3 of « Projets »): the Chat, the Editor, then the Studios the platform and the plan open. #}
 {% set plan_config = workspace.subscription.plan.config|default({}) %}
 {% set project_create = [
-	{ icon: 'message-circle', label: p__('button', 'Discuss with the AI'), short: p__('button', 'Discuss'), href: '/app/chat?work_folder_id=', hotkey: 'D' },
-	{ icon: 'file-text', label: p__('button', 'Text'), href: '/app/editor?folder=', hotkey: 'T' },
+	{ icon: 'message-circle', label: p__('button', 'Discuss with the AI'), short: p__('button', 'Discuss'), href: '/app/chat?work_folder_id=', hotkey: 'D', palette: __('Discuss with the AI') },
+	{ icon: 'file-text', label: p__('button', 'Text'), href: '/app/editor?folder=', hotkey: 'T', palette: __('Write a text') },
 ] %}
 {# A key each, as the mockup's « Créer » menu (lot 7 of « Projets »): it works while the menu is open. #}
 {% for tool in [
-	{ key: 'imagine', icon: 'photo', label: p__('button', 'Image'), href: '/app/imagine?work_folder_id=', hotkey: 'I' },
-	{ key: 'video', icon: 'movie', label: p__('button', 'Video'), href: '/app/video?work_folder_id=', hotkey: 'V' },
-	{ key: 'voiceover', icon: 'microphone', label: p__('button', 'Voice'), href: '/app/voiceover?work_folder_id=', hotkey: 'O' },
-	{ key: 'composer', icon: 'music', label: p__('button', 'Music'), href: '/app/composer?work_folder_id=', hotkey: 'M' },
+	{ key: 'imagine', icon: 'photo', label: p__('button', 'Image'), href: '/app/imagine?work_folder_id=', hotkey: 'I', palette: __('Create an image') },
+	{ key: 'video', icon: 'movie', label: p__('button', 'Video'), href: '/app/video?work_folder_id=', hotkey: 'V', palette: __('Create a video') },
+	{ key: 'voiceover', icon: 'microphone', label: p__('button', 'Voice'), href: '/app/voiceover?work_folder_id=', hotkey: 'O', palette: __('Create a voice-over') },
+	{ key: 'composer', icon: 'music', label: p__('button', 'Music'), href: '/app/composer?work_folder_id=', hotkey: 'M', palette: __('Create music') },
 ] %}
 	{% if (option.features[tool.key].is_enabled ?? true) and (plan_config[tool.key].is_enabled ?? true) %}
 		{% set project_create = project_create|merge([tool]) %}
@@ -62,7 +62,7 @@
 {% block template %}
 	{% if folder.type == 'project' %}
 		{# What ⌘K offers to make here (snippets/palette.twig). #}
-		<script type="application/json" id="palette-project">{{ {name: folder.name, create: project_create|map(tool => {label: tool.label, icon: tool.icon, href: tool.href ~ folder.id})}|json_encode|raw }}</script>
+		<script type="application/json" id="palette-project">{{ {name: folder.name, create: project_create|map(tool => {label: tool.label, palette: tool.palette, icon: tool.icon, href: tool.href ~ folder.id})}|json_encode|raw }}</script>
 		{% include "/snippets/project/header.twig" %}
 	{% else %}
 	{# A team's header, until « Mes projets » holds the teams (lot 4). #}

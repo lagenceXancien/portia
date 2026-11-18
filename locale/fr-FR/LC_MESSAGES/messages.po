@@ -51672,3 +51672,12 @@ msgstr "Aucune création à ranger ici."
 msgctxt "button"
 msgid "Creations already made"
 msgstr "Des créations déjà faites"
+
+msgid "Discuss with the AI"
+msgstr "Discuter avec l’IA"
+
+msgid "Write a text"
+msgstr "Écrire un texte"
+
+msgid "Create music"
+msgstr "Créer une musique"
