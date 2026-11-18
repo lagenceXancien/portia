@@ -4,7 +4,7 @@ import api from './api';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
 import { IMAGE_COUNT_KEYS } from './image-outputs';
-import { watchGenerations } from './generation-notice';
+import { noticeGenerationEnd, watchGenerations } from './generation-notice';
 import { describeModelParam, paramOptions, paramValueLabel } from './model-params';
 
 /** The most creations one click may start: 8 runs × 2 formats. */
@@ -204,6 +204,8 @@ export function studioBatchBindings() {
 
             // Followed even when the Créations tab is closed.
             watchGenerations(items);
+            // A provider that answers at once leaves nothing to follow.
+            items.forEach(item => noticeGenerationEnd(item));
 
             if (typeof this.onGenerated === 'function') {
                 items.forEach(item => this.onGenerated(item));

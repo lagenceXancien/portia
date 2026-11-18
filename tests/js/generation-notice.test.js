@@ -8,11 +8,13 @@ vi.mock('../../resources/assets/js/base/toast.js', () => ({
     toast: { show: vi.fn(), error: vi.fn() },
 }));
 
+import Alpine from 'alpinejs';
 import api from '../../resources/assets/js/app/api.js';
 import { toast } from '../../resources/assets/js/base/toast.js';
 import {
     askNoticePermission,
     formatElapsed,
+    initGenerationClock,
     noticeGenerationEnd,
     resetGenerationNotice,
     watchGenerations,
@@ -30,7 +32,7 @@ let notifications;
 let beeps;
 let store;
 
-function setup({ hidden, permission }) {
+function setup({ hidden, permission, answer = 'denied' }) {
     listeners = {};
     notifications = [];
     beeps = 0;
@@ -43,7 +45,7 @@ function setup({ hidden, permission }) {
 
     class FakeNotification {
         static permission = permission;
-        static requestPermission = vi.fn(() => Promise.resolve('denied'));
+        static requestPermission = vi.fn(() => Promise.resolve(answer));
 
         constructor(title, options) {
             this.title = title;
@@ -170,40 +172,119 @@ describe('the end of a generation', () => {
 });
 
 describe('the permission', () => {
-    it('is asked once, then never again after any answer', () => {
-        setup({ hidden: false, permission: 'default' });
+    const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+
+    it('is asked once, and a refusal is remembered', async () => {
+        setup({ hidden: false, permission: 'default', answer: 'denied' });
 
         askNoticePermission();
+        await flush();
         askNoticePermission();
+        await flush();
 
         expect(Notification.requestPermission).toHaveBeenCalledTimes(1);
         expect(store['generation-notice.asked']).toBe('1');
     });
 
-    it('is not asked once refused, or when already decided', () => {
+    it('is asked again after a dismissed prompt, never after an answer', async () => {
+        setup({ hidden: false, permission: 'default', answer: 'default' });
+
+        askNoticePermission();
+        await flush();
+        expect(store['generation-notice.asked']).toBeUndefined();
+
+        askNoticePermission();
+        await flush();
+        expect(Notification.requestPermission).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks once for two clicks before the answer', () => {
+        setup({ hidden: false, permission: 'default', answer: 'granted' });
+
+        askNoticePermission();
+        askNoticePermission();
+
+        expect(Notification.requestPermission).toHaveBeenCalledTimes(1);
+    });
+
+    // Each "not asked" case is paired with the same call that does ask.
+    it('is not asked once refused before', () => {
+        setup({ hidden: false, permission: 'default' });
+        askNoticePermission();
+        expect(Notification.requestPermission).toHaveBeenCalledTimes(1);
+
         setup({ hidden: false, permission: 'default' });
         store['generation-notice.asked'] = '1';
         askNoticePermission();
         expect(Notification.requestPermission).not.toHaveBeenCalled();
+    });
 
-        setup({ hidden: false, permission: 'denied' });
+    it('is not asked when the browser already decided', () => {
+        for (const permission of ['denied', 'granted']) {
+            setup({ hidden: false, permission });
+            askNoticePermission();
+            expect(Notification.requestPermission).not.toHaveBeenCalled();
+        }
+    });
+
+    it('is not asked from a frame, nor without HTTPS', () => {
+        setup({ hidden: false, permission: 'default' }).top = {};
+        askNoticePermission();
+        expect(Notification.requestPermission).not.toHaveBeenCalled();
+
+        setup({ hidden: false, permission: 'default' }).isSecureContext = false;
         askNoticePermission();
         expect(Notification.requestPermission).not.toHaveBeenCalled();
     });
 
-    it('is not asked from a frame', () => {
-        const win = setup({ hidden: false, permission: 'default' });
-        win.top = {};
+    it('still works when the storage is unavailable', async () => {
+        setup({ hidden: false, permission: 'default', answer: 'denied' });
+        vi.stubGlobal('localStorage', {
+            getItem: () => { throw new Error('blocked'); },
+            setItem: () => { throw new Error('blocked'); },
+        });
 
-        askNoticePermission();
+        expect(() => askNoticePermission()).not.toThrow();
+        await flush();
+        expect(Notification.requestPermission).toHaveBeenCalledTimes(1);
+    });
+});
 
-        expect(Notification.requestPermission).not.toHaveBeenCalled();
+describe('when the browser refuses a notification', () => {
+    it('falls back to the sound', () => {
+        setup({ hidden: true, permission: 'granted' });
+        vi.stubGlobal('Notification', Object.assign(function () {
+            throw new TypeError('Illegal constructor');
+        }, { permission: 'granted' }));
+
+        noticeGenerationEnd({ id: 'a', object: 'image', state: DONE });
+
+        expect(beeps).toBe(1);
     });
 
-    it('is never asked by merely loading the module', () => {
-        setup({ hidden: false, permission: 'default' });
+    it('opens an id with odd characters safely', () => {
+        const win = setup({ hidden: true, permission: 'granted' });
 
-        expect(Notification.requestPermission).not.toHaveBeenCalled();
+        noticeGenerationEnd({ id: 'a/b?c', object: 'image', state: DONE });
+        notifications[0].onclick();
+
+        expect(win.location.href).toBe('/app/imagine/a%2Fb%3Fc');
+    });
+});
+
+describe('the elapsed clock', () => {
+    it('counts seconds from the start, and ticks', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-11-18T10:00:00Z'));
+        initGenerationClock();
+        const elapsed = Alpine.magic.mock.calls.find(call => call[0] === 'elapsed')[1]();
+        const started = Date.now() / 1000 - 185;
+
+        expect(elapsed(started)).toBe('Elapsed: 3:05');
+        expect(elapsed(null)).toBe('');
+
+        vi.advanceTimersByTime(1000);
+        expect(elapsed(started)).toBe('Elapsed: 3:06');
     });
 });
 

@@ -26,6 +26,7 @@ const watching = new Set();
 
 let originalTitle = null;
 let returnListener = false;
+let asking = false;
 
 function remembered() {
     try {
@@ -55,7 +56,7 @@ function canNotify() {
 function creationPath(item) {
     const studio = item.object === 'video' ? 'video' : 'imagine';
 
-    return `/app/${studio}/${item.id}`;
+    return `/app/${studio}/${encodeURIComponent(item.id)}`;
 }
 
 export function noticeText(item) {
@@ -91,11 +92,25 @@ export function askNoticePermission() {
         return;
     }
 
-    remember();
+    // A dismissed prompt ('default') is not an answer: the next click asks
+    // again. Two clicks before the answer ask once.
+    if (asking) {
+        return;
+    }
+
+    asking = true;
 
     try {
-        Promise.resolve(Notification.requestPermission()).catch(() => {});
+        Promise.resolve(Notification.requestPermission())
+            .then(answer => {
+                if (answer === 'denied' || answer === 'granted') {
+                    remember();
+                }
+            })
+            .catch(() => {})
+            .finally(() => { asking = false; });
     } catch {
+        asking = false;
         // An old browser: the sound and the title still work.
     }
 }
@@ -275,4 +290,5 @@ export function resetGenerationNotice() {
     noticed.clear();
     watching.clear();
     originalTitle = null;
+    asking = false;
 }
