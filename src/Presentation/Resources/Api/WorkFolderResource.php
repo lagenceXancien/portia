@@ -68,6 +68,8 @@ class WorkFolderResource implements JsonSerializable
                 'name' => $parent->getName(),
             ] : null,
             'ancestors' => $ancestors,
+            // Inside another folder, seen or not: a folder shared alone is not its guest's project (lot 5).
+            'nested' => $folder->getParent() !== null,
             'depth' => count($folder->getAncestors()),
             'root_project' => $rootProject ? [
                 'id' => (string) $rootProject->getId(),
