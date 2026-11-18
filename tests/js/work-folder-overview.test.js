@@ -92,3 +92,37 @@ describe('work folder overview loading', () => {
     expect(state.tasks[0].title).toBe('Newest');
   });
 });
+
+describe('what is filed in the folder (lot 2 of « Projets »)', () => {
+  beforeEach(() => {
+    mocks.data.mockClear();
+    mocks.get.mockReset();
+  });
+
+  it('lists a filed creation or conversation once, beside the links, and leaves pages and memories to their sections', async () => {
+    mocks.get.mockResolvedValue({
+      data: {
+        data: [
+          { id: 'img-1', object: 'image', title: 'Poster' },
+          { id: 'chat-1', object: 'conversation', title: 'Brief' },
+          { id: 'linked-1', object: 'video', title: 'Teaser' },
+          { id: 'page-1', object: 'document', title: 'Plan' },
+          { id: 'mem-1', object: 'memory', title: '' },
+        ],
+      },
+    });
+    const state = component();
+    state.links = [{ id: 'link-9', type: 'library_item', resource_id: 'linked-1', resolved_object: 'video' }];
+    state.documents = [{ id: 'page-1' }];
+
+    await state.fetchFiledItems();
+
+    expect(mocks.get).toHaveBeenCalledWith('/library', { work_folder: 'folder-1', sort: 'updated_at:desc', limit: 50 });
+    const contents = state.folderContents();
+    expect(contents.map((content) => content.resource_id)).toEqual(['linked-1', 'img-1', 'chat-1']);
+    expect(contents[1]).toMatchObject({ filed: true, type: 'library_item', href: '/app/imagine/img-1' });
+    expect(contents[2]).toMatchObject({ filed: true, type: 'conversation', href: '/app/chat/chat-1' });
+    expect(state.linkCategoryLinks('conversations').map((content) => content.resource_id)).toEqual(['chat-1']);
+    expect(state.linkCategoryLinks('images').map((content) => content.resource_id)).toEqual(['img-1']);
+  });
+});

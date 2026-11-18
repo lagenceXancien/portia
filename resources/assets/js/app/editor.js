@@ -2248,7 +2248,7 @@ export function editorView() {
             this.folderInstructions = lines.length ? { name: folder.name, href: `/app/work-folders/${folderId}`, text: lines.join('\n') } : null;
         },
 
-        /** What is made from the page joins the document's folder, as the Studio's « Link to a folder ». */
+        /** What is made from the page joins the document's folder, as a link (lot 2 of « Projets » files a Studio's own creations in their project). */
         fileInDocumentFolder(item) {
             const folderId = this.document?.work_folder?.id;
             if (!folderId) return;

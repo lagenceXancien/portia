@@ -192,7 +192,11 @@
 				plan: 'composer',
 				submit: 'submit()',
 				placeholder: 'promptPlaceholder()',
+				project: true,
 			} %}
+
+			{% include "/snippets/studio-project-modal.twig" %}
+			{% include "/snippets/library/work-folder-link-modal.twig" %}
 
 			{% include "/sections/footer.twig" %}
 		</div>
