@@ -35,11 +35,15 @@ test.describe('generation notice', () => {
                 output_file: null, output_files: [], created_at: Math.floor(Date.now() / 1000),
             }),
         }));
+        // Every read says "running" until the Créations tab is closed: the
+        // feed's own follow stops with it and no preview is open, so only the
+        // page's watcher is left to see the end.
+        let tabClosed = false;
         await page.route(`**/api/library/images/${id}`, route => route.fulfill({
             status: 200,
             contentType: 'application/json',
             body: JSON.stringify({
-                id, object: 'image', state: 3, params: { prompt: 'bottle' }, meta: {}, input_files: [],
+                id, object: 'image', state: tabClosed ? 3 : 2, params: { prompt: 'bottle' }, meta: {}, input_files: [],
                 output_file: null, output_files: [], created_at: Math.floor(Date.now() / 1000),
             }),
         }));
@@ -51,6 +55,12 @@ test.describe('generation notice', () => {
         await page.keyboard.type('A perfume bottle on black sand');
         await page.evaluate(`Alpine.store('workspace').total_credit_count = 1000000`);
         await page.locator('form button[type="submit"].size-8').click();
+
+        const data = `Alpine.$data(document.querySelector('form [contenteditable]').closest('[x-data]'))`;
+        await expect.poll(() => page.evaluate(`${data}.activeTab`)).toBe('creations');
+        expect(await page.evaluate(() => (window as any).__notices)).toEqual([]);
+        await page.evaluate(`${data}.closeTab()`);
+        tabClosed = true;
 
         // The watcher polls every 10 s, whichever tab is open.
         await expect.poll(
