@@ -9,7 +9,6 @@ use Ai\Infrastructure\Listeners\PurgeExpiredLibraryItems;
 use Cron\Infrastructure\Listeners\AdvanceProcesses;
 use Cron\Infrastructure\Listeners\CalculateMRR;
 use Cron\Infrastructure\Listeners\CheckProviderBalances;
-use Cron\Infrastructure\Listeners\CheckFolderBudgets;
 use Cron\Infrastructure\Listeners\EndCancelledSubscriptions;
 use Cron\Infrastructure\Listeners\EndFailedGenerations;
 use Cron\Infrastructure\Listeners\PruneCache;
@@ -38,7 +37,6 @@ use Mcp\Infrastructure\Listeners\RefreshConnectorTools;
 #[Listener(ReleaseExpiredCreditReservations::class)]
 #[Listener(SweepLumaTemporaryInputs::class)]
 #[Listener(CheckProviderBalances::class)]
-#[Listener(CheckFolderBudgets::class)]
 #[Listener(SendTaskReminders::class)]
 #[Listener(AdvanceProcesses::class)]
 #[Listener(WakeWaitingAgents::class)]

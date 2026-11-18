@@ -80,7 +80,6 @@ class WorkFolderResource implements JsonSerializable
                 'summary' => $folder->getSummary(),
                 'primary_need' => $folder->getClientPrimaryNeed(),
                 'brand_kit' => \WorkFolder\Domain\ValueObjects\WorkFolderBrandKit::forScreen($folder->getBrandKit()),
-                'monthly_budget' => $folder->getMonthlyCreditBudget(),
             ] : null,
             'href' => '/app/work-folders/' . (string) $folder->getId(),
             'created_at' => new DateTimeResource($folder->getCreatedAt()),
@@ -97,7 +96,6 @@ class WorkFolderResource implements JsonSerializable
                 'open_tasks_count' => (int) ($this->stats['open_tasks_count'] ?? 0),
                 'memory_count' => (int) ($this->stats['memory_count'] ?? 0),
                 'links_count' => (int) ($this->stats['links_count'] ?? 0),
-                'contacts_count' => (int) ($this->stats['contacts_count'] ?? 0),
                 'last_activity_at' => new DateTimeResource($this->stats['last_activity_at'] ?? null),
             ];
             // Lot 4 (09/11): the process under way and the tasks, for the list's columns.

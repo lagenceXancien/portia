@@ -321,15 +321,6 @@ const linkResourceSources = {
   },
 };
 
-const blankPerson = () => ({
-  name: '',
-  email: '',
-  phone: '',
-  role: '',
-  notes: '',
-  is_primary: false,
-});
-
 // The V5 head bar and Details pane read an item's `title`; a folder has a name.
 const withTitle = (folder) => (folder ? { ...folder, title: folder.name } : folder);
 
@@ -338,7 +329,6 @@ const blankInspector = () => ({
   tasks: [],
   items: [],
   links: [],
-  people: [],
 });
 
 export function workFolderView() {
@@ -863,10 +853,6 @@ export function workFolderView() {
       return new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 0 }).format(Number(value || 0));
     },
 
-    share(row) {
-      return row.budget ? Math.round((row.credits * 100) / row.budget) : 0;
-    },
-
     date(timestamp) {
       return timestamp
         ? new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: 'medium' }).format(new Date(timestamp * 1000))
@@ -1235,7 +1221,6 @@ export function workFolderView() {
       const requestId = ++this.inspectorRequestId;
       this.inspectorLoading = true;
       this.inspector = blankInspector();
-      const clientId = this.folderClientId(folder);
 
       const requests = {
         children: api.get(`/work-folders/${folder.id}/children`, { limit: 4 }),
@@ -1245,10 +1230,6 @@ export function workFolderView() {
       if (folder.type === 'project') {
         requests.tasks = api.get(`/work-folders/${folder.id}/tasks`, { limit: 4, open: 1 });
         requests.items = api.get(`/work-folders/${folder.id}/items`, { limit: 3 });
-      }
-
-      if (clientId) {
-        requests.people = api.get(`/work-folders/${clientId}/contacts`, { limit: 3 });
       }
 
       return Promise.allSettled(Object.entries(requests).map(([key, promise]) => (
@@ -1291,14 +1272,6 @@ export function workFolderView() {
     statLabel(folder, key, singular, plural) {
       const count = this.stat(folder, key);
       return `${count} ${count > 1 ? plural : singular}`;
-    },
-
-    folderClientId(folder) {
-      if (folder?.type === 'client') {
-        return folder.id;
-      }
-
-      return folder?.root_client?.id || null;
     },
 
     folderPath,
@@ -1685,7 +1658,6 @@ export function workFolderView() {
     links: [],
     children: [],
     siblings: [],
-    people: [],
     tasks: [],
     visualStudioProjects: [],
     documents: [],
@@ -1697,12 +1669,6 @@ export function workFolderView() {
     taskPriorityTouched: false,
     taskModel: blankTask(),
     folderProfileModel: blankFolderProfile(),
-    monthlyBudget: '',
-
-    /** The workspace's owner sets a client's budget (t29); the server holds the same rule. */
-    ownsWorkspace() {
-      return Alpine.store('workspace')?.owner?.id === Alpine.store('user')?.id;
-    },
     taskComposerOpen: false,
     taskMenu: null,
     taskFilter: 'open',
@@ -1754,7 +1720,6 @@ export function workFolderView() {
     selectedLinkResourceIds: [],
     selectedLinkResourceMeta: [],
     linkAccessPreviews: [],
-    personModel: blankPerson(),
     currentItem: null,
     viewItem: null,
     currentLink: null,
@@ -1762,14 +1727,12 @@ export function workFolderView() {
     currentTaskForLink: null,
     // The task open in the card on the right (lot 1, 09/11), for its row to show it.
     openTaskId: null,
-    currentPerson: null,
     loading: {
       items: true,
       links: true,
       children: true,
       childTasks: false,
       siblings: true,
-      people: true,
       tasks: true,
       visualStudioProjects: true,
       documents: true,
@@ -1840,7 +1803,6 @@ export function workFolderView() {
         if (this.folder.type === 'project' && this.siblings.length === 0) {
           this.siblings = [this.folder];
         }
-        this.people = collection('contacts').data || [];
         this.tasks = tasks;
         this.taskLinks = tasks.reduce((links, task) => ({
           ...links,
@@ -1885,7 +1847,6 @@ export function workFolderView() {
       this.fetchLinks();
       this.fetchChildren();
       this.fetchSiblings();
-      this.fetchPeople();
       this.fetchTasks();
       if (this.visualStudioEnabled) {
         this.fetchVisualStudioProjects();
@@ -1936,14 +1897,6 @@ export function workFolderView() {
         }));
 
       return [...held, ...linked].sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
-    },
-
-    clientCompanyId() {
-      if (this.folder.type === 'client') {
-        return this.folder.id;
-      }
-
-      return this.folder.root_client?.id || null;
     },
 
     /** Root first, for the breadcrumb: the readable folders above this one. */
@@ -2016,16 +1969,6 @@ export function workFolderView() {
       return this.folder.parent.href || `/app/work-folders/${this.folder.parent.id}`;
     },
 
-    compactPeople(limit = 2) {
-      return [...this.people]
-        .sort((a, b) => Number(Boolean(b.is_primary)) - Number(Boolean(a.is_primary)))
-        .slice(0, limit);
-    },
-
-    openPeopleList() {
-      window.modal.open('work-folder-people-list');
-    },
-
     openEditFolderProfile() {
       this.folderProfileModel = {
         name: this.folder.name || '',
@@ -2035,8 +1978,6 @@ export function workFolderView() {
         industry: this.folder.client_profile?.industry || '',
         primary_need: this.folder.client_profile?.primary_need || '',
       };
-      // The client's monthly budget (t29), set by the workspace's owner only; empty means none.
-      this.monthlyBudget = this.folder.client_profile?.monthly_budget ?? '';
       // The client's brand kit (t13), edited on a copy until saved.
       const kit = this.folder.client_profile?.brand_kit || {};
       this.brandKitModel = {
@@ -2133,10 +2074,7 @@ export function workFolderView() {
       }
 
       this.isProcessing = true;
-      const budget = this.folder.type === 'client' && this.ownsWorkspace()
-        ? { monthly_budget: this.monthlyBudget === '' || this.monthlyBudget === null ? null : Number(this.monthlyBudget) }
-        : {};
-      api.patch(`/work-folders/${this.folder.id}`, { ...this.payload(this.folderProfileModel), ...this.brandKitPayload(), ...budget })
+      api.patch(`/work-folders/${this.folder.id}`, { ...this.payload(this.folderProfileModel), ...this.brandKitPayload() })
         .then((response) => {
           this.folder = withTitle(response.data);
           window.modal.close('work-folder-profile');
@@ -2824,24 +2762,6 @@ export function workFolderView() {
       }).finally(() => {
         this.loading.childTasks = false;
       });
-    },
-
-    fetchPeople() {
-      const companyId = this.clientCompanyId();
-      if (!companyId) {
-        this.people = [];
-        this.loading.people = false;
-        return;
-      }
-
-      this.loading.people = true;
-      api.get(`/work-folders/${companyId}/contacts`, { limit: 50 })
-        .then((response) => {
-          this.people = response.data.data || [];
-        })
-        .finally(() => {
-          this.loading.people = false;
-        });
     },
 
     fetchTasks({ quiet = false } = {}) {
@@ -3835,57 +3755,6 @@ export function workFolderView() {
         this.selectedLinkResourceMeta = this.selectedLinkResourceMeta
           .filter((item) => item.id !== resource.id);
       }
-    },
-
-    openCreatePerson() {
-      if (!this.clientCompanyId()) {
-        return;
-      }
-
-      this.currentPerson = null;
-      this.personModel = blankPerson();
-      window.modal.open('work-folder-person');
-    },
-
-    openEditPerson(person) {
-      this.currentPerson = person;
-      this.personModel = {
-        name: person.name || '',
-        email: person.email || '',
-        phone: person.phone || '',
-        role: person.role || '',
-        notes: person.notes || '',
-        is_primary: Boolean(person.is_primary),
-      };
-      window.modal.open('work-folder-person');
-    },
-
-    savePerson() {
-      if (this.isProcessing || !this.clientCompanyId()) {
-        return;
-      }
-
-      const base = `/work-folders/${this.clientCompanyId()}/contacts`;
-      const request = this.currentPerson
-        ? api.post(`${base}/${this.currentPerson.id}`, this.payload(this.personModel))
-        : api.post(base, this.payload(this.personModel));
-
-      this.isProcessing = true;
-      request
-        .then((response) => {
-          if (this.currentPerson) {
-            this.people = this.people.map((person) => person.id === response.data.id ? response.data : person);
-          } else {
-            this.people.unshift(response.data);
-          }
-          this.currentPerson = null;
-          this.personModel = blankPerson();
-          window.modal.close('work-folder-person');
-          toast.success(__('Client contact saved.'));
-        })
-        .finally(() => {
-          this.isProcessing = false;
-        });
     },
 
     deleteResource(collection, resource) {

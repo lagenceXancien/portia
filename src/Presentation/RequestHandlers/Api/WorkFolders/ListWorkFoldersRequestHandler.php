@@ -263,7 +263,6 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
                 'open_tasks_count' => 0,
                 'memory_count' => 0,
                 'links_count' => 0,
-                'contacts_count' => 0,
                 'last_activity_at' => $folder->getUpdatedAt() ?: $folder->getCreatedAt(),
             ];
         }
@@ -272,7 +271,6 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
         $this->mergeCount($stats, $this->openTaskCounts($ids), 'open_tasks_count');
         $this->mergeCount($stats, $this->memoryCounts($ids), 'memory_count');
         $this->mergeCount($stats, $this->linkCounts($ids), 'links_count');
-        $this->mergeCount($stats, $this->contactCounts($ids), 'contacts_count');
         $this->mergeLastActivity($stats, $this->childFolderActivity($ids));
 
         foreach (self::ACTIVITY_TABLES as $table) {
@@ -290,7 +288,6 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
         'work_folder_task',
         'work_folder_item',
         'work_folder_link',
-        'work_folder_contact',
     ];
 
     /**
@@ -307,8 +304,6 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
                 . ' FROM work_folder_item WHERE folder_id IN (:ids) GROUP BY folder_id',
             'work_folder_link' => 'SELECT folder_id, MAX(COALESCE(updated_at, created_at)) AS last_activity_at'
                 . ' FROM work_folder_link WHERE folder_id IN (:ids) GROUP BY folder_id',
-            'work_folder_contact' => 'SELECT folder_id, MAX(COALESCE(updated_at, created_at)) AS last_activity_at'
-                . ' FROM work_folder_contact WHERE folder_id IN (:ids) GROUP BY folder_id',
             default => throw new InvalidArgumentException('Unknown work folder activity table.'),
         };
     }
@@ -391,17 +386,6 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
         return $this->connection->executeQuery(
             'SELECT folder_id, COUNT(*) AS total FROM work_folder_link'
             . ' WHERE folder_id IN (:ids) AND task_id IS NULL GROUP BY folder_id',
-            ['ids' => $ids],
-            ['ids' => ArrayParameterType::BINARY],
-        )->fetchAllAssociative();
-    }
-
-    /** @param array<string> $ids @return array<int,array<string,mixed>> */
-    private function contactCounts(array $ids): array
-    {
-        return $this->connection->executeQuery(
-            'SELECT folder_id, COUNT(*) AS total FROM work_folder_contact'
-            . ' WHERE folder_id IN (:ids) GROUP BY folder_id',
             ['ids' => $ids],
             ['ids' => ArrayParameterType::BINARY],
         )->fetchAllAssociative();

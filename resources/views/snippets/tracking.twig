@@ -39,7 +39,7 @@
 				</div>
 			</div>
 
-			{# One line per client (or project): its tasks, then this month's credits against its budget. #}
+			{# One line per client (or project): its tasks, then this month's credits. #}
 			<section class="flex flex-col gap-3" x-show="report.rows.length > 0">
 				<h3 class="text-sm font-semibold" x-show="{{ children }}" x-text="{{ children }}"></h3>
 				<ul class="flex flex-col gap-1 text-sm">
@@ -57,10 +57,7 @@
 								<span x-show="!row.open && !row.late && !row.week">{{ __('Nothing open') }}</span>
 							</span>
 							<span class="flex flex-col gap-1 sm:w-40 shrink-0">
-								<span class="text-xs tabular-nums text-content-dimmed" x-text="row.budget ? `${credits(row.credits)} / ${credits(row.budget)} {{ __('credits')|e('js') }}` : `${credits(row.credits)} {{ __('credits')|e('js') }}`"></span>
-								<template x-if="row.budget">
-									<span class="block h-1.5 rounded-full bg-line-dimmed"><span class="block h-full rounded-full" :class="share(row) >= 100 ? 'bg-failure' : (share(row) >= 80 ? 'bg-alert' : 'bg-content')" :style="`width: ${Math.max(2, Math.min(100, share(row)))}%`"></span></span>
-								</template>
+								<span class="text-xs tabular-nums text-content-dimmed" x-text="`${credits(row.credits)} {{ __('credits')|e('js') }}`"></span>
 							</span>
 						</li>
 					</template>

@@ -61,10 +61,6 @@ class WorkFolderEntity
     #[ORM\Column(type: Types::TEXT, name: 'client_brand_kit', nullable: true)]
     private ?string $clientBrandKit = null;
 
-    /** Credits the folder may spend in a calendar month (t29); its owner is told at 80 % and 100 %. */
-    #[ORM\Column(type: Types::DECIMAL, precision: 23, scale: 2, name: 'monthly_credit_budget', nullable: true)]
-    private ?string $monthlyCreditBudget = null;
-
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, name: 'created_at')]
     private DateTimeInterface $createdAt;
 
@@ -103,10 +99,6 @@ class WorkFolderEntity
     #[ORM\OneToMany(targetEntity: WorkFolderTaskEntity::class, mappedBy: 'folder', cascade: ['persist', 'remove'])]
     private Collection $tasks;
 
-    /** @var Collection<int,WorkFolderContactEntity> */
-    #[ORM\OneToMany(targetEntity: WorkFolderContactEntity::class, mappedBy: 'folder', cascade: ['persist', 'remove'])]
-    private Collection $contacts;
-
     public function __construct(
         WorkspaceEntity $workspace,
         WorkFolderType $type,
@@ -125,7 +117,6 @@ class WorkFolderEntity
         $this->links = new ArrayCollection();
         $this->works = new ArrayCollection();
         $this->tasks = new ArrayCollection();
-        $this->contacts = new ArrayCollection();
     }
 
     public function getId(): Id
@@ -283,17 +274,6 @@ class WorkFolderEntity
         return $this;
     }
 
-    public function getMonthlyCreditBudget(): ?float
-    {
-        return $this->monthlyCreditBudget === null ? null : (float) $this->monthlyCreditBudget;
-    }
-
-    public function setMonthlyCreditBudget(?float $credits): self
-    {
-        $this->monthlyCreditBudget = $credits === null || $credits <= 0 ? null : number_format($credits, 2, '.', '');
-        return $this;
-    }
-
     public function getCreatedAt(): DateTimeInterface
     {
         return $this->createdAt;
@@ -342,14 +322,6 @@ class WorkFolderEntity
     public function getTasks(): Traversable
     {
         return $this->tasks->getIterator();
-    }
-
-    /**
-     * @return Traversable<WorkFolderContactEntity>
-     */
-    public function getContacts(): Traversable
-    {
-        return $this->contacts->getIterator();
     }
 
     #[ORM\PreUpdate]

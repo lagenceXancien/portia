@@ -21,7 +21,6 @@ use PHPUnit\Framework\TestCase;
 use Shared\Domain\ValueObjects\Id;
 use Tests\Support\Fixtures;
 use Tests\Support\InMemoryLibraryItemRepository;
-use Tests\Support\InMemoryWorkFolderContactRepository;
 use Tests\Support\InMemoryWorkFolderContextBlockRepository;
 use Tests\Support\InMemoryWorkFolderItemRepository;
 use Tests\Support\InMemoryWorkFolderLinkRepository;
@@ -32,7 +31,6 @@ use WorkFolder\Application\Services\WorkFolderContextBuilder;
 use WorkFolder\Application\Services\WorkFolderContextIndexService;
 use WorkFolder\Application\Services\WorkFolderContextPackBuilder;
 use WorkFolder\Application\Services\WorkFolderContextRetrievalService;
-use WorkFolder\Domain\Entities\WorkFolderContactEntity;
 use WorkFolder\Domain\Entities\WorkFolderContextBlockEntity;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\Entities\WorkFolderItemEntity;
@@ -53,9 +51,6 @@ final class WorkFolderContextRetrievalIndexTest extends TestCase
         $project = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Charte graphique', $user))
             ->setParent($client)
             ->setSummary('Créer la charte du client.');
-        $contact = (new WorkFolderContactEntity($client, 'Yves Sieni'))
-            ->setEmail('yves@example.test')
-            ->setIsPrimary(true);
         $note = (new WorkFolderItemEntity($project, WorkFolderItemType::NOTE, 'Brief projet', $user))
             ->setBody('Le client veut un rendu premium et sobre.');
         $document = Fixtures::document($workspace, $user, 'Document de travail');
@@ -74,7 +69,6 @@ final class WorkFolderContextRetrievalIndexTest extends TestCase
             (new InMemoryWorkFolderRepository())->add($client)->add($project),
             (new InMemoryWorkFolderItemRepository())->add($note),
             (new InMemoryWorkFolderLinkRepository())->add($taskLink),
-            (new InMemoryWorkFolderContactRepository())->add($contact),
             (new InMemoryWorkFolderTaskRepository())->add($task),
             (new InMemoryLibraryItemRepository())->add($attachedDocument)
         );
@@ -85,7 +79,6 @@ final class WorkFolderContextRetrievalIndexTest extends TestCase
         self::assertContains('folder_profile', $types);
         self::assertContains('parent_folder_profile', $types);
         self::assertContains('folder_item', $types);
-        self::assertContains('client_contact', $types);
         self::assertContains('project_task', $types);
         self::assertContains('task_attached_link', $types);
         self::assertContains('linked_library_item', $types);
@@ -118,7 +111,6 @@ final class WorkFolderContextRetrievalIndexTest extends TestCase
             (new InMemoryWorkFolderRepository())->add($folder),
             new InMemoryWorkFolderItemRepository(),
             (new InMemoryWorkFolderLinkRepository())->add($link),
-            new InMemoryWorkFolderContactRepository(),
             new InMemoryWorkFolderTaskRepository(),
             (new InMemoryLibraryItemRepository())->add($document)
         )->extract($folder);
@@ -164,7 +156,6 @@ final class WorkFolderContextRetrievalIndexTest extends TestCase
             (new InMemoryWorkFolderRepository())->add($folder),
             new InMemoryWorkFolderItemRepository(),
             new InMemoryWorkFolderLinkRepository(),
-            new InMemoryWorkFolderContactRepository(),
             (new InMemoryWorkFolderTaskRepository())->add($task),
             new InMemoryLibraryItemRepository()
         )->extract($folder);
@@ -208,7 +199,6 @@ final class WorkFolderContextRetrievalIndexTest extends TestCase
                 (new InMemoryWorkFolderRepository())->add($folder),
                 $items,
                 new InMemoryWorkFolderLinkRepository(),
-                new InMemoryWorkFolderContactRepository(),
                 new InMemoryWorkFolderTaskRepository(),
                 new InMemoryLibraryItemRepository()
             ),
@@ -240,12 +230,12 @@ final class WorkFolderContextRetrievalIndexTest extends TestCase
         $store = new FakeVectorStore();
         $factory = new FakeEmbeddingFactory();
 
-        $contact = $this->block($folder, 'client_contact', 'contact-1', 'Contact principal', 'Yves Sieni est le contact principal. Email: yves@example.test', 0.9);
+        $note = $this->block($folder, 'folder_item', 'note-1', 'Notes de réunion', 'Le client préfère des synthèses courtes.', 0.9);
         $task = $this->block($folder, 'project_task', 'task-1', 'Préparer la proposition', 'La tâche prioritaire consiste à rédiger la proposition commerciale.', 0.8);
         $long = $this->block($folder, 'task_editor_document', 'doc-1', 'Document long', str_repeat('Contenu secondaire. ', 600), 0.6);
-        $repo->add($contact)->add($task)->add($long);
-        $store->upsert($contact->getId(), new Embedding(new EmbeddingMap(
-            '[[work_folder_context_block_id:' . (string) $contact->getId() . ']] Contact principal',
+        $repo->add($note)->add($task)->add($long);
+        $store->upsert($task->getId(), new Embedding(new EmbeddingMap(
+            '[[work_folder_context_block_id:' . (string) $task->getId() . ']] Préparer la proposition',
             [1.0]
         )));
 
@@ -257,11 +247,11 @@ final class WorkFolderContextRetrievalIndexTest extends TestCase
             $store
         );
 
-        $result = $retrieval->retrieve($folder, 'qui est le contact principal ?', 220);
+        $result = $retrieval->retrieve($folder, 'quelle est la tâche prioritaire ?', 220);
 
         self::assertSame('fresh', $result->indexStatus);
         self::assertGreaterThanOrEqual(1, $result->returnedCount);
-        self::assertSame('client_contact', $result->blocks[0]['type']);
+        self::assertSame('project_task', $result->blocks[0]['type']);
         self::assertSame(500, $result->budgetTokens);
         self::assertGreaterThanOrEqual($result->returnedCount, $result->candidateCount);
     }
@@ -305,11 +295,10 @@ final class WorkFolderContextRetrievalIndexTest extends TestCase
         InMemoryWorkFolderRepository $folders,
         InMemoryWorkFolderItemRepository $items,
         InMemoryWorkFolderLinkRepository $links,
-        InMemoryWorkFolderContactRepository $contacts,
         InMemoryWorkFolderTaskRepository $tasks,
         InMemoryLibraryItemRepository $libraryItems
     ): WorkFolderContextBlockExtractor {
-        return new WorkFolderContextBlockExtractor($folders, $items, $links, $contacts, $tasks, $libraryItems);
+        return new WorkFolderContextBlockExtractor($folders, $items, $links, $tasks, $libraryItems);
     }
 
     private function contextBuilder(WorkFolderEntity $folder): WorkFolderContextBuilder
@@ -320,7 +309,6 @@ final class WorkFolderContextRetrievalIndexTest extends TestCase
             $folders,
             new InMemoryWorkFolderItemRepository(),
             new InMemoryWorkFolderLinkRepository(),
-            new InMemoryWorkFolderContactRepository(),
             new InMemoryWorkFolderTaskRepository(),
             new InMemoryLibraryItemRepository()
         );
@@ -344,7 +332,6 @@ final class WorkFolderContextRetrievalIndexTest extends TestCase
                         $emptyFolders,
                         new InMemoryWorkFolderItemRepository(),
                         new InMemoryWorkFolderLinkRepository(),
-                        new InMemoryWorkFolderContactRepository(),
                         new InMemoryWorkFolderTaskRepository(),
                         new InMemoryLibraryItemRepository()
                     ),
