@@ -1,0 +1,10 @@
+{# « Avec le style du projet » (lot 8 of « Projets », mockup « Tout »): V5's switch in a menu row, its words then its
+   toggle. `model` is the Alpine expression it turns on and off. #}
+<label class="flex gap-3 items-center px-4 py-2 cursor-pointer" data-testid="project-style-switch">
+	<span class="flex flex-col min-w-0 grow">
+		<span class="text-sm font-medium">{{ __('With the project’s style') }}</span>
+		<span class="text-xs text-content-dimmed">{{ __('Logo, colours and tone') }}</span>
+	</span>
+	<input type="checkbox" class="sr-only peer" x-model="{{ model }}">
+	<span class="block relative w-9 h-5 rounded-3xl transition-colors shrink-0 bg-line peer-checked:bg-success peer-focus-visible:ring-2 peer-focus-visible:ring-line after:size-4 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4" aria-hidden="true"></span>
+</label>

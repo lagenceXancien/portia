@@ -14,6 +14,9 @@ export function studioProjectStore() {
     query: '',
     loading: false,
     loaded: false,
+    // The chosen project's style, and « Style du projet » (lot 8): off until turned on, or opened with it from « Créer ».
+    style: null,
+    withStyle: false,
 
     // Called by the Studio's chip, so only a Studio page reads its address.
     fromAddress() {
@@ -22,10 +25,11 @@ export function studioProjectStore() {
         return;
       }
 
+      const withStyle = new URLSearchParams(window.location.search).get('project_style') === '1';
       this.load().then(() => {
         const project = this.projects.find((candidate) => candidate.id === id);
         if (project) {
-          this.choose(project);
+          this.choose(project, withStyle);
         }
       });
     },
@@ -62,23 +66,45 @@ export function studioProjectStore() {
         : this.projects;
     },
 
-    choose(project) {
+    choose(project, withStyle = false) {
       this.id = project.id;
       this.name = project.name;
       this.path = project.path;
+      this.style = null;
+      this.withStyle = false;
       window.modal?.close();
+
+      return this.loadStyle(project.id, withStyle);
+    },
+
+    /** The project's style, read from the project: its logo, if any; nothing when it has none. */
+    loadStyle(id, withStyle = false) {
+      return api.get(`/work-folders/${id}`, {}, { errorHandler: false })
+        .then((response) => {
+          if (this.id !== id) return;
+          const kit = response.data?.client_profile?.brand_kit || {};
+          const logo = (kit.files || []).find((file) => file.role === 'logo')?.id || null;
+          const has = Boolean(logo || (kit.colors || []).length || String(kit.tone || '').trim());
+          this.style = has ? { logo } : null;
+          this.withStyle = has && withStyle;
+        })
+        .catch(() => {});
     },
 
     clear() {
       this.id = null;
       this.name = '';
       this.path = '';
+      this.style = null;
+      this.withStyle = false;
       window.modal?.close();
     },
   };
 }
 
-/** What a Studio adds to what it sends: the chosen project, or nothing. */
+/** What a Studio adds to what it sends: the chosen project (and « Style du projet » when on), or nothing. */
 export function studioProjectField(store) {
-  return store?.id ? { work_folder_id: store.id } : {};
+  if (!store?.id) return {};
+
+  return store.withStyle && store.style ? { work_folder_id: store.id, project_style: 1 } : { work_folder_id: store.id };
 }

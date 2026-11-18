@@ -91,7 +91,8 @@
 								<template x-for="link in brandKitFiles()" :key="link.id">
 									<div class="flex gap-2 items-center">
 										<span class="min-w-0 text-sm truncate grow" x-text="link.resolved_title || link.title"></span>
-										<select class="w-48 shrink-0 input" x-model="brandKitModel.roles[link.resource_id]" :aria-label="`{{ __('Role of')|e('js') }} ${link.resolved_title || link.title}`">
+										<div class="w-48 shrink-0">
+										<select class="input" x-model="brandKitModel.roles[link.resource_id]" :aria-label="`{{ __('Role of')|e('js') }} ${link.resolved_title || link.title}`">
 											<option value="">{{ __('Not in the kit') }}</option>
 											<option value="logo">{{ __('Logo') }}</option>
 											<option value="font">{{ __('Font') }}</option>
@@ -99,6 +100,7 @@
 											<option value="product">{{ __('Product photo') }}</option>
 											<option value="photo">{{ __('Photo') }}</option>
 										</select>
+										</div>
 									</div>
 								</template>
 							</div>

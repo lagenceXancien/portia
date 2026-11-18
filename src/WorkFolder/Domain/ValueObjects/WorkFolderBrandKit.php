@@ -85,6 +85,31 @@ final class WorkFolderBrandKit
         return $kit;
     }
 
+    /** The kit's logo, one of the project's images. */
+    public static function logoId(array $kit): ?string
+    {
+        foreach ($kit['files'] ?? [] as $file) {
+            if (($file['role'] ?? '') === 'logo') { return $file['id']; }
+        }
+        return null;
+    }
+
+    /**
+     * What « Avec le style du projet » adds to an image's or a video's prompt (lot 8 of « Projets »): the colours and
+     * the tone, and the logo when it rides along as a reference image. Empty when the kit says none of them.
+     */
+    public static function forPicture(array $kit, bool $withLogo = false): string
+    {
+        $parts = [];
+        if ($kit['colors'] ?? []) {
+            $parts[] = 'Use the brand colours ' . implode(', ', array_map(static fn (array $color): string => trim($color['name'] . ' ' . $color['hex']), $kit['colors']));
+        }
+        if (($kit['tone'] ?? '') !== '') { $parts[] = 'Mood: ' . $kit['tone']; }
+        if ($withLogo) { $parts[] = 'Place the brand logo from the reference image discreetly, unchanged'; }
+
+        return $parts === [] ? '' : implode('. ', $parts) . '.';
+    }
+
     /** The kit as the Agent reads it, in French, with the file ids it mounts. */
     public static function describe(array $kit, string $client): string
     {
