@@ -16,7 +16,10 @@
 			{% endfor %}
 		</div>
 
-		{% include "/snippets/project/add-menu.twig" %}
+		{# In a folder, « Nouveau » is in the bar above. #}
+		<template x-if="!inSubfolder()">
+			{% include "/snippets/project/add-menu.twig" %}
+		</template>
 	</div>
 
 	<template x-if="!inSubfolder()">

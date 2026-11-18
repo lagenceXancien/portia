@@ -233,3 +233,24 @@ describe('the mockup’s details (lot 3 of « Projets »)', () => {
     expect(state.selected).toEqual([]);
   });
 });
+
+describe('what the usage test of 18/11 asked (lot 3 of « Projets »)', () => {
+  beforeEach(() => {
+    mocks.data.mockClear();
+    mocks.get.mockReset();
+  });
+
+  it('leaves out the empty conversations the Editor opens, and says who sees the project, not the folder', () => {
+    const state = component();
+    state.filedItems = [
+      { id: 'chat-1', object: 'conversation', title: 'Editor - Plan', message_count: 0, updated_at: 3 },
+      { id: 'chat-2', object: 'conversation', title: 'Brief', message_count: 4, updated_at: 2 },
+    ];
+    expect(state.projectCards().map((card) => card.id)).toEqual(['chat-2']);
+
+    state.folder = { ...state.folder, access: { scope: 'PRIVATE', inherited_from: [{ id: 'root' }] } };
+    expect(state.accessText()).toBe('Only you');
+    state.folder = { ...state.folder, access: { scope: 'WORKSPACE' } };
+    expect(state.accessText()).toBe('The whole workspace');
+  });
+});

@@ -18,7 +18,7 @@
 
 			<template x-if="summaryEditing">
 				<div class="flex flex-col gap-2">
-					<textarea x-ref="projectSummary" class="input" rows="5" x-model="summaryDraft" aria-label="{{ p__('heading', 'What it is about') }}" @keydown.escape="summaryEditing = false"></textarea>
+					<textarea x-ref="projectSummary" class="input" rows="5" x-model="summaryDraft" x-init="$nextTick(() => { $el.focus(); $el.setSelectionRange($el.value.length, $el.value.length) })" aria-label="{{ p__('heading', 'What it is about') }}" @keydown.escape="summaryEditing = false"></textarea>
 					<div class="flex gap-2 justify-end">
 						<button type="button" class="button button-sm button-outline" @click="summaryEditing = false">{{ p__('button', 'Cancel') }}</button>
 						<button type="button" class="button button-sm" :processing="isProcessing" @click="saveSummary()" data-testid="project-summary-save">
@@ -66,10 +66,14 @@
 
 			<p class="py-2 text-sm text-content-dimmed" x-show="!loading.items && items.length === 0">{{ __('No note yet.') }}</p>
 
-			<button type="button" class="flex gap-2 items-center self-start py-2 mt-1 text-sm text-content-dimmed hover:text-content" @click="openCreateItem('note')" data-testid="project-note-add">
+			{# A note of one line, typed in place (↵), as in the mockup. #}
+			<label class="flex gap-2 items-center py-2 mt-1 text-sm text-content-dimmed">
 				<i class="text-lg ti ti-plus"></i>
-				{{ p__('button', 'Add a note') }}
-			</button>
+				<input type="text" class="p-0 text-sm font-normal bg-transparent border-0 shadow-none outline-none grow min-w-0 text-content placeholder:text-content-dimmed focus:outline-none focus-visible:outline-none focus:ring-0"
+					placeholder="{{ p__('placeholder', 'Add a note…') }}" aria-label="{{ p__('button', 'Add a note') }}"
+					x-model="noteDraft" :disabled="isProcessing" @keydown.enter.prevent="addNote()" data-testid="project-note-add">
+				<kbd aria-hidden="true" x-show="noteDraft.trim()">↵</kbd>
+			</label>
 		</div>
 	</div>
 </section>

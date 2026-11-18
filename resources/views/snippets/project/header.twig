@@ -10,19 +10,23 @@
 				<i class="ti ti-chevron-right" aria-hidden="true"></i>
 			</span>
 		</template>
-		<span class="truncate max-w-64 text-content" x-text="folder.name">{{ folder.name }}</span>
+		<template x-if="!inSubfolder()">
+			<span class="truncate max-w-64 text-content" x-text="folder.name">{{ folder.name }}</span>
+		</template>
 	</nav>
 
 	<div class="flex flex-wrap gap-4 justify-between items-start">
 		<div class="flex flex-col gap-1 min-w-0">
-			<h1 class="break-words" x-text="folder.name">{{ folder.name }}</h1>
+			<h1 class="break-words" x-text="projectName()">{{ folder.name }}</h1>
 
 			<p class="flex flex-wrap gap-x-2 gap-y-1 items-center text-sm text-content-dimmed" data-testid="project-meta">
-				<span class="inline-flex gap-1.5 items-center"><i class="ti" :class="accessIcon()"></i><span x-text="accessText()"></span></span>
-				<template x-if="!loading.links">
+				<template x-if="accessText()">
+					<span class="inline-flex gap-1.5 items-center"><i class="ti" :class="accessIcon()"></i><span x-text="accessText()"></span></span>
+				</template>
+				<template x-if="!loading.links && !inSubfolder()">
 					<span x-text="'· ' + creationsText()"></span>
 				</template>
-				<template x-if="projectCredits !== null">
+				<template x-if="projectCredits">
 					<span>· <button type="button" class="underline underline-offset-2 hover:text-content" @click="togglePane('details')" x-text="creditsText()"></button></span>
 				</template>
 				<template x-if="folder.updated_at || folder.created_at">

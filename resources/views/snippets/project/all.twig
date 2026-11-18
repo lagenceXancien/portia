@@ -101,7 +101,7 @@
 
 	<p class="text-xs text-content-dimmed" x-show="projectCards().some((card) => card.movable)">
 		<span x-show="children.length > 0">{{ __('Drag a creation onto a folder to file it there.') }}</span>
-		{{ __('Hold ⇧ to pick several.') }}
+		{{ __('Hold :key to pick several.')|replace({':key': '<kbd>⇧</kbd>'})|raw }}
 	</p>
 
 	{# What is picked, and what to do with it: the montage bar's look (snippets/montage-pick-bar.twig). #}
