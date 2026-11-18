@@ -44,7 +44,7 @@ export const BLOCKS = {
  */
 export function blockFamilies() {
     return [
-        [__('People do'), ['task', 'meeting', 'document', 'present', 'ask']],
+        [__('People do'), ['task', 'meeting', 'document', 'ask']],
         [__('Someone decides'), ['approval', 'choice', 'designate', 'share', 'client']],
         [__('Portia does'), ['agent', 'notify', 'folder']],
         [__('Chain'), ['if', 'each', 'together', 'race', 'wait']],
