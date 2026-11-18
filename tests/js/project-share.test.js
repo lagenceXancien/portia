@@ -50,9 +50,12 @@ describe('« Partager » (lot 5 of « Projets »)', () => {
 
     expect(mocks.put).toHaveBeenCalledWith('/access/work_folder/p1/members/ben', { role: 'editor' }, { errorHandler: false });
     expect(share.picked).toEqual([]);
+    // No e-mail leaves: the window says who now has access.
+    expect(share.notice).toBe(':name now has access.'.replace(':name', 'Ben Diallo'));
+    expect(share.ownerEmail()).toBe('yves@example.test');
   });
 
-  it('takes an access away at once, with « Undo » giving it back', async () => {
+  it('takes an access away at once, with « Undo » in the window giving it back', async () => {
     mocks.get.mockResolvedValue({ data: access([{ user: awa, role: 'VIEWER' }]) });
     const share = projectShare();
     await share.openFor({ kind: 'project', id: 'p1', name: 'Promo', team: { id: 't1', name: 'Lucioles' } });
@@ -60,9 +63,10 @@ describe('« Partager » (lot 5 of « Projets »)', () => {
     await share.remove(share.grants()[0]);
 
     expect(mocks.delete).toHaveBeenCalledWith('/access/work_folder/p1/members/awa');
-    const [, , undo] = mocks.show.mock.calls[0];
-    await undo.run();
+    expect(share.removedText()).toBe(':name no longer has access.'.replace(':name', 'Awa Mensah'));
+    await share.undoRemove();
     expect(mocks.put).toHaveBeenCalledWith('/access/work_folder/p1/members/awa', { role: 'viewer' });
+    expect(share.removed).toBe(null);
     // In a team, the project is not offered to another one.
     expect(share.canEntrust()).toBe(false);
   });

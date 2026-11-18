@@ -51477,27 +51477,14 @@ msgstr "Les personnes du projet"
 msgid ":list and :last"
 msgstr ":list et :last"
 
-msgid "Invited."
-msgstr "Invitation envoyée."
-
-msgid ":count people invited."
-msgstr ":count personnes invitées."
-
 msgid "Some people could not be invited. They are still chosen: try again."
 msgstr "Certaines personnes n’ont pas pu être invitées. Elles restent choisies : réessayez."
-
-msgid "Confided to the team « :name »."
-msgstr "Confié à l’équipe « :name »."
 
 msgid "With the project"
 msgstr "Comme le projet"
 
 msgid "Invite to this folder only"
 msgstr "Inviter à ce dossier seulement"
-
-msgctxt "placeholder"
-msgid "Add people by name or e-mail"
-msgstr "Ajouter des personnes par nom ou e-mail"
 
 msgctxt "label"
 msgid "People to invite"
@@ -51553,3 +51540,20 @@ msgstr "Lien copié"
 msgctxt "button"
 msgid "Copy the link"
 msgstr "Copier le lien"
+
+msgctxt "placeholder"
+msgid "Add by name or e-mail"
+msgstr "Ajouter par nom ou e-mail"
+
+msgid ":name now has access."
+msgstr ":name a maintenant accès."
+
+msgid ":count people now have access."
+msgstr ":count personnes ont maintenant accès."
+
+msgid ":name no longer has access."
+msgstr ":name n’a plus accès."
+
+msgctxt "button"
+msgid "Remove the access"
+msgstr "Retirer l’accès"
