@@ -14,6 +14,8 @@ import { accessSummary } from './access-summary.js';
 export function libraryWorkFolderLinkBindings() {
     return {
         currentResource: null,
+        // Filed with it (a chat message's creations, « Ranger ailleurs »).
+        otherResources: [],
         workFoldersForLink: [],
         workFoldersForLinkLoaded: false,
         isLoadingWorkFoldersForLink: false,
@@ -40,12 +42,13 @@ export function libraryWorkFolderLinkBindings() {
                 : this.workFoldersForLink;
         },
 
-        openWorkFolderLinkModal(resource) {
+        openWorkFolderLinkModal(resource, others = []) {
             if (!resource?.id) {
                 return;
             }
 
             this.currentResource = resource;
+            this.otherResources = others.filter((other) => other?.id && other.id !== resource.id);
             this.libraryWorkFolderLink = { folder: null, query: '', preview: null, previewing: false };
             this.fetchWorkFoldersForLink();
             window.modal.open('library-work-folder-link-modal');
@@ -117,6 +120,14 @@ export function libraryWorkFolderLinkBindings() {
                     folder_id: folder.id,
                     fingerprint: preview.fingerprint,
                 }, { errorHandler: false });
+                // The others go with it, each after its own preview.
+                for (const other of this.otherResources) {
+                    const its = (await api.post(`/access/library_item/${other.id}/move-preview`, { folder_id: folder.id }, { errorHandler: false })).data;
+                    if (its.from_folder_id !== its.to_folder_id) {
+                        await api.post(`/access/library_item/${other.id}/move`, { folder_id: folder.id, fingerprint: its.fingerprint }, { errorHandler: false });
+                    }
+                }
+                this.otherResources = [];
                 window.modal.close('library-work-folder-link-modal');
                 toast.success(__('Filed in « :name ».').replace(':name', folder.name));
                 this.currentResource = null;

@@ -51868,3 +51868,37 @@ msgstr "Le fournisseur d’IA n’a pas pu traiter cette demande."
 
 msgid "The AI provider could not be reached. Please try again."
 msgstr "Le fournisseur d’IA est injoignable. Réessayez."
+
+msgctxt "label"
+msgid "File in"
+msgstr "Ranger dans"
+
+msgid "Each image is filed in"
+msgstr "Chaque image est rangée dans"
+
+msgid "Each video is filed in"
+msgstr "Chaque vidéo est rangée dans"
+
+msgid "Each track is filed in"
+msgstr "Chaque morceau est rangé dans"
+
+msgctxt "tab"
+msgid "Earlier in this project"
+msgstr "Plus tôt dans ce projet"
+
+msgctxt "tab"
+msgid "All my creations"
+msgstr "Toutes mes créations"
+
+msgid "Everything this conversation makes is filed in « :name »."
+msgstr "Tout ce que cette conversation crée est rangé dans « :name »."
+
+msgid "Filed in"
+msgstr "Rangée dans"
+
+msgctxt "several"
+msgid "Filed in"
+msgstr "Rangées dans"
+
+msgid "File elsewhere"
+msgstr "Ranger ailleurs"

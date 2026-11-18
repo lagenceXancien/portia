@@ -1,0 +1,27 @@
+{# « Ranger dans » and « Avec le style du projet » in the Studio's Réglages (mockup « Studio », lots 2 and 8 of
+   « Projets »): the composer's chips as rows here too, on the same store. `plan` says the Studio: the music one has no
+   style, the video one takes the colours and the tone only. #}
+<div class="flex flex-col gap-2" data-testid="studio-settings-project">
+	<label>
+		<i class="text-xl ti ti-folder"></i>
+		<span>{{ p__('label', 'File in') }}</span>
+	</label>
+
+	<button type="button" class="flex gap-2 items-center px-3 h-10 text-sm rounded-xl border text-start border-line hover:bg-intermediate" @click="$store.studioProject.open()">
+		<span class="min-w-0 truncate grow" :class="$store.studioProject.id ? '' : 'text-content-dimmed'" x-text="$store.studioProject.id ? ($store.studioProject.path || $store.studioProject.name) : `{{ __('No project')|e('js') }}`"></span>
+		<span class="text-xs font-semibold shrink-0 text-content-dimmed" x-text="$store.studioProject.id ? `{{ __('Change')|e('js') }}` : `{{ __('Choose')|e('js') }}`"></span>
+	</button>
+
+	{% if plan|default('') in ['imagine', 'video'] %}
+		<template x-if="$store.studioProject.style">
+			<label class="flex gap-3 items-center mt-2 font-normal cursor-pointer" data-testid="studio-settings-style">
+				<span class="flex flex-col min-w-0 grow">
+					<span class="text-sm font-semibold">{{ __('With the project’s style') }}</span>
+					<span class="text-xs text-content-dimmed" x-text="`{{ (plan == 'video' ? __('Colours and tone of « :name »') : __('Logo, colours and tone of « :name »'))|e('js') }}`.replace(':name', $store.studioProject.name)"></span>
+				</span>
+				<input type="checkbox" class="sr-only peer" x-model="$store.studioProject.withStyle">
+				<span class="block relative w-9 h-5 rounded-3xl transition-colors shrink-0 bg-line peer-checked:bg-success peer-focus-visible:ring-2 peer-focus-visible:ring-line after:size-4 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4" aria-hidden="true"></span>
+			</label>
+		</template>
+	{% endif %}
+</div>
