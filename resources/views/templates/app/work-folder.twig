@@ -1294,7 +1294,7 @@
 									<i class="text-xl ti ti-external-link"></i>
 								</a>
 
-								<button type="button" class="flex shrink-0 justify-center items-center size-8 rounded-xl text-xl text-content-dimmed hover:bg-line-dimmed hover:text-content hover:border hover:border-line" @click="modal.close(); openEditLink(link)" x-tooltip.raw="{{ p__('button', 'Edit') }}" aria-label="{{ p__('button', 'Edit') }}">
+								<button type="button" class="flex shrink-0 justify-center items-center size-8 rounded-xl text-xl text-content-dimmed hover:bg-line-dimmed hover:text-content hover:border hover:border-line" x-show="!link.filed" @click="modal.close(); openEditLink(link)" x-tooltip.raw="{{ p__('button', 'Edit') }}" aria-label="{{ p__('button', 'Edit') }}">
 									<i class="text-xl ti ti-pencil"></i>
 								</button>
 							</div>

@@ -3,6 +3,7 @@
 import '../../css/studio-cinema.css';
 import { takeStudioPrompt } from './studio-handoff.js';
 import Alpine from 'alpinejs';
+import { studioProjectField } from './studio-project.js';
 import api from './api';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
@@ -1189,6 +1190,8 @@ export function videoView() {
                 prompt: this.cinemaPrompt(this.styledPrompt(this.prompt)),
                 negative_prompt: this.negativePrompt,
                 model: this.adapter.model.key || null,
+                // The project chosen on the page (lot 2 of « Projets »).
+                ...studioProjectField(Alpine.store('studioProject')),
             };
 
             if (this.sourceVideo?.id) {
