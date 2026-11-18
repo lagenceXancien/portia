@@ -183,8 +183,7 @@ export function instructionStarter(agentId, prompt, name = '') {
 export function startsChoices() {
     return [
         ['', __('By hand, from a folder')],
-        ['folder.created|client', __('When a client folder is created')],
-        ['folder.created|project', __('When a project is created')],
+        ['folder.created|top', __('When a project is created')],
         ['folder.created|', __('When a folder is created')],
         ['folder.document_added|', __('When a document is added to the folder')],
         ['meeting.transcribed|', __('When a meeting is transcribed')],
@@ -194,7 +193,7 @@ export function startsChoices() {
 
 export const startsKey = (starts) => (starts?.event ? `${starts.event}|${starts.folder_type || ''}` : '');
 
-/** « When a client folder is created »: what starts it, in words; empty when launched by hand. */
+/** « When a project is created »: what starts it, in words; empty when launched by hand. */
 export function startsText(starts) {
     if (starts?.event === 'schedule') {
         // On a date (08/11), written as the server reads it back.

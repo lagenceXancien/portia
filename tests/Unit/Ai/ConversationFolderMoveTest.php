@@ -16,8 +16,8 @@ final class ConversationFolderMoveTest extends TestCase
     public function testANewConversationStartsInItsFolderAndAnOngoingOneMovesOnlyOnceConfirmed(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $prospect = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Ivoire Boissons', $user);
-        $other = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Autre client', $user);
+        $prospect = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Ivoire Boissons', $user);
+        $other = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Autre client', $user);
 
         $fresh = Fixtures::conversation($workspace, $user);
         self::assertFalse(GenerateMessageCommandHandler::movesFolder($fresh, $prospect), 'new and empty: it starts there');

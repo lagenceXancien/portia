@@ -37,7 +37,7 @@ final class RoutineEventsTest extends TestCase
     public function testEachNewEventIsEmittedOnceWithItsFolderAndThoseAboveIt(): void
     {
         [$store, $events, $workspace, $owner, $em] = $this->setUpEvents();
-        $client = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Acme', $owner);
+        $client = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Acme', $owner);
         $project = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Site', $owner))->setParent($client);
 
         // A transcript linked to the project: a document added, and a meeting transcribed.
@@ -76,7 +76,7 @@ final class RoutineEventsTest extends TestCase
     {
         [$store, , $workspace, $owner, $em] = $this->setUpEvents();
         $events = new MissionSourceEvents($store, new RuntimeProfile(['enabled' => false]), $em);
-        $client = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Acme', $owner);
+        $client = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Acme', $owner);
         $project = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Site', $owner))->setParent($client);
         $task = new WorkFolderTaskEntity($project, 'Livrer', Fixtures::document($workspace, $owner, 'Livrer'), $owner);
         $task->setStatus(WorkFolderTaskStatus::DONE);

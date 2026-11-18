@@ -3,7 +3,7 @@
 <li>
 	<button type="button" class="menu-item" @click="closeMenu(); openCreateChildProject()">
 		<i class="ti ti-folder-plus"></i>
-		<span x-text="item.type === 'client' ? `{{ p__('button', 'New project') }}` : `{{ p__('button', 'New subfolder') }}`">{{ p__('button', 'New project') }}</span>
+		<span x-text="item.type === 'team' ? `{{ p__('button', 'New project') }}` : `{{ p__('button', 'New subfolder') }}`">{{ p__('button', 'New subfolder') }}</span>
 	</button>
 </li>
 

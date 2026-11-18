@@ -46,10 +46,11 @@ class WorkFolderResource implements JsonSerializable
                 'name' => $ancestor->getName(),
             ]);
         }
-        $rootClient = $folder->getRootClient();
-        $readableRoot = $ancestors[0]['id'] ?? null;
-        if ($rootClient !== null && $rootClient !== $folder && $readableRoot !== (string) $rootClient->getId()) {
-            $rootClient = null;
+        // The Projet it belongs to (lot 1 of « Projets », 18/11), when the reader sees that far up.
+        $rootProject = $folder->getRootProject();
+        $readableIds = array_column($ancestors, 'id');
+        if ($rootProject !== null && $rootProject !== $folder && !in_array((string) $rootProject->getId(), $readableIds, true)) {
+            $rootProject = null;
         }
 
         $data = [
@@ -68,11 +69,12 @@ class WorkFolderResource implements JsonSerializable
             ] : null,
             'ancestors' => $ancestors,
             'depth' => count($folder->getAncestors()),
-            'root_client' => $rootClient ? [
-                'id' => (string) $rootClient->getId(),
-                'name' => $rootClient->getName(),
+            'root_project' => $rootProject ? [
+                'id' => (string) $rootProject->getId(),
+                'name' => $rootProject->getName(),
             ] : null,
-            'client_profile' => $folder->getType() === WorkFolderType::CLIENT ? [
+            // A Projet's profile and brand kit (former client profile; its style comes with lot 8).
+            'client_profile' => $folder->isProjet() ? [
                 'id' => (string) $folder->getId(),
                 'name' => $folder->getName(),
                 'website' => $folder->getClientWebsite(),
@@ -121,7 +123,6 @@ class WorkFolderResource implements JsonSerializable
         }
 
         return match ($folder->getType()) {
-            WorkFolderType::CLIENT => p__('input-value', 'Client folder'),
             WorkFolderType::PROJECT => p__('input-value', 'Project folder'),
             WorkFolderType::TEAM => $folder->getWorkspace()->getTeamLabels()['singular'] ?? p__('input-value', 'Team'),
         };

@@ -224,7 +224,7 @@ final class WorkFolderContextToolTest extends TestCase
     public function testContextBuilderIncludesClientProjectAndTaskHierarchy(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $client = (new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'ADS', $user))
+        $client = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'ADS', $user))
             ->setSummary('Client context.')
             ->setClientIndustry('Conseil')
             ->setClientWebsite('https://ads.example')
@@ -300,7 +300,7 @@ final class WorkFolderContextToolTest extends TestCase
     public function testClientWorkFolderContextStripsLegacyCommercialSignals(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $client = (new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'ADS', $user))
+        $client = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'ADS', $user))
             ->setSummary('Client knowledge context.')
             ->setClientIndustry('Conseil')
             ->setClientWebsite('https://ads.example')

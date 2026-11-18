@@ -45,7 +45,7 @@ final class WorkFolderContextRetrievalIndexTest extends TestCase
     public function testExtractorCreatesTypedBlocksAndChunksLongEditorDocuments(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $client = (new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'ADS', $user))
+        $client = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'ADS', $user))
             ->setSummary('Client assurance.')
             ->setClientPrimaryNeed('Structurer une charte graphique cohérente.');
         $project = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Charte graphique', $user))

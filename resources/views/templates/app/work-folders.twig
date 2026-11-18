@@ -27,7 +27,7 @@
 			<h1>{{ p__('heading', 'Work folders') }}</h1>
 
 			<p class="text-content-dimmed text-sm">
-				{{ __('Organize your clients, projects, notes, linked items and AI outputs in context-aware folders.') }}
+				{{ __('Organize your projects, notes, linked items and AI outputs in context-aware folders.') }}
 			</p>
 		</div>
 
@@ -58,7 +58,6 @@
 					{ value: 'shared_with_me', label: __('Shared with me') },
 				] },
 				{ model: 'type', label: p__('label', 'Type'), options: [
-					{ value: 'client', label: p__('folder-type', 'Clients') },
 					{ value: 'project', label: p__('folder-type', 'Projects') },
 					{ value: 'team', label: p__('folder-type', 'Teams') },
 				] },
@@ -71,7 +70,7 @@
 		<template x-if="!isLoading && folders.length === 0">
 			{% include "sections/empty.twig" with {
 				title: p__('heading', 'No folders found'),
-				message: __('Create a client or project folder to group context, notes, linked items and AI outputs.'),
+				message: __('Create a project to group context, notes, linked items and AI outputs.'),
 				reset: __('No folders match your search.')
 			} %}
 		</template>
@@ -125,7 +124,7 @@
 								<i class="ti text-lg" :class="expanded[folder.id] === 'loading' ? 'ti-loader-2 animate-spin' : (isExpanded(folder) ? 'ti-chevron-down' : 'ti-chevron-right')" aria-hidden="true"></i>
 							</button>
 						</template>
-						<x-avatar :icon="{ client: 'building', team: 'building-community' }[folder.type] || 'folder'"></x-avatar>
+						<x-avatar :icon="{ team: 'building-community' }[folder.type] || 'folder'"></x-avatar>
 
 						<div class="min-w-0">
 							<div class="line-clamp-1" x-text="folder.name"></div>
@@ -265,19 +264,13 @@
 					{# What it is, what it is called, then what frames it -- the essential first, the rest marked optional. #}
 					<div class="grid gap-6">
 						{# Another type, another place: the parent picked for the previous type no longer applies. #}
-						<fieldset @change="model.parent_id = ''">
+						<fieldset @change="model.parent_id = ''" x-show="canCreateTeam">
 							<legend class="mb-1 label">{{ p__('label', 'Type') }}</legend>
-							<div class="grid gap-2" :class="canCreateTeam ? 'sm:grid-cols-3' : 'sm:grid-cols-2'">
-								<label class="flex gap-3 items-start p-3.5 font-normal rounded-xl border transition-colors cursor-pointer border-line-dimmed hover:border-line has-[:checked]:border-content has-[:checked]:bg-intermediate has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-line">
-									<input type="radio" class="sr-only" name="work-folder-type" value="client" x-model="model.type">
-									<i class="mt-0.5 text-lg ti ti-building" aria-hidden="true"></i>
-									<span><span class="block text-sm font-medium">{{ p__('input-value', 'Client folder') }}</span><span class="block text-xs text-content-dimmed">{{ __('A company or a person.') }}</span></span>
-								</label>
-
+							<div class="grid gap-2 sm:grid-cols-2">
 								<label class="flex gap-3 items-start p-3.5 font-normal rounded-xl border transition-colors cursor-pointer border-line-dimmed hover:border-line has-[:checked]:border-content has-[:checked]:bg-intermediate has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-line">
 									<input type="radio" class="sr-only" name="work-folder-type" value="project" x-model="model.type">
 									<i class="mt-0.5 text-lg ti ti-folder" aria-hidden="true"></i>
-									<span><span class="block text-sm font-medium">{{ p__('input-value', 'Project folder') }}</span><span class="block text-xs text-content-dimmed">{{ __('A job, usually under a client.') }}</span></span>
+									<span><span class="block text-sm font-medium">{{ p__('input-value', 'Project folder') }}</span><span class="block text-xs text-content-dimmed">{{ __('A project, or a folder inside one.') }}</span></span>
 								</label>
 
 								{# A team (trou n°7): offered to the workspace owner and managers only. #}
@@ -285,7 +278,7 @@
 									<label class="flex gap-3 items-start p-3.5 font-normal rounded-xl border transition-colors cursor-pointer border-line-dimmed hover:border-line has-[:checked]:border-content has-[:checked]:bg-intermediate has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-line">
 										<input type="radio" class="sr-only" name="work-folder-type" value="team" x-model="model.type">
 										<i class="mt-0.5 text-lg ti ti-building-community" aria-hidden="true"></i>
-										<span><span class="block text-sm font-medium" x-text="$store.workspace.team_labels?.singular || '{{ p__('input-value', 'Team')|e('js') }}'"></span><span class="block text-xs text-content-dimmed">{{ __('A group of people and its clients. Only its members see it.') }}</span></span>
+										<span><span class="block text-sm font-medium" x-text="$store.workspace.team_labels?.singular || '{{ p__('input-value', 'Team')|e('js') }}'"></span><span class="block text-xs text-content-dimmed">{{ __('A group of people and its projects. Only its members see it.') }}</span></span>
 									</label>
 								</template>
 							</div>
@@ -293,23 +286,13 @@
 
 						<div>
 							<label for="work-folder-name">{{ p__('label', 'Name') }}</label>
-							<input id="work-folder-name" type="text" class="mt-2 input" required x-model="model.name" placeholder="{{ __('e.g. Acme client') }}" autocomplete="off">
-						</div>
-
-						<div x-show="model.type === 'client' && teams().length">
-							<label for="work-folder-unit" x-text="$store.workspace.team_labels?.singular || '{{ p__('input-value', 'Team')|e('js') }}'"></label>
-							<select id="work-folder-unit" class="mt-2 input" x-model="model.parent_id" :disabled="model.type !== 'client'">
-								<option value="">{{ p__('input-value', 'At the top') }}</option>
-								<template x-for="unit in teams()" :key="unit.id">
-									<option :value="unit.id" x-text="unit.name || unit.path"></option>
-								</template>
-							</select>
+							<input id="work-folder-name" type="text" class="mt-2 input" required x-model="model.name" placeholder="{{ __('e.g. Christmas promo') }}" autocomplete="off">
 						</div>
 
 						<div x-show="model.type === 'project'">
 							<label for="work-folder-parent">{{ p__('label', 'Inside folder') }}</label>
 							<select id="work-folder-parent" class="mt-2 input" x-model="model.parent_id" :disabled="model.type !== 'project'">
-								<option value="">{{ p__('input-value', 'No parent — unfiled') }}</option>
+								<option value="">{{ p__('input-value', 'At the top') }}</option>
 								<template x-for="root in rootFolders" :key="root.id">
 									<option :value="root.id" x-text="root.path"></option>
 								</template>
@@ -321,23 +304,6 @@
 							<div>
 								<h3 class="text-sm font-semibold">{{ p__('heading', 'To frame the folder') }}</h3>
 								<p class="mt-0.5 text-xs text-content-dimmed">{{ __('Optional: the AI uses it as context.') }}</p>
-							</div>
-
-							<div class="grid gap-4 sm:grid-cols-2" x-show="model.type === 'client'">
-								<div>
-									<label for="work-folder-industry">{{ p__('label', 'Activity') }}</label>
-									<input id="work-folder-industry" type="text" class="mt-2 input" x-model="model.industry" placeholder="{{ __('e.g. Real estate') }}">
-								</div>
-
-								<div>
-									<label for="work-folder-website">{{ p__('label', 'Website') }}</label>
-									<input id="work-folder-website" type="url" class="mt-2 input" x-model="model.website" placeholder="https://">
-								</div>
-							</div>
-
-							<div x-show="model.type === 'client'">
-								<label for="work-folder-primary-need">{{ p__('label', 'Main need') }}</label>
-								<textarea id="work-folder-primary-need" class="mt-2 input" rows="2" x-model="model.primary_need" placeholder="{{ __('e.g. Structure client follow-up and deliverables') }}"></textarea>
 							</div>
 
 							<div>

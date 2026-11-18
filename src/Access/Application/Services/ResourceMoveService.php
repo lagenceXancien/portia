@@ -146,9 +146,7 @@ final class ResourceMoveService
                 }
             }
             if (!(new WorkFolderPlacement())->allows($resource->getType(), $newFolder?->getType())) {
-                throw new DomainException($resource->getType() === WorkFolderType::TEAM
-                    ? 'A team stays at the top of the workspace.'
-                    : 'A client folder sits at the top of the workspace or in a team.');
+                throw new DomainException('A team stays at the top of the workspace.');
             }
             $sameWorkspace = $newFolder?->getWorkspace()->getId()->equals($resource->getWorkspace()->getId());
             if ($newFolder !== null && !$sameWorkspace) {

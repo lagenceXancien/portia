@@ -2790,7 +2790,7 @@ ${edit.text}`;
                 return __('Folder');
             }
 
-            return folder.type_label || (folder.type === 'client' ? __('Client folder') : __('Project folder'));
+            return folder.type_label || __('Project folder');
         },
 
         workFolderContextDescription(folder = null) {
@@ -2803,7 +2803,7 @@ ${edit.text}`;
                 return path || folder.parent.name;
             }
 
-            return folder.summary || folder.client_profile?.industry || '';
+            return folder.summary || '';
         },
 
         openMemorySaveModal(message) {

@@ -82,8 +82,10 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
             );
         }
 
-        if (property_exists($params, 'type') && $params->type) {
-            $folders = $folders->filterByType(WorkFolderType::from($params->type));
+        // An old « ?type=client » (lot 1 of « Projets », 18/11) is no type any more: the list is not narrowed.
+        $type = property_exists($params, 'type') ? WorkFolderType::tryFrom((string) $params->type) : null;
+        if ($type !== null) {
+            $folders = $folders->filterByType($type);
         }
 
         if (property_exists($params, 'status') && $params->status) {
@@ -184,8 +186,7 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
     ): WorkFolderRepositoryInterface {
         return match ($view) {
             'actionable' => $folders->filterActionable(),
-            'clients', 'systems' => $folders->filterByType(WorkFolderType::CLIENT),
-            'projects' => $folders->filterByType(WorkFolderType::PROJECT),
+            'projects', 'clients', 'systems' => $folders->filterByType(WorkFolderType::PROJECT),
             'unfiled' => $folders->filterUnfiled(),
             'shared_with_me' => $user ? $folders->excludeOwnedBy($user) : $folders->filterById([]),
             'trash' => $folders,

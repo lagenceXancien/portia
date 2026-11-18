@@ -10,7 +10,7 @@ test('A routine can start on a transcript, the client’s answer, a task done or
   const headers = { Origin: baseURL ?? '', 'X-CSRF-Token': csrf };
   await page.request.put('/api/account', { headers, data: { language: 'fr-FR' } });
   const stamp = Date.now();
-  const client = await (await page.request.post('/api/work-folders', { headers, data: { name: `Client déclencheurs ${stamp}`, type: 'client' } })).json();
+  const client = await (await page.request.post('/api/work-folders', { headers, data: { name: `Client déclencheurs ${stamp}`, type: 'project' } })).json();
   await page.reload();
 
   await page.getByRole('button', { name: 'Nouvelle routine' }).click();

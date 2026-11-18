@@ -73,7 +73,7 @@
 				</button>
 			</div>
 
-			<p class="text-sm text-content-dimmed">{{ __('Members see this team, its clients and their folders. The others do not see it.') }}</p>
+			<p class="text-sm text-content-dimmed">{{ __('Members see this team, its projects and their folders. The others do not see it.') }}</p>
 
 			<p class="text-sm badge w-fit" x-show="wholeWorkspace">{{ __('Shared with the whole workspace: every member sees it.') }}</p>
 
@@ -271,17 +271,15 @@
 					<section class="flex flex-col gap-3 min-w-0" x-show="children.length > 0">
 						<div class="flex gap-4 justify-between items-center">
 							<h2 class="text-sm font-semibold">
-								<span x-text="folder.type === 'client' ? `{{ p__('heading', 'Projects') }}` : `{{ p__('heading', 'Subfolders') }}`">{{ p__('heading', 'Projects') }}</span>
+								<span>{{ p__('heading', 'Subfolders') }}</span>
 								<span class="ms-1 font-normal text-content-dimmed" x-show="children.length > 0" x-text="children.length"></span>
 							</h2>
 
 							<button type="button" class="button button-sm button-outline pe-3 shrink-0" @click="openCreateChildProject()">
 								<i class="ti ti-plus"></i>
-								<span x-text="folder.type === 'client' ? `{{ p__('button', 'Project') }}` : `{{ p__('button', 'Subfolder') }}`">{{ p__('button', 'Project') }}</span>
+								<span x-text="folder.type === 'team' ? `{{ p__('button', 'Project') }}` : `{{ p__('button', 'Subfolder') }}`">{{ p__('button', 'Subfolder') }}</span>
 							</button>
 						</div>
-
-						<p class="text-sm text-content-dimmed" x-show="!loading.children && children.length === 0">{{ __('Create a project when real work needs to get done for this client.') }}</p>
 
 						<ul class="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
 							<template x-for="child in visibleChildren()" :key="child.id">
@@ -304,15 +302,15 @@
 					<section class="flex flex-col gap-4 min-w-0">
 						<div class="flex gap-4 justify-between items-center">
 							<h2 class="text-sm font-semibold">
-								<span x-text="folder.type === 'client' ? `{{ p__('heading', 'Projects') }}` : `{{ p__('heading', 'Clients') }}`"></span>
+								<span>{{ p__('heading', 'Projects') }}</span>
 								<span class="font-normal ms-1 text-content-dimmed" x-show="children.length > 0" x-text="children.length"></span>
 							</h2>
 							<button type="button" class="button button-sm button-outline pe-3 shrink-0" @click="openCreateChildProject()">
 								<i class="ti ti-plus"></i>
-								<span x-text="folder.type === 'client' ? `{{ p__('button', 'Project') }}` : `{{ p__('button', 'Subfolder') }}`">{{ p__('button', 'Project') }}</span>
+								<span x-text="folder.type === 'team' ? `{{ p__('button', 'Project') }}` : `{{ p__('button', 'Subfolder') }}`">{{ p__('button', 'Subfolder') }}</span>
 							</button>
 						</div>
-						<p class="text-sm text-content-dimmed" x-show="!loading.children && children.length === 0">{{ __('Create a project when real work needs to get done for this client.') }}</p>
+						<p class="text-sm text-content-dimmed" x-show="!loading.children && children.length === 0">{{ __('Create a project to start the team’s work.') }}</p>
 						{% include "/snippets/tracking.twig" with {
 							url: '`/work-folders/${folder.id}/tracking`',
 							children: "''",
@@ -689,8 +687,8 @@
 			<x-form>
 				<form class="modal flex flex-col gap-6" @submit.prevent="saveFolderProfile()">
 					<div class="flex justify-between items-center">
-						<h2 class="text-xl" x-text="folder.type === 'project' ? '{{ p__('heading', 'Edit project context')|e('js') }}' : '{{ p__('heading', 'Edit client profile')|e('js') }}'">
-							{{ p__('heading', 'Edit client profile') }}
+						<h2 class="text-xl" x-text="folder.type === 'project' ? '{{ p__('heading', 'Edit project context')|e('js') }}' : '{{ p__('heading', 'Edit the team')|e('js') }}'">
+							{{ p__('heading', 'Edit project context') }}
 						</h2>
 						{% include "snippets/modal-close.twig" %}
 					</div>
@@ -701,18 +699,6 @@
 							<input id="work-folder-profile-name" type="text" class="mt-2 input" required x-model="folderProfileModel.name" placeholder="{{ __('e.g. ADS or ADS brand guidelines') }}">
 						</div>
 
-						<div class="grid gap-4 sm:grid-cols-2" x-show="folder.type === 'client'">
-							<div>
-								<label for="work-folder-profile-industry">{{ p__('label', 'Activity') }}</label>
-								<input id="work-folder-profile-industry" type="text" class="mt-2 input" x-model="folderProfileModel.industry" placeholder="{{ __('e.g. Insurance, SaaS, e-commerce') }}">
-							</div>
-
-							<div>
-								<label for="work-folder-profile-website">{{ p__('label', 'Website') }}</label>
-								<input id="work-folder-profile-website" type="url" class="mt-2 input" x-model="folderProfileModel.website" placeholder="https://">
-							</div>
-						</div>
-
 						<div>
 							<label for="work-folder-profile-status">{{ p__('label', 'Status') }}</label>
 							<select id="work-folder-profile-status" class="mt-2 input" x-model="folderProfileModel.status">
@@ -721,13 +707,8 @@
 							</select>
 						</div>
 
-						<div x-show="folder.type === 'client'">
-							<label for="work-folder-profile-primary-need">{{ p__('label', 'Main need') }}</label>
-							<textarea id="work-folder-profile-primary-need" class="mt-2 input" rows="3" x-model="folderProfileModel.primary_need" placeholder="{{ __('Describe the main need, the constraints and the expected outcome') }}"></textarea>
-						</div>
-
-						{# The client's brand kit (t13): used exactly by the video Agent, never left to a model. #}
-						<template x-if="folder.type === 'client' && brandKitModel">
+						{# A Projet's brand kit (t13): used exactly by the video Agent, never left to a model. #}
+						<template x-if="folder.client_profile && brandKitModel">
 						<fieldset class="grid grid-cols-1 gap-4 min-w-0">
 							<legend class="font-semibold">{{ __('Brand kit') }}</legend>
 							<p class="text-sm text-content-dimmed">{{ __('The video Agent uses these exactly: colors, typefaces, signature, legal lines and the files below.') }}</p>
@@ -772,7 +753,7 @@
 							<div>
 								<label for="work-folder-brand-instructions">{{ __('Instructions for the AI') }}</label>
 								<textarea id="work-folder-brand-instructions" class="mt-2 input" rows="4" maxlength="4000" x-model="brandKitModel.instructions" placeholder="{{ __('Always sign the scripts « Dunia, l’éveil des sens ». Never promise a price.') }}"></textarea>
-								<p class="mt-1 text-xs text-content-dimmed">{{ __('Followed by the AI in every document of this client. A page’s own instructions win.') }}</p>
+								<p class="mt-1 text-xs text-content-dimmed">{{ __('Followed by the AI in every document of this project. A page’s own instructions win.') }}</p>
 							</div>
 
 							<div>
@@ -870,7 +851,7 @@
 			<x-form>
 				<form class="modal flex flex-col gap-6" @submit.prevent="createChildProject()">
 					<div class="flex justify-between items-center">
-						<h2 class="text-xl" x-text="folder.type === 'client' ? `{{ p__('heading', 'New project') }}` : `{{ p__('heading', 'New subfolder') }}`">{{ p__('heading', 'New project') }}</h2>
+						<h2 class="text-xl" x-text="folder.type === 'team' ? `{{ p__('heading', 'New project') }}` : `{{ p__('heading', 'New subfolder') }}`">{{ p__('heading', 'New subfolder') }}</h2>
 						{% include "snippets/modal-close.twig" %}
 					</div>
 

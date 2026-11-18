@@ -186,7 +186,7 @@
 					<template x-for="folder in workFolders" :key="folder.id">
 						<div class="relative flex group">
 							<button type="button" class="box w-full flex items-center gap-3 text-start hover:border-line" @click="chooseWorkFolder(folder)">
-								<x-avatar :icon="folder.type === 'client' ? 'building' : 'folder'"></x-avatar>
+								<x-avatar icon="folder"></x-avatar>
 
 								<div class="min-w-0 grow">
 									<h3 class="text-sm truncate" x-text="folder.name"></h3>

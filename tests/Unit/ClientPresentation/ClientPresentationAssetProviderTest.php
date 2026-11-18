@@ -114,7 +114,7 @@ final class ClientPresentationAssetProviderTest extends TestCase
     public function testLinkedConversationBecomesNativePresentationText(): void
     {
         [$owner, $workspace] = Fixtures::userAndWorkspace();
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Agence X', $owner);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Agence X', $owner);
         $conversation = Fixtures::conversation($workspace, $owner);
         Fixtures::userMessage($conversation, $owner, 'Préparer la recommandation créative.');
         $link = new WorkFolderLinkEntity(

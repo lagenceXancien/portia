@@ -1098,8 +1098,10 @@ final class ProcessesTest extends TestCase
             'nodes' => [self::node('start', 'start'), self::node('call', 'task'), self::node('end', 'end')],
             'edges' => [['from' => 'start', 'to' => 'call'], ['from' => 'call', 'to' => 'end']],
         ];
-        $onProject = $templates->save($workspaceId, (string) $owner->getId(), $simple('Projet', ['event' => 'folder.created', 'folder_type' => 'project']));
-        $templates->save($workspaceId, (string) $owner->getId(), $simple('Client', ['event' => 'folder.created', 'folder_type' => 'client']));
+        // Lot 1 of « Projets » (18/11): « a project » saved before reads as any folder, « a client » as a Projet.
+        $onAny = $templates->save($workspaceId, (string) $owner->getId(), $simple('Projet', ['event' => 'folder.created', 'folder_type' => 'project']));
+        $onProjet = $templates->save($workspaceId, (string) $owner->getId(), $simple('Client', ['event' => 'folder.created', 'folder_type' => 'client']));
+        $this->assertSame('top', ($onProjet['payload'] ?? $onProjet)['starts']['folder_type']);
         $templates->save($workspaceId, (string) $owner->getId(), $simple('Document', ['event' => 'folder.document_added']));
         $templates->save($workspaceId, (string) $owner->getId(), $simple('Main', ['event' => 'task.completed']));
         $this->assertNull($templates->get($templates->all($workspaceId)[0]['id'], $workspaceId)['payload']['starts']);
@@ -1111,7 +1113,11 @@ final class ProcessesTest extends TestCase
         $runs->startAlone($event);
 
         $started = iterator_to_array($store->all(ProcessRuns::KIND, $workspaceId), false);
-        $this->assertSame([$onProject['id']], array_column(array_column($started, 'payload'), 'process_id'));
+        $ids = array_column(array_column($started, 'payload'), 'process_id');
+        sort($ids);
+        $wanted = [$onAny['id'], $onProjet['id']];
+        sort($wanted);
+        $this->assertSame($wanted, $ids);
         $this->assertTrue($started[0]['payload']['alone']);
         $this->assertSame((string) $owner->getId(), $started[0]['payload']['launcher_id']);
         $this->assertSame('done', $store->get($event['id'])['status']);
