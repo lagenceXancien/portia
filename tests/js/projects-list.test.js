@@ -47,6 +47,21 @@ describe('« Projets » (lot 4 of « Projets »)', () => {
     expect(state.nothingFound()).toBe(true);
   });
 
+  it('shows the top of what was deleted, not the folders that come back with it', async () => {
+    mocks.get.mockResolvedValue(page([
+      { id: 'promo', name: 'Promo' },
+      { id: 'texts', name: 'Textes', parent: { id: 'promo' } },
+      { id: 'party', name: 'Fête', parent: { id: 'team-1' } },
+    ]));
+    const state = projectsList();
+    state.trash = true;
+
+    await state.load();
+
+    expect(mocks.get).toHaveBeenCalledWith('/work-folders', { view: 'trash', limit: 100 });
+    expect(state.trashed.map((folder) => folder.id)).toEqual(['promo', 'party']);
+  });
+
   it('covers a card with three creations, never a memory or an empty conversation', () => {
     const cover = coverOf([
       { id: 'mem', object: 'memory' },
