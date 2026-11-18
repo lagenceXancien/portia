@@ -42,7 +42,6 @@ use Presentation\RequestHandlers\Api\WorkFolders\Tasks\DeleteWorkFolderTaskReque
 use Presentation\RequestHandlers\Api\WorkFolders\Tasks\ListWorkFolderTasksRequestHandler;
 use Presentation\RequestHandlers\Api\WorkFolders\Tasks\ListWorkFolderTaskLinksRequestHandler;
 use Presentation\RequestHandlers\Api\WorkFolders\Tasks\ReadWorkFolderTaskRequestHandler;
-use Presentation\RequestHandlers\Api\WorkFolders\Tasks\ReorderWorkFolderTaskRequestHandler;
 use Presentation\RequestHandlers\Api\WorkFolders\Tasks\UpdateWorkFolderTaskRequestHandler;
 use Presentation\RequestHandlers\Api\WorkFolders\Works\CreateWorkFolderWorkRequestHandler;
 use Presentation\RequestHandlers\Api\WorkFolders\Works\DeleteWorkFolderWorkRequestHandler;
@@ -1571,28 +1570,6 @@ TEXT, $item->getBody());
         self::assertSame(200, $response->getStatusCode());
         self::assertStringContainsString('Brand brief', (string) $response->getBody());
         self::assertStringContainsString((string) $task->getId(), (string) $response->getBody());
-    }
-
-    public function testReorderTaskUpdatesSortOrder(): void
-    {
-        [$user, $workspace] = Fixtures::userAndWorkspace();
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Website rebuild', $user);
-        $document = Fixtures::document($workspace, $user, 'Prepare homepage copy');
-        $task = new WorkFolderTaskEntity($folder, 'Prepare homepage copy', $document, $user);
-
-        $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
-        $tasks->expects(self::once())->method('ofId')->willReturn($task);
-        $tasks->expects(self::once())->method('flush');
-
-        $response = (new ReorderWorkFolderTaskRequestHandler($this->validator(), $tasks))->handle(
-            $this->request($workspace, $user)
-                ->withAttribute('id', (string) $task->getId())
-                ->withParsedBody(['sort_order' => 12])
-        );
-
-        self::assertSame(200, $response->getStatusCode());
-        self::assertSame(12, $task->getSortOrder());
-        self::assertStringContainsString('"sort_order":12', (string) $response->getBody());
     }
 
     public function testDeleteRejectsFolderWithChildren(): void

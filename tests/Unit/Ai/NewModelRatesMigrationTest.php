@@ -15,7 +15,7 @@ final class NewModelRatesMigrationTest extends TestCase
         require_once dirname(__DIR__, 3) . '/migrations/mysql/Version46760.php';
         require_once dirname(__DIR__, 3) . '/migrations/mysql/Version46780.php';
         require_once dirname(__DIR__, 3) . '/migrations/mysql/Version46790.php';
-        require_once dirname(__DIR__, 3) . '/migrations/mysql/Version46850.php';
+        require_once dirname(__DIR__, 3) . '/migrations/mysql/Version46990.php';
 
         $declared = [];
         foreach (['import.json', 'base.json'] as $file) {
@@ -25,7 +25,7 @@ final class NewModelRatesMigrationTest extends TestCase
             });
         }
 
-        foreach (array_keys(\Migrations\MySql\Version46740::RATES + \Migrations\MySql\Version46760::RATES + \Migrations\MySql\Version46780::RATES + \Migrations\MySql\Version46790::RATES + \Migrations\MySql\Version46850::RATES) as $rate) {
+        foreach (array_keys(\Migrations\MySql\Version46740::RATES + \Migrations\MySql\Version46760::RATES + \Migrations\MySql\Version46780::RATES + \Migrations\MySql\Version46790::RATES + \Migrations\MySql\Version46990::RATES) as $rate) {
             self::assertArrayHasKey($rate, $declared, $rate);
         }
     }

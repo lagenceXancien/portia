@@ -1,0 +1,20 @@
+{# A project's three tabs (lot 3 of « Projets », 18/11). In a folder of the project, « À faire » and « À savoir »
+   lead to the project's: a folder only files things. The processes show as a tab while their panel is open. #}
+<div class="overflow-x-auto scrollbar-hairline">
+	<div class="tabs w-max" role="tablist" aria-label="{{ p__('label', 'Project tabs') }}">
+		<button type="button" role="tab" :aria-selected="activePanel === 'all'" :class="{ 'active': activePanel === 'all' }" @click="openProjectTab('all')" data-testid="project-tab-all">
+			{{ p__('folder-tab', 'All') }}
+			<span class="ms-1 text-xs opacity-75" x-show="projectCards().length + children.length > 0" x-text="projectCards().length + children.length"></span>
+		</button>
+		<button type="button" role="tab" :aria-selected="activePanel === 'todo'" :class="{ 'active': activePanel === 'todo' }" @click="openProjectTab('todo')" data-testid="project-tab-todo">
+			{{ p__('folder-tab', 'To do') }}
+			<span class="ms-1 text-xs opacity-75" x-show="!inSubfolder() && openTasksCount() > 0" x-text="openTasksCount()"></span>
+		</button>
+		<button type="button" role="tab" :aria-selected="activePanel === 'know'" :class="{ 'active': activePanel === 'know' }" @click="openProjectTab('know')" data-testid="project-tab-know">
+			{{ p__('folder-tab', 'Good to know') }}
+		</button>
+		<template x-if="activePanel === 'processes'">
+			<button type="button" role="tab" aria-selected="true" class="active">{{ p__('button', 'Processes') }}</button>
+		</template>
+	</div>
+</div>

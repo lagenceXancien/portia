@@ -30,8 +30,6 @@ class WorkFolderView extends AppView implements RequestHandlerInterface
         private WorkFolderRepositoryInterface $folders,
         #[Inject('option.features.visual_studio.is_enabled')]
         private bool $isVisualStudioEnabled = true,
-        #[Inject('performance.work_folder_overview_enabled')]
-        private bool $isOverviewEnabled = true,
     ) {
     }
 
@@ -60,7 +58,6 @@ class WorkFolderView extends AppView implements RequestHandlerInterface
         return new ViewResponse('/templates/app/work-folder.twig', [
             'folder' => new WorkFolderResource($folder),
             'visual_studio_enabled' => $this->isVisualStudioAllowed($workspace),
-            'work_folder_overview_enabled' => $this->isOverviewEnabled,
         ]);
     }
 

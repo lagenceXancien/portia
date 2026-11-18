@@ -4753,7 +4753,7 @@ msgstr "Ton rôle :"
 
 #: /resources/views/snippets/coach/interactions.twig:281
 msgid "Conversation"
-msgstr ""
+msgstr "Conversation"
 
 #: /resources/views/snippets/coach/interactions.twig:298
 msgid "Responding"
@@ -18678,10 +18678,6 @@ msgstr ""
 msgid "Chargement des canvas liés..."
 msgstr ""
 
-#: /resources/views/templates/app/work-folder.twig:194
-msgid "No Canva designs linked to this folder."
-msgstr "Aucun canva lié à ce dossier."
-
 #: /resources/views/templates/app/work-folder.twig:216
 #: /resources/views/templates/app/work-folders.twig:271
 msgctxt "heading"
@@ -18724,10 +18720,6 @@ msgctxt "placeholder"
 msgid "Relancer Yves demain p1"
 msgstr ""
 
-msgctxt "placeholder"
-msgid "Follow up with Yves tomorrow p1"
-msgstr "Relancer Yves demain p1"
-
 #: /resources/views/templates/app/work-folder.twig:290
 msgctxt "placeholder"
 msgid "Description"
@@ -18751,26 +18743,6 @@ msgctxt "label"
 msgid "Priority"
 msgstr "Priorité"
 
-#: /resources/views/templates/app/work-folder.twig:308
-msgctxt "input-value"
-msgid "Normal priority"
-msgstr "Priorité normale"
-
-#: /resources/views/templates/app/work-folder.twig:312
-msgctxt "input-value"
-msgid "Urgent priority"
-msgstr "Priorité urgente"
-
-#: /resources/views/templates/app/work-folder.twig:316
-msgctxt "input-value"
-msgid "High priority"
-msgstr "Priorité haute"
-
-#: /resources/views/templates/app/work-folder.twig:320
-msgctxt "input-value"
-msgid "Low priority"
-msgstr "Priorité basse"
-
 #: /resources/views/templates/app/work-folder.twig:325
 #: /resources/views/templates/app/work-folder.twig:329
 msgid "Reminder"
@@ -18791,16 +18763,6 @@ msgstr "Valider"
 
 msgid "Confirm"
 msgstr "Valider"
-
-#: /resources/views/templates/app/work-folder.twig:332
-msgctxt "button"
-msgid "Attached item"
-msgstr "Objet attaché"
-
-#: /resources/views/templates/app/work-folder.twig:351
-msgctxt "button"
-msgid "Still open"
-msgstr "Ouvertes"
 
 #: /resources/views/templates/app/work-folder.twig:352
 msgctxt "button"
@@ -18868,14 +18830,6 @@ msgctxt "heading"
 msgid "Mémoire du dossier"
 msgstr ""
 
-#: /resources/views/templates/app/work-folder.twig:451
-msgid "Notes, decisions and AI outputs saved as reusable context."
-msgstr "Notes, décisions et productions IA sauvegardées comme contexte réutilisable."
-
-#: /resources/views/templates/app/work-folder.twig:477
-msgid "Add a note, a decision or an AI output to feed the reusable context."
-msgstr "Ajoutez une note, une décision ou une production IA pour nourrir le contexte réutilisable."
-
 #: /resources/views/templates/app/work-folder.twig:529
 msgid "Signals, alerts and health of the watches linked to this folder."
 msgstr "Signaux, alertes et santé des veilles liées à ce dossier."
@@ -18912,11 +18866,6 @@ msgstr "Aucun objet lié. Liez les documents, conversations ou sources à consul
 msgctxt "button"
 msgid "Link an item"
 msgstr "Lier un objet"
-
-#: /resources/views/templates/app/work-folder.twig:604
-msgctxt "heading"
-msgid "Items attached to tasks"
-msgstr "Objets attachés aux tâches"
 
 #: /resources/views/templates/app/work-folder.twig:605
 msgid "Objets reliés à une tâche précise, séparés des objets liés au projet."
@@ -22055,10 +22004,6 @@ msgstr "Peut modifier le contenu."
 msgctxt "input-value"
 msgid "Note"
 msgstr "Note"
-
-msgctxt "input-value"
-msgid "Old task"
-msgstr "Ancienne tâche"
 
 msgctxt "input-value"
 msgid "Production IA"
@@ -29643,9 +29588,6 @@ msgctxt "heading"
 msgid "No projects"
 msgstr "Aucun projet"
 
-msgid "Canva designs attached to this folder."
-msgstr "Canvas Canva rattachés à ce dossier."
-
 msgctxt "heading"
 msgid "Aucun canva"
 msgstr "Aucun canva"
@@ -33321,12 +33263,6 @@ msgstr "Dossier supprimé définitivement."
 msgid "News"
 msgstr "Actualités"
 
-msgid "1 task"
-msgstr "1 tâche"
-
-msgid "%s tasks"
-msgstr "%s tâches"
-
 msgid "Folder saved."
 msgstr "Dossier sauvegardé."
 
@@ -33384,29 +33320,11 @@ msgstr "Tâche créée."
 msgid "New task"
 msgstr "Nouvelle tâche"
 
-msgid "The task was created, but some items couldn’t be attached."
-msgstr "La tâche a été créée, mais certains objets n’ont pas pu être attachés."
-
 msgid "The task title is required."
 msgstr "Le titre de la tâche est obligatoire."
 
 msgid "Task updated."
 msgstr "Tâche mise à jour."
-
-msgid "Capture a task to start the work in a document."
-msgstr "Aucune tâche ouverte. Ajoutez-en une avec « + Tâche »."
-
-msgid "No tasks scheduled for today. Add a date to a task to see it here."
-msgstr "Aucune tâche prévue aujourd’hui. Ajoutez une date à une tâche pour la voir ici."
-
-msgid "Tasks with a future due date will show up here."
-msgstr "Les tâches avec une échéance future apparaîtront ici."
-
-msgid "Pending tasks will stay grouped here."
-msgstr "Aucune tâche en attente. Passez une tâche « En attente » quand elle attend quelque chose."
-
-msgid "Completed tasks will remain available here."
-msgstr "Les tâches terminées resteront consultables ici."
 
 msgid "Task deleted."
 msgstr "Tâche supprimée."
@@ -33422,12 +33340,6 @@ msgstr "Objet lié."
 
 msgid "Select at least one available item."
 msgstr "Sélectionnez au moins un objet disponible."
-
-msgid "Item ready to be attached to the task."
-msgstr "Objet prêt à être attaché à la tâche."
-
-msgid "Items ready to be attached to the task."
-msgstr "Objets prêts à être attachés à la tâche."
 
 msgid "Item attached to the task."
 msgstr "Objet attaché à la tâche."
@@ -33446,9 +33358,6 @@ msgstr "Élément supprimé."
 
 msgid "To do"
 msgstr "À faire"
-
-msgid "Legacy item"
-msgstr "Élément legacy"
 
 msgid "Edit item"
 msgstr "Modifier l’élément"
@@ -33526,7 +33435,7 @@ msgid "Urgent"
 msgstr "Urgente"
 
 msgid "1 item"
-msgstr "1 objet"
+msgstr "1 élément"
 
 msgid "This assistant is inactive."
 msgstr "Cet assistant est inactif."
@@ -46466,10 +46375,6 @@ msgstr "Aucun sous-dossier"
 msgid "Add a subfolder to split this work into smaller parts."
 msgstr "Ajoutez un sous-dossier pour découper ce travail en parties plus petites."
 
-msgctxt "heading"
-msgid "New subfolder"
-msgstr "Nouveau sous-dossier"
-
 msgctxt "label"
 msgid "In folder"
 msgstr "Dans le dossier"
@@ -46484,9 +46389,6 @@ msgstr "Dans le dossier"
 
 msgid "It will be a subfolder of this project."
 msgstr "Il sera un sous-dossier de ce projet."
-
-msgid "Subfolder created."
-msgstr "Sous-dossier créé."
 
 msgid "This folder, or a folder above or below it, already imports these SharePoint files."
 msgstr "Ce dossier, ou un dossier au-dessus ou en dessous, importe déjà ces fichiers SharePoint."
@@ -46561,16 +46463,8 @@ msgctxt "heading"
 msgid "Projects"
 msgstr "Projets"
 
-msgctxt "button"
-msgid "Show fewer"
-msgstr "Afficher moins"
-
 msgid "Show all :count"
 msgstr "Tout afficher (:count)"
-
-msgctxt "button"
-msgid "New subfolder"
-msgstr "Nouveau sous-dossier"
 
 msgid "project"
 msgstr "projet"
@@ -46806,9 +46700,6 @@ msgstr "Responsable"
 msgctxt "label"
 msgid "Late"
 msgstr "En retard"
-
-msgid "No open task is yours in this folder."
-msgstr "Aucune tâche ouverte ne vous est confiée dans ce dossier."
 
 msgid "The open tasks you must do, in every folder. The earliest due date first."
 msgstr "Les tâches ouvertes qui vous sont confiées, dans tous les dossiers. Les échéances les plus proches d’abord."
@@ -49125,10 +49016,6 @@ msgid "To do"
 msgstr "À faire"
 
 msgctxt "heading"
-msgid "Latest contents"
-msgstr "Derniers contenus"
-
-msgctxt "heading"
 msgid "Done and stopped"
 msgstr "Terminés et arrêtés"
 
@@ -49137,9 +49024,6 @@ msgstr "Étape :current sur :total"
 
 msgid "Nothing left to do on this project."
 msgstr "Plus rien à faire sur ce projet."
-
-msgid "No document yet."
-msgstr "Pas encore de document."
 
 msgid "No process under way on this folder."
 msgstr "Aucun processus en cours sur ce dossier."
@@ -49469,10 +49353,6 @@ msgstr "Supprimer le processus"
 msgctxt "heading"
 msgid "Stop the process"
 msgstr "Arrêter le processus"
-
-msgctxt "label"
-msgid "Mine only"
-msgstr "Seulement les miennes"
 
 msgctxt "heading"
 msgid "Publish the process"
@@ -51188,3 +51068,179 @@ msgstr "Il est déjà dans ce projet."
 
 msgid "Filed in « :name »."
 msgstr "Rangé dans « :name »."
+
+msgid "yesterday"
+msgstr "hier"
+
+msgid "Changed today"
+msgstr "Modifié aujourd’hui"
+
+msgid "Changed yesterday"
+msgstr "Modifié hier"
+
+msgid "Changed on :date"
+msgstr "Modifié le :date"
+
+msgid "File in « :name »?"
+msgstr "Ranger dans « :name » ?"
+
+msgid "Late"
+msgstr "En retard"
+
+msgid "This week"
+msgstr "Cette semaine"
+
+msgid "Later"
+msgstr "Plus tard"
+
+msgctxt "label"
+msgid "Location"
+msgstr "Emplacement"
+
+msgctxt "folder-tab"
+msgid "All"
+msgstr "Tout"
+
+msgctxt "label"
+msgid "Filter"
+msgstr "Filtrer"
+
+msgctxt "filter"
+msgid "All"
+msgstr "Tout"
+
+msgctxt "filter"
+msgid "Images"
+msgstr "Images"
+
+msgctxt "filter"
+msgid "Videos"
+msgstr "Vidéos"
+
+msgctxt "filter"
+msgid "Texts"
+msgstr "Textes"
+
+msgctxt "filter"
+msgid "Sounds"
+msgstr "Sons"
+
+msgctxt "button"
+msgid "New"
+msgstr "Nouveau"
+
+msgctxt "button"
+msgid "Folder"
+msgstr "Dossier"
+
+msgctxt "button"
+msgid "Web page"
+msgstr "Page web"
+
+msgctxt "button"
+msgid "Something already in Portia"
+msgstr "Un élément déjà dans Portia"
+
+msgid "Nothing of this kind in this project yet."
+msgstr "Rien de ce genre dans ce projet pour l’instant."
+
+msgid "Drag a creation onto a folder to file it there."
+msgstr "Glissez une création sur un dossier pour l’y ranger."
+
+msgid "Create in this project"
+msgstr "Créer dans ce projet"
+
+msgid "Create right in this project"
+msgstr "Créez directement dans ce projet"
+
+msgid "Everything you create here stays filed in it."
+msgstr "Tout ce que vous créez ici y reste rangé."
+
+msgctxt "heading"
+msgid "To get started"
+msgstr "Pour bien démarrer"
+
+msgid "Tell the AI what it is about"
+msgstr "Dites à l’IA de quoi il s’agit"
+
+msgid "It will remember it with every creation."
+msgstr "Elle s’en souviendra à chaque création."
+
+msgid "Invite someone"
+msgstr "Invitez quelqu’un"
+
+msgid "Optional: otherwise the project stays yours alone."
+msgstr "Facultatif : sinon, le projet reste à vous seul."
+
+msgid "The AI reads this page before each creation in the project. You no longer have to repeat yourself."
+msgstr "L’IA relit cette page avant chaque création dans le projet. Vous n’avez plus à vous répéter."
+
+msgctxt "heading"
+msgid "What it is about"
+msgstr "De quoi il s’agit"
+
+msgid "The aim of the project, in a few sentences."
+msgstr "Le but du projet, en quelques phrases."
+
+msgid "Say what the project is for, who it speaks to, its tone…"
+msgstr "Dites à quoi sert le projet, à qui il s’adresse, son ton…"
+
+msgctxt "heading"
+msgid "Notes"
+msgstr "Notes"
+
+msgid "What the AI must remember. It can add some too, always marked."
+msgstr "Ce que l’IA doit retenir. Elle peut aussi en ajouter, toujours signalées."
+
+msgctxt "label"
+msgid "AI"
+msgstr "IA"
+
+msgid "No note yet."
+msgstr "Aucune note pour l’instant."
+
+msgctxt "button"
+msgid "Add a note"
+msgstr "Ajouter une note"
+
+msgctxt "label"
+msgid "Project tabs"
+msgstr "Onglets du projet"
+
+msgctxt "folder-tab"
+msgid "To do"
+msgstr "À faire"
+
+msgctxt "folder-tab"
+msgid "Good to know"
+msgstr "À savoir"
+
+msgctxt "placeholder"
+msgid "Add a task… e.g. « Publish the post on Friday »"
+msgstr "Ajouter une tâche… par exemple « Publier le post vendredi »"
+
+msgid "Done · :count"
+msgstr "Faites · :count"
+
+msgctxt "button"
+msgid "Discuss with the AI"
+msgstr "Discuter avec l’IA"
+
+msgctxt "button"
+msgid "Image"
+msgstr "Image"
+
+msgctxt "button"
+msgid "Video"
+msgstr "Vidéo"
+
+msgctxt "button"
+msgid "Voice"
+msgstr "Voix"
+
+msgctxt "button"
+msgid "Music"
+msgstr "Musique"
+
+msgid "This folder could not be loaded. Reload the page."
+msgstr "Ce dossier n’a pas pu être chargé. Rechargez la page."
