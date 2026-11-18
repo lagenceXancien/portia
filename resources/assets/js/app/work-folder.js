@@ -13,6 +13,7 @@ import { readingOrder } from './process-layout.js';
 import { openProjectShare, projectShare } from './project-share.js';
 import { dayOfStamp, dayText, stampOfDay } from './folder-sheet.js';
 import { projectPage, projectTabFromAddress } from './project-page.js';
+import { projectPicker } from './project-picker.js';
 import { projectsList } from './projects-list.js';
 
 
@@ -883,6 +884,7 @@ export function workFolderView() {
   Alpine.data('workFolderDetail', (initialFolder, options = {}) => ({
     ...folderMover(),
     ...projectPage(),
+    ...projectPicker(),
 
     afterMove() {
       window.location.reload();

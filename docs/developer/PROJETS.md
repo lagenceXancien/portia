@@ -146,6 +146,23 @@ pour le propriétaire du projet, celui de l'espace et les administrateurs
 « Télécharger le détail » (`?format=csv`). Le panneau Détails ne garde ce
 rapport que pour une équipe.
 
+## Gestes pratiques
+
+Lot 7 (18/11). `resources/assets/js/app/palette.js` et `snippets/palette.twig`
+(montée par `layouts/main.twig`) : ⌘K sur toutes les pages, et « Rechercher »
+en haut de la barre latérale (téléphone compris), ouvrent la palette :
+projets (`/work-folders?query=`, sans mot les plus récents), créations et
+conversations (`/search`, sans `limit` : l'API le type en nombre), actions
+(« Nouveau projet », et sur la page d'un projet ce que son menu « Créer »
+propose, lu dans `#palette-project`). ↑↓ pour choisir, ↵ pour ouvrir. La barre
+latérale montre les 4 projets récents (`navProjects`), l'accueil les 6
+(« Projets récents »), « Personnel » à part (`recentProjects()`). Le menu
+« Créer » a ses touches (D, T, I, V, O, M) quand il est ouvert ; N ouvre
+« Nouveau projet » sur la liste. « Nouveau › Des créations déjà faites » de
+« Tout » (`project-picker.js`, `snippets/project/picker-modal.twig`) range
+plusieurs créations d'un coup (`/library?work_folder=none`, ou toutes), après
+une phrase sur qui gagne ou perd l'accès.
+
 ## Retiré
 
 | Lot | Quoi | Restes en base |
@@ -166,9 +183,10 @@ rapport que pour une équipe.
 - Les liens posés tout seuls par l'Éditeur (média créé dans un document) et
   par le Visual Studio (« Enregistrer dans la bibliothèque ») : ils lient sans
   ranger. Le canvas lui-même est rangé dans son projet.
-- « Un élément déjà dans Portia » de « Tout » lie encore (sources, assistants,
-  modèles, créations) : ranger plusieurs créations d'un coup vient avec la
-  sélection multiple (lot 7).
+- Lier une source ou un assistant à un projet : « Un élément déjà dans Portia »
+  a quitté le menu « Nouveau » de « Tout » (lot 7, remplacé par « Des créations
+  déjà faites », qui range). La fenêtre de lien reste pour joindre un élément à
+  une tâche et sur la page d'une équipe.
 - La page d'une équipe (vue d'ensemble, documents, liens, processus) existe encore
   par son adresse ; la liste ne l'ouvre plus (« Gérer l'équipe » à la place).
 - Routines : « Un dossier est créé » entend encore aussi les projets créés dans

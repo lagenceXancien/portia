@@ -22,6 +22,7 @@
 				<button type="button" class="hidden sm:inline-flex button button-sm" @click="openNewProject()" data-testid="new-project">
 					<i class="ti ti-plus"></i>
 					{{ p__('button', 'New project') }}
+					{% include "/snippets/kbd.twig" with { id: 'create' } only %}
 				</button>
 				<button type="button" class="rounded-full sm:hidden button icon-only" aria-label="{{ p__('button', 'New project') }}" @click="openNewProject()">
 					<i class="ti ti-plus"></i>

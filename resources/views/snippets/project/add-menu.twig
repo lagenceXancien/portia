@@ -1,4 +1,5 @@
-{# « Nouveau » of « Tout »: what is not created here, a folder, a web page, something already in Portia. #}
+{# « Nouveau » of « Tout »: what is not created here, a folder, a web page, creations already made (filed here, several
+   at once: lot 7 of « Projets »). #}
 <div class="relative shrink-0" @click.outside="$refs.addMenu.removeAttribute('data-open')">
 	<button type="button" class="button button-sm button-outline" aria-haspopup="menu" @click="$refs.addMenu.toggleAttribute('data-open')" data-testid="project-add">
 		<i class="ti ti-plus"></i>
@@ -9,7 +10,7 @@
 		<ul>
 			<li><button type="button" class="menu-item" role="menuitem" @click="openCreateChildProject()"><i class="ti ti-folder-plus"></i>{{ p__('button', 'Folder') }}</button></li>
 			<li><button type="button" class="menu-item" role="menuitem" @click="openWebImport()"><i class="ti ti-world-plus"></i>{{ p__('button', 'Web page') }}</button></li>
-			<li><button type="button" class="menu-item" role="menuitem" @click="openCreateLink()"><i class="ti ti-link"></i>{{ p__('button', 'Something already in Portia') }}</button></li>
+			<li><button type="button" class="menu-item" role="menuitem" @click="openPicker()" data-testid="project-add-existing"><i class="ti ti-folder-symlink"></i>{{ p__('button', 'Creations already made') }}</button></li>
 		</ul>
 	</div>
 </div>
