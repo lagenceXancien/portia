@@ -210,6 +210,15 @@ export const projectPage = () => ({
     return start < 0 ? [] : ancestors.slice(start + 1);
   },
 
+  /** « Projets › Promo de Noël »: down to the project; its folders show in « Tout »'s path. */
+  headerPath() {
+    if (!this.inSubfolder()) return [...this.ancestors(), { id: this.folder.id, name: this.folder.name, current: true }];
+    const ancestors = this.ancestors();
+    const root = ancestors.findIndex((folder) => String(folder.id) === String(this.rootProject().id));
+
+    return root < 0 ? ancestors : ancestors.slice(0, root + 1);
+  },
+
   // A folder's tasks and notes are its project's (Yves, 17/11): its tabs lead there.
   projectTabHref(tab) {
     return `/app/work-folders/${this.rootProject().id}?tab=${tab}`;
