@@ -104,7 +104,7 @@ final class WorkFolderBrandKit
         if ($kit['colors'] ?? []) {
             $parts[] = 'Use the brand colours ' . implode(', ', array_map(static fn (array $color): string => trim($color['name'] . ' ' . $color['hex']), $kit['colors']));
         }
-        if (($kit['tone'] ?? '') !== '') { $parts[] = 'Mood: ' . $kit['tone']; }
+        if (($kit['tone'] ?? '') !== '') { $parts[] = 'Mood: ' . rtrim($kit['tone'], ". \n"); }
         if ($withLogo) { $parts[] = 'Place the brand logo from the reference image discreetly, unchanged'; }
 
         return $parts === [] ? '' : implode('. ', $parts) . '.';

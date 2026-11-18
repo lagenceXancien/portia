@@ -2570,6 +2570,8 @@ ${edit.text}`;
         projectStyle: null,
         withProjectStyle: false,
         projectStyleFor: null,
+        // A host whose page was made with the style (the Editor) starts the chip on.
+        projectStyleOn: options.projectStyleOn || null,
 
         loadProjectStyle(id, turnOn = false) {
             if (id === this.projectStyleFor) return;
@@ -2580,7 +2582,7 @@ ${edit.text}`;
             readProjectStyle(id).then((style) => {
                 if (this.projectStyleFor !== id) return;
                 this.projectStyle = style;
-                this.withProjectStyle = Boolean(style) && turnOn;
+                this.withProjectStyle = Boolean(style) && (turnOn || Boolean(this.projectStyleOn?.()));
             });
         },
 
