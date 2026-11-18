@@ -123,6 +123,11 @@ chat(
 	<div class="hidden min-h-0 flex-col group-data-[key=work]/sidebar:flex grow" data-pane="work">
 		{% include "snippets/chat/side-panel.twig" %}
 	</div>
+
+	{# The sheet of an Agent the chat wrote (14/11), opened as soon as it proposes one. #}
+	{% include "snippets/chat/agent-sheet-pane.twig" %}
+	{% include "snippets/chat/savoir-faire-pane.twig" %}
+	{% include "snippets/chat/process-sheet-pane.twig" %}
 {% endblock %}
 
 {% block template %}
@@ -171,6 +176,29 @@ chat(
 
 						{% include "/snippets/private-note.twig" %}
 					</div>
+
+					{# « Automatique la prochaine fois » (lot 6, 16/11): the work an Agent just did, offered as a process once. #}
+					<template x-if="!assistant && !$store.privateMode?.active">
+						<div x-init="$store.processSheet?.loadOffer()">
+							<template x-if="$store.processSheet?.automateOffer">
+								<div class="flex flex-col gap-3 p-4 w-full max-w-xl box" data-testid="automate-offer">
+									<div class="flex gap-3 items-start">
+										<i class="text-xl ti ti-bolt text-content-dimmed"></i>
+										<div class="flex flex-col gap-1 min-w-0 text-sm">
+											<span class="font-medium" x-text="$store.processSheet.automateOffer.agent ? '{{ __('You just did with :name:')|e('js') }}'.replace(':name', $store.processSheet.automateOffer.agent) : '{{ __('You just did:')|e('js') }}'"></span>
+											<span class="text-content-dimmed" x-text="$store.processSheet.automateOffer.did.join(' · ')"></span>
+											<span>{{ __('Make it happen on its own next time?') }}</span>
+										</div>
+									</div>
+									<div class="flex gap-2 justify-end">
+										<button type="button" class="button button-sm button-outline" @click="$store.processSheet.answerOffer()">{{ p__('button', 'Not now') }}</button>
+										<button type="button" class="button button-sm" data-testid="automate-offer-yes"
+											@click="prompt = $store.processSheet.offerMessage(); $store.processSheet.answerOffer(); $nextTick(() => submit())">{{ p__('button', 'Yes, make it a process') }}</button>
+									</div>
+								</div>
+							</template>
+						</div>
+					</template>
 
 					{# Avatawork: the accounts this assistant's tools need. Without one
 					   the assistant simply lacks the tool and answers badly for a

@@ -12,7 +12,6 @@ use ClientPresentation\Domain\Repositories\ClientPresentationRepositoryInterface
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
-use Presentation\Exceptions\NotFoundException;
 use Presentation\Response\JsonResponse;
 use Presentation\Security\CanonicalPublicUrl;
 use Presentation\Validation\ValidationException;
@@ -20,12 +19,8 @@ use Presentation\Validation\Validator;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\Email\EmailService;
 use User\Domain\Entities\UserEntity;
-use WorkFolder\Domain\Entities\WorkFolderContactEntity;
-use WorkFolder\Domain\Exceptions\WorkFolderContactNotFoundException;
-use WorkFolder\Domain\Repositories\WorkFolderContactRepositoryInterface;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 #[Route(path: '/[uuid:id]/send', method: RequestMethod::POST)]
@@ -38,7 +33,6 @@ class SendClientPresentationRequestHandler extends ClientPresentationsApi implem
         private ClientPresentationRepositoryInterface $presentations,
         private ClientPresentationCommentRepositoryInterface $comments,
         private ClientPresentationRecipientRepositoryInterface $recipients,
-        private WorkFolderContactRepositoryInterface $contacts,
         private EmailService $email,
         ?CanonicalPublicUrl $publicUrls = null,
     ) {
@@ -48,7 +42,6 @@ class SendClientPresentationRequestHandler extends ClientPresentationsApi implem
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $this->validator->validateRequest($request, [
-            'contact_id' => 'sometimes|nullable|string',
             'name' => 'sometimes|nullable|string|max:255',
             'email' => 'sometimes|nullable|string|max:255',
         ]);
@@ -70,15 +63,14 @@ class SendClientPresentationRequestHandler extends ClientPresentationsApi implem
         $presentation->publish($presentation->getExpiresAt());
 
         $payload = (object) ($request->getParsedBody() ?: []);
-        $contact = $this->contact($payload, $presentation);
-        $name = $contact?->getName() ?: trim((string) ($payload->name ?? ''));
-        $email = $contact?->getEmail() ?: trim((string) ($payload->email ?? ''));
+        $name = trim((string) ($payload->name ?? ''));
+        $email = trim((string) ($payload->email ?? ''));
 
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw new ValidationException(__('Invalid email address.'), 'email');
         }
 
-        $recipient = new ClientPresentationRecipientEntity($presentation, $name ?: $email, $email, $contact);
+        $recipient = new ClientPresentationRecipientEntity($presentation, $name ?: $email, $email);
         $recipientToken = $recipient->getIssuedToken() ?? $recipient->issueToken();
         $reviewTokens = $recipient->issueReviewTokens();
         $this->recipients->add($recipient)->flush();
@@ -107,32 +99,6 @@ class SendClientPresentationRequestHandler extends ClientPresentationsApi implem
         $this->recipients->flush();
 
         return new JsonResponse($this->resource($presentation, $this->comments, $this->recipients));
-    }
-
-    private function contact(object $payload, ClientPresentationEntity $presentation): ?WorkFolderContactEntity
-    {
-        $contactId = trim((string) ($payload->contact_id ?? ''));
-        if ($contactId === '') {
-            return null;
-        }
-
-        try {
-            $contact = $this->contacts->ofId(new Id($contactId));
-        } catch (WorkFolderContactNotFoundException $th) {
-            throw new NotFoundException(previous: $th);
-        }
-
-        $folder = $presentation->getFolder();
-        $allowedFolderIds = [(string) $folder->getId()];
-        foreach ($folder->getAncestors() as $ancestor) {
-            $allowedFolderIds[] = (string) $ancestor->getId();
-        }
-
-        if (!in_array((string) $contact->getFolder()->getId(), $allowedFolderIds, true)) {
-            throw new NotFoundException();
-        }
-
-        return $contact;
     }
 
     private function absoluteUrl(ServerRequestInterface $request, string $path): string

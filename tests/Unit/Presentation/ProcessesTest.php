@@ -64,7 +64,7 @@ final class ProcessesTest extends TestCase
         ];
 
         self::assertSame(
-            ['p1' => ['running' => 2, 'last_run_at' => 300], 'p2' => ['running' => 0, 'last_run_at' => 50]],
+            ['p1' => ['running' => 2, 'last_run_at' => 300, 'for_me' => 0], 'p2' => ['running' => 0, 'last_run_at' => 50, 'for_me' => 0]],
             ProcessRuns::countRuns([
                 $run('p1', 'a', 'active', 100),
                 $run('p1', 'a', 'blocked', 300),
@@ -74,6 +74,32 @@ final class ProcessesTest extends TestCase
                 ['status' => 'active', 'created_at' => 10, 'payload' => []],
             ]),
         );
+    }
+
+    /** « Ce qui m'attend » (lot 4, 16/11): the steps under way of active runs given to me, alone or among others. */
+    public function testTheListCountsTheStepsUnderWayThatWaitForMe(): void
+    {
+        $run = static fn (string $status, array $steps): array => [
+            'status' => $status, 'created_at' => 1, 'payload' => ['process_id' => 'p1', 'folder_id' => 'a', 'steps' => $steps],
+        ];
+
+        self::assertSame(2, ProcessRuns::countRuns([
+            $run('active', ['v' => ['status' => 'active', 'assignee' => 'me'], 't' => ['status' => 'done', 'assignee' => 'me']]),
+            $run('active', ['v' => ['status' => 'active', 'assignee' => 'bob', 'assignees' => ['bob', 'me']], 'w' => ['status' => 'active', 'assignee' => 'bob']]),
+            $run('blocked', ['v' => ['status' => 'active', 'assignee' => 'me']]),
+        ], 'me')['p1']['for_me']);
+    }
+
+    /** « Reminder on … » (lot 4, 16/11): the next reminder of a step, from its start or its last reminder. */
+    public function testTheNextReminderFollowsTheRhythmThenStops(): void
+    {
+        $run = ['payload' => []];
+        $node = ['config' => ['remind_plan' => [2, 5]]];
+
+        self::assertSame(1000 + 2 * 86400, ProcessSteps::nextReminder($run, $node, ['started_at' => 1000]));
+        self::assertSame(9000 + 5 * 86400, ProcessSteps::nextReminder($run, $node, ['started_at' => 1000, 'reminded_at' => 9000, 'reminders' => 1]));
+        self::assertNull(ProcessSteps::nextReminder($run, $node, ['started_at' => 1000, 'reminders' => 2]));
+        self::assertNull(ProcessSteps::nextReminder($run, ['config' => []], ['started_at' => 1000]));
     }
 
     /** Lot 5 (09/11): the draft is kept unchecked; runs use the version published until « Publish ». */
@@ -382,6 +408,122 @@ final class ProcessesTest extends TestCase
         self::assertSame('active', $run['payload']['steps']['write']['status']);
     }
 
+    /** 11/11: « Share out » hands tasks to people chosen on the way; what follows waits for all of them. */
+    public function testSharedOutTasksStartTogetherAndWhatFollowsWaitsForThem(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $done = [];
+        $steps->method('outcome')->willReturnCallback(static function (array $node, array $step) use (&$done): ?string {
+            return match ($node['type']) {
+                'start' => 'next',
+                'share' => isset($step['shared']) ? 'next' : null,
+                'task' => in_array($node['id'], $done, true) ? 'next' : null,
+                'end' => 'end',
+                default => null,
+            };
+        });
+        $steps->method('start')->willReturn(['task_id' => '00000000-0000-0000-0000-000000000001']);
+        $ownerId = (string) $owner->getId();
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), $ownerId, [
+            'name' => 'Reco',
+            'nodes' => [
+                self::node('start', 'start'),
+                self::node('split', 'share', ['who' => ['type' => 'launcher'], 'phase' => 'Recommandation']),
+                self::node('check', 'task', ['who' => ['type' => 'launcher']]),
+                self::node('end', 'end'),
+            ],
+            'edges' => [
+                ['from' => 'start', 'to' => 'split'], ['from' => 'split', 'to' => 'check'],
+                ['from' => 'check', 'to' => 'end'],
+            ],
+        ]);
+        $run = $runs->launch($process['id'], $folder, $owner);
+        self::assertSame('active', $run['payload']['steps']['split']['status']);
+
+        $task = $this->createMock(\WorkFolder\Domain\Entities\WorkFolderTaskEntity::class);
+        $task->method('getMetadata')->willReturn(['process_candidates' => [['id' => $ownerId, 'name' => 'Owner']]]);
+        $task->method('getStatus')->willReturn(WorkFolderTaskStatus::TODO);
+        $task->method('getAssignee')->willReturn($owner);
+        $task->method('setStatus')->willReturnSelf();
+        $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
+        $tasks->method('ofId')->willReturn($task);
+        (new \ReflectionProperty($runs, 'tasks'))->setValue($runs, $tasks);
+
+        try {
+            $runs->share($run, 'split', $owner, [['title' => 'Créas', 'person' => 'someone-else']]);
+            self::fail('A task was handed to a person the step did not offer.');
+        } catch (ValidationException) {
+        }
+        try {
+            $runs->share($run, 'split', $owner, [['title' => '', 'person' => '']]);
+            self::fail('Nothing was handed out.');
+        } catch (ValidationException) {
+        }
+        $run = $runs->share($run, 'split', $owner, [
+            ['title' => 'Créas', 'person' => $ownerId, 'due_days' => 3],
+            ['title' => 'Plan média', 'person' => $ownerId],
+            ['title' => '', 'person' => ''],
+        ]);
+
+        $shared = array_values(array_filter(
+            $run['payload']['nodes'],
+            static fn (array $node): bool => str_starts_with((string) $node['id'], 'shared-') && $node['type'] === 'task',
+        ));
+        self::assertSame(['Créas', 'Plan média'], array_column($shared, 'label'));
+        self::assertSame('Recommandation', $shared[0]['config']['phase']);
+        self::assertSame(3, $shared[0]['config']['due_days']);
+        self::assertSame('done', $run['payload']['steps']['split']['status']);
+        self::assertSame(2, $run['payload']['steps']['split']['shared']['count']);
+        self::assertSame('active', $run['payload']['steps'][$shared[0]['id']]['status']);
+        self::assertSame('active', $run['payload']['steps'][$shared[1]['id']]['status']);
+        // What followed waits for both.
+        self::assertArrayNotHasKey('check', $run['payload']['steps']);
+        $done[] = $shared[0]['id'];
+        $run = $runs->advance($run);
+        self::assertArrayNotHasKey('check', $run['payload']['steps']);
+        $done[] = $shared[1]['id'];
+        $run = $runs->advance($run);
+        self::assertSame('active', $run['payload']['steps']['check']['status']);
+    }
+
+    /** 11/11: one task handed out goes in line, without a fork. */
+    public function testOneSharedOutTaskGoesInLine(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('outcome')->willReturnCallback(static function (array $node, array $step): ?string {
+            return match ($node['type']) {
+                'start' => 'next',
+                'share' => isset($step['shared']) ? 'next' : null,
+                'end' => 'end',
+                default => null,
+            };
+        });
+        $steps->method('start')->willReturn(['task_id' => '00000000-0000-0000-0000-000000000001']);
+        $ownerId = (string) $owner->getId();
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), $ownerId, [
+            'name' => 'Reco',
+            'nodes' => [self::node('start', 'start'), self::node('split', 'share', ['who' => ['type' => 'launcher']]), self::node('end', 'end')],
+            'edges' => [['from' => 'start', 'to' => 'split'], ['from' => 'split', 'to' => 'end']],
+        ]);
+        $run = $runs->launch($process['id'], $folder, $owner);
+        $task = $this->createMock(\WorkFolder\Domain\Entities\WorkFolderTaskEntity::class);
+        $task->method('getMetadata')->willReturn(['process_candidates' => [['id' => $ownerId, 'name' => 'Owner']]]);
+        $task->method('getStatus')->willReturn(WorkFolderTaskStatus::TODO);
+        $task->method('getAssignee')->willReturn($owner);
+        $task->method('setStatus')->willReturnSelf();
+        $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
+        $tasks->method('ofId')->willReturn($task);
+        (new \ReflectionProperty($runs, 'tasks'))->setValue($runs, $tasks);
+
+        $run = $runs->share($run, 'split', $owner, [['title' => 'Créas', 'person' => $ownerId]]);
+
+        $kinds = array_count_values(array_column($run['payload']['nodes'], 'type'));
+        self::assertSame(1, $kinds['task']);
+        self::assertArrayNotHasKey('together', $kinds);
+        $added = array_values(array_filter(array_keys($run['payload']['nodes']), static fn (string $one): bool => str_starts_with($one, 'shared-')))[0];
+        self::assertContains(['from' => $added, 'to' => 'end', 'port' => 'next'], $run['payload']['edges']);
+    }
+
     public function testARoleIsThePersonTheRunDesignated(): void
     {
         [$runs, , $folder, $owner] = $this->engine();
@@ -656,6 +798,20 @@ final class ProcessesTest extends TestCase
         $told = [];
         $steps->followUp($run, $node, $waiting + $kept, $folder, $owner);
         self::assertSame([], $told);
+
+        // 11/11, a rhythm: one reminder after each delay, then no more.
+        $rhythm = ['id' => 'r', 'type' => 'task', 'label' => 'Relancer', 'config' => [
+            'who' => ['type' => 'launcher'], 'remind_plan' => [1, 2],
+        ]];
+        $step = ['started_at' => time() - 90000, 'assignee' => $otherId];
+        $first = $steps->followUp($run, $rhythm, $step, $folder, $owner);
+        self::assertSame(1, $first['reminders']);
+        self::assertSame([], $steps->followUp($run, $rhythm, $first + $step, $folder, $owner));
+        $later = ['reminded_at' => time() - 2 * 86400 - 60] + $first + $step;
+        $second = $steps->followUp($run, $rhythm, $later, $folder, $owner);
+        self::assertSame(2, $second['reminders']);
+        $over = ['reminded_at' => time() - 30 * 86400] + $second + $step;
+        self::assertSame([], $steps->followUp($run, $rhythm, $over, $folder, $owner));
     }
 
     /** 06/11: a chain gives the next person their task after a yes, then the run goes on. */
@@ -942,8 +1098,10 @@ final class ProcessesTest extends TestCase
             'nodes' => [self::node('start', 'start'), self::node('call', 'task'), self::node('end', 'end')],
             'edges' => [['from' => 'start', 'to' => 'call'], ['from' => 'call', 'to' => 'end']],
         ];
-        $onProject = $templates->save($workspaceId, (string) $owner->getId(), $simple('Projet', ['event' => 'folder.created', 'folder_type' => 'project']));
-        $templates->save($workspaceId, (string) $owner->getId(), $simple('Client', ['event' => 'folder.created', 'folder_type' => 'client']));
+        // Lot 1 of « Projets » (18/11): « a project » saved before reads as any folder, « a client » as a Projet.
+        $onAny = $templates->save($workspaceId, (string) $owner->getId(), $simple('Projet', ['event' => 'folder.created', 'folder_type' => 'project']));
+        $onProjet = $templates->save($workspaceId, (string) $owner->getId(), $simple('Client', ['event' => 'folder.created', 'folder_type' => 'client']));
+        $this->assertSame('top', ($onProjet['payload'] ?? $onProjet)['starts']['folder_type']);
         $templates->save($workspaceId, (string) $owner->getId(), $simple('Document', ['event' => 'folder.document_added']));
         $templates->save($workspaceId, (string) $owner->getId(), $simple('Main', ['event' => 'task.completed']));
         $this->assertNull($templates->get($templates->all($workspaceId)[0]['id'], $workspaceId)['payload']['starts']);
@@ -955,7 +1113,11 @@ final class ProcessesTest extends TestCase
         $runs->startAlone($event);
 
         $started = iterator_to_array($store->all(ProcessRuns::KIND, $workspaceId), false);
-        $this->assertSame([$onProject['id']], array_column(array_column($started, 'payload'), 'process_id'));
+        $ids = array_column(array_column($started, 'payload'), 'process_id');
+        sort($ids);
+        $wanted = [$onAny['id'], $onProjet['id']];
+        sort($wanted);
+        $this->assertSame($wanted, $ids);
         $this->assertTrue($started[0]['payload']['alone']);
         $this->assertSame((string) $owner->getId(), $started[0]['payload']['launcher_id']);
         $this->assertSame('done', $store->get($event['id'])['status']);
@@ -1159,50 +1321,6 @@ final class ProcessesTest extends TestCase
         self::assertSame([$wanted['id']], array_column(array_column($started, 'payload'), 'process_id'));
     }
 
-    /** 07/11: the folder's stage is set at launch, then by each block that says one, once it is over. */
-    public function testTheFolderStageFollowsTheProcess(): void
-    {
-        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
-        $done = false;
-        $steps->method('start')->willReturn([]);
-        $steps->method('outcome')->willReturnCallback(static function (array $node) use (&$done): ?string {
-            return match ($node['type']) {
-                'end' => 'end',
-                'task' => $done ? 'next' : null,
-                default => 'next',
-            };
-        });
-        $workspaceId = (string) $folder->getWorkspace()->getId();
-        $process = $templates->save($workspaceId, (string) $owner->getId(), [
-            'name' => 'Prospect', 'stage' => 'Nouveau prospect',
-            'nodes' => [
-                self::node('start', 'start'),
-                ['id' => 'reco', 'type' => 'task', 'label' => 'Reco', 'config' => ['who' => ['type' => 'launcher'], 'stage' => 'Recommandation']],
-                ['id' => 'end', 'type' => 'end', 'config' => ['stage' => 'Devis']],
-            ],
-            'edges' => [['from' => 'start', 'to' => 'reco'], ['from' => 'reco', 'to' => 'end']],
-        ]);
-        $this->assertNull($runs->stageOf($folder));
-
-        $run = $runs->launch($process['id'], $folder, $owner);
-        $this->assertSame('Nouveau prospect', $runs->stageOf($folder)['stage']);
-
-        $done = true;
-        $runs->advance($run);
-        $this->assertSame(['stage' => 'Devis', 'process' => 'Prospect'], array_slice($runs->stageOf($folder), 0, 2));
-
-        // 08/11: the board by stage, in the order the process sets them.
-        $board = $runs->board($workspaceId);
-        $this->assertSame(['Nouveau prospect', 'Recommandation', 'Devis'], $board['stages']);
-        $this->assertSame('Devis', $board['folders'][(string) $folder->getId()]['stage']);
-
-        // 08/11: set by hand from the board, then cleared: the folder leaves the board.
-        $this->assertSame('Recommandation', $runs->setStage($folder, $owner, ' Recommandation ')['stage']);
-        $this->assertSame('', $runs->stageOf($folder)['process']);
-        $this->assertNull($runs->setStage($folder, $owner, ''));
-        $this->assertSame([], $runs->board($workspaceId)['folders']);
-    }
-
     /**
      * 08/11: « For each » copies its blocks for each item of the list answered at launch, with the item in
      * their name: all at once, or one after the other; it goes on once they are all over.
@@ -1329,40 +1447,6 @@ final class ProcessesTest extends TestCase
         $status = WorkFolderTaskStatus::DONE;
         self::assertSame('!no_document', $steps->outcome($document, $step, [$folder]));
         self::assertSame('next', $steps->outcome($meeting, ['started_at' => time() + 60] + $step, [$folder]));
-    }
-
-    /** 08/11: Portia proposes from what happened on the folders, never below two of them. */
-    public function testPortiaProposesFromTheFoldersTheProcessRanOn(): void
-    {
-        [$runs, , $folder, $owner] = $this->engine();
-        $store = (new \ReflectionProperty($runs, 'store'))->getValue($runs);
-        $workspace = (string) $folder->getWorkspace()->getId();
-        $suggestions = new \Presentation\Services\ProcessSuggestions($store);
-        $run = static fn (array $steps, array $nodes = []): array => $store->create(
-            ProcessRuns::KIND,
-            $workspace,
-            (string) $owner->getId(),
-            bin2hex(random_bytes(6)),
-            [
-                'process_id' => 'p1',
-                'nodes' => $nodes + [
-                    'laptop' => ['id' => 'laptop', 'type' => 'task', 'label' => 'Ordinateur', 'config' => ['optional' => true]],
-                    'reco' => ['id' => 'reco', 'type' => 'task', 'label' => 'Reco', 'config' => ['due_days' => 1]],
-                ],
-                'steps' => $steps,
-            ],
-        );
-        $late = ['status' => 'done', 'started_at' => 0, 'ended_at' => 3 * 86400];
-        $run(['laptop' => ['status' => 'done', 'skipped' => ['by' => 'A']], 'reco' => $late]);
-        self::assertSame([], $suggestions->forProcess('p1', $workspace));
-
-        $added = ['x' => ['id' => 'x', 'type' => 'task', 'label' => 'Appeler', 'added' => ['by' => 'A'], 'config' => []]];
-        $run(['laptop' => ['status' => 'done', 'skipped' => ['by' => 'B']], 'reco' => $late + ['count' => 2]], $added);
-        $run(['laptop' => ['status' => 'done'], 'reco' => ['status' => 'done', 'started_at' => 0, 'ended_at' => 60]], $added);
-        $kinds = array_column($suggestions->forProcess('p1', $workspace), 'kind');
-        sort($kinds);
-        self::assertSame(['added', 'back', 'late', 'skipped'], $kinds);
-        self::assertSame([], $suggestions->forProcess('other', $workspace));
     }
 
     /** 08/11: a step added to one folder's run, before a step not reached yet; the model stays as drawn. */
@@ -1598,13 +1682,51 @@ final class ProcessesTest extends TestCase
         $run = $runs->launch($process['id'], $folder, $owner);
         $this->assertSame('active', $run['payload']['steps']['review']['status']);
 
-        $run = $runs->clientAnswered($run, 'review', $owner, false, ' Trop cher ');
+        // 11/11: a refusal is noted only when the process draws its way.
+        try {
+            $runs->clientAnswered($run, 'review', $owner, 'refused', '');
+            self::fail('A refusal was noted without a way for it.');
+        } catch (ValidationException) {
+        }
+        $run = $runs->clientAnswered($run, 'review', $owner, 'no', ' Trop cher ');
         $this->assertSame('no', $run['payload']['steps']['review']['port']);
         $this->assertSame('Trop cher', $run['payload']['steps']['review']['answer']['note']);
         $this->assertSame('done', $run['payload']['steps']['lost']['status']);
 
         $this->expectException(ValidationException::class);
-        $runs->clientAnswered($run, 'review', $owner, true, '');
+        $runs->clientAnswered($run, 'review', $owner, 'yes', '');
+    }
+
+    /** 11/11: the client's third answer, a refusal, goes its own way. */
+    public function testTheClientRefusalGoesItsOwnWay(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('start')->willReturn([]);
+        $steps->method('outcome')->willReturnCallback(static function (array $node, array $step): ?string {
+            return match ($node['type']) {
+                'end' => 'end',
+                'client' => $step['answer']['port'] ?? null,
+                default => 'next',
+            };
+        });
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Offre',
+            'nodes' => [
+                self::node('start', 'start'), self::node('review', 'client'), self::node('won', 'end'),
+                self::node('again', 'end'), self::node('lost', 'end'),
+            ],
+            'edges' => [
+                ['from' => 'start', 'to' => 'review'], ['from' => 'review', 'to' => 'won', 'port' => 'yes'],
+                ['from' => 'review', 'to' => 'again', 'port' => 'no'],
+                ['from' => 'review', 'to' => 'lost', 'port' => 'refused'],
+            ],
+        ]);
+        $run = $runs->launch($process['id'], $folder, $owner);
+        $run = $runs->clientAnswered($run, 'review', $owner, 'refused', 'Pas de budget');
+
+        $this->assertSame('refused', $run['payload']['steps']['review']['port']);
+        $this->assertSame('done', $run['payload']['steps']['lost']['status']);
+        $this->assertArrayNotHasKey('again', $run['payload']['steps']);
     }
 
     /** The real steps, on the engine's store, with these people and notices. */

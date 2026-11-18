@@ -169,7 +169,7 @@ payout({{ payout|json_encode|raw }})
 
 	<modal-element name="approve-modal">
 		<x-form>
-			<form class="flex flex-col gap-8 modal" @submit.prevent="approve">
+			<form class="flex flex-col gap-6 modal" @submit.prevent="approve">
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl">{{ p__('heading', 'Approve payout') }}</h2>
 
@@ -204,7 +204,7 @@ payout({{ payout|json_encode|raw }})
 
 	<modal-element name="reject-modal">
 		<x-form>
-			<form class="flex flex-col gap-8 modal" @submit.prevent="reject">
+			<form class="flex flex-col gap-6 modal" @submit.prevent="reject">
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl">{{ p__('heading', 'Reject payout') }}</h2>
 

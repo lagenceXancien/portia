@@ -16,6 +16,9 @@ import { __, loadLocaleCatalog } from '../base/translate.js';
 import { missionPrivacyReviews } from './mission-privacy-reviews.js';
 import { workspaceKnowledgeCard, workspaceKnowledgePresentation } from './workspace-knowledge.js';
 import { agentAccess, adminAccessLog } from './agent-access.js';
+import { agentBuilder, agentSheetCard, agentSheetPane, ownedAgents } from './owned-agents.js';
+import { savoirFaireCard, savoirFaireList, savoirFairePane } from './savoir-faire.js';
+import { processSheetCard, processSheetPane } from './process-sheet.js';
 import { montageFrom, montagePick } from './montage.js';
 import { sharePointSources, sharePointSourcePicker } from './sharepoint-sources.js';
 import {
@@ -315,6 +318,16 @@ async function bootstrap() {
     Alpine.store('agentThreads', { threads: {} });
     // Positions and who sees which Agent, read by the workspace page (trou n°3).
     Alpine.store('agentAccess', agentAccess());
+    Alpine.store('ownedAgents', ownedAgents());
+    Alpine.store('agentSheet', agentSheetPane());
+    Alpine.store('savoirFaire', savoirFairePane());
+    Alpine.store('processSheet', processSheetPane());
+    // The page where the owner makes or changes an Agent (14/11, after Claude Console).
+    Alpine.data('agentBuilder', agentBuilder);
+    Alpine.data('agentSheetCard', agentSheetCard);
+    Alpine.data('savoirFaireCard', savoirFaireCard);
+    Alpine.data('processSheetCard', processSheetCard);
+    Alpine.data('savoirFaireList', savoirFaireList);
     montagePick();
     Alpine.start();
     window.Alpine = Alpine;

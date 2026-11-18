@@ -15,7 +15,7 @@ test('The owner gives a task to a member who sees the folder, then finds their o
   await page.goto('/app/work-folders');
   await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
   const stamp = Date.now();
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client tâches ${stamp}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client tâches ${stamp}`, type: 'project' });
   const project = await api(page, baseURL, 'post', '/api/work-folders', { name: `Refonte du site ${stamp}`, type: 'project', parent_id: client.id });
 
   // The member does not see the folder yet: they cannot be chosen.
@@ -49,8 +49,8 @@ test('The owner gives a task to a member who sees the folder, then finds their o
   await expect(row.getByText('member Validation')).toBeVisible();
   await page.screenshot({ path: 'test-results/task-assignee/2-tache-confiee.png' });
 
-  // « Mes tâches » in the folder: not the owner's.
-  await page.getByRole('button', { name: 'Mes tâches', exact: true }).click();
+  // « Seulement les miennes » in the folder (11/11, once a sub-tab): not the owner's.
+  await page.getByText('Seulement les miennes', { exact: true }).click();
   await expect(row).toHaveCount(0);
   await expect(page.getByText('Aucune tâche ouverte ne vous est confiée dans ce dossier.')).toBeVisible();
 

@@ -19,6 +19,7 @@ import { modelPicker } from './model-picker.js';
 import { cinemaWheelView } from './cinema-wheel.js';
 import { selectionText } from '../base/selection';
 import { ItemState } from './item-state';
+import { accessSummary } from './access-summary.js';
 import {
     appendReasoningToFormData,
     conversationPath,
@@ -282,6 +283,21 @@ export function chat() {
             try { this.agents = (await api.get('/missions/catalogue')).data.agents || []; }
             catch { this.agents = []; }
             this.startAgentHints();
+            this.resumeFolderAgent();
+        },
+
+        /**
+         * Reopened, a folder's chat goes on with the Agent that worked in it last (14/11): the next message is
+         * for it, as when it was chosen by hand; its chip's cross hands back to the chat. Called when the
+         * conversation opens and when the Agents arrive, whichever comes last.
+         */
+        resumeFolderAgent() {
+            const conversation = this.conversation;
+            if (!conversation?.meta?.work_folder_id || conversation.is_temporary || this.selectedAgentId || !this.agents.length) return;
+            const call = [...(conversation.messages || [])].reverse()
+                .flatMap(message => [...(message.parts || [])].reverse())
+                .find(part => part?.name === 'call_agent' && part.params?.agent_id);
+            if (call && this.agents.some(agent => agent.id === call.params.agent_id)) this.chooseAgent(call.params.agent_id);
         },
 
 
@@ -360,16 +376,8 @@ export function chat() {
             return chosen === PLAN_MODE ? 'manual' : chosen;
         },
 
-        toggleAgentPlanning() {
-            this.agentPlanning = !this.agentPlanning;
-        },
-
         agentModeLabel() {
             return agentModeLabel(this.agentModeId());
-        },
-
-        agentModeHelp() {
-            return agentModes().find(mode => mode.id === this.agentModeId())?.help || '';
         },
 
         /** « @Rap » en fin de saisie propose les Agents, comme chez Atoms (25/09). */
@@ -639,11 +647,15 @@ export function chat() {
         workFolders: [],
         workFoldersLoaded: false,
         workFoldersLoading: false,
+        // The search asked last: an answer to an older one is dropped (15/11, typing « Budget » kept the list for « B »).
+        workFoldersAsk: 0,
         workFolderQuery: '',
+        // Putting a conversation already under way in a folder moves it there (access may change): previewed, then confirmed.
+        folderMove: null,
+        folderSettled: null,
         workFolder: null,
         workFolderLoading: false,
         memorySaveDraft: null,
-        workFolderOutputSaving: false,
 
         connectorTools: options.connectorTools || {},
         connectorInterfaces: Boolean(options.connectorInterfaces),
@@ -702,6 +714,9 @@ export function chat() {
         // Hosted outside the Chat: post the message for real, then join the
         // conversation where the answer is written.
         handoff: Boolean(options.handoff),
+        // Words put before the message handed to the Chat (14/11: « Make an Agent: » from the Agent's page).
+        handoffPrefix: options.handoffPrefix || '',
+        placeholderText: options.placeholder || '',
         preserveCurrentUrl: Boolean(options.preserveCurrentUrl),
         disableHistory: Boolean(options.disableHistory),
         // Inside the floating brainstorm panel an answer goes to the host
@@ -969,6 +984,20 @@ export function chat() {
                 },
                 result: null,
             };
+        },
+
+        /**
+         * « Allow all » (17/11): one sentence gave twelve cards to click one by one. Allows exactly the cards
+         * shown, one after the other; unlike « Always for this work », later actions still ask.
+         */
+        async allowAllRequests(message) {
+            const thread = this.messageController(message);
+            if (!thread?.canSteer() || thread.busy) return;
+            for (const operation of [...thread.pendingApprovals()]) {
+                thread.refusals[operation.id] = '';
+                thread.blanket[operation.id] = false;
+                await thread.decide(operation, true);
+            }
         },
 
         async respondToMessage(message, request, response) {
@@ -2128,6 +2157,21 @@ export function chat() {
                 }
             }
 
+            // « Change it in the Chat » (lot 5, 16/11): the Processes page hands over the process to change,
+            // quoted with its id; the person says the change, the chat writes the sheet again.
+            if (!this.embedded && !this.brainstorm && !conversation) {
+                let edit = null;
+                try {
+                    edit = JSON.parse(sessionStorage.getItem('avatawork:process-edit') || 'null');
+                    sessionStorage.removeItem('avatawork:process-edit');
+                } catch (_) { edit = null; }
+                if (edit?.id && edit?.text) {
+                    this.quote = `${__('Process to change: “:name”', { ':name': edit.name || '' })} (process_id: ${edit.id})
+
+${edit.text}`;
+                }
+            }
+
             if (artifactId) {
                 this.openCanvas({ id: artifactId });
 
@@ -2597,32 +2641,13 @@ export function chat() {
             return __('No folder');
         },
 
-        workFolderDisplayLabel() {
-            if (!this.selectedWorkFolderId) {
-                return __('No folder');
-            }
-
-            if (this.workFolderLoading && !this.workFolder?.name) {
-                return __('Loading context');
-            }
-
-            return this.workFolderContextLabel(this.workFolder);
-        },
-
-        workFolderDisplayDescription() {
-            if (!this.selectedWorkFolderId) {
-                return __('Conversation without folder context.');
-            }
-
-            return this.workFolderContextDescription(this.workFolder);
-        },
-
         fetchWorkFolders(force = false) {
-            if (this.workFoldersLoading || (this.workFoldersLoaded && !force && !this.workFolderQuery)) {
+            if (!force && (this.workFoldersLoading || (this.workFoldersLoaded && !this.workFolderQuery))) {
                 return;
             }
 
             this.workFoldersLoading = true;
+            const ask = ++this.workFoldersAsk;
 
             const params = {
                 limit: 100,
@@ -2636,6 +2661,9 @@ export function chat() {
 
             api.get('/work-folders', params)
                 .then((response) => {
+                    if (ask !== this.workFoldersAsk) {
+                        return;
+                    }
                     this.workFolders = response.data.data || [];
                     this.workFoldersLoaded = true;
 
@@ -2648,7 +2676,9 @@ export function chat() {
                     }
                 })
                 .finally(() => {
-                    this.workFoldersLoading = false;
+                    if (ask === this.workFoldersAsk) {
+                        this.workFoldersLoading = false;
+                    }
                 });
         },
 
@@ -2657,7 +2687,75 @@ export function chat() {
             window.modal.open(this.modalName('work-folder-context'));
         },
 
-        chooseWorkFolder(folder) {
+        /** A conversation already under way is moved into the folder first: the server refuses to change it silently (14/11). */
+        async chooseWorkFolder(folder) {
+            if (await this.settleFolderMove(folder)) this.applyWorkFolder(folder);
+        },
+
+        /**
+         * Whether this conversation may go on in `folder` now. The server alone knows the folder it is in (the bar's
+         * chip may be remembered from before), so it is asked: already there → yes; nobody's access changes → moved
+         * at once; otherwise the dialog asks, and `sendAfter` sends the waiting message once it is moved.
+         */
+        async settleFolderMove(folder, sendAfter = false) {
+            const conversation = this.conversation;
+            const underWay = conversation && !String(conversation.id || '').startsWith('tmp-') && (conversation.messages || []).length > 0;
+            const key = underWay ? `${conversation.id}:${folder.id}` : null;
+            if (!underWay || this.folderSettled === key) return true;
+            this.folderMove = { folder, preview: null, error: '', processing: false, sendAfter };
+            try {
+                const preview = (await api.post(`/access/library_item/${conversation.id}/move-preview`, { folder_id: folder.id }, { errorHandler: false })).data;
+                if (this.folderMove?.folder !== folder) return false;
+                if (preview.from_folder_id === preview.to_folder_id) {
+                    this.folderMove = null;
+                    this.folderSettled = key;
+                    return true;
+                }
+                this.folderMove.preview = preview;
+                if (!preview.requires_confirmation) {
+                    return await this.confirmConversationMove(false);
+                }
+                window.modal.open(this.modalName('conversation-move'));
+            } catch (error) {
+                this.folderMove = null;
+                toast.error(__('This conversation can’t be put in this folder.'));
+            }
+            return false;
+        },
+
+        conversationMoveSummary() {
+            return accessSummary(this.folderMove?.preview);
+        },
+
+        /** Moves the conversation as previewed; from the dialog (`fromDialog`) it also sends the message that waited. */
+        async confirmConversationMove(fromDialog = true) {
+            const move = this.folderMove;
+            if (!move?.preview || move.processing || !this.conversation) return false;
+            move.processing = true;
+            try {
+                await api.post(`/access/library_item/${this.conversation.id}/move`, { folder_id: move.folder.id, fingerprint: move.preview.fingerprint }, { errorHandler: false });
+                this.folderSettled = `${this.conversation.id}:${move.folder.id}`;
+                this.folderMove = null;
+                if (move.folder.name) toast.success(__('The conversation is now in « :name ».').replace(':name', move.folder.name));
+                if (fromDialog) {
+                    this.applyWorkFolder(move.folder);
+                    if (move.sendAfter) await this.submit();
+                }
+                return true;
+            } catch (error) {
+                move.processing = false;
+                move.error = __('Access changed in the meantime, or the move was refused. Try again.');
+                window.modal.open(this.modalName('conversation-move'));
+                return false;
+            }
+        },
+
+        cancelConversationMove() {
+            this.folderMove = null;
+            window.modal.close();
+        },
+
+        applyWorkFolder(folder) {
             this.workFolder = folder;
             this.workFolderId = folder.id;
 
@@ -2692,7 +2790,7 @@ export function chat() {
                 return __('Folder');
             }
 
-            return folder.type_label || (folder.type === 'client' ? __('Client folder') : __('Project folder'));
+            return folder.type_label || __('Project folder');
         },
 
         workFolderContextDescription(folder = null) {
@@ -2705,7 +2803,7 @@ export function chat() {
                 return path || folder.parent.name;
             }
 
-            return folder.summary || folder.client_profile?.industry || '';
+            return folder.summary || '';
         },
 
         openMemorySaveModal(message) {
@@ -2887,60 +2985,6 @@ export function chat() {
                     if (this.memorySaveDraft) {
                         this.memorySaveDraft.isSaving = false;
                     }
-                });
-        },
-
-        saveWorkFolderOutput(message) {
-            const folderId = this.selectedWorkFolderId;
-            const body = this.messagePlainText(message).trim();
-
-            if (!folderId) {
-                toast.error(__('Select a work folder first.'));
-                return;
-            }
-
-            if (!body) {
-                toast.error(__('No AI output to save.'));
-                return;
-            }
-
-            if (message.work_folder_saving || this.workFolderOutputSaving) {
-                return;
-            }
-
-            message.work_folder_saving = true;
-            this.workFolderOutputSaving = true;
-
-            const currentUrl = new URL(window.location.href);
-            const payload = {
-                type: 'artifact',
-                title: this.workFolderOutputTitle(message, body),
-                body,
-                is_done: true,
-            };
-
-            api.post(`/work-folders/${folderId}/items`, payload)
-                .then((response) => {
-                    if (response.data?.id) {
-                        message.work_folder_saved_item_id = response.data.id;
-                        message.work_folder_saved_at = Date.now();
-                    }
-
-                    window.dispatchEvent(new CustomEvent('work-folder-item-saved', {
-                        detail: {
-                            folder_id: folderId,
-                            item: response.data || null,
-                            conversation_id: this.conversation?.id || null,
-                            message_id: message?.id || null,
-                            saved_from_path: currentUrl.pathname,
-                        },
-                    }));
-
-                    toast.success(__('The output was saved to folder memory.'));
-                })
-                .finally(() => {
-                    message.work_folder_saving = false;
-                    this.workFolderOutputSaving = false;
                 });
         },
 
@@ -3153,6 +3197,8 @@ export function chat() {
                 this.selectAssistant(lastMessage.assistant);
                 this.applyModel(lastMessage.model);
             }
+
+            this.resumeFolderAgent();
 
             this.resolveWorkFolderSelection(
                 conversation.is_temporary
@@ -3427,25 +3473,6 @@ export function chat() {
             }
 
             return null;
-        },
-
-        markAsSilent(exceptIds = []) {
-            const keepVisible = new Set(exceptIds);
-
-            // Mark processing messages as silent in both current conversation and history
-            if (this.history) {
-                this.history.forEach(conversation => {
-                    (conversation.messages || []).forEach(message => {
-                        if (message.isProcessing && !keepVisible.has(message.id)) message.silent = true;
-                    });
-                });
-            }
-
-            if (this.conversation?.messages) {
-                this.conversation.messages.forEach(message => {
-                    if (message.isProcessing && !keepVisible.has(message.id)) message.silent = true;
-                });
-            }
         },
 
         isMessageVisible(messageId) {
@@ -4054,6 +4081,12 @@ export function chat() {
                 return;
             }
 
+            // The folder on the bar may not be the conversation's yet (a chip remembered from before): moved first, or asked.
+            const folderId = this.selectedWorkFolderId;
+            if (folderId && !this.handoff && !(await this.settleFolderMove(this.workFolder?.id === folderId ? this.workFolder : { id: folderId, name: '' }, true))) {
+                return;
+            }
+
             if (!this.agentWorking && this.composerRoute !== 'chat') this.composerRoute = 'chat';
             this.planDeclined = false;
 
@@ -4081,6 +4114,13 @@ export function chat() {
             }
 
             const promptText = this.prompt || '';
+            // A host page hands the panel what it shows now (the process being drawn, 12/11): asked
+            // at each send, since the person may have changed it by hand since the last answer.
+            if (this.brainstorm && !this.quote) {
+                const asked = { quote: '' };
+                window.dispatchEvent(new CustomEvent('brainstorm-context', { detail: asked }));
+                this.quote = String(asked.quote || '').trim() || null;
+            }
             const quote = this.quote;
             // Comments staged in the Canvas panel ride on this message rather
             // than each firing one of their own.
@@ -4147,10 +4187,12 @@ export function chat() {
                 data.append('authorization_mode', this.agentModeId());
             }
 
-            // L'Agent choisi vaut pour ce message : le suivant repart en automatique.
+            // L'Agent choisi vaut pour ce message : le suivant repart en automatique. Sauf dans le chat d'un
+            // dossier, où l'Agent suit le travail d'un message à l'autre (14/11 : « mail parti », un devis
+            // déposé partaient au chat ordinaire) ; la croix de sa pastille rend la main au chat.
             if (this.selectedAgentId) {
                 data.append('agent_id', this.selectedAgentId);
-                this.selectedAgentId = null;
+                if (!selectedWorkFolderId) this.selectedAgentId = null;
             }
 
             if (parentId) {
@@ -4174,11 +4216,10 @@ export function chat() {
         },
 
         async handOff(model) {
-            const prompt = this.prompt || '';
-
-            if (!prompt && !this.files.length) {
+            if (!this.prompt && !this.files.length) {
                 return;
             }
+            const prompt = [this.handoffPrefix, this.prompt || ''].filter(Boolean).join(' ');
 
             this.isProcessing = true;
 
@@ -4835,7 +4876,7 @@ export function chat() {
             }
 
             if (pendingWorkFolder) {
-                this.chooseWorkFolder(pendingWorkFolder);
+                this.applyWorkFolder(pendingWorkFolder);
             }
         },
 

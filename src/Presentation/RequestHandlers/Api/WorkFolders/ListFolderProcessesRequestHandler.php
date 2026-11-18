@@ -26,6 +26,8 @@ final class ListFolderProcessesRequestHandler extends WorkFolderTrackingApi impl
         private WorkFolderRepositoryInterface $folders,
         private ProcessRuns $runs,
         private ProcessTemplates $templates,
+        private ?\AgentWork\Application\MissionWaits $waits = null,
+        private ?\AgentWork\Application\MissionPlans $plans = null,
     ) {
     }
 
@@ -44,7 +46,10 @@ final class ListFolderProcessesRequestHandler extends WorkFolderTrackingApi impl
 
         return new JsonResponse([
             'runs' => $this->runs->ofFolder($folder), 'processes' => $processes, 'me' => $viewer,
-            'stage' => $this->runs->stageOf($folder),
+            // What the folder's Agents wait for (lot 2, 14/11).
+            'waits' => $this->waits?->ofFolder($folder) ?? [],
+            // Where they stand: their plan and log (lot 3, 14/11).
+            'plans' => $this->plans?->ofFolder($folder) ?? [],
         ]);
     }
 }

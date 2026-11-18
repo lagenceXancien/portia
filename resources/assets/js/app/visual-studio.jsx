@@ -7145,7 +7145,7 @@ function VisualStudioWorkFolderPickerModal({ activeFolderId, linkedWorkFolder, o
             .map((folder) => ({
                 badge: folder.typeLabel || (VS_LOCALE === 'fr' ? 'Dossier projet' : 'Project folder'),
                 description: folder.summary || '',
-                icon: folder.type === 'client' ? 'ti-building' : 'ti-folder',
+                icon: 'ti-folder',
                 meta: folder.parentName || '',
                 title: folder.name || formatWorkFolderOption(folder),
                 value: folder.id,
@@ -7155,7 +7155,7 @@ function VisualStudioWorkFolderPickerModal({ activeFolderId, linkedWorkFolder, o
             mapped.unshift({
                 badge: linkedWorkFolder.typeLabel || (VS_LOCALE === 'fr' ? 'Dossier projet' : 'Project folder'),
                 description: linkedWorkFolder.summary || '',
-                icon: linkedWorkFolder.type === 'client' ? 'ti-building' : 'ti-folder',
+                icon: 'ti-folder',
                 meta: linkedWorkFolder.parentName || '',
                 title: linkedWorkFolder.name || formatWorkFolderOption(linkedWorkFolder),
                 value: linkedWorkFolder.id,
@@ -7239,7 +7239,7 @@ function VisualStudioContextPickerModal({
 
     return (
         <modal-element name={name}>
-            <div className="flex flex-col gap-8 modal" role="dialog" aria-modal="true" aria-label={heading}>
+            <div className="flex flex-col gap-6 modal" role="dialog" aria-modal="true" aria-label={heading}>
                 <div className="flex justify-between items-center">
                     <h2 className="text-xl">{heading}</h2>
                     <ModalClose />
@@ -7974,7 +7974,7 @@ function NewProjectModal({ onClose, onCreateBlank, onCreateFromTemplate, templat
 
     return (
         <MountedModal>
-            <div className="flex flex-col gap-8 modal" ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={S.newProjectDialogTitle}>
+            <div className="flex flex-col gap-6 modal" ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={S.newProjectDialogTitle}>
                 <div className="flex justify-between items-center">
                     <h2 className="text-xl">{S.newProjectDialogTitle}</h2>
                     <ModalClose onClick={onClose} />
@@ -8051,7 +8051,7 @@ function SaveTemplateModal({ draft, onChangeDraft, onClose, onSave }) {
     return (
         <MountedModal>
             <form
-                className="flex flex-col gap-8 modal"
+                className="flex flex-col gap-6 modal"
                 ref={panelRef}
                 tabIndex={-1}
                 role="dialog"
@@ -10275,7 +10275,7 @@ function VisualStudioModelPickerModal({ activeModel, adapters, kind, nodeRole, o
     return (
         <modal-element name="visual-studio-models">
             <form
-                className="flex flex-col gap-8 modal"
+                className="flex flex-col gap-6 modal"
                 onSubmit={(event) => {
                     event.preventDefault();
                     window.modal?.close();

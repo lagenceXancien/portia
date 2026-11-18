@@ -29,7 +29,7 @@ final class WorkFolderBrandKitTest extends TestCase
         self::assertTrue(WorkFolderBrandKit::isEmpty(WorkFolderBrandKit::normalize([])));
 
         $text = WorkFolderBrandKit::describe($kit, 'NKOA');
-        self::assertStringContainsString('Kit de marque du client « NKOA »', $text);
+        self::assertStringContainsString('Kit de marque du projet « NKOA »', $text);
         self::assertStringContainsString('Ambre #C8742B', $text);
         self::assertStringContainsString('« NKOA — Eau de parfum »', $text);
         self::assertStringContainsString('Fichier logo : 01a0e954-9273-7361-8be4-d2da6d49be41', $text);

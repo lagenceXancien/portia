@@ -39,7 +39,7 @@ class CreateSignupPlanSubscription
 
         try {
             $this->dispatcher->dispatch($cmd);
-        } catch (PlanNotFoundException | NotSubscriptionPlanException $th) {
+        } catch (PlanNotFoundException | NotSubscriptionPlanException | \Billing\Domain\Exceptions\PlanNotForWorkspaceException $th) {
             // Do nothing if the plan is not found
         }
     }

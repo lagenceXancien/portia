@@ -147,7 +147,7 @@
 					data-testid="{{ composer_testid }}-compose-input"
 					:value="prompt"
 					@input="prompt = $event.target.value"
-					:placeholder="isRecording ? `{{ __('Listening...')|e('html_attr') }}` : (agentWorking && composerRoute === 'agent' ? `{{ __('Add details to the ongoing work')|e('html_attr') }}` : (agentWorking && composerRoute === 'queue' ? `{{ __('Send after the work')|e('html_attr') }}` : (planDeclined ? `{{ __('Different idea? Type it here')|e('html_attr') }}` : (!conversation && $data.selectedAgent?.()?.description ? shortHint($data.selectedAgent().description) : (!conversation && $data.agentHint ? shortHint(agentHint) : `{{ __('Ask anything')|e('html_attr') }}`)))))"
+					:placeholder="isRecording ? `{{ __('Listening...')|e('html_attr') }}` : $data.placeholderText ? placeholderText : (agentWorking && composerRoute === 'agent' ? `{{ __('Add details to the ongoing work')|e('html_attr') }}` : (agentWorking && composerRoute === 'queue' ? `{{ __('Send after the work')|e('html_attr') }}` : (planDeclined ? `{{ __('Different idea? Type it here')|e('html_attr') }}` : (!conversation && $data.selectedAgent?.()?.description ? shortHint($data.selectedAgent().description) : (!conversation && $data.agentHint ? shortHint(agentHint) : `{{ __('Ask anything')|e('html_attr') }}`)))))"
 					:disabled="isRecording || !canContinueConversation"
 					@keydown.enter="mentionMatches().length ? ($event.preventDefault(), pickMention(mentionMatches()[0])) : {{ chat_enabled ? 'enter($event)' : 'null' }}"
 					@paste="paste"></x-composer-input>
@@ -191,7 +191,7 @@
 								<template x-if="!$store.privateMode?.active">
 									<li>
 										<button type="button" class="menu-item" data-testid="{{ composer_testid }}-work-folder-picker-open" @click="panel = null; openWorkFolderPicker()">
-											<i class="text-base ti" :class="workFolderLoading ? 'ti-loader-2 animate-spin' : (workFolder?.type === 'client' ? 'ti-building' : 'ti-folder')" aria-hidden="true"></i>
+											<i class="text-base ti" :class="workFolderLoading ? 'ti-loader-2 animate-spin' : 'ti-folder'" aria-hidden="true"></i>
 											<span class="flex flex-col min-w-0">
 												<span>{{ __('Work context') }}</span>
 												<span class="text-xs truncate text-content-dimmed" x-text="selectedWorkFolderId ? workFolderDisplayName() : {{ __('No folder')|json_encode|e('html_attr') }}"></span>
@@ -377,7 +377,7 @@
 				<template x-if="!attachmentsExpanded && !$store.privateMode?.active && selectedWorkFolderId">
 					<span class="flex items-center h-8 rounded-xl border border-line bg-line-dimmed text-sm min-w-0 max-w-56" data-testid="{{ composer_testid }}-work-folder-chip">
 						<button type="button" class="flex gap-1.5 items-center ps-2 min-w-0 h-full" @click="openWorkFolderPicker()" x-tooltip.raw="{{ __('Work context') }}">
-							<i class="ti" :class="workFolderLoading ? 'ti-loader-2 animate-spin' : (workFolder?.type === 'client' ? 'ti-building' : 'ti-folder')"></i>
+							<i class="ti" :class="workFolderLoading ? 'ti-loader-2 animate-spin' : 'ti-folder'"></i>
 							<span class="truncate" x-text="workFolderDisplayName()"></span>
 						</button>
 						<button type="button" class="flex items-center px-1.5 h-full text-content-dimmed hover:text-content" @click="clearWorkFolder()" :aria-label="`{{ __('Remove :name')|e('js') }}`.replace(':name', workFolderDisplayName())"><i class="ti ti-x"></i></button>

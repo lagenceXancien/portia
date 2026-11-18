@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it } from 'vitest';
-import { isDecision, isLate, modelOf, payloadOf, pickerValue, processKind } from '../../resources/assets/js/app/task-pane.js';
+import { isDecision, isLate, modelOf, payloadOf, pickerValue, processKind, questionAnswer, questionRows } from '../../resources/assets/js/app/task-pane.js';
 
 describe('task card (lot 1, 09/11)', () => {
     const task = {
@@ -50,6 +50,9 @@ describe('task card (lot 1, 09/11)', () => {
         expect(isDecision({ ...task, metadata: { ...task.metadata, process_kind: 'task' } })).toBe(false);
         expect(processKind({ metadata: { process_kind: 'choice' } })).toBe('');
         expect(processKind({})).toBe('');
+        // An approval an Agent asked for reads as one (14/11); its plain task is no decision.
+        expect(isDecision({ metadata: { agent_mission: 'm1', process_kind: 'approval' } })).toBe(true);
+        expect(processKind({ metadata: { agent_mission: 'm1' } })).toBe('');
     });
 
     it('is late only before today and while not done', () => {
@@ -95,7 +98,7 @@ describe('a folder in four tabs (lot 3, 09/11)', async () => {
         expect(folderTabOf('overview')).toBe('overview');
         expect(folderTabOf('tasks')).toBe('tasks');
         expect(['documents', 'canvas', 'memory', 'links'].map(folderTabOf)).toEqual(['contents', 'contents', 'contents', 'contents']);
-        expect(['processes', 'watches'].map(folderTabOf)).toEqual(['activity', 'activity']);
+        expect(folderTabOf('processes')).toBe('activity');
         expect(folderTabOf('nonsense')).toBe('overview');
     });
 
@@ -103,6 +106,8 @@ describe('a folder in four tabs (lot 3, 09/11)', async () => {
         expect(panelFromAddress('overview', '')).toBe('overview');
         expect(panelFromAddress('overview', '?panel=tracking')).toBe('overview');
         expect(panelFromAddress('overview', '?panel=consumption')).toBe('overview');
+        expect(panelFromAddress('overview', '?panel=activity')).toBe('processes');
+        expect(panelFromAddress('overview', '?panel=contents')).toBe('documents');
         expect(panelFromAddress('overview', '?panel=links')).toBe('links');
     });
 
@@ -120,5 +125,46 @@ describe('a folder in four tabs (lot 3, 09/11)', async () => {
         expect(isPastRun({ status: 'blocked' })).toBe(false);
         expect(isPastRun({ status: 'done' })).toBe(true);
         expect(isPastRun({ status: 'cancelled' })).toBe(true);
+    });
+});
+
+describe('an Agent asks in a task (17/11)', () => {
+    const task = {
+        id: 'q1',
+        status: 'todo',
+        metadata: { agent_question: {
+            mission_id: 'm1', operation_id: 'o1', fingerprint: 'fp',
+            question: 'Quelle adresse ?', options: ['Je l’écris', ''], multiple: false,
+            more_questions: [{ question: 'Quel budget ?', options: ['5 000 €', '10 000 €'], multiple: true }],
+        } },
+    };
+
+    it('shows each question with its answers, and sends what was picked or written', () => {
+        const rows = questionRows(task);
+        expect(rows.map((row) => [row.question, row.options, row.multiple])).toEqual([
+            ['Quelle adresse ?', ['Je l’écris'], false],
+            ['Quel budget ?', ['5 000 €', '10 000 €'], true],
+        ]);
+        expect(questionAnswer(task, rows)).toBeNull();
+        rows[0].text = '  12 rue des Jardins ';
+        rows[1].picked = ['5 000 €'];
+        expect(questionAnswer(task, rows)).toEqual({
+            fingerprint: 'fp', selected: [], text: '12 rue des Jardins', more: [{ selected: ['5 000 €'], text: '' }],
+        });
+        expect(questionRows({ metadata: {} })).toEqual([]);
+        expect(isDecision(task)).toBe(false);
+    });
+});
+
+describe('waitsForAnswer (17/11)', () => {
+    it('keeps a decision, an open Agent question and an open Agent task from being ticked', async () => {
+        const { waitsForAnswer } = await import('../../resources/assets/js/app/task-pane.js');
+        expect(waitsForAnswer({ status: 'todo', metadata: { process_run: 'r', process_kind: 'choice' } })).toBe(true);
+        expect(waitsForAnswer({ status: 'done', metadata: { process_run: 'r', process_kind: 'approval' } })).toBe(true);
+        expect(waitsForAnswer({ status: 'todo', metadata: { agent_question: { fingerprint: 'f' } } })).toBe(true);
+        expect(waitsForAnswer({ status: 'done', metadata: { agent_question: { fingerprint: 'f' } } })).toBe(false);
+        expect(waitsForAnswer({ status: 'todo', metadata: { agent_mission: 'm' } })).toBe(true);
+        expect(waitsForAnswer({ status: 'done', metadata: { agent_mission: 'm' } })).toBe(false);
+        expect(waitsForAnswer({ status: 'todo', metadata: {} })).toBe(false);
     });
 });

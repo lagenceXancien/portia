@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Presentation\Services;
 
+use AgentWork\Application\AgentAudience;
 use AgentWork\Application\AgentDefinitions;
 use AgentWork\Application\MissionService;
+use AgentWork\Application\MissionTools;
 use AgentWork\Domain\AuthorizationMode;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use Ai\Application\Services\EditorDocumentFormatter;
@@ -55,6 +57,8 @@ class ProcessSteps
     public const OPEN = '~open';
     /** A meeting came (08/11): the port says which, for the tasks decided in it. */
     public const HELD_PORT = '~held:';
+    /** The record that ties an Agent's question to the task it became (17/11), keyed by the operation. */
+    public const AGENT_QUESTION = 'agent_question';
 
     /** @SuppressWarnings(PHPMD.ExcessiveParameterList) */
     public function __construct(
@@ -108,7 +112,7 @@ class ProcessSteps
                 : $this->task($run, $node, $folder, $launcher),
             'meeting' => $this->task($run, $node, $folder, $launcher)
                 + (isset($node['config']['meet']) ? ['meet_at' => self::meetAt($node['config']['meet'])] : []),
-            'task', 'choice', 'designate', 'present', 'ask' => $this->task($run, $node, $folder, $launcher),
+            'task', 'choice', 'designate', 'present', 'ask', 'share' => $this->task($run, $node, $folder, $launcher),
             'agent' => ['mission_id' => $this->mission($run, $node, $folder, $launcher)],
             'notify' => $this->notify($run, $node, $folder, $launcher),
             'folder' => $this->folderWork?->apply($node['config'], $folder, $launcher)
@@ -137,6 +141,10 @@ class ProcessSteps
             if ($answer['type'] === 'yesno') {
                 $value = $value === 'yes' ? __('Yes') : ($value === 'no' ? __('No') : '');
             }
+            // A date (11/11) reads day first, as people write it.
+            if ($answer['type'] === 'date' && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $value, $day)) {
+                $value = $day[3] . '/' . $day[2] . '/' . $day[1];
+            }
             $values[ProcessTags::plain((string) $answer['label'])] = $value;
         }
         if ($values === []) {
@@ -148,7 +156,8 @@ class ProcessSteps
             $text,
         );
         $node['label'] = $fill((string) $node['label']);
-        foreach (['message', 'prompt'] as $key) {
+        // « ranger dans : {Équipe} » (11/11): the team is an answer, chosen while the process runs.
+        foreach (['message', 'prompt', 'team'] as $key) {
             if (is_string($node['config'][$key] ?? null)) {
                 $node['config'][$key] = $fill($node['config'][$key]);
             }
@@ -205,7 +214,7 @@ class ProcessSteps
      *
      * @SuppressWarnings(PHPMD.CyclomaticComplexity)
      */
-    public function outcome(array $node, array $step, array $folders): ?string
+    public function outcome(array $node, array $step, array $folders, bool $working = false): ?string
     {
         // Skipped by hand, or on demand and never asked for (08/11).
         if (isset($step['skipped']) || !empty($step['not_asked'])) {
@@ -235,11 +244,17 @@ class ProcessSteps
             // An answer received outside Portia (08/11) counts as the client's own.
             'client' => $step['answer']['port']
                 ?? $this->clientOutcome($folders, (int) $step['started_at'])
-                ?? self::silence($node['config'], $step),
+                ?? self::silence($node['config'], $step, $working),
             'wait' => isset($node['config']['event'])
                 ? $this->eventOutcome($node['config']['event'], $folders, (int) $step['started_at'])
                 : (time() >= (int) ($step['until'] ?? 0) ? 'next' : null),
             'if' => $step['result'] ?? 'no',
+            // « Share out » (11/11): over once its tasks are handed out; its own task closed without that stops it.
+            'share' => isset($step['shared']) ? 'next' : (
+                $this->eachOutcome('task', (array) ($step['task_ids'] ?? [$step['task_id'] ?? ''])) === 'next'
+                    ? '!no_share'
+                    : null
+            ),
             'end' => 'end',
             default => 'next',
         };
@@ -278,7 +293,7 @@ class ProcessSteps
             foreach ($this->assignees->candidates($folder) as $candidate) {
                 $candidateId = (string) $candidate->getId();
                 $match = $who['type'] === 'position'
-                    ? ($members[$candidateId] ?? null) === $wanted
+                    ? in_array($wanted, AgentAudience::held($members, $candidateId), true)
                     : $candidateId === $wanted;
                 if ($match) {
                     $found[$candidateId] = $candidate;
@@ -290,6 +305,26 @@ class ProcessSteps
     }
 
     /** @return array{task_id: string, assignee: string, assignee_name: string} */
+    /** @return null|array{to:string,subject:string,body:string} the last mail the Agent steps of this run prepared */
+    private function preparedMail(array $run): ?array
+    {
+        $latest = null;
+        foreach ((array) ($run['payload']['steps'] ?? []) as $step) {
+            $missionId = (string) ($step['mission_id'] ?? '');
+            if ($missionId === '') {
+                continue;
+            }
+            $mail = $this->store->list(\AgentWork\Application\MissionGestures::MAIL, (string) $run['workspace_id'], $missionId, 1)[0] ?? null;
+            if ($mail !== null && ($latest === null || $mail['created_at'] >= $latest['created_at'])) {
+                $latest = $mail;
+            }
+        }
+
+        return $latest === null ? null : [
+            'to' => (string) $latest['payload']['to'], 'subject' => (string) $latest['payload']['subject'], 'body' => (string) $latest['payload']['body'],
+        ];
+    }
+
     private function task(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
     {
         $roles = (array) ($run['payload']['roles'] ?? []);
@@ -313,6 +348,26 @@ class ProcessSteps
                 ],
                 $people,
             )];
+        }
+        // « Share out » (11/11): the people a task may be handed to, « among » or anyone who works on the folder.
+        if ($node['type'] === 'share') {
+            $among = (array) ($node['config']['among'] ?? []);
+            $offered = $among === []
+                ? $this->assignees->candidates($folder)
+                : $this->people($among, $folder, $launcher, $roles);
+            if ($offered === []) {
+                throw new RuntimeException('no_one');
+            }
+            $kind = ['process_candidates' => array_map(
+                static fn (UserEntity $person): array => [
+                    'id' => (string) $person->getId(), 'name' => self::name($person),
+                ],
+                $offered,
+            )];
+        }
+        // The mail an Agent step of this run prepared (lot 2, 15/11): shown in the approval, corrected and sent from it.
+        if ($node['type'] === 'approval' && ($mail = $this->preparedMail($run)) !== null) {
+            $kind = ['process_mail' => $mail];
         }
         $candidates = isset($kind['process_candidates']) ? ['candidates' => $kind['process_candidates']] : [];
         // Several people named (07/11): a task for each. A task waits for all of them; a choice or a
@@ -449,16 +504,19 @@ class ProcessSteps
         $process = (string) $run['payload']['name'];
         $label = $node['label'] !== '' ? $node['label'] : $process;
         $kept = [];
-        $days = (int) ($config['remind_days'] ?? 0);
-        if ($days > 0 && $now >= (int) ($step['reminded_at'] ?? $started) + 86400 * $days) {
+        $sent = (int) ($step['reminders'] ?? 0);
+        $next = self::nextReminder($run, $node, $step + ['started_at' => $started]);
+        if ($next !== null && $now >= $next) {
             $this->tellAll($run, self::reminded($config, $step), $folder, $launcher, static fn (): string => __(
                 'Reminder: “:step” of the process “:name” is still waiting.',
                 [':step' => $label, ':name' => $process],
             ));
             $kept['reminded_at'] = $now;
+            $kept['reminders'] = $sent + 1;
         }
-        $due = (int) ($config['due_days'] ?? 0) * 86400;
-        if (isset($config['late_who']) && $due > 0 && !isset($step['late_told']) && $now >= $started + $due) {
+        $due = (int) ($config['due_days'] ?? 0);
+        $falls = self::dueAt($started, $due, self::countsWorkingDays($run));
+        if (isset($config['late_who']) && $due > 0 && !isset($step['late_told']) && $now >= $falls) {
             $this->tellAll($run, [$config['late_who']], $folder, $launcher, static fn (): string => __(
                 '“:step” of the process “:name” is late.',
                 [':step' => $label, ':name' => $process],
@@ -558,15 +616,20 @@ class ProcessSteps
         $document->setVisibility(Visibility::WORKSPACE);
         $document->setWorkFolder($folder);
         $task = new WorkFolderTaskEntity($folder, $title, $document, $launcher);
+        // The message to send (11/11) is the task's note: read, copied, changed in its card.
+        if ($node['type'] === 'task' && ($node['config']['message'] ?? '') !== '') {
+            $task->setDescription((string) $node['config']['message']);
+        }
         $task->setAssignee($assignee)->setMetadata([
             'process_run' => $run['id'], 'process_node' => $node['id'], 'process_kind' => $node['type'],
             'process_name' => $run['payload']['name'],
-        ] + $kind);
+        ] + FolderProgress::position($run, (string) $node['id']) + $kind);
         if (isset($node['config']['meet'])) {
             // The meeting's date is the task's (08/11).
             $task->setDueAt((new DateTime())->setTimestamp(self::meetAt($node['config']['meet'])));
         } elseif ($node['config']['due_days'] > 0) {
-            $task->setDueAt(new DateTime('+' . $node['config']['due_days'] . ' days'));
+            $falls = self::dueAt(time(), (int) $node['config']['due_days'], self::countsWorkingDays($run));
+            $task->setDueAt((new DateTime())->setTimestamp($falls));
         }
         $document->setExternalId(new ExternalId('work-folder-task:' . (string) $task->getId() . ':document'));
         $document->addMeta('work_folder_id', (string) $folder->getId())
@@ -576,6 +639,120 @@ class ProcessSteps
         $this->tasks->add($task)->flush();
         // Told even when it is the launcher's own task: the process gives it, at its turn (27/10).
         $this->notices->fromProcess($task, (string) $run['payload']['name']);
+
+        return $task;
+    }
+
+    /**
+     * An Agent step that lacks something asks (17/11, like Claude Code): each question becomes one task for
+     * whoever launched the run, answered in the task's card. A question answered or dropped elsewhere closes it.
+     */
+    public function agentQuestions(array $run, WorkFolderEntity $taskFolder, UserEntity $launcher): void
+    {
+        $workspaceId = (string) $run['workspace_id'];
+        foreach ((array) ($run['payload']['steps'] ?? []) as $step) {
+            $missionId = (string) ($step['mission_id'] ?? '');
+            if ($missionId === '') {
+                continue;
+            }
+            try {
+                $mission = $this->store->get($missionId, $workspaceId);
+            } catch (Throwable) {
+                continue;
+            }
+            foreach ($this->store->all('operation', $workspaceId, $missionId) as $operation) {
+                if (($operation['payload']['name'] ?? '') === MissionTools::ELICITATION) {
+                    $this->question($mission, $operation, $taskFolder, $launcher);
+                }
+            }
+        }
+    }
+
+    /** One task per question, whatever the number of passes: the record says which, and a lease keeps two passes apart. */
+    private function question(array $mission, array $operation, WorkFolderEntity $folder, UserEntity $launcher): void
+    {
+        $workspaceId = (string) $mission['workspace_id'];
+        $open = $operation['status'] === 'waiting_answer';
+        $record = $this->store->byKey(self::AGENT_QUESTION, $workspaceId, (string) $operation['id']);
+        if ($record === null && !$open) {
+            return;
+        }
+        $record ??= $this->store->create(self::AGENT_QUESTION, $workspaceId, (string) $mission['owner_id'], (string) $operation['id'], [], (string) $mission['id']);
+        if ($record['status'] === 'pending' && $open) {
+            $token = $this->store->claim($record['id']);
+            if ($token === null) {
+                return;
+            }
+            try {
+                $record = $this->store->get($record['id']);
+                if ($record['status'] === 'pending') {
+                    $record['payload']['task_id'] = (string) $this->questionTask($mission, $operation, $folder, $launcher)->getId();
+                    $record['status'] = 'active';
+                    $this->store->save($record);
+                }
+            } finally {
+                $this->store->release($record['id'], $token);
+            }
+
+            return;
+        }
+        if ($record['status'] === 'active' && !$open) {
+            self::closeQuestion($this->tasks, $this->store, $record, $operation['status'] === 'done');
+        }
+    }
+
+    /** The question's task closes: done once answered, cancelled when the work dropped it. */
+    public static function closeQuestion(WorkFolderTaskRepositoryInterface $tasks, MissionStore $store, array $record, bool $answered): void
+    {
+        try {
+            $task = $tasks->ofId(new Id((string) ($record['payload']['task_id'] ?? '')));
+            if (!in_array($task->getStatus(), [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED], true)) {
+                $task->setStatus($answered ? WorkFolderTaskStatus::DONE : WorkFolderTaskStatus::CANCELLED);
+                $tasks->add($task)->flush();
+            }
+        } catch (Throwable $error) {
+            error_log('agent question task: ' . $error->getMessage());
+        }
+        $record['status'] = 'done';
+        $store->save($record);
+    }
+
+    private function questionTask(array $mission, array $operation, WorkFolderEntity $folder, UserEntity $launcher): WorkFolderTaskEntity
+    {
+        // The launcher, unless they no longer see the folder: then whoever the Agent works for.
+        $person = $launcher;
+        if (!$this->assignees->canBeAssigned($launcher, $folder)) {
+            $person = $this->entityManager->find(UserEntity::class, new Id((string) $mission['owner_id'])) ?? $launcher;
+        }
+        $agent = trim((string) ($mission['payload']['configuration']['agent_label'] ?? '')) ?: 'Agent';
+        $arguments = (array) ($operation['payload']['arguments'] ?? []);
+        $asked = static fn (array $one): array => [
+            'question' => (string) ($one['question'] ?? ''),
+            'options' => array_values(array_filter((array) ($one['options'] ?? []), 'is_string')),
+            'multiple' => ($one['multiple'] ?? false) === true,
+        ];
+        $title = mb_substr($this->notices->within($person, static fn (): string => __(':agent asks you: :question', [
+            ':agent' => $agent, ':question' => (string) ($arguments['question'] ?? ''),
+        ])), 0, 255);
+        $document = new DocumentEntity($folder->getWorkspace(), $person, new Model(null), new Title($title));
+        $document->setContent(new Content(''));
+        $document->setVisibility(Visibility::WORKSPACE);
+        $document->setWorkFolder($folder);
+        $task = new WorkFolderTaskEntity($folder, $title, $document, $person);
+        $task->setAssignee($person)->setMetadata([
+            'agent_question' => [
+                'mission_id' => (string) $mission['id'], 'operation_id' => (string) $operation['id'],
+                'fingerprint' => (string) ($operation['payload']['fingerprint'] ?? ''),
+            ] + $asked($arguments) + ['more_questions' => array_map($asked, array_values(array_filter((array) ($arguments['more_questions'] ?? []), 'is_array')))],
+            'process_name' => $agent,
+        ]);
+        $document->setExternalId(new ExternalId('work-folder-task:' . (string) $task->getId() . ':document'));
+        $document->addMeta('work_folder_id', (string) $folder->getId())
+            ->addMeta('work_folder_name', $folder->getName())
+            ->addMeta('work_folder_task_id', (string) $task->getId());
+        $this->documents->add($document);
+        $this->tasks->add($task)->flush();
+        $this->notices->question($task, $agent);
 
         return $task;
     }
@@ -599,8 +776,12 @@ class ProcessSteps
         }
         $count = (int) ($run['payload']['steps'][$node['id']]['count'] ?? 1);
         $key = 'process:' . $run['id'] . ':' . $node['id'] . ':' . $count;
+        // A process started alone (16/11): its Agents work for whoever wrote it, as checked at its launch.
+        $agentsAs = isset($run['payload']['agents_as'])
+            ? $this->entityManager->find(UserEntity::class, new Id((string) $run['payload']['agents_as']))
+            : null;
         try {
-            $mission = $this->missions->create($folder->getWorkspace(), $launcher, $input, $key, 'process');
+            $mission = $this->missions->create($folder->getWorkspace(), $agentsAs ?? $launcher, $input, $key, 'process');
         } catch (Throwable $error) {
             error_log('process agent: ' . $error->getMessage());
             throw new RuntimeException('agent_failed', 0, $error);
@@ -757,6 +938,18 @@ class ProcessSteps
             return '!agent_failed';
         }
 
+        if ($mission['status'] === 'succeeded') {
+            // An Agent that waits (lot 5 of « Processus par consigne », 14/11) ended its turn, not its work:
+            // the step holds until it is woken and ends; a wake-up that failed (its cap reached) stops it.
+            $wait = $this->store->list(\AgentWork\Application\MissionWaits::KIND, (string) $folder->getWorkspace()->getId(), $missionId, 1)[0] ?? null;
+            if ($wait !== null && in_array($wait['status'], ['active', 'blocked'], true)) {
+                return null;
+            }
+            if ($wait !== null && $wait['status'] === 'failed') {
+                return '!agent_failed';
+            }
+        }
+
         return match ($mission['status']) {
             'succeeded' => 'next',
             'failed', 'cancelled' => '!agent_failed',
@@ -843,12 +1036,54 @@ class ProcessSteps
     }
 
     /** No answer from the client by the due date (08/11): the way written for it, if any. */
-    private static function silence(array $config, array $step): ?string
+    private static function silence(array $config, array $step, bool $working = false): ?string
     {
-        $due = (int) ($config['due_days'] ?? 0) * 86400;
+        $due = (int) ($config['due_days'] ?? 0);
         $silent = (string) ($config['silent'] ?? '');
+        $falls = self::dueAt((int) $step['started_at'], $due, $working);
 
-        return $due > 0 && $silent !== '' && time() >= (int) $step['started_at'] + $due ? self::SILENT . $silent : null;
+        return $due > 0 && $silent !== '' && time() >= $falls ? self::SILENT . $silent : null;
+    }
+
+    /** Whether the run counts its deadlines in working days (11/11). */
+    /** When the step next reminds the people it waits for (lot 4, 16/11), or null when it reminds no more. */
+    public static function nextReminder(array $run, array $node, array $step): ?int
+    {
+        $config = (array) ($node['config'] ?? []);
+        // A rhythm (11/11): one reminder after each of its delays, then no more; else every so many days.
+        $plan = array_values(array_filter(array_map('intval', (array) ($config['remind_plan'] ?? []))));
+        $sent = (int) ($step['reminders'] ?? 0);
+        $days = $plan !== [] ? ($plan[$sent] ?? 0) : (int) ($config['remind_days'] ?? 0);
+        if ($days <= 0 || !isset($step['started_at'])) {
+            return null;
+        }
+
+        return self::dueAt((int) ($step['reminded_at'] ?? $step['started_at']), $days, self::countsWorkingDays($run));
+    }
+
+    public static function countsWorkingDays(array $run): bool
+    {
+        return ($run['payload']['working_days'] ?? false) === true;
+    }
+
+    /**
+     * The moment a deadline falls (11/11): so many days after its start; in working days, Saturdays and
+     * Sundays are skipped. Public holidays are not known: a deadline may fall on one.
+     */
+    public static function dueAt(int $from, int $days, bool $working = false): int
+    {
+        if (!$working) {
+            return $from + 86400 * $days;
+        }
+        $date = (new DateTime())->setTimestamp($from);
+        while ($days > 0) {
+            $date->modify('+1 day');
+            if ((int) $date->format('N') < 6) {
+                --$days;
+            }
+        }
+
+        return $date->getTimestamp();
     }
 
     /** A presentation of the folder sent for the client's review since then (08/11), whatever came of it. */

@@ -121,7 +121,6 @@ $config->set('dirs', [
     'webroot' => $webroot,
     'cache' => $runtimeDir . '/cache',
     'log' => $runtimeDir . '/log/',
-    'watch_workflows' => $runtimeDir . '/watch-workflows',
     'src' => $rootDir . '/src',
     'views' => $rootDir . '/resources/views',
     'uploads' => $authenticatedHarness ? $runtimeDir . '/uploads' : $webroot . '/uploads',

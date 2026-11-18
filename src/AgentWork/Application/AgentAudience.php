@@ -43,7 +43,7 @@ final class AgentAudience
     /**
      * @return array{
      *     positions: list<array{id:string,name:string,description:string}>,
-     *     members: array<string,string>,
+     *     members: array<string,string|list<string>>,
      *     agents: array<string,array{all?:bool,positions:list<string>,users:list<string>,teams?:list<string>}>
      * }
      */
@@ -52,6 +52,19 @@ final class AgentAudience
         $row = $this->store->byKey(self::KIND, (string) $workspace->getId(), self::KEY);
 
         return array_replace(self::EMPTY, $row['payload'] ?? []);
+    }
+
+    /**
+     * The positions a person holds (11/11): one, kept as it always was, or several, kept as a list.
+     *
+     * @param array<string,mixed> $members
+     * @return list<string>
+     */
+    public static function held(array $members, string $userId): array
+    {
+        $held = $members[$userId] ?? [];
+
+        return array_values(array_filter(array_map('strval', is_array($held) ? $held : [$held])));
     }
 
     public function administrator(UserEntity $user): bool
@@ -73,10 +86,10 @@ final class AgentAudience
             return true;
         }
         $userId = (string) $user->getId();
-        $position = $settings['members'][$userId] ?? null;
+        $held = self::held($settings['members'], $userId);
 
         return in_array($userId, $audience['users'], true)
-            || ($position !== null && in_array($position, $audience['positions'], true))
+            || array_intersect($held, $audience['positions']) !== []
             || $this->inTeam($workspace, $user, $audience['teams'] ?? []);
     }
 
@@ -141,7 +154,14 @@ final class AgentAudience
         }
         $lines = [];
         foreach (array_slice($settings['positions'], 0, 30) as $position) {
-            $holders = array_keys($settings['members'], $position['id'], true);
+            $holders = array_filter(
+                array_keys($settings['members']),
+                static fn (int|string $userId): bool => in_array(
+                    $position['id'],
+                    self::held($settings['members'], (string) $userId),
+                    true,
+                ),
+            );
             $names = array_filter(array_map(static fn ($userId) => $people[(string) $userId] ?? '', $holders));
             $lines[] = '- « ' . $position['name'] . ' »'
                 . ($position['description'] !== '' ? ' : ' . mb_substr($position['description'], 0, 300) : '')
@@ -155,14 +175,20 @@ final class AgentAudience
     public function positionOf(WorkspaceEntity $workspace, UserEntity $user): ?array
     {
         $settings = $this->settings($workspace);
-        $positionId = $settings['members'][(string) $user->getId()] ?? null;
-        foreach ($settings['positions'] as $position) {
-            if ($position['id'] === $positionId) {
-                return ['name' => $position['name'], 'description' => $position['description']];
-            }
+        $held = self::held($settings['members'], (string) $user->getId());
+        $mine = array_values(array_filter(
+            $settings['positions'],
+            static fn (array $position): bool => in_array($position['id'], $held, true),
+        ));
+        if ($mine === []) {
+            return null;
         }
 
-        return null;
+        // Several positions (11/11) read as one: their names side by side, what each does one after the other.
+        return [
+            'name' => implode(' · ', array_column($mine, 'name')),
+            'description' => implode("\n", array_filter(array_column($mine, 'description'))),
+        ];
     }
 
     /**
@@ -224,15 +250,27 @@ final class AgentAudience
         return $positions;
     }
 
-    /** @return array<string,string> one position per member */
+    /**
+     * The positions of each member (11/11): one is kept as a word, as before; several as a list.
+     *
+     * @return array<string,string|list<string>>
+     */
     private static function assignments(array $input, array $members, array $positions): array
     {
         $assigned = [];
-        foreach ($input as $userId => $positionId) {
-            if (!isset($members[(string) $userId]) || !isset($positions[(string) $positionId])) {
+        foreach ($input as $userId => $held) {
+            $held = array_values(array_unique(array_map('strval', is_array($held) ? $held : [$held])));
+            if (!isset($members[(string) $userId]) || count($held) > 8) {
                 throw new MissionException('invalid_position', 422);
             }
-            $assigned[(string) $userId] = (string) $positionId;
+            foreach ($held as $positionId) {
+                if (!isset($positions[$positionId])) {
+                    throw new MissionException('invalid_position', 422);
+                }
+            }
+            if ($held !== []) {
+                $assigned[(string) $userId] = count($held) === 1 ? $held[0] : $held;
+            }
         }
 
         return $assigned;

@@ -60,7 +60,7 @@
 	<div class="text-xs text-content-dimmed truncate" x-show="missionId && profile()?.mcp_connections?.length"
 		x-text="`{{ __('Uses: :names')|e('js') }}`.replace(':names', (profile()?.mcp_connections || []).join(', '))"></div>
 
-	<div class="flex flex-col gap-2 min-w-0 ps-8" x-show="missionId || unavailableReason() || error || ['dismissed', 'expired'].includes(phase())">
+	<div class="flex flex-col gap-2 min-w-0 ps-8" x-show="missionId || unavailableReason() || error || ['dismissed', 'expired', 'load_failed'].includes(phase())">
 		{# Son déroulé : la ligne d'activité V5, repliable, vivante pendant le travail. #}
 		<template x-if="group.steps.length > 0 || phase() === 'running' || phase() === 'loading'">
 			<div>
@@ -216,11 +216,18 @@
 		{# Ce qu'il attend de vous. #}
 		{% include 'snippets/chat/message-requests.twig' with { ref: ref } %}
 
-		<template x-if="waiting() || ['failed', 'cancelled', 'dismissed', 'expired', 'unavailable', 'gone'].includes(phase())">
+		<template x-if="waiting() || ['failed', 'cancelled', 'dismissed', 'expired', 'load_failed', 'unavailable', 'gone'].includes(phase())">
 			<p class="flex gap-2 items-center" :class="phase() === 'failed' ? 'text-failure' : 'text-content-dimmed'">
 				<i class="text-base ti" :class="icon()" aria-hidden="true"></i>
 				<span x-text="agentName + ' ' + headline()"></span>
 			</p>
+		</template>
+		{# An expired proposal (17/11): its request goes back to the message bar, ready to send again. #}
+		<template x-if="phase() === 'expired' && group.part.params?.task">
+			<button type="button" class="self-start button button-xs button-outline" @click="prompt = group.part.params.task; $nextTick(() => $refs.prompt?.focus())"><i class="ti ti-refresh" aria-hidden="true"></i>{{ p__('button', 'Ask again') }}</button>
+		</template>
+		<template x-if="phase() === 'load_failed'">
+			<button type="button" class="self-start button button-xs button-outline" @click="loadFailed = false; resolve()">{{ p__('button', 'Retry') }}</button>
 		</template>
 
 		{# Sa réponse, en texte normal ; les livrables et le dossier qu'elle nomme s'ouvrent d'un clic. #}
@@ -302,8 +309,9 @@
 	</div>
 
 	{# Le chat reprend la parole quand l'Agent a livré (26/09) : une phrase chaleureuse,
-	   sans carte ni ligne d'outil de plus ; le livrable est la carte juste au-dessus. #}
-	<template x-if="phase() === 'succeeded'">
+	   sans carte ni ligne d'outil de plus ; le livrable est la carte juste au-dessus. Pas quand l'Agent a déjà
+	   rendu compte avec ses mots (14/11 : « C'est fait » sous chacun de ses messages dans le chat d'un dossier). #}
+	<template x-if="phase() === 'succeeded' && (thread()?.planReady() || !(group.answer || []).some(part => (part.text || '').trim()))">
 		<div class="flex flex-col gap-2 mt-2">
 			<div class="flex gap-2 items-center min-w-0">
 				<template x-if="{{ ref }}.assistant">

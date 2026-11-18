@@ -69,6 +69,8 @@ conversation,
 	role="dialog"
 	:aria-label="title"
 	class="fixed z-40 flex flex-col overflow-hidden rounded-2xl border border-line bg-main shadow-2xl shadow-content/20"
+	:class="dock ? 'avata-brainstorm-docked' : ''"
+	data-testid="brainstorm-panel"
 	:style="panelStyle">
 
 	{# Header doubles as the drag handle. #}
@@ -186,7 +188,7 @@ conversation,
 				<template x-if="tree.length === 0">
 					<div class="flex h-full flex-col items-center justify-center gap-2 text-center text-sm text-content-dimmed">
 						<i class="ti ti-bulb text-3xl"></i>
-						<p>{{ __('Describe your idea, refine it, then bring the answer back into the form.') }}</p>
+						<p>{{ brainstorm_hint ?? __('Describe your idea, refine it, then bring the answer back into the form.') }}</p>
 					</div>
 				</template>
 
@@ -245,6 +247,7 @@ conversation,
 		type="button"
 		class="absolute bottom-0 end-0 flex size-5 cursor-nwse-resize items-end justify-end p-1 text-content-dimmed hover:text-content"
 		aria-label="{{ __('Resize') }}"
+		x-show="!dock"
 		@pointerdown="startResize($event)">
 		<i class="ti ti-chevron-down-right text-xs rtl:rotate-90"></i>
 	</button>

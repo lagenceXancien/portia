@@ -1,16 +1,9 @@
 {# A work folder's entries in the head bar "…" menu
    (templates/app/work-folder.twig). #}
 <li>
-	<button type="button" class="menu-item" @click="closeMenu(); openInChat()">
-		<i class="ti ti-message-circle"></i>
-		{{ p__('button', 'Work in chat') }}
-	</button>
-</li>
-
-<li>
 	<button type="button" class="menu-item" @click="closeMenu(); openCreateChildProject()">
 		<i class="ti ti-folder-plus"></i>
-		<span x-text="item.type === 'client' ? `{{ p__('button', 'New project') }}` : `{{ p__('button', 'New subfolder') }}`">{{ p__('button', 'New project') }}</span>
+		<span x-text="item.type === 'team' ? `{{ p__('button', 'New project') }}` : `{{ p__('button', 'New subfolder') }}`">{{ p__('button', 'New subfolder') }}</span>
 	</button>
 </li>
 
@@ -52,13 +45,6 @@
 	<button type="button" class="menu-item" @click="closeMenu(); openWebImport()">
 		<i class="ti ti-world-plus"></i>
 		{{ p__('button', 'Import from the web') }}
-	</button>
-</li>
-
-<li>
-	<button type="button" class="menu-item" :disabled="loading.presentation" @click="closeMenu(); openPresentation()">
-		<i class="ti ti-presentation"></i>
-		{{ p__('button', 'Present') }}
 	</button>
 </li>
 

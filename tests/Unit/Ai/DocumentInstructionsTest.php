@@ -16,7 +16,7 @@ final class DocumentInstructionsTest extends TestCase
     public function testThePageComesFirstThenTheFoldersInstructionsAndKit(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Dunia', $user);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Dunia', $user);
         $folder->setBrandKit(['instructions' => 'Ne jamais promettre de prix.', 'tagline' => 'Dunia, l’éveil des sens', 'tone' => 'Chaleureux']);
         $document = Fixtures::document($workspace, $user, 'Script');
         $document->setWorkFolder($folder);

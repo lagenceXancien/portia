@@ -115,4 +115,42 @@ test.describe.serial('parcours mobile authentifié', () => {
     expect(await overflow(page), 'la page ne doit pas défiler latéralement')
       .toBeLessThanOrEqual(1);
   });
+
+  // Yves, 11/11: the redesigned Folders, My tasks and Processes screens, on a phone, nothing beyond the screen's edge.
+  test('les dossiers, mes tâches et les processus tiennent dans un écran de téléphone', async ({ page, baseURL }) => {
+    const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
+    const post = async (url: string, data: object) => {
+      const response = await page.request.post(url, { headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf }, data });
+      expect(response.ok(), await response.text()).toBe(true);
+      return response.json();
+    };
+    const stamp = Date.now();
+    const client = await post('/api/work-folders', { name: `Client téléphone ${stamp}`, type: 'project' });
+    const project = await post('/api/work-folders', { name: `Projet téléphone avec un nom assez long ${stamp}`, type: 'project', parent_id: client.id });
+    await post(`/api/work-folders/${project.id}/tasks`, { title: `Relire la proposition commerciale avant l’envoi ${stamp}` });
+
+    const screens: Array<[string, string]> = [
+      ['dossiers-liste', '/app/work-folders?layout=list'],
+      ['client', `/app/work-folders/${client.id}`],
+      ['projet-vue', `/app/work-folders/${project.id}`],
+      ['projet-taches', `/app/work-folders/${project.id}?panel=tasks`],
+      ['projet-contenus', `/app/work-folders/${project.id}?panel=contents`],
+      ['projet-activite', `/app/work-folders/${project.id}?panel=activity`],
+      ['mes-taches', '/app/tasks'],
+      ['processus', '/app/processes'],
+    ];
+    for (const [name, url] of screens) {
+      await page.goto(url);
+      await page.waitForLoadState('networkidle');
+      await page.screenshot({ path: `test-results/mobile-vues/${name}.png`, fullPage: true });
+      expect(await overflow(page), `${name} ne doit pas défiler latéralement`).toBeLessThanOrEqual(1);
+    }
+
+    // The Details button of a folder opens its pane, within the screen.
+    await page.goto(`/app/work-folders/${project.id}`);
+    await page.getByTestId('folder-details-button').click();
+    await expect(page.locator('[data-pane="details"]')).toBeVisible();
+    await page.screenshot({ path: 'test-results/mobile-vues/projet-details.png' });
+    expect(await overflow(page)).toBeLessThanOrEqual(1);
+  });
 });

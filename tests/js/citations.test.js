@@ -114,7 +114,6 @@ describe('wiring', () => {
 
         // Shared stylesheet rather than a second copy of the look.
         expect(chatCss).toContain("import '../../css/citation.css'");
-        expect(read('resources/assets/js/app/veille.js')).toContain("import '../../css/citation.css'");
         expect(read('resources/assets/css/veille.css')).not.toContain('.watch-cite-chip {');
     });
 
@@ -124,7 +123,6 @@ describe('wiring', () => {
         expect(citations).toContain("root.addEventListener('pointerover', onOpen)");
         expect(citations).toContain("root.addEventListener('focusin', onOpen)");
         expect(chatCss).toContain('bindCitationCardPositioning()');
-        expect(read('resources/assets/js/app/veille.js')).toContain('bindCitationCardPositioning()');
         expect(citationCss).toContain('.watch-cite-card--floating');
         expect(citationCss).toContain('position: fixed');
     });

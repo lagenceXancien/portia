@@ -64,14 +64,15 @@
 			</div>
 
 			<div class="mt-8">
-				{% if user.workspace_cap == null or user.workspace_cap > workspace_selector.owned_count|default(0) %}
+				{# 12/11: what the plan of the personal workspace still allows (and an administrator's limit on the person). #}
+				{% if user.shared_workspaces_left is null or user.shared_workspaces_left > 0 %}
 					<button class="w-full button" type="button" @click="modal.open('new-workspace')">
 						<i class="ti ti-plus"></i>
 
 						{{ p__('button', 'Add new workspace') }}
 					</button>
 				{% else %}
-					<div x-tooltip.raw="{{ __('You have reached the maximum number of workspaces') }}">
+					<div x-tooltip.raw="{{ __('Your plan allows no more shared workspaces.') }}">
 						<button class="w-full button" type="button" disabled>
 							{{ p__('button', 'Add new workspace') }}
 							<i class="ti ti-lock"></i>
@@ -84,7 +85,7 @@
 
 	<modal-element name="new-workspace" x-data="workspace">
 		<x-form>
-			<form class="flex flex-col gap-8 modal" @submit.prevent="create($refs.name.value)">
+			<form class="flex flex-col gap-6 modal" @submit.prevent="create($refs.name.value)">
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl">{{ p__('heading', 'New workspace') }}</h2>
 
@@ -96,12 +97,12 @@
 					<input type="text" class="mt-2 input" id="new-workspace-name" required x-ref="name">
 				</div>
 
-				<div class="flex gap-4 justify-end">
-					<button type="button" class="button button-outline" @click="modal.close()" type="button">
+				<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+					<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()" type="button">
 						{{ p__('button', 'Cancel') }}
 					</button>
 
-					<button type="submit" class="button" :processing="isProcessing">
+					<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isProcessing">
 						{% include "/snippets/spinner.twig" %}
 
 						{{ p__('button', 'Create workspace') }}
