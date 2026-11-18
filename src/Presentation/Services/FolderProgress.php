@@ -13,7 +13,7 @@ use Ramsey\Uuid\Uuid;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 
 /**
- * Where each folder of a list page stands (lot 4 of the redesign, 09/11/2026): its stage, the
+ * Where each folder of a list page stands (lot 4 of the redesign, 09/11/2026): the
  * process under way and how far it has gone, its open and late tasks, the people they are with.
  *
  * The tasks counted are the folder's own and those of its processes under way: a process launched
@@ -30,7 +30,6 @@ final class FolderProgress
 
     public function __construct(
         private MissionStore $store,
-        private ProcessRuns $runs,
         EntityManagerInterface $entityManager,
     ) {
         $this->connection = $entityManager->getConnection();
@@ -38,7 +37,7 @@ final class FolderProgress
 
     /**
      * @param list<WorkFolderEntity> $folders
-     * @return array<string, array{stage: ?string, stage_at: ?int, run: ?array, tasks_count: int, late_tasks_count: int, people: list<array{id: string, name: string}>}>
+     * @return array<string, array{run: ?array, tasks_count: int, late_tasks_count: int, people: list<array{id: string, name: string}>}>
      */
     public function forFolders(array $folders, string $workspaceId): array
     {
@@ -46,12 +45,12 @@ final class FolderProgress
     }
 
     /**
-     * The same, from the folders' ids: the board by stage reads them so (pipeline, 10/11).
+     * The same, from the folders' ids.
      *
      * @SuppressWarnings(PHPMD.StaticAccess)
      *
      * @param list<string> $ids
-     * @return array<string, array{stage: ?string, stage_at: ?int, run: ?array, tasks_count: int, late_tasks_count: int, people: list<array{id: string, name: string}>}>
+     * @return array<string, array{run: ?array, tasks_count: int, late_tasks_count: int, people: list<array{id: string, name: string}>}>
      */
     public function forIds(array $ids, string $workspaceId): array
     {
@@ -59,7 +58,6 @@ final class FolderProgress
         if ($ids === []) {
             return [];
         }
-        $stages = $this->runs->board($workspaceId)['folders'];
         $under = [];
         $runTasks = [];
         foreach ($this->store->underWay(ProcessRuns::KIND, $workspaceId, $ids) as $run) {
@@ -74,15 +72,10 @@ final class FolderProgress
         $out = [];
         foreach ($ids as $id) {
             $out[$id] = [
-                'stage' => isset($stages[$id]['stage']) && $stages[$id]['stage'] !== '' ? (string) $stages[$id]['stage'] : null,
-                // Since when (17/11): the list's « Since » column.
-                'stage_at' => isset($stages[$id]['at']) ? (int) $stages[$id]['at'] : null,
                 'run' => $under[$id] ?? null,
                 'tasks_count' => $tasks[$id]['open'] ?? 0,
                 'late_tasks_count' => $tasks[$id]['late'] ?? 0,
                 'people' => self::busiest($tasks[$id]['people'] ?? []),
-                // Everyone holding an open task there (11/11), with how many and how many late: the workload.
-                'load' => array_values($tasks[$id]['people'] ?? []),
             ];
         }
 
@@ -144,25 +137,6 @@ final class FolderProgress
         $place = array_search($nodeId, $ids, true);
 
         return $place === false ? [] : ['process_step' => $place + 1, 'process_steps' => count($ids)];
-    }
-
-    /**
-     * The workspace's clients that are not in the trash: the board's « No stage » column (10/11).
-     *
-     * @SuppressWarnings(PHPMD.StaticAccess)
-     *
-     * @return list<string>
-     */
-    public function clientIds(string $workspaceId): array
-    {
-        $rows = $this->connection->fetchFirstColumn(
-            "SELECT id FROM work_folder WHERE workspace_id = :workspace AND type = 'client' AND deleted_at IS NULL",
-            ['workspace' => Uuid::fromString($workspaceId)->getBytes()],
-            // Typed as binary: SQLite never matches a binary id sent as text.
-            ['workspace' => ParameterType::BINARY],
-        );
-
-        return array_map(static fn (mixed $bytes): string => Uuid::fromBytes((string) $bytes)->toString(), $rows);
     }
 
     /**

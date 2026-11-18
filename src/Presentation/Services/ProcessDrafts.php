@@ -79,7 +79,6 @@ class ProcessDrafts
             'then' => $read['then'],
             'ask' => $read['ask'],
             'starts' => $read['starts'],
-            'stage' => $read['stage'],
             'working_days' => $read['working_days'],
             'phases' => $read['phases'],
         ];
@@ -138,7 +137,6 @@ class ProcessDrafts
             'then' => $this->next(trim((string) ($answer['then'] ?? '')), $processes),
             'ask' => ProcessTemplates::questions($answer['ask'] ?? null),
             'starts' => ProcessTemplates::starts($answer['starts'] ?? null),
-            'stage' => mb_substr(trim((string) ($answer['stage'] ?? '')), 0, 60),
             'working_days' => ($answer['working_days'] ?? false) === true,
             'phases' => array_map(fn (array $phase): array => isset($phase['late_who']) && is_string($phase['late_who'])
                 ? ['late_who' => $this->who($phase['late_who'], $phase['name'], $positions, $people)] + $phase
@@ -195,7 +193,6 @@ class ProcessDrafts
         array $people,
     ): array {
         $kept = array_filter([
-            'stage' => mb_substr(trim((string) ($step['stage'] ?? '')), 0, 60),
             'phase' => mb_substr(trim((string) ($step['phase'] ?? '')), 0, 60),
         ], static fn (string $value): bool => $value !== '');
 
@@ -315,7 +312,6 @@ class ProcessDrafts
             'folder' => [
                 'subfolders' => array_slice(array_map('strval', (array) ($step['subfolders'] ?? [])), 0, 12),
                 'team' => (string) ($step['team'] ?? ''),
-                'stage' => (string) ($step['stage'] ?? ''),
             ],
             // How long the client's answer is awaited, and the way on without it (08/11).
             'client' => [

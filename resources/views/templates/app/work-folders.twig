@@ -56,14 +56,6 @@
 	<div x-show="view !== 'trash'" @lc-filtered.dot.window.debounce.300ms="onFilters($event.detail)">
 		{% include "/snippets/filters.twig" with {
 			search: true,
-			tabs: {
-				model: 'layout',
-				value: 'list',
-				options: [
-					{ value: 'list', label: p__('tab', 'List') },
-					{ value: 'stages', label: p__('tab', 'Columns') },
-				],
-			},
 			filters: [
 				{ model: 'show', label: p__('label', 'Show'), options: [
 					{ value: 'actionable', label: __('To handle') },
@@ -79,187 +71,8 @@
 		} %}
 	</div>
 
-	{# Above the list and the board (17/11): the workload, the sheet to export, the list of statuses for its managers. #}
-	<div class="flex flex-wrap gap-x-4 gap-y-2 justify-between items-center" x-show="view !== 'trash'">
-		<div class="flex flex-wrap gap-2 items-center min-w-0 text-xs text-content-dimmed" data-testid="workload">
-			<template x-if="view === 'stages' && (board.load || []).length">
-				<span class="font-semibold">{{ p__('label', 'Workload') }}</span>
-			</template>
-			<template x-for="person in (view === 'stages' ? board.load || [] : [])" :key="person.id">
-				<span class="gap-1 badge">
-					<span class="text-content" x-text="person.name"></span>
-					<span x-text="person.open === 1 ? `{{ __('1 task')|e('js') }}` : `{{ __(':count tasks')|e('js') }}`.replace(':count', person.open)"></span>
-					<span class="text-failure" x-show="person.late > 0" x-text="`{{ __(':count late')|e('js') }}`.replace(':count', person.late)"></span>
-				</span>
-			</template>
-		</div>
-		<div class="flex flex-wrap gap-2 items-center ms-auto">
-			{# The board as a sheet (11/11): answers and the date of each status, for a spreadsheet. #}
-			<button type="button" class="button button-sm button-outline" data-testid="export-board" x-show="$store.folderStatuses.list.length" @click="exportBoard()">
-				<i class="ti ti-download" aria-hidden="true"></i>{{ p__('button', 'Export') }}
-			</button>
-			<template x-if="$store.folderStatuses.canManage">
-				<button type="button" class="button button-sm button-outline" @click="$store.folderStatuses.manage()">
-					<i class="ti ti-adjustments-horizontal" aria-hidden="true"></i>{{ __('Manage statuses') }}
-				</button>
-			</template>
-		</div>
-	</div>
-
-	{# One card of the board (17/11): its name, its process and step, how far, who holds it, since when or late. #}
-	{% set board_card %}
-		<div class="flex relative flex-col gap-2.5 p-3 text-sm cursor-grab box bg-main hover:border-line" draggable="true"
-			:class="dragging === folder.id ? 'opacity-50' : null"
-			@dragstart="dragging = folder.id; $event.dataTransfer.effectAllowed = 'move'"
-			@dragend="dragging = null; dropOn = null">
-			<a :href="folder.href" class="absolute top-0 left-0 w-full h-full" :aria-label="folder.name" draggable="false"></a>
-			<div class="flex gap-2 items-start min-w-0">
-				<div class="flex flex-col gap-0.5 min-w-0 grow">
-					<span class="font-medium break-words line-clamp-2" x-text="folder.name"></span>
-					<span class="text-xs text-content-dimmed line-clamp-1" x-show="cardLine(folder)" x-text="cardLine(folder)"></span>
-				</div>
-				{# The same move without dragging: the status menu, outside the scrolling row. #}
-				<button type="button" class="flex relative z-10 justify-center items-center -mt-1 rounded-md -me-1 size-7 shrink-0 text-content-dimmed hover:text-content hover:bg-intermediate"
-					aria-label="{{ p__('button', 'Change stage') }}" aria-haspopup="menu" :aria-expanded="$store.folderStatuses.isOpen(folder.id) ? 'true' : 'false'"
-					@click.stop="openStatusMenu(folder.id, folder.stage || '', $el)">
-					<i class="ti ti-arrows-exchange" aria-hidden="true"></i>
-				</button>
-			</div>
-			{# Where its process stands: how far, and the step under way. #}
-			<template x-if="runOf(folder)">
-				<div class="flex flex-col gap-1.5" :title="runOf(folder).name">
-					<span class="block h-1 rounded-full bg-line-dimmed"><span class="block h-full rounded-full" :class="runOf(folder).blocked ? 'bg-failure' : 'bg-content'" :style="`width: ${Math.max(6, runShare(folder))}%`"></span></span>
-					<span class="text-xs line-clamp-2" :class="runOf(folder).blocked ? 'text-failure' : 'text-content-dimmed'" x-show="runOf(folder).current" x-text="runOf(folder).current"></span>
-				</div>
-			</template>
-			<div class="flex gap-2 items-center text-xs text-content-dimmed" x-show="people(folder).length || lateCount(folder) > 0 || cardSince(folder)">
-				<span class="flex -space-x-1.5">
-					<template x-for="person in people(folder)" :key="person.id">
-						<x-avatar class="avatar-xs ring-2 ring-main" :title="person.name" x-tooltip="person.name"></x-avatar>
-					</template>
-				</span>
-				<span class="badge badge-failure ms-auto" x-show="lateCount(folder) > 0" :title="`{{ __(':count late')|e('js') }}`.replace(':count', lateCount(folder))">{{ p__('label', 'Late') }}</span>
-				<span class="whitespace-nowrap ms-auto" x-show="lateCount(folder) === 0 && cardSince(folder)" x-text="cardSince(folder)"></span>
-			</div>
-		</div>
-	{% endset %}
-
-	{# The board (08/11, 17/11): « No status » folded first, a column per open status in the list's order,
-	   the finished ones together last. A card dropped on a column takes its status. #}
-	<template x-if="view === 'stages'">
-		<div class="flex flex-col gap-3">
-			{# No status yet: the managers make the list, the others are told it is coming. #}
-			<template x-if="!isLoading && !board.stages.length">
-				<div class="flex flex-col gap-6 items-center pt-16 my-16 text-center">
-					<span class="grid place-items-center text-3xl rounded-3xl border size-16 bg-line-dimmed border-line text-content-dimmed"><i class="ti ti-layout-kanban" aria-hidden="true"></i></span>
-					<div class="flex flex-col gap-1 items-center">
-						<h2>{{ __('No status yet') }}</h2>
-						<p class="max-w-md text-sm text-content-dimmed" x-text="$store.folderStatuses.canManage ? `{{ __('Make the list of statuses your clients go through: the columns follow it, and the processes pick from it.')|e('js') }}` : `{{ __('The managers of the workspace have not made the list of statuses yet.')|e('js') }}`"></p>
-					</div>
-					<template x-if="$store.folderStatuses.canManage">
-						<button type="button" class="button button-sm" @click="$store.folderStatuses.manage()">
-							<i class="ti ti-plus" aria-hidden="true"></i>{{ __('Create the statuses') }}
-						</button>
-					</template>
-				</div>
-			</template>
-
-			{# Pulled by hand (17/11): a press on the empty board and a drag scroll it sideways; a card still drags itself. #}
-			<div class="flex overflow-x-auto relative gap-3 items-start pb-2 scrollbar-hairline lg:left-1/2 lg:w-[min(110rem,calc(100vw-19rem))] lg:-translate-x-1/2" x-show="isLoading || board.stages.length" data-testid="pipeline" @dragend.window="dragging = null; dropOn = null"
-				x-data="{ pan: null }" :class="pan ? 'cursor-grabbing select-none' : 'cursor-grab'"
-				@mousedown="if ($event.button !== 0 || $event.target.closest('[draggable=true], button, a, input, [role=menu]')) return; $event.preventDefault(); pan = { x: $event.clientX, left: $el.scrollLeft }"
-				@mousemove.window="if (pan) $el.scrollLeft = pan.left - ($event.clientX - pan.x)"
-				@mouseup.window="pan = null">
-				<template x-if="isLoading">
-					<div class="h-40 rounded-xl loading grow"></div>
-				</template>
-
-				{# « No status »: a narrow strip, opened into a column on demand; a card dropped on it loses its status. #}
-				<template x-if="!isLoading && !showUnstaged">
-					<button type="button" class="flex flex-col gap-2.5 items-center self-stretch py-3.5 w-11 text-xs font-semibold rounded-2xl border border-dashed transition-colors shrink-0 min-h-48 text-content-dimmed hover:text-content"
-						:class="dropOn === 'none' ? 'border-content bg-line-dimmed' : 'border-line bg-line-super-dimmed'"
-						aria-label="{{ __('No stage') }}" aria-expanded="false" @click="toggleUnstaged()"
-						@dragover.prevent="dropOn = 'none'" @dragleave.self="dropOn = null" @drop.prevent="dropOn = null; placeFolder(dragging, '')">
-						<span class="px-2 h-5 leading-5 rounded-full bg-line-dimmed" x-text="unstaged().length"></span>
-						<span class="rotate-180 [writing-mode:vertical-rl]">{{ __('No stage') }}</span>
-					</button>
-				</template>
-
-				<template x-for="column in isLoading ? [] : [...(showUnstaged ? [{ key: 'none', stage: '', status: null, folders: unstaged() }] : []), ...pipeline().open]" :key="column.key">
-					<section class="flex flex-col gap-2 p-1.5 min-w-0 rounded-2xl transition-colors grow shrink-0 basis-56 max-w-80"
-						:class="dropOn === column.key ? 'bg-line-dimmed' : null"
-						:aria-label="column.status ? column.stage : `{{ __('No stage')|e('js') }}`"
-						@dragover.prevent="dropOn = column.key"
-						@dragleave.self="dropOn = null"
-						@drop.prevent="dropOn = null; placeFolder(dragging, column.stage)" @mouseup="dragging = null">
-						<div class="flex gap-2 items-center px-1.5 pt-1 pb-1.5 text-sm font-semibold" :data-status-color="column.status?.color">
-							<template x-if="column.status">
-								<span class="status-dot size-2.5!"></span>
-							</template>
-							<span class="line-clamp-1" :class="column.status ? null : 'text-content-dimmed'" x-text="column.status ? column.stage : `{{ __('No stage')|e('js') }}`"></span>
-							<span class="px-2 h-5 text-xs leading-5 rounded-full ms-auto bg-line-dimmed text-content-dimmed" x-text="column.folders.length"></span>
-							<template x-if="!column.status">
-								<button type="button" class="grid place-items-center rounded-md size-6 text-content-dimmed hover:text-content hover:bg-intermediate" aria-label="{{ p__('button', 'Fold') }}" aria-expanded="true" @click="toggleUnstaged()">
-									<i class="ti ti-chevron-left" aria-hidden="true"></i>
-								</button>
-							</template>
-						</div>
-						<template x-for="folder in column.folders" :key="folder.id">
-							{{ board_card|raw }}
-						</template>
-						<template x-if="!column.folders.length">
-							<p class="grid place-items-center h-16 text-xs rounded-xl border border-dashed border-line text-content-dimmed">{{ __('Drop a client here') }}</p>
-						</template>
-					</section>
-				</template>
-
-				{# The finished ones (won, lost): one quieter last column, a sub-header per status. #}
-				<template x-if="!isLoading && pipeline().done.length">
-					<section class="flex flex-col gap-2 p-2.5 min-w-0 rounded-2xl grow shrink-0 basis-56 max-w-80 bg-line-super-dimmed" aria-label="{{ __('Done') }}">
-						<div class="flex gap-2 items-center px-1 pb-1 text-sm font-semibold text-content-dimmed">
-							<span>{{ __('Done') }}</span>
-							<span class="px-2 h-5 text-xs leading-5 rounded-full ms-auto bg-line-dimmed" x-text="pipeline().done.reduce((sum, column) => sum + column.folders.length, 0)"></span>
-						</div>
-						<template x-for="column in pipeline().done" :key="column.key">
-							<section class="flex flex-col gap-2 p-1 rounded-xl transition-colors" :class="dropOn === column.key ? 'bg-line-dimmed' : null"
-								:aria-label="column.stage"
-								@dragover.prevent="dropOn = column.key" @dragleave.self="dropOn = null"
-								@drop.prevent="dropOn = null; placeFolder(dragging, column.stage)" @mouseup="dragging = null">
-								<div class="flex gap-2 items-center px-1 text-xs font-semibold" :data-status-color="column.status.color">
-									<span class="status-dot"></span>
-									<span class="line-clamp-1" x-text="column.stage"></span>
-									<span class="ms-auto text-content-dimmed" x-text="column.folders.length"></span>
-								</div>
-								<template x-for="folder in column.folders" :key="folder.id">
-									<div class="flex relative gap-2 items-start p-3 text-sm cursor-grab box bg-main hover:border-line" draggable="true"
-										:class="dragging === folder.id ? 'opacity-50' : null"
-										@dragstart="dragging = folder.id; $event.dataTransfer.effectAllowed = 'move'"
-										@dragend="dragging = null; dropOn = null">
-										<a :href="folder.href" class="absolute top-0 left-0 w-full h-full" :aria-label="folder.name" draggable="false"></a>
-										<div class="flex flex-col gap-0.5 min-w-0 grow">
-											<span class="font-medium break-words line-clamp-2" x-text="folder.name"></span>
-											<span class="text-xs text-content-dimmed line-clamp-1" x-text="cardEnded(folder)"></span>
-										</div>
-										<button type="button" class="flex relative z-10 justify-center items-center -mt-1 rounded-md -me-1 size-7 shrink-0 text-content-dimmed hover:text-content hover:bg-intermediate"
-											aria-label="{{ p__('button', 'Change stage') }}" aria-haspopup="menu" :aria-expanded="$store.folderStatuses.isOpen(folder.id) ? 'true' : 'false'"
-											@click.stop="openStatusMenu(folder.id, folder.stage || '', $el)">
-											<i class="ti ti-arrows-exchange" aria-hidden="true"></i>
-										</button>
-									</div>
-								</template>
-								<template x-if="!column.folders.length">
-									<p class="grid place-items-center h-12 text-xs rounded-xl border border-dashed border-line text-content-dimmed">{{ __('Drop a client here') }}</p>
-								</template>
-							</section>
-						</template>
-					</section>
-				</template>
-			</div>
-		</div>
-	</template>
-
 	{# List #}
-	<div class="flex flex-col gap-1" x-show="view !== 'stages'">
+	<div class="flex flex-col gap-1">
 		<template x-if="!isLoading && folders.length === 0">
 			{% include "sections/empty.twig" with {
 				title: p__('heading', 'No folders found'),
@@ -269,19 +82,11 @@
 		</template>
 
 		<div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-content-dimmed text-xs" x-show="isLoading || folders.length > 0">
-			<div :class="view === 'trash' ? 'col-span-4' : 'col-span-3'">{{ p__('label', 'Folder') }}</div>
+			<div :class="view === 'trash' ? 'col-span-4' : 'col-span-5'">{{ p__('label', 'Folder') }}</div>
 			<template x-if="view !== 'trash'">
 				<div class="contents">
-					{# 17/11: sorted in the order of the list of statuses, on demand. #}
-					<div class="col-span-2">
-						<button type="button" class="flex gap-1 items-center hover:text-content" :aria-pressed="statusSort ? 'true' : 'false'" @click="statusSort = !statusSort">
-							{{ p__('label', 'Stage') }}
-							<i class="ti" :class="statusSort ? 'ti-arrow-down' : 'ti-arrows-sort opacity-40'" aria-hidden="true"></i>
-						</button>
-					</div>
-					<div class="col-span-3">{{ __('Process under way') }}</div>
+					<div class="col-span-4">{{ __('Process under way') }}</div>
 					<div class="col-span-2">{{ p__('label', 'Tasks') }}</div>
-					<div class="col-span-1">{{ p__('label', 'Since') }}</div>
 				</div>
 			</template>
 			<template x-if="view === 'trash'">
@@ -312,13 +117,13 @@
 				</li>
 			{% endfor %}
 
-			<template x-for="folder in listFolders()" :key="folder.id">
+			<template x-for="folder in folders" :key="folder.id">
 				<li class="flex relative gap-3 justify-between items-center p-3 md:grid md:grid-cols-12 box hover:border-line" :style="rowIndent(folder)" x-show="!isLoading" x-data>
 					<template x-if="view !== 'trash'">
 						<a :href="folder.href" class="absolute top-0 left-0 w-full h-full cursor-pointer" :aria-label="folder.name"></a>
 					</template>
 
-					<div class="flex gap-3 items-center min-w-0" :class="view === 'trash' ? 'md:col-span-4' : 'md:col-span-3'">
+					<div class="flex gap-3 items-center min-w-0" :class="view === 'trash' ? 'md:col-span-4' : 'md:col-span-5'">
 						{# Tree: open or fold the line in place; a leaf keeps the same gutter. #}
 						<template x-if="isTree()">
 							<button type="button" class="relative z-10 flex justify-center items-center size-6 shrink-0 rounded-md text-content-dimmed hover:text-content disabled:invisible" :disabled="!hasChildren(folder)" :aria-expanded="isExpanded(folder) ? 'true' : 'false'" :aria-label="isExpanded(folder) ? `{{ p__('button', 'Fold')|e('js') }}` : `{{ p__('button', 'Open in the tree')|e('js') }}`" @click.stop="toggleFolder(folder)">
@@ -334,28 +139,10 @@
 						</div>
 					</div>
 
-					{# Lot 4 (09/11): where the folder stands, its process, its tasks, who is on it. #}
+					{# Lot 4 (09/11): its process, its tasks, who is on it. #}
 					<template x-if="view !== 'trash'">
 						<div class="hidden md:contents">
-							<div class="col-span-2 min-w-0">
-								{# 17/11: the status as a pill, its menu for whoever may edit the folder. #}
-								<template x-if="folder.stats?.stage && canEditFolder(folder)">
-									<button type="button" class="relative z-10 status-pill" :data-status-color="$store.folderStatuses.of(folder.stats.stage).color"
-										aria-haspopup="menu" :aria-expanded="$store.folderStatuses.isOpen(folder.id) ? 'true' : 'false'" :title="`{{ p__('button', 'Change stage')|e('js') }}`"
-										@click.stop="openListStatus(folder, $el)">
-										<span class="status-dot"></span><span x-text="folder.stats.stage"></span>
-									</button>
-								</template>
-								<template x-if="folder.stats?.stage && !canEditFolder(folder)">
-									<span class="status-pill" :data-status-color="$store.folderStatuses.of(folder.stats.stage).color"><span class="status-dot"></span><span x-text="folder.stats.stage"></span></span>
-								</template>
-								<template x-if="!folder.stats?.stage && folder.type === 'client' && 'run' in (folder.stats || {}) && canEditFolder(folder) && $store.folderStatuses.list.length">
-									<button type="button" class="relative z-10 status-pill status-pill-empty" aria-haspopup="menu" :aria-expanded="$store.folderStatuses.isOpen(folder.id) ? 'true' : 'false'" @click.stop="openListStatus(folder, $el)">
-										<i class="ti ti-plus" aria-hidden="true"></i><span>{{ __('No stage') }}</span>
-									</button>
-								</template>
-							</div>
-							<div class="flex flex-col col-span-3 gap-1 min-w-0" :title="runOf(folder)?.name || ''">
+							<div class="flex flex-col col-span-4 gap-1 min-w-0" :title="runOf(folder)?.name || ''">
 								<template x-if="runOf(folder)">
 									<div class="flex gap-2 items-center min-w-0">
 										<span class="block w-12 h-1.5 rounded-full bg-line-dimmed shrink-0"><span class="block h-full rounded-full" :class="runOf(folder).blocked ? 'bg-failure' : 'bg-content'" :style="`width: ${Math.max(6, runShare(folder))}%`"></span></span>
@@ -373,7 +160,6 @@
 									</template>
 								</span>
 							</div>
-							<div class="col-span-1 text-xs whitespace-nowrap text-content-dimmed" x-text="listSince(folder)"></div>
 						</div>
 					</template>
 					<template x-if="view === 'trash'">
@@ -469,8 +255,6 @@
 	</div>
 
 	{% include "snippets/work-folder-move-modal.twig" %}
-	{% include "snippets/folder-status-menu.twig" %}
-	{% include "snippets/folder-statuses-modal.twig" %}
 
 		<modal-element name="create-work-folder">
 			<x-form>

@@ -41,7 +41,6 @@ final class MissionGesturesTest extends TestCase
             MissionGestures::GIVE => ['title' => 'Relancer le client', 'to' => 'Chargé de compte', 'due_days' => 3],
             MissionGestures::APPROVAL => ['subject' => 'Le devis', 'to' => 'awa@example.test'],
             MissionGestures::NOTIFY => ['to' => 'Awa Diop', 'message' => 'Le brief est prêt.'],
-            MissionGestures::STAGE => ['stage' => 'Qualification'],
             MissionGestures::SUBFOLDERS => ['names' => ['Brief', 'Devis']],
         ];
         foreach (MissionGestures::NAMES as $name) {
@@ -54,14 +53,14 @@ final class MissionGesturesTest extends TestCase
             ToolArguments::validate($good[$name], $tool['parameters']);
         }
         $this->expectException(MissionException::class);
-        ToolArguments::validate(['stage' => str_repeat('x', 61)], MissionGestures::tool(MissionGestures::STAGE)['parameters']);
+        ToolArguments::validate(['names' => []], MissionGestures::tool(MissionGestures::SUBFOLDERS)['parameters']);
     }
 
     public function testTheGesturesFollowTheAccessToFolders(): void
     {
         self::assertTrue((new PortiaAccess(null))->allows(MissionGestures::GIVE, []));
         self::assertFalse((new PortiaAccess(['folders' => 'read']))->allows(MissionGestures::GIVE, []));
-        self::assertFalse((new PortiaAccess(['folders' => 'none']))->allows(MissionGestures::STAGE, []));
+        self::assertFalse((new PortiaAccess(['folders' => 'none']))->allows(MissionGestures::SUBFOLDERS, []));
         self::assertTrue((new PortiaAccess(['folders' => 'ask']))->asks(MissionGestures::NOTIFY, []));
         self::assertFalse((new PortiaAccess(['folders' => 'write']))->asks(MissionGestures::NOTIFY, []));
     }
@@ -82,9 +81,9 @@ final class MissionGesturesTest extends TestCase
         $none = $agents->save($admin, $input, 'agent-none');
         self::assertArrayNotHasKey('gestures', $none);
 
-        $ticked = $agents->save($admin, $input + ['gestures' => [MissionGestures::STAGE, 'drop_table', MissionGestures::GIVE],
+        $ticked = $agents->save($admin, $input + ['gestures' => [MissionGestures::SUBFOLDERS, 'drop_table', MissionGestures::GIVE],
             'gestures_ask' => [MissionGestures::GIVE, MissionGestures::NOTIFY], 'run_budget' => '500'], 'agent-ticked');
-        self::assertSame([MissionGestures::GIVE, MissionGestures::STAGE], $ticked['gestures']);
+        self::assertSame([MissionGestures::GIVE, MissionGestures::SUBFOLDERS], $ticked['gestures']);
         // Only a ticked gesture can ask first (lot 4).
         self::assertSame([MissionGestures::GIVE], $ticked['gestures_ask']);
         self::assertEquals(500, $ticked['run_budget']);

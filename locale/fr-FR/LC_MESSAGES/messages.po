@@ -48830,10 +48830,6 @@ msgstr "Statut du dossier, une fois terminé"
 msgid "e.g. Proposal sent (empty: unchanged)"
 msgstr "ex. Proposition envoyée (vide : inchangée)"
 
-msgctxt "process-tag"
-msgid "folder stage"
-msgstr "statut du dossier"
-
 msgid "Phase “:name”"
 msgstr "Phase « :name »"
 
@@ -48908,18 +48904,8 @@ msgstr "« :tag » a besoin d’une {liste} répondue au lancement, et des blocs
 msgid "No folder at this stage."
 msgstr "Aucun dossier avec ce statut."
 
-msgctxt "button"
-msgid "Change stage"
-msgstr "Changer de statut"
-
 msgid "By hand"
 msgstr "À la main"
-
-msgid "No stage"
-msgstr "Sans statut"
-
-msgid "The stage didn’t change: you may not have the right to edit this folder."
-msgstr "Le statut n’a pas changé : vous n’avez peut-être pas le droit de modifier ce dossier."
 
 msgid "A person holds a meeting. The process goes on once its transcript is in the folder, from Meetings; a meeting held elsewhere is closed by hand."
 msgstr "Une personne tient une réunion. Le processus continue quand sa transcription arrive dans le dossier, depuis Réunions ; une réunion tenue ailleurs se ferme à la main."
@@ -49003,9 +48989,6 @@ msgstr "Pas de réponse à temps : suite comme « Modifications demandées »"
 
 msgid "Say what “:label” does to the folder."
 msgstr "Dites ce que « :label » fait au dossier."
-
-msgid "Acts on the folder: makes its subfolders, puts it in a team, sets its stage."
-msgstr "Agit sur le dossier : crée ses sous-dossiers, le range dans une équipe, change son statut."
 
 msgctxt "process-block"
 msgid "Folder"
@@ -50071,20 +50054,11 @@ msgstr "Chaque tâche demande un nom et une personne de l’étape."
 msgid "Add at least one task to hand out."
 msgstr "Ajoutez au moins une tâche à distribuer."
 
-msgid "Since"
-msgstr "Depuis le"
-
 msgid "Process under way"
 msgstr "Processus en cours"
 
-msgid "Step under way"
-msgstr "Étape en cours"
-
 msgid "With"
 msgstr "Chez"
-
-msgid "folders-tracking"
-msgstr "suivi-dossiers"
 
 msgid "A date"
 msgstr "Une date"
@@ -50092,10 +50066,6 @@ msgstr "Une date"
 msgctxt "label"
 msgid "Workload"
 msgstr "Charge"
-
-msgctxt "tab"
-msgid "Columns"
-msgstr "Colonnes"
 
 msgctxt "tab"
 msgid "Table"
@@ -50363,12 +50333,6 @@ msgstr "Prévenir quelqu’un"
 msgid "By the bell and by e-mail, with a link to the folder."
 msgstr "Par la cloche et par e-mail, avec un lien vers le dossier."
 
-msgid "Set the folder’s stage"
-msgstr "Poser le statut du dossier"
-
-msgid "Shown on the folders board."
-msgstr "Affichée sur le tableau des dossiers."
-
 msgid "Create sub-folders"
 msgstr "Créer des sous-dossiers"
 
@@ -50481,9 +50445,6 @@ msgstr "Appel d’offres"
 
 msgid "Won"
 msgstr "Gagné"
-
-msgid "Lost"
-msgstr "Perdu"
 
 msgid "Stand-by"
 msgstr "Stand-by"
@@ -51512,137 +51473,8 @@ msgctxt "routine"
 msgid "Active"
 msgstr "Active"
 
-msgid "A list holds :count statuses at most."
-msgstr "Une liste compte :count statuts au plus."
-
-msgid "Each status needs a name of its own."
-msgstr "Chaque statut doit avoir un nom, différent des autres."
-
-msgid "Unknown color or group for the status :name."
-msgstr "Couleur ou groupe inconnu pour le statut :name."
-
-msgid "The folders of a removed status go to a status of the list."
-msgstr "Les dossiers d’un statut supprimé doivent aller vers un statut de la liste."
-
-msgid "no client"
-msgstr "aucun client"
-
-msgid "1 client"
-msgstr "1 client"
-
-msgid ":count clients"
-msgstr ":count clients"
-
-msgid "The statuses are saved."
-msgstr "Les statuts sont enregistrés."
-
-msgid "set by the process “:name”"
-msgstr "posé par le processus « :name »"
-
-msgid "set by hand by :name"
-msgstr "posé à la main par :name"
-
-msgid "set by hand"
-msgstr "posé à la main"
-
-msgid "to come"
-msgstr "à venir"
-
-msgid "step :current of :total"
-msgstr "étape :current sur :total"
-
-msgid "Added by hand"
-msgstr "Ajouté à la main"
-
-msgid "since :count d"
-msgstr "depuis :count j"
-
-msgid ":status on :date"
-msgstr ":status le :date"
-
 msgid "today"
 msgstr "aujourd’hui"
 
-msgid "Gray"
-msgstr "Gris"
-
-msgid "Purple"
-msgstr "Violet"
-
-msgid "Orange"
-msgstr "Orange"
-
 msgid "Red"
 msgstr "Rouge"
-
-msgid "Change the status…"
-msgstr "Changer le statut…"
-
-msgid "No status matches."
-msgstr "Aucun statut ne correspond."
-
-msgid "Remove the status"
-msgstr "Retirer le statut"
-
-msgid "Manage statuses…"
-msgstr "Gérer les statuts…"
-
-msgctxt "heading"
-msgid "Folder statuses"
-msgstr "Statuts des dossiers"
-
-msgid "One list for the whole workspace. The columns follow this order, and the processes pick from this list."
-msgstr "Une seule liste pour tout l’espace. Les colonnes suivent cet ordre, et les processus choisissent dans cette liste."
-
-msgid "kept apart, right of the columns"
-msgstr "rangés à part, à droite des colonnes"
-
-msgid "Status name"
-msgstr "Nom du statut"
-
-msgid "Counts as won: switch to lost"
-msgstr "Compté comme gagné : passer à perdu"
-
-msgid "Counts as lost: switch to won"
-msgstr "Compté comme perdu : passer à gagné"
-
-msgid "Delete the status"
-msgstr "Supprimer le statut"
-
-msgid "Where does its client go?"
-msgstr "Où va son client ?"
-
-msgid "Where do its :count clients go?"
-msgstr "Où vont ses :count clients ?"
-
-msgid "Add a status"
-msgstr "Ajouter un statut"
-
-msgid "Deleting a status in use asks where its clients go."
-msgstr "Supprimer un statut utilisé demande où ranger ses clients."
-
-msgid "Manage statuses"
-msgstr "Gérer les statuts"
-
-msgid "Drop a client here"
-msgstr "Déposez un client ici"
-
-msgid "No status yet"
-msgstr "Aucun statut pour l’instant"
-
-msgid "Make the list of statuses your clients go through: the columns follow it, and the processes pick from it."
-msgstr "Créez la liste des statuts par lesquels passent vos clients : les colonnes la suivent, et les processus y choisissent."
-
-msgid "The managers of the workspace have not made the list of statuses yet."
-msgstr "Les responsables de l’espace n’ont pas encore créé la liste des statuts."
-
-msgid "Create the statuses"
-msgstr "Créer les statuts"
-
-msgctxt "heading"
-msgid "Client journey"
-msgstr "Parcours du client"
-
-msgctxt "label"
-msgid "Since"
-msgstr "Depuis"

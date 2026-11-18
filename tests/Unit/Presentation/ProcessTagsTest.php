@@ -313,34 +313,6 @@ final class ProcessTagsTest extends TestCase
         self::assertNotContains('warn', array_column($drawing['notes'], 'level'));
     }
 
-    /** 07/11: « étape du dossier » in the head is set at launch; on a block, once the block is over. */
-    public function testTheFolderStageIsReadFromTheHeadAndTheBlocks(): void
-    {
-        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
-            [Processus : Prospect ; étape du dossier : Nouveau prospect]
-            [Tâche : Écrire la recommandation ; qui : @lanceur ; étape du dossier : Recommandation]
-            [Fin : étape du dossier : Devis]
-            TEXT));
-
-        self::assertSame('Nouveau prospect', $checked['stage']);
-        $stages = array_column(array_column($checked['nodes'], 'config', 'type'), 'stage');
-        self::assertSame(['Recommandation', 'Devis'], $stages);
-    }
-
-    /** 17/11: the folder « stage » is called « statut » on screen; both words are read, old processes keep working. */
-    public function testTheFolderStatusIsReadUnderItsNewName(): void
-    {
-        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
-            [Processus : Prospect ; statut du dossier : Nouveau prospect]
-            [Tâche : Écrire la recommandation ; qui : @lanceur ; statut du dossier : Recommandation]
-            [Fin : étape du dossier : Devis]
-            TEXT));
-
-        self::assertSame('Nouveau prospect', $checked['stage']);
-        $stages = array_column(array_column($checked['nodes'], 'config', 'type'), 'stage');
-        self::assertSame(['Recommandation', 'Devis'], $stages);
-    }
-
     /** 07/11: « Phase » groups the blocks it holds under a name; they run as written, one after the other. */
     public function testAPhaseGroupsTheBlocksItHolds(): void
     {
@@ -395,14 +367,13 @@ final class ProcessTagsTest extends TestCase
     {
         $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
             [Processus : Prospect]
-            [Dossier : Préparer le dossier ; sous-dossiers : Brief, Budget, brief ; ranger dans : Ventes ; étape du dossier : Brief]
+            [Dossier : Préparer le dossier ; sous-dossiers : Brief, Budget, brief ; ranger dans : Ventes]
             [Fin]
             TEXT));
         $folder = array_column($checked['nodes'], null, 'label')['Préparer le dossier'];
         self::assertSame('folder', $folder['type']);
         self::assertSame(['Brief', 'Budget'], $folder['config']['subfolders']);
         self::assertSame('Ventes', $folder['config']['team']);
-        self::assertSame('Brief', $folder['config']['stage']);
 
         $this->expectException(ValidationException::class);
         ProcessTemplates::checked($this->drawn("[Processus : Vide]
@@ -984,7 +955,7 @@ final class ProcessTagsTest extends TestCase
             [
                 'name' => $read['name'], 'description' => $read['description'], 'steps' => $steps,
                 'launched_by' => $read['launched_by'], 'then' => $read['then'], 'ask' => $read['ask'],
-                'starts' => $read['starts'], 'stage' => $read['stage'], 'phases' => $read['phases'],
+                'starts' => $read['starts'], 'phases' => $read['phases'],
                 'working_days' => $read['working_days'],
             ],
             self::POSITIONS,

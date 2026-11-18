@@ -232,16 +232,6 @@ describe('process text', () => {
         expect(text.split('\n')[0]).toBe('[Process : Prospect ; starts : when a client folder is created]');
     });
 
-    it('writes the folder stage in the head and on the blocks (07/11)', () => {
-        const text = toText({
-            name: 'Prospect', stage: 'New lead',
-            nodes: [{ id: 'start', type: 'start', label: '', config: {} }, { id: 'e', type: 'end', label: '', config: { stage: 'Quote' } }],
-            edges: [{ from: 'start', to: 'e', port: 'next' }],
-        }, choices, agents);
-        expect(text.split('\n')[0]).toBe('[Process : Prospect ; folder stage : New lead]');
-        expect(text).toContain('[End ; folder stage : Quote]');
-    });
-
     it('writes the blocks of a phase inside it (07/11)', () => {
         const who = { type: 'launcher' };
         const text = toText({

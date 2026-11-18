@@ -32,7 +32,7 @@ final class ProcessSheet
         Tag names and settings are read in French or English; keep the language of the quoted text.
 
         Head, once, first:
-        [Processus : Name ; description : one sentence ; lancé par : @Position ; au lancement, demander : Question, Other question oui/non, Size (A / B / C), Delivery date (date) ; étape du dossier : Stage name ; délais : jours ouvrés]
+        [Processus : Name ; description : one sentence ; lancé par : @Position ; au lancement, demander : Question, Other question oui/non, Size (A / B / C), Delivery date (date) ; délais : jours ouvrés]
         Every setting of the head but the name is optional.
 
         A block: [Type #ref : label ; setting : value ; setting : value]
@@ -61,7 +61,7 @@ final class ProcessSheet
         - Attendre: pendant : 3 jours
         - Jalon: a marker, nothing to do.
         - Fin: the process ends. Write it once, as [Fin #fin].
-        Any working block may add: facultatif : oui ; à la demande : oui ; étape du dossier : Stage name.
+        Any working block may add: facultatif : oui ; à la demande : oui.
 
         Phases group blocks; the blocks sit inside the phase's brackets, one per line:
         [Phase : Name ; délai : 21 jours

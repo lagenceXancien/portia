@@ -85,7 +85,7 @@ class ProcessTemplates
      */
     public const DRAFT = 'draft';
     /** What a draft keeps, unchecked: its words, cut to the lengths a published process allows. */
-    private const DRAFT_TEXT = ['name' => 120, 'description' => 500, 'source' => 8000, 'then' => 64, 'stage' => 60];
+    private const DRAFT_TEXT = ['name' => 120, 'description' => 500, 'source' => 8000, 'then' => 64];
     private const DRAFT_LISTS = ['nodes', 'edges', 'launched_by', 'ask', 'phases'];
     private const DRAFT_BYTES = 200000;
     private const WHO = ['position', 'user', 'launcher', 'role'];
@@ -259,8 +259,6 @@ class ProcessTemplates
             'ask' => $ask,
             // Starts alone (07/11): on an event of a folder, launched on that folder.
             'starts' => self::starts($input['starts'] ?? null),
-            // The stage of the folder (07/11): set at launch; a block may change it once it is over.
-            'stage' => mb_substr(trim((string) ($input['stage'] ?? '')), 0, 60),
             // Deadlines counted in working days (11/11): Saturdays and Sundays skipped.
             'working_days' => ($input['working_days'] ?? false) === true,
             // A deadline for a whole phase (08/11), and who is told once it is late.
@@ -494,12 +492,11 @@ class ProcessTemplates
 
     private static function config(string $type, array $config, string $label): array
     {
-        $stage = $type === 'start' ? '' : mb_substr(trim((string) ($config['stage'] ?? '')), 0, 60);
         // The phase it belongs to (07/11): a name shared by the blocks it groups.
         $phase = $type === 'start' ? '' : mb_substr(trim((string) ($config['phase'] ?? '')), 0, 60);
 
         return self::block($type, $config, $label) + self::followUps($type, $config, $label)
-            + ($stage === '' ? [] : ['stage' => $stage]) + ($phase === '' ? [] : ['phase' => $phase]);
+            + ($phase === '' ? [] : ['phase' => $phase]);
     }
 
     /**
@@ -853,7 +850,7 @@ class ProcessTemplates
             }
         }
         $team = mb_substr(trim((string) ($config['team'] ?? '')), 0, 60);
-        if ($subfolders === [] && $team === '' && trim((string) ($config['stage'] ?? '')) === '') {
+        if ($subfolders === [] && $team === '') {
             throw new ValidationException(__('Say what “:label” does to the folder.', [':label' => $label]), 'nodes');
         }
 
@@ -1034,32 +1031,6 @@ class ProcessTemplates
         }
 
         return $body;
-    }
-
-    /**
-     * The folder stages the processes set (08/11), each once: a process's stage at launch, then those of its
-     * blocks, in the order its arrows reach them.
-     *
-     * @return list<string>
-     */
-    public static function stages(array $processes): array
-    {
-        $stages = [];
-        foreach ($processes as $process) {
-            $nodes = array_column((array) ($process['nodes'] ?? []), null, 'id');
-            $start = array_key_first(array_filter($nodes, static fn (array $node): bool => $node['type'] === 'start'));
-            $found = [(string) ($process['stage'] ?? '')];
-            foreach (array_keys($start === null ? [] : self::reachable((string) $start, $process['edges'] ?? [])) as $nodeId) {
-                $found[] = (string) ($nodes[$nodeId]['config']['stage'] ?? '');
-            }
-            foreach ($found as $stage) {
-                if ($stage !== '' && !in_array($stage, $stages, true)) {
-                    $stages[] = $stage;
-                }
-            }
-        }
-
-        return $stages;
     }
 
     /** @return array<string, true> in the order they are reached */

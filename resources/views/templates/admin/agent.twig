@@ -120,13 +120,12 @@
 
 				{# Lot 1 of « Processus par consigne » (Yves 14/11): what it may do with the team in a work's folder, ticked one by one; none by default. #}
 				<div class="flex flex-col gap-3" data-testid="agent-gestures">
-					<div><div class="flex gap-3 justify-between items-baseline"><h3>{{ __('Gestures in folders') }}</h3><span class="text-xs text-content-dimmed" x-text="'{{ __(':selected of :total')|e('js') }}'.replace(':selected', form.gestures.length).replace(':total', 5)"></span></div><p class="mt-1 text-sm text-content-dimmed">{{ __('What this agent may do with the team when its work has a folder. None is allowed until you tick it.') }}</p></div>
+					<div><div class="flex gap-3 justify-between items-baseline"><h3>{{ __('Gestures in folders') }}</h3><span class="text-xs text-content-dimmed" x-text="'{{ __(':selected of :total')|e('js') }}'.replace(':selected', form.gestures.length).replace(':total', 4)"></span></div><p class="mt-1 text-sm text-content-dimmed">{{ __('What this agent may do with the team when its work has a folder. None is allowed until you tick it.') }}</p></div>
 					<div class="grid gap-2 md:grid-cols-2">
 						{% for gesture in [
 							{name: 'folder_give_task', label: __('Give a task'), hint: __('To a person or a position, with a due date: it shows in My tasks and in the folder.')},
 							{name: 'folder_request_approval', label: __('Ask for an approval'), hint: __('A person approves or refuses, with a reason.')},
 							{name: 'folder_notify', label: __('Notify someone'), hint: __('By the bell and by e-mail, with a link to the folder.')},
-							{name: 'folder_set_stage', label: __('Set the folder’s stage'), hint: __('Shown on the folders board.')},
 							{name: 'folder_create_subfolders', label: __('Create sub-folders'), hint: __('Projects inside the work’s folder.')},
 						] %}
 							<div class="flex flex-col gap-2 box"><label class="label" for="gesture-{{ gesture.name }}">{{ gesture.label }}</label><p class="text-sm font-normal text-content-dimmed">{{ gesture.hint }}</p><select id="gesture-{{ gesture.name }}" class="input" :value="gestureMode('{{ gesture.name }}')" @change="setGestureMode('{{ gesture.name }}', $event.target.value)"><option value="off">{{ p__('gesture', 'No') }}</option><option value="on">{{ p__('gesture', 'Yes') }}</option><option value="ask">{{ p__('gesture', 'Yes, with my approval each time') }}</option></select></div>
