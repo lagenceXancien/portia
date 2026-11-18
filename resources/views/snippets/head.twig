@@ -29,6 +29,11 @@
             studio            Avatawork: 'image', 'video' or 'music' -- a
                               media studio, which gets the studio menu
                               (head/studio-switcher.twig) before the title.
+            share, menu_button
+                              Avatawork: false when the page draws its own
+                              « Partager » and « … » (a project, lot 3 of
+                              « Projets »). Its « … » opens this menu with the
+                              `open-item-menu` window event ({ anchor }).
 
   The actions come from itemActions(), shared with the Recents row menu.
 #}
@@ -53,7 +58,8 @@
 	x-modelable="item"
 	x-model="{{ ref }}"
 	@keydown.escape.window="closeMenu(); cancelRename()"
-	@keydown.window="menuKeydown($event)">
+	@keydown.window="menuKeydown($event)"
+	@open-item-menu.window="item && toggleMenu(item, { currentTarget: $event.detail.anchor }, 'end')">
 
 	<div class="sticky top-0 z-20 h-head shrink-0 bg-main has-[[data-open]]:z-50">
 		<div class="flex relative gap-2 items-center px-4 h-head">
@@ -153,7 +159,7 @@
 
 				{# A private item cannot be shared — it expires, and is reachable
 				   only from its own session — so Share gives way to Save. #}
-				<template x-if="{{ library_item ? shown_item ~ ' && !item.is_temporary' : 'false' }}">
+				<template x-if="{{ library_item and (head_config.share is not defined or head_config.share is not same as(false)) ? shown_item ~ ' && !item.is_temporary' : 'false' }}">
 					<button type="button"
 						class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
 						aria-label="{{ p__('label', 'Share') }}"
@@ -175,7 +181,7 @@
 					</button>
 				</template>
 
-				<template x-if="{{ shown_item }}">
+				<template x-if="{{ head_config.menu_button is not defined or head_config.menu_button is not same as(false) ? shown_item : 'false' }}">
 					<button type="button"
 						class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
 						:class="menuOpen ? 'bg-intermediate text-content' : ''"

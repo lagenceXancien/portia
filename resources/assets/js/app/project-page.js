@@ -10,7 +10,8 @@ import { isLate, waitsForAnswer } from './task-pane.js';
 /**
  * A project's page (lot 3 of « Projets », 18/11): « Tout » holds what the project holds, its folders first,
  * « À faire » its tasks by date, « À savoir » what the AI reads before it creates. The processes keep their panel
- * until the Chat runs them (lot « Workflows dans le Chat »). Spread into workFolderDetail.
+ * until the Chat runs them (lot « Workflows dans le Chat »). Spread into workFolderDetail. Drawn after the mockup
+ * QTuRkuFQ… (screens Tout, À faire, À savoir, Ranger, Projet vide, Téléphone).
  */
 export const PROJECT_TABS = ['all', 'todo', 'know', 'processes'];
 
@@ -82,6 +83,14 @@ const PAGES = {
 };
 
 const stamp = (value) => Number(value || 0);
+const locale = () => (typeof document === 'undefined' ? undefined : document.documentElement.lang || undefined);
+
+/** « 0:15 »: a video's length, when its settings say it. */
+export function clipLength(seconds) {
+  const value = Math.round(Number(seconds) || 0);
+
+  return value > 0 ? `${Math.floor(value / 60)}:${String(value % 60).padStart(2, '0')}` : '';
+}
 
 /** A Library item filed in the folder, as a card of « Tout ». */
 export function filedCard(item) {
@@ -96,6 +105,10 @@ export function filedCard(item) {
     kind: KINDS[item.object] || 'other',
     icon: ICONS[item.object] || 'file',
     image: image || null,
+    // A video without its cover shows its first frame.
+    video: item.object === 'video' && !image ? (item.output_file?.url || null) : null,
+    length: item.object === 'video' ? clipLength(item.params?.duration) : '',
+    file: item.output_file?.url || null,
     href: page ? `/app/${page}/${item.id}` : '/app/library',
     at: stamp(item.updated_at || item.created_at),
     movable: true,
@@ -114,6 +127,9 @@ export function linkCard(link) {
     kind: KINDS[object] || 'other',
     icon: ICONS[object] || ICONS[link.type] || 'link',
     image: null,
+    video: null,
+    length: '',
+    file: null,
     href: link.href || null,
     at: stamp(link.updated_at || link.created_at),
     movable: false,
@@ -136,6 +152,23 @@ export function taskGroupOf(task, now = new Date()) {
   return 'later';
 }
 
+/** « Ven. 20 nov. » in the coming week, « 14 nov. » otherwise, the year only when it is not this one. */
+export function taskDayText(timestamp, now = new Date(), lang = locale()) {
+  if (!timestamp) return '';
+  const day = new Date(Number(timestamp) * 1000);
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const start = new Date(day);
+  start.setHours(0, 0, 0, 0);
+  const days = Math.round((start - today) / 86400000);
+  const options = { day: 'numeric', month: 'short' };
+  if (days >= 0 && days < 7) options.weekday = 'short';
+  if (day.getFullYear() !== today.getFullYear()) options.year = 'numeric';
+  const text = new Intl.DateTimeFormat(lang, options).format(day);
+
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export const projectPage = () => ({
   contentFilter: 'all',
   dragging: null,
@@ -143,6 +176,14 @@ export const projectPage = () => ({
   showDoneTasks: false,
   summaryEditing: false,
   summaryDraft: '',
+  childCounts: {},
+  projectCredits: null,
+  selected: [],
+  rangerTargets: [],
+  rangerQuery: '',
+  rangerTarget: null,
+  rangerPreview: null,
+  rangerBusy: false,
 
   /** A project, not a team: the folders under a project share its page. */
   isProjectPage() {
@@ -186,6 +227,61 @@ export const projectPage = () => ({
     }
   },
 
+  /** What the header and the folder cards count, once the folder is read. */
+  loadProjectExtras() {
+    if (!this.isProjectPage()) return;
+    this.fetchChildCounts();
+    api.get(`/work-folders/${this.folder.id}/consumption`, { period: 'all' }, { errorHandler: false })
+      .then((response) => {
+        this.projectCredits = Number(response.data?.total || 0);
+      })
+      .catch(() => {
+        this.projectCredits = null;
+      });
+  },
+
+  // « Visuels 8 »: what each folder holds, read for the first twelve.
+  fetchChildCounts() {
+    this.children.slice(0, 12).forEach((child) => {
+      api.get('/library', { work_folder: child.id, limit: 50 }, { errorHandler: false })
+        .then((response) => {
+          const count = (response.data?.data || []).filter((item) => item.object !== 'memory').length;
+          this.childCounts = { ...this.childCounts, [child.id]: count >= 50 ? '50+' : count };
+        })
+        .catch(() => {});
+    });
+  },
+
+  /** « Vous seul », « Partagé », « Tout l'espace »: who sees the project. */
+  accessText() {
+    const access = this.folder.access || {};
+    if (access.scope === 'WORKSPACE') return __('The whole workspace');
+    if (access.scope === 'RESTRICTED' || (access.inherited_from || []).length > 0) return __('Shared');
+
+    return __('Only you');
+  },
+
+  accessIcon() {
+    const access = this.folder.access || {};
+    if (access.scope === 'WORKSPACE') return 'ti-building';
+    if (access.scope === 'RESTRICTED' || (access.inherited_from || []).length > 0) return 'ti-users';
+
+    return 'ti-lock';
+  },
+
+  creationsText() {
+    const count = this.projectCards().length;
+    if (count === 0) return __('No creation yet');
+
+    return count === 1 ? __('1 creation') : __(':count creations').replace(':count', count);
+  },
+
+  creditsText() {
+    const value = new Intl.NumberFormat(locale(), { maximumFractionDigits: 0 }).format(this.projectCredits || 0);
+
+    return __(':count credits used').replace(':count', value);
+  },
+
   /** Everything the folder holds, the latest first: filed creations, then what is only linked. */
   projectCards() {
     const filed = this.filedItems.filter((item) => item.object !== 'memory').map(filedCard);
@@ -198,6 +294,9 @@ export const projectPage = () => ({
       kind: 'image',
       icon: ICONS.canvas,
       image: null,
+      video: null,
+      length: '',
+      file: null,
       href: this.visualStudioProjectHref(project),
       at: stamp(project.updated_at || project.created_at),
       movable: false,
@@ -254,6 +353,143 @@ export const projectPage = () => ({
     return __('Changed on :date').replace(':date', day);
   },
 
+  // Several creations at once: ⇧ + click, or the box on a card; then « Ranger dans… », « Télécharger », « Supprimer ».
+  isSelected(card) {
+    return this.selected.includes(card.key);
+  },
+
+  toggleSelect(card) {
+    if (!card.movable) return;
+    this.selected = this.isSelected(card)
+      ? this.selected.filter((key) => key !== card.key)
+      : [...this.selected, card.key];
+  },
+
+  clickCard(card, event) {
+    if (!card.movable || (!event.shiftKey && this.selected.length === 0)) return;
+    event.preventDefault();
+    this.toggleSelect(card);
+  },
+
+  selectedCards() {
+    return this.projectCards().filter((card) => this.selected.includes(card.key));
+  },
+
+  selectionText() {
+    const count = this.selected.length;
+
+    return count === 1 ? __('1 selected') : __(':count selected').replace(':count', count);
+  },
+
+  downloadSelected() {
+    const files = this.selectedCards().filter((card) => card.file);
+    if (files.length === 0) {
+      toast.error(__('Nothing to download in this selection.'));
+      return;
+    }
+    files.forEach((card) => {
+      const link = document.createElement('a');
+      link.href = card.file;
+      link.download = card.title;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    });
+  },
+
+  async deleteSelected() {
+    const cards = this.selectedCards();
+    const confirmed = await confirmWindow({
+      heading: cards.length === 1 ? __('Delete 1 creation?') : __('Delete :count creations?').replace(':count', cards.length),
+      message: __('They go to the trash, where they can be restored for a while.'),
+      confirm: __('Delete'),
+    });
+    if (!confirmed) return;
+
+    const results = await Promise.allSettled(cards.map((card) => api.delete(`/library/${card.id}`)));
+    const gone = new Set(cards.filter((card, index) => results[index].status === 'fulfilled').map((card) => String(card.id)));
+    this.filedItems = this.filedItems.filter((item) => !gone.has(String(item.id)));
+    this.selected = [];
+    toast.show(__('Sent to the trash.'), 'ti ti-trash');
+  },
+
+  /** « Ranger N créations »: a project, or a folder inside one, the access change said before. */
+  openRanger() {
+    this.rangerQuery = '';
+    this.rangerTarget = null;
+    this.rangerPreview = null;
+    window.modal.open('project-ranger');
+    if (this.rangerTargets.length === 0) {
+      api.get('/work-folders/paths').then((response) => {
+        this.rangerTargets = (response.data?.data || []).filter((folder) => folder.type !== 'team');
+      });
+    }
+  },
+
+  rangerList() {
+    const query = this.rangerQuery.trim().toLowerCase();
+
+    return this.rangerTargets.filter((folder) => !query || `${folder.path} ${folder.name}`.toLowerCase().includes(query));
+  },
+
+  rangerDepth(folder) {
+    return Math.max(0, String(folder.path || '').split(' / ').length - 1);
+  },
+
+  rangerHeading() {
+    const count = this.selected.length;
+
+    return count === 1 ? __('File 1 creation') : __('File :count creations').replace(':count', count);
+  },
+
+  chooseRanger(folder) {
+    this.rangerTarget = folder;
+    this.rangerPreview = null;
+    const first = this.selectedCards()[0];
+    if (!first) return;
+    api.post(`/access/library_item/${first.id}/move-preview`, { folder_id: folder.id }, { errorHandler: false })
+      .then((response) => {
+        if (this.rangerTarget?.id === folder.id) this.rangerPreview = response.data;
+      })
+      .catch(() => {});
+  },
+
+  rangerSummary() {
+    return this.rangerPreview ? accessSummary(this.rangerPreview) : __('Checking who will see it…');
+  },
+
+  async confirmRanger() {
+    const target = this.rangerTarget;
+    if (!target || this.rangerBusy) return;
+    this.rangerBusy = true;
+    const cards = this.selectedCards();
+    let filed = 0;
+    for (const card of cards) {
+      try {
+        const preview = (await api.post(`/access/library_item/${card.id}/move-preview`, { folder_id: target.id })).data;
+        await api.post(`/access/library_item/${card.id}/move`, { folder_id: target.id, fingerprint: preview.fingerprint });
+        filed += 1;
+      } catch (error) {
+        // The others still go; the count says how many did.
+      }
+    }
+    const moved = new Set(cards.map((card) => String(card.id)));
+    if (String(target.id) !== String(this.folder.id)) {
+      this.filedItems = this.filedItems.filter((item) => !moved.has(String(item.id)));
+      this.links = this.links.filter((link) => !moved.has(String(link.resource_id)));
+    }
+    this.rangerBusy = false;
+    this.selected = [];
+    window.modal.close('project-ranger');
+    if (filed === cards.length) {
+      toast.success(__('Filed in « :name ».').replace(':name', target.name));
+    } else {
+      toast.error(__(':done of :total filed. Access changed in the meantime, or the move was refused.')
+        .replace(':done', filed).replace(':total', cards.length));
+    }
+    this.fetchChildCounts();
+  },
+
   // Drag a creation onto a folder to file it there (the move tells first who gains or loses access).
   dragCard(card, event) {
     if (!card.movable) {
@@ -296,7 +532,9 @@ export const projectPage = () => ({
       await api.post(`/access/library_item/${card.id}/move`, { folder_id: folder.id, fingerprint: preview.fingerprint });
       this.filedItems = this.filedItems.filter((item) => String(item.id) !== String(card.id));
       this.links = this.links.filter((link) => String(link.resource_id) !== String(card.id));
+      this.selected = this.selected.filter((key) => key !== card.key);
       toast.success(__('Filed in « :name ».').replace(':name', folder.name));
+      this.fetchChildCounts();
     } catch (error) {
       toast.error(__('Access changed in the meantime, or the move was refused. Try again.'));
     }
@@ -328,11 +566,15 @@ export const projectPage = () => ({
     return waitsForAnswer(task);
   },
 
+  taskDay(task) {
+    return taskDayText(task?.due_at);
+  },
+
   taskLine(task) {
     const mine = task.assignee?.id && String(task.assignee.id) === String(this.myId());
 
     return [
-      task.assignee && !mine ? task.assignee.name : null,
+      task.assignee && !mine ? __('For :name').replace(':name', task.assignee.name) : null,
       ...this.taskAttachedLinks(task).map((link) => link.title || link.resolved_title).filter(Boolean),
     ].filter(Boolean).join(' · ');
   },
@@ -342,6 +584,15 @@ export const projectPage = () => ({
     if (!this.taskModel.title.trim()) return;
     this.taskModel.assignee_id ||= this.myId();
     this.createTask();
+  },
+
+  /** « Vous, le 15 nov. » or « Awa, le 15 nov. ». */
+  noteMeta(item) {
+    const mine = item.user?.id && String(item.user.id) === String(this.myId());
+    const who = mine ? __('You') : (item.user?.first_name || item.user?.name || '');
+    const date = this.memoryItemDate(item);
+
+    return who && date ? __(':who, on :date').replace(':who', who).replace(':date', date) : (who || date);
   },
 
   editSummary() {
