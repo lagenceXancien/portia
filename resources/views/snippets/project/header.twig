@@ -16,7 +16,7 @@
 		</template>
 	</nav>
 
-	<div class="flex flex-wrap gap-4 justify-between items-start">
+	<div class="flex gap-3 justify-between items-start">
 		<div class="flex flex-col gap-1 min-w-0">
 			<h1 class="break-words" x-text="projectName()">{{ folder.name }}</h1>
 
@@ -31,7 +31,7 @@
 					<span>· <button type="button" class="underline underline-offset-2 hover:text-content" @click="togglePane('details')" x-text="creditsText()"></button></span>
 				</template>
 				<template x-if="folder.updated_at || folder.created_at">
-					<span x-text="'· ' + changedLabel(folder.updated_at || folder.created_at)"></span>
+					<span class="hidden sm:inline" x-text="'· ' + changedLabel(folder.updated_at || folder.created_at)"></span>
 				</template>
 			</p>
 		</div>
@@ -54,7 +54,7 @@
 </div>
 
 {# On a phone, « Créer dans ce projet » stays at the foot of the screen, as the montage bar does. #}
-<div class="fixed inset-x-4 bottom-6 z-30 sm:hidden" @click.outside="$refs.createMobile.removeAttribute('data-open')">
+<div class="fixed inset-x-4 bottom-6 z-30 sm:hidden" x-show="activePanel === 'all'" @click.outside="$refs.createMobile.removeAttribute('data-open')">
 	<button type="button" class="justify-center w-full shadow-lg button" @click="$refs.createMobile.toggleAttribute('data-open')">
 		<i class="ti ti-plus"></i>
 		{{ __('Create in this project') }}

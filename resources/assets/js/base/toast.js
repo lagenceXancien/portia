@@ -24,7 +24,11 @@ export class Toast extends HTMLElement {
         }
     }
 
-    show(message, icon) {
+    /**
+     * `action`, when given, is { label, run }: a button after the message, e.g. « Annuler » after a task ticked
+     * (lot 3 of « Projets », 18/11). It runs once, then the message goes.
+     */
+    show(message, icon, action = null) {
         clearTimeout(this.timer);
         this.hide();
 
@@ -47,6 +51,19 @@ export class Toast extends HTMLElement {
         el.innerHTML = __(message);
 
         this.appendChild(el);
+
+        if (action?.label && typeof action.run === 'function') {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'font-semibold underline underline-offset-2 whitespace-nowrap ms-1';
+            button.textContent = action.label;
+            button.addEventListener('click', (event) => {
+                event.stopPropagation();
+                this.hide();
+                action.run();
+            }, { once: true });
+            this.appendChild(button);
+        }
 
         setTimeout(() =>
             this.dataset.open = true, 100)

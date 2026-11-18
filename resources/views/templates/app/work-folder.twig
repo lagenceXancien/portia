@@ -161,7 +161,7 @@
 	</div>
 
 	{# A project's tabs sit 20 px under its header, as in the mockup. #}
-	<div class="flex flex-col min-w-0 {{ folder.type == 'project' ? 'gap-5 md:-mt-3' : 'gap-8' }}" data-work-folder-content x-show="!(loading.tasks && loading.items)" x-cloak>
+	<div class="flex flex-col min-w-0 {{ folder.type == 'project' ? 'gap-5 md:-mt-3 pb-20 sm:pb-0' : 'gap-8' }}" data-work-folder-content x-show="!(loading.tasks && loading.items)" x-cloak>
 		{% include "/snippets/project/all.twig" %}
 		{% include "/snippets/project/todo.twig" %}
 		{% include "/snippets/project/know.twig" %}
