@@ -191,11 +191,18 @@ export const toolTemplates = {
     },
 
     selectTab(name) {
+        // The result column is hidden by x-show, not removed: its player would play on.
+        this.pauseCreationPlayback();
         this.activeTab = this.activeTab === name ? null : name;
 
         if (this.activeTab && !this[`${this.activeTab}Loaded`]) {
             this.loadTab(this.activeTab);
         }
+    },
+
+    /** Pauses the page's own player: hidden or behind the viewer, it would keep its sound. */
+    pauseCreationPlayback() {
+        this.$root?.querySelectorAll('[data-creation-player]').forEach(media => media.pause());
     },
 
     closeTab() {
@@ -251,6 +258,8 @@ export const toolTemplates = {
         if (!item?.output_file?.url) {
             return;
         }
+
+        this.pauseCreationPlayback();
 
         const type = item.object === 'video' ? 'video' : 'image';
         const feed = this.creations.filter(c => c.object === item.object && c.output_file?.url);

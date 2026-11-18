@@ -194,3 +194,36 @@ describe('the arrows while a creation is open', () => {
         delete globalThis.document;
     });
 });
+
+describe('the page player while leaving it', () => {
+    /** A studio whose result column holds one playing player. */
+    function playing(activeTab = null) {
+        const player = { pause: vi.fn() };
+        const s = studio(activeTab);
+        s.$root = { querySelectorAll: selector => (selector === '[data-creation-player]' ? [player] : []) };
+        s.loadTab = vi.fn();
+        return { s, player };
+    }
+
+    it('pauses before "Open full screen" opens the viewer', () => {
+        const { s, player } = playing();
+        s.preview = { id: 'v1', object: 'video', output_file: { url: 'https://cdn.test/v.mp4' } };
+        s.creations = [s.preview];
+        globalThis.window = { preview: { open: vi.fn(() => expect(player.pause).toHaveBeenCalled()) } };
+
+        s.viewCreation();
+
+        expect(player.pause).toHaveBeenCalledTimes(1);
+        expect(window.preview.open).toHaveBeenCalled();
+        delete globalThis.window;
+    });
+
+    it('pauses when a tab opens over the result', () => {
+        const { s, player } = playing();
+
+        s.selectTab('community');
+
+        expect(player.pause).toHaveBeenCalledTimes(1);
+        expect(s.activeTab).toBe('community');
+    });
+});
