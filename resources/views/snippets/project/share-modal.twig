@@ -44,11 +44,11 @@
 								<i class="text-lg ti ti-user-plus text-content-dimmed"></i>
 								<input type="search" class="p-0 text-sm font-normal bg-transparent border-0 shadow-none outline-none grow min-w-0 placeholder:text-content-dimmed focus:outline-none focus-visible:outline-none focus:ring-0"
 									x-model="query" @focus="open = true" @input="open = true" @keydown.enter.prevent="matches().length === 1 && pick(matches()[0])"
-									placeholder="{{ p__('placeholder', 'Add people by name or e-mail')|e('html_attr') }}"
+									placeholder="{{ p__('placeholder', 'Add by name or e-mail')|e('html_attr') }}"
 									aria-label="{{ p__('label', 'People to invite') }}" data-testid="project-share-search">
 								<template x-if="roleChoices().length">
 									<div class="relative shrink-0" x-data="{ roleMenu: false }" @click.outside="roleMenu = false">
-										<button type="button" class="flex gap-1 items-center px-2 h-8 text-sm rounded-xl text-content-dimmed hover:bg-line-dimmed hover:text-content" @click="roleMenu = !roleMenu" :aria-expanded="roleMenu">
+										<button type="button" class="flex gap-1 items-center px-2 h-8 text-sm rounded-xl text-content-dimmed hover:bg-line-dimmed hover:text-content" @click="open = false; roleMenu = !roleMenu" :aria-expanded="roleMenu">
 											<span x-text="roleText(role)"></span>
 											<i class="text-xs ti ti-chevron-down"></i>
 										</button>
@@ -64,11 +64,11 @@
 								<button type="button" class="button button-sm shrink-0" @click="invite()" :disabled="!picked.length || saving" data-testid="project-share-invite">{{ p__('button', 'Invite') }}</button>
 							</div>
 
-							<div class="w-full menu" :data-open="open && (matches().length > 0 || outsider() || (query.trim() !== '' && available().length === 0))">
-								<ul class="overflow-y-auto max-h-64">
+							<div class="w-full menu !static !max-h-64 !shadow-none scrollbar-hairline" :data-open="open && (matches().length > 0 || outsider() || (query.trim() !== '' && available().length === 0))">
+								<ul>
 									<template x-for="member in matches()" :key="member.id">
 										<li>
-											<button type="button" class="menu-item" @click="pick(member)">
+											<button type="button" class="menu-item" @click="pick(member); open = false">
 												<x-avatar class="size-6" :title="nameOf(member)"></x-avatar>
 												<span class="flex flex-col min-w-0 text-start">
 													<span class="truncate" x-text="nameOf(member)"></span>
@@ -92,6 +92,8 @@
 							</template>
 						</div>
 						<p class="text-xs text-content-dimmed" x-show="kind === 'folder'">{{ __('They will see this folder and its folders, not the rest of the project.') }}</p>
+						<p class="text-xs text-success" x-show="notice" x-text="notice"></p>
+						<p class="text-xs text-failure" x-show="failure" x-text="failure"></p>
 					</div>
 
 					{# The people with access: the one who created it, then each person invited. #}
@@ -102,7 +104,7 @@
 								<x-avatar class="size-8" :title="nameOf(state.owner)"></x-avatar>
 								<span class="flex flex-col min-w-0 grow">
 									<span class="text-sm font-semibold truncate"><span x-text="nameOf(state.owner)"></span> <span class="font-normal text-content-dimmed" x-show="isMe(state.owner)">{{ __('(you)') }}</span></span>
-									<span class="text-xs truncate text-content-dimmed" x-text="state.owner.email || ''"></span>
+									<span class="text-xs truncate text-content-dimmed" x-text="ownerEmail()"></span>
 								</span>
 								<span class="text-xs text-content-dimmed shrink-0" x-text="kind === 'team' ? '{{ __('Created the team')|e('js') }}' : '{{ __('Created the project')|e('js') }}'"></span>
 							</div>
@@ -124,11 +126,18 @@
 											<template x-for="choice in roleChoices()" :key="choice">
 												<li><button type="button" class="menu-item" @click="setRole(grant, choice)"><span x-text="roleText(choice)"></span><i class="ti ti-check ms-auto text-success" x-show="grant.role === choice"></i></button></li>
 											</template>
-											<li><button type="button" class="menu-item text-failure" @click="remove(grant)"><i class="ti ti-user-minus"></i>{{ p__('button', 'Remove access') }}</button></li>
+											<li><button type="button" class="menu-item text-failure" @click="remove(grant)"><i class="ti ti-user-minus"></i>{{ p__('button', 'Remove the access') }}</button></li>
 										</ul>
 									</div>
 								</div>
 								<span class="text-xs text-content-dimmed shrink-0" x-show="!canShare()" x-text="roleText(grant.role)"></span>
+							</div>
+						</template>
+						<template x-if="removed">
+							<div class="flex gap-3 items-center py-2.5 text-sm border-t border-line-dimmed text-content-dimmed" data-testid="project-share-removed">
+								<i class="text-lg ti ti-user-minus"></i>
+								<span class="min-w-0 grow" x-text="removedText()"></span>
+								<button type="button" class="button button-xs button-outline" @click="undoRemove()" :disabled="saving">{{ __('Undo') }}</button>
 							</div>
 						</template>
 						<template x-if="state.grants?.workspace">
