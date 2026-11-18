@@ -254,6 +254,10 @@ const alpineComponentLoaders = [
         load: () => import('./veille.js').then(({ watchView }) => watchView()),
     },
     {
+        names: ['palette', 'navProjects'],
+        load: () => import('./palette.js').then(({ paletteView }) => paletteView()),
+    },
+    {
         names: ['resourceAccessPanel'],
         load: () => import('./access.js').then(({ accessView }) => accessView()),
     },

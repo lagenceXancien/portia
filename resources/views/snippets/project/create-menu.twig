@@ -1,6 +1,7 @@
 {# « Créer » (lot 3 of « Projets », 18/11): the Chat, the Editor or a Studio, opened with the project already chosen,
    so what is made there is filed here. `project_create` is set by templates/app/work-folder.twig. #}
-<div class="relative shrink-0" @click.outside="$refs.createMenu.removeAttribute('data-open')" data-testid="project-create">
+<div class="relative shrink-0" @click.outside="$refs.createMenu.removeAttribute('data-open')" data-testid="project-create"
+	@keydown.window="if ($refs.createMenu.hasAttribute('data-open') && !$event.metaKey && !$event.ctrlKey && !$event.altKey) { const tool = $refs.createMenu.querySelector(`[data-hotkey='${String($event.key).toUpperCase()}']`); if (tool) { $event.preventDefault(); tool.click() } }">
 	<button type="button" class="button button-sm" aria-haspopup="menu" @click="$refs.createMenu.toggleAttribute('data-open')">
 		<i class="ti ti-plus"></i>
 		{{ p__('button', 'Create') }}
@@ -12,9 +13,10 @@
 		<ul>
 			{% for tool in project_create %}
 				<li>
-					<a class="menu-item hover:no-underline" role="menuitem" :href="`{{ tool.href }}${folder.id}`">
+					<a class="menu-item hover:no-underline" role="menuitem" :href="`{{ tool.href }}${folder.id}`" data-hotkey="{{ tool.hotkey }}">
 						<i class="ti ti-{{ tool.icon }}"></i>
 						{{ tool.label }}
+						<kbd class="ms-auto">{{ tool.hotkey }}</kbd>
 					</a>
 				</li>
 			{% endfor %}

@@ -3479,10 +3479,6 @@ msgctxt "heading"
 msgid "Dossiers de travail"
 msgstr ""
 
-msgctxt "heading"
-msgid "Work folders"
-msgstr "Dossiers"
-
 #: /resources/views/sections/dashboard/quick-access.twig:55
 msgid "Retrouvez vos clients et projets récents, ou créez un nouveau dossier pour démarrer."
 msgstr ""
@@ -3511,13 +3507,6 @@ msgstr "Aucun contexte enregistré"
 #: /resources/views/templates/app/veille.twig:365
 msgid "Aucun dossier pour le moment"
 msgstr ""
-
-msgid "No folders yet"
-msgstr "Aucun dossier pour le moment"
-
-#: /resources/views/sections/dashboard/quick-access.twig:112
-msgid "Create your first client or project folder to keep all your working context in one place."
-msgstr "Créez votre premier dossier client ou projet pour centraliser le contexte de travail."
 
 #: /resources/views/sections/dashboard/quick-access.twig:125
 msgctxt "button"
@@ -4675,7 +4664,7 @@ msgstr "Écoute en cours"
 #: /resources/views/snippets/coach/interactions.twig:251
 #: /resources/views/snippets/coach/interactions.twig:337
 msgid "Transcription"
-msgstr ""
+msgstr "Transcription"
 
 #: /resources/views/snippets/coach/interactions.twig:192
 #: /resources/views/snippets/coach/interactions.twig:247
@@ -47877,9 +47866,6 @@ msgstr "« :tag » a plusieurs personnes : dites comment elles répondent avec �
 msgid "One person"
 msgstr "Une personne"
 
-
-
-
 msgctxt "label"
 msgid "How they answer"
 msgstr "Comment elles répondent"
@@ -51013,10 +50999,6 @@ msgctxt "button"
 msgid "Web page"
 msgstr "Page web"
 
-msgctxt "button"
-msgid "Something already in Portia"
-msgstr "Un élément déjà dans Portia"
-
 msgid "Nothing of this kind in this project yet."
 msgstr "Rien de ce genre dans ce projet pour l’instant."
 
@@ -51594,3 +51576,89 @@ msgstr "Par mois"
 msgctxt "button"
 msgid "Download the detail"
 msgstr "Télécharger le détail"
+
+msgid "Voice isolation"
+msgstr "Isolation de voix"
+
+msgid "Classification"
+msgstr "Classification"
+
+msgid "Folder of « :name »"
+msgstr "Dossier de « :name »"
+
+msgid ":action in « :name »"
+msgstr ":action dans « :name »"
+
+msgctxt "heading"
+msgid "Quick search"
+msgstr "Recherche rapide"
+
+msgctxt "placeholder"
+msgid "Search a project, a creation…"
+msgstr "Chercher un projet, une création…"
+
+msgctxt "label"
+msgid "Results"
+msgstr "Résultats"
+
+msgctxt "heading"
+msgid "Creations"
+msgstr "Créations"
+
+msgid "Nothing holds these words. Try others."
+msgstr "Rien ne contient ces mots. Essayez-en d’autres."
+
+msgid "to choose"
+msgstr "pour choisir"
+
+msgid "to open"
+msgstr "pour ouvrir"
+
+msgid "Searches your projects, creations and conversations"
+msgstr "Cherche dans vos projets, créations et conversations"
+
+msgctxt "button"
+msgid "Search"
+msgstr "Rechercher"
+
+msgctxt "nav"
+msgid "Recent projects"
+msgstr "Projets récents"
+
+msgctxt "heading"
+msgid "Recent projects"
+msgstr "Projets récents"
+
+msgid "No project yet"
+msgstr "Aucun projet pour l’instant"
+
+msgid "File it here"
+msgstr "Ranger ici"
+
+msgid "1 creation filed here."
+msgstr "1 création rangée ici."
+
+msgid ":count creations filed here."
+msgstr ":count créations rangées ici."
+
+msgctxt "heading"
+msgid "File creations here"
+msgstr "Ranger des créations ici"
+
+msgid "They leave where they are and go to « :name »."
+msgstr "Elles quittent l’endroit où elles sont pour « :name »."
+
+msgctxt "tab"
+msgid "Without a project"
+msgstr "Sans projet"
+
+msgctxt "placeholder"
+msgid "Search a creation"
+msgstr "Chercher une création"
+
+msgid "No creation to file here."
+msgstr "Aucune création à ranger ici."
+
+msgctxt "button"
+msgid "Creations already made"
+msgstr "Des créations déjà faites"

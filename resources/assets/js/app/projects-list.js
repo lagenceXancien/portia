@@ -73,6 +73,7 @@ export const projectsList = () => ({
         if (params.get('type') === 'team') this.openNewTeam(); else this.openNewProject(params.get('parent_id') || '');
       });
     }
+    window.shortcuts?.bind('create', () => this.openNewProject());
     // Back from a project just made: the browser shows the list it kept, without it.
     window.addEventListener('avatawork:bfcache-restored', () => this.load());
   },
