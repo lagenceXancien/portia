@@ -66,13 +66,18 @@
 		<ul>
 			{% for tool in project_create %}
 				<li>
-					<a class="menu-item hover:no-underline" role="menuitem" :href="`{{ tool.href }}${folder.id}`">
+					<a class="menu-item hover:no-underline" role="menuitem" :href="`{{ tool.href }}${folder.id}${withStyle ? '&project_style=1' : ''}`">
 						<i class="ti ti-{{ tool.icon }}"></i>
 						{{ tool.label }}
 					</a>
 				</li>
 			{% endfor %}
 		</ul>
+		<template x-if="hasStyle()">
+			<div class="pt-1 mt-1 border-t border-line-dimmed" @click.stop>
+				{% include "/snippets/project/style-switch.twig" with {model: 'withStyle'} %}
+			</div>
+		</template>
 	</div>
 </div>
 {% endif %}

@@ -51847,3 +51847,18 @@ msgstr "Plus de réglages"
 
 msgid "File the logo, fonts, app screens or product photos in this project, then give each its role here."
 msgstr "Rangez le logo, les polices, les captures d’écran ou les photos produit dans ce projet, puis donnez à chacun son rôle ici."
+
+msgid "With the project’s style"
+msgstr "Avec le style du projet"
+
+msgid "Logo, colours and tone"
+msgstr "Logo, couleurs et ton"
+
+msgid "Colours and tone of « :name »"
+msgstr "Couleurs et ton de « :name »"
+
+msgid "Logo, colours and tone of « :name »"
+msgstr "Logo, couleurs et ton de « :name »"
+
+msgid "Project style"
+msgstr "Style du projet"

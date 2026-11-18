@@ -193,6 +193,8 @@ export const projectPage = () => ({
   rootFolder: null,
   noteDraft: '',
   projectLogo: null,
+  // « Avec le style du projet » in « Créer » (lot 8): off each time the page opens.
+  withStyle: false,
 
   /** A project, not a team: the folders under a project share its page. */
   isProjectPage() {
