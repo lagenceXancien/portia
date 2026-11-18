@@ -287,6 +287,7 @@ export const projectPage = () => ({
   },
 
   accessText() {
+    if (this.inSubfolder() && this.folder.restricted) return __('Reserved to certain people');
     if (this.projectScope() === 'TEAM') {
       return __('Team « :name »').replace(':name', (this.inSubfolder() ? this.rootFolder : this.folder)?.parent?.name || '');
     }
@@ -295,6 +296,7 @@ export const projectPage = () => ({
   },
 
   accessIcon() {
+    if (this.inSubfolder() && this.folder.restricted) return 'ti-lock';
     return { WORKSPACE: 'ti-building', RESTRICTED: 'ti-users', TEAM: 'ti-users' }[this.projectScope()] || 'ti-lock';
   },
 

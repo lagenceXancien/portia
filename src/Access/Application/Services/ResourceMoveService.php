@@ -176,6 +176,7 @@ final class ResourceMoveService
     {
         $audience = [];
         $seen = [];
+        $cut = false;
         while ($folder !== null) {
             $folderId = (string) $folder->getId();
             if (isset($seen[$folderId])) {
@@ -186,6 +187,11 @@ final class ResourceMoveService
             $owner = $folder->getOwner();
             if ($owner !== null) {
                 $this->putAudience($audience, PrincipalType::USER, (string) $owner->getId(), AccessRole::MANAGER);
+            }
+            if ($cut) {
+                // Above a folder reserved to certain people, only the owners still reach it.
+                $folder = $folder->getParent();
+                continue;
             }
             $hasWorkspaceGrant = false;
             foreach ($this->grants->ofResource(ResourceType::WORK_FOLDER, $folder->getId()) as $grant) {
@@ -207,6 +213,7 @@ final class ResourceMoveService
                     AccessRole::MANAGER,
                 );
             }
+            $cut = $folder->isRestricted();
             $folder = $folder->getParent();
         }
 

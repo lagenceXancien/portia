@@ -145,6 +145,25 @@ class WorkFolderEntity
         return $this->parent;
     }
 
+    /**
+     * Reserved to certain people (« Projets », decision 5, 18/11): what is shared on the folders above stops here.
+     * Its own people, and the owners of the folders above, still see it; so do its folders.
+     */
+    #[ORM\Column(type: Types::BOOLEAN, name: 'restricted', options: ['default' => false])]
+    private bool $restricted = false;
+
+    public function isRestricted(): bool
+    {
+        return $this->restricted;
+    }
+
+    public function restrict(bool $restricted): self
+    {
+        $this->restricted = $restricted;
+
+        return $this;
+    }
+
     public function setParent(?self $parent): self
     {
         $this->parent = $parent;
