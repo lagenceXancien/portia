@@ -11,7 +11,7 @@ use PHPUnit\Framework\TestCase;
 final class ProcessSheetTest extends TestCase
 {
     private const TEXT = <<<'TEXT'
-[Processus : Arrivée d'un prospect ; description : Du premier contact au brief ; démarre : quand un dossier client est créé]
+[Processus : Arrivée d'un prospect ; description : Du premier contact au brief ; démarre : quand un projet est créé]
 [Agent : Écrire le mail de brief ; agent : Agent Prospects ; consigne : Écris le mail de brief au contact du dossier]
 [Validation : Valider le mail ; qui : @Yves Sieni]
 [Tâche : Relire ; qui : @lanceur]
@@ -25,7 +25,7 @@ TEXT;
 
         self::assertSame('Arrivée d\'un prospect', $sheet['name']);
         self::assertSame('Du premier contact au brief', $sheet['description']);
-        self::assertSame('When a client folder is created', $sheet['starts']);
+        self::assertSame('When a project is created', $sheet['starts']);
         self::assertSame(['agent', 'approval', 'task', 'client'], array_column($sheet['steps'], 'type'));
         self::assertSame('Whoever launches it', $sheet['steps'][2]['who']);
         self::assertSame('Agent Prospects', $sheet['steps'][0]['who']);

@@ -85,7 +85,7 @@ final class ProcessSheet
         return <<<GUIDE
 How to write the sheet, then call process_sheet again with the whole of it each time it changes:
 - text: the process as tagged text, written as below. Head first: name, one-sentence description, and
-  « démarre : quand un dossier client est créé » (or a document, a meeting, a date) when it starts by itself;
+  « démarre : quand un projet est créé » (or a document, a meeting, a date) when it starts by itself;
   leave « démarre » out when someone launches it. Then one block per step, in order. A person approves:
   [Validation …]. The client must answer: [Avis du client …] with its delay and reminders. An AI does a step:
   [Agent : … ; agent : exact name ; consigne : what to do]. Waiting a delay: [Attendre : pendant : 7 jours].
@@ -311,8 +311,7 @@ GUIDE . self::TAGS;
         return match ($starts['event'] ?? null) {
             null => __('Launched by hand'),
             'folder.created' => match ($starts['folder_type'] ?? '') {
-                'client' => __('When a client folder is created'),
-                'project' => __('When a project folder is created'),
+                'top' => __('When a project is created'),
                 default => __('When a folder is created'),
             },
             'folder.document_added' => __('When a document arrives in a folder'),

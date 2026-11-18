@@ -18720,10 +18720,6 @@ msgstr "Sous-dossiers"
 msgid "Projects filed in this client folder."
 msgstr "Projets rangés dans ce dossier client."
 
-#: /resources/views/templates/app/work-folder.twig:235
-msgid "Create a project when real work needs to get done for this client."
-msgstr "Créez un projet quand un vrai travail doit être exécuté pour ce client."
-
 #: /resources/views/templates/app/work-folder.twig:254
 msgid "Actions not grouped in a specific subfolder."
 msgstr "Actions non regroupées dans un sous-dossier spécifique."
@@ -18954,11 +18950,6 @@ msgstr "Objets attachés aux tâches"
 msgid "Objets reliés à une tâche précise, séparés des objets liés au projet."
 msgstr ""
 
-#: /resources/views/templates/app/work-folder.twig:638
-msgctxt "heading"
-msgid "Folders for the same client"
-msgstr "Dossiers du même client"
-
 #: /resources/views/templates/app/work-folder.twig:641
 msgctxt "label"
 msgid "Client"
@@ -18967,11 +18958,6 @@ msgstr "Client"
 #: /resources/views/templates/app/work-folder.twig:645
 msgid "Raccourcis vers les dossiers projet rattachés à ce client."
 msgstr ""
-
-#: /resources/views/templates/app/work-folder.twig:662
-msgctxt "button"
-msgid "See client folders"
-msgstr "Voir les dossiers client"
 
 #: /resources/views/templates/app/work-folder.twig:672
 msgid "Responsables et contacts utiles, pas tout le carnet."
@@ -18998,12 +18984,6 @@ msgctxt "heading"
 msgid "Edit project context"
 msgstr "Modifier le contexte projet"
 
-#: /resources/views/templates/app/work-folder.twig:726
-#: /resources/views/templates/app/work-folder.twig:727
-msgctxt "heading"
-msgid "Edit client profile"
-msgstr "Modifier le profil client"
-
 #: /resources/views/templates/app/work-folder.twig:737
 msgid "e.g. ADS or ADS brand guidelines"
 msgstr "ex. ADS ou Charte graphique ADS"
@@ -19017,10 +18997,6 @@ msgstr ""
 msgctxt "label"
 msgid "Activity"
 msgstr "Activité"
-
-#: /resources/views/templates/app/work-folder.twig:743
-msgid "e.g. Insurance, SaaS, e-commerce"
-msgstr "ex. Assurance, SaaS, e-commerce"
 
 #: /resources/views/templates/app/work-folder.twig:747
 #: /resources/views/templates/app/work-folders.twig:391
@@ -19052,14 +19028,6 @@ msgstr "Archivé"
 msgctxt "label"
 msgid "Besoin principal"
 msgstr ""
-
-msgctxt "label"
-msgid "Main need"
-msgstr "Besoin principal"
-
-#: /resources/views/templates/app/work-folder.twig:762
-msgid "Describe the main need, the constraints and the expected outcome"
-msgstr "Décrivez le besoin principal, les contraintes et le résultat attendu"
 
 #: /resources/views/templates/app/work-folder.twig:766
 msgctxt "label"
@@ -19558,8 +19526,8 @@ msgid "Work folders"
 msgstr "Dossiers"
 
 #: /resources/views/templates/app/work-folders.twig:15
-msgid "Organize your clients, projects, notes, linked items and AI outputs in context-aware folders."
-msgstr "Rangez vos clients, projets, notes, objets liés et productions IA dans des dossiers contextualisés."
+msgid "Organize your projects, notes, linked items and AI outputs in context-aware folders."
+msgstr "Rangez vos projets, notes, objets liés et productions IA dans des dossiers contextualisés."
 
 #: /resources/views/templates/app/work-folders.twig:22
 msgctxt "button"
@@ -19584,8 +19552,8 @@ msgid "No folders match your search."
 msgstr "Aucun dossier ne correspond à votre recherche."
 
 #: /resources/views/templates/app/work-folders.twig:83
-msgid "Create a client or project folder to group context, notes, linked items and AI outputs."
-msgstr "Créez un dossier client ou projet pour regrouper le contexte, les notes, les objets liés et les productions IA."
+msgid "Create a project to group context, notes, linked items and AI outputs."
+msgstr "Créez un projet pour regrouper le contexte, les notes, les objets liés et les productions IA."
 
 #: /resources/views/templates/app/work-folders.twig:112
 #: /resources/views/templates/app/work-folders.twig:219
@@ -19719,10 +19687,6 @@ msgctxt "input-value"
 msgid "Dossier client"
 msgstr ""
 
-msgctxt "input-value"
-msgid "Client folder"
-msgstr "Dossier client"
-
 #: /resources/views/templates/app/work-folders.twig:365
 msgctxt "input-value"
 msgid "Dossier projet"
@@ -19732,27 +19696,14 @@ msgctxt "input-value"
 msgid "Project folder"
 msgstr "Dossier projet"
 
-#: /resources/views/templates/app/work-folders.twig:371
-msgid "e.g. Acme client"
-msgstr "ex. Client Acme"
-
 #: /resources/views/templates/app/work-folders.twig:375
 msgctxt "label"
 msgid "Parent client"
 msgstr "Client parent"
 
-#: /resources/views/templates/app/work-folders.twig:377
-msgctxt "input-value"
-msgid "No parent — unfiled"
-msgstr "Aucun parent — non classé"
-
 #: /resources/views/templates/app/work-folders.twig:387
 msgid "e.g. Marketing, real estate, consulting"
 msgstr "ex. Marketing, immobilier, conseil"
-
-#: /resources/views/templates/app/work-folders.twig:400
-msgid "e.g. Structure client follow-up and deliverables"
-msgstr "ex. Structurer le suivi client et les livrables"
 
 #: /resources/views/templates/app/work-folders.twig:405
 msgid "Useful notes, goals, constraints..."
@@ -19799,10 +19750,6 @@ msgstr ""
 msgctxt "label"
 msgid "Dossier client"
 msgstr ""
-
-msgctxt "label"
-msgid "Client folder"
-msgstr "Dossier client"
 
 #: /resources/views/templates/app/writer.twig:32
 msgctxt "button"
@@ -29405,10 +29352,6 @@ msgctxt "heading"
 msgid "Project context"
 msgstr "Contexte projet"
 
-msgctxt "heading"
-msgid "Client profile"
-msgstr "Profil client"
-
 msgctxt "button"
 msgid "Mute notifications"
 msgstr "Couper les notifications"
@@ -33502,9 +33445,6 @@ msgstr "Les tâches terminées resteront consultables ici."
 msgid "Task deleted."
 msgstr "Tâche supprimée."
 
-msgid "Project created in this client folder."
-msgstr "Projet créé dans ce dossier client."
-
 msgid "Memory saved."
 msgstr "Mémoire sauvegardée."
 
@@ -33894,9 +33834,6 @@ msgstr "Remplacer dans le document de tâche"
 
 msgid "Loading folder..."
 msgstr "Chargement du dossier..."
-
-msgid "Client folder"
-msgstr "Dossier client"
 
 msgid "Project folder"
 msgstr "Dossier projet"
@@ -41564,9 +41501,6 @@ msgstr "Donnez le rôle Photo produit ou Photo à des fichiers du kit pour entra
 msgid "Training started. It takes about half an hour."
 msgstr "Entraînement lancé. Il prend environ une demi-heure."
 
-msgid "Only a client folder can train a model."
-msgstr "Seul un dossier client peut entraîner un modèle."
-
 msgid "Give the model a name and a single trigger word (letters, digits, - or _)."
 msgstr "Donnez au modèle un nom et un seul mot déclencheur (lettres, chiffres, - ou _)."
 
@@ -43529,8 +43463,8 @@ msgstr "Consignes du dossier"
 msgid "Edit in the folder"
 msgstr "Modifier dans le dossier"
 
-msgid "Followed by the AI in every document of this client. A page’s own instructions win."
-msgstr "Suivies par l’IA dans tous les documents de ce client. Les consignes d’une page l’emportent."
+msgid "Followed by the AI in every document of this project. A page’s own instructions win."
+msgstr "Suivies par l’IA dans tous les documents de ce projet. Les consignes d’une page l’emportent."
 
 msgid "Always sign the scripts « Dunia, l’éveil des sens ». Never promise a price."
 msgstr "Toujours signer les scripts « Dunia, l’éveil des sens ». Ne jamais promettre de prix."
@@ -43586,8 +43520,8 @@ msgstr "Voir les changements"
 msgid "Write it in the page, part by part."
 msgstr "Écris-le dans la page, partie par partie."
 
-msgid "Fill this project brief from what the client folder holds: its context, goals, audience, budget, timeline and deliverables. Cite the source of each piece of information (document, task or note of the folder). Leave a part empty when the folder says nothing about it."
-msgstr "Remplis cette note de cadrage avec ce que contient le dossier client : contexte, objectifs, public, budget, calendrier et livrables. Cite la source de chaque information (document, tâche ou note du dossier). Laisse une partie vide quand le dossier n’en dit rien."
+msgid "Fill this project brief from what the project holds: its context, goals, audience, budget, timeline and deliverables. Cite the source of each piece of information (document, task or note of the folder). Leave a part empty when the folder says nothing about it."
+msgstr "Remplis cette note de cadrage avec ce que contient le projet : contexte, objectifs, public, budget, calendrier et livrables. Cite la source de chaque information (document, tâche ou note du dossier). Laisse une partie vide quand le dossier n’en dit rien."
 
 msgid "Open in the Studio"
 msgstr "Ouvrir dans le Studio"
@@ -44848,15 +44782,6 @@ msgstr "Membre"
 
 msgid "Transcriptions"
 msgstr "Transcriptions"
-
-msgid "A company or a person."
-msgstr "Une entreprise ou une personne."
-
-msgid "A job, usually under a client."
-msgstr "Un chantier, en général sous un client."
-
-msgid "e.g. Real estate"
-msgstr "ex. Immobilier"
 
 msgid "Optional: the AI uses it as context."
 msgstr "Facultatif : l’IA s’en sert comme contexte."
@@ -46852,9 +46777,6 @@ msgctxt "input-value"
 msgid "Teams"
 msgstr "Équipes"
 
-msgid "A group of people and its clients. Only its members see it."
-msgstr "Un groupe de personnes et ses clients. Seuls ses membres y ont accès."
-
 msgctxt "input-value"
 msgid "At the top"
 msgstr "À la racine"
@@ -47154,9 +47076,6 @@ msgstr "Seule la personne à qui cette étape a été confiée peut y répondre.
 
 msgid "Unknown run."
 msgstr "Lancement introuvable."
-
-msgid "A process starts on a client or a project."
-msgstr "Un processus se lance sur un client ou un projet."
 
 msgid "Unknown process."
 msgstr "Processus introuvable."
@@ -47668,8 +47587,8 @@ msgctxt "label"
 msgid "Creator"
 msgstr "Créateur"
 
-msgid "Members see this team, its clients and their folders. The others do not see it."
-msgstr "Les membres voient cette équipe, ses clients et leurs dossiers. Les autres ne la voient pas."
+msgid "Members see this team, its projects and their folders. The others do not see it."
+msgstr "Les membres voient cette équipe, ses projets et leurs dossiers. Les autres ne la voient pas."
 
 msgid "Shared with the whole workspace: every member sees it."
 msgstr "Partagée avec tout l’espace de travail : chaque membre la voit."
@@ -48546,9 +48465,6 @@ msgstr "« :tag » a besoin d’une condition, écrite {information} = valeur."
 msgid "By hand, from a folder"
 msgstr "À la main, depuis un dossier"
 
-msgid "When a client folder is created"
-msgstr "Quand un dossier client est créé"
-
 msgid "When a project is created"
 msgstr "Quand un projet est créé"
 
@@ -48794,8 +48710,8 @@ msgstr "La personne qui a lancé ne peut pas ajouter de sous-dossiers à ce doss
 msgid "The team written in the block no longer exists."
 msgstr "L’équipe indiquée dans le processus n’existe plus."
 
-msgid "The folder could not be put in the team: only a client folder goes in a team, by someone who may move it."
-msgstr "Le dossier n’a pas pu être rangé dans l’équipe : seul un dossier client s’y range, par quelqu’un qui peut le déplacer."
+msgid "The folder could not be put in the team: a team holds projects only, put there by someone who may move them."
+msgstr "Le dossier n’a pas pu être rangé dans l’équipe : une équipe ne contient que des projets, rangés par quelqu’un qui peut les déplacer."
 
 msgid "A person sends a presentation of the folder to the client for review. The process goes on once it is sent; nothing leaves on its own."
 msgstr "Une personne envoie au client une présentation du dossier, pour avis. Le processus continue une fois l’envoi fait ; rien ne part tout seul."
@@ -49557,9 +49473,6 @@ msgstr "Partez d’un dessin vide ou d’un modèle, ou décrivez-le et l’IA l
 
 msgid "No process matches."
 msgstr "Aucun processus ne correspond."
-
-msgid "Client created"
-msgstr "Client créé"
 
 msgid "Project created"
 msgstr "Projet créé"
@@ -50847,9 +50760,6 @@ msgstr "Il peut faire dans Portia tout ce que peut la personne qui le lance. Cho
 msgid "Launched by hand"
 msgstr "Lancé à la main"
 
-msgid "When a project folder is created"
-msgstr "Quand un dossier projet est créé"
-
 msgid "When a document arrives in a folder"
 msgstr "Quand un document arrive dans un dossier"
 
@@ -51237,3 +51147,36 @@ msgstr "aujourd’hui"
 
 msgid "Red"
 msgstr "Rouge"
+
+msgid "A group of people and its projects. Only its members see it."
+msgstr "Un groupe de personnes et ses projets. Seuls ses membres le voient."
+
+msgid "A process starts on a project or a team."
+msgstr "Un processus démarre sur un projet ou une équipe."
+
+msgid "A project, or a folder inside one."
+msgstr "Un projet, ou un dossier à l’intérieur d’un projet."
+
+msgid "Create a project to start the team’s work."
+msgstr "Créez un projet pour lancer le travail de l’équipe."
+
+msgid "e.g. Christmas promo"
+msgstr "ex. Promo de Noël"
+
+msgid "Only a project at the top can train a model."
+msgstr "Seul un projet du premier niveau peut entraîner un modèle."
+
+msgid "Project created."
+msgstr "Projet créé."
+
+msgctxt "button"
+msgid "See the folder above"
+msgstr "Voir le dossier au-dessus"
+
+msgctxt "heading"
+msgid "Edit the team"
+msgstr "Modifier l’équipe"
+
+msgctxt "heading"
+msgid "In the same team"
+msgstr "Dans la même équipe"

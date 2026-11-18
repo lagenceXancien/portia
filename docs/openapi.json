@@ -15336,13 +15336,10 @@
                 },
                 "x-avatawork-fields": {
                     "name": "required|string",
-                    "type": "required|string|in:client,project,team",
+                    "type": "required|string|in:project,team",
                     "summary": "string",
                     "status": "string|in:active,archived",
-                    "parent_id": "sometimes|nullable|uuid",
-                    "website": "sometimes|nullable|string",
-                    "industry": "sometimes|nullable|string",
-                    "primary_need": "sometimes|nullable|string"
+                    "parent_id": "sometimes|nullable|uuid"
                 }
             },
             "get": {

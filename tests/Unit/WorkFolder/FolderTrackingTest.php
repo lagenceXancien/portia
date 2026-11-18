@@ -34,8 +34,8 @@ final class FolderTrackingTest extends TestCase
         $workspace->addUser($ana);
 
         $team = new WorkFolderEntity($workspace, WorkFolderType::TEAM, 'North', $owner);
-        $acme = (new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Acme', $owner))->setParent($team);
-        $beta = (new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Beta', $owner))->setParent($team);
+        $acme = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Acme', $owner))->setParent($team);
+        $beta = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Beta', $owner))->setParent($team);
         $site = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Website', $owner))->setParent($acme);
         $launch = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Launch', $owner))->setParent($beta);
 

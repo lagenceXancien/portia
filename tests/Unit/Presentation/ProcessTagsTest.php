@@ -300,8 +300,9 @@ final class ProcessTagsTest extends TestCase
         $starts = fn (string $value): ?array => ProcessTemplates::checked($this->drawn(
             "[Processus : P ; démarre : {$value}]\n[Tâche : Appeler]",
         ))['starts'];
-        self::assertSame(['event' => 'folder.created', 'folder_type' => 'client'], $starts('quand un dossier client est créé'));
-        self::assertSame(['event' => 'folder.created', 'folder_type' => 'project'], $starts('quand un projet est créé'));
+        // Lot 1 of « Projets » (18/11): a client created reads as a Projet created.
+        self::assertSame(['event' => 'folder.created', 'folder_type' => 'top'], $starts('quand un dossier client est créé'));
+        self::assertSame(['event' => 'folder.created', 'folder_type' => 'top'], $starts('quand un projet est créé'));
         self::assertSame(['event' => 'folder.created', 'folder_type' => ''], $starts('quand un dossier est créé'));
         self::assertSame(['event' => 'meeting.transcribed', 'folder_type' => ''], $starts('quand une réunion est transcrite'));
         self::assertNull($starts('à la main'));

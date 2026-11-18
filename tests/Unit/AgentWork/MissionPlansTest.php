@@ -24,8 +24,8 @@ final class MissionPlansTest extends TestCase
         foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
         $store = new MissionStore($db);
         [$owner, $workspace] = Fixtures::userAndWorkspace();
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Prospect', $owner);
-        $other = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Autre', $owner);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Prospect', $owner);
+        $other = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Autre', $owner);
         $mission = $store->create('mission', (string) $workspace->getId(), (string) $owner->getId(), 'm', [
             'created_by_trigger' => 'chat', 'configuration' => ['agent_label' => 'Prospects', 'gestures' => [MissionGestures::GIVE]],
             'charged_credits' => 200, 'sources' => [['type' => 'work_folder', 'id' => (string) $folder->getId()]],

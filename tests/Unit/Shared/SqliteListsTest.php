@@ -42,8 +42,8 @@ final class SqliteListsTest extends TestCase
         $workspace = $owner->getCurrentWorkspace();
         $em->persist($owner);
         $em->persist($workspace);
-        $em->persist(new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Acme', $owner));
-        $em->persist(new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Beta', $owner));
+        $em->persist(new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Acme', $owner));
+        $em->persist(new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Beta', $owner));
         $em->flush();
         $em->clear();
 

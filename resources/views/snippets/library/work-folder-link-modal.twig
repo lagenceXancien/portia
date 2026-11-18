@@ -39,7 +39,7 @@
 
 						<template x-for="folder in filteredWorkFoldersForLink()" :key="folder.id">
 							<button type="button" class="flex gap-3 items-center p-3 min-w-0 text-start box hover:border-line" :class="libraryWorkFolderLink.folder_id === folder.id ? 'box-selected' : null" @click="libraryWorkFolderLink.folder_id = folder.id">
-								<x-avatar :icon="folder.type === 'client' ? 'building' : 'folder'"></x-avatar>
+								<x-avatar icon="folder"></x-avatar>
 
 								<span class="min-w-0">
 									<span class="block truncate" x-text="folder.name"></span>

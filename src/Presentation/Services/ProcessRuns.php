@@ -787,7 +787,7 @@ class ProcessRuns
         ];
     }
 
-    /** The tasks of a run go in a project: the folder itself, or a project made for the run beneath it. */
+    /** The tasks of a run go in a project: the folder itself, or, on a team, a project made for the run in it. */
     private function taskFolder(WorkFolderEntity $folder, string $name, UserEntity $launcher): WorkFolderEntity
     {
         if ($folder->getType() === WorkFolderType::PROJECT) {
@@ -803,10 +803,10 @@ class ProcessRuns
                 parent: $folder,
             );
         } catch (Throwable $error) {
-            $message = __('A process starts on a client or a project.');
+            $message = __('A process starts on a project or a team.');
             throw new ValidationException($message, 'folder_id', previous: $error);
         }
-        // The client's routines hear the project a process opens, as one created by hand (27/10).
+        // The team's routines hear the project a process opens, as one created by hand (27/10).
         $this->missionEvents?->folderCreated($project);
 
         return $project;

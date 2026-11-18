@@ -113,7 +113,7 @@ class WorkFolderContextBlockExtractor
 
     private function clientFolderFor(WorkFolderEntity $folder): ?WorkFolderEntity
     {
-        return $folder->getRootClient();
+        return $folder->getRootProject();
     }
 
     private function folderBlock(

@@ -61,8 +61,8 @@ class WorkFolderContextBuilder
         if ($parent !== null && !$this->canRead($parent, $viewer)) {
             $parent = null;
         }
-        // The client is the top of the branch, however deep the folder sits.
-        $clientFolder = $folder->getRootClient();
+        // The Projet is the top of the branch, however deep the folder sits.
+        $clientFolder = $folder->getRootProject();
 
         return [
             'folder' => $this->folderPayload($folder),
@@ -464,7 +464,7 @@ class WorkFolderContextBuilder
         }
 
         if ($hasClientFolderContext) {
-            $signals[] = 'Client folder context is available for this folder';
+            $signals[] = 'Project context is available for this folder';
         }
 
         return $signals;
@@ -475,7 +475,7 @@ class WorkFolderContextBuilder
      */
     private function clientContextPayload(?WorkFolderEntity $clientFolder): ?array
     {
-        if (!$clientFolder || $clientFolder->getType() !== WorkFolderType::CLIENT) {
+        if (!$clientFolder) {
             return null;
         }
 

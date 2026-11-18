@@ -296,7 +296,7 @@ final class MissionGestures
             . ($positions !== [] ? '. Postes : ' . implode(', ', array_slice($positions, 0, 30)) : '') . '.');
     }
 
-    /** A task lives in a project: the folder itself, or the Agent's project beneath a client, made once. */
+    /** A task lives in a project: the folder itself, or the Agent's project in a team, made once. */
     private function taskFolder(array $mission, WorkFolderEntity $folder, UserEntity $user): WorkFolderEntity
     {
         if ($folder->getType() === WorkFolderType::PROJECT) {

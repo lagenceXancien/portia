@@ -70,7 +70,7 @@ test('A process drawn by the owner runs on a client: a task, a refusal that loop
   await page.screenshot({ path: 'test-results/processes/2-dessin.png' });
 
   // Launched on a client: its tasks go in a project made for it.
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Prospect ${stamp}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Prospect ${stamp}`, type: 'project' });
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
   // Other scenarios save processes at the same time: pick this one by its name.
@@ -331,7 +331,7 @@ test('A process written with tags is drawn as written, with what Portia understo
   expect(saved.edges.filter((edge: { label?: string }) => edge.label).map((edge: { label: string }) => edge.label).sort()).toEqual(['Corporate', 'Pas de suite']);
 
   // Not launched while a red block remains.
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
   const launch = await page.request.post(`/api/work-folders/${client.id}/processes`, {
     headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf }, data: { process_id: saved.id },
@@ -381,7 +381,7 @@ test('A choice is answered with one button per answer, and the process follows t
   await page.screenshot({ path: 'test-results/processes/10-choix-dessin.png' });
 
   // In « My tasks », the choice shows its answers as buttons.
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
   const launched = await page.request.post(`/api/work-folders/${client.id}/processes`, {
     headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf }, data: { process_id: process.id },
@@ -449,7 +449,7 @@ test('A designation picks a person, and the blocks given to that role go to them
   await page.screenshot({ path: 'test-results/processes/13-designer-dessin.png' });
 
   // Launched: « My tasks » offers the people as buttons; the one picked gets the role's task.
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
   const launched = await page.request.post(`/api/work-folders/${client.id}/processes`, {
     headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf }, data: { process_id: process.id },
@@ -494,7 +494,7 @@ test('An approval by everyone is set in the drawing and answered from « My task
   await expect(page.getByRole('button', { name: 'Ajouter quelqu’un' }).first()).toBeVisible();
   await page.screenshot({ path: 'test-results/processes/15-validation-tous-dessin.png' });
 
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
   const launched = await page.request.post(`/api/work-folders/${client.id}/processes`, {
     headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf }, data: { process_id: process.id },
@@ -542,7 +542,7 @@ test('The first to come goes on with the block that ends first and closes the ot
   await page.getByRole('button', { name: 'Texte', exact: true }).click();
   await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Le premier qui arrive : Promesse ou relance\n {2}\[Tâche : Recevoir la promesse signée/);
 
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   const started = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
   expect(started.steps.signed.status).toBe('active');
@@ -599,7 +599,7 @@ test('At the same time starts its blocks together and goes on once they are all 
   await page.getByRole('button', { name: 'Texte', exact: true }).click();
   await expect(page.locator('textarea.font-mono')).toHaveValue(/\[En même temps : attendre toutes ; Production\n {2}\[Tâche : Préparer le plan média/);
 
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   const started = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
   expect(started.steps.media.status).toBe('active');
@@ -654,7 +654,7 @@ test('A block forbidden to whoever launches is never given to them, and its remi
   await expect(page.locator('textarea.font-mono')).toHaveValue(/relance : tous les 3 jours ; si retard : → @lanceur ; interdit : @lanceur/);
 
   // Only the launcher could take it, and the launcher is forbidden: the run stops and says why.
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
@@ -694,7 +694,7 @@ test('The form at launch is filled in the folder, and its answers fill the block
   await expect(page.locator('textarea.font-mono')).toHaveValue(/au lancement, demander : Nom du prospect, Digital oui\/non\]/);
 
   // In the folder: the form, then the launch; the task is named from the answer.
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
   await page.locator('select[aria-label="Processus"]').evaluate((select: HTMLSelectElement, wanted) => {
@@ -755,7 +755,7 @@ test('If decides from the form at launch, and only its way runs', async ({ page,
   await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Si : \{Digital\} = oui ; si oui → #\S+ ; si non → #\S+\]/);
 
   // In the folder: « Oui » takes the digital way only.
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
   await page.locator('select[aria-label="Processus"]').evaluate((select: HTMLSelectElement, wanted) => {
@@ -785,7 +785,7 @@ test('A process that starts alone shows what starts it', async ({ page, baseURL 
   const name = `Prospect seul ${Date.now()}`;
   const process = await api(page, baseURL, 'post', '/api/processes', {
     name,
-    starts: { event: 'folder.created', folder_type: 'client' },
+    starts: { event: 'folder.created', folder_type: 'top' },
     nodes: [
       { id: 'start', type: 'start', x: 0, y: 0 },
       { id: 'call', type: 'task', label: 'Appeler le prospect', config: { who: launcher }, x: 0, y: 0 },
@@ -796,14 +796,14 @@ test('A process that starts alone shows what starts it', async ({ page, baseURL 
   await page.goto('/app/processes');
   await page.getByText(name).click({ timeout: 30000 });
   const start = page.locator('.react-flow__node-card', { hasText: 'Départ' });
-  await expect(start).toContainText('Quand un dossier client est créé', { timeout: 30000 });
+  await expect(start).toContainText('Quand un projet est créé', { timeout: 30000 });
   await start.click();
   await expect(page.getByRole('radiogroup', { name: 'Démarre' }).getByRole('radio', { name: 'Sur un événement' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByText('Il démarre seul sur ce dossier')).toBeVisible();
   await page.screenshot({ path: 'test-results/processes/30-demarre-seul.png' });
   await page.getByRole('button', { name: 'Texte', exact: true }).click();
-  await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Processus : [^\]]*démarre : quand un dossier client est créé/);
-  // It would start on every client the next scenarios create: removed.
+  await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Processus : [^\]]*démarre : quand un projet est créé/);
+  // It would start on every project the next scenarios create: removed.
   const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
   const removed = await page.request.delete(`/api/processes/${process.id}`, { headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf } });
   expect(removed.ok()).toBe(true);
@@ -838,7 +838,7 @@ test('A phase groups its blocks under its name', async ({ page, baseURL }) => {
   await page.getByRole('button', { name: 'Texte', exact: true }).click();
   await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Phase : Recommandation\n {2}\[Tâche[^\n]*Écrire la reco[^\n]*\n {2}\[Tâche[^\n]*Relire la reco[^\n]*\n\]/);
 
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
   await page.locator('select[aria-label="Processus"]').evaluate((select: HTMLSelectElement, wanted) => {
@@ -886,7 +886,7 @@ test('For each repeats its blocks for each item of the list', async ({ page, bas
   await page.getByRole('button', { name: 'Texte', exact: true }).click();
   await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Pour chaque : \{Candidats\} ; en même temps\n {2}\[Tâche[^\n]*Appeler \{candidats\}[^\n]*\n {2}\[Tâche[^\n]*Noter \{candidats\}[^\n]*\n\]/);
 
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
   await page.locator('select[aria-label="Processus"]').evaluate((select: HTMLSelectElement, wanted) => {
@@ -933,7 +933,7 @@ test('Meeting and Document wait for the folder, a meeting held elsewhere is clos
   await page.getByRole('button', { name: 'Texte', exact: true }).click();
   await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Réunion : Éclaircir le brief ; qui : @lanceur ; délai : 3 jours\]\n\[Document : Le brief signé ; qui : @lanceur\]/);
 
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   const run = await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
@@ -969,7 +969,7 @@ test('The client answer received outside Portia is noted in the folder', async (
       { from: 'review', to: 'redo', port: 'no' }, { from: 'redo', to: 'end' },
     ],
   });
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
 
   await page.goto(`/app/work-folders/${client.id}`);
@@ -1044,7 +1044,7 @@ test('The Folder block makes the subfolders and puts the client in a team', asyn
   await page.getByRole('button', { name: 'Texte', exact: true }).click();
   await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Dossier : Préparer le dossier ; sous-dossiers : Brief, Budget ; ranger dans : Équipe/);
 
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
@@ -1083,7 +1083,7 @@ test('An optional step is skipped and an on-demand one asked for in the folder; 
   await expect(page.getByLabel(/^Facultative/)).toBeChecked();
   await page.screenshot({ path: 'test-results/processes/48-facultatif-dessin.png' });
 
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
@@ -1120,7 +1120,7 @@ test('A step that opens when an event comes waits for it in the folder', async (
   await page.getByRole('button', { name: 'Texte', exact: true }).click();
   await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Tâche : Lancer la production ; qui : @lanceur ; quand : un document ajouté\]/);
 
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
@@ -1146,7 +1146,7 @@ test('A step is added to a running folder only, before a step not reached yet', 
     ],
     edges: [{ from: 'start', to: 'brief' }, { from: 'brief', to: 'reco' }, { from: 'reco', to: 'end' }],
   });
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
@@ -1192,7 +1192,7 @@ test('A task opens in the card on the right, from My tasks, a folder and a proce
     ],
     edges: [{ from: 'start', to: 'quote' }, { from: 'quote', to: 'check' }, { from: 'check', to: 'end', port: 'yes' }, { from: 'check', to: 'quote', port: 'no' }],
   });
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
 
   // From « Mes tâches »: the card opens on the right, the list stays.
@@ -1265,7 +1265,7 @@ test('A process stopped by hand closes the tasks of its steps under way', async 
     ],
     edges: [{ from: 'start', to: 'brief' }, { from: 'brief', to: 'end' }],
   });
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   const run = (await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id })).run
     ?? (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
   const mine = async () => JSON.stringify((await (await page.request.get('/api/work-folder-tasks/mine')).json()).data ?? []);
@@ -1299,7 +1299,7 @@ test('My tasks reads by moment, searches, adds to the personal folder and lists 
   await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
   const stamp = Date.now();
   const day = (offset: number) => { const date = new Date(); date.setDate(date.getDate() + offset); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; };
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client Moments ${stamp}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client Moments ${stamp}`, type: 'project' });
   const project = await api(page, baseURL, 'post', '/api/work-folders', { name: `Projet ${stamp}`, type: 'project', parent_id: client.id });
   const me = await (await page.request.get('/api/account')).json();
   const add = (title: string, extra: object) => api(page, baseURL, 'post', `/api/work-folders/${project.id}/tasks`, { title, assignee_id: me.id, ...extra });
@@ -1357,7 +1357,7 @@ test('The folder list shows each folder\'s process, tasks and people, and filter
     ],
     edges: [{ from: 'start', to: 'brief' }, { from: 'brief', to: 'quote' }, { from: 'quote', to: 'end' }],
   });
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   const run = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
   const me = await (await page.request.get('/api/account')).json();
@@ -1474,7 +1474,7 @@ test('The list of processes says how each one starts, where it runs and when it 
   // It starts alone only in a folder no other scenario makes.
   const process = await api(page, baseURL, 'post', '/api/processes', {
     name,
-    starts: { event: 'folder.created', folder_type: 'client', in: `Nulle part ${stamp}` },
+    starts: { event: 'folder.created', folder_type: 'top', in: `Nulle part ${stamp}` },
     nodes: [
       { id: 'start', type: 'start', x: 0, y: 0 },
       { id: 'call', type: 'task', label: 'Appeler le prospect', config: { who: launcher, phase: 'Avant-vente' }, x: 0, y: 0 },
@@ -1482,7 +1482,7 @@ test('The list of processes says how each one starts, where it runs and when it 
     ],
     edges: [{ from: 'start', to: 'call' }, { from: 'call', to: 'end' }],
   });
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
 
   await page.goto('/app/processes');
@@ -1490,8 +1490,8 @@ test('The list of processes says how each one starts, where it runs and when it 
   const row = page.getByTestId('process-row').filter({ hasText: name });
   await expect(row).toHaveCount(1);
   await expect(row).toContainText('1 bloc · 1 phase');
-  await expect(row).toContainText('Client créé');
-  await expect(row.getByTitle('Quand un dossier client est créé dans Nulle part')).toBeVisible();
+  await expect(row).toContainText('Projet créé');
+  await expect(row.getByTitle('Quand un projet est créé dans Nulle part')).toBeVisible();
   await expect(row).toContainText('1 dossier');
   await expect(row).toContainText('Aujourd\'hui');
   await page.getByRole('tab', { name: 'En cours' }).click();
@@ -1539,7 +1539,7 @@ test('A client in the trash takes its projects with it, and brings back only tho
   await page.goto('/app/work-folders');
   await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
   const stamp = Date.now();
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Corbeille ${stamp}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Corbeille ${stamp}`, type: 'project' });
   const kept = await api(page, baseURL, 'post', '/api/work-folders', { name: `Projet suivi ${stamp}`, type: 'project', parent_id: client.id });
   const before = await api(page, baseURL, 'post', '/api/work-folders', { name: `Projet déjà jeté ${stamp}`, type: 'project', parent_id: client.id });
   const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
@@ -1576,7 +1576,7 @@ test('Portia proposes from the folders a process ran on', async ({ page, baseURL
     edges: [{ from: 'start', to: 'laptop' }, { from: 'laptop', to: 'end' }],
   });
   for (const index of [1, 2]) {
-    const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name} ${index}`, type: 'client' });
+    const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name} ${index}`, type: 'project' });
     const run = await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
     await api(page, baseURL, 'post', `/api/processes/runs/${run.id}/skip`, { node: 'laptop' });
   }
@@ -1665,7 +1665,7 @@ test('An Ask step is answered in the folder and its answers go on', async ({ pag
   await page.getByRole('button', { name: 'Texte', exact: true }).click();
   await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Demander : Le budget ; qui : @lanceur ; questions : Budget\]/);
 
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
@@ -1793,7 +1793,7 @@ test('A Document block made from an Editor model opens it from the folder', asyn
   await expect(page.locator('label', { hasText: 'Créé depuis le modèle' }).locator('..').locator('select')).toHaveValue('brief');
   await page.screenshot({ path: 'test-results/processes/62-document-modele.png' });
 
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
@@ -1827,7 +1827,7 @@ test('A meeting is planned a few days after its block starts, written and shown 
   await page.getByRole('button', { name: 'Texte', exact: true }).click();
   await expect(page.locator('textarea.font-mono')).toHaveValue(/\[Réunion : Lancement ; qui : @lanceur ; quand : dans 2 jours à 16 h\]/);
 
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
   await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
@@ -1844,7 +1844,7 @@ test('The windows share one look, and a long one keeps its actions in sight', as
   await page.setViewportSize({ width: 1280, height: 620 });
   await page.goto('/app/work-folders');
   await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Fenêtres ${Date.now()}`, type: 'client' });
+  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Fenêtres ${Date.now()}`, type: 'project' });
   const project = await api(page, baseURL, 'post', '/api/work-folders', { name: 'Projet fenêtres', type: 'project', parent_id: client.id });
   await page.goto(`/app/work-folders/${project.id}`);
   await expect(page.getByRole('heading', { name: 'Projet fenêtres' })).toBeVisible({ timeout: 30000 });

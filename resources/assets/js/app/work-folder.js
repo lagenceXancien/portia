@@ -13,7 +13,7 @@ import { readingOrder } from './process-layout.js';
 import { dayOfStamp, dayText, stampOfDay } from './folder-sheet.js';
 
 const blankFolder = () => ({
-  type: 'client',
+  type: 'project',
   name: '',
   summary: '',
   parent_id: '',
@@ -74,8 +74,7 @@ export const folderMover = () => ({
       const id = String(folder.id);
       // Not into itself nor into one of its own subfolders.
       this.moveCandidates = (await fetchFolderPaths()).filter((candidate) => String(candidate.id) !== id
-        && !(candidate.ancestor_ids || []).includes(id)
-        && (folder.type !== 'client' || candidate.type === 'team'));
+        && !(candidate.ancestor_ids || []).includes(id));
     } finally {
       this.moveLoading = false;
     }
@@ -757,7 +756,7 @@ export function workFolderView() {
         no_presentation: __('The task was closed but no presentation was sent to the client.'),
         folder_forbidden: __('Whoever launched may not add subfolders to this folder.'),
         team_missing: __('The team written in the block no longer exists.'),
-        team_refused: __('The folder could not be put in the team: only a client folder goes in a team, by someone who may move it.'),
+        team_refused: __('The folder could not be put in the team: a team holds projects only, put there by someone who may move them.'),
       }[code] || __('The process stopped here.');
     },
 
@@ -911,7 +910,7 @@ export function workFolderView() {
       // Lot 4 (09/11): the address speaks the filter bar's words (layout, show, type), read by both;
       // ?view= still opens the view it named.
       const type = params.get('type');
-      if (['client', 'project', 'team'].includes(type)) {
+      if (['project', 'team'].includes(type)) {
         this.typeFilter = type;
       }
       const requestedView = params.get('show') || params.get('view') || this.viewFromLegacyType(type) || this.view;
@@ -934,7 +933,7 @@ export function workFolderView() {
 
       if (params.has('create')) {
         window.requestAnimationFrame(() => {
-          this.openCreate(params.get('type') || 'client', params.get('parent_id') || '');
+          this.openCreate(params.get('type') || 'project', params.get('parent_id') || '');
         });
       }
     },
@@ -1103,7 +1102,7 @@ export function workFolderView() {
     },
 
     viewFromLegacyType(type) {
-      return ['client', 'project', 'system'].includes(type) ? 'tree' : null;
+      return ['project', 'system'].includes(type) ? 'tree' : null;
     },
 
     hasChildren(folder) {
@@ -1452,7 +1451,7 @@ export function workFolderView() {
       return Boolean(href && href !== '#' && !href.endsWith('/'));
     },
 
-    openCreate(type = 'client', parentId = '') {
+    openCreate(type = 'project', parentId = '') {
       this.model = { ...blankFolder(), type, parent_id: parentId };
       window.modal.open('create-work-folder');
     },
@@ -1471,8 +1470,7 @@ export function workFolderView() {
         this.isTree() ? null : ((folder.ancestors || []).map((ancestor) => ancestor.name).join(' / ') || null),
         this.stat(folder, 'children_count') > 0
           ? ({
-            client: () => this.statLabel(folder, 'children_count', __('project'), __('projects')),
-            team: () => this.statLabel(folder, 'children_count', __('client'), __('clients')),
+            team: () => this.statLabel(folder, 'children_count', __('project'), __('projects')),
           }[folder.type] || (() => this.statLabel(folder, 'children_count', __('subfolder'), __('subfolders'))))()
           : null,
       ].filter(Boolean).join(' · ');
@@ -1614,7 +1612,7 @@ export function workFolderView() {
     },
 
     icon(folder) {
-      return { client: 'ti ti-building', team: 'ti ti-building-community' }[folder.type] || 'ti ti-folder';
+      return { team: 'ti ti-building-community' }[folder.type] || 'ti ti-folder';
     },
   }));
 
@@ -2003,7 +2001,7 @@ export function workFolderView() {
     /** The trained models, asked again every 30 s while one is still training. */
     loadLoras() {
       clearTimeout(this.loraTimer);
-      if (this.folder.type !== 'client') return;
+      if (!this.folder.client_profile) return;
       api.get(`/work-folders/${this.folder.id}/brand-loras`)
         .then((response) => this.showLoras(response.data))
         .catch(() => {});
@@ -2047,7 +2045,7 @@ export function workFolderView() {
 
     brandKitPayload() {
       const model = this.brandKitModel;
-      if (!model || this.folder.type !== 'client') return {};
+      if (!model || !this.folder.client_profile) return {};
       return { brand_kit: {
         // Sent as typed: a code that is not hexadecimal is refused by the server, in words (not dropped without a word).
         colors: model.colors.map((color) => ({ name: color.name, hex: String(color.hex || '').trim() })),
@@ -3335,9 +3333,7 @@ export function workFolderView() {
         .then((response) => {
           this.children.unshift(response.data);
           window.modal.close('work-folder-child-project');
-          toast.success(this.folder.type === 'client'
-            ? __('Project created in this client folder.')
-            : __('Subfolder created.'));
+          toast.success(this.folder.type === 'team' ? __('Project created.') : __('Subfolder created.'));
           window.location.href = response.data.href || `/app/work-folders/${response.data.id}`;
         })
         .finally(() => {

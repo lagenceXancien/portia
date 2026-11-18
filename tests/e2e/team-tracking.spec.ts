@@ -18,8 +18,8 @@ test('A team opens on its tracking: its clients, the late and this week’s task
   await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
   const stamp = Date.now();
   const team = await api(page, baseURL, 'post', '/api/work-folders', { name: `Équipe suivi ${stamp}`, type: 'team' });
-  const acme = await api(page, baseURL, 'post', '/api/work-folders', { name: `Acme ${stamp}`, type: 'client', parent_id: team.id });
-  const beta = await api(page, baseURL, 'post', '/api/work-folders', { name: `Beta ${stamp}`, type: 'client', parent_id: team.id });
+  const acme = await api(page, baseURL, 'post', '/api/work-folders', { name: `Acme ${stamp}`, type: 'project', parent_id: team.id });
+  const beta = await api(page, baseURL, 'post', '/api/work-folders', { name: `Beta ${stamp}`, type: 'project', parent_id: team.id });
   const site = await api(page, baseURL, 'post', '/api/work-folders', { name: `Site Acme ${stamp}`, type: 'project', parent_id: acme.id });
   const launch = await api(page, baseURL, 'post', '/api/work-folders', { name: `Lancement Beta ${stamp}`, type: 'project', parent_id: beta.id });
   await api(page, baseURL, 'post', `/api/work-folders/${site.id}/tasks`, { title: 'Maquette en retard', due_at: day(-3) });

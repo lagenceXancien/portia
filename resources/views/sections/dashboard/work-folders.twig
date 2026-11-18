@@ -31,7 +31,7 @@
 		<template x-for="folder in recentFolders" :key="folder.id">
 			<a :href="folder.href" class="flex flex-col gap-4 box hover:border-line">
 				<div class="flex justify-center items-center w-10 h-10 rounded-[45%] bg-intermediate text-intermediate-content">
-					<i class="text-2xl ti" :class="folder.type === 'client' ? 'ti-building' : 'ti-folder'"></i>
+					<i class="text-2xl ti ti-folder"></i>
 				</div>
 
 				<div>
