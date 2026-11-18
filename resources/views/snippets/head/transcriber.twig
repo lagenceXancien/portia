@@ -84,6 +84,6 @@
 	<button type="button" class="menu-item" @click="closeMenu(); openWorkFolderMemoryModal(item)" :processing="isSavingWorkFolderMemory">
 		{% include "/snippets/spinner.twig" with { size: '16px' } %}
 		<i class="ti ti-notes" x-show="!isSavingWorkFolderMemory"></i>
-		{{ p__('button', 'Summarize to memory') }}
+		{{ p__('button', 'Summarize for the project') }}
 	</button>
 </li>

@@ -3910,10 +3910,6 @@ msgstr "Copier"
 msgid "Open in editor"
 msgstr "Ouvrir dans l'éditeur"
 
-#: /resources/views/snippets/cards/message.twig:443
-msgid "Save to folder memory"
-msgstr "Enregistrer dans la mémoire du dossier"
-
 #: /resources/views/snippets/cards/message.twig:454
 msgid "Use this text"
 msgstr "Utiliser ce texte"
@@ -4526,23 +4522,9 @@ msgstr "Effort de raisonnement"
 msgid "Raisonnement désactivé"
 msgstr "Raisonnement désactivé"
 
-#: /resources/views/snippets/chat/save-memory-output-modal.twig:6
-msgctxt "heading"
-msgid "Save to folder memory"
-msgstr "Enregistrer dans la mémoire du dossier"
-
 #: /resources/views/snippets/chat/save-memory-output-modal.twig:8
 msgid "Selected folder"
 msgstr "Dossier sélectionné"
-
-#: /resources/views/snippets/chat/save-memory-output-modal.twig:10
-#: /resources/views/snippets/chat/save-memory-output-modal.twig:41
-msgid "Folder memory"
-msgstr "Mémoire du dossier"
-
-#: /resources/views/snippets/chat/save-memory-output-modal.twig:21
-msgid "This output will be saved as reusable context for future AI work in this folder."
-msgstr "Cette production sera sauvegardée comme contexte réutilisable pour les prochains travaux IA du dossier."
 
 #: /resources/views/snippets/chat/save-memory-output-modal.twig:25
 #: /resources/views/templates/admin/categories.twig:60
@@ -15919,11 +15901,6 @@ msgctxt "button"
 msgid "Follow-up email"
 msgstr "Email de suivi"
 
-#: /resources/views/templates/app/transcriber.twig:389
-msgctxt "button"
-msgid "Summarize to memory"
-msgstr "Résumer dans la mémoire"
-
 #: /resources/views/templates/app/transcriber.twig:396
 #: /resources/views/templates/app/writer.twig:550
 #: /resources/views/templates/app/writer.twig:551
@@ -15945,15 +15922,6 @@ msgstr ""
 msgctxt "input-value"
 msgid "Choose a folder"
 msgstr "Choisir un dossier"
-
-#: /resources/views/templates/app/transcriber.twig:535
-msgctxt "heading"
-msgid "Summarize to memory"
-msgstr "Résumer dans la mémoire"
-
-#: /resources/views/templates/app/transcriber.twig:543
-msgid "Avatawork will turn the raw transcript into a clear summary before adding it to the folder’s memory."
-msgstr "Avatawork va transformer la transcription brute en synthèse claire avant ajout dans la mémoire du dossier."
 
 #: /resources/views/templates/app/transcriber.twig:560
 msgid "e.g. Client meeting summary"
@@ -33734,9 +33702,6 @@ msgstr "Connaissance dossier"
 msgid "Title and content are required."
 msgstr "Le titre et le contenu sont obligatoires."
 
-msgid "The output was saved to folder memory."
-msgstr "La production a été enregistrée dans la mémoire du dossier."
-
 msgid "The model used for this message is no longer available. Avatawork is using the selected model."
 msgstr "Le modèle utilisé par ce message n’est plus disponible. Avatawork utilise le modèle sélectionné."
 
@@ -36088,12 +36053,6 @@ msgstr "Capture annulée ou refusée."
 
 msgid "The transcription was created, but the notes and markers couldn’t be saved. They remain visible in this session."
 msgstr "La transcription est créée, mais les notes et marqueurs n’ont pas pu être sauvegardés. Ils restent visibles dans cette session."
-
-msgid "Summary saved to the folder’s memory."
-msgstr "Synthèse enregistrée dans la mémoire du dossier."
-
-msgid "Couldn’t save the summary to the folder’s memory."
-msgstr "Impossible d’enregistrer la synthèse dans la mémoire du dossier."
 
 msgid "Recording requires a secure connection (HTTPS or localhost)."
 msgstr "L'enregistrement nécessite une connexion sécurisée (HTTPS ou localhost)."
@@ -51244,3 +51203,36 @@ msgstr "Musique"
 
 msgid "This folder could not be loaded. Reload the page."
 msgstr "Ce dossier n’a pas pu être chargé. Rechargez la page."
+
+msgid "Keep for the project"
+msgstr "Garder pour le projet"
+
+msgctxt "heading"
+msgid "Keep for the project"
+msgstr "Garder pour le projet"
+
+msgid "Kept for the project: the AI will read it before each creation."
+msgstr "Gardé pour le projet : l’IA le relira avant chaque création."
+
+msgid "It goes in the project’s « Good to know »: the AI reads it before each creation in the project."
+msgstr "Il va dans « À savoir » du projet : l’IA le relit avant chaque création dans le projet."
+
+msgctxt "button"
+msgid "Summarize for the project"
+msgstr "Résumer pour le projet"
+
+msgctxt "heading"
+msgid "Summarize for the project"
+msgstr "Résumer pour le projet"
+
+msgid "The transcript becomes a clear summary, added to the project’s « Good to know »."
+msgstr "La transcription devient un résumé clair, ajouté à « À savoir » du projet."
+
+msgid "Summary added to « Good to know »."
+msgstr "Résumé ajouté à « À savoir »."
+
+msgid "Couldn’t add the summary to « Good to know »."
+msgstr "Impossible d’ajouter le résumé à « À savoir »."
+
+msgid "Nothing yet"
+msgstr "Rien pour l’instant"

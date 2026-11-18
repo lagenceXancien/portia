@@ -73,9 +73,9 @@
 
 			<template x-if="isProjectPage()">
 				<p class="flex flex-wrap gap-x-2 items-center text-sm text-content-dimmed" data-testid="project-meta">
-					<span x-text="projectCards().length === 1 ? `{{ __('1 item')|e('js') }}` : `{{ __(':count items')|e('js') }}`.replace(':count', projectCards().length)"></span>
-					<template x-if="folder.updated_at">
-						<span x-text="'· ' + changedLabel(folder.updated_at)"></span>
+					<span x-text="projectCards().length === 0 ? `{{ __('Nothing yet')|e('js') }}` : (projectCards().length === 1 ? `{{ __('1 item')|e('js') }}` : `{{ __(':count items')|e('js') }}`.replace(':count', projectCards().length))"></span>
+					<template x-if="folder.updated_at || folder.created_at">
+						<span x-text="'· ' + changedLabel(folder.updated_at || folder.created_at)"></span>
 					</template>
 				</p>
 			</template>
