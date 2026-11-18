@@ -51431,3 +51431,9 @@ msgstr "Ouvrir dans un nouvel onglet"
 
 msgid "New project in the team"
 msgstr "Nouveau projet dans l’équipe"
+
+msgid "The team"
+msgstr "L’équipe"
+
+msgid "Team « :name »"
+msgstr "Équipe « :name »"

@@ -273,15 +273,23 @@ export const projectPage = () => ({
 
   /** « Vous seul », « Partagé », « Tout l'espace »: who sees the project (a folder inherits it, not shares it). */
   projectScope() {
-    return ((this.inSubfolder() ? this.rootFolder : this.folder)?.access?.scope) || null;
+    const project = this.inSubfolder() ? this.rootFolder : this.folder;
+    // A team's project is seen by the team (lot 4 of « Projets »).
+    if (project?.parent?.type === 'team') return 'TEAM';
+
+    return project?.access?.scope || null;
   },
 
   accessText() {
+    if (this.projectScope() === 'TEAM') {
+      return __('Team « :name »').replace(':name', (this.inSubfolder() ? this.rootFolder : this.folder)?.parent?.name || '');
+    }
+
     return { WORKSPACE: __('The whole workspace'), RESTRICTED: __('Shared'), PRIVATE: __('Only you') }[this.projectScope()] || '';
   },
 
   accessIcon() {
-    return { WORKSPACE: 'ti-building', RESTRICTED: 'ti-users' }[this.projectScope()] || 'ti-lock';
+    return { WORKSPACE: 'ti-building', RESTRICTED: 'ti-users', TEAM: 'ti-users' }[this.projectScope()] || 'ti-lock';
   },
 
   /** The name at the top: the project's, a folder showing in « Tout »'s path, as in the mockup. */
