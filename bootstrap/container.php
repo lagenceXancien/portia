@@ -145,10 +145,6 @@ $config->set('performance', [
         1.0,
         $rumSampleRate === false ? ($environment === 'prod' ? 0.10 : 1.0) : (float) $rumSampleRate,
     )),
-    'work_folder_overview_enabled' => EnvironmentBoolean::read(
-        'WORK_FOLDER_OVERVIEW_ENABLED',
-        true,
-    ),
 ]);
 $config->set('security', [
     // Critical integration surfaces remain fail-closed until their dedicated

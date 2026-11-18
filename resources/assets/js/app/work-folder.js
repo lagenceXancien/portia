@@ -11,6 +11,7 @@ import { isLate, openTaskCard, waitsForAnswer } from './task-pane.js';
 import { BLOCKS, blockTitle, waitEvents } from './process-blocks.js';
 import { readingOrder } from './process-layout.js';
 import { dayOfStamp, dayText, stampOfDay } from './folder-sheet.js';
+import { projectPage, projectTabFromAddress } from './project-page.js';
 
 const blankFolder = () => ({
   type: 'project',
@@ -130,33 +131,16 @@ const blankItem = () => ({
   type: 'note',
   title: '',
   body: '',
-  is_done: false,
-  due_at: '',
 });
 
 const memoryItemTypes = ['note', 'artifact'];
 
-// `?panel=processes` opens a folder's tab directly (the task card's process badge, 09/11).
-const FOLDER_PANELS = ['overview', 'tasks', 'processes', 'documents', 'canvas', 'memory', 'links'];
-
-/**
- * A folder's four tabs (lot 3 of the redesign, 09/11): what each panel belongs to.
- * Contents and Activity hold several panels, picked under the tab.
- */
-export const FOLDER_TABS = {
-  overview: ['overview'],
-  tasks: ['tasks'],
-  contents: ['documents', 'canvas', 'memory', 'links'],
-  activity: ['processes'],
-};
-
-export function folderTabOf(panel) {
-  return Object.keys(FOLDER_TABS).find((tab) => FOLDER_TABS[tab].includes(panel)) || 'overview';
-}
+// `?panel=processes` opens a team's tab directly (the task card's process badge, 09/11). A project's tabs are
+// project-page.js's (lot 3 of « Projets », 18/11).
+const FOLDER_PANELS = ['overview', 'processes', 'documents', 'links'];
 
 export function panelFromAddress(fallback, search = typeof window === 'undefined' ? '' : window.location?.search) {
   // Tracking and consumption had tabs until 09/11: the overview and the Details pane hold them now.
-  // A tab's own name opens its first panel (11/11): « ?panel=activity » showed the overview.
   const panel = { tracking: 'overview', consumption: 'overview', activity: 'processes', contents: 'documents' }[new URLSearchParams(search || '').get('panel')]
     ?? new URLSearchParams(search || '').get('panel');
 
@@ -1645,21 +1629,7 @@ export function workFolderView() {
 
   Alpine.data('workFolderDetail', (initialFolder, options = {}) => ({
     ...folderMover(),
-    childrenLimit: 6,
-    showAllChildren: false,
-
-    visibleChildren() {
-      return this.showAllChildren ? this.children : this.children.slice(0, this.childrenLimit);
-    },
-
-    childMeta(child) {
-      const count = Number(this.childTaskCounts[child?.id] || child?.open_tasks_count || 0);
-      return [
-        count > 0 ? this.childTaskCountLabel(child) : null,
-        child.status !== 'active' ? (child.status_label || child.status) : null,
-        child.summary || null,
-      ].filter(Boolean).join(' · ');
-    },
+    ...projectPage(),
 
     afterMove() {
       window.location.reload();
@@ -1667,7 +1637,6 @@ export function workFolderView() {
 
     folder: withTitle(initialFolder),
     visualStudioEnabled: Boolean(options.visualStudioEnabled),
-    overviewEnabled: options.overviewEnabled !== false,
     overviewController: null,
     collectionMeta: {},
     items: [],
@@ -1681,23 +1650,10 @@ export function workFolderView() {
     taskLinks: {},
     childTaskCounts: {},
     childOpenTasks: [],
-    taskDraftLinks: [],
-    taskDueTouched: false,
-    taskPriorityTouched: false,
     taskModel: blankTask(),
     folderProfileModel: blankFolderProfile(),
-    taskComposerOpen: false,
-    taskMenu: null,
-    taskFilter: 'open',
-    taskMineOnly: false,
-    // Who a task can be given to: members who see this folder (trou n°8).
-    taskAssignees: [],
-    taskAssigneesRequest: null,
-    // Projects and subfolders show above the tabs; the tabs hold the work.
-    // The overview first (lot 3, 09/11), whatever the folder.
-    activePanel: panelFromAddress('overview'),
-    // The panel last open under each tab, found again when the tab is.
-    lastPanels: {},
+    // A project opens on « Tout » (lot 3 of « Projets », 18/11), a team on its overview.
+    activePanel: initialFolder?.type === 'project' ? projectTabFromAddress() : panelFromAddress('overview'),
     isProcessing: false,
     deletingId: null,
     pendingTaskDelete: null,
@@ -1761,11 +1717,7 @@ export function workFolderView() {
       this.listenToTaskCard();
       this.fetchDocuments();
       this.fetchFiledItems();
-      if (this.overviewEnabled) {
-        this.fetchOverview();
-      } else {
-        this.fetchLegacyOverview();
-      }
+      this.fetchOverview();
       this.$watch('linkModel.type', () => {
         this.linkModel.resource_id = '';
         this.linkModel.title = '';
@@ -1792,7 +1744,6 @@ export function workFolderView() {
       this.overviewController?.abort();
 
       const controller = new AbortController();
-      let fallbackStarted = false;
       this.overviewController = controller;
 
       return api.get(`/work-folders/${this.folder.id}/overview`, { limit: 20 }, {
@@ -1838,18 +1789,13 @@ export function workFolderView() {
           return;
         }
 
-        this.overviewEnabled = false;
-        fallbackStarted = true;
-        this.fetchLegacyOverview();
+        toast.error(__('This folder could not be loaded. Reload the page.'));
       }).finally(() => {
         if (this.overviewController !== controller) {
           return;
         }
 
         this.overviewController = null;
-        if (fallbackStarted) {
-          return;
-        }
 
         Object.keys(this.loading).forEach((key) => {
           if (!['linkResources', 'webImport', 'documents'].includes(key)) {
@@ -1857,19 +1803,6 @@ export function workFolderView() {
           }
         });
       });
-    },
-
-    fetchLegacyOverview() {
-      this.fetchItems();
-      this.fetchLinks();
-      this.fetchChildren();
-      this.fetchSiblings();
-      this.fetchTasks();
-      if (this.visualStudioEnabled) {
-        this.fetchVisualStudioProjects();
-      } else {
-        this.loading.visualStudioProjects = false;
-      }
     },
 
     endpoint(collection, id = null) {
@@ -1959,26 +1892,6 @@ export function workFolderView() {
 
     totalOpenChildTasks() {
       return Object.values(this.childTaskCounts).reduce((total, count) => total + (Number(count) || 0), 0);
-    },
-
-    childTaskCount(child) {
-      return Number(this.childTaskCounts[child?.id] || 0);
-    },
-
-    childTaskCountLabel(child) {
-      const count = this.childTaskCount(child);
-      return count === 1 ? __('1 task') : __('%s tasks').replace('%s', count);
-    },
-
-    normalizedLabel(value) {
-      return String(value || '')
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase();
-    },
-
-    isGeneralChild(child) {
-      return this.normalizedLabel(child?.name).trim() === 'general';
     },
 
     projectSiblings() {
@@ -2681,23 +2594,6 @@ export function workFolderView() {
         });
     },
 
-    fetchItems() {
-      if (this.folder.type !== 'project') {
-        this.items = [];
-        this.loading.items = false;
-        return;
-      }
-
-      this.loading.items = true;
-      api.get(this.endpoint('items'), { limit: 50 })
-        .then((response) => {
-          this.items = response.data.data || [];
-        })
-        .finally(() => {
-          this.loading.items = false;
-        });
-    },
-
     fetchLinks() {
       this.loading.links = true;
       api.get(this.endpoint('links'), { limit: 50 })
@@ -2707,88 +2603,6 @@ export function workFolderView() {
         .finally(() => {
           this.loading.links = false;
         });
-    },
-
-    fetchChildren() {
-      this.loading.children = true;
-      api.get(`/work-folders/${this.folder.id}/children`, { limit: 50 })
-        .then((response) => {
-          this.children = response.data.data || [];
-          this.childTaskCounts = {};
-          this.childOpenTasks = [];
-          this.fetchChildTaskCounts();
-        })
-        .finally(() => {
-          this.loading.children = false;
-        });
-    },
-
-    fetchSiblings() {
-      if (this.folder.type !== 'project' || !this.folder.parent?.id) {
-        this.siblings = [];
-        this.loading.siblings = false;
-        return;
-      }
-
-      this.loading.siblings = true;
-      api.get('/work-folders', {
-        parent_id: this.folder.parent.id,
-        type: 'project',
-        limit: 50,
-        sort: 'name:asc',
-      })
-        .then((response) => {
-          const siblings = response.data.data || [];
-          this.siblings = siblings.length > 0 ? siblings : [this.folder];
-        })
-        .catch(() => {
-          this.siblings = [this.folder];
-        })
-        .finally(() => {
-          this.loading.siblings = false;
-        });
-    },
-
-    fetchChildTaskCounts() {
-      if (this.children.length === 0) {
-        this.childTaskCounts = {};
-        this.childOpenTasks = [];
-        this.loading.childTasks = false;
-        return;
-      }
-
-      this.loading.childTasks = true;
-      Promise.all(this.children.map((child) => {
-        return api.get(`/work-folders/${child.id}/tasks`, { limit: 50, open: 1 })
-          .then((response) => {
-            const tasks = (response.data.data || []).map((task) => ({
-              ...task,
-              work_folder_id: child.id,
-              work_folder_name: child.name,
-              work_folder_href: child.href || `/app/work-folders/${child.id}`,
-            }));
-
-            return { id: child.id, count: tasks.length, tasks };
-          })
-          .catch(() => ({ id: child.id, count: 0, tasks: [] }));
-      })).then((results) => {
-        const childOrder = new Map(this.children.map((child, index) => [String(child.id), index]));
-
-        this.childTaskCounts = results.reduce((carry, item) => ({
-          ...carry,
-          [item.id]: item.count,
-        }), {});
-        this.childOpenTasks = results
-          .flatMap((item) => item.tasks)
-          .sort((a, b) => {
-            const folderDelta = (childOrder.get(String(a.work_folder_id)) ?? 0)
-              - (childOrder.get(String(b.work_folder_id)) ?? 0);
-
-            return folderDelta || (this.taskSortValue(a) - this.taskSortValue(b));
-          });
-      }).finally(() => {
-        this.loading.childTasks = false;
-      });
     },
 
     fetchTasks({ quiet = false } = {}) {
@@ -2807,23 +2621,6 @@ export function workFolderView() {
         })
         .finally(() => {
           this.loading.tasks = false;
-        });
-    },
-
-    fetchVisualStudioProjects() {
-      if (!this.visualStudioEnabled || this.folder.type !== 'project') {
-        this.visualStudioProjects = [];
-        this.loading.visualStudioProjects = false;
-        return;
-      }
-
-      this.loading.visualStudioProjects = true;
-      api.get('/visual-studio/projects', { limit: 50, work_folder_id: this.folder.id })
-        .then((response) => {
-          this.visualStudioProjects = response.data.data || [];
-        })
-        .finally(() => {
-          this.loading.visualStudioProjects = false;
         });
     },
 
@@ -2855,49 +2652,6 @@ export function workFolderView() {
       return task?.id ? (this.taskLinks[task.id] || []) : [];
     },
 
-    taskLevelLinks() {
-      return this.tasks.flatMap((task) => {
-        return this.taskAttachedLinks(task).map((link) => ({
-          ...link,
-          task_id: task.id,
-          task_title: task.title || __('Task'),
-        }));
-      });
-    },
-
-    openTaskComposer() {
-      if (this.folder.type !== 'project') {
-        return;
-      }
-
-      this.taskComposerOpen = true;
-      this.fetchTaskAssignees().then(() => {
-        this.taskModel.assignee_id ||= this.myId();
-      });
-      this.$nextTick(() => this.$refs.taskTitle?.focus());
-    },
-
-    // Who a task can be given to, read once per page: members who see this folder (trou n°8).
-    fetchTaskAssignees() {
-      this.taskAssigneesRequest ||= api.get(this.endpoint('tasks/assignees'))
-        .then((response) => {
-          this.taskAssignees = response.data.data || [];
-        })
-        .catch(() => {
-          this.taskAssigneesRequest = null;
-        });
-
-      return this.taskAssigneesRequest;
-    },
-
-    cancelTaskComposer() {
-      this.taskComposerOpen = false;
-      this.taskModel = blankTask();
-      this.taskDraftLinks = [];
-      this.taskDueTouched = false;
-      this.taskPriorityTouched = false;
-    },
-
     createTask() {
       if (this.isProcessing || this.folder.type !== 'project') {
         return;
@@ -2911,81 +2665,20 @@ export function workFolderView() {
       }
 
       this.isProcessing = true;
-      const draftLinks = [...this.taskDraftLinks];
-
       api.post(this.endpoint('tasks'), payload)
-        .then(async (response) => {
+        .then((response) => {
           const task = response.data;
           this.tasks.unshift(task);
           this.taskLinks = {
             ...this.taskLinks,
             [task.id]: [],
           };
-
-          if (draftLinks.length > 0) {
-            await this.attachDraftLinksToTask(task, draftLinks);
-          }
-
           this.taskModel = blankTask();
-          this.taskDraftLinks = [];
-          this.taskDueTouched = false;
-          this.taskPriorityTouched = false;
-          this.taskComposerOpen = false;
           toast.success(__('Task created.'));
+          this.$nextTick(() => this.$refs.taskTitle?.focus());
         })
         .finally(() => {
           this.isProcessing = false;
-        });
-    },
-
-    openTaskDraftLinkPicker() {
-      if (this.folder.type !== 'project') {
-        return;
-      }
-
-      this.currentLink = null;
-      this.currentTaskForLink = {
-        id: '__draft__',
-        title: this.taskModel.title || __('New task'),
-        isDraft: true,
-      };
-      this.linkModel = blankLink();
-      this.linkResourceQuery = '';
-      this.selectedLinkResourceIds = [];
-      this.selectedLinkResourceMeta = [];
-      this.fetchLinkResources(true);
-      window.modal.open('work-folder-link');
-    },
-
-    attachDraftLinksToTask(task, draftLinks) {
-      if (!task?.id || draftLinks.length === 0) {
-        return Promise.resolve([]);
-      }
-
-      return Promise.all(draftLinks.map((link) => {
-        return api.post(`/work-folder-tasks/${task.id}/links`, this.payload({
-          type: link.type,
-          resource_id: link.resource_id,
-          title: link.title,
-          metadata: link.metadata || null,
-          share_mode: link.share_mode || 'viewer',
-        }));
-      }))
-        .then((responses) => {
-          const attached = responses.map((response) => response.data);
-          this.taskLinks = {
-            ...this.taskLinks,
-            [task.id]: [
-              ...(this.taskLinks[task.id] || []),
-              ...attached,
-            ],
-          };
-
-          return attached;
-        })
-        .catch(() => {
-          toast.error(__('The task was created, but some items couldn’t be attached.'));
-          return [];
         });
     },
 
@@ -2995,12 +2688,8 @@ export function workFolderView() {
         title: parsed.title,
         description: this.taskModel.description,
         status: this.taskModel.status,
-        priority: !this.taskPriorityTouched && this.taskModel.priority === 'normal' && parsed.priority
-          ? parsed.priority
-          : this.taskModel.priority,
-        due_at: this.taskDueTouched
-          ? (this.taskModel.due_at || '')
-          : (this.taskModel.due_at || parsed.due_at || ''),
+        priority: this.taskModel.priority === 'normal' && parsed.priority ? parsed.priority : this.taskModel.priority,
+        due_at: this.taskModel.due_at || parsed.due_at || '',
         remind_at: this.taskModel.remind_at,
         assignee_id: this.taskModel.assignee_id,
       };
@@ -3008,35 +2697,10 @@ export function workFolderView() {
       return this.payload(payload);
     },
 
-    folderTab() {
-      return folderTabOf(this.activePanel);
-    },
-
-    // A tab opens on the panel last seen under it, else its first one.
-    openFolderTab(tab) {
-      this.lastPanels = { ...this.lastPanels, [this.folderTab()]: this.activePanel };
-      this.activePanel = this.lastPanels[tab] || FOLDER_TABS[tab][0];
-    },
-
-    // The overview's « To do »: the open tasks, the earliest due first, five at most.
-    overviewTasks() {
-      return this.tasks
-        .filter((task) => !['done', 'cancelled'].includes(task.status))
-        .sort((left, right) => (left.due_at || Infinity) - (right.due_at || Infinity))
-        .slice(0, 5);
-    },
-
     taskLate(task) {
       return isLate(task);
     },
 
-    // What « Contents » holds, as its tab says.
-    contentsCount() {
-      return this.folderDocuments().length + this.folderContents().length
-        + (this.folder.type === 'project' ? this.items.length + this.visualStudioProjects.length : 0);
-    },
-
-    // What the task card says (lot 1, 09/11): a task saved, the card closed, a tab to show.
     listenToTaskCard() {
       if (typeof window === 'undefined' || !window.addEventListener) {
         return;
@@ -3219,69 +2883,8 @@ export function workFolderView() {
       return today;
     },
 
-    filteredTasks() {
-      return this.tasks.filter((task) => !this.taskMineOnly || task.assignee?.id === this.myId()).filter((task) => {
-        if (this.taskFilter === 'done') {
-          return task.status === 'done';
-        }
-
-        if (this.taskFilter === 'waiting') {
-          return task.status === 'waiting';
-        }
-
-        if (this.taskFilter === 'mine') {
-          return task.status !== 'done' && task.status !== 'cancelled' && task.assignee?.id === this.myId();
-        }
-
-        if (this.taskFilter === 'today') {
-          return task.status !== 'done' && this.isSameDay(task.due_at, new Date());
-        }
-
-        if (this.taskFilter === 'upcoming') {
-          return task.status !== 'done' && this.isAfterToday(task.due_at);
-        }
-
-        return task.status !== 'done' && task.status !== 'cancelled';
-      });
-    },
-
-    taskEmptyMessage() {
-      const messages = {
-        open: __('Capture a task to start the work in a document.'),
-        today: __('No tasks scheduled for today. Add a date to a task to see it here.'),
-        upcoming: __('Tasks with a future due date will show up here.'),
-        waiting: __('Pending tasks will stay grouped here.'),
-        mine: __('No open task is yours in this folder.'),
-        done: __('Completed tasks will remain available here.'),
-      };
-
-      if (this.taskMineOnly && this.taskFilter === 'open') return messages.mine;
-      return messages[this.taskFilter] || messages.open;
-    },
-
     myId() {
       return Alpine.store('user')?.id || '';
-    },
-
-    isSameDay(timestamp, date) {
-      if (!timestamp) {
-        return false;
-      }
-
-      const current = new Date(timestamp * 1000);
-      return current.getFullYear() === date.getFullYear()
-        && current.getMonth() === date.getMonth()
-        && current.getDate() === date.getDate();
-    },
-
-    isAfterToday(timestamp) {
-      if (!timestamp) {
-        return false;
-      }
-
-      const current = new Date(timestamp * 1000);
-      current.setHours(0, 0, 0, 0);
-      return current > this.startOfToday();
     },
 
     waitsForAnswer(task) {
@@ -3301,39 +2904,6 @@ export function workFolderView() {
           // A process's step that closes can open the next one in this folder (09/11): read the list again.
           if (task.metadata?.process_run) this.fetchTasks({ quiet: true });
         });
-    },
-
-    moveTask(task, direction) {
-      if (!task?.id || ![-1, 1].includes(direction)) {
-        return;
-      }
-
-      const ordered = [...this.tasks].sort((a, b) => this.taskSortValue(a) - this.taskSortValue(b));
-      const index = ordered.findIndex((current) => current.id === task.id);
-      const nextIndex = index + direction;
-
-      if (index < 0 || nextIndex < 0 || nextIndex >= ordered.length) {
-        return;
-      }
-
-      const [moved] = ordered.splice(index, 1);
-      ordered.splice(nextIndex, 0, moved);
-      this.tasks = ordered.map((current, order) => ({
-        ...current,
-        sort_order: order,
-      }));
-
-      Promise.all(this.tasks.map((current) => {
-        return api.patch(`/work-folder-tasks/${current.id}/reorder`, {
-          sort_order: current.sort_order,
-        });
-      })).catch(() => {
-        this.fetchTasks();
-      });
-    },
-
-    taskSortValue(task) {
-      return Number.isFinite(Number(task?.sort_order)) ? Number(task.sort_order) : 0;
     },
 
     confirmDeleteTask(task) {
@@ -3387,8 +2957,13 @@ export function workFolderView() {
         .then((response) => {
           this.children.unshift(response.data);
           window.modal.close('work-folder-child-project');
-          toast.success(this.folder.type === 'team' ? __('Project created.') : __('Subfolder created.'));
-          window.location.href = response.data.href || `/app/work-folders/${response.data.id}`;
+          // A team's new project opens; a project's new folder shows in « Tout », to drop creations on.
+          if (this.folder.type === 'team') {
+            toast.success(__('Project created.'));
+            window.location.href = response.data.href || `/app/work-folders/${response.data.id}`;
+            return;
+          }
+          toast.success(__('Folder created.'));
         })
         .finally(() => {
           this.isProcessing = false;
@@ -3413,8 +2988,6 @@ export function workFolderView() {
         type: item.type || 'note',
         title: item.title || '',
         body: this.memoryItemReadableBody(item),
-        is_done: Boolean(item.is_done),
-        due_at: this.dateInput(item.due_at),
       };
       window.modal.open('work-folder-item');
       this.$nextTick(() => this.$refs.itemTitle?.focus());
@@ -3604,33 +3177,6 @@ export function workFolderView() {
 
       const linkedTask = this.currentTaskForLink;
 
-      if (linkedTask?.isDraft) {
-        const staged = resources.map((resource) => ({
-          type: this.linkModel.type,
-          resource_id: resource.id,
-          title: this.linkResourceTitle(resource),
-          metadata: this.linkResourceMetadata(resource, this.linkModel.type),
-          share_mode: this.linkModel.share_mode,
-        }));
-
-        this.taskDraftLinks = [
-          ...this.taskDraftLinks,
-          ...staged.filter((resource) => {
-            return !this.taskDraftLinks.some((current) => {
-              return current.type === resource.type
-                && current.resource_id === resource.resource_id;
-            });
-          }),
-        ];
-
-        this.resetLink();
-        window.modal.close('work-folder-link');
-        toast.success(resources.length === 1
-          ? __('Item ready to be attached to the task.')
-          : __('Items ready to be attached to the task.'));
-        return;
-      }
-
       this.isProcessing = true;
       Promise.all(resources.map((resource) => {
         const endpoint = linkedTask
@@ -3732,13 +3278,6 @@ export function workFolderView() {
     },
 
     isLinkResourceLinked(resource) {
-      if (this.currentTaskForLink?.isDraft) {
-        return this.taskDraftLinks.some((link) => {
-          return link.type === this.linkModel.type
-            && link.resource_id === resource.id;
-        });
-      }
-
       if (this.currentTaskForLink) {
         return this.taskAttachedLinks(this.currentTaskForLink).some((link) => {
           return link.type === this.linkModel.type
@@ -3842,17 +3381,6 @@ export function workFolderView() {
 
     visualStudioProjectHref(project) {
       return `/app/visual-studio?project=${encodeURIComponent(project.id)}`;
-    },
-
-    visualStudioProjectStats(project) {
-      const flow = project?.flow || {};
-      const nodes = Array.isArray(flow.nodes) ? flow.nodes.length : 0;
-      const edges = Array.isArray(flow.edges) ? flow.edges.length : 0;
-      return `${nodes} noeuds / ${edges} liens`;
-    },
-
-    visualStudioProjectDate(project) {
-      return this.formatDateTime(project?.updated_at || project?.created_at || null);
     },
 
     taskStatusLabel(task) {
@@ -4201,7 +3729,6 @@ export function workFolderView() {
     memoryItemTypeLabel(item) {
       return {
         note: __('Note'),
-        task: __('Legacy item'),
         artifact: __('AI output'),
       }[item?.type] || item?.type_label || item?.type || __('Item');
     },

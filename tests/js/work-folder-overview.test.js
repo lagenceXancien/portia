@@ -19,6 +19,7 @@ vi.mock('../../resources/assets/js/base/toast.js', () => ({
 
 vi.mock('../../resources/assets/js/base/translate.js', () => ({
   __: (message) => message,
+  p__: (context, message) => message,
 }));
 
 import { workFolderView } from '../../resources/assets/js/app/work-folder.js';
@@ -47,7 +48,7 @@ const response = (taskTitle) => ({
 const component = () => {
   workFolderView();
   const registration = mocks.data.mock.calls.find(([name]) => name === 'workFolderDetail');
-  return registration[1](folder, { overviewEnabled: true, visualStudioEnabled: true });
+  return registration[1](folder, { visualStudioEnabled: true });
 };
 
 describe('work folder overview loading', () => {
@@ -124,5 +125,71 @@ describe('what is filed in the folder (lot 2 of « Projets »)', () => {
     expect(contents[2]).toMatchObject({ filed: true, type: 'conversation', href: '/app/chat/chat-1' });
     expect(state.linkCategoryLinks('conversations').map((content) => content.resource_id)).toEqual(['chat-1']);
     expect(state.linkCategoryLinks('images').map((content) => content.resource_id)).toEqual(['img-1']);
+  });
+});
+
+describe('« Tout », « À faire » (lot 3 of « Projets »)', () => {
+  beforeEach(() => {
+    mocks.data.mockClear();
+    mocks.get.mockReset();
+  });
+
+  it('shows each thing once, the latest first, with what a filter keeps', () => {
+    const state = component();
+    state.filedItems = [
+      { id: 'img-1', object: 'image', title: 'Poster', updated_at: 300, output_file: { url: 'https://cdn/poster.png' } },
+      { id: 'page-1', object: 'document', title: 'Plan', updated_at: 200 },
+      { id: 'mem-1', object: 'memory', title: 'Kept', updated_at: 500 },
+      { id: 'song-1', object: 'composition', title: 'Jingle', updated_at: 100 },
+    ];
+    state.links = [
+      { id: 'link-1', type: 'library_item', resource_id: 'img-1', resolved_object: 'image', updated_at: 50 },
+      { id: 'link-2', type: 'source', resource_id: 'src-1', resolved_object: 'source', resolved_title: 'Site', updated_at: 400 },
+    ];
+
+    expect(state.projectCards().map((card) => card.id)).toEqual(['src-1', 'img-1', 'page-1', 'song-1']);
+    expect(state.projectCards()[1]).toMatchObject({ image: 'https://cdn/poster.png', href: '/app/imagine/img-1', movable: true });
+    expect(state.projectCards()[0]).toMatchObject({ movable: false, kind: 'other' });
+
+    state.contentFilter = 'text';
+    expect(state.visibleCards().map((card) => card.id)).toEqual(['page-1']);
+    state.contentFilter = 'sound';
+    expect(state.visibleCards().map((card) => card.id)).toEqual(['song-1']);
+  });
+
+  it('puts the open tasks under their date, the done ones apart', async () => {
+    const { taskGroupOf } = await import('../../resources/assets/js/app/project-page.js');
+    const now = new Date(2026, 10, 18, 10);
+    const day = (offset) => Math.floor(new Date(2026, 10, 18 + offset, 12).getTime() / 1000);
+
+    expect(taskGroupOf({ status: 'todo', due_at: day(-2) }, now)).toBe('late');
+    expect(taskGroupOf({ status: 'todo', due_at: day(0) }, now)).toBe('today');
+    expect(taskGroupOf({ status: 'todo', due_at: day(3) }, now)).toBe('week');
+    expect(taskGroupOf({ status: 'todo', due_at: day(10) }, now)).toBe('later');
+    expect(taskGroupOf({ status: 'todo' }, now)).toBe('none');
+
+    const state = component();
+    state.tasks = [
+      { id: 't1', status: 'todo', title: 'Undated' },
+      { id: 't2', status: 'done', title: 'Shipped' },
+    ];
+    expect(state.taskGroups().map((group) => group.key)).toEqual(['none']);
+    expect(state.doneTasks().map((task) => task.id)).toEqual(['t2']);
+  });
+
+  it('gives a folder of the project the project for its tabs and its path', () => {
+    workFolderView();
+    const registration = mocks.data.mock.calls.find(([name]) => name === 'workFolderDetail');
+    const state = registration[1]({
+      id: 'sub-2',
+      type: 'project',
+      name: 'Social',
+      root_project: { id: 'root-1', name: 'Launch' },
+      ancestors: [{ id: 'team-1', name: 'Team' }, { id: 'root-1', name: 'Launch' }, { id: 'sub-1', name: 'Visuals' }],
+    }, {});
+
+    expect(state.inSubfolder()).toBe(true);
+    expect(state.projectTrail().map((folder) => folder.id)).toEqual(['sub-1']);
+    expect(state.projectTabHref('todo')).toBe('/app/work-folders/root-1?tab=todo');
   });
 });

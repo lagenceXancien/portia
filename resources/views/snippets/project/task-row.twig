@@ -1,0 +1,38 @@
+{# One task of « À faire »: its own scope, so each row's menu has its ref. Inside an x-for: one root. #}
+<div class="flex gap-3 items-center px-3 py-2.5 rounded-xl hover:bg-intermediate" :class="openTaskId === task.id ? 'bg-intermediate' : ''" x-data data-testid="project-task">
+	<template x-if="!taskWaits(task)">
+		<button type="button" class="text-xl leading-none shrink-0" :aria-label="task.status === 'done' ? `{{ p__('button', 'Reopen') }}` : `{{ p__('button', 'Complete') }}`" @click="toggleTaskDone(task)">
+			<i class="ti" :class="task.status === 'done' ? 'ti-circle-check-filled text-success' : 'ti-circle text-content-dimmed hover:text-content'"></i>
+		</button>
+	</template>
+	<template x-if="taskWaits(task)">
+		<i class="text-xl leading-none ti ti-circle-dashed text-content-dimmed shrink-0" aria-hidden="true"></i>
+	</template>
+
+	<button type="button" class="flex flex-col min-w-0 text-start grow" @click="openTask(task)">
+		<span class="text-sm break-words" :class="task.status === 'done' ? 'line-through text-content-dimmed' : ''" x-text="task.title"></span>
+		<span class="text-xs truncate text-content-dimmed" x-show="taskLine(task)" x-text="taskLine(task)"></span>
+	</button>
+
+	<template x-if="taskWaits(task)">
+		<button type="button" class="button button-sm button-outline shrink-0" @click="openTask(task)">{{ p__('button', 'Answer') }}</button>
+	</template>
+
+	<span class="text-xs whitespace-nowrap shrink-0" :class="taskLate(task) ? 'text-failure' : 'text-content-dimmed'" x-show="task.due_at" x-text="task.due_at ? formatDate(task.due_at) : ''"></span>
+
+	<div class="relative shrink-0" @click.outside="$refs.taskMenu.removeAttribute('data-open')">
+		<button type="button" class="flex justify-center items-center rounded-lg size-7 text-content-dimmed hover:text-content" aria-label="{{ __('Actions') }}" @click="$refs.taskMenu.toggleAttribute('data-open')">
+			<i class="text-lg ti ti-dots"></i>
+		</button>
+		<div class="z-20 menu" x-ref="taskMenu" @click="$el.removeAttribute('data-open')">
+			<ul>
+				<li><button type="button" class="menu-item" @click="openTask(task)"><i class="ti ti-pencil"></i>{{ p__('button', 'Edit') }}</button></li>
+				<template x-if="task.document_href">
+					<li><button type="button" class="menu-item" @click="openTaskDocument(task)"><i class="ti ti-file-text"></i>{{ p__('button', 'Open document') }}</button></li>
+				</template>
+				<li><button type="button" class="menu-item" @click="openCreateLink(task)"><i class="ti ti-paperclip"></i>{{ p__('button', 'Attach an item') }}</button></li>
+				<li><button type="button" class="menu-item" @click="confirmDeleteTask(task)"><i class="ti ti-trash"></i>{{ p__('button', 'Delete') }}</button></li>
+			</ul>
+		</div>
+	</div>
+</div>
