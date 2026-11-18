@@ -172,6 +172,31 @@ latérale montre les 4 projets récents (`navProjects`), l'accueil les 6
 plusieurs créations d'un coup (`/library?work_folder=none`, ou toutes), après
 une phrase sur qui gagne ou perd l'accès.
 
+## Style du projet
+
+Lot 8 (18/11). Le style d'un projet est son kit de marque
+(`WorkFolderBrandKit`, colonne `client_brand_kit`, posé sur le projet ; ses
+dossiers lisent celui du projet). « À savoir » le montre (logo, couleurs, ton) ;
+« Modifier le style » (`snippets/project/style-modal.twig`, état et méthodes
+dans `work-folder.js` : `openStyle`, `uploadLogo`, `saveStyle`) l'édite, avec
+« Plus de réglages » pour ce qu'un Agent suit aussi (polices, signature,
+mentions légales, consignes, fichiers du kit, modèles entraînés). Le logo
+importé passe par `POST /library/images` avec `work_folder_id` : rangé dans le
+projet, il devient un fichier du kit au rôle `logo`.
+
+Une règle partout : le style ne s'ajoute qu'à ce qui est créé avec « Avec le
+style du projet » allumé, éteint à chaque visite.
+
+| Où | Interrupteur | Ce qui part | Ce qui l'applique |
+| --- | --- | --- | --- |
+| Menu « Créer » | `snippets/project/style-switch.twig` (`withStyle`) | `&project_style=1` sur les liens | Studio, Chat ou Éditeur ouverts |
+| Studios image et vidéo | puce `snippets/studio-style-chip.twig` (`$store.studioProject.withStyle`) | `project_style` ; en image, le logo en image de référence si le modèle en prend (`projectStyleLogo()`) | `ProjectFiling::styledPrompt()` → `WorkFolderBrandKit::forPicture()` |
+| Chat | même puce (`withProjectStyle`) | `project_style` → méta `project_style` du message | `WorkFolderContext::getSystemInstructions($message)` → `WorkFolderBrandKit::forWriting()` ; Agents : `AgentToolProvider` joint le kit |
+| Éditeur | ouvert depuis « Créer » | `project_style` → méta du document | `DocumentInstructions` ; son Chat démarre allumé (`projectStyleOn`) |
+
+`readProjectStyle()` (`studio-project.js`) lit le style d'un projet, ou celui
+du projet au-dessus d'un dossier, pour les Studios et le Chat.
+
 ## Retiré
 
 | Lot | Quoi | Restes en base |
@@ -185,6 +210,7 @@ une phrase sur qui gagne ou perd l'accès.
 | 2 (18/11) | « Lier à un dossier » des 13 écrans (Bibliothèque, têtes des Studios, menu des créations, Réunions) : un lien sans colonne, qui ne comptait ni les crédits ni les droits. Remplacé par « Ranger dans un projet ». La fenêtre de lien propre aux Réunions (liste native) | liens `library_item` déjà posés sans colonne (lus comme avant) |
 | 4 (18/11) | Ancienne liste des dossiers : vue arbre, filtres « À traiter / Récents / Partagés », type, colonnes processus et tâches, aperçu dans le panneau Détails (`details/work-folder-preview.twig`), fenêtre « Nouveau dossier » avec liste native du parent | aucun |
 | 3 (18/11) | Ancienne page d'un projet : vue d'ensemble, onglets Contenus (documents, canvas, mémoire, liens) et Activité, liste des tâches avec filtres « Encore ouvertes / En attente / Faites », « Les miennes », la saisie détaillée (responsable, dates, priorité, élément joint) et « Monter / Descendre ». Le second chemin de chargement de la page et son interrupteur `WORK_FOLDER_OVERVIEW_ENABLED`. L'ancien élément « tâche » des notes : devient une note (migration `Version46850`) | colonne `sort_order` des tâches (plus modifiée depuis la page) ; colonnes `is_done` et `due_at` des notes (plus remplies) |
+| 8 (18/11) | Le kit de marque dans « Modifier le contexte » (il passe dans « Modifier le style ») ; le kit suivi d'office par l'Éditeur et les Agents (il ne l'est plus qu'avec « Avec le style du projet ») | documents créés avant le lot 8 dans un projet : sans méta `project_style`, ils ne suivent plus le kit |
 | 1 (18/11) | Statuts des dossiers et vue en colonnes : pastille, « Parcours du client », menu et fenêtre des statuts, export du tableau, charge de travail, réglage « statut du dossier » des workflows, geste d'Agent `folder_set_stage`, routes `/work-folders/stages`, `/work-folders/statuses`, `/work-folders/{id}/stage` | lignes `agent_work_record` de sortes `folder_stage` et `folder_status_list` ; champs `stage` dans les workflows enregistrés, ignorés à la lecture |
 
 ## Encore là, en attendant leur lot
