@@ -3,6 +3,7 @@
 import { copyGeneratedImage } from './copy-generated-image';
 import { applyStudioAnnotations, takeStudioAnnotations, takeStudioPrompt } from './studio-handoff.js';
 import Alpine from 'alpinejs';
+import { studioProjectField } from './studio-project.js';
 import api from './api';
 import { toast } from '../base/toast';
 import { studioBatchBindings } from './studio-batch';
@@ -1040,6 +1041,8 @@ export function imagineView() {
                 prompt: this.styledPrompt(this.prompt),
                 negative_prompt: this.negativePrompt,
                 model: this.adapter.model.key || null,
+                // The project chosen on the page (lot 2 of « Projets »).
+                ...studioProjectField(Alpine.store('studioProject')),
             };
 
             if (this.sourceImage?.id) {

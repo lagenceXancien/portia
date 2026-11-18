@@ -1,28 +1,21 @@
+{# « Ranger dans un projet » (lot 2 of « Projets »): library-work-folder-link.js. #}
 <modal-element name="library-work-folder-link-modal">
 	<template x-if="currentResource">
 		<x-form>
-			<form class="flex flex-col gap-6 modal" @submit.prevent="linkCurrentResourceToWorkFolder()">
-				<div class="flex justify-between items-center">
-					<div>
-						<h2 class="text-xl">{{ p__("heading", "Link to a folder") }}</h2>
-						<p class="mt-1 text-sm text-content-dimmed">
-							{{ __("Add this item to a folder to open it quickly and feed the AI context.") }}
-						</p>
+			<form class="flex flex-col gap-6 modal" @submit.prevent="linkCurrentResourceToWorkFolder()" data-testid="file-in-project-modal">
+				<div class="flex justify-between items-center gap-4">
+					<div class="min-w-0">
+						<h2 class="text-xl">{{ p__("heading", "File in a project") }}</h2>
+						<p class="mt-1 text-sm truncate text-content-dimmed" x-text="resourceTitle(currentResource)"></p>
 					</div>
 
 					{% include "/snippets/modal-close.twig" %}
 				</div>
 
-				<div class="grid gap-4">
-					<div>
-						<label for="library-work-folder-link-title">{{ p__('label', 'Title') }}</label>
-						<input id="library-work-folder-link-title" type="text" class="mt-2 input" required x-model="libraryWorkFolderLink.title">
-					</div>
+				<p class="text-sm text-content-dimmed">{{ __('It goes in the project: its members see it, and it counts in its credits.') }}</p>
 
-					<div>
-						<label for="library-work-folder-link-query">{{ p__('label', 'Folder') }}</label>
-						<input id="library-work-folder-link-query" type="search" class="mt-2 input" placeholder="{{ p__('placeholder', 'Search folders') }}" x-model="libraryWorkFolderLink.query">
-					</div>
+				<div class="flex flex-col gap-2">
+					<input type="search" class="input" placeholder="{{ p__('placeholder', 'Search projects') }}" x-model="libraryWorkFolderLink.query">
 
 					<div class="flex flex-col gap-1 text-sm scroll-area">
 						<template x-if="isLoadingWorkFoldersForLink">
@@ -30,34 +23,46 @@
 						</template>
 
 						<template x-if="!isLoadingWorkFoldersForLink && workFoldersForLink.length === 0">
-							<p class="text-content-dimmed">{{ __("Create a folder before linking this item.") }}</p>
+							<p class="text-content-dimmed">{{ __("Create a project first.") }}</p>
 						</template>
 
 						<template x-if="!isLoadingWorkFoldersForLink && workFoldersForLink.length > 0 && filteredWorkFoldersForLink().length === 0">
-							<p class="text-content-dimmed">{{ __('No folders match this search.') }}</p>
+							<p class="text-content-dimmed">{{ __('No project found.') }}</p>
 						</template>
 
 						<template x-for="folder in filteredWorkFoldersForLink()" :key="folder.id">
-							<button type="button" class="flex gap-3 items-center p-3 min-w-0 text-start box hover:border-line" :class="libraryWorkFolderLink.folder_id === folder.id ? 'box-selected' : null" @click="libraryWorkFolderLink.folder_id = folder.id">
+							<button type="button" class="flex gap-3 items-center p-3 min-w-0 text-start box hover:border-line" :class="libraryWorkFolderLink.folder?.id === folder.id ? 'box-selected' : null" @click="chooseFolderForLink(folder)">
 								<x-avatar icon="folder"></x-avatar>
 
-								<span class="min-w-0">
+								<span class="min-w-0 grow">
 									<span class="block truncate" x-text="folder.name"></span>
-									<span class="block mt-1 text-xs truncate text-content-dimmed" x-text="[folder.type_label, (folder.ancestors || []).map((ancestor) => ancestor.name).join(' / ')].filter(Boolean).join(' · ')"></span>
+									<span class="block mt-1 text-xs truncate text-content-dimmed" x-text="folder.path"></span>
 								</span>
+
+								<template x-if="libraryWorkFolderLink.folder?.id === folder.id">
+									<i class="text-xl ti ti-check text-success"></i>
+								</template>
 							</button>
 						</template>
 					</div>
 				</div>
 
-				<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-					<a href="/app/work-folders" class="button button-outline justify-center w-full sm:w-auto">
-						{{ p__('button', 'Folders') }}
-					</a>
+				<template x-if="libraryWorkFolderLink.folder">
+					<div class="flex gap-2 items-start text-sm box">
+						<i class="text-lg ti ti-users" aria-hidden="true"></i>
+						<p x-show="libraryWorkFolderLink.previewing" class="text-content-dimmed">{{ __('Checking who will see it…') }}</p>
+						<p x-show="!libraryWorkFolderLink.previewing" x-text="workFolderLinkSummary()"></p>
+					</div>
+				</template>
 
-					<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isLinkingWorkFolder" :disabled="isLoadingWorkFoldersForLink || workFoldersForLink.length === 0 || !libraryWorkFolderLink.folder_id || !libraryWorkFolderLink.title">
+				<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+					<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close('library-work-folder-link-modal')">
+						{{ p__('button', 'Cancel') }}
+					</button>
+
+					<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isLinkingWorkFolder" :disabled="!libraryWorkFolderLink.preview || libraryWorkFolderLink.previewing" data-testid="file-in-project-confirm">
 						{% include "/snippets/spinner.twig" %}
-						<span>{{ p__('button', 'Link') }}</span>
+						<span>{{ p__('button', 'File') }}</span>
 					</button>
 				</div>
 			</form>
