@@ -13,7 +13,7 @@
 						<video :src="tile.video" class="object-cover w-full h-full" muted playsinline preload="metadata"></video>
 					</template>
 					<template x-if="!tile.image && !tile.video">
-						<i class="text-2xl ti text-content-dimmed" :class="`ti-${tile.icon}`"></i>
+						{% include "/snippets/creation-cover.twig" with { card: 'tile' } only %}
 					</template>
 				</span>
 			</template>
