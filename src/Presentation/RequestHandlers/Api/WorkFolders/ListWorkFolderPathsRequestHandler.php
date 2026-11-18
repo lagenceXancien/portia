@@ -91,8 +91,8 @@ final class ListWorkFolderPathsRequestHandler extends Api implements RequestHand
     }
 
     /**
-     * The creations filed in each folder, as the project's page counts them: no note, no conversation without a
-     * message, nothing in the trash.
+     * The creations filed in each folder, as the project's page counts them: no note, no task's document, no
+     * conversation without a message, nothing in the trash.
      *
      * @return array<string,int>
      */
@@ -102,6 +102,8 @@ final class ListWorkFolderPathsRequestHandler extends Api implements RequestHand
             "SELECT li.work_folder_id AS folder, COUNT(*) AS total FROM library_item li"
             . " WHERE li.workspace_id = :workspace AND li.deleted_at IS NULL AND li.work_folder_id IS NOT NULL"
             . " AND li.discr <> 'memory'"
+            // A task's own document is the task's, not a creation of the folder (as the page lists them).
+            . " AND (li.meta IS NULL OR CAST(li.meta AS CHAR) NOT LIKE '%\"work_folder_task_id\"%')"
             . " AND (li.discr <> 'conversation' OR EXISTS (SELECT 1 FROM message m WHERE m.conversation_id = li.id))"
             . ' GROUP BY li.work_folder_id',
             ['workspace' => $workspace->getId()->getValue()->getBytes()],
