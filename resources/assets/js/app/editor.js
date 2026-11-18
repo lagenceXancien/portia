@@ -1447,12 +1447,15 @@ export function editorView() {
 
             try {
                 // « New document » on a folder's page creates the page in that folder (e19).
-                const folder = new URLSearchParams(window.location.search).get('folder');
+                const address = new URLSearchParams(window.location.search);
+                const folder = address.get('folder');
                 const body = { title: null, content: '', editor_value: blankEditorData() };
+                // Opened from « Créer » with « Avec le style du projet » (lot 8 of « Projets »).
+                const style = address.get('project_style') === '1' ? { project_style: true } : {};
                 let response;
                 try {
                     response = folder
-                        ? await api.post('/editor/documents', { ...body, work_folder_id: folder }, { errorHandler: false })
+                        ? await api.post('/editor/documents', { ...body, ...style, work_folder_id: folder }, { errorHandler: false })
                         : await api.post('/editor/documents', body);
                 } catch (error) {
                     // A folder its reader may only see (18/11): no blank page, the text is kept in their creations.
@@ -1465,6 +1468,7 @@ export function editorView() {
                 const url = new URL(window.location.href);
                 url.pathname = `/app/editor/${this.document.id}`;
                 url.searchParams.delete('folder');
+                url.searchParams.delete('project_style');
                 window.history.replaceState({}, '', url);
                 this.preparePersistence();
             } finally {
@@ -2238,12 +2242,15 @@ export function editorView() {
             }
         },
 
-        /** The client folder's instructions and kit, as the AI reads them with this page (e13). */
+        /** The project's style as the AI reads it with this page (e13): only in a page made with it (lot 8 of « Projets »). */
         async loadFolderInstructions() {
             const folderId = this.document?.work_folder?.id;
-            if (!folderId) return;
+            if (!folderId || !this.document?.project_style) return;
 
-            const folder = await api.get(`/work-folders/${folderId}`, {}, { errorHandler: false }).then(r => r.data).catch(() => null);
+            const read = (id) => api.get(`/work-folders/${id}`, {}, { errorHandler: false }).then(r => r.data).catch(() => null);
+            let folder = await read(folderId);
+            // A folder works under its project's style.
+            if (folder?.root_project?.id && folder.root_project.id !== folder.id) folder = await read(folder.root_project.id);
             const kit = folder?.client_profile?.brand_kit || {};
             const lines = [
                 kit.instructions,

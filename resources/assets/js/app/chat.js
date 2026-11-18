@@ -20,6 +20,7 @@ import { cinemaWheelView } from './cinema-wheel.js';
 import { selectionText } from '../base/selection';
 import { ItemState } from './item-state';
 import { accessSummary } from './access-summary.js';
+import { readProjectStyle } from './studio-project.js';
 import {
     appendReasoningToFormData,
     conversationPath,
@@ -2225,7 +2226,10 @@ ${edit.text}`;
             if (workFolderId) {
                 this.workFolderId = workFolderId;
                 this.resolveWorkFolderSelection(workFolderId);
+                // Opened from « Créer » with « Avec le style du projet ».
+                this.loadProjectStyle(workFolderId, url.searchParams.get('project_style') === '1');
             }
+            this.$watch('selectedWorkFolderId', (id) => this.loadProjectStyle(id));
 
             if (query) {
                 this.prompt = query;
@@ -2560,6 +2564,24 @@ ${edit.text}`;
                     'ti ti-alert-square-rounded'
                 );
             }
+        },
+
+        // « Style du projet » (lot 8 of « Projets »): the chosen project's style, off until turned on.
+        projectStyle: null,
+        withProjectStyle: false,
+        projectStyleFor: null,
+
+        loadProjectStyle(id, turnOn = false) {
+            if (id === this.projectStyleFor) return;
+            this.projectStyleFor = id;
+            this.projectStyle = null;
+            this.withProjectStyle = false;
+            if (!id) return;
+            readProjectStyle(id).then((style) => {
+                if (this.projectStyleFor !== id) return;
+                this.projectStyle = style;
+                this.withProjectStyle = Boolean(style) && turnOn;
+            });
         },
 
         get selectedWorkFolderId() {
@@ -4181,6 +4203,7 @@ ${edit.text}`;
 
             if (selectedWorkFolderId) {
                 data.append('work_folder_id', selectedWorkFolderId);
+                if (this.withProjectStyle && this.projectStyle) data.append('project_style', '1');
             }
 
             if (this.showsAgentControls()) {

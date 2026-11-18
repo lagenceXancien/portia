@@ -229,7 +229,9 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
         $sources = is_string($folder) && $folder !== '' ? [['type' => 'work_folder', 'id' => $folder]] : [];
         // A client folder's brand kit (t13): its text joins the task, its files the sources.
         // Not for an Agent whose sheet closes the library (27/10): the kit is library files.
-        $kit = is_string($folder) && $folder !== '' && !$this->libraryClosed($agentId, $workspace, $user)
+        // Only when « Style du projet » is on for the message (lot 8 of « Projets »).
+        $kit = is_string($folder) && $folder !== '' && $message->getMeta('project_style') === true
+            && !$this->libraryClosed($agentId, $workspace, $user)
             ? $this->brandKit($folder, $workspace) : null;
         if ($kit !== null) {
             $task .= "
