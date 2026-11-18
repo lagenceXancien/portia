@@ -95,7 +95,8 @@ final class CreditConsumption
     }
 
     /**
-     * The periods the screens offer: this month (by default), last month, the last three months, everything.
+     * The periods the screens offer: this month (by default), last month, the last three months, the last 30 days
+     * (a project's window, lot 6 of « Projets »), everything.
      *
      * @return array{0: ?DateTimeImmutable, 1: ?DateTimeImmutable}
      */
@@ -107,6 +108,7 @@ final class CreditConsumption
         return match ($name) {
             'last_month' => [$month->modify('-1 month'), $month],
             'quarter' => [$month->modify('-2 months'), null],
+            'days30' => [$now->modify('-30 days')->setTime(0, 0), null],
             'all' => [null, null],
             default => [$month, null],
         };
@@ -159,23 +161,27 @@ final class CreditConsumption
     }
 
     /**
-     * Sums by kind, by member and the costliest entries, for a list of entries (a folder's, or the workspace's).
+     * Sums by kind, by member, by month (newest first, lot 6 of « Projets ») and the costliest entries, for a list of
+     * entries (a folder's, or the workspace's).
      *
      * @param list<array> $entries
-     * @return array{total: float, trashed: float, by_kind: array<string,float>, by_member: array<string,float>, top: list<array>}
+     * @return array{total: float, trashed: float, by_kind: array<string,float>, by_member: array<string,float>, by_month: array<string,float>, top: list<array>}
      */
     public static function summary(array $entries, int $top = 10): array
     {
-        $out = ['total' => 0.0, 'trashed' => 0.0, 'by_kind' => [], 'by_member' => [], 'top' => []];
+        $out = ['total' => 0.0, 'trashed' => 0.0, 'by_kind' => [], 'by_member' => [], 'by_month' => [], 'top' => []];
         foreach ($entries as $e) {
             $out['total'] += $e['credits'];
             if ($e['trashed']) { $out['trashed'] += $e['credits']; }
             $out['by_kind'][$e['kind']] = ($out['by_kind'][$e['kind']] ?? 0) + $e['credits'];
             $member = $e['user_id'] ?? '';
             $out['by_member'][$member] = ($out['by_member'][$member] ?? 0) + $e['credits'];
+            $month = date('Y-m', $e['at']);
+            $out['by_month'][$month] = ($out['by_month'][$month] ?? 0) + $e['credits'];
         }
         arsort($out['by_kind']);
         arsort($out['by_member']);
+        krsort($out['by_month']);
         usort($entries, fn ($a, $b) => $b['credits'] <=> $a['credits']);
         $out['top'] = array_slice($entries, 0, $top);
 

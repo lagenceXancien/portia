@@ -29570,18 +29570,11 @@ msgctxt "heading"
 msgid "No linked items"
 msgstr "Aucun objet lié"
 
-msgctxt "heading"
-msgid "Delete folder"
-msgstr "Supprimer le dossier"
-
 msgid "Supprimer :title ?"
 msgstr "Supprimer :title ?"
 
 msgid "Delete :title?"
 msgstr "Supprimer :title ?"
-
-msgid "The folder goes to the trash: you can restore it for 30 days."
-msgstr "Le dossier part dans la corbeille : vous pourrez le restaurer pendant 30 jours."
 
 msgctxt "heading"
 msgid "Delete task"
@@ -51567,3 +51560,47 @@ msgstr ":name n’a plus accès."
 msgctxt "button"
 msgid "Remove the access"
 msgstr "Retirer l’accès"
+
+msgid "Texts and conversations"
+msgstr "Textes et conversations"
+
+msgid "Voice and music"
+msgstr "Voix et musique"
+
+msgid "Agents and Routines"
+msgstr "Agents et Routines"
+
+msgctxt "heading"
+msgid "Credits used"
+msgstr "Crédits utilisés"
+
+msgid ":name · everything the AI made in it, folders and conversations included"
+msgstr ":name · tout ce que l’IA y a créé, dossiers et conversations compris"
+
+msgctxt "label"
+msgid "Period"
+msgstr "Période"
+
+msgctxt "tab"
+msgid "30 days"
+msgstr "30 jours"
+
+msgctxt "tab"
+msgid "Since the start"
+msgstr "Depuis le début"
+
+msgctxt "heading"
+msgid "By kind of creation"
+msgstr "Par sorte de création"
+
+msgctxt "heading"
+msgid "By person"
+msgstr "Par personne"
+
+msgctxt "heading"
+msgid "By month"
+msgstr "Par mois"
+
+msgctxt "button"
+msgid "Download the detail"
+msgstr "Télécharger le détail"
