@@ -1,0 +1,329 @@
+'use strict';
+
+import api from './api';
+import { toast } from '../base/toast';
+import { __, p__ } from '../base/translate';
+import { folderMover } from './work-folder.js';
+import { filedCard } from './project-page.js';
+
+/**
+ * « Projets » (lot 4 of « Projets », mockup « Mes projets », 18/11): the person's projects first, then one section
+ * per team, each a card showing three of its latest creations, how many it holds, what they cost, who sees it and
+ * when it changed. « Personnel » stays out: its tasks are in Mes tâches. A project is made for oneself or for a team;
+ * a team is a name and people, managed in its own window.
+ */
+const VIEW_KEY = 'projects.view';
+
+const readView = () => {
+  try {
+    return window.localStorage?.getItem(VIEW_KEY) === 'list' ? 'list' : 'cards';
+  } catch (error) {
+    return 'cards';
+  }
+};
+
+/** The names « Personnel » has had: hidden from the list (its tasks are in Mes tâches). */
+export const personalNames = () => [p__('heading', 'Personal'), p__('heading', 'My tasks'), 'My tasks', 'Mes tâches', 'Personnel'];
+
+/** Three of a project's latest creations, as its card shows them; what has no picture shows its icon. */
+export function coverOf(items) {
+  return items
+    .filter((item) => item.object !== 'memory' && !(item.object === 'conversation' && !item.message_count))
+    .slice(0, 3)
+    .map(filedCard);
+}
+
+export const projectsList = () => ({
+  ...folderMover(),
+  view: typeof window === 'undefined' ? 'cards' : readView(),
+  trash: false,
+  sort: 'recent',
+  query: '',
+  loading: true,
+  mine: [],
+  shared: [],
+  teams: [],
+  teamProjects: {},
+  trashed: [],
+  cards: {},
+  unfiled: 0,
+  canCreateTeam: false,
+  isProcessing: false,
+  projectModel: { name: '', team_id: '', summary: '' },
+  teamModel: { name: '' },
+  managed: null,
+  managedName: '',
+  trashTarget: null,
+  purgeTarget: null,
+  deletingId: null,
+
+  init() {
+    const params = new URLSearchParams(window.location.search);
+    this.trash = params.get('show') === 'trash' || params.get('view') === 'trash';
+    this.load();
+    this.loadUnfiled();
+    // A team is made by the workspace's owner and managers (trou n°7).
+    api.get('/work-folders/paths', {}, { errorHandler: false })
+      .then((response) => {
+        this.canCreateTeam = response.data?.can_create_team === true;
+      })
+      .catch(() => {});
+    if (params.has('create')) {
+      window.requestAnimationFrame(() => {
+        if (params.get('type') === 'team') this.openNewTeam(); else this.openNewProject(params.get('parent_id') || '');
+      });
+    }
+    // Back from a project just made: the browser shows the list it kept, without it.
+    window.addEventListener('avatawork:bfcache-restored', () => this.load());
+  },
+
+  setView(view) {
+    this.view = view;
+    try {
+      window.localStorage?.setItem(VIEW_KEY, view);
+    } catch (error) {
+      // A private window keeps no preference; the view still changes.
+    }
+  },
+
+  sortParam() {
+    return this.sort === 'name' ? 'name:asc' : 'recent:desc';
+  },
+
+  async load() {
+    this.loading = true;
+    try {
+      if (this.trash) {
+        const response = await api.get('/work-folders', { view: 'trash', limit: 100 });
+        this.trashed = response.data.data || [];
+        return;
+      }
+      const [projects, teams] = await Promise.all([
+        api.get('/work-folders', { root: 1, type: 'project', limit: 100, sort: this.sortParam() }),
+        api.get('/work-folders', { root: 1, type: 'team', limit: 100, sort: 'name:asc' }),
+      ]);
+      const me = String(window.Alpine?.store('user')?.id || '');
+      const personal = personalNames();
+      const roots = (projects.data.data || [])
+        .filter((project) => !(String(project.owner?.id || '') === me && personal.includes(project.name)));
+      this.mine = roots.filter((project) => String(project.owner?.id || '') === me);
+      this.shared = roots.filter((project) => String(project.owner?.id || '') !== me);
+      this.teams = teams.data.data || [];
+      const lists = await Promise.all(this.teams.map((team) => api.get('/work-folders', {
+        parent_id: team.id, type: 'project', limit: 100, sort: this.sortParam(),
+      }).then((response) => response.data.data || []).catch(() => [])));
+      this.teamProjects = Object.fromEntries(this.teams.map((team, index) => [team.id, lists[index]]));
+    } finally {
+      this.loading = false;
+    }
+  },
+
+  changeSort(sort) {
+    this.sort = sort;
+    this.load();
+  },
+
+  // « 12 créations sans projet » : what is filed nowhere yet.
+  loadUnfiled() {
+    api.get('/library/count', { work_folder: 'none' }, { errorHandler: false })
+      .then((response) => {
+        this.unfiled = Number(response.data?.count || 0);
+      })
+      .catch(() => {
+        this.unfiled = 0;
+      });
+  },
+
+  matches(project) {
+    const query = this.query.trim().toLowerCase();
+
+    return !query || String(project.name || '').toLowerCase().includes(query);
+  },
+
+  mineShown() {
+    return this.mine.filter((project) => this.matches(project));
+  },
+
+  sharedShown() {
+    return this.shared.filter((project) => this.matches(project));
+  },
+
+  teamShown(team) {
+    return (this.teamProjects[team.id] || []).filter((project) => this.matches(project));
+  },
+
+  nothingFound() {
+    return Boolean(this.query.trim()) && this.mineShown().length === 0 && this.sharedShown().length === 0
+      && this.teams.every((team) => this.teamShown(team).length === 0);
+  },
+
+  /** A card's creations, count and credits, read once when it shows. */
+  loadCard(project) {
+    if (this.cards[project.id]) return;
+    this.cards = { ...this.cards, [project.id]: { cover: [], count: null, credits: null } };
+    const set = (patch) => {
+      this.cards = { ...this.cards, [project.id]: { ...this.cards[project.id], ...patch } };
+    };
+    api.get('/library', { work_folder: project.id, limit: 8, sort: 'updated_at:desc' }, { errorHandler: false })
+      .then((response) => set({ cover: coverOf(response.data.data || []) }))
+      .catch(() => {});
+    api.get('/library/count', { work_folder: project.id }, { errorHandler: false })
+      .then((response) => set({ count: Number(response.data?.count || 0) }))
+      .catch(() => {});
+    api.get(`/work-folders/${project.id}/consumption`, { period: 'all' }, { errorHandler: false })
+      .then((response) => set({ credits: Number(response.data?.total || 0) }))
+      .catch(() => {});
+  },
+
+  card(project) {
+    return this.cards[project.id] || { cover: [], count: null, credits: null };
+  },
+
+  cardMeta(project) {
+    const card = this.card(project);
+    const parts = [];
+    if (card.count !== null) {
+      parts.push(card.count === 0 ? __('No creation yet') : (card.count === 1 ? __('1 creation') : __(':count creations').replace(':count', card.count)));
+    }
+    if (card.credits) {
+      parts.push(__(':count credits').replace(':count', new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 0 }).format(card.credits)));
+    }
+
+    return parts.join(' · ');
+  },
+
+  accessText(project) {
+    return { WORKSPACE: __('The whole workspace'), RESTRICTED: __('Shared') }[project.access?.scope] || __('Only you');
+  },
+
+  accessIcon(project) {
+    return { WORKSPACE: 'ti-building', RESTRICTED: 'ti-users' }[project.access?.scope] || 'ti-lock';
+  },
+
+  dayText(at) {
+    if (!at) return '';
+    const day = new Date(Number(at) * 1000);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const start = new Date(day);
+    start.setHours(0, 0, 0, 0);
+    const days = Math.round((today - start) / 86400000);
+    if (days === 0) return __('Today');
+    if (days === 1) return __('Yesterday');
+    const options = { day: 'numeric', month: 'short' };
+    if (day.getFullYear() !== today.getFullYear()) options.year = 'numeric';
+
+    return new Intl.DateTimeFormat(document.documentElement.lang || undefined, options).format(day);
+  },
+
+  // « Nouveau projet »: a name is enough; for oneself or for a team, and what it is about if one wants.
+  openNewProject(teamId = '') {
+    this.projectModel = { name: '', team_id: teamId, summary: '' };
+    window.modal.open('new-project');
+  },
+
+  projectFor() {
+    return this.teams.find((team) => String(team.id) === String(this.projectModel.team_id)) || null;
+  },
+
+  createProject() {
+    if (this.isProcessing || !this.projectModel.name.trim()) return;
+    this.isProcessing = true;
+    api.post('/work-folders', {
+      type: 'project',
+      name: this.projectModel.name.trim(),
+      summary: this.projectModel.summary.trim(),
+      parent_id: this.projectModel.team_id || '',
+    })
+      .then((response) => {
+        window.location.href = response.data.href || `/app/work-folders/${response.data.id}`;
+      })
+      .finally(() => {
+        this.isProcessing = false;
+      });
+  },
+
+  // « Nouvelle équipe »: a name, then its people, in « Gérer l'équipe ».
+  openNewTeam() {
+    this.teamModel = { name: '' };
+    window.modal.open('new-team');
+  },
+
+  createTeam() {
+    if (this.isProcessing || !this.teamModel.name.trim()) return;
+    this.isProcessing = true;
+    api.post('/work-folders', { type: 'team', name: this.teamModel.name.trim() })
+      .then((response) => {
+        window.modal.close('new-team');
+        this.teams = [...this.teams, response.data].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+        this.teamProjects = { ...this.teamProjects, [response.data.id]: [] };
+        toast.success(__('Team created.'));
+        this.manageTeam(response.data);
+      })
+      .finally(() => {
+        this.isProcessing = false;
+      });
+  },
+
+  manageTeam(team) {
+    this.managed = team;
+    this.managedName = team.name;
+    window.modal.open('manage-team');
+  },
+
+  renameTeam() {
+    const name = this.managedName.trim();
+    if (!this.managed || !name || name === this.managed.name) return;
+    api.patch(`/work-folders/${this.managed.id}`, { name })
+      .then((response) => {
+        this.teams = this.teams.map((team) => (team.id === response.data.id ? response.data : team));
+        this.managed = response.data;
+      });
+  },
+
+  afterMove() {
+    this.load();
+  },
+
+  confirmTrash(folder) {
+    this.trashTarget = folder;
+    window.modal.open('work-folder-trash-modal');
+  },
+
+  deleteFolder(folder) {
+    if (!folder || this.isProcessing) return;
+    this.isProcessing = true;
+    api.delete(`/work-folders/${folder.id}`)
+      .then(() => {
+        window.modal.close();
+        toast.show(__('Sent to the trash.'), 'ti ti-trash');
+        this.managed = null;
+        this.load();
+      })
+      .finally(() => {
+        this.isProcessing = false;
+      });
+  },
+
+  restoreFolder(folder) {
+    api.post(`/access/work_folder/${folder.id}/restore`)
+      .then(() => {
+        toast.success(__('Restored.'));
+        this.load();
+      });
+  },
+
+  askPurgeFolder(folder) {
+    this.purgeTarget = folder;
+    window.modal.open('work-folder-delete-modal');
+  },
+
+  purgeFolder(folder) {
+    if (!folder) return;
+    api.delete(`/access/work_folder/${folder.id}/permanent`)
+      .then(() => {
+        window.modal.close();
+        this.load();
+      });
+  },
+});

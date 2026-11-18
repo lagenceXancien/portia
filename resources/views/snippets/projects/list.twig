@@ -1,0 +1,21 @@
+{# One section's projects in « Projets »: cards (or rows in the list view and on a phone). `items` is the JS
+   expression of the projects; `team` the JS expression of the team, when the section is one (its last card makes a
+   project in it). #}
+<ul class="hidden grid-cols-2 gap-4 lg:grid-cols-4" :class="view === 'cards' ? 'sm:grid' : ''">
+	<template x-for="project in {{ items }}" :key="project.id">
+		{% include "/snippets/projects/card.twig" %}
+	</template>
+	{% if team is defined %}
+		<li>
+			<button type="button" class="flex flex-col gap-2 justify-center items-center w-full h-full text-sm font-semibold rounded-2xl border border-dashed min-h-56 border-line text-content-dimmed hover:text-content hover:border-content-dimmed" @click="openNewProject({{ team }}.id)">
+				<span class="flex justify-center items-center rounded-xl size-8 bg-intermediate text-content"><i class="ti ti-plus"></i></span>
+				{{ __('New project in the team') }}
+			</button>
+		</li>
+	{% endif %}
+</ul>
+<ul class="flex flex-col divide-y divide-line-dimmed" :class="view === 'cards' ? 'sm:hidden' : ''">
+	<template x-for="project in {{ items }}" :key="project.id">
+		{% include "/snippets/projects/row.twig" %}
+	</template>
+</ul>
