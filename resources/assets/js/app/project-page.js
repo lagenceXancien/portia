@@ -6,6 +6,7 @@ import { confirmWindow } from '../base/confirm';
 import { __ } from '../base/translate';
 import { accessSummary } from './access-summary.js';
 import { isLate, waitsForAnswer } from './task-pane.js';
+import { openProjectShare } from './project-share.js';
 
 /**
  * A project's page (lot 3 of « Projets », 18/11): « Tout » holds what the project holds, its folders first,
@@ -201,6 +202,11 @@ export const projectPage = () => ({
     return String(this.rootProject().id) !== String(this.folder.id);
   },
 
+  /** A folder shared alone (lot 5): its guest sees it and its folders, not the project above, nor its tasks. */
+  sharedAlone() {
+    return Boolean(this.folder?.nested && !this.folder?.parent && !this.folder?.root_project?.id);
+  },
+
   /** « Tout › Visuels › Réseaux sociaux »: the folders from the project down to this one. */
   projectTrail() {
     if (!this.inSubfolder()) return [];
@@ -273,15 +279,23 @@ export const projectPage = () => ({
 
   /** « Vous seul », « Partagé », « Tout l'espace »: who sees the project (a folder inherits it, not shares it). */
   projectScope() {
-    return ((this.inSubfolder() ? this.rootFolder : this.folder)?.access?.scope) || null;
+    const project = this.inSubfolder() ? this.rootFolder : this.folder;
+    // A team's project is seen by the team (lot 4 of « Projets »).
+    if (project?.parent?.type === 'team') return 'TEAM';
+
+    return project?.access?.scope || null;
   },
 
   accessText() {
+    if (this.projectScope() === 'TEAM') {
+      return __('Team « :name »').replace(':name', (this.inSubfolder() ? this.rootFolder : this.folder)?.parent?.name || '');
+    }
+
     return { WORKSPACE: __('The whole workspace'), RESTRICTED: __('Shared'), PRIVATE: __('Only you') }[this.projectScope()] || '';
   },
 
   accessIcon() {
-    return { WORKSPACE: 'ti-building', RESTRICTED: 'ti-users' }[this.projectScope()] || 'ti-lock';
+    return { WORKSPACE: 'ti-building', RESTRICTED: 'ti-users', TEAM: 'ti-users' }[this.projectScope()] || 'ti-lock';
   },
 
   /** The name at the top: the project's, a folder showing in « Tout »'s path, as in the mockup. */
@@ -666,7 +680,29 @@ export const projectPage = () => ({
       });
   },
 
+  /** « Crédits utilisés » (lot 6): what the AI made in the whole project, its folders and conversations included. */
+  openConsumption() {
+    const project = this.rootFolder || this.rootProject();
+    window.dispatchEvent(new CustomEvent('project-consumption-open', { detail: { id: project.id, name: project.name } }));
+  },
+
+  /** Confided to a team from « Partager » (lot 5): the header and the path say so. */
+  reloadFolder() {
+    return api.get(`/work-folders/${this.folder.id}`)
+      .then((response) => { this.folder = { ...response.data, title: response.data.name }; })
+      .then(() => this.loadProjectExtras());
+  },
+
+  /** « Partager » (lot 5): the project's window, or in a folder « Qui voit ce dossier ? ». */
   shareProject() {
-    window.openResourceAccessPanel?.('work_folder', this.rootProject().id);
+    const teamOf = (project) => (project?.parent?.type === 'team' ? project.parent : null);
+    if (this.inSubfolder() || this.sharedAlone()) {
+      const root = this.inSubfolder() ? (this.rootFolder || this.rootProject()) : null;
+      openProjectShare({
+        kind: 'folder', id: this.folder.id, name: this.folder.name, project: root, team: teamOf(root),
+      });
+      return;
+    }
+    openProjectShare({ kind: 'project', id: this.folder.id, name: this.folder.name, team: teamOf(this.folder) });
   },
 });

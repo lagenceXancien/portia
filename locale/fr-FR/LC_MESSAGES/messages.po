@@ -29570,18 +29570,11 @@ msgctxt "heading"
 msgid "No linked items"
 msgstr "Aucun objet lié"
 
-msgctxt "heading"
-msgid "Delete folder"
-msgstr "Supprimer le dossier"
-
 msgid "Supprimer :title ?"
 msgstr "Supprimer :title ?"
 
 msgid "Delete :title?"
 msgstr "Supprimer :title ?"
-
-msgid "The folder goes to the trash: you can restore it for 30 days."
-msgstr "Le dossier part dans la corbeille : vous pourrez le restaurer pendant 30 jours."
 
 msgctxt "heading"
 msgid "Delete task"
@@ -51427,3 +51420,183 @@ msgstr "Ce modèle accepte au plus :max image(s) ; :sent ont été envoyées."
 
 msgid "This model takes :count image(s) at most: :left were left out."
 msgstr "Ce modèle accepte :count image(s) au plus : :left n’ont pas été reprises."
+
+msgid "The team"
+msgstr "L’équipe"
+
+msgid "Team « :name »"
+msgstr "Équipe « :name »"
+
+msgctxt "button"
+msgid "All done"
+msgstr "Terminé"
+
+msgid "Can view"
+msgstr "Peut voir"
+
+msgid "Can comment"
+msgstr "Peut commenter"
+
+msgid "Can edit"
+msgstr "Peut modifier"
+
+msgid "Can manage"
+msgstr "Peut gérer"
+
+msgid "Who sees « :name »?"
+msgstr "Qui voit « :name » ?"
+
+msgid "Members of « :name »"
+msgstr "Membres de « :name »"
+
+msgid "Share « :name »"
+msgstr "Partager « :name »"
+
+msgid "A folder of « :name ». Its folders follow."
+msgstr "Dossier de « :name ». Ses sous-dossiers suivent ce réglage."
+
+msgid "Its folders follow."
+msgstr "Ses sous-dossiers suivent ce réglage."
+
+msgid "They all see and change every project of the team."
+msgstr "Tous voient et modifient chaque projet de l’équipe."
+
+msgid "The people you invite see the whole project."
+msgstr "Les personnes invitées voient tout le projet."
+
+msgid "team « :name »"
+msgstr "l’équipe « :name »"
+
+msgid "the whole workspace"
+msgstr "tout l’espace de travail"
+
+msgid "The project’s people"
+msgstr "Les personnes du projet"
+
+msgid ":list and :last"
+msgstr ":list et :last"
+
+msgid "Some people could not be invited. They are still chosen: try again."
+msgstr "Certaines personnes n’ont pas pu être invitées. Elles restent choisies : réessayez."
+
+msgid "With the project"
+msgstr "Comme le projet"
+
+msgid "Invite to this folder only"
+msgstr "Inviter à ce dossier seulement"
+
+msgctxt "label"
+msgid "People to invite"
+msgstr "Personnes à inviter"
+
+msgctxt "button"
+msgid "Invite"
+msgstr "Inviter"
+
+msgid "This person is not in your workspace yet: invite them to it first, then here."
+msgstr "Cette personne n’est pas encore dans votre espace : invitez-la d’abord dans l’espace, puis ici."
+
+msgid "Everyone in your workspace already has access."
+msgstr "Tout le monde dans votre espace a déjà accès."
+
+msgid "They will see this folder and its folders, not the rest of the project."
+msgstr "Cette personne verra ce dossier et ses sous-dossiers, pas le reste du projet."
+
+msgid "Invited to this folder"
+msgstr "Invités à ce dossier"
+
+msgid "People with access"
+msgstr "Personnes avec accès"
+
+msgid "(you)"
+msgstr "(vous)"
+
+msgid "Created the project"
+msgstr "A créé le projet"
+
+msgid "No one is invited to this folder alone."
+msgstr "Personne n’est invité à ce dossier seul."
+
+msgid "Only the people who manage it can invite."
+msgstr "Seules les personnes qui le gèrent peuvent inviter."
+
+msgid "All its members see it and can change it."
+msgstr "Tous ses membres le voient et peuvent le modifier."
+
+msgid "Confide it to a team"
+msgstr "Confier à une équipe"
+
+msgid "All its members will see it and be able to change it."
+msgstr "Tous ses membres le verront et pourront le modifier."
+
+msgctxt "button"
+msgid "Choose…"
+msgstr "Choisir…"
+
+msgid "Link copied"
+msgstr "Lien copié"
+
+msgctxt "button"
+msgid "Copy the link"
+msgstr "Copier le lien"
+
+msgctxt "placeholder"
+msgid "Add by name or e-mail"
+msgstr "Ajouter par nom ou e-mail"
+
+msgid ":name now has access."
+msgstr ":name a maintenant accès."
+
+msgid ":count people now have access."
+msgstr ":count personnes ont maintenant accès."
+
+msgid ":name no longer has access."
+msgstr ":name n’a plus accès."
+
+msgctxt "button"
+msgid "Remove the access"
+msgstr "Retirer l’accès"
+
+msgid "Texts and conversations"
+msgstr "Textes et conversations"
+
+msgid "Voice and music"
+msgstr "Voix et musique"
+
+msgid "Agents and Routines"
+msgstr "Agents et Routines"
+
+msgctxt "heading"
+msgid "Credits used"
+msgstr "Crédits utilisés"
+
+msgid ":name · everything the AI made in it, folders and conversations included"
+msgstr ":name · tout ce que l’IA y a créé, dossiers et conversations compris"
+
+msgctxt "label"
+msgid "Period"
+msgstr "Période"
+
+msgctxt "tab"
+msgid "30 days"
+msgstr "30 jours"
+
+msgctxt "tab"
+msgid "Since the start"
+msgstr "Depuis le début"
+
+msgctxt "heading"
+msgid "By kind of creation"
+msgstr "Par sorte de création"
+
+msgctxt "heading"
+msgid "By person"
+msgstr "Par personne"
+
+msgctxt "heading"
+msgid "By month"
+msgstr "Par mois"
+
+msgctxt "button"
+msgid "Download the detail"
+msgstr "Télécharger le détail"

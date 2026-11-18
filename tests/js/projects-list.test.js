@@ -47,6 +47,21 @@ describe('« Projets » (lot 4 of « Projets »)', () => {
     expect(state.nothingFound()).toBe(true);
   });
 
+  it('shows the top of what was deleted, not the folders that come back with it', async () => {
+    mocks.get.mockResolvedValue(page([
+      { id: 'promo', name: 'Promo' },
+      { id: 'texts', name: 'Textes', parent: { id: 'promo' } },
+      { id: 'party', name: 'Fête', parent: { id: 'team-1' } },
+    ]));
+    const state = projectsList();
+    state.trash = true;
+
+    await state.load();
+
+    expect(mocks.get).toHaveBeenCalledWith('/work-folders', { view: 'trash', limit: 100 });
+    expect(state.trashed.map((folder) => folder.id)).toEqual(['promo', 'party']);
+  });
+
   it('covers a card with three creations, never a memory or an empty conversation', () => {
     const cover = coverOf([
       { id: 'mem', object: 'memory' },
@@ -70,5 +85,14 @@ describe('« Projets » (lot 4 of « Projets »)', () => {
     expect(state.cardMeta({ id: 'unknown' })).toBe('');
     expect(state.accessText({ access: { scope: 'RESTRICTED' } })).toBe('Shared');
     expect(state.accessText({ access: { scope: 'PRIVATE' } })).toBe('Only you');
+  });
+});
+
+describe('a team project (lot 4 of « Projets »)', () => {
+  it('is seen by its team, whatever its own share says', () => {
+    const state = projectsList();
+
+    expect(state.accessText({ parent: { type: 'team', name: 'Lucioles' }, access: { scope: 'PRIVATE' } })).toBe('The team');
+    expect(state.accessIcon({ parent: { type: 'team' } })).toBe('ti-users');
   });
 });

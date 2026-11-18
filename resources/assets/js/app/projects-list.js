@@ -95,7 +95,10 @@ export const projectsList = () => ({
     try {
       if (this.trash) {
         const response = await api.get('/work-folders', { view: 'trash', limit: 100 });
-        this.trashed = response.data.data || [];
+        const list = response.data.data || [];
+        // A folder whose parent is in the trash too comes back with it: only the top of what was deleted shows.
+        const ids = new Set(list.map((folder) => folder.id));
+        this.trashed = list.filter((folder) => !ids.has(folder.parent?.id));
         return;
       }
       const [projects, teams] = await Promise.all([
@@ -192,11 +195,16 @@ export const projectsList = () => ({
     return parts.join(' · ');
   },
 
+  // A team's project is seen by the team: its access comes from the team, not from a share of its own.
   accessText(project) {
+    if (project.parent?.type === 'team') return __('The team');
+
     return { WORKSPACE: __('The whole workspace'), RESTRICTED: __('Shared') }[project.access?.scope] || __('Only you');
   },
 
   accessIcon(project) {
+    if (project.parent?.type === 'team') return 'ti-users';
+
     return { WORKSPACE: 'ti-building', RESTRICTED: 'ti-users' }[project.access?.scope] || 'ti-lock';
   },
 

@@ -14,14 +14,17 @@
 {% block template %}
 	<template x-if="!trash">
 		<div class="flex flex-col gap-7 min-w-0" data-testid="projects">
-			<div class="flex flex-wrap gap-4 justify-between items-end">
+			<div class="flex gap-4 justify-between items-center sm:items-end">
 				<div>
 					<h1>{{ p__('heading', 'Projects') }}</h1>
-					<p class="mt-1 text-sm text-content-dimmed">{{ __('Everything you create for one aim, in one place.') }}</p>
+					<p class="hidden mt-1 text-sm sm:block text-content-dimmed">{{ __('Everything you create for one aim, in one place.') }}</p>
 				</div>
-				<button type="button" class="button" @click="openNewProject()" data-testid="new-project">
+				<button type="button" class="hidden sm:inline-flex button button-sm" @click="openNewProject()" data-testid="new-project">
 					<i class="ti ti-plus"></i>
 					{{ p__('button', 'New project') }}
+				</button>
+				<button type="button" class="rounded-full sm:hidden button icon-only" aria-label="{{ p__('button', 'New project') }}" @click="openNewProject()">
+					<i class="ti ti-plus"></i>
 				</button>
 			</div>
 
@@ -31,7 +34,7 @@
 					<input type="search" class="p-0 font-normal bg-transparent border-0 shadow-none outline-none grow min-w-0 text-content placeholder:text-content-dimmed focus:outline-none focus-visible:outline-none focus:ring-0" placeholder="{{ p__('placeholder', 'Search a project') }}" x-model="query">
 				</label>
 				<span class="grow"></span>
-				<div class="relative" @click.outside="$refs.sortMenu.removeAttribute('data-open')">
+				<div class="hidden relative sm:block" @click.outside="$refs.sortMenu.removeAttribute('data-open')">
 					<button type="button" class="button button-sm button-ghost" @click="$refs.sortMenu.toggleAttribute('data-open')">
 						<span x-text="sort === 'name' ? `{{ p__('button', 'By name')|e('js') }}` : `{{ p__('button', 'Recently changed')|e('js') }}`"></span>
 						<i class="ti ti-chevron-down"></i>
@@ -89,11 +92,11 @@
 					{# One section per team #}
 					<template x-for="team in teams" :key="team.id">
 						<section class="flex flex-col gap-3" data-testid="team-section">
-							<div class="flex flex-wrap gap-2.5 items-center" x-data="teamMembers(team.id)">
+							<div class="flex flex-wrap gap-2.5 items-center" x-data="teamMembers(team.id, team.name)">
 								<h2 class="text-sm font-semibold" x-text="team.name"></h2>
-								<span class="flex -space-x-1.5" x-show="loaded">
+								<span class="flex gap-1" x-show="loaded">
 									<template x-for="person in [owner, ...members].filter(Boolean).slice(0, 4)" :key="person.id">
-										<x-avatar class="avatar-xs ring-2 ring-main" :title="nameOf(person)"></x-avatar>
+										<x-avatar class="size-6" :title="nameOf(person)"></x-avatar>
 									</template>
 								</span>
 								<span class="text-xs text-content-dimmed" x-show="loaded" x-text="([owner, ...members].filter(Boolean).length === 1) ? `{{ __('1 person')|e('js') }}` : `{{ __(':count people')|e('js') }}`.replace(':count', [owner, ...members].filter(Boolean).length)"></span>
@@ -141,6 +144,7 @@
 	</template>
 
 	{% include "snippets/work-folder-move-modal.twig" %}
+	{% include "/snippets/project/share-modal.twig" %}
 
 	{# « Nouveau projet »: a name is enough; for oneself or a team; what it is about, if one wants. #}
 	<modal-element name="new-project">
@@ -228,7 +232,7 @@
 	<modal-element name="manage-team">
 		{# Keyed by the team, so another team's window reads its own people. #}
 		<template x-for="team in (managed ? [managed] : [])" :key="team.id">
-			<div class="flex flex-col gap-6 modal" x-data="teamMembers(team.id)" data-testid="manage-team-modal">
+			<div class="flex flex-col gap-6 modal" x-data="teamMembers(team.id, team.name)" data-testid="manage-team-modal">
 				<div class="flex justify-between items-start">
 					<div>
 						<h2 class="text-xl" x-text="managed.name"></h2>
@@ -269,7 +273,7 @@
 
 				<div class="flex gap-3 justify-between items-center pt-4 border-t border-line-dimmed">
 					<button type="button" class="button button-sm button-ghost text-failure" @click="confirmTrash(managed)">{{ p__('button', 'Delete the team') }}</button>
-					<button type="button" class="button button-sm" @click="modal.close()">{{ p__('button', 'Done') }}</button>
+					<button type="button" class="button button-sm" @click="modal.close()">{{ p__('button', 'All done') }}</button>
 				</div>
 			</div>
 		</template>
