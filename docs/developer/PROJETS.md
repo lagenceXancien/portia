@@ -116,16 +116,25 @@ Lot 5 (18/11). Une seule fenêtre, `snippets/project/share-modal.twig` et
   peuvent voir (`viewer`) ou modifier (`editor`), changer ou retirer un accès
   (« Annuler » dans le message), « Confier à une équipe » (déplacement
   `/access/work_folder/{id}/move`), « Copier le lien » ;
-- un dossier (« Partager » dans un dossier) : « Comme le projet » (qui le voit
-  avec son projet) et « Inviter à ce dossier seulement ». « Seulement certaines
-  personnes » attend la décision n° 5 (les droits s'additionnent de haut en bas) ;
+- un dossier (« Partager » dans un dossier) : « Comme le projet » ou « Seulement
+  certaines personnes » (décision n° 5, 18/11), et « Inviter à ce dossier
+  seulement ». Réservé (`work_folder.restricted`, `Version46880`,
+  `PUT /access/work_folder/{id}/restriction`), un dossier arrête ce qui est
+  partagé au-dessus de lui : seuls ses propres invités et les propriétaires des
+  dossiers au-dessus le voient, ses sous-dossiers et créations compris. La même
+  règle dans `AccessDecisionService::decide()`, `AccessQueryScope` (SQL, par la
+  profondeur de `work_folder_closure`), `ResourceMoveService::audience()` et
+  `WorkFolderLinkAccessService::folderPrincipals()` ; cadenas dans « Tout » ;
 - une équipe (« Ajouter des personnes » de « Gérer l'équipe ») : ses membres
   modifient tous ses projets, sans choix de rôle. Les membres ajoutés avant en
   lecture seule passent en `editor` (migration `Version46860`).
 
 Elle lit et écrit `/access/work_folder/{id}` ; le panneau de partage générique
 (`snippets/access/share-panel.twig`) reste pour les autres contenus. Une personne
-qui n'est pas dans l'espace doit y être invitée d'abord.
+hors de l'espace y est invitée depuis la fenêtre par son propriétaire ou un
+gestionnaire : l'invitation promet le projet (`workspace_invitation.promised_access`),
+accordé quand elle rejoint (`InvitationAcceptedEvent` → `GrantInvitedAccess`).
+Le propriétaire peut transférer la propriété d'un projet ou d'une équipe.
 
 Un dossier partagé seul apparaît dans « Partagés avec moi » : avec `root=1`, la
 liste rend le haut de ce que chacun voit (`filterVisibleRoots()`, un dossier dont
@@ -183,16 +192,8 @@ une phrase sur qui gagne ou perd l'accès.
 - Les liens posés tout seuls par l'Éditeur (média créé dans un document) et
   par le Visual Studio (« Enregistrer dans la bibliothèque ») : ils lient sans
   ranger. Le canvas lui-même est rangé dans son projet.
-- Lier une source ou un assistant à un projet : « Un élément déjà dans Portia »
-  a quitté le menu « Nouveau » de « Tout » (lot 7, remplacé par « Des créations
-  déjà faites », qui range). La fenêtre de lien reste pour joindre un élément à
-  une tâche et sur la page d'une équipe.
 - La page d'une équipe (vue d'ensemble, documents, liens, processus) existe encore
   par son adresse ; la liste ne l'ouvre plus (« Gérer l'équipe » à la place).
-- Routines : « Un dossier est créé » entend encore aussi les projets créés dans
-  une équipe. La distinction « un projet est créé » / « un dossier est créé »
-  vient avec les projets d'équipe (lot 4). Les workflows la font déjà
-  (`folder_type` `top`).
 - L'onglet Processus d'un dossier : il part quand le Chat porte les gestes des
   workflows (lancer, remplir, répartir, noter une réponse, passer ou ajouter
   une étape, arrêter).

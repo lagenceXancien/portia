@@ -21,18 +21,47 @@
 
 			<template x-if="state">
 				<div class="flex flex-col gap-5">
-					{# A folder: who sees it because they see its project. #}
+					{# A folder: like its project, or only certain people (decision 5 of « Projets », mockup « Qui voit… »). #}
 					<template x-if="kind === 'folder' && project">
-						<div class="flex gap-3 items-center p-3 box">
-							<span class="flex gap-1 shrink-0">
-								<template x-for="person in projectPeople().slice(0, 3)" :key="person.id">
-									<x-avatar class="size-6" :title="nameOf(person)"></x-avatar>
+						<div class="flex flex-col gap-2" role="radiogroup" aria-label="{{ p__('label', 'Who sees this folder') }}">
+							<button type="button" role="radio" class="flex gap-3 items-center p-3 text-start box" :class="restrictedView() ? 'hover:border-line' : 'box-selected'"
+								:aria-checked="restrictedView() ? 'false' : 'true'" @click="openToProject()" :disabled="!canShare() || saving" data-testid="project-share-as-project">
+								<i class="text-lg ti shrink-0" :class="restrictedView() ? 'ti-circle text-content-dimmed' : 'ti-circle-dot-filled'"></i>
+								<span class="flex flex-col min-w-0 grow">
+									<span class="text-sm font-semibold">{{ __('With the project') }}</span>
+									<span class="text-xs truncate text-content-dimmed" x-text="projectPeopleText()"></span>
+								</span>
+								<span class="flex gap-1 shrink-0">
+									<template x-for="person in projectPeople().slice(0, 3)" :key="person.id">
+										<x-avatar class="size-6" :title="nameOf(person)"></x-avatar>
+									</template>
+								</span>
+							</button>
+							<div class="flex flex-col box" :class="restrictedView() ? 'box-selected' : ''">
+								<button type="button" role="radio" class="flex gap-3 items-center p-0 text-start" :aria-checked="restrictedView() ? 'true' : 'false'"
+									@click="chooseRestricted()" :disabled="!canShare() || saving" data-testid="project-share-restricted">
+									<i class="text-lg ti shrink-0" :class="restrictedView() ? 'ti-circle-dot-filled' : 'ti-circle text-content-dimmed'"></i>
+									<span class="flex flex-col min-w-0 grow">
+										<span class="text-sm font-semibold">{{ __('Only certain people') }} <i class="ti ti-lock text-content-dimmed"></i></span>
+										<span class="text-xs text-content-dimmed">{{ __('The others do not even see this folder.') }}</span>
+									</span>
+								</button>
+								<template x-if="restrictedView()">
+									<div class="flex flex-col pt-2 mt-3 border-t ps-8 border-line-dimmed">
+										<template x-for="person in projectPeopleWithRoles()" :key="person.id">
+											<label class="flex gap-3 items-center py-1.5 text-sm" :class="person.owner ? '' : 'cursor-pointer'">
+												<input type="checkbox" class="checkbox" :checked="keeps(person)" :disabled="person.owner || saving" @change="toggleKeep(person)">
+												<x-avatar class="size-6" :title="nameOf(person)"></x-avatar>
+												<span class="min-w-0 truncate grow"><span x-text="nameOf(person)"></span> <span class="text-content-dimmed" x-show="isMe(person)">{{ __('(you)') }}</span></span>
+											</label>
+										</template>
+										<p class="pt-1 text-xs text-content-dimmed" x-show="team" x-text="'{{ __('The team « :name » no longer sees it: tick or invite below who must.')|e('js') }}'.replace(':name', team?.name || '')"></p>
+										<template x-if="restrictDraft">
+											<button type="button" class="self-start mt-2 button button-sm" @click="reserve()" :disabled="saving" data-testid="project-share-reserve">{{ p__('button', 'Reserve it to these people') }}</button>
+										</template>
+									</div>
 								</template>
-							</span>
-							<span class="flex flex-col min-w-0 grow">
-								<span class="text-sm font-semibold">{{ __('With the project') }}</span>
-								<span class="text-xs truncate text-content-dimmed" x-text="projectPeopleText()"></span>
-							</span>
+							</div>
 						</div>
 					</template>
 

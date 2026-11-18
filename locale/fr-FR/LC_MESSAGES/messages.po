@@ -51739,3 +51739,41 @@ msgstr "Un espace personnel n’a pas d’autres membres : partagez depuis un es
 
 msgid "The workspace needs a plan before anyone can be invited to it."
 msgstr "L’espace a besoin d’un forfait avant d’y inviter quelqu’un."
+
+msgid "This access could not be changed. Try again."
+msgstr "Cet accès n’a pas pu être modifié. Réessayez."
+
+msgid "Only these people see this folder now."
+msgstr "Seules ces personnes voient maintenant ce dossier."
+
+msgid "This folder could not be reserved. Try again."
+msgstr "Ce dossier n’a pas pu être réservé. Réessayez."
+
+msgid "This folder follows its project again."
+msgstr "Ce dossier suit de nouveau son projet."
+
+msgid "This folder could not be opened to its project. Try again."
+msgstr "Ce dossier n’a pas pu être rouvert à son projet. Réessayez."
+
+msgctxt "label"
+msgid "Who sees this folder"
+msgstr "Qui voit ce dossier"
+
+msgid "Only certain people"
+msgstr "Seulement certaines personnes"
+
+msgid "The others do not even see this folder."
+msgstr "Les autres ne voient même pas ce dossier."
+
+msgid "The team « :name » no longer sees it: tick or invite below who must."
+msgstr "L’équipe « :name » ne le voit plus : cochez ou invitez ci-dessous ceux qui doivent le voir."
+
+msgctxt "button"
+msgid "Reserve it to these people"
+msgstr "Réserver à ces personnes"
+
+msgid "Reserved to certain people"
+msgstr "Réservé à certaines personnes"
+
+msgid "Only a folder inside a project can be reserved to certain people."
+msgstr "Seul un dossier dans un projet peut être réservé à certaines personnes."
