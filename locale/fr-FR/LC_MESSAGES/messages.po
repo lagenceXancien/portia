@@ -16629,19 +16629,11 @@ msgctxt "label"
 msgid "Nom du dossier"
 msgstr ""
 
-msgctxt "label"
-msgid "Folder name"
-msgstr "Nom du dossier"
-
 #: /resources/views/templates/app/veille.twig:366
 #: /resources/views/templates/app/work-folders.twig:612
 msgctxt "button"
 msgid "Créer le dossier"
 msgstr ""
-
-msgctxt "button"
-msgid "Create folder"
-msgstr "Créer le dossier"
 
 #: /resources/views/templates/app/veille.twig:369
 msgctxt "placeholder"
@@ -19756,15 +19748,6 @@ msgctxt "heading"
 msgid "New folder"
 msgstr "Nouveau dossier"
 
-#: /resources/views/templates/app/work-folders.twig:338
-msgid "Describe the folder structure you want, approve the draft, then Avatawork creates the workspace."
-msgstr "Décrivez l’architecture de dossier attendue, validez le brouillon, puis Avatawork crée l’espace de travail."
-
-#: /resources/views/templates/app/work-folders.twig:347
-msgctxt "label"
-msgid "Creation mode"
-msgstr "Mode de création"
-
 #: /resources/views/templates/app/work-folders.twig:350
 msgctxt "button"
 msgid "Manuel"
@@ -19827,28 +19810,6 @@ msgstr "ex. Structurer le suivi client et les livrables"
 msgid "Useful notes, goals, constraints..."
 msgstr "Notes utiles, objectifs, contraintes..."
 
-#: /resources/views/templates/app/work-folders.twig:434
-msgctxt "heading"
-msgid "Frame the folder"
-msgstr "Cadrez le dossier"
-
-#: /resources/views/templates/app/work-folders.twig:436
-msgid "Describe the expected outcome, then let the AI build the structure."
-msgstr "Décrivez le résultat attendu, puis laissez l’IA composer l’architecture."
-
-#: /resources/views/templates/app/work-folders.twig:443
-msgid "e.g. Client management"
-msgstr "ex. Gestion client"
-
-#: /resources/views/templates/app/work-folders.twig:447
-msgctxt "label"
-msgid "Business profile"
-msgstr "Profil métier"
-
-#: /resources/views/templates/app/work-folders.twig:448
-msgid "e.g. Marketing, lawyer, consultant"
-msgstr "ex. Marketing, juriste, consultant"
-
 #: /resources/views/templates/app/work-folders.twig:453
 msgctxt "label"
 msgid "Demande"
@@ -19858,18 +19819,10 @@ msgctxt "label"
 msgid "Request"
 msgstr "Demande"
 
-#: /resources/views/templates/app/work-folders.twig:454
-msgid "Describe the folder to create, its deliverables, steps and constraints."
-msgstr "Décrivez le dossier à créer, les livrables, les étapes et les contraintes."
-
 #: /resources/views/templates/app/work-folders.twig:460
 msgctxt "heading"
 msgid "Add context"
 msgstr "Ajoutez le contexte"
-
-#: /resources/views/templates/app/work-folders.twig:462
-msgid "Specify the business constraints that will guide the suggested building blocks."
-msgstr "Précisez les contraintes métier qui guideront les briques proposées."
 
 #: /resources/views/templates/app/work-folders.twig:468
 msgctxt "label"
@@ -19880,32 +19833,10 @@ msgctxt "label"
 msgid "Useful context"
 msgstr "Contexte utile"
 
-#: /resources/views/templates/app/work-folders.twig:469
-msgid "Sources, stakeholders, internal rules, tools already in use, friction points."
-msgstr "Sources, acteurs, règles internes, outils déjà utilisés, points de friction."
-
 #: /resources/views/templates/app/work-folders.twig:479
 msgctxt "heading"
 msgid "Validation humaine"
 msgstr ""
-
-#: /resources/views/templates/app/work-folders.twig:482
-msgid "No folder is created until you give final approval."
-msgstr "Aucun dossier n’est créé avant votre validation finale."
-
-#: /resources/views/templates/app/work-folders.twig:491
-msgctxt "heading"
-msgid "Approve the draft"
-msgstr "Validez le brouillon"
-
-#: /resources/views/templates/app/work-folders.twig:493
-msgid "Generate the proposal, review it, then create the full folder."
-msgstr "Générez la proposition, relisez-la, puis créez le dossier complet."
-
-#: /resources/views/templates/app/work-folders.twig:509
-msgctxt "heading"
-msgid "AI draft"
-msgstr "Brouillon IA"
 
 #: /resources/views/templates/app/work-folders.twig:511
 msgid "The folder can still be edited before it’s created."
@@ -19924,11 +19855,6 @@ msgstr ""
 msgctxt "label"
 msgid "Client folder"
 msgstr "Dossier client"
-
-#: /resources/views/templates/app/work-folders.twig:572
-msgctxt "heading"
-msgid "Other items"
-msgstr "Autres éléments"
 
 #: /resources/views/templates/app/writer.twig:32
 msgctxt "button"
@@ -30011,10 +29937,6 @@ msgid "Search and read sources on the web."
 msgstr "Chercher et consulter des sources sur le web."
 
 #: /resources/views/snippets/agents/admin-engine.twig:49
-msgid "Update the authorized work folder."
-msgstr "Mettre à jour le dossier de travail autorisé."
-
-#: /resources/views/snippets/agents/admin-engine.twig:49
 msgid "Create a deliverable from an authorized template."
 msgstr "Créer un livrable depuis un modèle autorisé."
 
@@ -33527,27 +33449,6 @@ msgstr "Objet lié"
 msgid "Folder created."
 msgstr "Dossier créé."
 
-msgid "Draft generated."
-msgstr "Brouillon généré."
-
-msgid "Analyzing the need and context..."
-msgstr "Analyse du besoin et du contexte..."
-
-msgid "Identifying the folder’s steps..."
-msgstr "Identification des étapes du dossier..."
-
-msgid "Organizing tasks and deliverables..."
-msgstr "Organisation des tâches et livrables..."
-
-msgid "Preparing the draft for approval..."
-msgstr "Préparation du brouillon à valider..."
-
-msgid "Client folder created."
-msgstr "Dossier client créé."
-
-msgid "The JSON draft is invalid."
-msgstr "Le brouillon JSON est invalide."
-
 msgid "Item"
 msgstr "Élément"
 
@@ -33734,9 +33635,6 @@ msgstr "Brouillon"
 msgid "Trash"
 msgstr "Corbeille"
 
-msgid "Scoping"
-msgstr "Cadrage"
-
 msgid "Need"
 msgstr "Besoin"
 
@@ -33751,9 +33649,6 @@ msgstr "Validation"
 
 msgid "Deliverable"
 msgstr "Livrable"
-
-msgid "Risk"
-msgstr "Risque"
 
 msgid "Resource"
 msgstr "Ressource"
@@ -46713,9 +46608,6 @@ msgstr "Cherche dans les documents du dossier et les cite."
 msgid "Acts in a connected application."
 msgstr "Agit dans une application connectée."
 
-msgid "Writes in the work folder."
-msgstr "Écrit dans le dossier de travail."
-
 msgid "Fills a document template."
 msgstr "Remplit un modèle de document."
 
@@ -46824,9 +46716,6 @@ msgstr "Importer aussi les sous-dossiers SharePoint"
 msgid "Untick it when each subfolder has its own folder here."
 msgstr "Décochez-la quand chaque sous-dossier a son propre dossier ici."
 
-msgid "Inside :name"
-msgstr "Dans :name"
-
 msgctxt "button"
 msgid "Fold"
 msgstr "Replier"
@@ -46925,23 +46814,6 @@ msgstr "1 personne change de rôle"
 
 msgid ":count people change role"
 msgstr ":count personnes changent de rôle"
-
-msgctxt "button"
-msgid "Move up a level"
-msgstr "Remonter d’un niveau"
-
-msgctxt "button"
-msgid "Remove from the draft"
-msgstr "Retirer du brouillon"
-
-msgid "Rename, move up or remove a folder before it’s created."
-msgstr "Renommez, remontez ou retirez un dossier avant sa création."
-
-msgid ":count element"
-msgstr ":count élément"
-
-msgid ":count elements"
-msgstr ":count éléments"
 
 msgid "This Agent isn’t open to you. Ask the workspace owner for access."
 msgstr "Cet Agent n’est pas partagé avec vous. Demandez l’accès au propriétaire de l’espace."

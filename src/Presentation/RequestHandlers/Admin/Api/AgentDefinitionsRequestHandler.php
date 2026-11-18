@@ -200,7 +200,6 @@ final class AgentDefinitionsRequestHandler extends AdminApi implements RequestHa
             'folder_context' => __('Looks through the folder’s context and keeps its sources.'),
             'knowledge' => __('Searches the folder’s documents and quotes them.'),
             'composio' => __('Acts in a connected application.'),
-            'work_system' => __('Writes in the work folder.'),
             'render_template' => __('Fills a document template.'),
             'sharepoint_folder' => __('Reads a SharePoint folder.'),
             'sharepoint_upload' => __('Saves a file to SharePoint.'),

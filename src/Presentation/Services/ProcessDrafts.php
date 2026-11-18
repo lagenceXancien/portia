@@ -6,7 +6,6 @@ namespace Presentation\Services;
 
 use AgentWork\Application\AgentAudience;
 use Throwable;
-use WorkFolder\Application\WorkSystems\WorkSystemBlueprintGenerator;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -34,7 +33,7 @@ class ProcessDrafts
     private array $roles = [];
 
     public function __construct(
-        private WorkSystemBlueprintGenerator $generator,
+        private UtilityModelJson $generator,
         private AgentAudience $audience,
         private ?ProcessTemplates $templates = null,
     ) {
