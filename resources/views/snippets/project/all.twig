@@ -73,7 +73,7 @@
 							<video :src="card.video" x-ref="clip" class="object-cover w-full h-full" muted playsinline preload="metadata"></video>
 						</template>
 						<template x-if="!card.image && !card.video">
-							<i class="text-3xl ti text-content-dimmed" :class="`ti-${card.icon}`"></i>
+							{% include "/snippets/creation-cover.twig" with { card: 'card' } only %}
 						</template>
 						<template x-if="card.length">
 							<span class="absolute bottom-1.5 end-1.5 px-1 text-xs font-semibold text-white rounded bg-black/50" x-text="card.length"></span>

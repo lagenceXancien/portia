@@ -41,7 +41,7 @@
 								<video :src="card.video" class="object-cover w-full h-full" muted playsinline preload="metadata"></video>
 							</template>
 							<template x-if="!card.image && !card.video">
-								<i class="text-3xl ti text-content-dimmed" :class="`ti-${card.icon}`"></i>
+								{% include "/snippets/creation-cover.twig" with { card: 'card' } only %}
 							</template>
 							<i class="absolute top-1.5 text-2xl ti start-1.5" :class="[isChosen(card) ? 'ti-square-rounded-check-filled' : 'ti-square-rounded', card.image || card.video ? 'text-white' : 'text-content']"></i>
 						</span>
