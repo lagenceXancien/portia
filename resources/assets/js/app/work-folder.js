@@ -10,9 +10,7 @@ import { accessSummary } from './access-summary.js';
 import { isLate, openTaskCard, waitsForAnswer } from './task-pane.js';
 import { BLOCKS, blockTitle, waitEvents } from './process-blocks.js';
 import { readingOrder } from './process-layout.js';
-import { boardSheet, dayOfStamp, dayText, sheetText, stampOfDay } from './folder-sheet.js';
-import { STATUS_COLORS, boardColumns, daysSince, isDone, statusJourney, statusMoves, statusOf, statusSections } from './folder-statuses.js';
-import { position } from '../base/anchored.js';
+import { dayOfStamp, dayText, stampOfDay } from './folder-sheet.js';
 
 const blankFolder = () => ({
   type: 'client',
@@ -351,247 +349,9 @@ const blankInspector = () => ({
   people: [],
 });
 
-// The statuses of the folders (17/11), read once per page, and the one menu that changes a folder's status.
-// The button that opened it and what a pick does stay out of Alpine's reach: a proxied element loses its methods.
-let menuTrigger = null;
-let menuPick = null;
-const folderStatusStore = () => ({
-  list: [],
-  canManage: false,
-  menu: null,
-  query: '',
-  request: null,
-  load() {
-    this.request ??= api.get('/work-folders/statuses', {}, { errorHandler: false })
-      .then((response) => this.set(response.data))
-      .catch(() => { this.request = null; });
-    return this.request;
-  },
-  set(data) {
-    this.list = data?.statuses || [];
-    this.canManage = data?.can_manage === true;
-  },
-  of(name) {
-    return statusOf(this.list, name);
-  },
-  sections() {
-    return statusSections(this.list, this.query);
-  },
-  /** Opened by the button of a card, a line or the folder page; `pick` gets the name chosen, or '' to remove it. */
-  open(key, trigger, current, pick) {
-    if (this.menu?.key === key) {
-      this.close();
-      return;
-    }
-    menuTrigger = trigger;
-    menuPick = pick;
-    this.query = '';
-    this.menu = { key, current: current || '' };
-  },
-  close(focus = false) {
-    if (!this.menu) return;
-    this.menu = null;
-    if (focus) menuTrigger?.focus();
-  },
-  isOpen(key) {
-    return this.menu?.key === key;
-  },
-  isCurrent(status) {
-    return Boolean(this.menu?.current) && statusOf(this.list, this.menu.current)?.name === status.name;
-  },
-  choose(name) {
-    const current = this.menu?.current || '';
-    this.close(true);
-    if (name !== current) menuPick?.(name);
-  },
-  manage() {
-    this.close();
-    window.dispatchEvent(new CustomEvent('folder-statuses-manage'));
-  },
-});
-
-// Where a folder stands, asked once for the header and the « Client journey » of its page.
-const stageRequests = {};
-const stageOf = (folderId) => (stageRequests[folderId] ??= api.get(`/work-folders/${folderId}/processes`, {}, { errorHandler: false })
-  .then((response) => response.data.stage || null)
-  .catch(() => null));
-
 export function workFolderView() {
   // « Tracking » of a team or a client (trou n°10): what the viewer can read below it.
   // Trou n°13: the processes launched on the folder, step by step, and one to launch.
-  Alpine.store('folderStatuses', folderStatusStore());
-
-  // The one « change status » menu of the page (17/11), fixed to the screen beside the button that opened it.
-  Alpine.data('folderStatusMenu', () => ({
-    init() {
-      this.$watch('$store.folderStatuses.menu', (menu) => {
-        if (!menu) return;
-        this.$nextTick(() => {
-          this.place();
-          (this.$el.querySelector('input') || this.$el.querySelector('[aria-checked="true"]') || this.$el.querySelector('button'))?.focus();
-        });
-      });
-    },
-    place() {
-      if (this.$store.folderStatuses.menu && menuTrigger?.isConnected) position(this.$el, menuTrigger, { placement: 'bottom' });
-    },
-    /** Enter in the search field takes the first status shown. */
-    first() {
-      const { open, done } = this.$store.folderStatuses.sections();
-      const status = open[0] || done[0];
-      if (status) this.$store.folderStatuses.choose(status.name);
-    },
-  }));
-
-  // « Statuts des dossiers » (17/11): the list in two sections, reordered by dragging, colors, names, and the
-  // clients of a status removed handed to another one.
-  Alpine.data('folderStatusEditor', () => ({
-    rows: [],
-    targets: {},
-    removing: null,
-    target: '',
-    picking: null,
-    loading: false,
-    saving: false,
-    version: 0,
-    colors: STATUS_COLORS,
-    colorName(color) {
-      return { gray: __('Gray'), blue: __('Blue'), purple: __('Purple'), orange: __('Orange'), yellow: __('Yellow'), green: __('Green'), red: __('Red') }[color] || color;
-    },
-    async open() {
-      Object.assign(this, { rows: [], targets: {}, removing: null, picking: null, loading: true });
-      window.modal.open('folder-statuses');
-      try {
-        // The board says how many clients each status holds.
-        const { data } = await api.get('/work-folders/stages');
-        Alpine.store('folderStatuses').set(data);
-        const counts = {};
-        Object.values(data.folders || {}).forEach((where) => { counts[where.stage] = (counts[where.stage] || 0) + 1; });
-        this.rows = (data.statuses || []).map((status) => ({ ...status, key: status.id, count: counts[status.name] || 0 }));
-      } catch {
-        window.modal.close('folder-statuses');
-        return;
-      } finally {
-        this.loading = false;
-      }
-      if (!this.rows.length) this.add('open');
-    },
-    section(done) {
-      return this.rows.filter((row) => isDone(row) === done);
-    },
-    add(done) {
-      const open = this.section(false).length;
-      const row = {
-        key: 'new-' + Math.random().toString(36).slice(2), id: '', name: '', count: 0,
-        color: done ? 'green' : STATUS_COLORS[open % 5], group: done ? 'won' : 'open',
-      };
-      this.rows = done ? [...this.rows, row] : [...this.section(false), row, ...this.section(true)];
-      this.$nextTick(() => document.getElementById(`folder-status-${row.key}`)?.focus());
-    },
-    /** A row dropped in a section, at a place: an open one dropped among the finished counts as won. */
-    reorder(key, at, done) {
-      const row = this.rows.find((one) => one.key === key);
-      if (!row) return;
-      const moved = { ...row, group: done ? (isDone(row) ? row.group : 'won') : 'open' };
-      const rest = this.rows.filter((one) => one.key !== key);
-      const open = rest.filter((one) => !isDone(one));
-      const finished = rest.filter(isDone);
-      (done ? finished : open).splice(at, 0, moved);
-      this.rows = [...open, ...finished];
-      // Drawn again from scratch: the dragged line was moved by hand, under Alpine's feet.
-      this.version++;
-    },
-    usage(row) {
-      if (!row.count) return __('no client');
-      return row.count === 1 ? __('1 client') : __(':count clients', { ':count': row.count });
-    },
-    remove(row) {
-      if (row.count) {
-        this.removing = row.key;
-        this.target = '';
-        return;
-      }
-      this.drop(row, null);
-    },
-    drop(row, target) {
-      if (row.id) this.targets = { ...this.targets, [row.id]: target || null };
-      this.rows = this.rows.filter((one) => one.key !== row.key);
-      this.removing = null;
-    },
-    /** Where the clients of a removed status may go: a status already saved (a new one has no id yet). */
-    targetsFor(row) {
-      return this.rows.filter((one) => one.id && one.key !== row.key);
-    },
-    canSave() {
-      const names = this.rows.map((row) => row.name.trim().toLowerCase());
-      return !this.saving && !this.loading && names.every(Boolean) && new Set(names).size === names.length;
-    },
-    async save() {
-      if (!this.canSave()) return;
-      this.saving = true;
-      const statuses = this.rows.map((row) => ({ ...(row.id ? { id: row.id } : {}), name: row.name.trim(), color: row.color, group: row.group }));
-      const moves = statusMoves(this.targets, this.rows.map((row) => row.id).filter(Boolean));
-      try {
-        const { data } = await api.put('/work-folders/statuses', { statuses, moves });
-        Alpine.store('folderStatuses').set(data);
-        window.modal.close('folder-statuses');
-        window.dispatchEvent(new CustomEvent('folder-statuses-changed'));
-        toast.success(__('The statuses are saved.'));
-      } finally {
-        this.saving = false;
-      }
-    },
-  }));
-
-  // Where the folder stands (07/11), as its processes last set it: shown under its name. 17/11: as a status,
-  // changed from its menu by whoever may edit the folder, and told as the way the client went.
-  Alpine.data('folderStage', (folderId) => ({
-    folderId,
-    stage: null,
-    async init() {
-      Alpine.store('folderStatuses').load();
-      this.stage = await stageOf(folderId);
-    },
-    async reload() {
-      delete stageRequests[folderId];
-      this.stage = await stageOf(folderId);
-    },
-    status() {
-      return this.stage ? Alpine.store('folderStatuses').of(this.stage.stage) : null;
-    },
-    /** « since 12 days · set by the process “Nouveau prospect” » */
-    origin() {
-      if (!this.stage) return '';
-      const days = daysSince(this.stage.at);
-      const since = days === null ? '' : days < 1 ? __('since today') : days === 1 ? __('since 1 day') : __('since :count days', { ':count': days });
-      const by = this.stage.process
-        ? __('set by the process “:name”', { ':name': this.stage.process })
-        : (this.stage.by ? __('set by hand by :name', { ':name': this.stage.by }) : __('set by hand'));
-      return [since, by].filter(Boolean).join(' · ');
-    },
-    journey() {
-      return statusJourney(Alpine.store('folderStatuses').list, this.stage?.history || [], this.stage?.stage || '');
-    },
-    stepText(step) {
-      const day = step.at ? new Date(step.at * 1000).toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'short' }) : '';
-      if (step.state === 'next') return __('to come');
-      if (step.state === 'current' && !isDone(step.status)) return [day, __('in progress')].filter(Boolean).join(' · ');
-      return day;
-    },
-    openMenu(button) {
-      Alpine.store('folderStatuses').open('folder:' + folderId, button, this.stage?.stage || '', (name) => this.change(name));
-    },
-    async change(name) {
-      try {
-        const response = await api.post(`/work-folders/${folderId}/stage`, { stage: name }, { errorHandler: false });
-        stageRequests[folderId] = Promise.resolve(response.data.stage || null);
-        window.dispatchEvent(new CustomEvent('folder-stage-changed', { detail: { folderId, stage: response.data.stage || null } }));
-      } catch (error) {
-        toast.error(error?.response?.data?.message || __('The stage didn’t change: you may not have the right to edit this folder.'));
-      }
-    },
-  }));
-
   // « Since 2 days · reminder on 24 Nov » (lot 4, 16/11): how long a step under way has waited, its next reminder.
   const waitedText = (step) => {
     if (!step?.started_at) return '';
@@ -1160,15 +920,6 @@ export function workFolderView() {
     selectedFolderId: null,
     selectedFolder: null,
     view: 'tree',
-    // The board by stage (08/11): the stages in order, and where each folder stands.
-    board: { stages: [], folders: {} },
-    // The card being dragged on the board, and the column under it (08/11).
-    dragging: null,
-    dropOn: null,
-    // The clients with no status (pipeline, 10/11): a narrow strip first, opened into a column on demand (17/11).
-    showUnstaged: false,
-    // The list sorted by status, in the order of the list of statuses (17/11).
-    statusSort: false,
     expanded: {},
     sort: 'recent',
     isLoading: true,
@@ -1206,9 +957,7 @@ export function workFolderView() {
       if (['client', 'project', 'team'].includes(type)) {
         this.typeFilter = type;
       }
-      const requestedView = params.get('layout') === 'stages'
-        ? 'stages'
-        : (params.get('show') || params.get('view') || this.viewFromLegacyType(type) || this.view);
+      const requestedView = params.get('show') || params.get('view') || this.viewFromLegacyType(type) || this.view;
       this.view = this.normalizeView(requestedView);
       this.query = params.get('query') || '';
       if (requestedView !== this.view || params.has('view')) {
@@ -1216,9 +965,6 @@ export function workFolderView() {
       }
       this.fetch({ reset: true });
       this.fetchRootFolders();
-      Alpine.store('folderStatuses').load();
-      // A status renamed or removed takes its clients along (17/11): the page reads them again.
-      window.addEventListener('folder-statuses-changed', () => this.fetch({ reset: true }));
       // Back from the folder just created (16/11): the browser shows the list it kept, without it.
       window.addEventListener('avatawork:bfcache-restored', () => {
         this.fetch({ reset: true });
@@ -1242,19 +988,6 @@ export function workFolderView() {
       }
 
       const requestId = ++this.fetchRequestId;
-
-      if (this.view === 'stages') {
-        this.isLoading = true;
-        return api.get('/work-folders/stages', this.showUnstaged ? { unstaged: 1 } : {})
-          .then((response) => {
-            if (requestId !== this.fetchRequestId) return;
-            this.board = response.data;
-            Alpine.store('folderStatuses').set(response.data);
-          })
-          .finally(() => {
-            if (requestId === this.fetchRequestId) this.isLoading = false;
-          });
-      }
 
       if (reset) {
         this.isLoading = true;
@@ -1333,7 +1066,7 @@ export function workFolderView() {
     onFilters(detail = {}) {
       const query = detail.query || '';
       const type = detail.type || '';
-      const view = detail.layout === 'stages' ? 'stages' : (detail.show || 'tree');
+      const view = detail.show || 'tree';
       const typeChanged = type !== this.typeFilter;
       this.typeFilter = type;
       if (view !== this.view) {
@@ -1408,174 +1141,12 @@ export function workFolderView() {
         return 'tree';
       }
 
-      const views = ['tree', 'actionable', 'recent', 'stages', 'shared_with_me', 'trash'];
+      const views = ['tree', 'actionable', 'recent', 'shared_with_me', 'trash'];
       return views.includes(view) ? view : 'tree';
     },
 
     viewFromLegacyType(type) {
       return ['client', 'project', 'system'].includes(type) ? 'tree' : null;
-    },
-
-    /**
-     * The pipeline (10/11, after Yves found the board unclear): the clients only, a column per status in the
-     * order of the list of statuses (17/11), the finished ones (won, lost) together in a last quieter column.
-     * Each card says how far its process has gone, what is under way and who holds it.
-     */
-    pipeline() {
-      const named = Object.fromEntries(this.rootFolders.map((folder) => [folder.id, folder]));
-      const placed = Object.entries(this.board.folders || {})
-        .filter(([id]) => named[id]?.type === 'client' && this.onBoard(named[id]))
-        .map(([id, where]) => ({
-          ...named[id], ...where, href: `/app/work-folders/${id}`, since: where.at,
-          stats: { run: where.run || null, late_tasks_count: where.late_tasks_count || 0, people: where.people || [] },
-        }))
-        .sort((left, right) => (right.since || 0) - (left.since || 0));
-
-      return boardColumns(this.board.statuses || [], this.board.stages || [], placed);
-    },
-
-    /** Under a card's name: its process and step, where its status came from, or its team. */
-    cardLine(folder) {
-      const run = this.runOf(folder);
-      if (run) {
-        return `${run.name} · ` + __('step :current of :total', { ':current': Math.min(run.done + 1, run.total), ':total': run.total });
-      }
-      if (folder.stage) return folder.process || __('Added by hand');
-
-      return folder.path !== folder.name ? folder.path.split(' / ').slice(0, -1).join(' / ') : '';
-    },
-
-    /** « since 6 d » on a card. */
-    cardSince(folder) {
-      const days = daysSince(folder.since);
-      if (days === null) return '';
-      return days === 0 ? __('since today') : __('since :count d', { ':count': days });
-    },
-
-    /** « Won on 12 Nov » on a finished card. */
-    cardEnded(folder) {
-      const day = folder.since ? new Date(folder.since * 1000).toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'short' }) : '';
-      return day ? __(':status on :date', { ':status': folder.stage, ':date': day }) : folder.stage;
-    },
-
-    /** The status menu of a card, a line, or anything else on this page that says where a client stands. */
-    openStatusMenu(folderId, current, button) {
-      Alpine.store('folderStatuses').open(folderId, button, current, (name) => this.placeFolder(folderId, name));
-    },
-
-    onBoard(folder) {
-      const query = this.query.trim().toLowerCase();
-
-      return !query || folder.path.toLowerCase().includes(query);
-    },
-
-    unstaged() {
-      return this.rootFolders
-        .filter((folder) => folder.type === 'client' && !this.board.folders?.[folder.id] && this.onBoard(folder))
-        .map((folder) => ({ ...folder, href: `/app/work-folders/${folder.id}`, stats: this.board.others?.[folder.id] || {} }));
-    },
-
-    /** The clients the board shows, by id, and the words of its sheet. */
-    boardNamed() {
-      return Object.fromEntries(this.rootFolders.filter((folder) => folder.type === 'client' && this.onBoard(folder)).map((folder) => [folder.id, folder]));
-    },
-
-    boardWords() {
-      return {
-        head: [__('Folder'), p__('tracking', 'Stage'), __('Since'), __('Process under way'), __('Step under way'), __('With')],
-        yes: p__('process', 'Yes'), no: p__('process', 'No'),
-        day: (at) => new Date(at * 1000).toLocaleDateString(document.documentElement.lang || undefined),
-      };
-    },
-
-    /** The board handed out as a sheet (11/11): the clients shown, their answers and the date of each status. */
-    async exportBoard() {
-      const board = this.view === 'stages' ? this.board : (await api.get('/work-folders/stages')).data;
-      const lines = boardSheet(board, this.boardNamed(), this.boardWords());
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(new Blob([sheetText(lines)], { type: 'text/csv;charset=utf-8' }));
-      link.download = __('folders-tracking') + '.csv';
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-    },
-
-    /** The « No status » strip opened into a column, or closed; its cards' figures are fetched the first time (10/11). */
-    toggleUnstaged() {
-      this.showUnstaged = !this.showUnstaged;
-      if (!this.showUnstaged || Object.keys(this.board.others || {}).length) return;
-      // Asked for quietly: the board stays in place while the figures come.
-      api.get('/work-folders/stages', { unstaged: 1 })
-        .then((response) => { this.board = { ...this.board, others: response.data.others || {} }; })
-        .catch(() => {});
-    },
-
-    /** The list's lines in the order of the statuses (17/11), each opened folder kept under its parent. */
-    listFolders() {
-      if (!this.statusSort) return this.folders;
-      const statuses = Alpine.store('folderStatuses').list;
-      const rank = (folder) => {
-        const at = statuses.findIndex((status) => status.name === statusOf(statuses, folder.stats?.stage)?.name);
-        return at < 0 ? (folder.stats?.stage ? statuses.length : statuses.length + 1) : at;
-      };
-      let top = 0;
-
-      return this.folders
-        .map((folder, at) => {
-          if (!folder._depth) top = rank(folder);
-          return { folder, top, at };
-        })
-        .sort((one, other) => one.top - other.top || one.at - other.at)
-        .map((line) => line.folder);
-    },
-
-    canEditFolder(folder) {
-      return folder.access?.capabilities?.edit !== false;
-    },
-
-    /** A line's status changed from its pill (17/11). */
-    openListStatus(folder, button) {
-      Alpine.store('folderStatuses').open(folder.id, button, folder.stats?.stage || '', async (stage) => {
-        try {
-          const response = await api.post(`/work-folders/${folder.id}/stage`, { stage }, { errorHandler: false });
-          const line = this.folders.find((one) => one.id === folder.id);
-          if (line) line.stats = { ...line.stats, stage: response.data.stage?.stage || null, stage_at: response.data.stage?.at || null };
-        } catch (error) {
-          toast.error(error?.response?.data?.message || __('The stage didn’t change: you may not have the right to edit this folder.'));
-        }
-      });
-    },
-
-    /** « 6 days » in the list's « Since » column. */
-    listSince(folder) {
-      const days = daysSince(folder.stats?.stage_at);
-      if (days === null || !folder.stats?.stage) return '';
-      return days < 1 ? __('today') : days === 1 ? __('1 day') : __(':count days', { ':count': days });
-    },
-
-    /** A folder moved to another column, by hand (08/11): shown at once, put back if the server refuses. */
-    async placeFolder(folderId, stage) {
-      // The card dropped is drawn again in its new column: its own « dragend » never comes (10/11).
-      this.dragging = null;
-      if (!folderId || (this.board.folders?.[folderId]?.stage || '') === stage) return;
-      const before = this.board.folders[folderId];
-      const folders = { ...this.board.folders };
-      // The card keeps its figures (process, tasks, people) while its status changes.
-      const figures = before || this.board.others?.[folderId] || {};
-      if (stage) folders[folderId] = { ...figures, stage, process: '', by: '', at: Math.floor(Date.now() / 1000) };
-      else delete folders[folderId];
-      this.board = { ...this.board, folders };
-      try {
-        const response = await api.post(`/work-folders/${folderId}/stage`, { stage }, { errorHandler: false });
-        const placed = { ...this.board.folders };
-        if (response.data.stage) placed[folderId] = { ...figures, ...response.data.stage };
-        this.board = { ...this.board, folders: placed };
-      } catch (error) {
-        const back = { ...this.board.folders };
-        if (before) back[folderId] = before;
-        else delete back[folderId];
-        this.board = { ...this.board, folders: back };
-        toast.error(error?.response?.data?.message || __('The stage didn’t change: you may not have the right to edit this folder.'));
-      }
     },
 
     hasChildren(folder) {
@@ -1639,8 +1210,6 @@ export function workFolderView() {
       params.delete('type');
       if (this.view === 'trash') {
         params.set('view', 'trash');
-      } else if (this.view === 'stages') {
-        params.set('layout', 'stages');
       } else if (this.view && this.view !== 'tree') {
         params.set('show', this.view);
       }

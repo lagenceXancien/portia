@@ -73,7 +73,6 @@ final class ProcessTags
         'sous-dossiers' => 'subfolders', 'sous dossiers' => 'subfolders', 'subfolders' => 'subfolders',
         'ranger dans' => 'team', 'equipe' => 'team', 'team' => 'team', 'put in' => 'team',
         'compte rendu' => 'report', 'report' => 'report',
-        'statut du dossier' => 'stage', 'statut' => 'stage', 'etape du dossier' => 'stage', 'etape' => 'stage', 'folder stage' => 'stage', 'stage' => 'stage',
         'demarre' => 'starts', 'starts' => 'starts', 'starts when' => 'starts',
         'interdit' => 'forbidden', 'interdits' => 'forbidden', 'forbidden' => 'forbidden', 'sauf' => 'forbidden',
         'delais' => 'working', 'les delais' => 'working', 'deadlines' => 'working',
@@ -127,7 +126,7 @@ final class ProcessTags
     {
         $read = [
             'name' => '', 'description' => '', 'launched_by' => [], 'then' => '', 'ask' => [], 'starts' => null,
-            'stage' => '', 'phases' => [], 'working_days' => false,
+            'phases' => [], 'working_days' => false,
             'segments' => [], 'notes' => [],
         ];
         $prose = '';
@@ -443,7 +442,6 @@ final class ProcessTags
             $read['then'] = $step['next'] ?? $read['then'];
             $read['ask'] = $step['ask'] ?? $read['ask'];
             $read['starts'] = $step['starts'] ?? $read['starts'];
-            $read['stage'] = $step['stage'] ?? $read['stage'];
             $read['working_days'] = $read['working_days'] || ($step['working_days'] ?? false);
 
             return null;
@@ -645,9 +643,6 @@ final class ProcessTags
                 break;
             case 'launched_by':
                 $step['launched_by'] = $names;
-                break;
-            case 'stage':
-                $step['stage'] = mb_substr($value, 0, 60);
                 break;
             case 'working':
                 $step['working_days'] = self::working($value);

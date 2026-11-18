@@ -100,11 +100,9 @@ class WorkFolderResource implements JsonSerializable
                 'contacts_count' => (int) ($this->stats['contacts_count'] ?? 0),
                 'last_activity_at' => new DateTimeResource($this->stats['last_activity_at'] ?? null),
             ];
-            // Lot 4 (09/11): where the folder stands, for the list's columns.
+            // Lot 4 (09/11): the process under way and the tasks, for the list's columns.
             if (array_key_exists('run', $this->stats)) {
                 $data['stats'] += [
-                    'stage' => $this->stats['stage'] ?? null,
-                    'stage_at' => $this->stats['stage_at'] ?? null,
                     'run' => $this->stats['run'] ?? null,
                     'tasks_count' => (int) ($this->stats['tasks_count'] ?? 0),
                     'late_tasks_count' => (int) ($this->stats['late_tasks_count'] ?? 0),

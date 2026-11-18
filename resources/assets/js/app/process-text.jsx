@@ -51,7 +51,6 @@ export function words() {
         team: p__('process-tag', 'put in'),
         silentWays: { yes: p__('process-tag', 'approved'), no: p__('process-tag', 'changes asked'), refused: p__('process-tag', 'refused') },
         forbidden: p__('process-tag', 'forbidden'),
-        stage: p__('process-tag', 'folder stage'),
         deadlines: p__('process-tag', 'deadlines'),
         workingDays: p__('process-tag', 'working days'),
         phase: p__('process-tag', 'Phase'),
@@ -157,7 +156,6 @@ export function toText(process, choices, agents) {
     if (process.description) head.push(`${w.description} : ${process.description}`);
     const alone = startsText(process.starts);
     if (alone) head.push(`${w.starts} : ${alone.charAt(0).toLowerCase()}${alone.slice(1)}`);
-    if (process.stage?.trim()) head.push(`${w.stage} : ${process.stage.trim()}`);
     if (process.working_days) head.push(`${w.deadlines} : ${w.workingDays}`);
     if (process.launched_by?.length) head.push(`${w.launchedBy} : ${process.launched_by.map(named).join(', ')}`);
     const next = process.then && (choices.processes || []).find((other) => other.id === process.then);
@@ -215,7 +213,6 @@ export function toText(process, choices, agents) {
         if (config.optional) parts.push(`${w.optional} : ${w.yesWord}`);
         if (config.on_demand) parts.push(`${w.onDemand} : ${w.yesWord}`);
         if (config.when) parts.push(`${w.when} : ${eventWords()[config.when]}`);
-        if (config.stage?.trim()) parts.push(`${w.stage} : ${config.stage.trim()}`);
         if (node.type === 'wait') {
             const what = config.event
                 ? eventWords()[config.event]
