@@ -670,32 +670,6 @@ conversation,
 					</div>
 				</div>
 			</modal-element>
-<<<<<<< HEAD
-
-			{# « Present to the client » (e25): a new presentation of the folder, or the page added to its latest one. #}
-			<modal-element name="editor-present-modal">
-				<div class="flex flex-col gap-6 modal">
-					<div class="flex gap-4 justify-between items-start">
-						<div class="min-w-0">
-							<h2 class="text-xl">{{ __('Present to the client') }}</h2>
-							<p class="mt-1 text-sm text-content-dimmed">{{ __('The page’s text and media become a presentation of its folder; the instructions and grey hints stay here. The client’s view opens next, nothing is sent.') }}</p>
-						</div>
-						{% include "/snippets/modal-close.twig" %}
-					</div>
-
-					<template x-if="!document?.work_folder?.id">
-						<p class="box text-sm text-content-dimmed">{{ __('Put the document in a folder to present it.') }}</p>
-					</template>
-
-					<div class="flex flex-wrap gap-2 justify-end" x-show="document?.work_folder?.id">
-						<button type="button" class="button button-outline" :processing="presenting" @click="presentDocument('append')">{{ __('Add to the folder’s presentation') }}</button>
-						<button type="button" class="button" :processing="presenting" @click="presentDocument('new')">
-							{% include "/snippets/spinner.twig" %}
-							<i class="ti ti-presentation"></i>{{ __('New presentation') }}
-						</button>
-					</div>
-				</div>
-			</modal-element>
 
 			{# A task from the passage selected (lot 3). #}
 			{% import "/snippets/task-fields.twig" as taskFields %}
@@ -739,8 +713,6 @@ conversation,
 					</x-form>
 				</template>
 			</modal-element>
-=======
->>>>>>> origin/main
 		</div>
 
 		{# Below 1024px the chat is a sheet: the document keeps the screen. #}
