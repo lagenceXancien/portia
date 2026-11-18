@@ -1884,28 +1884,28 @@ test('The windows share one look, and a long one keeps its actions in sight', as
     await page.waitForTimeout(300);
     await page.screenshot({ path: `test-results/modals/${name}.png` });
   };
-  for (const name of ['work-folder-profile', 'work-folder-move', 'work-folder-item', 'work-folder-web-import', 'work-folder-link', 'work-folder-trash-modal', 'new-workspace', 'shortcuts', 'usage-credits']) {
+  for (const name of ['work-folder-profile', 'work-folder-move', 'work-folder-web-import', 'work-folder-link', 'work-folder-trash-modal', 'new-workspace', 'shortcuts', 'usage-credits']) {
     await show(name);
   }
 
   // The note's window is taller than the screen: « Enregistrer » is in sight without scrolling.
-  await show('work-folder-person');
-  const save = page.locator('modal-element[name="work-folder-person"]').getByRole('button', { name: 'Enregistrer' });
+  await show('work-folder-item');
+  const save = page.locator('modal-element[name="work-folder-item"]').getByRole('button', { name: 'Enregistrer' });
   await expect(save).toBeInViewport({ ratio: 1 });
   // Its two actions sit on the right, the main one last.
-  const cancel = page.locator('modal-element[name="work-folder-person"]').getByRole('button', { name: 'Annuler' });
+  const cancel = page.locator('modal-element[name="work-folder-item"]').getByRole('button', { name: 'Annuler' });
   expect((await cancel.boundingBox())!.x).toBeLessThan((await save.boundingBox())!.x);
   expect((await save.boundingBox())!.width).toBeLessThan(260);
 
   // The same card in the dark, then as a sheet on a phone: the actions stack, the main one on top.
   await page.evaluate(() => { document.documentElement.dataset.mode = 'dark'; });
-  await page.screenshot({ path: 'test-results/modals/dark-work-folder-person.png' });
+  await page.screenshot({ path: 'test-results/modals/dark-work-folder-item.png' });
   await show('work-folder-trash-modal');
   await page.screenshot({ path: 'test-results/modals/dark-work-folder-trash-modal.png' });
   await page.evaluate(() => { document.documentElement.dataset.mode = 'light'; });
   await page.setViewportSize({ width: 390, height: 760 });
-  await show('work-folder-person');
-  await page.screenshot({ path: 'test-results/modals/phone-work-folder-person.png' });
+  await show('work-folder-item');
+  await page.screenshot({ path: 'test-results/modals/phone-work-folder-item.png' });
   await expect(save).toBeInViewport({ ratio: 1 });
   expect((await save.boundingBox())!.y).toBeLessThan((await cancel.boundingBox())!.y);
   expect(errors).toEqual([]);

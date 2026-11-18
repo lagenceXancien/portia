@@ -35,7 +35,6 @@ final class FolderTrackingTest extends TestCase
 
         $team = new WorkFolderEntity($workspace, WorkFolderType::TEAM, 'North', $owner);
         $acme = (new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Acme', $owner))->setParent($team);
-        $acme->setMonthlyCreditBudget(100);
         $beta = (new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Beta', $owner))->setParent($team);
         $site = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Website', $owner))->setParent($acme);
         $launch = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Launch', $owner))->setParent($beta);
@@ -67,7 +66,6 @@ final class FolderTrackingTest extends TestCase
         self::assertSame(['open' => 3, 'late' => 1, 'week' => 1, 'credits' => 40.0], $forAna['totals']);
         self::assertSame(['Mockup'], array_column($forAna['late'], 'title'));
         self::assertSame(['Copy'], array_column($forAna['week'], 'title'));
-        self::assertSame(100.0, (float) $forAna['rows'][0]['budget']);
         self::assertSame(['Ana Lopez', 'Preset Tester'], array_column($forAna['people'], 'name'), 'the late first');
 
         $forOwner = $tracking->build($team, $owner, $now);

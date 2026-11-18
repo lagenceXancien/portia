@@ -153,7 +153,7 @@ final class MissionTools implements MissionToolRegistryInterface
             return ['handler' => 'portia', 'read_only' => false, 'credits' => 0, 'label' => self::DOOR_LABELS[$name]]
                 + ($name === self::CONFIRM ? ['asks' => true] : [])
                 + ['description' => ($name === self::WRITE
-                    ? 'Crée ou modifie quelque chose dans Portia (POST, PUT, PATCH) à une adresse trouvée par find_in_portia (cherche « create », « update »…), avec les droits de la personne qui a lancé ce travail : une note, une tâche, un contact, un document… '
+                    ? 'Crée ou modifie quelque chose dans Portia (POST, PUT, PATCH) à une adresse trouvée par find_in_portia (cherche « create », « update »…), avec les droits de la personne qui a lancé ce travail : une note, une tâche, un document… '
                     : 'Même chose que write_in_portia, pour ce qui demande toujours l\'accord de la personne : supprimer (DELETE), partager, déplacer, publier, envoyer, mettre à la corbeille, ou une partie de Portia que la fiche règle « avec accord ». ')
                     . 'body = exactement les champs que donne fields dans find_in_portia (un autre nom est ignoré) ; en cas d\'erreur, la réponse dit lesquels. Ne dis jamais qu\'une modification est faite avant que sa réponse le confirme (statut 2xx).',
                 'parameters' => ['type' => 'object', 'required' => ['what', 'method', 'path'], 'additionalProperties' => false, 'properties' => [
@@ -169,7 +169,7 @@ final class MissionTools implements MissionToolRegistryInterface
             'handler' => 'portia', 'read_only' => true, 'preauthorized' => true, 'credits' => 0, 'label' => self::DOOR_LABELS[$name],
             'description' => 'Trouve ce que Portia sait faire sur un sujet : les adresses de son API (GET pour lire, POST, PUT, PATCH, '
                 . 'DELETE pour modifier) dont le chemin ou le nom contient tous les mots donnés (en anglais : "folder items", "tasks", '
-                . '"contacts", "create task"…). Une adresse avec {accolades} attend un identifiant trouvé par une autre. '
+                . '"documents", "create task"…). Une adresse avec {accolades} attend un identifiant trouvé par une autre. '
                 . 'Pour une modification, fields donne les champs attendus et leurs règles (required = obligatoire, in: = valeurs permises). '
                 . 'Puis read_in_portia, write_in_portia ou write_with_approval_in_portia.',
             'parameters' => ['type' => 'object', 'required' => ['query'], 'additionalProperties' => false,
@@ -177,7 +177,7 @@ final class MissionTools implements MissionToolRegistryInterface
         ] : [
             'handler' => 'portia', 'read_only' => true, 'preauthorized' => true, 'credits' => 0, 'label' => self::DOOR_LABELS[$name],
             'description' => 'Lit une adresse de Portia trouvée par find_in_portia (GET), avec les droits de la personne qui a lancé '
-                . 'ce travail : dossiers, tâches, notes, documents, contacts, processus, réunions… Remplace les {accolades} par de '
+                . 'ce travail : dossiers, tâches, notes, documents, processus, réunions… Remplace les {accolades} par de '
                 . 'vrais identifiants. Lecture seule. Un refus (403, 404) se dit, il ne se contourne pas.',
             'parameters' => ['type' => 'object', 'required' => ['path'], 'additionalProperties' => false, 'properties' => [
                 'path' => ['type' => 'string', 'minLength' => 5, 'maxLength' => 300, 'description' => 'Une adresse sous /api/.'],

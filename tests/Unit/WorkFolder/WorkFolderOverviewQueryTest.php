@@ -11,7 +11,6 @@ use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Shared\Domain\ValueObjects\Id;
 use Tests\Support\Fixtures;
-use Tests\Support\InMemoryWorkFolderContactRepository;
 use Tests\Support\InMemoryWorkFolderItemRepository;
 use Tests\Support\InMemoryWorkFolderRepository;
 use Tests\Support\InMemoryWorkFolderTaskRepository;
@@ -176,7 +175,6 @@ final class WorkFolderOverviewQueryTest extends TestCase
             $folders,
             new InMemoryWorkFolderItemRepository(),
             $links,
-            new InMemoryWorkFolderContactRepository(),
             $tasks,
             $projects,
             $entityManager,

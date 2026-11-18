@@ -7,14 +7,12 @@ namespace WorkFolder\Infrastructure;
 use Application;
 use Override;
 use Shared\Infrastructure\BootstrapperInterface;
-use WorkFolder\Domain\Repositories\WorkFolderContactRepositoryInterface;
 use WorkFolder\Domain\Repositories\WorkFolderContextBlockRepositoryInterface;
 use WorkFolder\Domain\Repositories\WorkFolderItemRepositoryInterface;
 use WorkFolder\Domain\Repositories\WorkFolderLinkRepositoryInterface;
 use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
 use WorkFolder\Domain\Repositories\WorkFolderTaskRepositoryInterface;
 use WorkFolder\Domain\Repositories\WorkFolderWorkRepositoryInterface;
-use WorkFolder\Infrastructure\Repositories\DoctrineOrm\WorkFolderContactRepository;
 use WorkFolder\Infrastructure\Repositories\DoctrineOrm\WorkFolderContextBlockRepository;
 use WorkFolder\Infrastructure\Repositories\DoctrineOrm\WorkFolderItemRepository;
 use WorkFolder\Infrastructure\Repositories\DoctrineOrm\WorkFolderLinkRepository;
@@ -35,11 +33,6 @@ class WorkFolderModuleBootstrapper implements BootstrapperInterface
         $this->app->set(
             WorkFolderRepositoryInterface::class,
             WorkFolderRepository::class
-        );
-
-        $this->app->set(
-            WorkFolderContactRepositoryInterface::class,
-            WorkFolderContactRepository::class
         );
 
         $this->app->set(
