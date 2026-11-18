@@ -7,7 +7,7 @@
 
 <div class="flex flex-col gap-4">
 	<div class="flex justify-between items-center gap-2">
-		<h4 x-text="item.type === 'project' ? `{{ p__('heading', 'Project context') }}` : `{{ p__('heading', 'Client profile') }}`"></h4>
+		<h4 x-text="item.type === 'project' ? `{{ p__('heading', 'Project context') }}` : `{{ p__('heading', 'Team') }}`"></h4>
 
 		<button type="button" class="text-sm text-content-dimmed hover:text-content" @click="openEditFolderProfile()">
 			{{ p__('button', 'Edit') }}
@@ -16,19 +16,11 @@
 
 	<p class="text-sm whitespace-pre-line break-words" :class="item.summary || item.client_profile?.primary_need ? '' : 'text-content-dimmed'" x-text="folderContextText()"></p>
 
-	<template x-if="item.client_profile?.industry">
-		{{ stats.row(p__('label', 'Activity'), 'item.client_profile.industry') }}
+	<template x-if="item.root_project && item.root_project.id !== item.id">
+		{{ stats.row(p__('label', 'Project'), 'item.root_project.name', null, '`/app/work-folders/${item.root_project.id}`') }}
 	</template>
 
-	<template x-if="item.client_profile?.website">
-		{{ stats.row(p__('label', 'Website'), 'item.client_profile.website', null, 'item.client_profile.website') }}
-	</template>
-
-	<template x-if="item.root_client">
-		{{ stats.row(p__('label', 'Client'), 'item.root_client.name', null, '`/app/work-folders/${item.root_client.id}`') }}
-	</template>
-
-	<template x-if="item.parent && item.parent.id !== item.root_client?.id">
+	<template x-if="item.parent && item.parent.id !== item.root_project?.id">
 		{{ stats.row(p__('label', 'In folder'), 'item.parent.name', null, 'parentFolderHref()') }}
 	</template>
 
@@ -41,11 +33,11 @@
 	<h4>{{ p__('heading', 'Insights') }}</h4>
 
 	<div class="grid grid-cols-2 gap-1">
-		<template x-if="item.type === 'client' || children.length > 0">
+		<template x-if="item.type === 'team' || children.length > 0">
 			{{ stats.tile(p__('heading', 'Subfolders'), 'children.length') }}
 		</template>
 
-		<template x-if="item.type === 'client'">
+		<template x-if="item.type === 'team'">
 			{{ stats.tile(__('Open tasks'), 'totalOpenChildTasks()') }}
 		</template>
 
@@ -59,54 +51,12 @@
 
 		{{ stats.tile(p__('heading', 'Linked items'), 'links.length') }}
 
-		<template x-if="clientCompanyId()">
-			{{ stats.tile(p__('heading', 'Contacts'), 'people.length') }}
-		</template>
 	</div>
 </div>
 
-<template x-if="clientCompanyId()">
-	<div class="flex flex-col gap-2">
-		<div class="flex justify-between items-center gap-2">
-			<h4>{{ p__('heading', 'Client contacts') }}</h4>
-
-			<div class="flex gap-3 items-center text-sm text-content-dimmed">
-				<button type="button" class="hover:text-content" x-show="people.length > 0" @click="openPeopleList()">{{ p__('button', 'Manage') }}</button>
-				<button type="button" class="hover:text-content" @click="openCreatePerson()">{{ p__('button', 'Add') }}</button>
-			</div>
-		</div>
-
-		<template x-if="loading.people">
-			<div class="h-14 box loading"></div>
-		</template>
-
-		<template x-if="!loading.people && people.length === 0">
-			<p class="text-sm text-content-dimmed">{{ __('No client contacts added.') }}</p>
-		</template>
-
-		<div class="flex flex-col gap-1">
-			<template x-for="person in compactPeople(3)" :key="person.id">
-				<button type="button" class="flex gap-3 items-center p-3 min-w-0 text-sm text-start box hover:border-line" @click="openEditPerson(person)">
-					<x-avatar class="avatar-sm" :title="person.name"></x-avatar>
-
-					<span class="min-w-0 grow">
-						<span class="flex gap-2 items-center min-w-0">
-							<span class="truncate" x-text="person.name"></span>
-							<span class="badge shrink-0" x-show="person.is_primary">{{ p__('label', 'Primary') }}</span>
-						</span>
-						<span class="block text-xs truncate text-content-dimmed" x-text="person.role || person.email || person.phone || `{{ __('Client contact') }}`"></span>
-					</span>
-				</button>
-			</template>
-		</div>
-
-		<p class="text-xs text-content-dimmed" x-show="people.length > 3" x-text="overflowCountLabel(people.length - 3)"></p>
-	</div>
-</template>
-
 <template x-if="item.type === 'project' && projectSiblings().length > 1">
 	<div class="flex flex-col gap-2">
-		<h4 x-text="item.parent?.type === 'project' ? `{{ p__('heading', 'In the same folder') }}` : `{{ p__('heading', 'Folders for the same client') }}`">{{ p__('heading', 'Folders for the same client') }}</h4>
+		<h4 x-text="item.parent?.type === 'project' ? `{{ p__('heading', 'In the same folder') }}` : `{{ p__('heading', 'In the same team') }}`">{{ p__('heading', 'In the same team') }}</h4>
 
 		<div class="flex flex-col gap-1">
 			<template x-for="sibling in compactProjectSiblings(5)" :key="sibling.id">
@@ -118,15 +68,16 @@
 		</div>
 
 		<a class="text-xs text-content-dimmed hover:text-content" x-show="parentFolderHref()" :href="parentFolderHref()">
-			{{ p__('button', 'See client folders') }}
+			{{ p__('button', 'See the folder above') }}
 		</a>
 	</div>
 </template>
 
-{# Where the folder's credits went (t29): in Details since the folder's tabs went from eight to four (09/11). #}
-<hr>
-
-<div class="flex flex-col gap-3">
-	<h4>{{ p__('heading', 'Consumption') }}</h4>
-	{% include "/snippets/consumption.twig" with {url: '`/work-folders/${item.id}/consumption`'} %}
-</div>
+{# Where a team's credits went (t29). A project's open in « Crédits utilisés » from its header (lot 6 of « Projets »). #}
+<template x-if="item.type === 'team'">
+	<div class="flex flex-col gap-3">
+		<hr>
+		<h4>{{ p__('heading', 'Consumption') }}</h4>
+		{% include "/snippets/consumption.twig" with {url: '`/work-folders/${item.id}/consumption`'} %}
+	</div>
+</template>

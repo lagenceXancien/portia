@@ -306,7 +306,6 @@ export function clientPresentationView() {
     aiWriterAbort: null,
     aiWriterElement: null,
     share: {
-      contact_id: '',
       name: '',
       email: '',
       expires_at: '',
@@ -361,16 +360,6 @@ export function clientPresentationView() {
         asset.description,
         asset.type,
       ].some((value) => String(value || '').toLowerCase().includes(query)));
-    },
-
-    get contactsWithEmail() {
-      return this.assets
-        .filter((asset) => asset.source === 'client_contact' && asset.metadata?.email)
-        .map((asset) => ({
-          id: asset.metadata.contact_id,
-          name: asset.title,
-          email: asset.metadata.email,
-        }));
     },
 
     get analytics() {
@@ -886,19 +875,13 @@ export function clientPresentationView() {
     },
 
     shareRecipientPayload() {
-      const contactId = this.$refs.shareContactInput?.value ?? this.share.contact_id;
       const name = this.$refs.shareNameInput?.value ?? this.share.name;
       const email = this.$refs.shareEmailInput?.value ?? this.share.email;
 
-      this.share.contact_id = contactId;
       this.share.name = name;
       this.share.email = email;
 
-      return {
-        contact_id: contactId,
-        name,
-        email,
-      };
+      return { name, email };
     },
 
     hasExistingSharePassword() {

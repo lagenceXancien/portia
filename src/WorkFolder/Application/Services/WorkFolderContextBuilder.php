@@ -21,12 +21,10 @@ use Ai\Domain\ValueObjects\Visibility;
 use DateTimeInterface;
 use Shared\Domain\ValueObjects\MaxResults;
 use User\Domain\Entities\UserEntity;
-use WorkFolder\Domain\Entities\WorkFolderContactEntity;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\Entities\WorkFolderItemEntity;
 use WorkFolder\Domain\Entities\WorkFolderLinkEntity;
 use WorkFolder\Domain\Entities\WorkFolderTaskEntity;
-use WorkFolder\Domain\Repositories\WorkFolderContactRepositoryInterface;
 use WorkFolder\Domain\Repositories\WorkFolderItemRepositoryInterface;
 use WorkFolder\Domain\Repositories\WorkFolderLinkRepositoryInterface;
 use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
@@ -42,7 +40,6 @@ class WorkFolderContextBuilder
         private WorkFolderRepositoryInterface $folders,
         private WorkFolderItemRepositoryInterface $items,
         private WorkFolderLinkRepositoryInterface $links,
-        private WorkFolderContactRepositoryInterface $contacts,
         private WorkFolderTaskRepositoryInterface $tasks,
         private LibraryItemRepositoryInterface $libraryItems,
         private ?AccessDecisionService $access = null,
@@ -64,8 +61,8 @@ class WorkFolderContextBuilder
         if ($parent !== null && !$this->canRead($parent, $viewer)) {
             $parent = null;
         }
-        // The client is the top of the branch, however deep the folder sits.
-        $clientFolder = $folder->getRootClient();
+        // The Projet is the top of the branch, however deep the folder sits.
+        $clientFolder = $folder->getRootProject();
 
         return [
             'folder' => $this->folderPayload($folder),
@@ -229,28 +226,6 @@ class WorkFolderContextBuilder
                     $company['summary'] ?? null,
                 ])),
                 'score' => 70,
-            ];
-        }
-
-        foreach (($context['client_context']['contacts']['items'] ?? []) as $contact) {
-            $name = trim((string) ($contact['name'] ?? ''));
-            if ($name === '') {
-                continue;
-            }
-
-            $blocks[] = [
-                'id' => 'work_folder_client_contact:' . ($contact['id'] ?? md5($name)),
-                'type' => 'client_contact',
-                'title' => $name,
-                'text' => implode("\n", array_filter([
-                    'Client contact: ' . $name,
-                    ($contact['role'] ?? null) ? 'Role: ' . $contact['role'] : null,
-                    ($contact['email'] ?? null) ? 'Email: ' . $contact['email'] : null,
-                    ($contact['phone'] ?? null) ? 'Phone: ' . $contact['phone'] : null,
-                    ($contact['is_primary'] ?? false) ? 'Primary contact: yes' : null,
-                    ($contact['notes'] ?? null) ? 'Notes: ' . $contact['notes'] : null,
-                ])),
-                'score' => ($contact['is_primary'] ?? false) ? 66 : 54,
             ];
         }
 
@@ -489,7 +464,7 @@ class WorkFolderContextBuilder
         }
 
         if ($hasClientFolderContext) {
-            $signals[] = 'Client folder context is available for this folder';
+            $signals[] = 'Project context is available for this folder';
         }
 
         return $signals;
@@ -500,31 +475,8 @@ class WorkFolderContextBuilder
      */
     private function clientContextPayload(?WorkFolderEntity $clientFolder): ?array
     {
-        if (!$clientFolder || $clientFolder->getType() !== WorkFolderType::CLIENT) {
+        if (!$clientFolder) {
             return null;
-        }
-
-        $contactRepo = $this->contacts->filterByFolder($clientFolder);
-        $contactItems = [];
-        $primary = null;
-
-        foreach ($contactRepo->setMaxResults(new MaxResults(self::SNAPSHOT_LIMIT))->recentFirst() as $contact) {
-            /** @var WorkFolderContactEntity $contact */
-            $payload = [
-                'id' => (string) $contact->getId(),
-                'name' => $contact->getName(),
-                'email' => $contact->getEmail(),
-                'phone' => $contact->getPhone(),
-                'role' => $contact->getRole(),
-                'is_primary' => $contact->isPrimary(),
-                'notes' => $contact->getNotes(),
-            ];
-
-            $contactItems[] = $payload;
-
-            if ($contact->isPrimary() && $primary === null) {
-                $primary = $payload;
-            }
         }
 
         return [
@@ -535,11 +487,6 @@ class WorkFolderContextBuilder
                 'industry' => $clientFolder->getClientIndustry(),
                 'summary' => $clientFolder->getSummary(),
                 'primary_need' => $clientFolder->getClientPrimaryNeed(),
-            ],
-            'contacts' => [
-                'count' => $contactRepo->count(),
-                'primary' => $primary,
-                'items' => $contactItems,
             ],
         ];
     }

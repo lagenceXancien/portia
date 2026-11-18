@@ -29,7 +29,7 @@ final class ProcessAgentWaitTest extends TestCase
         foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
         $store = new MissionStore($db);
         [$owner, $workspace] = Fixtures::userAndWorkspace();
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Prospect', $owner);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Prospect', $owner);
         $steps = new ProcessSteps(
             $this->createMock(WorkFolderTaskRepositoryInterface::class),
             $this->createMock(LibraryItemRepositoryInterface::class),

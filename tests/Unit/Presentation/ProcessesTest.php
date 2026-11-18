@@ -1098,8 +1098,10 @@ final class ProcessesTest extends TestCase
             'nodes' => [self::node('start', 'start'), self::node('call', 'task'), self::node('end', 'end')],
             'edges' => [['from' => 'start', 'to' => 'call'], ['from' => 'call', 'to' => 'end']],
         ];
-        $onProject = $templates->save($workspaceId, (string) $owner->getId(), $simple('Projet', ['event' => 'folder.created', 'folder_type' => 'project']));
-        $templates->save($workspaceId, (string) $owner->getId(), $simple('Client', ['event' => 'folder.created', 'folder_type' => 'client']));
+        // Lot 1 of « Projets » (18/11): « a project » saved before reads as any folder, « a client » as a Projet.
+        $onAny = $templates->save($workspaceId, (string) $owner->getId(), $simple('Projet', ['event' => 'folder.created', 'folder_type' => 'project']));
+        $onProjet = $templates->save($workspaceId, (string) $owner->getId(), $simple('Client', ['event' => 'folder.created', 'folder_type' => 'client']));
+        $this->assertSame('top', ($onProjet['payload'] ?? $onProjet)['starts']['folder_type']);
         $templates->save($workspaceId, (string) $owner->getId(), $simple('Document', ['event' => 'folder.document_added']));
         $templates->save($workspaceId, (string) $owner->getId(), $simple('Main', ['event' => 'task.completed']));
         $this->assertNull($templates->get($templates->all($workspaceId)[0]['id'], $workspaceId)['payload']['starts']);
@@ -1111,7 +1113,11 @@ final class ProcessesTest extends TestCase
         $runs->startAlone($event);
 
         $started = iterator_to_array($store->all(ProcessRuns::KIND, $workspaceId), false);
-        $this->assertSame([$onProject['id']], array_column(array_column($started, 'payload'), 'process_id'));
+        $ids = array_column(array_column($started, 'payload'), 'process_id');
+        sort($ids);
+        $wanted = [$onAny['id'], $onProjet['id']];
+        sort($wanted);
+        $this->assertSame($wanted, $ids);
         $this->assertTrue($started[0]['payload']['alone']);
         $this->assertSame((string) $owner->getId(), $started[0]['payload']['launcher_id']);
         $this->assertSame('done', $store->get($event['id'])['status']);
@@ -1313,58 +1319,6 @@ final class ProcessesTest extends TestCase
         ]));
         $started = iterator_to_array($store->all(ProcessRuns::KIND, $workspaceId), false);
         self::assertSame([$wanted['id']], array_column(array_column($started, 'payload'), 'process_id'));
-    }
-
-    /** 07/11: the folder's stage is set at launch, then by each block that says one, once it is over. */
-    public function testTheFolderStageFollowsTheProcess(): void
-    {
-        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
-        $done = false;
-        $steps->method('start')->willReturn([]);
-        $steps->method('outcome')->willReturnCallback(static function (array $node) use (&$done): ?string {
-            return match ($node['type']) {
-                'end' => 'end',
-                'task' => $done ? 'next' : null,
-                default => 'next',
-            };
-        });
-        $workspaceId = (string) $folder->getWorkspace()->getId();
-        $process = $templates->save($workspaceId, (string) $owner->getId(), [
-            'name' => 'Prospect', 'stage' => 'Nouveau prospect',
-            'nodes' => [
-                self::node('start', 'start'),
-                ['id' => 'reco', 'type' => 'task', 'label' => 'Reco', 'config' => ['who' => ['type' => 'launcher'], 'stage' => 'Recommandation']],
-                ['id' => 'end', 'type' => 'end', 'config' => ['stage' => 'Devis']],
-            ],
-            'edges' => [['from' => 'start', 'to' => 'reco'], ['from' => 'reco', 'to' => 'end']],
-        ]);
-        $this->assertNull($runs->stageOf($folder));
-
-        $run = $runs->launch($process['id'], $folder, $owner);
-        $this->assertSame('Nouveau prospect', $runs->stageOf($folder)['stage']);
-
-        $done = true;
-        $runs->advance($run);
-        $this->assertSame(['stage' => 'Devis', 'process' => 'Prospect'], array_slice($runs->stageOf($folder), 0, 2));
-
-        // 08/11: the board by stage, in the order the process sets them.
-        $board = $runs->board($workspaceId);
-        $this->assertSame(['Nouveau prospect', 'Recommandation', 'Devis'], $board['stages']);
-        $this->assertSame('Devis', $board['folders'][(string) $folder->getId()]['stage']);
-
-        // 11/11: the date of each stage reached is kept, in order, for the tracking sheet.
-        $reached = array_column($board['folders'][(string) $folder->getId()]['history'], 'stage');
-        $this->assertSame(['Nouveau prospect', 'Recommandation', 'Devis'], $reached);
-
-        // 08/11: set by hand from the board, then cleared: the folder leaves the board.
-        $this->assertSame('Recommandation', $runs->setStage($folder, $owner, ' Recommandation ')['stage']);
-        $this->assertSame('', $runs->stageOf($folder)['process']);
-        $this->assertSame(
-            ['Nouveau prospect', 'Recommandation', 'Devis', 'Recommandation'],
-            array_column($runs->stageOf($folder)['history'], 'stage'),
-        );
-        $this->assertNull($runs->setStage($folder, $owner, ''));
-        $this->assertSame([], $runs->board($workspaceId)['folders']);
     }
 
     /**

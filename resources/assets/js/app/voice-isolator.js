@@ -1,6 +1,7 @@
 'use strict';
 
 import Alpine from 'alpinejs';
+import { studioProjectField } from './studio-project.js';
 import api from './api';
 import { toast } from '../base/toast';
 
@@ -32,9 +33,12 @@ export function voiceIsolator() {
             }
 
             this.isProcessing = true;
+            const body = new FormData(el);
+            // The project chosen on the page (lot 2 of « Projets »).
+            Object.entries(studioProjectField(Alpine.store('studioProject'))).forEach(([key, value]) => body.append(key, value));
 
             api
-                .post('/ai/isolated-voices', new FormData(el))
+                .post('/ai/isolated-voices', body)
                 .then((response) => response.json())
                 .then((voice) => {
                     this.$store.recents.add(voice);

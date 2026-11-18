@@ -1,6 +1,7 @@
 'use strict';
 
 import Alpine from 'alpinejs';
+import { studioProjectField } from './studio-project.js';
 import api from './api';
 
 import { __ } from '../base/translate';
@@ -32,6 +33,7 @@ export function classifier() {
 
             let data = {
                 input: this.prompt,
+                ...studioProjectField(Alpine.store('studioProject')),
             };
 
             api.post('/ai/classifications', data)

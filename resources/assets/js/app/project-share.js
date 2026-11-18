@@ -1,0 +1,316 @@
+'use strict';
+
+import api from './api';
+import { __ } from '../base/translate';
+
+/**
+ * « Partager » (lot 5 of « Projets », 18/11): one window for a project, a folder and a team.
+ *  - a project: invite people who can see or change it, confide it to a team, copy its link;
+ *  - a folder: who sees it with the project, and people invited to this folder alone;
+ *  - a team: its members, who all see and change its projects.
+ * It reads and writes the folder's grants (/access/work_folder/{id}); the generic share panel stays for the rest.
+ */
+export function openProjectShare(detail) {
+  window.dispatchEvent(new CustomEvent('project-share-open', { detail }));
+}
+
+const ROLE_TEXT = {
+  VIEWER: () => __('Can view'),
+  COMMENTER: () => __('Can comment'),
+  EDITOR: () => __('Can edit'),
+  MANAGER: () => __('Can manage'),
+};
+
+export function projectShare() {
+  return {
+    kind: 'project',
+    target: null,
+    project: null,
+    team: null,
+    state: null,
+    projectState: null,
+    loading: false,
+    saving: false,
+    query: '',
+    picked: [],
+    role: 'EDITOR',
+    teams: [],
+    linkCopied: false,
+    // Said in the window, which sits above the toasts: what an invitation did, and an access just taken away.
+    notice: '',
+    failure: '',
+    removed: null,
+
+    openFor(detail = {}) {
+      if (!detail.id) return Promise.resolve();
+      this.kind = detail.kind || 'project';
+      this.target = { id: String(detail.id), name: detail.name || '' };
+      this.project = detail.project?.id ? { id: String(detail.project.id), name: detail.project.name || '' } : null;
+      this.team = detail.team?.id ? { id: String(detail.team.id), name: detail.team.name || '' } : null;
+      this.state = null;
+      this.projectState = null;
+      this.query = '';
+      this.picked = [];
+      this.role = this.kind === 'folder' ? 'VIEWER' : 'EDITOR';
+      this.teams = [];
+      this.notice = '';
+      this.failure = '';
+      this.removed = null;
+      window.modal.open('project-share');
+
+      return this.load();
+    },
+
+    endpoint(suffix = '', id = this.target?.id) {
+      return `/access/work_folder/${id}${suffix}`;
+    },
+
+    load() {
+      this.loading = true;
+      const project = this.kind === 'folder' && this.project
+        ? api.get(this.endpoint('', this.project.id), {}, { errorHandler: false }).then((r) => r.data).catch(() => null)
+        : Promise.resolve(null);
+
+      return Promise.all([api.get(this.endpoint()).then((r) => r.data), project])
+        .then(([state, projectState]) => {
+          this.state = state;
+          this.projectState = projectState;
+          // The team's members and the page's header follow (teamMembers listens).
+          window.dispatchEvent(new CustomEvent('resource-access-updated', {
+            detail: { type: 'work_folder', id: this.target.id, state },
+          }));
+          if (this.canEntrust() && !this.teams.length) this.loadTeams();
+        })
+        .finally(() => { this.loading = false; });
+    },
+
+    canShare() {
+      return Boolean(this.state?.access?.capabilities?.share && this.state?.grants);
+    },
+
+    /** « Peut voir », « Peut modifier »: a team's members all change, so a team offers no choice. */
+    roleChoices() {
+      return this.kind === 'team' ? [] : ['VIEWER', 'EDITOR'];
+    },
+
+    roleText(role) {
+      return (ROLE_TEXT[role] || ROLE_TEXT.VIEWER)();
+    },
+
+    title() {
+      const name = this.target?.name || '';
+      if (this.kind === 'folder') return __('Who sees « :name »?').replace(':name', name);
+      if (this.kind === 'team') return __('Members of « :name »').replace(':name', name);
+
+      return __('Share « :name »').replace(':name', name);
+    },
+
+    subtitle() {
+      if (this.kind === 'folder') {
+        return this.project
+          ? __('A folder of « :name ». Its folders follow.').replace(':name', this.project.name)
+          : __('Its folders follow.');
+      }
+      if (this.kind === 'team') return __('They all see and change every project of the team.');
+
+      return __('The people you invite see the whole project.');
+    },
+
+    ownerId(state = this.state) {
+      return String(state?.owner?.id || '');
+    },
+
+    nameOf(user) {
+      return user?.name || user?.email || '';
+    },
+
+    /** The owner as the workspace knows them: their e-mail under their name, as for everyone else. */
+    ownerEmail() {
+      const id = this.ownerId();
+      return this.state?.owner?.email
+        || (this.state?.workspace_members || []).find((member) => String(member.id) === id)?.email || '';
+    },
+
+    isMe(user) {
+      return String(user?.id || '') === String(window.Alpine?.store('user')?.id || '');
+    },
+
+    /** The people invited here, the owner apart. */
+    grants() {
+      const ownerId = this.ownerId();
+      return (this.state?.grants?.members || []).filter((grant) => String(grant.user.id) !== ownerId);
+    },
+
+    /** « Vous et Awa Mensah »: who sees a folder because they see its project (the team named). */
+    projectPeople() {
+      const state = this.projectState;
+      if (!state) return [];
+      const people = [state.owner, ...(state.grants?.members || []).map((grant) => grant.user)].filter(Boolean);
+      const seen = new Set();
+
+      return people.filter((user) => !seen.has(String(user.id)) && seen.add(String(user.id)));
+    },
+
+    projectPeopleText() {
+      const names = this.projectPeople().map((user) => (this.isMe(user) ? __('You') : this.nameOf(user)));
+      if (this.team) names.push(__('team « :name »').replace(':name', this.team.name));
+      if (this.projectState?.grants?.workspace) names.push(__('the whole workspace'));
+      if (!names.length) return __('The project’s people');
+      if (names.length === 1) return names[0];
+
+      return __(':list and :last').replace(':list', names.slice(0, -1).join(', ')).replace(':last', names[names.length - 1]);
+    },
+
+    /** Members of the workspace not here yet (nor, for a folder, already in its project). */
+    available() {
+      const taken = new Set([this.ownerId(), ...this.grants().map((grant) => String(grant.user.id))]);
+      if (this.kind === 'folder') this.projectPeople().forEach((user) => taken.add(String(user.id)));
+
+      return (this.state?.workspace_members || []).filter((member) => !taken.has(String(member.id)));
+    },
+
+    matches() {
+      const query = this.query.trim().toLocaleLowerCase();
+      return this.available().filter((member) => !query
+        || `${member.name || ''} ${member.email || ''}`.toLocaleLowerCase().includes(query));
+    },
+
+    /** An address typed for someone outside the workspace: they must join it first. */
+    outsider() {
+      const query = this.query.trim();
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(query) && this.matches().length === 0
+        && !(this.state?.workspace_members || []).some((member) => String(member.email || '').toLowerCase() === query.toLowerCase());
+    },
+
+    isPicked(member) {
+      return this.picked.includes(String(member.id));
+    },
+
+    pick(member) {
+      const id = String(member.id);
+      this.picked = this.isPicked(member) ? this.picked.filter((item) => item !== id) : [...this.picked, id];
+      this.query = '';
+    },
+
+    pickedPeople() {
+      const members = this.state?.workspace_members || [];
+      return this.picked.map((id) => members.find((member) => String(member.id) === id)).filter(Boolean);
+    },
+
+    invite() {
+      const ids = [...this.picked];
+      if (!ids.length || !this.canShare() || this.saving) return Promise.resolve();
+      this.saving = true;
+      this.removed = null;
+      const role = (this.kind === 'team' ? 'EDITOR' : this.role).toLowerCase();
+      const people = this.pickedPeople();
+
+      return Promise.allSettled(ids.map((id) => api.put(this.endpoint(`/members/${id}`), { role }, { errorHandler: false })))
+        .then((results) => {
+          const added = people.filter((_, index) => results[index]?.status === 'fulfilled');
+          this.picked = ids.filter((_, index) => results[index].status !== 'fulfilled');
+          // No message leaves Portia: the person simply finds it in their list.
+          this.notice = added.length === 1
+            ? __(':name now has access.').replace(':name', this.nameOf(added[0]))
+            : (added.length > 1 ? __(':count people now have access.').replace(':count', added.length) : '');
+          this.failure = this.picked.length
+            ? __('Some people could not be invited. They are still chosen: try again.')
+            : '';
+
+          return this.load();
+        })
+        .finally(() => { this.saving = false; });
+    },
+
+    setRole(grant, role) {
+      if (grant.role === role || !this.canShare() || this.saving) return Promise.resolve();
+      this.saving = true;
+
+      return api.put(this.endpoint(`/members/${grant.user.id}`), { role: role.toLowerCase() })
+        .then(() => this.load())
+        .finally(() => { this.saving = false; });
+    },
+
+    /** Taken away at once; « Annuler », in the window, gives it back. */
+    remove(grant) {
+      if (!this.canShare() || this.saving) return Promise.resolve();
+      this.saving = true;
+      this.notice = '';
+      const { user, role } = grant;
+
+      return api.delete(this.endpoint(`/members/${user.id}`))
+        .then(() => {
+          this.removed = { user, role };
+          return this.load();
+        })
+        .finally(() => { this.saving = false; });
+    },
+
+    removedText() {
+      return __(':name no longer has access.').replace(':name', this.nameOf(this.removed?.user));
+    },
+
+    undoRemove() {
+      const removed = this.removed;
+      if (!removed || this.saving) return Promise.resolve();
+      this.saving = true;
+
+      return api.put(this.endpoint(`/members/${removed.user.id}`), { role: removed.role.toLowerCase() })
+        .then(() => {
+          this.removed = null;
+          return this.load();
+        })
+        .finally(() => { this.saving = false; });
+    },
+
+    /** A grant to the whole workspace, from before these windows: it can only be taken away. */
+    removeWorkspace() {
+      if (!this.canShare() || this.saving) return Promise.resolve();
+      this.saving = true;
+
+      return api.delete(this.endpoint('/workspace'))
+        .then(() => this.load())
+        .finally(() => { this.saving = false; });
+    },
+
+    /** « Confier à une équipe »: a project of one's own, not in a team yet, moves into one. */
+    canEntrust() {
+      return this.kind === 'project' && !this.team && this.canShare()
+        && this.state?.access?.capabilities?.move !== false;
+    },
+
+    loadTeams() {
+      return api.get('/work-folders', { root: 1, type: 'team', limit: 50, sort: 'name:asc' }, { errorHandler: false })
+        .then((response) => { this.teams = response.data?.data || []; })
+        .catch(() => { this.teams = []; });
+    },
+
+    async entrust(team) {
+      if (!this.canEntrust() || this.saving) return;
+      this.saving = true;
+      try {
+        const preview = (await api.post(this.endpoint('/move-preview'), { folder_id: team.id })).data;
+        await api.post(this.endpoint('/move'), { folder_id: team.id, fingerprint: preview.fingerprint });
+        this.team = { id: String(team.id), name: team.name };
+        window.dispatchEvent(new CustomEvent('project-share-moved', { detail: { id: this.target.id, team } }));
+        await this.load();
+      } finally {
+        this.saving = false;
+      }
+    },
+
+    link() {
+      return new URL(`app/work-folders/${this.target?.id}`, document.baseURI).toString();
+    },
+
+    async copyLink() {
+      try {
+        await navigator.clipboard.writeText(this.link());
+      } catch {
+        return;
+      }
+      this.linkCopied = true;
+      setTimeout(() => { this.linkCopied = false; }, 2000);
+    },
+  };
+}

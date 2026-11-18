@@ -14,7 +14,6 @@ use Ai\Domain\ValueObjects\Visibility;
 use AgentWork\Domain\MissionException;
 use DateTime;
 use Presentation\RequestHandlers\Api\WorkFolders\Tasks\TaskAssignee;
-use Presentation\Services\FolderStages;
 use Presentation\Services\ProcessFolders;
 use Presentation\Services\ProcessSteps;
 use Presentation\Services\TaskNotices;
@@ -29,7 +28,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
  * What an Agent does with the team in its work's folder (lot 1 of « Processus par consigne », 14/11): give a task,
- * ask for an approval, tell someone, set the folder's stage, open sub-folders. Each one is offered only when the
+ * ask for an approval, tell someone, open sub-folders. Each one is offered only when the
  * Agent's sheet ticks it (Yves 14/11: none by default) and the work has a folder. A task or an approval it gives
  * shows in « My tasks » and in the folder like a process's, marked with the work it comes from.
  */
@@ -38,9 +37,8 @@ final class MissionGestures
     public const GIVE = 'folder_give_task';
     public const APPROVAL = 'folder_request_approval';
     public const NOTIFY = 'folder_notify';
-    public const STAGE = 'folder_set_stage';
     public const SUBFOLDERS = 'folder_create_subfolders';
-    public const NAMES = [self::GIVE, self::APPROVAL, self::NOTIFY, self::STAGE, self::SUBFOLDERS];
+    public const NAMES = [self::GIVE, self::APPROVAL, self::NOTIFY, self::SUBFOLDERS];
     /** Waiting for what they give (lot 2): offered with them, never ticked on its own. */
     public const WAIT = 'folder_wait';
     /** Its plan and log, read in the folder (lot 3): offered with the gestures too. */
@@ -52,7 +50,7 @@ final class MissionGestures
     /** How each one reads in the work's steps. */
     public const LABELS = [
         self::GIVE => 'Confier une tâche', self::APPROVAL => 'Demander une validation', self::NOTIFY => 'Prévenir quelqu’un',
-        self::STAGE => 'Poser le statut du dossier', self::SUBFOLDERS => 'Créer des sous-dossiers',
+        self::SUBFOLDERS => 'Créer des sous-dossiers',
         self::WAIT => 'Attendre une réponse', self::PLAN => 'Tenir son plan à jour', self::MAIL => 'Préparer un mail',
     ];
 
@@ -71,7 +69,6 @@ final class MissionGestures
         private WorkFolderRepositoryInterface $folders,
         private WorkFolderService $folderService,
         private ProcessFolders $folderWork,
-        private FolderStages $stages,
         private ?AgentDefinitions $agents = null,
         private ?MissionSourceEvents $sourceEvents = null,
         private ?MissionWaits $waits = null,
@@ -137,11 +134,6 @@ final class MissionGestures
                 ['to' => self::TO, 'message' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 500]],
                 ['to', 'message'],
             ],
-            self::STAGE => [
-                'Pose l’étape où en est le dossier de ce travail (par exemple « Qualification », « Devis envoyé ») : elle s’affiche sur le tableau des dossiers.',
-                ['stage' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 60]],
-                ['stage'],
-            ],
             self::SUBFOLDERS => [
                 'Crée des sous-dossiers (projets) dans le dossier de ce travail ; un nom qui existe déjà est laissé tel quel.',
                 ['names' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 10, 'items' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 120]]],
@@ -176,7 +168,6 @@ final class MissionGestures
             self::GIVE => $this->give($mission, $folder, $user, (string) $arguments['title'], $arguments, []),
             self::APPROVAL => $this->give($mission, $folder, $user, (string) $arguments['subject'], $arguments, ['process_kind' => 'approval']),
             self::NOTIFY => $this->notify($mission, $folder, (string) $arguments['to'], trim((string) $arguments['message'])),
-            self::STAGE => ['stage' => $this->stages->set($folder, $user, (string) $arguments['stage'], self::agentName($mission))['stage'] ?? ''],
             self::SUBFOLDERS => $this->subfolders($folder, $user, (array) $arguments['names']),
             self::WAIT => $this->waits?->wait($mission, $arguments, $folder) ?? throw new MissionException('tool_not_allowed', 403),
             self::PLAN => $this->plans?->keep($mission, $arguments, $folder) ?? throw new MissionException('tool_not_allowed', 403),
@@ -305,7 +296,7 @@ final class MissionGestures
             . ($positions !== [] ? '. Postes : ' . implode(', ', array_slice($positions, 0, 30)) : '') . '.');
     }
 
-    /** A task lives in a project: the folder itself, or the Agent's project beneath a client, made once. */
+    /** A task lives in a project: the folder itself, or the Agent's project in a team, made once. */
     private function taskFolder(array $mission, WorkFolderEntity $folder, UserEntity $user): WorkFolderEntity
     {
         if ($folder->getType() === WorkFolderType::PROJECT) {
