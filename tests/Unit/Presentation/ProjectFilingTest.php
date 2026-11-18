@@ -94,7 +94,7 @@ final class ProjectFilingTest extends TestCase
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
         $project = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Promo', $user);
-        $project->setBrandKit(['colors' => [['name' => 'Rouge', 'hex' => '#b3262e']], 'tone' => 'Chaleureux',
+        $project->setBrandKit(['colors' => [['name' => 'Rouge', 'hex' => '#b3262e']], 'tone' => 'Chaleureux.',
             'files' => [['id' => '01a1f000-0000-7000-8000-000000000001', 'role' => 'logo']]]);
         $folder = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Visuels', $user))->setParent($project);
         $filing = $this->filing(new InMemoryWorkFolderRepository());
