@@ -67,7 +67,7 @@ Points de vigilance :
 | Point | Où |
 | --- | --- |
 | **Deux mécanismes de réservation de crédits** : la table `credit_reservation` pour les messages et les outils, un champ de l'élément de bibliothèque pour l'image et la vidéo asynchrones, ce dernier sans verrou | `Billing/Domain/Services/BillingService.php:60-77` |
-| Sept services débitent les crédits directement, sans passer par `BillingService` : ils ignorent l'exemption des clés d'espace et le mode par session | `WebIngestionService.php:419`, `DataUnitService.php:176`, `WorkSystemBlueprintGenerator.php:68`, et quatre autres |
+| Sept services débitent les crédits directement, sans passer par `BillingService` : ils ignorent l'exemption des clés d'espace et le mode par session | `WebIngestionService.php:419`, `DataUnitService.php:176`, `Presentation/Services/UtilityModelJson.php`, et quatre autres |
 | Le contrôle de solde avant une image ou une voix ne réserve rien : deux appels simultanés passent tous les deux, probable | `GenerateImageCommandHandler.php:93` |
 | Les clés d'espace ne sont chargées que pour une requête web ; les tâches planifiées et les webhooks tournent sans elles, probable | `Presentation/Middlewares/ByokMiddleware.php:35-62` |
 | Une génération mise en échec après une heure ignore le webhook qui arrive ensuite | `Cron/Infrastructure/Listeners/EndFailedGenerations.php:28-43` |
@@ -272,7 +272,6 @@ Flux principaux :
 | Flux | Chemin |
 | --- | --- |
 | Dossier | `POST /api/work-folders` → `WorkFolderService` |
-| Modèle de dossier généré | `POST /api/work-systems/drafts` → appel à un modèle de langage, débit de crédits → application |
 | Contexte pour l'IA | outil `WorkFolderContext` → indexation en embeddings → recherche |
 | Partage public | `GET /p/{jeton}` ; `POST /api/public/presentations/{jeton}/unlock`, `comments`, `events`, `review` |
 

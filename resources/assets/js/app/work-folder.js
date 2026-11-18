@@ -127,14 +127,6 @@ export const folderMover = () => ({
   },
 });
 
-const blankWorkSystemDraft = () => ({
-  root_name: '',
-  profile: '',
-  prompt: '',
-  context: '',
-  deadline: '',
-});
-
 const blankItem = () => ({
   type: 'note',
   title: '',
@@ -931,23 +923,11 @@ export function workFolderView() {
     inspectorRequestId: 0,
     inspector: blankInspector(),
     isProcessing: false,
-    isGeneratingSystem: false,
-    isApplyingSystem: false,
-    workSystemGenerationStep: 0,
-    workSystemGenerationTimer: null,
     deletingId: null,
     trashTarget: null,
     purgeTarget: null,
     query: '',
-    creationMode: 'manual',
-    workSystemStep: 1,
     model: blankFolder(),
-    systemDraftModel: blankWorkSystemDraft(),
-    systemDraft: null,
-    systemDraftCatalog: [],
-    systemBlueprintJson: '',
-    editingPhaseKey: null,
-    editingPhaseTitle: '',
 
     init() {
       const params = new URLSearchParams(window.location.search);
@@ -1509,57 +1489,8 @@ export function workFolderView() {
     },
 
     openCreate(type = 'client', parentId = '') {
-      this.creationMode = 'manual';
       this.model = { ...blankFolder(), type, parent_id: parentId };
-      this.resetWorkSystemDraft();
       window.modal.open('create-work-folder');
-    },
-
-    openCreateWithAi() {
-      this.creationMode = 'ai';
-      this.model = blankFolder();
-      this.resetWorkSystemDraft();
-      this.workSystemStep = 1;
-      window.modal.open('create-work-folder');
-    },
-
-    setCreationMode(mode) {
-      this.creationMode = mode === 'ai' ? 'ai' : 'manual';
-      if (this.creationMode === 'ai') {
-        this.workSystemStep = 1;
-      }
-    },
-
-    workSystemSteps() {
-      return [
-        { id: 1, label: __('Scoping'), hint: __('Need'), icon: 'ti ti-target-arrow' },
-        { id: 2, label: __('Context'), hint: __('Constraints'), icon: 'ti ti-adjustments-horizontal' },
-        { id: 3, label: __('Draft'), hint: __('Approval'), icon: 'ti ti-checkup-list' },
-      ];
-    },
-
-    setWorkSystemStep(step) {
-      this.workSystemStep = Math.min(3, Math.max(1, Number(step) || 1));
-    },
-
-    nextWorkSystemStep() {
-      if (!this.canAdvanceWorkSystemStep()) {
-        return;
-      }
-
-      this.setWorkSystemStep(this.workSystemStep + 1);
-    },
-
-    previousWorkSystemStep() {
-      this.setWorkSystemStep(this.workSystemStep - 1);
-    },
-
-    canAdvanceWorkSystemStep() {
-      if (this.workSystemStep === 1) {
-        return this.systemDraftModel.prompt.trim().length > 0;
-      }
-
-      return true;
     },
 
     /** Row menu "Details": preview the folder in the right-hand pane. */
@@ -1643,241 +1574,6 @@ export function workFolderView() {
         .finally(() => {
           this.isProcessing = false;
         });
-    },
-
-    generateWorkSystemDraft() {
-      if (this.isGeneratingSystem || !this.systemDraftModel.prompt.trim()) {
-        return;
-      }
-
-      this.isGeneratingSystem = true;
-      this.startWorkSystemGenerationProgress();
-      api.post('/work-systems/drafts', this.payload(this.systemDraftModel))
-        .then((response) => {
-          this.systemDraft = response.data.blueprint || null;
-          this.systemDraftCatalog = response.data.catalog || [];
-          this.systemBlueprintJson = JSON.stringify(this.systemDraft, null, 2);
-          this.workSystemStep = 3;
-          toast.success(__('Draft generated.'));
-        })
-        .finally(() => {
-          this.isGeneratingSystem = false;
-          this.stopWorkSystemGenerationProgress();
-        });
-    },
-
-    startWorkSystemGenerationProgress() {
-      this.stopWorkSystemGenerationProgress();
-      this.workSystemGenerationStep = 0;
-      this.workSystemGenerationTimer = window.setInterval(() => {
-        this.workSystemGenerationStep = (this.workSystemGenerationStep + 1) % this.workSystemGenerationMessages().length;
-      }, 2400);
-    },
-
-    stopWorkSystemGenerationProgress() {
-      if (this.workSystemGenerationTimer) {
-        window.clearInterval(this.workSystemGenerationTimer);
-        this.workSystemGenerationTimer = null;
-      }
-    },
-
-    workSystemGenerationMessages() {
-      return [
-        __('Analyzing the need and context...'),
-        __('Identifying the folder’s steps...'),
-        __('Organizing tasks and deliverables...'),
-        __('Preparing the draft for approval...'),
-      ];
-    },
-
-    workSystemGenerationMessage() {
-      const messages = this.workSystemGenerationMessages();
-      return messages[this.workSystemGenerationStep] || messages[0];
-    },
-
-    applyWorkSystemDraft() {
-      if (this.isApplyingSystem || !this.systemBlueprintJson.trim()) {
-        return;
-      }
-
-      const blueprint = this.normalizedSystemDraft();
-      if (!blueprint) {
-        return;
-      }
-
-      this.isApplyingSystem = true;
-      api.post('/work-systems', { blueprint })
-        .then((response) => {
-          toast.success(__('Client folder created.'));
-          window.location.href = response.data.root_folder_href || `/app/work-folders/${response.data.root_folder_id}`;
-        })
-        .finally(() => {
-          this.isApplyingSystem = false;
-        });
-    },
-
-    parseSystemBlueprint() {
-      try {
-        return JSON.parse(this.systemBlueprintJson);
-      } catch (error) {
-        toast.error(__('The JSON draft is invalid.'));
-        return null;
-      }
-    },
-
-    normalizedSystemDraft() {
-      if (this.systemDraft && typeof this.systemDraft === 'object') {
-        return this.cloneWorkSystemDraft(this.systemDraft);
-      }
-
-      return this.parseSystemBlueprint();
-    },
-
-    cloneWorkSystemDraft(draft) {
-      if (!draft || typeof draft !== 'object') {
-        return null;
-      }
-
-      try {
-        return JSON.parse(JSON.stringify(draft));
-      } catch (error) {
-        return null;
-      }
-    },
-
-    workSystemTypeLabel(type) {
-      const labels = {
-        phase: __('Project'),
-        task: __('Task'),
-        checklist: __('Checklist'),
-        note: __('Note'),
-        document: __('Document'),
-        deliverable: __('Deliverable'),
-        contact_role: __('Role'),
-        deadline: __('Due date'),
-        decision: __('Decision'),
-        risk: __('Risk'),
-        resource: __('Resource'),
-      };
-
-      return labels[type] || type || __('Item');
-    },
-
-    workSystemPhases() {
-      const blocks = Array.isArray(this.systemDraft?.blocks) ? this.systemDraft.blocks : [];
-      return blocks.filter((block) => block?.type === 'phase');
-    },
-
-    /** The draft's phases and the keys of one phase and all its sub-phases. */
-    draftSubtreeKeys(phase) {
-      const keys = new Set([phase.key]);
-      let grew = true;
-      while (grew) {
-        grew = false;
-        this.workSystemPhases().forEach((item) => {
-          if (!keys.has(item.key) && keys.has(item.parent_key)) {
-            keys.add(item.key);
-            grew = true;
-          }
-        });
-      }
-      return keys;
-    },
-
-    /** Keeps phases parent first, depth first, as the server orders them. */
-    reorderDraftPhases() {
-      const blocks = this.systemDraft?.blocks || [];
-      const phases = blocks.filter((block) => block.type === 'phase');
-      const keys = new Set(phases.map((phase) => phase.key));
-      const ordered = [];
-      const visit = (parentKey) => phases
-        .filter((phase) => (keys.has(phase.parent_key) ? phase.parent_key : '') === parentKey)
-        .forEach((phase) => {
-          ordered.push(phase);
-          visit(phase.key);
-        });
-      visit('');
-      this.systemDraft.blocks = [...ordered, ...blocks.filter((block) => block.type !== 'phase')];
-    },
-
-    syncDraftJson() {
-      this.systemBlueprintJson = JSON.stringify(this.systemDraft, null, 2);
-    },
-
-    startRenameDraftPhase(phase) {
-      this.editingPhaseKey = phase.key;
-      this.editingPhaseTitle = phase.title;
-      this.$nextTick(() => document.getElementById(`draft-phase-${phase.key}`)?.focus());
-    },
-
-    saveRenameDraftPhase(phase) {
-      const title = this.editingPhaseTitle.trim();
-      if (this.editingPhaseKey === phase.key && title) {
-        phase.title = title.slice(0, 255);
-        this.syncDraftJson();
-      }
-      this.editingPhaseKey = null;
-    },
-
-    /** Takes the folder out of the draft, with its subfolders and what they hold. */
-    removeDraftPhase(phase) {
-      const keys = this.draftSubtreeKeys(phase);
-      this.systemDraft.blocks = (this.systemDraft.blocks || []).filter((block) => !keys.has(block.key)
-        && !(block.type !== 'phase' && keys.has(block.parent_key)));
-      this.syncDraftJson();
-    },
-
-    /** One level up: the subfolder joins its parent's level, its own subfolders with it. */
-    outdentDraftPhase(phase) {
-      const parent = this.workSystemPhases().find((item) => item.key === phase.parent_key);
-      if (!parent) {
-        return;
-      }
-      phase.parent_key = parent.parent_key || '';
-      this.reorderDraftPhases();
-      this.syncDraftJson();
-    },
-
-    workSystemItemsLabel(count) {
-      return count <= 1
-        ? __(':count element').replace(':count', count)
-        : __(':count elements').replace(':count', count);
-    },
-
-    /** 0 for a phase under the client, 1 for a sub-phase, and so on. */
-    workSystemPhaseDepth(phase) {
-      const byKey = Object.fromEntries(this.workSystemPhases().map((item) => [item.key, item]));
-      let depth = 0;
-      for (let parent = byKey[phase?.parent_key]; parent && depth < 5; parent = byKey[parent.parent_key]) {
-        depth += 1;
-      }
-      return depth;
-    },
-
-    workSystemPhaseParentTitle(phase) {
-      return this.workSystemPhases().find((item) => item.key === phase?.parent_key)?.title || '';
-    },
-
-    workSystemBlocksForPhase(phaseKey) {
-      const blocks = Array.isArray(this.systemDraft?.blocks) ? this.systemDraft.blocks : [];
-      return blocks.filter((block) => block?.type !== 'phase' && block?.parent_key === phaseKey);
-    },
-
-    workSystemUngroupedBlocks() {
-      const blocks = Array.isArray(this.systemDraft?.blocks) ? this.systemDraft.blocks : [];
-      const phaseKeys = new Set(this.workSystemPhases().map((phase) => phase.key));
-      return blocks.filter((block) => block?.type !== 'phase' && !phaseKeys.has(block?.parent_key));
-    },
-
-    resetWorkSystemDraft() {
-      this.systemDraftModel = blankWorkSystemDraft();
-      this.systemDraft = null;
-      this.systemDraftCatalog = [];
-      this.systemBlueprintJson = '';
-      this.workSystemStep = 1;
-      this.isGeneratingSystem = false;
-      this.stopWorkSystemGenerationProgress();
-      this.isApplyingSystem = false;
     },
 
     confirmTrash(folder) {

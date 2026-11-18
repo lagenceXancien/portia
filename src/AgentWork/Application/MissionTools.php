@@ -25,7 +25,6 @@ final class MissionTools implements MissionToolRegistryInterface
         private CostCalculator $calculator, private ComposioUsageRecorder $usage,
         private ComposioToolkits $toolkits, private ComposioActionKind $kind,
         private \AgentWork\Infrastructure\Persistence\MissionStore $records,
-        private \WorkFolder\Application\WorkSystems\WorkSystemApplyService $workSystems,
         private \Shared\Infrastructure\Documents\Templates\OutputTemplateRenderService $renderer,
         private MissionArtifacts $artifacts, private MissionKnowledge $knowledge, private MissionSharePoint $sharepoint,
         private \File\Infrastructure\FileService $files, private MissionExcerpts $excerpts, private ?MissionMedia $media = null,
@@ -33,7 +32,6 @@ final class MissionTools implements MissionToolRegistryInterface
         private ?\Ai\Infrastructure\Services\Tools\EditorDocumentContext $pageContext = null,
         private ?\Ai\Domain\Repositories\LibraryItemRepositoryInterface $libraryItems = null,
         private ?MissionTracking $tracking = null,
-        private ?MissionSourceEvents $sourceEvents = null,
         private ?MissionGestures $gestures = null,
         private ?\Presentation\Services\PortiaApi $portia = null) {}
 
@@ -52,10 +50,12 @@ final class MissionTools implements MissionToolRegistryInterface
         // What the admin closed on the Agent's sheet is not offered at all (trou n°10).
         $names = array_filter($names, fn (string $name): bool => $this->isOpen($mission, $name));
         foreach ($names as $name) {
+            // « Remplir un dossier client » is gone with the client folders (lot 1 of « Projets », 18/11):
+            // an Agent saved with it simply no longer has it.
+            if (($mission['payload']['configuration']['profile']['tools'][$name]['handler'] ?? '') === 'work_system') { continue; }
             $tool = $this->definition($mission, $name);
             // Une action sans la source qu'elle exige ne sert qu'à échouer : pas de
-            // plan de dossier sans dossier, pas de livrable depuis un modèle sans preset.
-            if (($tool['handler'] ?? '') === 'work_system' && !in_array('work_folder', $types, true)) { continue; }
+            // livrable depuis un modèle sans preset.
             if (($tool['handler'] ?? '') === 'render_template' && !in_array('preset', $types, true)) { continue; }
             // La lecture ouvre un document ou une pièce de base ; un dossier seul se
             // refusait à chaque essai, et l'agent réessayait (17/09).
@@ -132,7 +132,7 @@ final class MissionTools implements MissionToolRegistryInterface
     public static function domainOf(string $path): ?string
     {
         foreach ([
-            'folders' => ['/api/work-folders', '/api/work-folder-tasks', '/api/work-systems', '/api/processes'],
+            'folders' => ['/api/work-folders', '/api/work-folder-tasks', '/api/processes'],
             // Written documents are documents, though their address sits under the library (15/11).
             'documents' => ['/api/library/documents', '/api/editor', '/api/sources', '/api/sharepoint-sources', '/api/rag'],
             'library' => ['/api/library', '/api/presets', '/api/styles', '/api/assistants', '/api/promptkit'],
@@ -552,10 +552,10 @@ final class MissionTools implements MissionToolRegistryInterface
         $config = $mission['payload']['configuration'];
         if (!in_array($name, $config['tools'], true)) { throw new MissionException('tool_not_allowed', 403); }
         $tool = $config['profile']['tools'][$name] ?? [];
-        if (!in_array($tool['handler'] ?? '', ['source', 'folder_context', 'composio', 'work_system', 'render_template', 'knowledge', 'sharepoint_folder', 'sharepoint_upload', ...MissionMedia::HANDLERS], true)) { throw new MissionException('tool_handler_not_available', 422); }
+        if (!in_array($tool['handler'] ?? '', ['source', 'folder_context', 'composio', 'render_template', 'knowledge', 'sharepoint_folder', 'sharepoint_upload', ...MissionMedia::HANDLERS], true)) { throw new MissionException('tool_handler_not_available', 422); }
         if (in_array($tool['handler'], MissionMedia::HANDLERS, true) && !$this->media) { throw new MissionException('tool_handler_not_available', 422); }
         if (!isset($tool['description'], $tool['parameters'], $tool['credits']) || !is_numeric($tool['credits']) || $tool['credits'] < 0) { throw new MissionException('tool_configuration_incomplete', 422); }
-        if (in_array($tool['handler'], ['work_system', 'render_template', 'sharepoint_folder', 'sharepoint_upload'], true) && ($tool['read_only'] ?? false) === true) { throw new MissionException('invalid_write_tool_policy', 422); }
+        if (in_array($tool['handler'], ['render_template', 'sharepoint_folder', 'sharepoint_upload'], true) && ($tool['read_only'] ?? false) === true) { throw new MissionException('invalid_write_tool_policy', 422); }
         return $tool;
     }
     /** Whether the Agent's sheet, as copied onto this work, lets it use this tool (trou n°10). */
@@ -594,17 +594,6 @@ final class MissionTools implements MissionToolRegistryInterface
         ToolArguments::validate($arguments, $tool['parameters']);
         foreach ($tool['parameters']['required'] ?? [] as $key) { if (!array_key_exists($key, $arguments)) { throw new MissionException('tool_argument_required:' . $key, 422); } }
         if (($tool['parameters']['additionalProperties'] ?? true) === false && array_diff(array_keys($arguments), array_keys($tool['parameters']['properties'] ?? []))) { throw new MissionException('unexpected_tool_argument', 422); }
-        // Le plan d'un dossier ne s'applique qu'à un dossier client : le savoir ici
-        // évite de demander un accord pour une écriture vouée à l'échec (17/09).
-        if ($tool['handler'] === 'work_system') {
-            $source = $mission['payload']['sources'][$arguments['source_index'] ?? -1] ?? null;
-            if (($source['type'] ?? '') !== 'work_folder') { throw new MissionException('selected_source_required', 422, 'source_index doit désigner un dossier de travail de la liste des sources.'); }
-            [$workspace, $user] = $this->access->identities($mission);
-            $folder = $this->access->sources([$source], $workspace, $user)[0] ?? null;
-            if (!$folder instanceof WorkFolderEntity || $folder->getType() !== \WorkFolder\Domain\ValueObjects\WorkFolderType::CLIENT) {
-                throw new MissionException('work_system_requires_client_folder', 422, 'Cette action ne s’applique qu’à un dossier client ; le dossier choisi n’en est pas un. Dis-le à la personne au lieu de réessayer.');
-            }
-        }
     }
     public function execute(array $mission, string $name, array $arguments, string $operationId = ''): array
     {
@@ -696,16 +685,6 @@ final class MissionTools implements MissionToolRegistryInterface
                 return ['output' => json_encode(['blocks' => $this->excerpts->selectedContext($mission), 'scope' => 'confirmed_excerpts_only'], JSON_THROW_ON_ERROR), 'credits' => (float) $tool['credits']];
             }
             return ['output' => json_encode($this->knowledge->search($mission, (string) ($arguments['query'] ?? ''), $entity->getId()), JSON_THROW_ON_ERROR), 'credits' => (float) $tool['credits']];
-        }
-        if ($tool['handler'] === 'work_system' && $entity instanceof WorkFolderEntity) {
-            $this->access->canEdit($entity, $user);
-            $result = $this->records->transaction(fn () => $this->workSystems->apply($workspace, $user, $arguments['blueprint'] ?? [], $entity));
-            // Its new folders reach the routines (27/10), but not from a routine's own run: one listening
-            // to « folder created » would start itself again with every folder its Agent makes.
-            if (in_array($mission['payload']['created_by_trigger'] ?? 'manual', ['manual', 'chat'], true)) {
-                $this->sourceEvents?->workSystemApplied($result);
-            }
-            return ['output' => json_encode($result, JSON_THROW_ON_ERROR), 'credits' => (float) $tool['credits']];
         }
         if ($tool['handler'] === 'render_template' && $entity instanceof \Preset\Domain\Entities\PresetEntity) {
             $template = null;
