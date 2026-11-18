@@ -278,7 +278,8 @@ export function myTasksView() {
             api.patch(`/work-folder-tasks/${task.id}`, { status: 'done' })
                 .then(() => {
                     this.lists.todo = this.lists.todo.filter((current) => current.id !== task.id);
-                    toast.success(__('Task completed.'));
+                    // A task ticked by mistake comes back in one click (18/11).
+                    toast.show(__('Task completed.'), 'success', { label: __('Undo'), run: () => this.reopen(task) });
                     this.load('todo');
                     if (this.loaded.done) this.load('done');
                 })

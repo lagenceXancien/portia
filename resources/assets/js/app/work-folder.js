@@ -2902,7 +2902,14 @@ export function workFolderView() {
         .then((response) => {
           this.tasks = this.tasks.map((current) => current.id === task.id ? response.data : current);
           // A process's step that closes can open the next one in this folder (09/11): read the list again.
-          if (task.metadata?.process_run) this.fetchTasks({ quiet: true });
+          if (task.metadata?.process_run) {
+            this.fetchTasks({ quiet: true });
+            return;
+          }
+          // A task ticked by mistake comes back in one click (lot 3 of « Projets », 18/11).
+          if (status === 'done') {
+            toast.show(__('Task completed.'), 'success', { label: __('Undo'), run: () => this.toggleTaskDone(response.data) });
+          }
         });
     },
 
