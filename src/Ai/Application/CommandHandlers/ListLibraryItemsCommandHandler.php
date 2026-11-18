@@ -123,6 +123,8 @@ class ListLibraryItemsCommandHandler
         if ($cmd->workFolderId) {
             $items = $items->filterByMetaValue('work_folder_id', $cmd->workFolderId)
                 ->excludeMetaKey('work_folder_task_id');
+        } elseif ($cmd->withoutWorkFolder) {
+            $items = $items->excludeMetaKey('work_folder_id');
         }
 
         if ($cmd->montages) {
