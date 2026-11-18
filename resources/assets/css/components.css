@@ -143,3 +143,120 @@ ul.info {
     }
   }
 }
+
+/* A creation without a picture, drawn as what it is (« Projets », 18/11; snippets/creation-cover.twig), as the
+   mockup draws them: a conversation as two bubbles and someone typing, a text as a page, a sound as a wave. */
+.cover-chat {
+  @apply flex flex-col justify-center gap-1.5 w-full h-full px-[14%] bg-intermediate;
+
+  & > span {
+    @apply block h-3 rounded-full;
+  }
+
+  & .cover-chat-in {
+    @apply w-3/5 bg-line;
+    border-bottom-left-radius: 0.25rem;
+  }
+
+  & .cover-chat-out {
+    @apply w-2/5 self-end bg-content/15;
+    border-bottom-right-radius: 0.25rem;
+  }
+
+  & .cover-chat-typing {
+    @apply flex gap-1 items-center w-fit h-auto px-2 py-1.5 bg-line;
+    border-bottom-left-radius: 0.25rem;
+
+    & i {
+      @apply block rounded-full size-1.5 bg-content/50;
+      animation: cover-typing 1.4s ease-in-out infinite;
+    }
+
+    & i:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+
+    & i:nth-child(3) {
+      animation-delay: 0.4s;
+    }
+  }
+}
+
+.cover-doc {
+  @apply flex flex-col justify-center gap-1.5 w-full h-full px-[18%] bg-main;
+
+  & i {
+    @apply block h-1 rounded-full bg-line;
+  }
+
+  & i:nth-child(1) {
+    @apply mb-1 w-1/2 h-1.5 bg-content/25;
+  }
+
+  & i:nth-child(2) {
+    width: 92%;
+  }
+
+  & i:nth-child(3) {
+    width: 78%;
+  }
+
+  & i:nth-child(4) {
+    width: 86%;
+  }
+
+  & i:nth-child(5) {
+    width: 60%;
+  }
+}
+
+.cover-sound {
+  @apply flex gap-[3px] justify-center items-center w-full h-full px-[16%] bg-intermediate;
+
+  & i {
+    @apply block w-[3px] rounded-full bg-content/30;
+    transform-origin: center;
+  }
+}
+
+/* The wave plays while its card is pointed at. */
+.group:hover .cover-sound i {
+  animation: cover-wave 0.9s ease-in-out infinite alternate;
+
+  &:nth-child(3n + 1) {
+    animation-delay: -0.3s;
+  }
+
+  &:nth-child(3n + 2) {
+    animation-delay: -0.6s;
+  }
+}
+
+@keyframes cover-typing {
+  0%, 60%, 100% {
+    opacity: 0.4;
+    transform: translateY(0);
+  }
+
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes cover-wave {
+  from {
+    transform: scaleY(0.45);
+  }
+
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cover-chat-typing i,
+  .group:hover .cover-sound i {
+    animation: none;
+  }
+}
