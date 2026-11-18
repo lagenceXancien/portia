@@ -24,12 +24,14 @@
 					</template>
 
 					<template x-for="target in rangerList()" :key="target.id">
-						<button type="button" class="flex gap-3 items-center py-2 text-start box hover:border-line"
+						<button type="button" class="flex gap-3 items-center py-2 text-start box hover:border-line disabled:opacity-60"
 							:class="rangerTarget?.id === target.id ? 'box-selected border-line' : ''"
+							:disabled="isHere(target)"
 							:style="`padding-inline-start: ${0.75 + rangerDepth(target) * 1.25}rem`"
 							@click="chooseRanger(target)">
 							<i class="text-lg ti text-content-dimmed" :class="rangerDepth(target) === 0 ? 'ti-folder-star' : 'ti-folder'"></i>
 							<span class="min-w-0 text-sm truncate grow" x-text="target.name"></span>
+							<span class="text-xs text-content-dimmed" x-show="isHere(target)">{{ __('Here') }}</span>
 							<template x-if="rangerTarget?.id === target.id">
 								<i class="text-xl ti ti-check text-success"></i>
 							</template>
@@ -41,8 +43,8 @@
 
 		<div class="flex flex-wrap gap-3 justify-between items-center pt-4 border-t border-line-dimmed">
 			<div class="flex flex-col min-w-0 text-sm" x-show="rangerTarget">
-				<span class="text-xs text-content-dimmed">{{ __('To') }}</span>
-				<span class="font-semibold truncate" x-text="rangerTarget?.path || rangerTarget?.name"></span>
+				<span class="text-xs text-content-dimmed">{{ p__('label', 'Goes to') }}</span>
+				<span class="font-semibold truncate" x-text="rangerPath(rangerTarget)"></span>
 				<span class="text-xs text-content-dimmed" x-text="rangerSummary()"></span>
 			</div>
 			<span class="grow"></span>

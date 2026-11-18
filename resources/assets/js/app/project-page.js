@@ -184,6 +184,8 @@ export const projectPage = () => ({
   rangerTarget: null,
   rangerPreview: null,
   rangerBusy: false,
+  rootFolder: null,
+  noteDraft: '',
 
   /** A project, not a team: the folders under a project share its page. */
   isProjectPage() {
@@ -231,7 +233,15 @@ export const projectPage = () => ({
   loadProjectExtras() {
     if (!this.isProjectPage()) return;
     this.fetchChildCounts();
-    api.get(`/work-folders/${this.folder.id}/consumption`, { period: 'all' }, { errorHandler: false })
+    // A folder's header speaks of its project: who sees it, what it costs.
+    if (this.inSubfolder()) {
+      api.get(`/work-folders/${this.rootProject().id}`, {}, { errorHandler: false })
+        .then((response) => {
+          this.rootFolder = response.data;
+        })
+        .catch(() => {});
+    }
+    api.get(`/work-folders/${this.rootProject().id}/consumption`, { period: 'all' }, { errorHandler: false })
       .then((response) => {
         this.projectCredits = Number(response.data?.total || 0);
       })
@@ -252,21 +262,22 @@ export const projectPage = () => ({
     });
   },
 
-  /** « Vous seul », « Partagé », « Tout l'espace »: who sees the project. */
-  accessText() {
-    const access = this.folder.access || {};
-    if (access.scope === 'WORKSPACE') return __('The whole workspace');
-    if (access.scope === 'RESTRICTED' || (access.inherited_from || []).length > 0) return __('Shared');
+  /** « Vous seul », « Partagé », « Tout l'espace »: who sees the project (a folder inherits it, not shares it). */
+  projectScope() {
+    return ((this.inSubfolder() ? this.rootFolder : this.folder)?.access?.scope) || null;
+  },
 
-    return __('Only you');
+  accessText() {
+    return { WORKSPACE: __('The whole workspace'), RESTRICTED: __('Shared'), PRIVATE: __('Only you') }[this.projectScope()] || '';
   },
 
   accessIcon() {
-    const access = this.folder.access || {};
-    if (access.scope === 'WORKSPACE') return 'ti-building';
-    if (access.scope === 'RESTRICTED' || (access.inherited_from || []).length > 0) return 'ti-users';
+    return { WORKSPACE: 'ti-building', RESTRICTED: 'ti-users' }[this.projectScope()] || 'ti-lock';
+  },
 
-    return 'ti-lock';
+  /** The name at the top: the project's, a folder showing in « Tout »'s path, as in the mockup. */
+  projectName() {
+    return this.inSubfolder() ? (this.rootFolder?.name || this.rootProject().name) : this.folder.name;
   },
 
   creationsText() {
@@ -284,7 +295,10 @@ export const projectPage = () => ({
 
   /** Everything the folder holds, the latest first: filed creations, then what is only linked. */
   projectCards() {
-    const filed = this.filedItems.filter((item) => item.object !== 'memory').map(filedCard);
+    // Empty conversations (the Editor's, opened with a text) are not creations.
+    const filed = this.filedItems
+      .filter((item) => item.object !== 'memory' && !(item.object === 'conversation' && !item.message_count))
+      .map(filedCard);
     const ids = new Set(filed.map((card) => String(card.id)));
     const canvases = this.visualStudioProjects.map((project) => ({
       key: `canvas-${project.id}`,
@@ -454,6 +468,14 @@ export const projectPage = () => ({
       .catch(() => {});
   },
 
+  isHere(target) {
+    return String(target.id) === String(this.folder.id);
+  },
+
+  rangerPath(target) {
+    return String(target?.path || target?.name || '').split(' / ').join(' › ');
+  },
+
   rangerSummary() {
     return this.rangerPreview ? accessSummary(this.rangerPreview) : __('Checking who will see it…');
   },
@@ -584,6 +606,21 @@ export const projectPage = () => ({
     if (!this.taskModel.title.trim()) return;
     this.taskModel.assignee_id ||= this.myId();
     this.createTask();
+  },
+
+  /** A note of one line, as the mockup writes them; the window stays for a longer one. */
+  addNote() {
+    const text = this.noteDraft.trim();
+    if (!text || this.isProcessing) return;
+    this.isProcessing = true;
+    api.post(this.endpoint('items'), { type: 'note', title: text.slice(0, 255), body: text })
+      .then((response) => {
+        this.items.unshift(response.data);
+        this.noteDraft = '';
+      })
+      .finally(() => {
+        this.isProcessing = false;
+      });
   },
 
   /** « Vous, le 15 nov. » or « Awa, le 15 nov. ». */
