@@ -19100,11 +19100,6 @@ msgctxt "label"
 msgid "Contenu"
 msgstr ""
 
-#: /resources/views/templates/app/work-folder.twig:988
-#: /resources/views/templates/app/work-folder.twig:1018
-msgid "Note, decision, AI output or context to keep in the folder"
-msgstr "Note, décision, production IA ou contexte à conserver dans le dossier"
-
 #: /resources/views/templates/app/work-folder.twig:992
 msgctxt "button"
 msgid "Titre"
@@ -51292,9 +51287,6 @@ msgstr ":who, le :date"
 msgid "Select"
 msgstr "Sélectionner"
 
-msgid "Hold ⇧ to pick several."
-msgstr "Maintenez ⇧ pour en choisir plusieurs."
-
 msgctxt "button"
 msgid "File in…"
 msgstr "Ranger dans…"
@@ -51315,3 +51307,20 @@ msgstr "Choisissez un projet, ou un dossier à l’intérieur."
 msgctxt "placeholder"
 msgid "Search a project or a folder"
 msgstr "Rechercher un projet ou un dossier"
+
+msgid "Hold :key to pick several."
+msgstr "Maintenez :key pour en choisir plusieurs."
+
+msgid "Here"
+msgstr "Ici"
+
+msgctxt "label"
+msgid "Goes to"
+msgstr "Vers"
+
+msgctxt "placeholder"
+msgid "Add a note…"
+msgstr "Ajouter une note…"
+
+msgid "A note, a decision, anything to keep for the project"
+msgstr "Une note, une décision, tout ce qu’il faut garder pour le projet"
