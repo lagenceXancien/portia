@@ -19409,10 +19409,6 @@ msgctxt "title"
 msgid "Work folders"
 msgstr "Dossiers"
 
-#: /resources/views/templates/app/work-folders.twig:15
-msgid "Organize your projects, notes, linked items and AI outputs in context-aware folders."
-msgstr "Rangez vos projets, notes, objets liés et productions IA dans des dossiers contextualisés."
-
 #: /resources/views/templates/app/work-folders.twig:22
 msgctxt "button"
 msgid "Create with AI"
@@ -19431,22 +19427,10 @@ msgctxt "heading"
 msgid "No folders found"
 msgstr "Aucun dossier trouvé"
 
-#: /resources/views/templates/app/work-folders.twig:83
-msgid "No folders match your search."
-msgstr "Aucun dossier ne correspond à votre recherche."
-
-#: /resources/views/templates/app/work-folders.twig:83
-msgid "Create a project to group context, notes, linked items and AI outputs."
-msgstr "Créez un projet pour regrouper le contexte, les notes, les objets liés et les productions IA."
-
 #: /resources/views/templates/app/work-folders.twig:112
 #: /resources/views/templates/app/work-folders.twig:219
 msgid "No saved context for this folder."
 msgstr "Aucun contexte enregistré pour ce dossier."
-
-#: /resources/views/templates/app/work-folders.twig:117
-msgid "Purge scheduled on"
-msgstr "Purge prévue le"
 
 #: /resources/views/templates/app/work-folders.twig:121
 msgid "tâche"
@@ -19529,11 +19513,6 @@ msgctxt "heading"
 msgid "Open tasks"
 msgstr "Tâches ouvertes"
 
-#: /resources/views/templates/app/work-folders.twig:261
-msgctxt "heading"
-msgid "Recent memory"
-msgstr "Mémoire récente"
-
 #: /resources/views/templates/app/work-folders.twig:312
 msgctxt "heading"
 msgid "Contacts"
@@ -19588,10 +19567,6 @@ msgstr "Client parent"
 #: /resources/views/templates/app/work-folders.twig:387
 msgid "e.g. Marketing, real estate, consulting"
 msgstr "ex. Marketing, immobilier, conseil"
-
-#: /resources/views/templates/app/work-folders.twig:405
-msgid "Useful notes, goals, constraints..."
-msgstr "Notes utiles, objectifs, contraintes..."
 
 #: /resources/views/templates/app/work-folders.twig:453
 msgctxt "label"
@@ -33127,9 +33102,6 @@ msgstr "Impossible d’ajouter la ressource."
 msgid "Task"
 msgstr "Tâche"
 
-msgid "To handle"
-msgstr "À traiter"
-
 msgid "Recent"
 msgstr "Récents"
 
@@ -33150,9 +33122,6 @@ msgstr "Projets sans client parent à ranger plus tard."
 
 msgid "Shared with me"
 msgstr "Partagés avec moi"
-
-msgid "Deleted folders, kept for 30 days before they’re automatically purged."
-msgstr "Dossiers supprimés, conservés 30 jours avant leur purge automatique."
 
 msgid "All folders, paginated to keep the page fast."
 msgstr "Tous les dossiers, paginés pour garder la page rapide."
@@ -33216,12 +33185,6 @@ msgstr "Élément"
 
 msgid "Folder deleted."
 msgstr "Dossier supprimé."
-
-msgid "Folder restored."
-msgstr "Dossier restauré."
-
-msgid "Folder permanently deleted."
-msgstr "Dossier supprimé définitivement."
 
 msgid "News"
 msgstr "Actualités"
@@ -44612,13 +44575,6 @@ msgstr "Membre"
 msgid "Transcriptions"
 msgstr "Transcriptions"
 
-msgid "Optional: the AI uses it as context."
-msgstr "Facultatif : l’IA s’en sert comme contexte."
-
-msgctxt "heading"
-msgid "To frame the folder"
-msgstr "Pour cadrer le dossier"
-
 msgid "Save the draft"
 msgstr "Enregistrer le brouillon"
 
@@ -46341,9 +46297,6 @@ msgctxt "label"
 msgid "Inside folder"
 msgstr "Dans le dossier"
 
-msgid "It will be a subfolder of this project."
-msgstr "Il sera un sous-dossier de ce projet."
-
 msgid "This folder, or a folder above or below it, already imports these SharePoint files."
 msgstr "Ce dossier, ou un dossier au-dessus ou en dessous, importe déjà ces fichiers SharePoint."
 
@@ -46361,16 +46314,8 @@ msgid "Fold"
 msgstr "Replier"
 
 msgctxt "button"
-msgid "Open in the tree"
-msgstr "Déplier"
-
-msgctxt "button"
 msgid "Move…"
 msgstr "Déplacer…"
-
-msgctxt "button"
-msgid "Back to folders"
-msgstr "Retour aux dossiers"
 
 msgctxt "button"
 msgid "Trash"
@@ -46590,10 +46535,6 @@ msgstr "Équipe"
 msgctxt "input-value"
 msgid "Teams"
 msgstr "Équipes"
-
-msgctxt "input-value"
-msgid "At the top"
-msgstr "À la racine"
 
 msgctxt "heading"
 msgid "Team name"
@@ -49018,9 +48959,6 @@ msgctxt "label"
 msgid "Team"
 msgstr "Équipe"
 
-msgid ":count late"
-msgstr ":count en retard"
-
 msgid "People do"
 msgstr "Des personnes font"
 
@@ -49515,9 +49453,6 @@ msgstr "Chaque tâche demande un nom et une personne de l’étape."
 
 msgid "Add at least one task to hand out."
 msgstr "Ajoutez au moins une tâche à distribuer."
-
-msgid "Process under way"
-msgstr "Processus en cours"
 
 msgid "With"
 msgstr "Chez"
@@ -50938,14 +50873,8 @@ msgstr "aujourd’hui"
 msgid "Red"
 msgstr "Rouge"
 
-msgid "A group of people and its projects. Only its members see it."
-msgstr "Un groupe de personnes et ses projets. Seuls ses membres le voient."
-
 msgid "A process starts on a project or a team."
 msgstr "Un processus démarre sur un projet ou une équipe."
-
-msgid "A project, or a folder inside one."
-msgstr "Un projet, ou un dossier à l’intérieur d’un projet."
 
 msgid "Create a project to start the team’s work."
 msgstr "Créez un projet pour lancer le travail de l’équipe."
@@ -51314,3 +51243,181 @@ msgstr "Ajouter une note…"
 
 msgid "A note, a decision, anything to keep for the project"
 msgstr "Une note, une décision, tout ce qu’il faut garder pour le projet"
+
+msgid "Yesterday"
+msgstr "Hier"
+
+msgid "Team created."
+msgstr "Équipe créée."
+
+msgctxt "title"
+msgid "Projects"
+msgstr "Projets"
+
+msgctxt "nav"
+msgid "Projects"
+msgstr "Projets"
+
+msgid "Everything you create for one aim, in one place."
+msgstr "Tout ce que vous créez pour un même but, au même endroit."
+
+msgctxt "placeholder"
+msgid "Search a project"
+msgstr "Rechercher un projet"
+
+msgctxt "button"
+msgid "By name"
+msgstr "Par nom"
+
+msgctxt "button"
+msgid "Recently changed"
+msgstr "Modifiés récemment"
+
+msgctxt "label"
+msgid "Cards"
+msgstr "Cartes"
+
+msgctxt "label"
+msgid "List"
+msgstr "Liste"
+
+msgctxt "heading"
+msgid "Mine"
+msgstr "À moi"
+
+msgid "Create your first project"
+msgstr "Créez votre premier projet"
+
+msgid "A name is enough. Everything you create in it stays filed there."
+msgstr "Un nom suffit. Tout ce que vous y créez y reste rangé."
+
+msgid "1 creation without a project"
+msgstr "1 création sans projet"
+
+msgid ":count creations without a project"
+msgstr ":count créations sans projet"
+
+msgid "file them when you like"
+msgstr "rangez-les quand vous voulez"
+
+msgctxt "heading"
+msgid "Shared with me"
+msgstr "Partagés avec moi"
+
+msgid "1 person"
+msgstr "1 personne"
+
+msgid ":count people"
+msgstr ":count personnes"
+
+msgctxt "button"
+msgid "Manage the team"
+msgstr "Gérer l’équipe"
+
+msgid "No project matches this search."
+msgstr "Aucun projet ne correspond à cette recherche."
+
+msgctxt "button"
+msgid "New team"
+msgstr "Nouvelle équipe"
+
+msgctxt "heading"
+msgid "Trash"
+msgstr "Corbeille"
+
+msgid "Deleted projects and teams stay here 30 days before they go for good."
+msgstr "Les projets et équipes supprimés restent ici 30 jours avant de partir pour de bon."
+
+msgid "The trash is empty."
+msgstr "La corbeille est vide."
+
+msgid "A name is enough. The rest can wait."
+msgstr "Un nom suffit. Le reste peut attendre."
+
+msgctxt "label"
+msgid "For"
+msgstr "Pour"
+
+msgctxt "button"
+msgid "Me"
+msgstr "Moi"
+
+msgid "Seen and changed by every member of « :team »."
+msgstr "Vu et modifié par tous les membres de « :team »."
+
+msgid "Seen by you alone. You can share it whenever you like."
+msgstr "Visible par vous seul. Vous pourrez le partager quand vous voudrez."
+
+msgctxt "label"
+msgid "What is it about?"
+msgstr "De quoi s’agit-il ?"
+
+msgid "e.g. A -20 % promo for my candle shop, 1 to 24 December."
+msgstr "ex. Une promo de -20 % pour ma boutique de bougies, du 1er au 24 décembre."
+
+msgid "The AI will remember it with every creation. You will find it in « Good to know »."
+msgstr "L’IA s’en souviendra à chaque création. Vous le retrouverez dans « À savoir »."
+
+msgid "to close"
+msgstr "pour fermer"
+
+msgctxt "button"
+msgid "Create the project"
+msgstr "Créer le projet"
+
+msgctxt "heading"
+msgid "New team"
+msgstr "Nouvelle équipe"
+
+msgid "A name and people. They see every project of the team."
+msgstr "Un nom et des personnes. Elles voient tous les projets de l’équipe."
+
+msgctxt "label"
+msgid "Team name"
+msgstr "Nom de l’équipe"
+
+msgid "e.g. Neighbourhood photo club"
+msgstr "ex. Club photo du quartier"
+
+msgid "Then add its people. No roles to set: all of them can see and change the team’s projects."
+msgstr "Ajoutez ensuite ses membres. Pas de rôles à régler : tous peuvent voir et modifier les projets de l’équipe."
+
+msgctxt "button"
+msgid "Create the team"
+msgstr "Créer l’équipe"
+
+msgid "Its members see and change every project of the team."
+msgstr "Ses membres voient et modifient tous les projets de l’équipe."
+
+msgctxt "label"
+msgid "Members"
+msgstr "Membres"
+
+msgctxt "button"
+msgid "Add people"
+msgstr "Ajouter des personnes"
+
+msgid "Created the team"
+msgstr "A créé l’équipe"
+
+msgctxt "button"
+msgid "Delete the team"
+msgstr "Supprimer l’équipe"
+
+msgctxt "heading"
+msgid "Delete"
+msgstr "Supprimer"
+
+msgid "It goes to the trash: you can restore it for 30 days."
+msgstr "Il va dans la corbeille : vous pouvez le restaurer pendant 30 jours."
+
+msgctxt "label"
+msgid "Project actions"
+msgstr "Actions du projet"
+
+msgctxt "button"
+msgid "Open in a new tab"
+msgstr "Ouvrir dans un nouvel onglet"
+
+msgid "New project in the team"
+msgstr "Nouveau projet dans l’équipe"
