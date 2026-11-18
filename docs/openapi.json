@@ -16035,44 +16035,6 @@
                 }
             }
         },
-        "/work-folders/{folder_id}/presentations": {
-            "post": {
-                "summary": "Create Work Folder Presentation",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-ab36951d2cde1d87",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\Presentations\\CreateWorkFolderPresentationRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
         "/work-folders/{id}/context": {
             "get": {
                 "summary": "Read Work Folder Context",
@@ -22819,44 +22781,6 @@
                 "security": [
                     {
                         "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/editor/documents/{id}/present": {
-            "post": {
-                "summary": "Present Editor Document",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-c2827a73736f77ba",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Editor\\PresentEditorDocumentRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
                     }
                 ],
                 "responses": {
@@ -29807,8 +29731,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 464,
-        "generated_operation_count": 421,
+        "operation_count": 462,
+        "generated_operation_count": 419,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

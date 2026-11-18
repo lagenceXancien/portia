@@ -855,7 +855,6 @@ export function editorView() {
         activityComparing: false,
         folderPages: [],
         folderPagesLoading: false,
-        presenting: false,
         // A render being annotated (e26): its card, and the numbered points with their remarks.
         annotation: null,
         // The Routines that keep this page up to date (e18).
@@ -3835,37 +3834,6 @@ export function editorView() {
                 this.conversation = response.data;
             } catch (error) {
                 this.contextEnabled = !this.contextEnabled;
-            }
-        },
-
-        /**
-         * « Present to the client » (e25): the page, saved, becomes a presentation
-         * of its folder, and the client's view opens in a new tab — opened on the
-         * click, or the browser would take it for a pop-up.
-         */
-        async presentDocument(mode = 'new') {
-            if (!this.document?.id || this.presenting) return;
-
-            const tab = window.open('', '_blank');
-            this.presenting = true;
-            try {
-                if (this.saveState === 'dirty') {
-                    clearTimeout(this.saveTimer);
-                    await this.save();
-                }
-                const response = await api.post(`/editor/documents/${this.document.id}/present`, { mode });
-                window.modal.close();
-                toast.success(mode === 'append' && !response.data.appended
-                    ? __('This folder had no presentation yet: a new one was made with this page.')
-                    : __('The presentation is ready: here is what the client will see.'));
-                // No new tab (blocked): the preview takes this one, the page is saved.
-                if (tab) tab.location.href = response.data.preview_url;
-                else window.location.href = response.data.preview_url;
-            } catch {
-                tab?.close();
-                toast.error(__('Could not make the presentation.'));
-            } finally {
-                this.presenting = false;
             }
         },
 
