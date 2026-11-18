@@ -359,123 +359,6 @@
 							</select>
 						</div>
 
-						{# A Projet's brand kit (t13): used exactly by the video Agent, never left to a model. #}
-						<template x-if="folder.client_profile && brandKitModel">
-						<fieldset class="grid grid-cols-1 gap-4 min-w-0">
-							<legend class="font-semibold">{{ __('Brand kit') }}</legend>
-							<p class="text-sm text-content-dimmed">{{ __('The video Agent uses these exactly: colors, typefaces, signature, legal lines and the files below.') }}</p>
-
-							<div>
-								<span class="label">{{ __('Colors') }}</span>
-								<div class="flex flex-col gap-2 mt-2">
-									<template x-for="(color, index) in brandKitModel?.colors || []" :key="index">
-										<div class="flex gap-2 items-center">
-											<input type="color" class="w-10 h-10 rounded-lg border border-line" x-model="color.hex" :aria-label="`{{ __('Color')|e('js') }} ${index + 1}`">
-											<input type="text" class="input" maxlength="60" x-model="color.name" placeholder="{{ __('Name, e.g. Amber') }}" :aria-label="`{{ __('Color name')|e('js') }} ${index + 1}`">
-											<input type="text" class="w-28 input" maxlength="7" x-model="color.hex" :aria-label="`{{ __('Hex code')|e('js') }} ${index + 1}`">
-											<button type="button" class="button button-sm button-outline" @click="brandKitModel.colors.splice(index, 1)" aria-label="{{ __('Remove') }}"><i class="ti ti-x"></i></button>
-										</div>
-									</template>
-									<button type="button" class="self-start button button-sm button-outline" @click="addBrandColor()"><i class="ti ti-plus"></i> {{ __('Add a color') }}</button>
-								</div>
-							</div>
-
-							<div>
-								<label for="work-folder-brand-fonts">{{ __('Typefaces (one per line)') }}</label>
-								<textarea id="work-folder-brand-fonts" class="mt-2 input" rows="2" x-model="brandKitModel.fonts" placeholder="Cormorant Garamond"></textarea>
-							</div>
-
-							<div class="grid gap-4 sm:grid-cols-2">
-								<div>
-									<label for="work-folder-brand-tagline">{{ __('Signature') }}</label>
-									<input id="work-folder-brand-tagline" type="text" class="mt-2 input" maxlength="200" x-model="brandKitModel.tagline">
-								</div>
-								<div>
-									<label for="work-folder-brand-tone">{{ __('Tone') }}</label>
-									<input id="work-folder-brand-tone" type="text" class="mt-2 input" maxlength="1000" x-model="brandKitModel.tone">
-								</div>
-							</div>
-
-							<div>
-								<label for="work-folder-brand-legal">{{ __('Legal lines') }}</label>
-								<textarea id="work-folder-brand-legal" class="mt-2 input" rows="2" maxlength="2000" x-model="brandKitModel.legal"></textarea>
-							</div>
-
-							{# What the AI follows in every page of this client (e13); a page's own instructions win. #}
-							<div>
-								<label for="work-folder-brand-instructions">{{ __('Instructions for the AI') }}</label>
-								<textarea id="work-folder-brand-instructions" class="mt-2 input" rows="4" maxlength="4000" x-model="brandKitModel.instructions" placeholder="{{ __('Always sign the scripts « Dunia, l’éveil des sens ». Never promise a price.') }}"></textarea>
-								<p class="mt-1 text-xs text-content-dimmed">{{ __('Followed by the AI in every document of this project. A page’s own instructions win.') }}</p>
-							</div>
-
-							<div>
-								<span class="label">{{ __('Files of the kit') }}</span>
-								<p class="text-xs text-content-dimmed mt-1" x-show="!brandKitFiles().length">{{ __('Link the logo, fonts, app screens or product photos to this folder from the Library, then give each its role here.') }}</p>
-								<div class="flex flex-col gap-2 mt-2">
-									<template x-for="link in (brandKitModel ? brandKitFiles() : [])" :key="link.id">
-										<div class="flex gap-2 items-center">
-											<span class="grow min-w-0 text-sm truncate" x-text="link.resolved_title || link.title"></span>
-											<select class="w-48 shrink-0 input" x-model="brandKitModel.roles[link.resource_id]" :aria-label="`{{ __('Role of')|e('js') }} ${link.resolved_title || link.title}`">
-												<option value="">{{ __('Not in the kit') }}</option>
-												<option value="logo">{{ __('Logo') }}</option>
-												<option value="font">{{ __('Font') }}</option>
-												<option value="screen">{{ __('App screen') }}</option>
-												<option value="product">{{ __('Product photo') }}</option>
-												<option value="photo">{{ __('Photo') }}</option>
-											</select>
-										</div>
-									</template>
-								</div>
-							</div>
-
-							{# Models trained on the product or a character (LoRA): the Agent keeps them identical in every image. #}
-							<div>
-								<span class="label">{{ __('Trained models') }}</span>
-								<p class="text-xs text-content-dimmed mt-1">{{ __('Teach a model the exact product or character from 5 to 40 kit photos. The video Agent then keeps it identical in every image.') }}</p>
-								<div class="flex flex-col gap-2 mt-2">
-									<template x-for="(lora, index) in brandKitModel?.loras || []" :key="lora.id">
-										<div class="flex gap-2 items-center">
-											<span class="grow text-sm truncate"><span x-text="lora.name"></span> <span class="text-content-dimmed" x-text="`« ${lora.trigger} »`"></span></span>
-											<span class="badge" x-show="lora.status === 'training'">{{ __('Training…') }}</span>
-											<span class="badge badge-success" x-show="lora.status === 'ready'">{{ __('Ready') }}</span>
-											<span class="badge badge-failure" x-show="lora.status === 'failed'">{{ __('Failed, credits refunded') }}</span>
-											<button type="button" class="button button-sm button-outline" @click="brandKitModel.loras.splice(index, 1)" aria-label="{{ __('Remove') }}"><i class="ti ti-x"></i></button>
-										</div>
-									</template>
-								</div>
-
-								<div class="box flex flex-col gap-3 mt-3" x-show="loraPhotos().length">
-									<div class="grid gap-3 sm:grid-cols-2">
-										<div>
-											<label for="work-folder-lora-name">{{ __('Model name') }}</label>
-											<input id="work-folder-lora-name" type="text" class="mt-2 input" maxlength="80" x-model="loraModel.name" placeholder="{{ __('e.g. Amber bottle') }}">
-										</div>
-										<div>
-											<label for="work-folder-lora-trigger">{{ __('Trigger word') }}</label>
-											<input id="work-folder-lora-trigger" type="text" class="mt-2 input" maxlength="40" x-model="loraModel.trigger" placeholder="AMBRBTL">
-										</div>
-									</div>
-									<div class="flex flex-col gap-1">
-										<template x-for="link in loraPhotos()" :key="link.id">
-											<label class="flex gap-2 items-center text-sm font-normal">
-												<input type="checkbox" x-model="loraModel.files[link.resource_id]">
-												<span class="truncate" x-text="link.resolved_title || link.title"></span>
-											</label>
-										</template>
-									</div>
-									<div class="flex gap-3 items-center justify-between flex-wrap">
-										<span class="text-xs text-content-dimmed" x-text="`${loraChosen().length} {{ __('photos chosen')|e('js') }} · ${Math.round(loraEstimate).toLocaleString()} {{ __('credits')|e('js') }}`"></span>
-										<button type="button" class="button button-sm button-accent" :processing="loraBusy" :disabled="loraChosen().length < 5 || loraChosen().length > 40 || !loraModel.name.trim() || !loraModel.trigger.trim()" @click="trainLora()">
-											{% include"/snippets/spinner.twig" %}
-											{{ __('Train the model') }}
-										</button>
-									</div>
-								</div>
-								<p class="text-xs text-content-dimmed mt-2" x-show="!loraPhotos().length">{{ __('Give some kit photos the Product or Photo role to train a model.') }}</p>
-							</div>
-						</fieldset>
-						</template>
-
 						<div>
 							<label for="work-folder-profile-summary" x-text="folder.type === 'project' ? '{{ p__('label', 'Project brief')|e('js') }}' : '{{ p__('label', 'Stable context')|e('js') }}'">
 								{{ p__('label', 'Stable context') }}
@@ -501,6 +384,7 @@
 		{% include "/snippets/project/ranger-modal.twig" %}
 		{% include "/snippets/project/share-modal.twig" %}
 		{% include "/snippets/project/consumption-modal.twig" %}
+		{% include "/snippets/project/style-modal.twig" %}
 		{% include "/snippets/project/picker-modal.twig" %}
 		{# Confided to a team from « Partager »: the header says so. #}
 		<div class="hidden" @project-share-moved.window="reloadFolder()"></div>

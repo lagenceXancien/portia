@@ -1188,7 +1188,16 @@ export function workFolderView() {
         industry: this.folder.client_profile?.industry || '',
         primary_need: this.folder.client_profile?.primary_need || '',
       };
-      // The client's brand kit (t13), edited on a copy until saved.
+      window.modal.open('work-folder-profile');
+    },
+
+    // « Modifier le style » (lot 8 of « Projets »): the project's kit, edited on a copy until saved.
+    styleMore: false,
+    logoUploading: false,
+    logoFailure: '',
+    styleLogoUrl: null,
+
+    openStyle() {
       const kit = this.folder.client_profile?.brand_kit || {};
       this.brandKitModel = {
         colors: (kit.colors || []).map((color) => ({ ...color })),
@@ -1201,8 +1210,68 @@ export function workFolderView() {
         loras: (kit.loras || []).map((lora) => ({ ...lora })),
       };
       this.loraModel = { name: '', trigger: '', files: {} };
-      window.modal.open('work-folder-profile');
+      this.styleMore = false;
+      this.logoFailure = '';
+      this.styleLogoUrl = this.projectLogo?.url || null;
+      window.modal.open('project-style');
       this.loadLoras();
+    },
+
+    /** The kit's logo: one at a time. */
+    styleLogoId() {
+      return Object.entries(this.brandKitModel?.roles || {}).find(([, role]) => role === 'logo')?.[0] || null;
+    },
+
+    setLogo(id) {
+      const roles = Object.fromEntries(Object.entries(this.brandKitModel.roles).filter(([, role]) => role !== 'logo'));
+      if (id) roles[id] = 'logo';
+      this.brandKitModel.roles = roles;
+    },
+
+    removeLogo() {
+      this.setLogo(null);
+      this.styleLogoUrl = null;
+    },
+
+    /** Imported, filed in the project (so it is one of its files), then the kit's logo. */
+    uploadLogo(event) {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file || this.logoUploading) return Promise.resolve();
+      this.logoUploading = true;
+      this.logoFailure = '';
+      const body = new FormData();
+      body.append('file', file);
+      body.append('work_folder_id', this.folder.id);
+
+      return api.post('/library/images', body, { errorHandler: false })
+        .then((response) => {
+          const image = response.data;
+          this.setLogo(image.id);
+          this.styleLogoUrl = image.output_file?.url || null;
+          this.fetchLinks();
+        })
+        .catch((error) => {
+          this.logoFailure = error?.response?.data?.message || __('The logo could not be imported. Try again.');
+        })
+        .finally(() => {
+          this.logoUploading = false;
+        });
+    },
+
+    saveStyle() {
+      if (this.isProcessing) return Promise.resolve();
+      this.isProcessing = true;
+      return api.patch(`/work-folders/${this.folder.id}`, this.brandKitPayload())
+        .then((response) => {
+          this.folder = withTitle(response.data);
+          this.loadStyleLogo();
+          window.modal.close('project-style');
+          toast.success(__('Style saved.'));
+        })
+        .finally(() => {
+          this.isProcessing = false;
+        });
     },
 
     brandKitModel: null,
@@ -1284,7 +1353,7 @@ export function workFolderView() {
       }
 
       this.isProcessing = true;
-      api.patch(`/work-folders/${this.folder.id}`, { ...this.payload(this.folderProfileModel), ...this.brandKitPayload() })
+      api.patch(`/work-folders/${this.folder.id}`, this.payload(this.folderProfileModel))
         .then((response) => {
           this.folder = withTitle(response.data);
           window.modal.close('work-folder-profile');
