@@ -87,7 +87,9 @@ export function paletteView() {
       this.creations = [];
       this.active = 0;
       window.modal.open('palette');
-      this.$nextTick(() => this.$refs.input?.focus());
+      const focus = () => this.$refs.input?.focus({ preventScroll: true });
+      this.$nextTick(focus);
+      setTimeout(focus, 250);
       this.search();
     },
 
@@ -105,7 +107,7 @@ export function paletteView() {
       const rows = (project?.create || []).map((tool) => ({
         key: `create-${tool.href}`,
         icon: tool.icon,
-        title: __(':action in « :name »').replace(':action', tool.label).replace(':name', project.name),
+        title: __(':action in « :name »').replace(':action', tool.palette || tool.label).replace(':name', project.name),
         sub: '',
         href: tool.href,
       }));

@@ -10,7 +10,7 @@
 					@mousemove="active = indexOf(row)">
 					<span class="flex justify-center items-center rounded-lg size-7 bg-intermediate shrink-0"><i class="ti" :class="`ti-${row.icon}`"></i></span>
 					<span class="min-w-0 truncate grow"><span x-text="row.title"></span><span class="ms-2 text-xs text-content-dimmed" x-show="row.sub" x-text="row.sub"></span></span>
-					<span class="flex gap-1.5 items-center text-xs text-content-dimmed shrink-0" x-show="indexOf(row) === active">{{ p__('button', 'Open') }}<kbd>↵</kbd></span>
+					<span class="hidden gap-1.5 items-center text-xs sm:flex text-content-dimmed shrink-0" x-show="indexOf(row) === active">{{ p__('button', 'Open') }}<kbd>↵</kbd></span>
 				</a>
 			</template>
 		</div>
@@ -26,7 +26,7 @@
 					class="p-0 text-base bg-transparent border-0 shadow-none outline-none grow min-w-0 placeholder:text-content-dimmed focus:outline-none focus-visible:outline-none focus:ring-0"
 					placeholder="{{ p__('placeholder', 'Search a project, a creation…')|e('html_attr') }}" aria-label="{{ p__('label', 'Search') }}"
 					@keydown.arrow-down.prevent="move(1)" @keydown.arrow-up.prevent="move(-1)" @keydown.enter.prevent="go()">
-				<kbd>Esc</kbd>
+				<kbd class="hidden sm:block">Esc</kbd>
 			</label>
 
 			<div class="overflow-y-auto p-2 max-h-[60vh] scrollbar-hairline" role="listbox" aria-label="{{ p__('label', 'Results') }}">
