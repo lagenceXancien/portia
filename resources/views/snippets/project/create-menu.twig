@@ -1,0 +1,23 @@
+{# « Créer » (lot 3 of « Projets », 18/11): the Chat, the Editor or a Studio, opened with the project already chosen,
+   so what is made there is filed here. `project_create` is set by templates/app/work-folder.twig. #}
+<div class="relative shrink-0" @click.outside="$refs.createMenu.removeAttribute('data-open')" data-testid="project-create">
+	<button type="button" class="button button-sm" aria-haspopup="menu" @click="$refs.createMenu.toggleAttribute('data-open')">
+		<i class="ti ti-plus"></i>
+		{{ p__('button', 'Create') }}
+		<i class="ti ti-chevron-down opacity-70"></i>
+	</button>
+
+	<div class="z-30 menu min-w-60" x-ref="createMenu" role="menu" @click="$el.removeAttribute('data-open')">
+		<div class="px-4 pt-2 pb-1 text-xs font-semibold text-content-dimmed">{{ __('Create in this project') }}</div>
+		<ul>
+			{% for tool in project_create %}
+				<li>
+					<a class="menu-item hover:no-underline" role="menuitem" :href="`{{ tool.href }}${folder.id}`">
+						<i class="ti ti-{{ tool.icon }}"></i>
+						{{ tool.label }}
+					</a>
+				</li>
+			{% endfor %}
+		</ul>
+	</div>
+</div>

@@ -125,7 +125,8 @@ class TaskNotices
         ?string $due = null,
     ): void {
         $locale = $person->getLanguage()->value;
-        $path = '/app/work-folders/' . $folder->getId();
+        // A task's notice opens its project on « À faire » (lot 3 of « Projets »).
+        $path = '/app/work-folders/' . $folder->getId() . '?tab=todo';
         $text = $this->locales->within($locale, $line);
         $body = trim($folder->getName() . ($due !== null ? ' · ' . $due : ''));
 

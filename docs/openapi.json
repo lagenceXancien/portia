@@ -15704,7 +15704,7 @@
                     }
                 },
                 "x-avatawork-fields": {
-                    "type": "string|in:note,task,artifact",
+                    "type": "string|in:note,artifact",
                     "title": "string",
                     "body": "string",
                     "is_done": "boolean",
@@ -15756,7 +15756,7 @@
                     }
                 },
                 "x-avatawork-fields": {
-                    "type": "string|in:note,task,artifact",
+                    "type": "string|in:note,artifact",
                     "title": "string",
                     "body": "string",
                     "is_done": "boolean",
@@ -16401,86 +16401,6 @@
                     "assignee_id": "sometimes|nullable|uuid",
                     "sort_order": "sometimes|integer",
                     "metadata": "sometimes|array"
-                }
-            }
-        },
-        "/work-folder-tasks/{id}/reorder": {
-            "patch": {
-                "summary": "Reorder Work Folder Task",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-1425f4405a71ed38",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\Tasks\\ReorderWorkFolderTaskRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                },
-                "x-avatawork-fields": {
-                    "sort_order": "required|integer"
-                }
-            },
-            "post": {
-                "summary": "Reorder Work Folder Task",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-86f61fedbbdd7d18",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\Tasks\\ReorderWorkFolderTaskRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                },
-                "x-avatawork-fields": {
-                    "sort_order": "required|integer"
                 }
             }
         },
@@ -29835,8 +29755,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 465,
-        "generated_operation_count": 422,
+        "operation_count": 463,
+        "generated_operation_count": 420,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }
