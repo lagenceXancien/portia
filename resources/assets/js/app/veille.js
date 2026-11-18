@@ -415,8 +415,10 @@ export function watchView() {
           hint: __('A transcript filed in the routine’s folder or one below it. It is attached to the run.') },
         { id: 'task.completed', label: __('A task is completed'), icon: 'checkbox', needsFolder: true,
           hint: __('A task of the routine’s folder or one below it. Its document is attached to the run.') },
+        { id: 'project.created', label: __('A project is created'), icon: 'folder-star', needsFolder: true,
+          hint: __('A project created in the routine’s team. It is attached to the run.') },
         { id: 'folder.created', label: __('A folder is created'), icon: 'folder-plus', needsFolder: true,
-          hint: __('A folder created inside the routine’s folder or one below it. It is attached to the run.') },
+          hint: __('A folder created inside the routine’s project or one below it. It is attached to the run.') },
       ];
     },
 

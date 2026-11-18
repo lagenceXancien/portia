@@ -152,6 +152,28 @@
 						<p class="py-2 text-sm text-content-dimmed" x-show="!canShare()">{{ __('Only the people who manage it can invite.') }}</p>
 					</div>
 
+					{# Handing it over (the owner only): set apart, at the end, irreversible. #}
+					<div class="flex flex-col gap-2" x-show="canTransfer()">
+						<button type="button" class="self-start button button-sm button-ghost text-content-dimmed" x-show="!transferOpen" @click="transferOpen = true" data-testid="project-share-transfer">
+							<i class="ti ti-switch-horizontal"></i>{{ p__('button', 'Transfer the ownership…') }}
+						</button>
+						<template x-if="transferOpen">
+							<div class="flex flex-col gap-2 p-3 box">
+								<p class="text-xs text-content-dimmed" x-text="kind === 'team' ? '{{ __('The new owner will be able to do anything with this team, including removing your access.')|e('js') }}' : '{{ __('The new owner will be able to do anything with this project, including removing your access.')|e('js') }}'"></p>
+								<div class="flex gap-2 items-center">
+									<select class="input input-sm grow" x-model="transferTo" aria-label="{{ p__('label', 'Transfer ownership') }}">
+										<option value="" data-placeholder>{{ p__('input-value', 'Select the new owner') }}</option>
+										<template x-for="member in transferCandidates()" :key="member.id">
+											<option :value="member.id" x-text="nameOf(member)" :data-description="member.name && member.email ? member.email : ''"></option>
+										</template>
+									</select>
+									<button type="button" class="button button-sm button-outline text-failure shrink-0" @click="transfer()" :disabled="!transferTo || saving"
+										x-text="transferArmed ? '{{ __('Confirm the transfer')|e('js') }}' : '{{ p__('button', 'Transfer')|e('js') }}'">{{ p__('button', 'Transfer') }}</button>
+								</div>
+							</div>
+						</template>
+					</div>
+
 					{# A project's team: the one it belongs to, or the one it can be confided to. #}
 					<template x-if="kind === 'project' && team">
 						<div class="flex gap-3 items-center p-3 box">
