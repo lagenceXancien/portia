@@ -1448,12 +1448,18 @@ export function editorView() {
             try {
                 // « New document » on a folder's page creates the page in that folder (e19).
                 const folder = new URLSearchParams(window.location.search).get('folder');
-                const response = await api.post('/editor/documents', {
-                    title: null,
-                    content: '',
-                    editor_value: blankEditorData(),
-                    ...(folder ? { work_folder_id: folder } : {}),
-                });
+                const body = { title: null, content: '', editor_value: blankEditorData() };
+                let response;
+                try {
+                    response = folder
+                        ? await api.post('/editor/documents', { ...body, work_folder_id: folder }, { errorHandler: false })
+                        : await api.post('/editor/documents', body);
+                } catch (error) {
+                    // A folder its reader may only see (18/11): no blank page, the text is kept in their creations.
+                    if (!folder || error?.response?.status !== 403) throw error;
+                    response = await api.post('/editor/documents', body);
+                    toast.show(__('You cannot create in this folder: this text is kept in your creations.'), 'ti ti-lock');
+                }
                 this.document = response.data;
                 this.updateCharacterCount(this.document.content || '');
                 const url = new URL(window.location.href);

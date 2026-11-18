@@ -10,6 +10,9 @@
 		</div>
 
 		<div class="min-w-0">
+			{% if not can_edit %}
+				<p class="text-sm whitespace-pre-line break-words" :class="folder.summary ? '' : 'text-content-dimmed'" x-text="folder.summary || `{{ __('Not said yet.')|e('js') }}`"></p>
+			{% else %}
 			<template x-if="!summaryEditing">
 				<button type="button" class="block px-3 py-2 -mx-3 -my-2 w-full rounded-xl text-start hover:bg-intermediate" @click="editSummary()" data-testid="project-summary">
 					<span class="text-sm whitespace-pre-line break-words" :class="folder.summary ? '' : 'text-content-dimmed'" x-text="folder.summary || `{{ __('Say what the project is for, who it speaks to, its tone…')|e('js') }}`"></span>
@@ -28,6 +31,7 @@
 					</div>
 				</div>
 			</template>
+			{% endif %}
 		</div>
 	</div>
 
@@ -50,6 +54,7 @@
 						</span>
 					</button>
 
+					{% if can_edit %}
 					<div class="relative shrink-0" @click.outside="$refs.noteMenu.removeAttribute('data-open')">
 						<button type="button" class="flex justify-center items-center rounded-lg size-7 text-content-dimmed hover:text-content" aria-label="{{ __('Actions') }}" @click="$refs.noteMenu.toggleAttribute('data-open')">
 							<i class="text-lg ti ti-dots"></i>
@@ -61,12 +66,14 @@
 							</ul>
 						</div>
 					</div>
+					{% endif %}
 				</div>
 			</template>
 
 			<p class="py-2 text-sm text-content-dimmed" x-show="!loading.items && items.length === 0">{{ __('No note yet.') }}</p>
 
 			{# A note of one line, typed in place (↵), as in the mockup. #}
+			{% if can_edit %}
 			<label class="flex gap-2 items-center py-2 mt-1 text-sm text-content-dimmed">
 				<i class="text-lg ti ti-plus"></i>
 				<input type="text" class="p-0 text-sm font-normal bg-transparent border-0 shadow-none outline-none grow min-w-0 text-content placeholder:text-content-dimmed focus:outline-none focus-visible:outline-none focus:ring-0"
@@ -74,6 +81,7 @@
 					x-model="noteDraft" :disabled="isProcessing" @keydown.enter.prevent="addNote()" data-testid="project-note-add">
 				<kbd aria-hidden="true" x-show="noteDraft.trim()">↵</kbd>
 			</label>
+			{% endif %}
 		</div>
 	</div>
 </section>

@@ -36,7 +36,9 @@
 				{% endfor %}
 			</div>
 
-			{% include "/snippets/project/add-menu.twig" %}
+			{% if can_create %}
+				{% include "/snippets/project/add-menu.twig" %}
+			{% endif %}
 		</div>
 	</template>
 

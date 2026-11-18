@@ -323,7 +323,7 @@ export const projectPage = () => ({
     // Empty conversations (the Editor's, opened with a text) are not creations.
     const filed = this.filedItems
       .filter((item) => item.object !== 'memory' && !(item.object === 'conversation' && !item.message_count))
-      .map(filedCard);
+      .map((item) => ({ ...filedCard(item), movable: this.folder?.access?.capabilities?.edit !== false }));
     const ids = new Set(filed.map((card) => String(card.id)));
     const canvases = this.visualStudioProjects.map((project) => ({
       key: `canvas-${project.id}`,
