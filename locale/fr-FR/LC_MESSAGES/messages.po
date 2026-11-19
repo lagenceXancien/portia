@@ -52032,3 +52032,49 @@ msgstr "À vous"
 
 msgid "Refusing sends the step back with your word."
 msgstr "Refuser renvoie l’étape avec votre mot."
+
+msgid "Hello :name"
+msgstr "Bonjour :name"
+
+msgid "1 thing waits for your answer."
+msgstr "1 chose attend votre réponse."
+
+msgid ":count things wait for your answer."
+msgstr ":count choses attendent votre réponse."
+
+msgid "Everything is settled here, without changing page."
+msgstr "Tout se règle ici, sans changer de page."
+
+msgctxt "button"
+msgid "Send the refusal"
+msgstr "Envoyer le refus"
+
+msgid "Has the client answered?"
+msgstr "Le client a-t-il répondu ?"
+
+msgid "Workflow"
+msgstr "Workflow"
+
+msgctxt "button"
+msgid "Note the answer"
+msgstr "Noter la réponse"
+
+msgctxt "process"
+msgid "waits for you"
+msgstr "vous attend"
+
+msgid "Launch the workflow « :name »."
+msgstr "Lance le workflow « :name »."
+
+msgid "Launch « :name »"
+msgstr "Lancer « :name »"
+
+msgid "I want to make a workflow: "
+msgstr "Je veux créer un workflow : "
+
+msgctxt "button"
+msgid "Make a workflow"
+msgstr "Créer un workflow"
+
+msgid "Agent work"
+msgstr "Travail d’Agent"

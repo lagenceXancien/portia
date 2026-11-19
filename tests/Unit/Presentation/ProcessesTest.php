@@ -1803,6 +1803,28 @@ final class ProcessesTest extends TestCase
         self::assertArrayNotHasKey('mail', ((array) $runs->ofFolder($folder)[0]['steps'])['send']);
     }
 
+    /** Lot 11.3 of « Projets »: the Chat's home lists the runs under way I launched or that wait for me, no other. */
+    public function testMyRunsAreThoseILaunchedOrThatWaitForMe(): void
+    {
+        [$runs, , $folder, $owner, , $store] = $this->engine();
+        $workspaceId = (string) $folder->getWorkspace()->getId();
+        $run = static fn (string $key, string $status, string $launcher, array $steps): array => $store->create(
+            ProcessRuns::KIND, $workspaceId, $launcher, $key,
+            ['process_id' => 'p', 'name' => $key, 'folder_id' => 'f', 'launcher_id' => $launcher, 'steps' => $steps],
+            'f', $status,
+        );
+        $run('launched', 'active', 'me', []);
+        $run('waits', 'active', 'bob', ['v' => ['status' => 'active', 'assignee' => 'bob', 'assignees' => ['bob', 'me']]]);
+        $run('others', 'active', 'bob', ['v' => ['status' => 'active', 'assignee' => 'bob']]);
+        $run('over', 'done', 'me', []);
+
+        self::assertEqualsCanonicalizing(['launched', 'waits'], array_map(
+            static fn (array $one): string => $one['payload']['name'],
+            $runs->mine($workspaceId, 'me'),
+        ));
+        self::assertFalse(ProcessRuns::waitsFor(['status' => 'blocked', 'payload' => ['steps' => ['v' => ['status' => 'active', 'assignee' => 'me']]]], 'me'));
+    }
+
     private function engine(?WorkFolderTaskRepositoryInterface $tasks = null): array
     {
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
