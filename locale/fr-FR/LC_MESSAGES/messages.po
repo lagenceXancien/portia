@@ -52028,3 +52028,10 @@ msgstr "A consulté les workflows"
 
 msgid "Working on the workflow…"
 msgstr "Travail sur le workflow…"
+
+msgctxt "heading"
+msgid "Stop the workflow"
+msgstr "Arrêter le workflow"
+
+msgid "Stop this workflow? The tasks already given stay."
+msgstr "Arrêter ce workflow ? Les tâches déjà confiées restent."
