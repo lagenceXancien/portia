@@ -243,6 +243,12 @@ la maquette).
   « Lancer « … » » / « Créer un workflow » qui écrivent la demande. Le magasin `$store.waiting` (`chat-home.js`)
   lit `/work-folder-tasks/mine` et `GET /processes/runs/mine` (`ProcessRuns::mine()`), et fait le chiffre sur
   « Chat » dans la barre latérale.
+- 11.4 (19/11) : le projet ne lance plus rien (écran 21). « À faire » dit « Le workflow … avance dans le Chat · n sur
+  N · Voir la conversation » ; une étape à répondre d'un workflow qu'on a lancé porte « Répondre dans le Chat ». Un
+  workflow lancé sans conversation (une Routine, un événement du projet, l'API) ouvre la sienne dans son projet, au
+  nom de celui pour qui il tourne (`WorkflowThread`) ; celui qui en suit un autre poste sa carte dans la même. « Ajouter
+  une étape avant » et « Demander cette étape » passent dans la carte (au survol d'une étape à venir,
+  `snippets/process-step-plan.twig`). La route `POST /work-folders/{id}/processes` reste pour l'API et les tests.
 
 ## Retiré
 
@@ -264,12 +270,10 @@ la maquette).
 | 10 (19/11) | Nom « veille » des Routines dans le code : `RoutinesView`, `routines.twig/.js/.css`, `routinesApp` ; `/app/veille` renvoie toujours à `/app/routines`. Les tables de l'ancienne veille (`watch` et ses neuf tables) et le dossier d'une veille web (relation, rangement d'une page changée, `filterByFolder`) partent (migration `Version46900`) | aucun : tables `watch*` et colonne `web_monitor.folder_id` supprimées ; le migrateur `LegacyWebMonitorMigrator` reste pour les anciennes migrations |
 | 10 (19/11) | Lien d'une présentation rangée dans un projet : il menait à `/app/work-folders/{dossier}/presentations/{id}`, jamais routée ; il mène à `/app/presentations/{id}` | aucun |
 | suite (19/11) | Liens posés tout seuls par l'Éditeur (média, voix, réunion créés dans un document) et par le Visual Studio (« Enregistrer dans la bibliothèque ») : ils rangent maintenant, comme « Ranger » (`fileInProject()` de `studio-project.js` : aperçu puis déplacement). Une page web importée garde ce qu'elle a coûté à lire et à indexer (`WebIngestionPageService`), et compte dans les crédits de son projet (`CreditConsumption`, sorte `source`). « Déplacer » d'un projet ne propose que Moi ou une équipe | aucun |
+| 11.4 (19/11) | Le panneau Processus d'un projet (`snippets/processes.twig`, son onglet, son entrée « … », l'adresse `?tab=processes` qui mène à « À faire »), son formulaire de lancement, ses blocs « Attentes » et « Plans » des Agents (`MissionWaits::ofFolder`, `MissionPlans::ofFolder`) et les workflows finis ou arrêtés repliés ; ce que la liste des workflows d'un projet n'envoie plus (processus lançables, attentes, plans) | aucun |
 
 ## Encore là, en attendant leur lot
 
-- L'onglet Processus d'un dossier : il part quand le Chat porte les gestes des
-  workflows (lancer, remplir, répartir, noter une réponse, passer ou ajouter
-  une étape, arrêter).
 - Le module `ClientPresentation` lui-même (éditeur des présentations existantes,
   pages publiques, revues) : les présentations déjà envoyées s'ouvrent toujours.
 

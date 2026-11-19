@@ -9,15 +9,6 @@
 	</li>
 </template>
 
-{# The processes keep their panel until the Chat runs them (lot « Workflows dans le Chat »). #}
-<template x-if="item.access?.capabilities?.create_child !== false">
-	<li>
-		<button type="button" class="menu-item" @click="closeMenu(); activePanel = 'processes'">
-			<i class="ti ti-sitemap"></i>
-			{{ p__('button', 'Processes') }}
-		</button>
-	</li>
-</template>
 
 <template x-if="item.access?.capabilities?.edit !== false">
 	<li>

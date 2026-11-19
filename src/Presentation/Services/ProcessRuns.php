@@ -53,6 +53,7 @@ class ProcessRuns
         private UserRepositoryInterface $users,
         private WorkFolderTaskRepositoryInterface $tasks,
         private ?\AgentWork\Application\MissionSourceEvents $missionEvents = null,
+        private ?\AgentWork\Infrastructure\Chat\WorkflowThread $threads = null,
     ) {
     }
 
@@ -113,6 +114,7 @@ class ProcessRuns
         $owner = (string) $launcher->getId();
         $folderId = (string) $folder->getId();
         $run = $this->store->create(self::KIND, $workspaceId, $owner, $key, $payload, $folderId, 'active');
+        $run = $this->threadOf($run, $conversationId, (string) $process['name'], $taskFolder, $launcher, $chain);
         // Seen on the recette (09/11): the cron took the run between its creation and its first step, found no
         // step, closed it as done, and the launch's own save then failed. The run is held while it starts.
         $lease = $this->store->claim($run['id'], 120);
@@ -421,7 +423,8 @@ class ProcessRuns
         }
         try {
             $answers = array_column((array) ($run['payload']['answers'] ?? []), 'value', 'label');
-            $next = $this->launch($then, $folder, $launcher, $chain, $answers);
+            // It follows in the same conversation (lot 11.4 of « Projets »).
+            $next = $this->launch($then, $folder, $launcher, $chain, $answers, conversationId: (string) ($run['payload']['conversation_id'] ?? ''));
             $run['payload']['followed_by'] = $next['id'];
         } catch (Throwable $error) {
             error_log('process run ' . $run['id'] . ' then: ' . $error->getMessage());
@@ -862,6 +865,30 @@ class ProcessRuns
             'started_at' => $payload['started_at'], 'updated_at' => (int) $run['updated_at'],
             'conversation_id' => $payload['conversation_id'] ?? null,
         ];
+    }
+
+    /**
+     * A run is followed in the Chat (lot 11.4 of « Projets »): launched there, it is already in its conversation; launched
+     * without one (a Routine, an event of the project), it opens its own in its project; one that follows another posts
+     * its card in that one's conversation. A conversation that cannot be made never stops the run.
+     */
+    private function threadOf(array $run, string $conversationId, string $name, WorkFolderEntity $project, UserEntity $person, int $chain): array
+    {
+        if ($this->threads === null || ($conversationId !== '' && $chain === 0)) {
+            return $run;
+        }
+        try {
+            if ($conversationId !== '') {
+                $this->threads->post($conversationId, $run['id'], $name, $project);
+            } else {
+                $conversationId = $this->threads->open($run['id'], $name, $project, $person);
+            }
+            $run['payload']['conversation_id'] = $conversationId;
+        } catch (Throwable $error) {
+            error_log('process run ' . $run['id'] . ' conversation: ' . $error->getMessage());
+        }
+
+        return $run;
     }
 
     /** The tasks of a run go in a project: the folder itself, or, on a team, a project made for the run in it. */
