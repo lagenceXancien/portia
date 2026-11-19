@@ -751,8 +751,12 @@ class ProcessRuns
         return $run;
     }
 
-    /** @return list<array<string, mixed>> the folder's runs, newest first */
-    public function ofFolder(WorkFolderEntity $folder): array
+    /**
+     * @param ?UserEntity $viewer whoever reads them: the mail an approval waiting for them shows rides on its step
+     *                            (lot 11.2 of « Projets »), so the Chat's « À vous » sends it as the task card does
+     * @return list<array<string, mixed>> the folder's runs, newest first
+     */
+    public function ofFolder(WorkFolderEntity $folder, ?UserEntity $viewer = null): array
     {
         $workspaceId = (string) $folder->getWorkspace()->getId();
         $runs = $this->store->list(self::KIND, $workspaceId, (string) $folder->getId(), 20);
@@ -768,7 +772,35 @@ class ProcessRuns
         }
         usort($runs, static fn (array $left, array $right): int => $right['created_at'] <=> $left['created_at']);
 
-        return array_map($this->view(...), $runs);
+        return array_map(fn (array $run): array => $this->viewFor($run, $viewer), $runs);
+    }
+
+    /** A run's view, with the mail of each approval that waits for the viewer. */
+    private function viewFor(array $run, ?UserEntity $viewer): array
+    {
+        $view = $this->view($run);
+        if ($viewer === null || $run['status'] !== 'active') {
+            return $view;
+        }
+        $steps = (array) $view['steps'];
+        foreach ((array) ($run['payload']['steps'] ?? []) as $nodeId => $step) {
+            $node = $run['payload']['nodes'][$nodeId] ?? [];
+            if (($node['type'] ?? '') !== 'approval' || ($step['status'] ?? '') !== 'active') {
+                continue;
+            }
+            try {
+                $mail = $this->approvalMail($run, (string) $nodeId, $viewer);
+            } catch (Throwable) {
+                // Not the viewer's to answer: no mail to show them.
+                $mail = null;
+            }
+            if ($mail !== null) {
+                $steps[$nodeId] = (array) $steps[$nodeId] + ['mail' => $mail];
+            }
+        }
+        $view['steps'] = (object) $steps;
+
+        return $view;
     }
 
     /** @SuppressWarnings(PHPMD.StaticAccess) */

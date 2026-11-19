@@ -1,6 +1,8 @@
 {# A workflow launched from the Chat (workflow tool, lot 11.1 of « Projets », screen 19): its name, who launched it and
-   where it stands, its steps with who does them, and « … › Stop ». Read live by workflowCard() (process-runs.js). #}
-<section x-data="workflowCard(group.part)" class="box flex flex-col max-w-2xl text-sm" data-density="compact" data-testid="workflow-card" :aria-label="run ? run.name : ''">
+   where it stands, its steps with who does them, and « … › Stop ». Under it, « À vous »: the steps that wait for
+   whoever reads, answered here (lot 11.2). Read live by workflowCard() (process-runs.js). #}
+<div x-data="workflowCard(group.part)" class="flex flex-col gap-3 max-w-2xl text-sm">
+<section class="box flex flex-col" data-density="compact" data-testid="workflow-card" :aria-label="run ? run.name : ''">
 	<template x-if="run">
 		<div class="flex flex-col gap-2">
 			<div class="flex gap-3 items-center min-w-0">
@@ -55,3 +57,22 @@
 		<div class="h-10 rounded-lg loading"></div>
 	</template>
 </section>
+
+{# « À vous » (lot 11.2, screen 19): each step that waits for whoever reads, answered here, with what it made. #}
+<template x-if="run">
+	<div class="flex flex-col gap-3">
+		<template x-for="item in steps(run).filter((one) => actionable(one))" :key="item.node.id">
+			<section class="box flex flex-col gap-3" data-density="compact" data-testid="workflow-step-yours" :aria-label="title(item.node)">
+				<div class="flex flex-wrap gap-2 items-center min-w-0">
+					<span class="badge">{{ p__('process', 'Yours') }}</span>
+					<span class="font-semibold break-words grow" x-text="title(item.node)"></span>
+					<template x-if="stepTask(item) && item.step.assignee !== me && item.step.assignee_name">
+						<span class="text-xs text-content-dimmed" x-text="`{{ __('With :name')|e('js') }}`.replace(':name', item.step.assignee_name)"></span>
+					</template>
+				</div>
+				{% include "/snippets/process-step-actions.twig" %}
+			</section>
+		</template>
+	</div>
+</template>
+</div>

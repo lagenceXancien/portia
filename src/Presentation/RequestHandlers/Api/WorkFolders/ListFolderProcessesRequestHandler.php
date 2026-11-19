@@ -42,10 +42,11 @@ final class ListFolderProcessesRequestHandler extends WorkFolderTrackingApi impl
             $this->templates->all((string) $folder->getWorkspace()->getId()),
         );
 
-        $viewer = (string) $request->getAttribute(UserEntity::class)->getId();
+        $user = $request->getAttribute(UserEntity::class);
+        $viewer = (string) $user->getId();
 
         return new JsonResponse([
-            'runs' => $this->runs->ofFolder($folder), 'processes' => $processes, 'me' => $viewer,
+            'runs' => $this->runs->ofFolder($folder, $user), 'processes' => $processes, 'me' => $viewer,
             // What the folder's Agents wait for (lot 2, 14/11).
             'waits' => $this->waits?->ofFolder($folder) ?? [],
             // Where they stand: their plan and log (lot 3, 14/11).

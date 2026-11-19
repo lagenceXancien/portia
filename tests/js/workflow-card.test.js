@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 
 vi.mock('../../resources/assets/js/app/api', () => ({ default: { get: mocks.get, post: mocks.post } }));
+vi.mock('../../resources/assets/js/base/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { workflowCard } from '../../resources/assets/js/app/process-runs.js';
 
@@ -38,5 +39,25 @@ describe('the workflow card of the Chat (lot 11.1 of « Projets »)', () => {
 
     const broken = workflowCard({ result: 'not json' });
     expect(broken.runId).toBe('');
+  });
+
+  it('offers « À vous » for the steps that wait for the reader, and « Send » carries the mail as corrected (lot 11.2)', async () => {
+    const mail = { to: 'mira@example.com', subject: 'Votre devis', body: 'Bonjour' };
+    const waiting = { ...run, steps: { brief: { status: 'done' }, check: { status: 'active', assignee: 'me', mail } } };
+    mocks.get.mockReset().mockResolvedValue({ data: { runs: [waiting], me: 'me', processes: [] } });
+    mocks.post.mockReset().mockResolvedValue({ data: {} });
+    const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) });
+    await card.load();
+
+    const items = card.steps(card.run);
+    expect(items.filter((item) => card.actionable(item)).map((item) => item.node.id)).toEqual(['check']);
+    card.mailFor(card.run, 'check').subject = 'Votre devis corrigé';
+    await card.answer(card.run, 'check', 'approve');
+
+    expect(mocks.post).toHaveBeenCalledWith('/processes/runs/run-1/approve',
+      { node: 'check', reason: '', mail: { ...mail, subject: 'Votre devis corrigé' } }, { errorHandler: false });
+    // Someone else's step: nothing to answer here.
+    card.me = 'awa';
+    expect(items.some((item) => card.actionable(item))).toBe(false);
   });
 });
