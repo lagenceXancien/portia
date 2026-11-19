@@ -38,7 +38,6 @@ const projects: NonNullable<PlaywrightTestConfig['projects']> = [
       /workspace-positions\.spec\.ts/,
       /teams\.spec\.ts/,
       /task-assignee\.spec\.ts/,
-      /team-tracking\.spec\.ts/,
       /processes\.spec\.ts/,
       /monthly-routines\.spec\.ts/,
       /routine-triggers\.spec\.ts/,
