@@ -31,6 +31,18 @@
 			</div>
 		</template>
 
+		{# A project chosen (mockup « Studio »): its creations first, all of them one click away. #}
+		<template x-if="$store.studioProject?.id">
+			<div class="tabs tabs-sm shrink-0" role="tablist" data-testid="creations-in-project">
+				<button type="button" role="tab" :class="creationsInProject ? 'active' : null" :aria-selected="creationsInProject ? 'true' : 'false'" @click="setCreationsInProject(true)">
+					{{ p__('tab', 'Earlier in this project') }}
+				</button>
+				<button type="button" role="tab" :class="creationsInProject ? null : 'active'" :aria-selected="creationsInProject ? 'false' : 'true'" @click="setCreationsInProject(false)">
+					{{ p__('tab', 'All my creations') }}
+				</button>
+			</div>
+		</template>
+
 		{# The library pages' search, same make. #}
 		<div class="relative ms-auto w-full max-w-64">
 			<input type="search" placeholder="{{ __('Search...') }}" class="block p-0 ps-7 w-full h-8 bg-transparent border-none appearance-none placeholder:text-content-dimmed focus:outline-hidden focus:ring-0 peer text-content" autocomplete="off"

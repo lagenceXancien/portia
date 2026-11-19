@@ -1,4 +1,24 @@
 import api from './api.js';
+import { folderTreeRows, openTowards, recentPlaces, rememberPlace } from './folder-tree.js';
+
+/**
+ * A project's style (lot 8 of « Projets »), read from the project above a folder: `{ logo }` when it has one, else null.
+ */
+export function readProjectStyle(id) {
+  const read = (folderId) => api.get(`/work-folders/${folderId}`, {}, { errorHandler: false }).then((response) => response.data);
+
+  return read(id)
+    .then((folder) => (folder?.root_project?.id && folder.root_project.id !== folder.id ? read(folder.root_project.id) : folder))
+    .then((project) => {
+      const kit = project?.client_profile?.brand_kit || {};
+      const logo = (kit.files || []).find((file) => file.role === 'logo')?.id || null;
+      const has = Boolean(logo || (kit.colors || []).length || String(kit.tone || '').trim()
+        || [kit.tagline, kit.legal, kit.instructions].some((text) => String(text || '').trim()));
+
+      return has ? { logo } : null;
+    })
+    .catch(() => null);
+}
 
 /**
  * The project a Studio files what it makes in (lot 2 of « Projets », 18/11): one per page, sent with each
@@ -11,9 +31,15 @@ export function studioProjectStore() {
     name: '',
     path: '',
     projects: [],
+    // The paths list with its teams, and what is unfolded: the one picker's tree (mockup « Ranger dans… »).
+    entries: [],
+    unfolded: {},
     query: '',
     loading: false,
     loaded: false,
+    // The chosen project's style, and « Style du projet » (lot 8): off until turned on, or opened with it from « Créer ».
+    style: null,
+    withStyle: false,
 
     // Called by the Studio's chip, so only a Studio page reads its address.
     fromAddress() {
@@ -22,10 +48,11 @@ export function studioProjectStore() {
         return;
       }
 
+      const withStyle = new URLSearchParams(window.location.search).get('project_style') === '1';
       this.load().then(() => {
         const project = this.projects.find((candidate) => candidate.id === id);
         if (project) {
-          this.choose(project);
+          this.choose(project, withStyle);
         }
       });
     },
@@ -38,7 +65,8 @@ export function studioProjectStore() {
       this.loading = true;
       return api.get('/work-folders/paths')
         .then((response) => {
-          this.projects = (response.data.data || []).filter((folder) => folder.type !== 'team');
+          this.entries = response.data.data || [];
+          this.projects = this.entries.filter((folder) => folder.type !== 'team');
           this.loaded = true;
         })
         .catch(() => {
@@ -51,8 +79,28 @@ export function studioProjectStore() {
 
     open() {
       this.query = '';
-      this.load();
+      this.load().then(() => {
+        if (this.id) this.unfolded = { ...openTowards(this.entries, this.id) };
+      });
       window.modal.open('studio-project');
+    },
+
+    rows() {
+      const me = window.Alpine?.store('user')?.id || '';
+      return folderTreeRows(this.entries, { me, query: this.query, open: this.unfolded, recent: recentPlaces() });
+    },
+
+    toggle(row) {
+      this.unfolded = { ...this.unfolded, [row.id]: !this.unfolded[row.id] };
+    },
+
+    chooseRow(row) {
+      rememberPlace(row.id);
+      return this.choose(row.folder);
+    },
+
+    isHere() {
+      return false;
     },
 
     filtered() {
@@ -62,23 +110,40 @@ export function studioProjectStore() {
         : this.projects;
     },
 
-    choose(project) {
+    choose(project, withStyle = false) {
       this.id = project.id;
       this.name = project.name;
       this.path = project.path;
+      this.style = null;
+      this.withStyle = false;
       window.modal?.close();
+
+      return this.loadStyle(project.id, withStyle);
+    },
+
+    /** The project's style, read from the project: its logo, if any; nothing when it has none. */
+    loadStyle(id, withStyle = false) {
+      return readProjectStyle(id).then((style) => {
+        if (this.id !== id) return;
+        this.style = style;
+        this.withStyle = Boolean(style) && withStyle;
+      });
     },
 
     clear() {
       this.id = null;
       this.name = '';
       this.path = '';
+      this.style = null;
+      this.withStyle = false;
       window.modal?.close();
     },
   };
 }
 
-/** What a Studio adds to what it sends: the chosen project, or nothing. */
+/** What a Studio adds to what it sends: the chosen project (and « Style du projet » when on), or nothing. */
 export function studioProjectField(store) {
-  return store?.id ? { work_folder_id: store.id } : {};
+  if (!store?.id) return {};
+
+  return store.withStyle && store.style ? { work_folder_id: store.id, project_style: 1 } : { work_folder_id: store.id };
 }

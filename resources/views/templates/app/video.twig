@@ -50,12 +50,13 @@
 		insights: '/snippets/details/video.twig',
 	} %}
 
-	{% include "/snippets/studio-settings-pane.twig" with {references: true, cinema: true, styles: true} %}
+	{% include "/snippets/studio-settings-pane.twig" with {references: true, cinema: true, styles: true, project: true, plan: 'video'} %}
 {% endblock %}
 
 {% block template %}
 	{# A tab takes over the content column: its pane stands in for the
 				   splash, the in-flight state and the finished generation alike. #}
+	{% include "/snippets/studio-project-line.twig" with {sentence: __('Each video is filed in')} %}
 	{% include "/snippets/tool-tab-panes.twig" with {item_url: 'app/video'} %}
 
 	<div class="flex flex-col gap-4 grow" x-show="!activeTab">

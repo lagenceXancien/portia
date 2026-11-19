@@ -15,6 +15,7 @@
 		</template>
 	</div>
 
+	{% if can_edit %}
 	<label class="flex gap-3 items-center px-4 h-12 box focus-within:border-line">
 		<i class="text-lg ti ti-plus text-content-dimmed"></i>
 		<input type="text" x-ref="taskTitle" class="p-0 text-sm font-normal bg-transparent border-0 shadow-none outline-none grow min-w-0 placeholder:text-content-dimmed focus:outline-none focus-visible:outline-none focus:ring-0"
@@ -23,6 +24,7 @@
 			x-model="taskModel.title" :disabled="isProcessing" @keydown.enter.prevent="addTask()" data-testid="project-task-add">
 		<kbd aria-hidden="true">↵</kbd>
 	</label>
+	{% endif %}
 
 	<template x-if="loading.tasks">
 		<div class="flex flex-col gap-1">

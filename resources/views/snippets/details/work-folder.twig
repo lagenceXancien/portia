@@ -9,7 +9,7 @@
 	<div class="flex justify-between items-center gap-2">
 		<h4 x-text="item.type === 'project' ? `{{ p__('heading', 'Project context') }}` : `{{ p__('heading', 'Team') }}`"></h4>
 
-		<button type="button" class="text-sm text-content-dimmed hover:text-content" @click="openEditFolderProfile()">
+		<button type="button" class="text-sm text-content-dimmed hover:text-content" x-show="item.access?.capabilities?.edit !== false" @click="openEditFolderProfile()">
 			{{ p__('button', 'Edit') }}
 		</button>
 	</div>

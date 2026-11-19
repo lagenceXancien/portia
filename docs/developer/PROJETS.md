@@ -116,16 +116,25 @@ Lot 5 (18/11). Une seule fenêtre, `snippets/project/share-modal.twig` et
   peuvent voir (`viewer`) ou modifier (`editor`), changer ou retirer un accès
   (« Annuler » dans le message), « Confier à une équipe » (déplacement
   `/access/work_folder/{id}/move`), « Copier le lien » ;
-- un dossier (« Partager » dans un dossier) : « Comme le projet » (qui le voit
-  avec son projet) et « Inviter à ce dossier seulement ». « Seulement certaines
-  personnes » attend la décision n° 5 (les droits s'additionnent de haut en bas) ;
+- un dossier (« Partager » dans un dossier) : « Comme le projet » ou « Seulement
+  certaines personnes » (décision n° 5, 18/11), et « Inviter à ce dossier
+  seulement ». Réservé (`work_folder.restricted`, `Version46880`,
+  `PUT /access/work_folder/{id}/restriction`), un dossier arrête ce qui est
+  partagé au-dessus de lui : seuls ses propres invités et les propriétaires des
+  dossiers au-dessus le voient, ses sous-dossiers et créations compris. La même
+  règle dans `AccessDecisionService::decide()`, `AccessQueryScope` (SQL, par la
+  profondeur de `work_folder_closure`), `ResourceMoveService::audience()` et
+  `WorkFolderLinkAccessService::folderPrincipals()` ; cadenas dans « Tout » ;
 - une équipe (« Ajouter des personnes » de « Gérer l'équipe ») : ses membres
   modifient tous ses projets, sans choix de rôle. Les membres ajoutés avant en
   lecture seule passent en `editor` (migration `Version46860`).
 
 Elle lit et écrit `/access/work_folder/{id}` ; le panneau de partage générique
 (`snippets/access/share-panel.twig`) reste pour les autres contenus. Une personne
-qui n'est pas dans l'espace doit y être invitée d'abord.
+hors de l'espace y est invitée depuis la fenêtre par son propriétaire ou un
+gestionnaire : l'invitation promet le projet (`workspace_invitation.promised_access`),
+accordé quand elle rejoint (`InvitationAcceptedEvent` → `GrantInvitedAccess`).
+Le propriétaire peut transférer la propriété d'un projet ou d'une équipe.
 
 Un dossier partagé seul apparaît dans « Partagés avec moi » : avec `root=1`, la
 liste rend le haut de ce que chacun voit (`filterVisibleRoots()`, un dossier dont
@@ -163,6 +172,49 @@ latérale montre les 4 projets récents (`navProjects`), l'accueil les 6
 plusieurs créations d'un coup (`/library?work_folder=none`, ou toutes), après
 une phrase sur qui gagne ou perd l'accès.
 
+## Style du projet
+
+Lot 8 (18/11). Le style d'un projet est son kit de marque
+(`WorkFolderBrandKit`, colonne `client_brand_kit`, posé sur le projet ; ses
+dossiers lisent celui du projet). « À savoir » le montre (logo, couleurs, ton) ;
+« Modifier le style » (`snippets/project/style-modal.twig`, état et méthodes
+dans `work-folder.js` : `openStyle`, `uploadLogo`, `saveStyle`) l'édite, avec
+« Plus de réglages » pour ce qu'un Agent suit aussi (polices, signature,
+mentions légales, consignes, fichiers du kit, modèles entraînés). Le logo
+importé passe par `POST /library/images` avec `work_folder_id` : rangé dans le
+projet, il devient un fichier du kit au rôle `logo`.
+
+Une règle partout : le style ne s'ajoute qu'à ce qui est créé avec « Avec le
+style du projet » allumé, éteint à chaque visite.
+
+| Où | Interrupteur | Ce qui part | Ce qui l'applique |
+| --- | --- | --- | --- |
+| Menu « Créer » | `snippets/project/style-switch.twig` (`withStyle`) | `&project_style=1` sur les liens | Studio, Chat ou Éditeur ouverts |
+| Studios image et vidéo | puce `snippets/studio-style-chip.twig` (`$store.studioProject.withStyle`) | `project_style` ; en image, le logo en image de référence si le modèle en prend (`projectStyleLogo()`) | `ProjectFiling::styledPrompt()` → `WorkFolderBrandKit::forPicture()` |
+| Chat | même puce (`withProjectStyle`) | `project_style` → méta `project_style` du message | `WorkFolderContext::getSystemInstructions($message)` → `WorkFolderBrandKit::forWriting()` ; Agents : `AgentToolProvider` joint le kit |
+| Éditeur | ouvert depuis « Créer » | `project_style` → méta du document | `DocumentInstructions` ; son Chat démarre allumé (`projectStyleOn`) |
+
+`readProjectStyle()` (`studio-project.js`) lit le style d'un projet, ou celui
+du projet au-dessus d'un dossier, pour les Studios et le Chat.
+
+## Préparer avec l'IA
+
+Lot 9 (19/11). « Préparer le projet avec l'IA » dans « Nouveau projet »
+(maquette « Nouveau projet »), allumé quand il est proposé, avec son prix à
+côté. Le prix est `ProjectPreparation::price()` : le plus qu'une réponse peut
+coûter (`INPUT_TOKENS` lus, `OUTPUT_TOKENS` écrits au plus, au tarif du modèle
+utilitaire `option.features.titler.model`), arrondi au crédit au-dessus, posé
+par `WorkFoldersView` (`preparation_credits`, absent quand le forfait n'a pas ce
+modèle). Une fois le projet créé, `POST /work-folders/{id}/preparation` met
+dans le projet de 3 à 6 tâches (`CreateWorkFolderTaskRequestHandler::make()`,
+comme « À faire ») et un premier texte (document rangé par
+`ProjectFiling::file()`, qui porte le prix : le projet le compte dans ses
+crédits) ; puis il débite exactement ce prix (`UtilityModelJson::quote()` ne
+débite rien, `debit()` débite le prix). Une réponse sans texte ou illisible ne
+coûte rien. La même fenêtre liste alors ce qui a été mis, coché ; « Ouvrir le
+projet » retire ce qui est décoché (la tâche, ou le texte à la corbeille, où il
+reste compté) et ouvre le projet. La fenêtre ne se ferme pas entre les deux.
+
 ## Retiré
 
 | Lot | Quoi | Restes en base |
@@ -176,6 +228,7 @@ une phrase sur qui gagne ou perd l'accès.
 | 2 (18/11) | « Lier à un dossier » des 13 écrans (Bibliothèque, têtes des Studios, menu des créations, Réunions) : un lien sans colonne, qui ne comptait ni les crédits ni les droits. Remplacé par « Ranger dans un projet ». La fenêtre de lien propre aux Réunions (liste native) | liens `library_item` déjà posés sans colonne (lus comme avant) |
 | 4 (18/11) | Ancienne liste des dossiers : vue arbre, filtres « À traiter / Récents / Partagés », type, colonnes processus et tâches, aperçu dans le panneau Détails (`details/work-folder-preview.twig`), fenêtre « Nouveau dossier » avec liste native du parent | aucun |
 | 3 (18/11) | Ancienne page d'un projet : vue d'ensemble, onglets Contenus (documents, canvas, mémoire, liens) et Activité, liste des tâches avec filtres « Encore ouvertes / En attente / Faites », « Les miennes », la saisie détaillée (responsable, dates, priorité, élément joint) et « Monter / Descendre ». Le second chemin de chargement de la page et son interrupteur `WORK_FOLDER_OVERVIEW_ENABLED`. L'ancien élément « tâche » des notes : devient une note (migration `Version46850`) | colonne `sort_order` des tâches (plus modifiée depuis la page) ; colonnes `is_done` et `due_at` des notes (plus remplies) |
+| 8 (18/11) | Le kit de marque dans « Modifier le contexte » (il passe dans « Modifier le style ») ; le kit suivi d'office par l'Éditeur et les Agents (il ne l'est plus qu'avec « Avec le style du projet ») | documents créés avant le lot 8 dans un projet : sans méta `project_style`, ils ne suivent plus le kit |
 | 1 (18/11) | Statuts des dossiers et vue en colonnes : pastille, « Parcours du client », menu et fenêtre des statuts, export du tableau, charge de travail, réglage « statut du dossier » des workflows, geste d'Agent `folder_set_stage`, routes `/work-folders/stages`, `/work-folders/statuses`, `/work-folders/{id}/stage` | lignes `agent_work_record` de sortes `folder_stage` et `folder_status_list` ; champs `stage` dans les workflows enregistrés, ignorés à la lecture |
 
 ## Encore là, en attendant leur lot
@@ -183,16 +236,8 @@ une phrase sur qui gagne ou perd l'accès.
 - Les liens posés tout seuls par l'Éditeur (média créé dans un document) et
   par le Visual Studio (« Enregistrer dans la bibliothèque ») : ils lient sans
   ranger. Le canvas lui-même est rangé dans son projet.
-- Lier une source ou un assistant à un projet : « Un élément déjà dans Portia »
-  a quitté le menu « Nouveau » de « Tout » (lot 7, remplacé par « Des créations
-  déjà faites », qui range). La fenêtre de lien reste pour joindre un élément à
-  une tâche et sur la page d'une équipe.
 - La page d'une équipe (vue d'ensemble, documents, liens, processus) existe encore
   par son adresse ; la liste ne l'ouvre plus (« Gérer l'équipe » à la place).
-- Routines : « Un dossier est créé » entend encore aussi les projets créés dans
-  une équipe. La distinction « un projet est créé » / « un dossier est créé »
-  vient avec les projets d'équipe (lot 4). Les workflows la font déjà
-  (`folder_type` `top`).
 - L'onglet Processus d'un dossier : il part quand le Chat porte les gestes des
   workflows (lancer, remplir, répartir, noter une réponse, passer ou ajouter
   une étape, arrêter).

@@ -96,6 +96,9 @@
 				{# On the Studio's own page only: a host (Chat, editor, timeline) files in its own place. #}
 				{% if project|default(false) %}
 					{% include "/snippets/studio-project-chip.twig" %}
+					{% if plan|default('') in ['imagine', 'video'] %}
+						{% include "/snippets/studio-style-chip.twig" %}
+					{% endif %}
 				{% endif %}
 
 				{% if brush|default(false) %}
