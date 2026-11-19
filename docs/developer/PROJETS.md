@@ -236,6 +236,13 @@ la maquette).
   partagé avec le panneau. Une approbation qui porte un e-mail le montre à corriger, et « Envoyer » l'envoie avant
   d'approuver : la liste des workflows d'un projet porte cet e-mail sur l'étape, pour la seule personne qu'elle
   attend (`ProcessRuns::ofFolder($folder, $viewer)`).
+- 11.3 (19/11) : l'accueil du Chat (`snippets/chat/home.twig`, écran 20) remplace l'accueil habituel dès que
+  quelque chose attend ou avance : « Bonjour … », « À vous » (les décisions de « Mes tâches » : étape de workflow,
+  accord d'Agent, choix, désignation, réglés sur place ; un e-mail à relire, une répartition, une question ouvrent
+  leur conversation ou leur projet ; la réponse d'un client à noter), « En cours » avec la barre d'avancement, et
+  « Lancer « … » » / « Créer un workflow » qui écrivent la demande. Le magasin `$store.waiting` (`chat-home.js`)
+  lit `/work-folder-tasks/mine` et `GET /processes/runs/mine` (`ProcessRuns::mine()`), et fait le chiffre sur
+  « Chat » dans la barre latérale.
 
 ## Retiré
 

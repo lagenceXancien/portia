@@ -20,6 +20,7 @@ import { agentBuilder, agentSheetCard, agentSheetPane, ownedAgents } from './own
 import { savoirFaireCard, savoirFaireList, savoirFairePane } from './savoir-faire.js';
 import { processSheetCard, processSheetPane } from './process-sheet.js';
 import { workflowCard } from './process-runs.js';
+import { waitingStore } from './chat-home.js';
 import { montageFrom, montagePick } from './montage.js';
 import { studioProjectStore } from './studio-project.js';
 import { sharePointSources, sharePointSourcePicker } from './sharepoint-sources.js';
@@ -327,6 +328,8 @@ async function bootstrap() {
     Alpine.store('ownedAgents', ownedAgents());
     Alpine.store('agentSheet', agentSheetPane());
     Alpine.store('savoirFaire', savoirFairePane());
+    // What waits for me (lot 11.3 of « Projets »): the Chat's home and the sidebar's count read it.
+    Alpine.store('waiting', waitingStore());
     Alpine.store('processSheet', processSheetPane());
     // The project a Studio files its creations in (lot 2 of « Projets »).
     Alpine.store('studioProject', studioProjectStore());
