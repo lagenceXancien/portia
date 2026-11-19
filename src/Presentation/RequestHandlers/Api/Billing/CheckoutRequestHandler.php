@@ -116,7 +116,7 @@ class CheckoutRequestHandler extends BillingApi implements
             $order = $this->dispatcher->dispatch($cmd);
         } catch (\Billing\Domain\Exceptions\PlanNotForWorkspaceException $th) {
             throw new HttpException(
-                message: $th->getMessage(),
+                message: __('This plan is not made for this kind of workspace.'),
                 statusCode: StatusCode::UNPROCESSABLE_ENTITY,
                 previous: $th,
                 errorCode: 'plan_not_for_workspace',
