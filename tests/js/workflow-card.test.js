@@ -60,4 +60,11 @@ describe('the workflow card of the Chat (lot 11.1 of « Projets »)', () => {
     card.me = 'awa';
     expect(items.some((item) => card.actionable(item))).toBe(false);
   });
+
+  it('says whose answer it waits for, the client or anyone named (19/11)', () => {
+    const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) });
+    const step = { status: 'active' };
+    expect(card.stateLabel({ node: { id: 'q', type: 'client', config: { from: 'l’assureur' } }, step })).toContain('l’assureur');
+    expect(card.stateLabel({ node: { id: 'q', type: 'client', config: {} }, step })).toContain('Waiting for an answer');
+  });
 });

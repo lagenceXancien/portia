@@ -181,7 +181,7 @@ export const folderProcesses = (folderId) => ({
     }
   },
 
-  /** The client's answer received outside Portia (08/11), with what they said. */
+  /** An answer received outside Portia (08/11), with what was said. */
   async clientAnswered(run, nodeId, answer) {
     if (this.busy) return;
     this.busy = true;
@@ -326,7 +326,10 @@ export const folderProcesses = (folderId) => ({
       return __('Opens when: :event', { ':event': (Object.fromEntries(waitEvents())[item.node.config.when] || '').toLowerCase() });
     }
     if (step.status === 'active') {
-      if (item.node.type === 'client') return p__('process', 'Waiting for the client');
+      // An answer awaited from whoever the process names (19/11), « the client » being only one of them.
+      if (item.node.type === 'client') {
+        return item.node.config?.from ? __('Waiting for the answer of :who', { ':who': item.node.config.from }) : __('Waiting for an answer');
+      }
       if (item.node.type === 'agent') return p__('process', 'The Agent is working');
       if (item.node.type === 'wait') return p__('process', 'Waiting');
       // « At the same time » (07/11): its blocks are under way.
