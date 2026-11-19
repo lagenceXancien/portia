@@ -63,11 +63,19 @@ export const folderMover = () => ({
     try {
       const id = String(folder.id);
       // Not into itself nor into one of its own subfolders.
+      // A project goes to me or to a team, as « Nouveau projet » offers (« Projets », 19/11); a folder anywhere else.
       this.moveCandidates = (await fetchFolderPaths()).filter((candidate) => String(candidate.id) !== id
-        && !(candidate.ancestor_ids || []).includes(id));
+        && !(candidate.ancestor_ids || []).includes(id)
+        && (!this.moveIsProject() || candidate.type === 'team'));
     } finally {
       this.moveLoading = false;
     }
+  },
+
+  /** A project (at the top or in a team), not a folder inside one. */
+  moveIsProject() {
+    const target = this.moveTarget;
+    return Boolean(target) && target.type === 'project' && (!target.parent || target.parent.type === 'team');
   },
 
   moveIsNoop() {

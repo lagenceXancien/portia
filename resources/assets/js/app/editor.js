@@ -6,6 +6,7 @@ import '../../css/code.css';
 import Alpine from 'alpinejs';
 import { EventSourceParserStream } from 'eventsource-parser/stream';
 import api from './api';
+import { fileInProject } from './studio-project.js';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
 import { BlockEditor } from './block-editor';
@@ -2261,16 +2262,12 @@ export function editorView() {
             this.folderInstructions = lines.length ? { name: folder.name, href: `/app/work-folders/${folderId}`, text: lines.join('\n') } : null;
         },
 
-        /** What is made from the page joins the document's folder, as a link (lot 2 of « Projets » files a Studio's own creations in their project). */
+        /** What is made from the page is filed in the document's folder, as a Studio files its own (« Projets »). */
         fileInDocumentFolder(item) {
             const folderId = this.document?.work_folder?.id;
-            if (!folderId) return;
+            if (!folderId || !item?.id) return;
 
-            api.post(`/work-folders/${folderId}/links`, {
-                type: 'library_item',
-                resource_id: item.id,
-                title: String(item.title || item.params?.prompt || '').slice(0, 120) || undefined,
-            }, { errorHandler: false }).catch(() => {});
+            fileInProject(item.id, folderId).catch(() => {});
         },
 
         /**

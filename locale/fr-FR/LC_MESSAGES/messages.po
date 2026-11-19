@@ -48228,8 +48228,12 @@ msgstr "Les blocs que répète « :label » ne contiennent ni Fin ni autre « Po
 msgid "The blocks “:label” repeats lead only to one another; what follows goes on its « Then » arrow."
 msgstr "Les blocs que répète « :label » ne mènent qu’entre eux ; la suite part de sa flèche « Puis »."
 
-msgid "“:tag” needs a {list} answered at launch, and the blocks it repeats written inside it."
-msgstr "« :tag » a besoin d’une {liste} répondue au lancement, et des blocs qu’il répète écrits à l’intérieur."
+msgid "“:tag” needs a :list answered at launch, and the blocks it repeats written inside it."
+msgstr "« :tag » a besoin d’une :list répondue au lancement, et des blocs qu’il répète écrits à l’intérieur."
+
+msgctxt "process-tag"
+msgid "list"
+msgstr "liste"
 
 msgid "No folder at this stage."
 msgstr "Aucun dossier avec ce statut."
@@ -51984,3 +51988,16 @@ msgstr[1] ":count crédits utilisés"
 
 msgid "1 credit used"
 msgstr "1 crédit utilisé"
+
+msgctxt "heading"
+msgid "Move project"
+msgstr "Déplacer le projet"
+
+msgid "Everything in the project moves with it."
+msgstr "Tout ce que contient le projet le suit."
+
+msgid "The project is already there."
+msgstr "Le projet est déjà à cet endroit."
+
+msgid "Web pages"
+msgstr "Pages web"

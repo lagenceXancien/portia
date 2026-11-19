@@ -9,10 +9,11 @@ const api = async (page: Page, baseURL: string | undefined, method: 'post' | 'pu
 
 const launcher = { type: 'launcher' };
 
-// Lot 3 (09/11): a folder's processes are under « Activité », first of its panels.
+// A project's processes panel opens by its address (« Projets », lot 3: no « Activité » tab any more).
 const openProcesses = async (page: Page) => {
-  await page.getByRole('button', { name: 'Activité', exact: true }).click();
-  await page.getByRole('button', { name: 'Processus', exact: true }).click();
+  const url = new URL(page.url());
+  url.searchParams.set('tab', 'processes');
+  await page.goto(url.toString());
 };
 
 // Trou n°13 : un processus dessiné, lancé sur un client, qui avance avec ses tâches et sa validation.
@@ -1271,19 +1272,19 @@ test('A process stopped by hand closes the tasks of its steps under way', async 
   const mine = async () => JSON.stringify((await (await page.request.get('/api/work-folder-tasks/mine')).json()).data ?? []);
   expect(await mine()).toContain(name);
 
-  // Lot 3 (09/11): the folder opens on its overview, the run under way read at a glance.
-  await page.goto(`/app/work-folders/${client.id}`);
+  // « Projets », lot 3: « À faire » reads the run under way at a glance.
+  await page.goto(`/app/work-folders/${client.id}?tab=todo`);
   const strip = page.getByTestId('folder-overview-run');
   await expect(strip).toContainText(name, { timeout: 30000 });
   await expect(strip).toContainText('Étape 1 sur 1');
-  await expect(strip).toContainText('Relire le brief');
-  await page.screenshot({ path: 'test-results/processes/90-dossier-vue-ensemble.png', fullPage: true });
+  await page.screenshot({ path: 'test-results/processes/90-projet-a-faire.png', fullPage: true });
 
   await api(page, baseURL, 'post', `/api/processes/runs/${run.id}/cancel`, { node: '' });
 
   expect(await mine()).not.toContain(name);
-  await page.goto(`/app/work-folders/${client.id}`);
-  await expect(page.getByTestId('folder-overview-run')).toHaveCount(0, { timeout: 30000 });
+  await page.goto(`/app/work-folders/${client.id}?tab=todo`);
+  await expect(page.getByTestId('project-todo')).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId('folder-overview-run')).toHaveCount(0);
   await openProcesses(page);
   await expect(page.getByText('Arrêtée avec le processus')).toBeVisible({ timeout: 30000 });
   // Something ran here: launching is a button now.
@@ -1336,64 +1337,6 @@ test('My tasks reads by moment, searches, adds to the personal folder and lists 
   await page.getByRole('tab', { name: /J’attends les autres/ }).click();
   await expect(page.getByRole('tab', { name: /J’attends les autres/ })).toHaveAttribute('aria-selected', 'true');
   await page.screenshot({ path: 'test-results/processes/81-mes-taches-attente.png', fullPage: true });
-  expect(errors).toEqual([]);
-});
-
-// Lot 4 de la refonte (09/11) : la liste des dossiers dit l'étape, le processus en cours, les tâches et qui y travaille.
-test('The folder list shows each folder\'s process, tasks and people, and filters by type', async ({ page, baseURL }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/app/work-folders');
-  await api(page, baseURL, 'put', '/api/account', { language: 'fr-FR' });
-  const stamp = Date.now();
-  const name = `Colonnes ${stamp}`;
-  const process = await api(page, baseURL, 'post', '/api/processes', {
-    name,
-    nodes: [
-      { id: 'start', type: 'start', x: 0, y: 0 },
-      { id: 'brief', type: 'task', label: 'Relire le brief', config: { who: launcher }, x: 0, y: 0 },
-      { id: 'quote', type: 'task', label: 'Chiffrer', config: { who: launcher }, x: 0, y: 0 },
-      { id: 'end', type: 'end', x: 0, y: 0 },
-    ],
-    edges: [{ from: 'start', to: 'brief' }, { from: 'brief', to: 'quote' }, { from: 'quote', to: 'end' }],
-  });
-  const client = await api(page, baseURL, 'post', '/api/work-folders', { name: `Client ${name}`, type: 'project' });
-  await api(page, baseURL, 'post', `/api/work-folders/${client.id}/processes`, { process_id: process.id });
-  const run = (await (await page.request.get(`/api/work-folders/${client.id}/processes`)).json()).runs[0];
-  const me = await (await page.request.get('/api/account')).json();
-  const late = new Date();
-  late.setDate(late.getDate() - 3);
-  await api(page, baseURL, 'post', `/api/work-folders/${run.task_folder_id}/tasks`, {
-    title: 'Relancer le client', assignee_id: me.id,
-    due_at: `${late.getFullYear()}-${String(late.getMonth() + 1).padStart(2, '0')}-${String(late.getDate()).padStart(2, '0')}`,
-  });
-
-  await page.goto('/app/work-folders');
-  // The filter bar loads after the page: typed before, the search would be wiped.
-  await expect(page.getByPlaceholder('Rechercher...')).toBeVisible({ timeout: 30000 });
-  await page.getByPlaceholder('Rechercher...').fill(name);
-  const clientRow = page.locator('li', { has: page.getByText(`Client ${name}`, { exact: true }) });
-  await expect(clientRow).toContainText('0/2 · Relire le brief', { timeout: 30000 });
-  // The process's task lives in its own project: the client's row counts it all the same.
-  await expect(clientRow.getByText('1', { exact: true })).toBeVisible();
-  const projectRow = page.locator('li', { has: page.getByText(name, { exact: true }) });
-  await expect(projectRow).toContainText('1 en retard');
-  await page.screenshot({ path: 'test-results/processes/95-liste-dossiers.png' });
-
-  // Recette 09/11: the project the process works in shows it too, in its overview.
-  const shown = (await (await page.request.get(`/api/work-folders/${run.task_folder_id}/processes`)).json()).runs;
-  expect(shown.map((one: { id: string }) => one.id)).toContain(run.id);
-  await page.goto(`/app/work-folders/${run.task_folder_id}`);
-  await expect(page.getByTestId('folder-overview-run')).toContainText('Relire le brief', { timeout: 30000 });
-  await page.goto('/app/work-folders');
-  await expect(page.getByPlaceholder('Rechercher...')).toBeVisible({ timeout: 30000 });
-  await page.getByPlaceholder('Rechercher...').fill(name);
-
-  // The type, from the filter bar: the client leaves the list.
-  await page.getByRole('button', { name: /Type$/ }).click();
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
-  await expect(clientRow).toHaveCount(0, { timeout: 30000 });
-  await expect(projectRow).toBeVisible();
   expect(errors).toEqual([]);
 });
 

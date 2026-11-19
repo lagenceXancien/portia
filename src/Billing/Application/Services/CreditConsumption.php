@@ -66,6 +66,21 @@ final class CreditConsumption
             $entries[] = self::entry((string) $row['discr'], $row);
         }
 
+        // Web pages imported into a folder, at what they cost to read and index, on the day they were last read.
+        // ponytail: a page read again counts its whole cost on that day; per-read rows if that matters.
+        $rows = $this->db->fetchAllAssociative(
+            "SELECT d.id, d.title, d.user_id, MIN(l.folder_id) work_folder_id, NULL deleted_at, d.used_credit_count credits,
+                    COALESCE(d.updated_at, d.created_at) at
+             FROM data_unit d JOIN work_folder_link l ON l.resource_id = d.id AND l.type = 'source'
+             WHERE d.workspace_id = ? AND d.used_credit_count > 0
+               AND COALESCE(d.updated_at, d.created_at) >= ? AND COALESCE(d.updated_at, d.created_at) < ?
+             GROUP BY d.id, d.title, d.user_id, d.used_credit_count, d.updated_at, d.created_at",
+            [$ws, $fromSql, $toSql], [ParameterType::BINARY]
+        );
+        foreach ($rows as $row) {
+            $entries[] = self::entry('source', $row);
+        }
+
         // Agent works (routines included), at what they billed, in the folder they were given or their conversation's.
         $missions = $this->db->fetchAllAssociative(
             "SELECT id, owner_id, payload, created_at FROM agent_work_record
