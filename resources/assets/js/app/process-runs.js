@@ -184,15 +184,28 @@ export const folderProcesses = (folderId) => ({
       return;
     }
     if (action === 'cancel' && !await confirmWindow({ heading: p__('heading', 'Stop the process'), message: __('Stop this process? The tasks already given stay.'), confirm: p__('button', 'Stop') })) return;
+    // An approval that shows a mail (lot 2, 15/11): « Send » sends it as corrected, then approves.
+    const mail = action === 'approve' ? this.mailFor(run, nodeId) : null;
     this.busy = true;
     try {
-      await api.post(`/processes/runs/${run.id}/${action}`, { node: nodeId, reason }, { errorHandler: false });
+      await api.post(`/processes/runs/${run.id}/${action}`, { node: nodeId, reason, ...(mail ? { mail } : {}) }, { errorHandler: false });
+      if (mail) toast.success(__('Mail sent. The process goes on.'));
       await this.load();
     } catch (error) {
       toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
     } finally {
       this.busy = false;
     }
+  },
+
+  /** The mail an approval waiting for me shows (lot 11.2), copied once so its corrections stay while it is read again. */
+  mails: {},
+
+  mailFor(run, nodeId) {
+    const mail = run?.steps?.[nodeId]?.mail;
+    if (!mail) return null;
+    this.mails[run.id + nodeId] ??= { ...mail };
+    return this.mails[run.id + nodeId];
   },
 
   // A step added before another, on this folder only (08/11).
@@ -520,6 +533,20 @@ export const workflowCard = (part) => {
     mine(item) {
       const step = item.step;
       return step?.status === 'active' && (step.assignee === this.me || (step.assignees || []).includes(this.me));
+    },
+
+    /**
+     * A step under way that whoever reads may answer here (lot 11.2): theirs, or one whoever launched answers in
+     * another's place (06/11); the client's answer is noted by whoever launched.
+     */
+    actionable(item) {
+      const run = this.run;
+      if (!run || run.status !== 'active' || item.step?.status !== 'active') return false;
+      const theirs = this.mine(item) || this.stands(run, item);
+      return this.canChoose(run, item) || this.canShare(run, item) || this.canDesignate(run, item) || this.canAnswer(run, item)
+        || (item.node.type === 'ask' && theirs)
+        || (item.node.type === 'client' && run.launcher_id === this.me)
+        || (Boolean(item.node.config?.optional) && theirs);
     },
 
     dot(item) {

@@ -52035,3 +52035,10 @@ msgstr "Arrêter le workflow"
 
 msgid "Stop this workflow? The tasks already given stay."
 msgstr "Arrêter ce workflow ? Les tâches déjà confiées restent."
+
+msgctxt "process"
+msgid "Yours"
+msgstr "À vous"
+
+msgid "Refusing sends the step back with your word."
+msgstr "Refuser renvoie l’étape avec votre mot."
