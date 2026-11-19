@@ -1,5 +1,5 @@
 {# The Chat's home (lot 11.3 of « Projets », screen 20): what waits for me, set right here (a workflow's step, an Agent's
-   approval, a client's answer to note), the workflows under way, and some to launch. Read from $store.waiting
+   approval, an answer to note), the workflows under way, and some to launch. Read from $store.waiting
    (chat-home.js); shown instead of the welcome once something waits or runs. #}
 <div class="flex flex-col gap-6 w-full max-w-3xl text-start" data-testid="chat-home">
 	<div class="flex flex-col gap-1">
@@ -63,7 +63,7 @@
 						<i class="text-base ti ti-mail"></i>
 					</span>
 					<span class="flex flex-col min-w-0 grow">
-						<span class="text-sm font-semibold">{{ __('Has the client answered?') }}</span>
+						<span class="text-sm font-semibold" x-text="$store.waiting.awaitedFrom(run) ? `{{ __('Answer awaited from :who')|e('js') }}`.replace(':who', $store.waiting.awaitedFrom(run)) : `{{ __('Answer awaited')|e('js') }}`"></span>
 						<span class="text-xs truncate text-content-dimmed" x-text="[`{{ __('Workflow')|e('js') }} ${run.name}`, run.project.name].join(' · ')"></span>
 					</span>
 					<a class="button button-sm" :href="$store.waiting.runHref(run)">{{ p__('button', 'Note the answer') }}</a>

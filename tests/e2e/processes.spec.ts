@@ -581,14 +581,14 @@ test('The client answer received outside Portia is noted in the folder', async (
   await page.goto(`/app/work-folders/${client.id}`);
   await openProcesses(page);
   const run = page.getByTestId('workflow').first();
-  await expect(run).toContainText('Le client a répondu en dehors de Portia ?', { timeout: 30000 });
-  await run.getByPlaceholder('Ce que le client a dit (facultatif)').fill('Trop cher, au téléphone');
+  await expect(run).toContainText('Réponse reçue ? Notez-la ici.', { timeout: 30000 });
+  await run.getByPlaceholder('Ce qui a été dit (facultatif)').fill('Trop cher, au téléphone');
   await run.screenshot({ path: 'test-results/processes/42-avis-hors-portia.png' });
   await run.getByRole('button', { name: 'Modifications demandées' }).click();
   await expect(run).toContainText('Modifications demandées, notées par', { timeout: 30000 });
   await expect(run).toContainText('« Trop cher, au téléphone »');
   await expect(run).toContainText('Revoir l’offre');
-  await expect(run).not.toContainText('Le client a répondu en dehors de Portia ?');
+  await expect(run).not.toContainText('Réponse reçue ? Notez-la ici.');
   await run.screenshot({ path: 'test-results/processes/43-avis-note.png' });
   expect(errors).toEqual([]);
 });

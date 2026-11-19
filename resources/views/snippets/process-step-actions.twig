@@ -99,13 +99,13 @@
 		</a>
 	</div>
 </template>
-{# The client answered by e-mail or on the phone (08/11): noted here, the process goes on. #}
+{# The answer came by e-mail or on the phone (08/11), from whoever the process names: noted here, it goes on. #}
 <template x-if="run.status === 'active' && item.node.type === 'client' && item.step?.status === 'active'">
 	<div class="flex flex-col gap-2 {{ pad }}">
-		<span class="text-xs text-content-dimmed">{{ __('The client answered outside Portia? Note it here.') }}</span>
+		<span class="text-xs text-content-dimmed" x-text="item.node.config?.from ? `{{ __('Answer received from :who? Note it here.')|e('js') }}`.replace(':who', item.node.config.from) : `{{ __('Answer received? Note it here.')|e('js') }}`"></span>
 		<div class="flex flex-wrap gap-2 items-center">
 			<input type="text" class="input grow" maxlength="1000"
-				placeholder="{{ __('What the client said (optional)') }}"
+				placeholder="{{ __('What was said (optional)') }}"
 				x-model="reasons[run.id + item.node.id]">
 			<button type="button" class="button button-sm button-outline" :disabled="busy" @click="clientAnswered(run, item.node.id, 'yes')">{{ p__('button', 'Approved') }}</button>
 			<button type="button" class="button button-sm button-outline" :disabled="busy" @click="clientAnswered(run, item.node.id, 'no')">{{ p__('button', 'Changes asked') }}</button>
