@@ -1082,6 +1082,13 @@ export function imagineView() {
                 }
             }
 
+            // « Style du projet » (lot 8 of « Projets »): its logo as one more reference.
+            const logo = this.projectStyleLogo();
+            if (logo) {
+                body.append('source_image_ids[]', logo);
+                body.append('source_image_targets[]', 'images');
+            }
+
             for (let image of this.images) {
                 body.append('images[]', image);
             }
@@ -1265,6 +1272,18 @@ export function imagineView() {
                 origin: 'generated',
                 target,
             };
+        },
+
+        /** The project's logo when « Style du projet » is on and the model takes one more reference image. */
+        projectStyleLogo() {
+            const store = Alpine.store('studioProject');
+            const logo = store?.withStyle ? store.style?.logo : null;
+            const images = (this.activeModelConfig() || {}).images;
+            if (!logo || !images || (this.libraryReferences.images || []).some((reference) => reference.id === logo)) {
+                return null;
+            }
+
+            return (images.limit || 1) > this.imageInputCount() ? logo : null;
         },
 
         libraryReferenceItems(target) {

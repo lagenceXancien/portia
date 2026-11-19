@@ -14,7 +14,7 @@
 {% block template %}
 	<template x-if="!trash">
 		<div class="flex flex-col gap-7 min-w-0" data-testid="projects">
-			<div class="flex gap-4 justify-between items-center sm:items-end">
+			<div class="flex gap-4 justify-between items-center sm:items-end" x-show="!firstVisit()">
 				<div>
 					<h1>{{ p__('heading', 'Projects') }}</h1>
 					<p class="hidden mt-1 text-sm sm:block text-content-dimmed">{{ __('Everything you create for one aim, in one place.') }}</p>
@@ -22,14 +22,14 @@
 				<button type="button" class="hidden sm:inline-flex button button-sm" @click="openNewProject()" data-testid="new-project">
 					<i class="ti ti-plus"></i>
 					{{ p__('button', 'New project') }}
-					{% include "/snippets/kbd.twig" with { id: 'create' } only %}
+					<kbd dir="ltr" x-show="shortcuts.hint('create')" x-text="shortcuts.hint('create')"></kbd>
 				</button>
 				<button type="button" class="rounded-full sm:hidden button icon-only" aria-label="{{ p__('button', 'New project') }}" @click="openNewProject()">
 					<i class="ti ti-plus"></i>
 				</button>
 			</div>
 
-			<div class="flex flex-wrap gap-3 items-center">
+			<div class="flex flex-wrap gap-3 items-center" x-show="!firstVisit()">
 				<label class="flex gap-2 items-center px-3 w-full h-9 text-sm sm:w-72 box text-content-dimmed focus-within:border-line">
 					<i class="ti ti-search"></i>
 					<input type="search" class="p-0 font-normal bg-transparent border-0 shadow-none outline-none grow min-w-0 text-content placeholder:text-content-dimmed focus:outline-none focus-visible:outline-none focus:ring-0" placeholder="{{ p__('placeholder', 'Search a project') }}" x-model="query">
@@ -59,7 +59,50 @@
 				</div>
 			</template>
 
-			<template x-if="!loading">
+			<template x-if="firstVisit()">
+				<div class="flex flex-col gap-7 items-center py-10 mx-auto w-full max-w-2xl text-center sm:py-16" data-testid="projects-first-visit">
+					<div class="relative w-40 h-16" aria-hidden="true">
+						<span class="flex absolute left-4 top-2 justify-center items-center w-14 h-14 rounded-2xl border -rotate-[8deg] bg-main border-line"><i class="text-2xl ti ti-photo text-content-dimmed"></i></span>
+						<span class="flex absolute top-0 left-1/2 z-10 justify-center items-center w-14 h-14 rounded-2xl shadow-sm -translate-x-1/2 bg-content text-main"><i class="text-2xl ti ti-player-play-filled"></i></span>
+						<span class="flex absolute right-4 top-2 justify-center items-center w-14 h-14 rounded-2xl border rotate-[8deg] bg-main border-line"><i class="text-2xl ti ti-file-text text-content-dimmed"></i></span>
+					</div>
+					<div class="flex flex-col gap-3">
+						<h1 class="text-2xl">{{ __('File everything you create, by project') }}</h1>
+						<p class="text-content-dimmed">{{ __('A project brings your conversations, images, videos, texts and sounds together around one aim. The AI remembers it with every creation.') }}</p>
+					</div>
+					<button type="button" class="button" @click="openNewProject()" data-testid="first-new-project">
+						<i class="ti ti-plus"></i>
+						{{ p__('button', 'New project') }}
+						<kbd dir="ltr" x-show="shortcuts.hint('create')" x-text="shortcuts.hint('create')"></kbd>
+					</button>
+					<div class="flex flex-col gap-2 w-full text-start">
+						<span class="text-sm font-semibold">{{ __('Or start from an example') }}</span>
+						<div class="grid gap-3 sm:grid-cols-3">
+							{% for example in [
+								{ name: __('My video channel'), text: __('Ideas, scripts, thumbnails and voice-overs in one place.') },
+								{ name: __('Launch my shop'), text: __('Posters, sales texts and a presentation video.') },
+								{ name: __('My courses'), text: __('Notes, transcriptions and summaries that cite their sources.') },
+							] %}
+								<button type="button" class="flex flex-col gap-1 p-4 text-start box hover:border-line" @click="openNewProject(); projectModel.name = {{ example.name|json_encode }}; projectModel.summary = {{ example.text|json_encode }}">
+									<span class="text-sm font-semibold">{{ example.name }}</span>
+									<span class="text-xs text-content-dimmed">{{ example.text }}</span>
+								</button>
+							{% endfor %}
+						</div>
+					</div>
+					<template x-if="unfiled > 0">
+						<a href="app/library" class="flex gap-3 items-center px-3 w-full h-10 text-sm rounded-xl bg-intermediate text-content-dimmed hover:text-content hover:no-underline">
+							<i class="ti ti-list"></i>
+							{# The catalogue's words around the number, the number alone bound as text. #}
+							{% set unfiled_parts = __('You already have <strong class=\'font-semibold text-content\'>:count creations</strong>: they stay in « No project » until you file them')|split(':count', 2) %}
+							<span class="truncate grow text-start">{{ unfiled_parts[0]|raw }}<span x-text="unfiled"></span>{{ (unfiled_parts[1] ?? '')|raw }}</span>
+							<i class="ti ti-arrow-right"></i>
+						</a>
+					</template>
+				</div>
+			</template>
+
+			<template x-if="!loading && !firstVisit()">
 				<div class="flex flex-col gap-9">
 					{# Mine #}
 					<section class="flex flex-col gap-3">
@@ -147,19 +190,24 @@
 	{% include "snippets/work-folder-move-modal.twig" %}
 	{% include "/snippets/project/share-modal.twig" %}
 
-	{# « Nouveau projet »: a name is enough; for oneself or a team; what it is about, if one wants. #}
-	<modal-element name="new-project">
+	{# « Nouveau projet »: a name is enough; for oneself or a team; what it is about, if one wants; and, at the price said
+	   there, « Préparer le projet avec l'IA » (lot 9 of « Projets », mockup « Nouveau projet »). Prepared, the same window
+	   lists what the AI put in the project, ticked: what is unticked goes on « Ouvrir le projet »; it stays open meanwhile. #}
+	{% set preparation_text = preparation_credits is not null ? n__(':count credit', ':count credits', preparation_credits)|replace({':count': preparation_credits}) : '' %}
+	<modal-element name="new-project" :data-persistent="preparation ? '' : null">
 		<x-form>
-			<form class="flex flex-col gap-6 modal" @submit.prevent="createProject()" data-testid="new-project-modal">
+			<form class="flex flex-col gap-6 modal" @submit.prevent="preparation ? openPrepared() : createProject()" data-testid="new-project-modal">
 				<div class="flex justify-between items-start">
 					<div>
-						<h2 class="text-xl">{{ p__('heading', 'New project') }}</h2>
-						<p class="mt-1 text-sm text-content-dimmed">{{ __('A name is enough. The rest can wait.') }}</p>
+						<h2 class="text-xl" x-text="!preparation ? `{{ p__('heading', 'New project')|e('js') }}` : (preparation.state === 'working' ? `{{ __('The AI is preparing « :name »')|e('js') }}`.replace(':name', projectModel.name.trim()) : (preparation.state === 'ready' ? `{{ __('What the AI proposes')|e('js') }}` : `{{ __('The project is created')|e('js') }}`))">{{ p__('heading', 'New project') }}</h2>
+						<p class="mt-1 text-sm text-content-dimmed" x-text="!preparation ? `{{ __('A name is enough. The rest can wait.')|e('js') }}` : (preparation.state === 'working' ? `{{ __('A list of things to do and a first text, in a few seconds.')|e('js') }}` : (preparation.state === 'ready' ? `{{ __('Untick what you do not keep. The rest is already in the project.')|e('js') }}` : preparation.message))">{{ __('A name is enough. The rest can wait.') }}</p>
 					</div>
-					{% include "snippets/modal-close.twig" %}
+					<template x-if="!preparation">
+						{% include "snippets/modal-close.twig" %}
+					</template>
 				</div>
 
-				<div class="flex flex-col gap-5">
+				<div class="flex flex-col gap-5" x-show="!preparation">
 					<div>
 						<label for="new-project-name">{{ p__('label', 'Name') }}</label>
 						<input id="new-project-name" type="text" class="mt-2 input" required x-model="projectModel.name" placeholder="{{ __('e.g. Christmas promo') }}" autocomplete="off">
@@ -186,50 +234,113 @@
 						<textarea id="new-project-summary" class="mt-2 input" rows="3" x-model="projectModel.summary" placeholder="{{ __('e.g. A -20 % promo for my candle shop, 1 to 24 December.') }}"></textarea>
 						<p class="mt-2 text-xs text-content-dimmed">{{ __('The AI will remember it with every creation. You will find it in « Good to know ».') }}</p>
 					</div>
+
+					{% if preparation_credits is not null %}
+						<label class="flex gap-3 items-start rounded-xl cursor-pointer box bg-intermediate" x-ref="prepareOption" data-testid="new-project-prepare">
+							<input type="checkbox" class="sr-only peer" x-model="projectModel.prepare">
+							<span class="block relative mt-0.5 w-9 h-5 rounded-3xl transition-colors shrink-0 bg-line peer-checked:bg-success peer-focus-visible:ring-2 peer-focus-visible:ring-line after:size-4 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4" aria-hidden="true"></span>
+							<span class="flex flex-col gap-0.5 min-w-0 grow">
+								<span class="text-sm font-semibold">{{ __('Prepare the project with the AI') }}</span>
+								<span class="text-xs text-content-dimmed">{{ __('It proposes a list of things to do and a first text. You keep what you want.') }}</span>
+							</span>
+							<span class="badge shrink-0">{{ preparation_text }}</span>
+						</label>
+					{% endif %}
 				</div>
 
+				<template x-if="preparation?.state === 'working'">
+					<div class="flex flex-col gap-3" aria-busy="true" data-testid="new-project-preparing">
+						{% for width in ['w-3/4', 'w-2/3', 'w-1/2', 'w-full'] %}<div class="h-5 rounded-lg loading {{ width }}"></div>{% endfor %}
+					</div>
+				</template>
+
+				<template x-if="preparation?.state === 'ready'">
+					<div class="flex flex-col gap-5" data-testid="new-project-prepared">
+						<div x-show="preparation.tasks.length > 0">
+							<span class="label">{{ p__('folder-tab', 'To do') }}</span>
+							<div class="flex flex-col mt-2">
+								<template x-for="task in preparation.tasks" :key="task.id">
+									<label class="flex gap-3 items-center py-1.5 text-sm cursor-pointer">
+										<input type="checkbox" class="checkbox" x-model="task.keep">
+										<span class="min-w-0 grow" :class="task.keep ? '' : 'line-through text-content-dimmed'" x-text="task.title"></span>
+									</label>
+								</template>
+							</div>
+						</div>
+						<div>
+							<span class="label">{{ __('First text') }}</span>
+							<label class="flex gap-3 items-start mt-2 rounded-xl cursor-pointer box">
+								<input type="checkbox" class="mt-0.5 checkbox" x-model="preparation.text.keep">
+								<span class="flex flex-col gap-1 min-w-0 grow" :class="preparation.text.keep ? '' : 'opacity-50'">
+									<span class="text-sm font-semibold truncate" x-text="preparation.text.title"></span>
+									<span class="text-xs text-content-dimmed line-clamp-3" x-text="preparation.text.excerpt"></span>
+								</span>
+							</label>
+						</div>
+					</div>
+				</template>
+
 				<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end sm:items-center">
-					<span class="hidden text-xs sm:block text-content-dimmed me-auto"><kbd>Esc</kbd> {{ __('to close') }}</span>
-					<button type="button" class="justify-center w-full button button-outline sm:w-auto" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
-					<button type="submit" class="justify-center w-full button sm:w-auto" :processing="isProcessing" data-testid="new-project-create">
+					<span class="hidden text-xs sm:block text-content-dimmed me-auto" x-show="!preparation"><kbd>{{ p__('key', 'Esc') }}</kbd> {{ __('to close') }}</span>
+					<span class="text-xs text-content-dimmed me-auto" x-show="preparation?.state === 'ready'">{{ n__(':count credit used', ':count credits used', preparation_credits ?? 0)|replace({':count': preparation_credits ?? 0}) }}</span>
+					<button type="button" class="justify-center w-full button button-sm button-outline sm:w-auto" @click="modal.close()" x-show="!preparation">{{ p__('button', 'Cancel') }}</button>
+					<button type="submit" class="justify-center w-full button button-sm sm:w-auto" :processing="isProcessing" :disabled="preparation?.state === 'working'" data-testid="new-project-create">
 						{% include "/snippets/spinner.twig" %}
-						{{ p__('button', 'Create the project') }}
+						<span x-text="preparation ? `{{ p__('button', 'Open the project')|e('js') }}` : `{{ p__('button', 'Create the project')|e('js') }}`">{{ p__('button', 'Create the project') }}</span>
+						<kbd aria-hidden="true">↵</kbd>
 					</button>
 				</div>
 			</form>
 		</x-form>
 	</modal-element>
 
-	{# « Nouvelle équipe »: a name, then its people in « Gérer l'équipe ». #}
+	{# « Nouvelle équipe » (mockup): a name, and the people to invite, if one wants. #}
 	<modal-element name="new-team">
 		<x-form>
 			<form class="flex flex-col gap-6 modal" @submit.prevent="createTeam()" data-testid="new-team-modal">
-				<div class="flex justify-between items-start">
-					<div>
+				<div class="flex gap-3 items-start">
+					<span class="flex justify-center items-center rounded-xl size-9 bg-intermediate shrink-0"><i class="text-lg ti ti-users"></i></span>
+					<div class="min-w-0 grow">
 						<h2 class="text-xl">{{ p__('heading', 'New team') }}</h2>
 						<p class="mt-1 text-sm text-content-dimmed">{{ __('A name and people. They see every project of the team.') }}</p>
 					</div>
 					{% include "snippets/modal-close.twig" %}
 				</div>
-
 				<div>
 					<label for="new-team-name">{{ p__('label', 'Team name') }}</label>
 					<input id="new-team-name" type="text" class="mt-2 input" required x-model="teamModel.name" placeholder="{{ __('e.g. Neighbourhood photo club') }}" autocomplete="off">
-					<p class="mt-2 text-xs text-content-dimmed">{{ __('Then add its people. No roles to set: all of them can see and change the team’s projects.') }}</p>
 				</div>
-
-				<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-					<button type="button" class="justify-center w-full button button-outline sm:w-auto" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
-					<button type="submit" class="justify-center w-full button sm:w-auto" :processing="isProcessing" data-testid="new-team-create">
+				<div>
+					<label for="new-team-invite">{{ p__('label', 'Invite') }} <span class="font-normal text-content-dimmed">{{ __('Optional') }}</span></label>
+					<div class="flex flex-wrap gap-1.5 items-center px-2 py-1.5 mt-2 h-auto min-h-11 cursor-text input" @click="$refs.teamEmail.focus()">
+						<template x-for="email in teamModel.emails" :key="email">
+							<span class="flex gap-1 items-center badge">
+								<span x-text="email"></span>
+								<button type="button" class="flex items-center" @click.stop="teamModel.emails = teamModel.emails.filter((item) => item !== email)" :aria-label="`{{ __('Remove :name')|e('js') }}`.replace(':name', email)"><i class="ti ti-x"></i></button>
+							</span>
+						</template>
+						<input id="new-team-invite" x-ref="teamEmail" type="email" class="p-0 text-sm bg-transparent border-0 shadow-none outline-none grow min-w-36 focus:outline-none focus:ring-0" x-model="teamEmailDraft"
+							placeholder="{{ p__('placeholder', 'Add an address') }}" autocomplete="off"
+							@keydown.enter.prevent="addTeamEmail()" @keydown.comma.prevent="addTeamEmail()" @keydown.space.prevent="addTeamEmail()" @blur="addTeamEmail()"
+							@keydown.backspace="if (!teamEmailDraft) teamModel.emails = teamModel.emails.slice(0, -1)">
+					</div>
+					<p class="mt-2 text-xs text-content-dimmed">{{ __('They will receive an invitation e-mail. No roles to set: all of them can see and change the team’s projects.') }}</p>
+				</div>
+				<div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-center">
+					<span class="hidden text-xs sm:block text-content-dimmed sm:me-auto">{{ __('Also from « New project », in « For »') }}</span>
+					<button type="button" class="justify-center w-full button button-sm button-outline sm:w-auto" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
+					<button type="submit" class="justify-center w-full button button-sm sm:w-auto" :processing="isProcessing" data-testid="new-team-create">
 						{% include "/snippets/spinner.twig" %}
 						{{ p__('button', 'Create the team') }}
+						<kbd aria-hidden="true">↵</kbd>
 					</button>
 				</div>
 			</form>
 		</x-form>
 	</modal-element>
 
-	{# « Gérer l'équipe »: its name, its people (the share panel adds and removes them), deleting it. #}
+	{# « Gérer l'équipe » (mockup): its name, people invited by address, each taken out, invitations sent again or
+	   withdrawn; deleting it. #}
 	<modal-element name="manage-team">
 		{# Keyed by the team, so another team's window reads its own people. #}
 		<template x-for="team in (managed ? [managed] : [])" :key="team.id">
@@ -241,20 +352,25 @@
 					</div>
 					{% include "snippets/modal-close.twig" %}
 				</div>
-
 				<div>
 					<label for="manage-team-name">{{ p__('label', 'Team name') }}</label>
 					<input id="manage-team-name" type="text" class="mt-2 input" x-model="managedName" @change="renameTeam()" @keydown.enter.prevent="renameTeam(); $el.blur()">
 				</div>
-
-				<div class="flex flex-col gap-1">
-					<div class="flex gap-2 justify-between items-center">
-						<span class="label">{{ p__('label', 'Members') }} <span class="font-normal text-content-dimmed" x-text="[owner, ...members].filter(Boolean).length"></span></span>
-						<button type="button" class="button button-sm button-outline" x-show="canShare" @click="add()">
-							<i class="ti ti-user-plus"></i>
-							{{ p__('button', 'Add people') }}
-						</button>
-					</div>
+				<template x-if="canShare">
+					<form class="flex flex-col gap-2" @submit.prevent="invite()">
+						<label for="manage-team-invite">{{ p__('label', 'Invite') }}</label>
+						<div class="flex gap-2">
+							<input id="manage-team-invite" type="text" class="input" x-model="inviteText" placeholder="{{ p__('placeholder', 'name@example.com, one or several addresses') }}" autocomplete="off">
+							<button type="submit" class="button shrink-0" :processing="inviting" :disabled="!inviteText.trim()">
+								{% include "/snippets/spinner.twig" %}
+								{{ p__('button', 'Invite') }}
+							</button>
+						</div>
+						<p class="text-xs text-failure" x-show="teamFailure" x-text="teamFailure"></p>
+					</form>
+				</template>
+				<div class="flex flex-col">
+					<span class="pb-1 label">{{ p__('label', 'Members') }} <span class="font-normal text-content-dimmed" x-text="[owner, ...members].filter(Boolean).length"></span></span>
 					<template x-if="owner">
 						<div class="flex gap-3 items-center py-2.5">
 							<x-avatar class="size-8" :title="nameOf(owner)"></x-avatar>
@@ -266,12 +382,22 @@
 						<div class="flex gap-3 items-center py-2.5 border-t border-line-dimmed">
 							<x-avatar class="size-8" :title="nameOf(person)"></x-avatar>
 							<span class="flex flex-col min-w-0 grow"><span class="text-sm font-semibold truncate" x-text="nameOf(person)"></span><span class="text-xs truncate text-content-dimmed" x-text="person.email || ''"></span></span>
+							<button type="button" class="button button-xs button-ghost shrink-0" x-show="canShare" @click="remove(person)">{{ p__('button', 'Take out') }}</button>
 						</div>
 					</template>
-					<p class="py-2 text-sm text-content-dimmed" x-show="loaded && members.length === 0 && !wholeWorkspace">{{ __('No one else sees this team yet. Add its members.') }}</p>
+					<template x-for="invitation in pending" :key="invitation.id">
+						<div class="flex gap-3 items-center py-2.5 border-t border-line-dimmed" data-testid="team-pending">
+							<span class="flex justify-center items-center rounded-full border border-dashed size-8 border-line text-content-dimmed shrink-0"><i class="ti ti-mail"></i></span>
+							<span class="flex flex-col min-w-0 grow">
+								<span class="text-sm font-semibold truncate" x-text="invitation.email"></span>
+								<span class="text-xs text-content-dimmed"><span x-text="invitedText(invitation)"></span> · <button type="button" class="font-semibold underline underline-offset-2 hover:text-content" @click="resend(invitation)">{{ p__('button', 'Send again') }}</button></span>
+							</span>
+							<button type="button" class="button button-xs button-ghost shrink-0" x-show="canShare" @click="withdraw(invitation)">{{ p__('button', 'Cancel') }}</button>
+						</div>
+					</template>
+					<p class="py-2 text-sm text-content-dimmed" x-show="loaded && members.length === 0 && pending.length === 0 && !wholeWorkspace">{{ __('No one else sees this team yet. Invite its members.') }}</p>
 					<p class="py-2 text-sm text-content-dimmed" x-show="wholeWorkspace">{{ __('Shared with the whole workspace: every member sees it.') }}</p>
 				</div>
-
 				<div class="flex gap-3 justify-between items-center pt-4 border-t border-line-dimmed">
 					<button type="button" class="button button-sm button-ghost text-failure" @click="confirmTrash(managed)">{{ p__('button', 'Delete the team') }}</button>
 					<button type="button" class="button button-sm" @click="modal.close()">{{ p__('button', 'All done') }}</button>

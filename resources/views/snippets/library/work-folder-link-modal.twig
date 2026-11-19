@@ -15,7 +15,7 @@
 				<p class="text-sm text-content-dimmed">{{ __('It goes in the project: its members see it, and it counts in its credits.') }}</p>
 
 				<div class="flex flex-col gap-2">
-					<input type="search" class="input" placeholder="{{ p__('placeholder', 'Search projects') }}" x-model="libraryWorkFolderLink.query">
+					<input type="search" class="input" placeholder="{{ p__('placeholder', 'Search a project or a folder') }}" x-model="libraryWorkFolderLink.query">
 
 					<div class="flex flex-col gap-1 text-sm scroll-area">
 						<template x-if="isLoadingWorkFoldersForLink">
@@ -30,20 +30,7 @@
 							<p class="text-content-dimmed">{{ __('No project found.') }}</p>
 						</template>
 
-						<template x-for="folder in filteredWorkFoldersForLink()" :key="folder.id">
-							<button type="button" class="flex gap-3 items-center p-3 min-w-0 text-start box hover:border-line" :class="libraryWorkFolderLink.folder?.id === folder.id ? 'box-selected' : null" @click="chooseFolderForLink(folder)">
-								<x-avatar icon="folder"></x-avatar>
-
-								<span class="min-w-0 grow">
-									<span class="block truncate" x-text="folder.name"></span>
-									<span class="block mt-1 text-xs truncate text-content-dimmed" x-text="folder.path"></span>
-								</span>
-
-								<template x-if="libraryWorkFolderLink.folder?.id === folder.id">
-									<i class="text-xl ti ti-check text-success"></i>
-								</template>
-							</button>
-						</template>
+						{% include "/snippets/project/folder-tree.twig" with {rows: 'workFolderLinkRows()', chosen: 'libraryWorkFolderLink.folder?.id', choose: 'chooseWorkFolderLinkRow', toggle: 'toggleWorkFolderLinkRow', here: 'workFolderLinkHere'} %}
 					</div>
 				</div>
 

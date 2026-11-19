@@ -15704,7 +15704,7 @@
                     }
                 },
                 "x-avatawork-fields": {
-                    "type": "string|in:note,task,artifact",
+                    "type": "string|in:note,artifact",
                     "title": "string",
                     "body": "string",
                     "is_done": "boolean",
@@ -15756,7 +15756,7 @@
                     }
                 },
                 "x-avatawork-fields": {
-                    "type": "string|in:note,task,artifact",
+                    "type": "string|in:note,artifact",
                     "title": "string",
                     "body": "string",
                     "is_done": "boolean",
@@ -25101,6 +25101,190 @@
                     }
                 }
             }
+        },
+        "/access/{resource_type}/{resource_id}/invitations": {
+            "post": {
+                "summary": "Invite Resource Access",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-d698110a93db369f",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Access\\InviteResourceAccessRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "resource_type",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "resource_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/access/{resource_type}/{resource_id}/invitations/{invitation_id}": {
+            "delete": {
+                "summary": "Withdraw Resource Invitation",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-4a18cdb53ad462fd",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Access\\WithdrawResourceInvitationRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "resource_type",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "resource_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "invitation_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/access/{resource_type}/{resource_id}/restriction": {
+            "put": {
+                "summary": "Put Resource Restriction",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-9a46a5734d9a9d21",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Access\\PutResourceRestrictionRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "resource_type",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "resource_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/work-folders/{id}/preparation": {
+            "post": {
+                "summary": "Prepare Work Folder",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-ef468bac65c88fef",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\PrepareWorkFolderRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -29648,8 +29832,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 462,
-        "generated_operation_count": 419,
+        "operation_count": 464,
+        "generated_operation_count": 421,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }
