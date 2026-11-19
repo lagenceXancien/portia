@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({ get: vi.fn() }));
 
 vi.mock('../../resources/assets/js/app/api.js', () => ({ default: { get: mocks.get } }));
 
-import { studioProjectField, studioProjectStore } from '../../resources/assets/js/app/studio-project.js';
+import { readProjectStyle, studioProjectField, studioProjectStore } from '../../resources/assets/js/app/studio-project.js';
 
 const paths = [
   { id: 'team-1', name: 'Marketing', type: 'team', path: 'Marketing' },
@@ -29,6 +29,45 @@ describe('the project a Studio files in (lot 2 of « Projets »)', () => {
     expect(store.projects.map((project) => project.id)).toEqual(['p-1', 'p-2']);
     store.query = 'visu';
     expect(store.filtered().map((project) => project.id)).toEqual(['p-2']);
+  });
+
+  it('reads the project’s style and sends « Style du projet » only when turned on (lot 8)', async () => {
+    mocks.get.mockImplementation((url) => Promise.resolve({
+      data: url === '/work-folders/p-1'
+        ? { client_profile: { brand_kit: { colors: [{ name: 'Rouge', hex: '#B3262E' }], files: [{ id: 'logo-1', role: 'logo' }] } } }
+        : { data: paths },
+    }));
+    const store = studioProjectStore();
+    await store.choose(paths[1]);
+
+    expect(store.style).toEqual({ logo: 'logo-1' });
+    expect(studioProjectField(store)).toEqual({ work_folder_id: 'p-1' });
+    store.withStyle = true;
+    expect(studioProjectField(store)).toEqual({ work_folder_id: 'p-1', project_style: 1 });
+
+    // Opened from « Créer » with the switch on.
+    window.history.replaceState({}, '', '/app/imagine?work_folder_id=p-1&project_style=1');
+    const opened = studioProjectStore();
+    opened.fromAddress();
+    await vi.waitFor(() => expect(opened.withStyle).toBe(true));
+
+    // A project without style offers nothing to turn on.
+    mocks.get.mockImplementation((url) => Promise.resolve({ data: url === '/work-folders/p-2' ? { client_profile: { brand_kit: {} } } : { data: paths } }));
+    await store.choose(paths[2]);
+    expect(store.style).toBe(null);
+    expect(studioProjectField(store)).toEqual({ work_folder_id: 'p-2' });
+  });
+
+  it('reads a folder’s style from its project', async () => {
+    mocks.get.mockImplementation((url) => Promise.resolve({
+      data: {
+        '/work-folders/p-2': { id: 'p-2', root_project: { id: 'p-1' }, client_profile: null },
+        '/work-folders/p-1': { id: 'p-1', root_project: { id: 'p-1' }, client_profile: { brand_kit: { tone: 'Chaleureux' } } },
+      }[url] || { data: paths },
+    }));
+
+    expect(await readProjectStyle('p-2')).toEqual({ logo: null });
+    expect(mocks.get).toHaveBeenCalledWith('/work-folders/p-1', {}, { errorHandler: false });
   });
 
   it('sends the chosen project, and nothing once it is removed', () => {

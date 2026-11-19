@@ -160,9 +160,13 @@ ul.info {
   width: min(46%, 5.5rem);
   aspect-ratio: 1;
 
+  /* Placed, not laid out: each piece says how it lays out its own lines. */
+  & > span {
+    @apply absolute;
+  }
+
   & span,
   & i {
-    @apply block absolute;
     transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 }
@@ -173,7 +177,7 @@ ul.info {
   border-radius: 22% / 26%;
 
   & i {
-    @apply static h-[10%] rounded-full;
+    @apply block h-[10%] rounded-full;
   }
 
   & i:first-child {
@@ -201,7 +205,8 @@ ul.info {
   background: linear-gradient(160deg, var(--art-light), var(--art-mid));
 
   & i {
-    background: var(--art-mid);
+    background: var(--art-dark);
+    opacity: 0.45;
   }
 
   &::after {
@@ -220,7 +225,7 @@ ul.info {
   box-shadow: 0 8px 18px -10px rgb(16 24 40 / 0.35);
 
   & i {
-    background: color-mix(in srgb, var(--color-main) 55%, transparent);
+    background: color-mix(in srgb, var(--color-main) 75%, transparent);
   }
 
   &::after {
@@ -242,7 +247,7 @@ ul.info {
   box-shadow: 0 8px 18px -12px rgb(16 24 40 / 0.3);
 
   & i {
-    @apply static h-[6%] rounded-full;
+    @apply block h-[6%] rounded-full;
     background: var(--art-dark);
     opacity: 0.55;
   }
@@ -281,7 +286,7 @@ ul.info {
   @apply flex gap-[9%] justify-center items-center inset-0;
 
   & i {
-    @apply static w-[11%] rounded-full;
+    @apply block w-[11%] rounded-full;
     background: linear-gradient(180deg, var(--art-mid), var(--art-dark));
     transform-origin: center;
   }

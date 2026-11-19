@@ -1,7 +1,7 @@
 {# « Des créations déjà faites » (lot 7 of « Projets », 18/11): several creations chosen, filed here at once after one
    sentence on who gains or loses access (project-picker.js). The tiles are « Tout »'s cards, the case its checkbox. #}
 <modal-element name="project-picker">
-	<div class="flex flex-col gap-5 modal md:!w-[min(46rem,calc(100%_-_3rem))]" data-testid="project-picker">
+	<div class="flex flex-col gap-6 modal md:!w-[min(46rem,calc(100%_-_3rem))]" data-testid="project-picker">
 		<div class="flex gap-4 justify-between items-start">
 			<div class="min-w-0">
 				<h2>{{ p__('heading', 'File creations here') }}</h2>
@@ -15,9 +15,9 @@
 				<button type="button" role="tab" :aria-selected="pickerScope === 'none'" :class="{ 'active': pickerScope === 'none' }" @click="pickFrom('none')">{{ p__('tab', 'Without a project') }}</button>
 				<button type="button" role="tab" :aria-selected="pickerScope === 'all'" :class="{ 'active': pickerScope === 'all' }" @click="pickFrom('all')">{{ p__('tab', 'All') }}</button>
 			</div>
-			<label class="flex gap-2 items-center px-3 h-8 rounded-xl border grow border-line-dimmed focus-within:border-line">
-				<i class="ti ti-search text-content-dimmed"></i>
-				<input type="search" class="p-0 text-sm bg-transparent border-0 shadow-none outline-none grow min-w-0 placeholder:text-content-dimmed focus:outline-none focus:ring-0"
+			<label class="flex gap-2 items-center px-3 h-9 text-sm grow box text-content-dimmed focus-within:border-line">
+				<i class="ti ti-search"></i>
+				<input type="search" class="p-0 font-normal bg-transparent border-0 shadow-none outline-none grow min-w-0 text-content placeholder:text-content-dimmed focus:outline-none focus-visible:outline-none focus:ring-0"
 					x-model="pickerQuery" @input="pickerTyped()" placeholder="{{ p__('placeholder', 'Search a creation')|e('html_attr') }}" aria-label="{{ p__('placeholder', 'Search a creation') }}">
 			</label>
 		</div>
@@ -53,10 +53,11 @@
 
 		<p class="py-6 text-sm text-center text-content-dimmed" x-show="!pickerLoading && pickerItems.length === 0">{{ __('No creation to file here.') }}</p>
 
+		{# The footer of « Ranger dans… » (its mockup): the sentence on access, then the buttons. #}
 		<div class="flex gap-3 items-center pt-4 border-t border-line-dimmed">
 			<p class="min-w-0 text-xs grow text-content-dimmed" x-text="pickerChosen.length > 0 ? pickerSummary() : ''"></p>
-			<button type="button" class="button button-sm button-outline" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
-			<button type="button" class="button button-sm" :disabled="pickerChosen.length === 0 || pickerBusy" :processing="pickerBusy" @click="filePicked()" data-testid="project-picker-file">
+			<button type="button" class="button button-sm button-outline shrink-0" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
+			<button type="button" class="button button-sm shrink-0" :disabled="pickerChosen.length === 0 || pickerBusy" :processing="pickerBusy" @click="filePicked()" data-testid="project-picker-file">
 				{% include "/snippets/spinner.twig" %}
 				<span x-text="pickerButton()"></span>
 			</button>

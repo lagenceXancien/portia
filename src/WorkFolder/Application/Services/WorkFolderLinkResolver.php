@@ -204,6 +204,11 @@ class WorkFolderLinkResolver
             return $this->unavailable('unavailable');
         }
 
+        // In the trash: gone from its project until restored (lot 9 of « Projets », 19/11).
+        if ($item->isTrashed()) {
+            return $this->unavailable('removed');
+        }
+
         if (!$this->canResolveLibraryItem($link, $item, $user)) {
             return $this->unavailable('unavailable');
         }

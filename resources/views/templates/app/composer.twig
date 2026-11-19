@@ -82,11 +82,12 @@
 		insights: '/snippets/details/composer.twig',
 	} %}
 
-	{% include "/snippets/studio-settings-pane.twig" with {} %}
+	{% include "/snippets/studio-settings-pane.twig" with {project: true, plan: 'composer'} %}
 {% endblock %}
 
 {% block template %}
 	{# The Créations tab takes over the content column, as in Image and Vidéo. #}
+	{% include "/snippets/studio-project-line.twig" with {sentence: __('Each track is filed in')} %}
 	{% include "/snippets/tool-tab-panes.twig" with {item_url: 'app/composer'} %}
 
 	<div class="flex flex-col gap-4 grow" x-show="!activeTab">

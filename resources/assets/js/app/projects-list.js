@@ -3,8 +3,8 @@
 import api from './api';
 import { toast } from '../base/toast';
 import { __, p__ } from '../base/translate';
-import { folderMover } from './work-folder.js';
-import { filedCard } from './project-page.js';
+import { folderMover, inviteToTeam } from './work-folder.js';
+import { filedCard, isCreation } from './project-page.js';
 
 /**
  * « Projets » (lot 4 of « Projets », mockup « Mes projets », 18/11): the person's projects first, then one section
@@ -28,7 +28,7 @@ export const personalNames = () => [p__('heading', 'Personal'), p__('heading', '
 /** Three of a project's latest creations, as its card shows them; what has no picture shows its icon. */
 export function coverOf(items) {
   return items
-    .filter((item) => item.object !== 'memory' && !(item.object === 'conversation' && !item.message_count))
+    .filter(isCreation)
     .slice(0, 3)
     .map(filedCard);
 }
@@ -49,8 +49,10 @@ export const projectsList = () => ({
   unfiled: 0,
   canCreateTeam: false,
   isProcessing: false,
-  projectModel: { name: '', team_id: '', summary: '' },
-  teamModel: { name: '' },
+  projectModel: { name: '', team_id: '', summary: '', prepare: false },
+  preparation: null,
+  teamModel: { name: '', emails: [] },
+  teamEmailDraft: '',
   managed: null,
   managedName: '',
   trashTarget: null,
@@ -225,9 +227,11 @@ export const projectsList = () => ({
     return new Intl.DateTimeFormat(document.documentElement.lang || undefined, options).format(day);
   },
 
-  // « Nouveau projet »: a name is enough; for oneself or for a team, and what it is about if one wants.
+  // « Nouveau projet »: a name is enough; for oneself or for a team, and what it is about if one wants. « Préparer le
+  // projet avec l'IA » is on when offered (mockup « Nouveau projet », lot 9 of « Projets »).
   openNewProject(teamId = '') {
-    this.projectModel = { name: '', team_id: teamId, summary: '' };
+    this.projectModel = { name: '', team_id: teamId, summary: '', prepare: Boolean(this.$refs?.prepareOption) };
+    this.preparation = null;
     window.modal.open('new-project');
   },
 
@@ -238,31 +242,83 @@ export const projectsList = () => ({
   createProject() {
     if (this.isProcessing || !this.projectModel.name.trim()) return;
     this.isProcessing = true;
-    api.post('/work-folders', {
+    return api.post('/work-folders', {
       type: 'project',
       name: this.projectModel.name.trim(),
       summary: this.projectModel.summary.trim(),
       parent_id: this.projectModel.team_id || '',
     })
       .then((response) => {
-        window.location.href = response.data.href || `/app/work-folders/${response.data.id}`;
+        const href = response.data.href || `/app/work-folders/${response.data.id}`;
+        if (this.projectModel.prepare) return this.prepareProject(response.data.id, href);
+        window.location.href = href;
       })
       .finally(() => {
         this.isProcessing = false;
       });
   },
 
+  /** What the AI put in the new project, ticked; the window stays open until « Ouvrir le projet ». */
+  async prepareProject(id, href) {
+    this.preparation = { state: 'working', id, href };
+    try {
+      const data = (await api.post(`/work-folders/${id}/preparation`, {}, { errorHandler: false })).data;
+      this.preparation = {
+        state: 'ready', id, href,
+        text: { ...data.text, keep: true },
+        tasks: (data.tasks || []).map((task) => ({ ...task, keep: true })),
+      };
+    } catch (error) {
+      this.preparation = { state: 'failed', id, href, message: error?.response?.data?.message || __('The AI could not prepare the project. Nothing was debited.') };
+    }
+  },
+
+  /** What is unticked leaves the project (the text to the trash), then the project opens. */
+  async openPrepared() {
+    const { state, id, href, text, tasks } = this.preparation;
+    if (state === 'working' || this.isProcessing) return;
+    this.isProcessing = true;
+    if (state === 'ready') {
+      await Promise.allSettled([
+        ...tasks.filter((task) => !task.keep).map((task) => api.delete(`/work-folder-tasks/${task.id}`, { errorHandler: false })),
+        ...(text.keep ? [] : [api.delete(`/library/${text.id}`, { errorHandler: false })]),
+      ]);
+    }
+    window.location.href = href;
+  },
+
   // « Nouvelle équipe »: a name, then its people, in « Gérer l'équipe ».
   openNewTeam() {
-    this.teamModel = { name: '' };
+    this.teamModel = { name: '', emails: [] };
+    this.teamEmailDraft = '';
     window.modal.open('new-team');
+  },
+
+  /** An address typed in « Inviter » becomes a chip (mockup « Nouvelle équipe »). */
+  addTeamEmail() {
+    const emails = this.teamEmailDraft.split(/[\s,;]+/).map((email) => email.trim().toLowerCase()).filter((email) => email.includes('@'));
+    this.teamModel.emails = [...new Set([...this.teamModel.emails, ...emails])];
+    this.teamEmailDraft = '';
+  },
+
+  /** No project yet, nor any shared or in a team (mockup « Projets, première visite »). */
+  firstVisit() {
+    return !this.loading && !this.trash && !this.query.trim() && this.mine.length === 0 && this.shared.length === 0 && this.teams.length === 0;
   },
 
   createTeam() {
     if (this.isProcessing || !this.teamModel.name.trim()) return;
     this.isProcessing = true;
+    this.addTeamEmail();
+    const emails = [...this.teamModel.emails];
     api.post('/work-folders', { type: 'team', name: this.teamModel.name.trim() })
-      .then((response) => {
+      .then(async (response) => {
+        // Its people, invited as « Gérer l'équipe » does.
+        if (emails.length) {
+          const access = (await api.get(`/access/work_folder/${response.data.id}`, {}, { errorHandler: false }).catch(() => ({ data: {} }))).data || {};
+          const refused = await inviteToTeam(response.data.id, emails.join(' '), access.workspace_members || [], Boolean(access.can_invite));
+          if (refused.length) toast.error(__('These addresses could not be invited: :list.').replace(':list', refused.join(', ')));
+        }
         window.modal.close('new-team');
         this.teams = [...this.teams, response.data].sort((a, b) => String(a.name).localeCompare(String(b.name)));
         this.teamProjects = { ...this.teamProjects, [response.data.id]: [] };

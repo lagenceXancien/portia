@@ -511,6 +511,23 @@ TEXT, $item->getBody());
         self::assertSame('document', $resolved['object']);
     }
 
+    public function testACreationInTheTrashLeavesItsProjectUntilRestored(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Website rebuild', $user);
+        $document = Fixtures::document($workspace, $user, 'Brand brief');
+        $link = new WorkFolderLinkEntity($folder, WorkFolderLinkType::LIBRARY_ITEM, $document->getId(), $user);
+        $libraryItems = $this->createStub(LibraryItemRepositoryInterface::class);
+        $libraryItems->method('ofId')->willReturn($document);
+        $resolver = new WorkFolderLinkResolver($libraryItems, $this->dataUnits(), $this->assistants());
+
+        $document->trash($user);
+        self::assertSame(['is_available' => false, 'unavailable_reason' => 'removed'], array_intersect_key($resolver->resolve($link, $user), ['is_available' => 1, 'unavailable_reason' => 1]));
+
+        $document->restore();
+        self::assertTrue($resolver->resolve($link, $user)['is_available']);
+    }
+
     public function testCreateFolderLibraryLinkValidatesWorkspaceResource(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();

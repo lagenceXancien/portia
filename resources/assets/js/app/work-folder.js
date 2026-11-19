@@ -10,7 +10,7 @@ import { accessSummary } from './access-summary.js';
 import { isLate, openTaskCard, waitsForAnswer } from './task-pane.js';
 import { BLOCKS, blockTitle, waitEvents } from './process-blocks.js';
 import { readingOrder } from './process-layout.js';
-import { openProjectShare, projectShare } from './project-share.js';
+import { invitedText, openProjectShare, projectShare, resendInvitation } from './project-share.js';
 import { dayOfStamp, dayText, stampOfDay } from './folder-sheet.js';
 import { projectPage, projectTabFromAddress } from './project-page.js';
 import { projectPicker } from './project-picker.js';
@@ -323,6 +323,32 @@ const linkResourceSources = {
 // The V5 head bar and Details pane read an item's `title`; a folder has a name.
 const withTitle = (folder) => (folder ? { ...folder, title: folder.name } : folder);
 
+
+/**
+ * Addresses invited to a team (mockups « Nouvelle équipe » and « Gérer l'équipe »): a member of the workspace is added
+ * at once, anyone else is invited to the workspace with the team promised (an e-mail goes) when the reader may.
+ * Gives back the addresses that could not be invited.
+ */
+export async function inviteToTeam(teamId, text, workspaceMembers = [], canInvite = false) {
+  const emails = [...new Set(String(text || '').split(/[\s,;]+/).map((email) => email.trim().toLowerCase()).filter((email) => email.includes('@')))];
+  const refused = [];
+  for (const email of emails) {
+    const member = workspaceMembers.find((person) => String(person.email || '').toLowerCase() === email);
+    try {
+      if (member) {
+        await api.put(`/access/work_folder/${teamId}/members/${member.id}`, { role: 'editor' }, { errorHandler: false });
+      } else if (canInvite) {
+        await api.post(`/access/work_folder/${teamId}/invitations`, { email, role: 'editor' }, { errorHandler: false });
+      } else {
+        refused.push(email);
+      }
+    } catch {
+      refused.push(email);
+    }
+  }
+
+  return refused;
+}
 
 export function workFolderView() {
   // « Tracking » of a team or a client (trou n°10): what the viewer can read below it.
@@ -775,9 +801,15 @@ export function workFolderView() {
   Alpine.data('teamMembers', (folderId, folderName = '') => ({
     owner: null,
     members: [],
+    pending: [],
+    workspaceMembers: [],
+    canInvite: false,
     wholeWorkspace: false,
     canShare: false,
     loaded: false,
+    inviteText: '',
+    inviting: false,
+    teamFailure: '',
 
     init() {
       this.load();
@@ -809,7 +841,43 @@ export function workFolderView() {
       } : null;
       this.wholeWorkspace = Boolean(state?.grants?.workspace);
       this.members = (state?.grants?.members || []).map((grant) => grant.user).filter((user) => String(user.id) !== ownerId);
+      this.pending = state?.pending || [];
+      this.workspaceMembers = state?.workspace_members || [];
+      this.canInvite = Boolean(state?.can_invite);
     },
+
+    /** « Inviter »: each address, a member of the workspace added at once, anyone else invited to it (an e-mail). */
+    async invite() {
+      if (this.inviting || !this.inviteText.trim()) return;
+      this.inviting = true;
+      const refused = await inviteToTeam(folderId, this.inviteText, this.workspaceMembers, this.canInvite);
+      this.inviting = false;
+      this.inviteText = refused.join(', ');
+      this.teamFailure = refused.length ? __('These addresses could not be invited: :list.').replace(':list', refused.join(', ')) : '';
+      this.load();
+    },
+
+    async remove(person) {
+      await api.delete(`/access/work_folder/${folderId}/members/${person.id}`, { errorHandler: false }).catch(() => {});
+      this.load();
+    },
+
+    async withdraw(invitation) {
+      await api.delete(`/access/work_folder/${folderId}/invitations/${invitation.id}`, { errorHandler: false }).catch(() => {});
+      this.load();
+    },
+
+    async resend(invitation) {
+      try {
+        await resendInvitation(folderId, invitation);
+        toast.success(__('Invitation sent again to :email.').replace(':email', invitation.email));
+      } catch {
+        this.teamFailure = __('The invitation could not be sent again. Try again.');
+      }
+      this.load();
+    },
+
+    invitedText,
 
     nameOf(user) {
       return user?.name || user?.email || '';
@@ -1188,7 +1256,16 @@ export function workFolderView() {
         industry: this.folder.client_profile?.industry || '',
         primary_need: this.folder.client_profile?.primary_need || '',
       };
-      // The client's brand kit (t13), edited on a copy until saved.
+      window.modal.open('work-folder-profile');
+    },
+
+    // « Modifier le style » (lot 8 of « Projets »): the project's kit, edited on a copy until saved.
+    styleMore: false,
+    logoUploading: false,
+    logoFailure: '',
+    styleLogoUrl: null,
+
+    openStyle() {
       const kit = this.folder.client_profile?.brand_kit || {};
       this.brandKitModel = {
         colors: (kit.colors || []).map((color) => ({ ...color })),
@@ -1201,8 +1278,68 @@ export function workFolderView() {
         loras: (kit.loras || []).map((lora) => ({ ...lora })),
       };
       this.loraModel = { name: '', trigger: '', files: {} };
-      window.modal.open('work-folder-profile');
+      this.styleMore = false;
+      this.logoFailure = '';
+      this.styleLogoUrl = this.projectLogo?.url || null;
+      window.modal.open('project-style');
       this.loadLoras();
+    },
+
+    /** The kit's logo: one at a time. */
+    styleLogoId() {
+      return Object.entries(this.brandKitModel?.roles || {}).find(([, role]) => role === 'logo')?.[0] || null;
+    },
+
+    setLogo(id) {
+      const roles = Object.fromEntries(Object.entries(this.brandKitModel.roles).filter(([, role]) => role !== 'logo'));
+      if (id) roles[id] = 'logo';
+      this.brandKitModel.roles = roles;
+    },
+
+    removeLogo() {
+      this.setLogo(null);
+      this.styleLogoUrl = null;
+    },
+
+    /** Imported, filed in the project (so it is one of its files), then the kit's logo. */
+    uploadLogo(event) {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file || this.logoUploading) return Promise.resolve();
+      this.logoUploading = true;
+      this.logoFailure = '';
+      const body = new FormData();
+      body.append('file', file);
+      body.append('work_folder_id', this.folder.id);
+
+      return api.post('/library/images', body, { errorHandler: false })
+        .then((response) => {
+          const image = response.data;
+          this.setLogo(image.id);
+          this.styleLogoUrl = image.output_file?.url || null;
+          this.fetchLinks();
+        })
+        .catch((error) => {
+          this.logoFailure = error?.response?.data?.message || __('The logo could not be imported. Try again.');
+        })
+        .finally(() => {
+          this.logoUploading = false;
+        });
+    },
+
+    saveStyle() {
+      if (this.isProcessing) return Promise.resolve();
+      this.isProcessing = true;
+      return api.patch(`/work-folders/${this.folder.id}`, this.brandKitPayload())
+        .then((response) => {
+          this.folder = withTitle(response.data);
+          this.loadStyleLogo();
+          window.modal.close('project-style');
+          toast.success(__('Style saved.'));
+        })
+        .finally(() => {
+          this.isProcessing = false;
+        });
     },
 
     brandKitModel: null,
@@ -1284,7 +1421,7 @@ export function workFolderView() {
       }
 
       this.isProcessing = true;
-      api.patch(`/work-folders/${this.folder.id}`, { ...this.payload(this.folderProfileModel), ...this.brandKitPayload() })
+      api.patch(`/work-folders/${this.folder.id}`, this.payload(this.folderProfileModel))
         .then((response) => {
           this.folder = withTitle(response.data);
           window.modal.close('work-folder-profile');
@@ -2304,10 +2441,10 @@ export function workFolderView() {
       }, () => {});
     },
 
-    openCreateLink(task = null) {
+    openCreateLink(task = null, type = null) {
       this.currentLink = null;
       this.currentTaskForLink = task;
-      this.linkModel = blankLink();
+      this.linkModel = { ...blankLink(), ...(type ? { type } : {}) };
       this.linkResourceQuery = '';
       this.selectedLinkResourceIds = [];
       this.selectedLinkResourceMeta = [];

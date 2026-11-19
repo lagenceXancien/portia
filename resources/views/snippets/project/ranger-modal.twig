@@ -1,7 +1,7 @@
-{# « Ranger N créations » (lot 3 of « Projets », mockup « Ranger dans… »): a project or a folder inside one, who will
-   see them said before. Drawn as the Studios' project window (snippets/studio-project-modal.twig). #}
+{# « Ranger N créations » (lot 3 of « Projets », mockup « Ranger dans… »): a project or a folder inside one, as a tree
+   (snippets/project/folder-tree.twig), a folder made on the way, who will see them said before. #}
 <modal-element name="project-ranger">
-	<div class="flex flex-col gap-5 modal" data-testid="project-ranger">
+	<div class="flex flex-col gap-4 modal" data-testid="project-ranger" @keydown.enter="if (rangerTarget && !rangerNewOpen && $event.target.tagName !== 'BUTTON') { $event.preventDefault(); confirmRanger() }">
 		<div class="flex justify-between items-start">
 			<div>
 				<h2 class="text-xl" x-text="rangerHeading()"></h2>
@@ -11,50 +11,50 @@
 			{% include "/snippets/modal-close.twig" %}
 		</div>
 
-		<div class="flex flex-col gap-2">
-			<input type="search" class="input" placeholder="{{ p__('placeholder', 'Search a project or a folder') }}" x-model="rangerQuery">
+		<input type="search" class="input" placeholder="{{ p__('placeholder', 'Search a project or a folder') }}" x-model="rangerQuery">
 
-			<div class="scroll-area max-h-80">
-				<div class="flex flex-col gap-1">
-					<template x-if="rangerTargets.length === 0">
-						<div class="flex flex-col gap-1">
-							<div class="h-12 rounded-2xl loading"></div>
-							<div class="h-12 rounded-2xl loading"></div>
-						</div>
-					</template>
-
-					<template x-for="target in rangerList()" :key="target.id">
-						<button type="button" class="flex gap-3 items-center py-2 text-start box hover:border-line disabled:opacity-60"
-							:class="rangerTarget?.id === target.id ? 'box-selected border-line' : ''"
-							:disabled="isHere(target)"
-							:style="`padding-inline-start: ${0.75 + rangerDepth(target) * 1.25}rem`"
-							@click="chooseRanger(target)">
-							<i class="text-lg ti text-content-dimmed" :class="rangerDepth(target) === 0 ? 'ti-folder-star' : 'ti-folder'"></i>
-							<span class="min-w-0 text-sm truncate grow" x-text="target.name"></span>
-							<span class="text-xs text-content-dimmed" x-show="isHere(target)">{{ __('Here') }}</span>
-							<template x-if="rangerTarget?.id === target.id">
-								<i class="text-xl ti ti-check text-success"></i>
-							</template>
-						</button>
-					</template>
+		<div class="-mx-2 scroll-area max-h-[26rem]">
+			<template x-if="rangerEntries.length === 0">
+				<div class="flex flex-col gap-1 px-2">
+					<div class="h-9 rounded-xl loading"></div>
+					<div class="h-9 rounded-xl loading"></div>
 				</div>
+			</template>
+			<div class="px-2">
+				{% include "/snippets/project/folder-tree.twig" with {rows: 'rangerRows()', chosen: 'rangerTarget?.id', choose: 'chooseRangerRow', toggle: 'toggleRanger', here: 'isHere'} %}
 			</div>
 		</div>
 
-		<div class="flex flex-wrap gap-3 justify-between items-center pt-4 border-t border-line-dimmed">
-			<div class="flex flex-col min-w-0 text-sm" x-show="rangerTarget">
-				<span class="text-xs text-content-dimmed">{{ p__('label', 'Goes to') }}</span>
-				<span class="font-semibold truncate" x-text="rangerPath(rangerTarget)"></span>
-				<span class="text-xs text-content-dimmed" x-text="rangerSummary()"></span>
+		{# A folder made on the way, in the one chosen (mockup). #}
+		<template x-if="rangerTarget && !rangerNewOpen">
+			<button type="button" class="flex gap-1.5 items-center self-start text-sm font-semibold text-content-dimmed hover:text-content" @click="rangerNewOpen = true; $nextTick(() => $refs.rangerNew?.focus())">
+				<i class="ti ti-plus"></i>
+				<span x-text="`{{ __('New folder in « :name »')|e('js') }}`.replace(':name', rangerTarget.name)"></span>
+			</button>
+		</template>
+		<template x-if="rangerTarget && rangerNewOpen">
+			<form class="flex gap-2 items-center" @submit.prevent="createRangerFolder()">
+				<input type="text" class="input" x-ref="rangerNew" x-model="rangerNewName" maxlength="255" placeholder="{{ p__('placeholder', 'Name of the folder') }}" @keydown.escape.stop="rangerNewOpen = false">
+				<button type="submit" class="button button-sm button-outline shrink-0" :disabled="!rangerNewName.trim()">{{ p__('button', 'Create') }}</button>
+			</form>
+		</template>
+
+		<div class="flex gap-3 items-center pt-4 border-t border-line-dimmed">
+			<div class="flex flex-col min-w-0 text-sm grow">
+				<template x-if="rangerTarget">
+					<div class="flex flex-col min-w-0">
+						<span class="text-xs text-content-dimmed">{{ p__('label', 'Goes to') }}</span>
+						<span class="font-semibold truncate" x-text="rangerPath(rangerTarget)"></span>
+						<span class="text-xs truncate text-content-dimmed" x-text="rangerSummary()"></span>
+					</div>
+				</template>
 			</div>
-			<span class="grow"></span>
-			<div class="flex gap-2">
-				<button type="button" class="button button-sm button-outline" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
-				<button type="button" class="button button-sm" :disabled="!rangerTarget" :processing="rangerBusy" @click="confirmRanger()" data-testid="project-ranger-confirm">
-					{% include "/snippets/spinner.twig" %}
-					{{ p__('button', 'File') }}
-				</button>
-			</div>
+			<button type="button" class="button button-sm button-outline shrink-0" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
+			<button type="button" class="button button-sm shrink-0" :disabled="!rangerTarget" :processing="rangerBusy" @click="confirmRanger()" data-testid="project-ranger-confirm">
+				{% include "/snippets/spinner.twig" %}
+				{{ p__('button', 'File') }}
+				<kbd aria-hidden="true">↵</kbd>
+			</button>
 		</div>
 	</div>
 </modal-element>

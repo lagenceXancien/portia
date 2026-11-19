@@ -4,7 +4,7 @@ import api from './api';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
 import { accessSummary } from './access-summary.js';
-import { filedCard } from './project-page.js';
+import { filedCard, isCreation } from './project-page.js';
 
 /**
  * « Des créations déjà faites » (lot 7 of « Projets », 18/11): choose several creations and file them here at once,
@@ -46,7 +46,7 @@ export function projectPicker() {
           if (asked !== this.pickerAsked) return;
           const here = new Set((this.filedItems || []).map((item) => String(item.id)));
           this.pickerItems = (response.data?.data || [])
-            .filter((item) => item.object !== 'memory' && !here.has(String(item.id)))
+            .filter((item) => isCreation(item) && !here.has(String(item.id)))
             .map(filedCard);
         })
         .catch(() => {

@@ -263,7 +263,7 @@ describe('routines application', () => {
     state.addTrigger(api);
     expect(state.routineForm.events).toEqual(['folder.document_added']);
     // Trou n°12: the folder's other events stay offered; the added one and the API are gone.
-    expect(state.triggerChoices().map((item) => item.id)).toEqual(['sharepoint.document_ready', 'meeting.transcribed', 'task.completed', 'folder.created']);
+    expect(state.triggerChoices().map((item) => item.id)).toEqual(['sharepoint.document_ready', 'meeting.transcribed', 'task.completed', 'project.created', 'folder.created']);
     expect(state.routineFormValid()).toBe(true);
 
     await state.saveRoutineForm();

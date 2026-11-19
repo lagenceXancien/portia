@@ -11353,7 +11353,7 @@ msgstr "Étendu"
 
 #: /resources/views/templates/admin/settings/models.twig:458
 msgid "Optional"
-msgstr "Optionnel"
+msgstr "Facultatif"
 
 #: /resources/views/templates/admin/settings/models.twig:459
 msgid "Intrinsic"
@@ -44486,7 +44486,7 @@ msgstr "3 derniers mois"
 
 msgctxt "tab"
 msgid "This month"
-msgstr "Ce mois-ci"
+msgstr "Ce mois"
 
 msgid "Nothing was spent over this period."
 msgstr "Rien n’a été dépensé sur cette période."
@@ -46772,8 +46772,6 @@ msgstr "Une tâche du dossier de la Routine ou d’un dossier en dessous. Son do
 msgid "A folder is created"
 msgstr "Un dossier est créé"
 
-msgid "A folder created inside the routine’s folder or one below it. It is attached to the run."
-msgstr "Un dossier créé dans le dossier de la Routine ou un dossier en dessous. Il est joint au passage."
 
 msgid "To start it when an e-mail arrives, call this address from Power Automate."
 msgstr "Pour la lancer à l’arrivée d’un e-mail, appelez cette adresse depuis Power Automate."
@@ -51434,12 +51432,6 @@ msgstr "Dossier de « :name ». Ses sous-dossiers suivent ce réglage."
 msgid "Its folders follow."
 msgstr "Ses sous-dossiers suivent ce réglage."
 
-msgid "They all see and change every project of the team."
-msgstr "Tous voient et modifient chaque projet de l’équipe."
-
-msgid "The people you invite see the whole project."
-msgstr "Les personnes invitées voient tout le projet."
-
 msgid "team « :name »"
 msgstr "l’équipe « :name »"
 
@@ -51469,8 +51461,6 @@ msgctxt "button"
 msgid "Invite"
 msgstr "Inviter"
 
-msgid "This person is not in your workspace yet: invite them to it first, then here."
-msgstr "Cette personne n’est pas encore dans votre espace : invitez-la d’abord dans l’espace, puis ici."
 
 msgid "Everyone in your workspace already has access."
 msgstr "Tout le monde dans votre espace a déjà accès."
@@ -51671,3 +51661,401 @@ msgstr "Écrire un texte"
 
 msgid "Create music"
 msgstr "Créer une musique"
+
+msgid "The ownership is handed over."
+msgstr "La propriété est transférée."
+
+msgctxt "button"
+msgid "Transfer the ownership…"
+msgstr "Transférer la propriété…"
+
+msgid "The new owner will be able to do anything with this team, including removing your access."
+msgstr "Le nouveau propriétaire pourra tout faire avec cette équipe, y compris vous retirer l’accès."
+
+msgid "The new owner will be able to do anything with this project, including removing your access."
+msgstr "Le nouveau propriétaire pourra tout faire avec ce projet, y compris vous retirer l’accès."
+
+msgctxt "button"
+msgid "Link a source or an assistant"
+msgstr "Lier une source ou un assistant"
+
+msgid "A project is created"
+msgstr "Un projet est créé"
+
+msgid "A project created in the routine’s team. It is attached to the run."
+msgstr "Un projet créé dans l’équipe de la Routine. Il est joint au passage."
+
+msgid "A folder created inside the routine’s project or one below it. It is attached to the run."
+msgstr "Un dossier créé dans le projet de la Routine ou un dossier en dessous. Il est joint au passage."
+
+msgid "This run was started by the project “:title” being created: it is the first attached source."
+msgstr "Ce passage a été lancé par la création du projet « :title » : c’est la première source jointe."
+
+msgid ":email is invited to the workspace: the access comes when they join."
+msgstr ":email est invité dans l’espace : l’accès suivra quand cette personne le rejoindra."
+
+msgid "This person could not be invited. Try again."
+msgstr "Cette personne n’a pas pu être invitée. Réessayez."
+
+msgid "This invitation could not be withdrawn. Try again."
+msgstr "Cette invitation n’a pas pu être retirée. Réessayez."
+
+msgid "Invite :email to the workspace"
+msgstr "Inviter :email dans l’espace"
+
+msgid "They get access to this when they join."
+msgstr "Cette personne aura accès ici en rejoignant l’espace."
+
+msgid "This person is not in your workspace: only its owner and managers can invite them to it."
+msgstr "Cette personne n’est pas dans votre espace : seuls son propriétaire et ses gestionnaires peuvent l’y inviter."
+
+msgid "Only a project or a folder takes someone from outside the workspace."
+msgstr "Seul un projet ou un dossier peut accueillir quelqu’un hors de l’espace."
+
+msgid "Only the workspace’s owner and managers can invite someone to it."
+msgstr "Seuls le propriétaire et les gestionnaires de l’espace peuvent y inviter quelqu’un."
+
+msgid "Enter a valid e-mail address."
+msgstr "Saisissez une adresse e-mail valide."
+
+msgid "This person is already in the workspace: choose them in the list."
+msgstr "Cette personne est déjà dans l’espace : choisissez-la dans la liste."
+
+msgid "A personal workspace has no other members: share from a shared workspace."
+msgstr "Un espace personnel n’a pas d’autres membres : partagez depuis un espace partagé."
+
+msgid "The workspace needs a plan before anyone can be invited to it."
+msgstr "L’espace a besoin d’un forfait avant d’y inviter quelqu’un."
+
+msgid "This access could not be changed. Try again."
+msgstr "Cet accès n’a pas pu être modifié. Réessayez."
+
+msgid "Only these people see this folder now."
+msgstr "Seules ces personnes voient maintenant ce dossier."
+
+msgid "This folder could not be reserved. Try again."
+msgstr "Ce dossier n’a pas pu être réservé. Réessayez."
+
+msgid "This folder follows its project again."
+msgstr "Ce dossier suit de nouveau son projet."
+
+msgid "This folder could not be opened to its project. Try again."
+msgstr "Ce dossier n’a pas pu être rouvert à son projet. Réessayez."
+
+msgctxt "label"
+msgid "Who sees this folder"
+msgstr "Qui voit ce dossier"
+
+msgid "Only certain people"
+msgstr "Seulement certaines personnes"
+
+msgid "The others do not even see this folder."
+msgstr "Les autres ne voient même pas ce dossier."
+
+msgid "The team « :name » no longer sees it: tick or invite below who must."
+msgstr "L’équipe « :name » ne le voit plus : cochez ou invitez ci-dessous ceux qui doivent le voir."
+
+msgctxt "button"
+msgid "Reserve it to these people"
+msgstr "Réserver à ces personnes"
+
+msgid "Reserved to certain people"
+msgstr "Réservé à certaines personnes"
+
+msgid "Only a folder inside a project can be reserved to certain people."
+msgstr "Seul un dossier dans un projet peut être réservé à certaines personnes."
+
+msgid "They all see and change every project of the team."
+msgstr "Tous voient et modifient chaque projet de l’équipe."
+
+msgid "You cannot create in this folder: this text is kept in your creations."
+msgstr "Vous ne pouvez pas créer dans ce dossier : ce texte est gardé dans vos créations."
+
+msgid "The people you invite see the whole project, except the reserved folders."
+msgstr "Les personnes invitées voient tout le projet, sauf les dossiers réservés."
+
+msgid "Nothing here yet"
+msgstr "Rien ici pour l’instant"
+
+msgid "What is added here will show up here."
+msgstr "Ce qui y sera ajouté apparaîtra ici."
+
+msgid "Not said yet."
+msgstr "Pas encore précisé."
+
+msgid "The logo could not be imported. Try again."
+msgstr "Le logo n’a pas pu être importé. Réessayez."
+
+msgid "Style saved."
+msgstr "Style enregistré."
+
+msgctxt "heading"
+msgid "Style"
+msgstr "Style"
+
+msgid "Added to a creation only if you turn it on as you create."
+msgstr "Ajouté à une création seulement si vous l’activez au moment de créer."
+
+msgid "« With the project’s style » is off by default in the Create menu."
+msgstr "« Avec le style du projet » est désactivé par défaut dans le menu Créer."
+
+msgid "No style yet: a logo, colours and a tone, added only when you turn them on as you create."
+msgstr "Pas encore de style : un logo, des couleurs et un ton, ajoutés seulement quand vous les activez au moment de créer."
+
+msgctxt "button"
+msgid "Edit the style"
+msgstr "Modifier le style"
+
+msgctxt "button"
+msgid "Add a style"
+msgstr "Ajouter un style"
+
+msgctxt "heading"
+msgid "Project style"
+msgstr "Style du projet"
+
+msgctxt "button"
+msgid "Import a logo"
+msgstr "Importer un logo"
+
+msgid "PNG, JPG or WebP. It is filed in the project."
+msgstr "PNG, JPG ou WebP. Il est rangé dans le projet."
+
+msgid "e.g. Warm and simple; we speak to the customer as a friend."
+msgstr "ex. Chaleureux et simple ; on tutoie la cliente."
+
+msgctxt "button"
+msgid "More settings"
+msgstr "Plus de réglages"
+
+msgid "File the logo, fonts, app screens or product photos in this project, then give each its role here."
+msgstr "Rangez le logo, les polices, les captures d’écran ou les photos produit dans ce projet, puis donnez à chacun son rôle ici."
+
+msgid "With the project’s style"
+msgstr "Avec le style du projet"
+
+msgid "Logo, colours and tone"
+msgstr "Logo, couleurs et ton"
+
+msgid "Colours and tone of « :name »"
+msgstr "Couleurs et ton de « :name »"
+
+msgid "Logo, colours and tone of « :name »"
+msgstr "Logo, couleurs et ton de « :name »"
+
+msgid "Project style"
+msgstr "Style du projet"
+
+msgid "The AI provider could not complete this request."
+msgstr "Le fournisseur d’IA n’a pas pu traiter cette demande."
+
+msgid "The AI provider could not be reached. Please try again."
+msgstr "Le fournisseur d’IA est injoignable. Réessayez."
+
+msgctxt "label"
+msgid "File in"
+msgstr "Ranger dans"
+
+msgid "Each image is filed in"
+msgstr "Chaque image est rangée dans"
+
+msgid "Each video is filed in"
+msgstr "Chaque vidéo est rangée dans"
+
+msgid "Each track is filed in"
+msgstr "Chaque morceau est rangé dans"
+
+msgctxt "tab"
+msgid "Earlier in this project"
+msgstr "Plus tôt dans ce projet"
+
+msgctxt "tab"
+msgid "All my creations"
+msgstr "Toutes mes créations"
+
+msgid "Everything this conversation makes is filed in « :name »."
+msgstr "Tout ce que cette conversation crée est rangé dans « :name »."
+
+msgid "Filed in"
+msgstr "Rangée dans"
+
+msgctxt "several"
+msgid "Filed in"
+msgstr "Rangées dans"
+
+msgid "File elsewhere"
+msgstr "Ranger ailleurs"
+
+msgid ":action in :name"
+msgstr ":action dans :name"
+
+msgid "These files could not be added: :names. Images, videos and documents (PDF, Word, text) are accepted."
+msgstr "Ces fichiers n’ont pas pu être ajoutés : :names. Les images, les vidéos et les documents (PDF, Word, texte) sont acceptés."
+
+msgid "The folder could not be made. Try again."
+msgstr "Le dossier n’a pas pu être créé. Réessayez."
+
+msgid "This folder could not be saved. Try again."
+msgstr "Ce dossier n’a pas pu être enregistré. Réessayez."
+
+msgid "These addresses could not be invited: :list."
+msgstr "Ces adresses n’ont pas pu être invitées : :list."
+
+msgid "Invitation sent again to :email."
+msgstr "Invitation renvoyée à :email."
+
+msgid "The invitation could not be sent again. Try again."
+msgstr "L’invitation n’a pas pu être renvoyée. Réessayez."
+
+msgid "Invitation sent on :date"
+msgstr "Invitation envoyée le :date"
+
+msgid "Invitation sent"
+msgstr "Invitation envoyée"
+
+msgctxt "key"
+msgid "Esc"
+msgstr "Échap"
+
+msgid "or drop files here"
+msgstr "ou glissez des fichiers ici"
+
+msgctxt "button"
+msgid "Add a file"
+msgstr "Ajouter un fichier"
+
+msgid "Adding…"
+msgstr "Ajout…"
+
+msgid "Add your logo and your colours"
+msgstr "Ajoutez votre logo et vos couleurs"
+
+msgid "For the creations that must look like you."
+msgstr "Pour les créations qui doivent vous ressembler."
+
+msgid "New folder in « :name »"
+msgstr "Nouveau dossier dans « :name »"
+
+msgctxt "placeholder"
+msgid "Name of the folder"
+msgstr "Nom du dossier"
+
+msgid "File everything you create, by project"
+msgstr "Rangez tout ce que vous créez, par projet"
+
+msgid "A project brings your conversations, images, videos, texts and sounds together around one aim. The AI remembers it with every creation."
+msgstr "Un projet réunit vos conversations, images, vidéos, textes et sons autour d’un même but. L’IA s’en souvient à chaque création."
+
+msgid "Or start from an example"
+msgstr "Ou partez d’un exemple"
+
+msgid "My video channel"
+msgstr "Ma chaîne vidéo"
+
+msgid "Ideas, scripts, thumbnails and voice-overs in one place."
+msgstr "Idées, scripts, vignettes et voix off au même endroit."
+
+msgid "Launch my shop"
+msgstr "Lancer ma boutique"
+
+msgid "Posters, sales texts and a presentation video."
+msgstr "Affiches, textes de vente et vidéo de présentation."
+
+msgid "My courses"
+msgstr "Mes cours"
+
+msgid "Notes, transcriptions and summaries that cite their sources."
+msgstr "Notes, transcriptions et résumés qui citent leurs sources."
+
+msgid "You already have <strong class='font-semibold text-content'>:count creations</strong>: they stay in « No project » until you file them"
+msgstr "Vous avez déjà <strong class='font-semibold text-content'>:count créations</strong> : elles restent dans « Sans projet » jusqu’à ce que vous les rangiez"
+
+msgctxt "label"
+msgid "Invite"
+msgstr "Inviter"
+
+msgctxt "placeholder"
+msgid "Add an address"
+msgstr "Ajouter une adresse"
+
+msgid "They will receive an invitation e-mail. No roles to set: all of them can see and change the team’s projects."
+msgstr "Elles recevront un e-mail d’invitation. Pas de rôles à régler : toutes peuvent voir et modifier les projets de l’équipe."
+
+msgid "Also from « New project », in « For »"
+msgstr "Aussi depuis « Nouveau projet », dans « Pour »"
+
+msgctxt "placeholder"
+msgid "name@example.com, one or several addresses"
+msgstr "nom@exemple.fr, une ou plusieurs adresses"
+
+msgctxt "button"
+msgid "Take out"
+msgstr "Retirer"
+
+msgctxt "button"
+msgid "Send again"
+msgstr "Renvoyer"
+
+msgid "No one else sees this team yet. Invite its members."
+msgstr "Personne d’autre ne voit encore cette équipe. Invitez ses membres."
+
+msgctxt "heading"
+msgid "Recent"
+msgstr "Récents"
+
+msgctxt "button"
+msgid "Unfold"
+msgstr "Déplier"
+
+msgid "The AI is preparing « :name »"
+msgstr "L’IA prépare « :name »"
+
+msgid "What the AI proposes"
+msgstr "Ce que l’IA propose"
+
+msgid "The project is created"
+msgstr "Le projet est créé"
+
+msgid "A list of things to do and a first text, in a few seconds."
+msgstr "Une liste de choses à faire et un premier texte, en quelques secondes."
+
+msgid "Untick what you do not keep. The rest is already in the project."
+msgstr "Décochez ce que vous ne gardez pas. Le reste est déjà dans le projet."
+
+msgid "Prepare the project with the AI"
+msgstr "Préparer le projet avec l’IA"
+
+msgid "It proposes a list of things to do and a first text. You keep what you want."
+msgstr "Elle propose une liste de choses à faire et un premier texte. Vous gardez ce que vous voulez."
+
+msgid "First text"
+msgstr "Premier texte"
+
+msgctxt "button"
+msgid "Open the project"
+msgstr "Ouvrir le projet"
+
+msgid "The AI could not prepare the project. Nothing was debited."
+msgstr "L’IA n’a pas pu préparer le projet. Rien n’a été débité."
+
+msgid "Only a project can be prepared with the AI."
+msgstr "Seul un projet peut être préparé avec l’IA."
+
+msgid "Not enough credits left to prepare the project."
+msgstr "Il ne reste pas assez de crédits pour préparer le projet."
+
+msgid "Your plan does not include the AI that prepares projects."
+msgstr "Votre forfait ne comprend pas l’IA qui prépare les projets."
+
+msgid ":count credit"
+msgid_plural ":count credits"
+msgstr[0] ":count crédit"
+msgstr[1] ":count crédits"
+
+msgid ":count credit used"
+msgid_plural ":count credits used"
+msgstr[0] ":count crédit utilisé"
+msgstr[1] ":count crédits utilisés"
+
+msgid "1 credit used"
+msgstr "1 crédit utilisé"

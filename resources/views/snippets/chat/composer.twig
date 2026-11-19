@@ -384,6 +384,9 @@
 					</span>
 				</template>
 
+				{# « Style du projet » (lot 8 of « Projets », mockup « Chat »): off until turned on. #}
+				{% include "/snippets/studio-style-chip.twig" with {shown: '!attachmentsExpanded && !$store.privateMode?.active && selectedWorkFolderId && projectStyle', model: 'withProjectStyle', name: 'workFolderDisplayName()', plan: 'chat'} %}
+
 				<template x-if="!attachmentsExpanded && showsAgentControls() && (selectedAgentId || agentPlanning || agentMode)">
 					<span class="flex items-center h-8 rounded-xl border border-line bg-line-dimmed text-sm min-w-0 max-w-64" data-testid="{{ composer_testid }}-agent-chip">
 						<button type="button" class="flex gap-1.5 items-center ps-2 min-w-0 h-full" @click="panel = 'agent'" x-tooltip.raw="{{ __('Choose the agent') }}">
