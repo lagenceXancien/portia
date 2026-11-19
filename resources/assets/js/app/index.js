@@ -250,8 +250,8 @@ const alpineComponentLoaders = [
         load: () => import('./consumption.js').then(({ consumptionView }) => consumptionView()),
     },
     {
-        names: ['watchApp'],
-        load: () => import('./veille.js').then(({ watchView }) => watchView()),
+        names: ['routinesApp'],
+        load: () => import('./routines.js').then(({ routinesView }) => routinesView()),
     },
     {
         names: ['palette', 'navProjects'],

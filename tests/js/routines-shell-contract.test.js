@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 const root = process.cwd();
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
-const template = read('resources/views/templates/app/veille.twig');
-const styles = read('resources/assets/css/veille.css');
+const template = read('resources/views/templates/app/routines.twig');
+const styles = read('resources/assets/css/routines.css');
 const luminance = ([red, green, blue]) => [red, green, blue]
   .map((channel) => channel / 255)
   .map((channel) => channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)

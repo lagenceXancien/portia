@@ -3,7 +3,7 @@
 {% set private_mode_excluded = true %}
 
 {% set active_menu = '/app/routines' %}
-{% set xdata %}watchApp('{{ initial_folder_id|e('js') }}', '{{ initial_proposal_id|default('')|e('js') }}'){% endset %}
+{% set xdata %}routinesApp('{{ initial_folder_id|e('js') }}', '{{ initial_proposal_id|default('')|e('js') }}'){% endset %}
 
 {% block title p__('title', 'Routines') %}
 

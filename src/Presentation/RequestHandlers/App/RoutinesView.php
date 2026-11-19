@@ -20,7 +20,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 #[Route(path: '/routines', method: RequestMethod::GET)]
 #[Route(path: '/veille', method: RequestMethod::GET)]
-final class WatchView extends AppView implements RequestHandlerInterface
+final class RoutinesView extends AppView implements RequestHandlerInterface
 {
     public function __construct(
         private RuntimeProfile $agents,
@@ -39,7 +39,7 @@ final class WatchView extends AppView implements RequestHandlerInterface
             return new RedirectResponse('/app');
         }
 
-        return new ViewResponse('/templates/app/veille.twig', [
+        return new ViewResponse('/templates/app/routines.twig', [
             'agents_enabled' => true,
             'initial_folder_id' => trim((string) ($request->getQueryParams()['folder_id'] ?? '')),
             // Une routine proposée par le chat, à reprendre dans le formulaire.
