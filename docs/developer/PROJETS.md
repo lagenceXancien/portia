@@ -230,6 +230,12 @@ la maquette).
   `workflowCard()`), relue toutes les 20 s tant qu'il avance, avec « … › Arrêter ».
 - Le composant d'un workflow en cours (`folderProcesses`, ses étapes, leurs libellés et leurs gestes) vit dans
   `resources/assets/js/app/process-runs.js`, partagé par le panneau Processus du projet et la carte du Chat.
+- 11.2 (19/11) : « À vous » sous la carte du workflow, une case par étape qui attend la personne qui lit
+  (`actionable()`) : choisir, répartir, désigner, répondre aux questions, sauter une étape facultative, noter la
+  réponse du client, approuver ou refuser avec un mot. Ces gestes vivent dans `snippets/process-step-actions.twig`,
+  partagé avec le panneau. Une approbation qui porte un e-mail le montre à corriger, et « Envoyer » l'envoie avant
+  d'approuver : la liste des workflows d'un projet porte cet e-mail sur l'étape, pour la seule personne qu'elle
+  attend (`ProcessRuns::ofFolder($folder, $viewer)`).
 
 ## Retiré
 

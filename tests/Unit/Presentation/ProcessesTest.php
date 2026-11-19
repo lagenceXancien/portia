@@ -1777,7 +1777,33 @@ final class ProcessesTest extends TestCase
         self::assertSame('stopped', $stopped['status']);
     }
 
-    private function engine(): array
+    /**
+     * Lot 11.2 of « Projets »: the mail an approval shows rides on its step for whoever it waits for, so the Chat's
+     * « À vous » sends it as the task card does; another reader never sees it.
+     */
+    public function testTheMailOfAnApprovalRidesOnItsStepForWhoeverItWaitsFor(): void
+    {
+        $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
+        [$runs, , $folder, $owner, , $store] = $this->engine($tasks);
+        $workspace = $folder->getWorkspace();
+        $mail = ['to' => 'mira@example.com', 'subject' => 'Votre devis', 'body' => 'Bonjour'];
+        $task = new \WorkFolder\Domain\Entities\WorkFolderTaskEntity($folder, 'Envoyer le devis', Fixtures::document($workspace, $owner, 'Devis'), $owner);
+        $task->setMetadata(['process_mail' => $mail]);
+        $tasks->method('ofId')->willReturn($task);
+        $store->create(ProcessRuns::KIND, (string) $workspace->getId(), (string) $owner->getId(), 'run-mail', [
+            'process_id' => 'p', 'name' => 'Devis', 'folder_id' => (string) $folder->getId(), 'task_folder_id' => (string) $folder->getId(),
+            'launcher_id' => (string) $owner->getId(), 'nodes' => ['send' => ['id' => 'send', 'type' => 'approval', 'label' => 'Envoyer']],
+            'edges' => [], 'steps' => ['send' => ['status' => 'active', 'task_id' => (string) $task->getId(), 'assignee' => (string) $owner->getId()]],
+            'history' => [], 'started_at' => 1,
+        ], (string) $folder->getId(), 'active');
+
+        self::assertSame($mail, ((array) $runs->ofFolder($folder, $owner)[0]['steps'])['send']['mail']);
+        [$other] = Fixtures::userAndWorkspace();
+        self::assertArrayNotHasKey('mail', ((array) $runs->ofFolder($folder, $other)[0]['steps'])['send']);
+        self::assertArrayNotHasKey('mail', ((array) $runs->ofFolder($folder)[0]['steps'])['send']);
+    }
+
+    private function engine(?WorkFolderTaskRepositoryInterface $tasks = null): array
     {
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
         $schema = new Schema();
@@ -1801,10 +1827,10 @@ final class ProcessesTest extends TestCase
             $folders,
             $this->createMock(WorkFolderService::class),
             $users,
-            $this->createMock(WorkFolderTaskRepositoryInterface::class),
+            $tasks ?? $this->createMock(WorkFolderTaskRepositoryInterface::class),
         );
 
-        return [$runs, $templates, $folder, $owner, $steps];
+        return [$runs, $templates, $folder, $owner, $steps, $store];
     }
 
     /** Start → brief (a task) → check (an approval): yes → end, no → back to the brief. */
