@@ -116,9 +116,6 @@
 		</div>
 	</div>
 </template>
-<template x-if="item.node.type === 'client' && item.step?.answer?.note">
-	<p class="text-xs {{ pad }} text-content-dimmed" x-text="`« ${item.step.answer.note} »`"></p>
-</template>
 {# Approve or refuse (screen 19): a word for whoever redoes the step, required to refuse; an approval that carries a
    mail shows it to correct, and « Send » sends it, from your Outlook, before approving (lot 2, 15/11). #}
 <template x-if="canAnswer(run, item)">
