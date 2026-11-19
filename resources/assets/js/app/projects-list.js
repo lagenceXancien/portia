@@ -280,7 +280,7 @@ export const projectsList = () => ({
     this.isProcessing = true;
     if (state === 'ready') {
       await Promise.allSettled([
-        ...tasks.filter((task) => !task.keep).map((task) => api.delete(`/work-folders/${id}/tasks/${task.id}`, { errorHandler: false })),
+        ...tasks.filter((task) => !task.keep).map((task) => api.delete(`/work-folder-tasks/${task.id}`, { errorHandler: false })),
         ...(text.keep ? [] : [api.delete(`/library/${text.id}`, { errorHandler: false })]),
       ]);
     }

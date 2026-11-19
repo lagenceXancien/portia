@@ -120,7 +120,7 @@ describe('a team project (lot 4 of « Projets »)', () => {
     state.preparation.text.keep = false;
     await state.openPrepared();
 
-    expect(mocks.delete.mock.calls).toEqual([['/work-folders/p1/tasks/k2', { errorHandler: false }], ['/library/doc', { errorHandler: false }]]);
+    expect(mocks.delete.mock.calls).toEqual([['/work-folder-tasks/k2', { errorHandler: false }], ['/library/doc', { errorHandler: false }]]);
     expect(window.location.hash).toBe('#p1');
   });
 
