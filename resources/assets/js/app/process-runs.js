@@ -463,8 +463,21 @@ export const workflowCard = (part) => {
       const theirs = this.mine(item) || this.stands(run, item);
       return this.canChoose(run, item) || this.canShare(run, item) || this.canDesignate(run, item) || this.canAnswer(run, item)
         || (item.node.type === 'ask' && theirs)
+        // What the step made, opened from « À vous »: the document to write, the meeting's decided tasks.
+        || (['document', 'meeting'].includes(item.node.type) && theirs)
         || (item.node.type === 'client' && run.launcher_id === this.me)
         || (Boolean(item.node.config?.optional) && theirs);
+    },
+
+    /**
+     * What a step says beside it: « À vous, maintenant » on the reader's, with what it waits for when that says more
+     * than who has it (« waiting for the answers », « meeting planned … »).
+     */
+    meta(item) {
+      if (!this.mine(item)) return this.stateLabel(item);
+      const plain = [__('With :name', { ':name': item.step.assignee_name || '' }), p__('process', 'Under way')];
+      const label = this.stepLabel(item);
+      return [p__('process', 'Yours, now'), plain.includes(label) ? '' : label].filter(Boolean).join(' · ');
     },
 
     dot(item) {
