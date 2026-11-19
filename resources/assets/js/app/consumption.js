@@ -14,6 +14,7 @@ const KINDS = {
     composition: ['ti-music', () => __('Music')],
     speech: ['ti-microphone', () => __('Voice-overs')],
     transcription: ['ti-file-text', () => __('Transcriptions')],
+    source: ['ti-world', () => __('Web pages')],
 };
 
 /**

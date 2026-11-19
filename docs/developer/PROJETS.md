@@ -236,12 +236,10 @@ reste compté) et ouvre le projet. La fenêtre ne se ferme pas entre les deux.
 | 10 (19/11) | API « Works » des dossiers, jamais routée depuis les tâches : gestionnaires, entité, dépôt, ressource, export RGPD (migration `Version46890`) | aucun : table `work_folder_work` supprimée |
 | 10 (19/11) | Nom « veille » des Routines dans le code : `RoutinesView`, `routines.twig/.js/.css`, `routinesApp` ; `/app/veille` renvoie toujours à `/app/routines`. Les tables de l'ancienne veille (`watch` et ses neuf tables) et le dossier d'une veille web (relation, rangement d'une page changée, `filterByFolder`) partent (migration `Version46900`) | aucun : tables `watch*` et colonne `web_monitor.folder_id` supprimées ; le migrateur `LegacyWebMonitorMigrator` reste pour les anciennes migrations |
 | 10 (19/11) | Lien d'une présentation rangée dans un projet : il menait à `/app/work-folders/{dossier}/presentations/{id}`, jamais routée ; il mène à `/app/presentations/{id}` | aucun |
+| suite (19/11) | Liens posés tout seuls par l'Éditeur (média, voix, réunion créés dans un document) et par le Visual Studio (« Enregistrer dans la bibliothèque ») : ils rangent maintenant, comme « Ranger » (`fileInProject()` de `studio-project.js` : aperçu puis déplacement). Une page web importée garde ce qu'elle a coûté à lire et à indexer (`WebIngestionPageService`), et compte dans les crédits de son projet (`CreditConsumption`, sorte `source`). « Déplacer » d'un projet ne propose que Moi ou une équipe | aucun |
 
 ## Encore là, en attendant leur lot
 
-- Les liens posés tout seuls par l'Éditeur (média créé dans un document) et
-  par le Visual Studio (« Enregistrer dans la bibliothèque ») : ils lient sans
-  ranger. Le canvas lui-même est rangé dans son projet.
 - L'onglet Processus d'un dossier : il part quand le Chat porte les gestes des
   workflows (lancer, remplir, répartir, noter une réponse, passer ou ajouter
   une étape, arrêter).

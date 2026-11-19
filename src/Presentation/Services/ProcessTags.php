@@ -557,8 +557,10 @@ final class ProcessTags
         }
         $list = preg_match('/\{([^{}\n]{1,60})\}/u', $words, $match) ? trim($match[1]) : '';
         if ($list === '' || $children === []) {
-            $why = __('“:tag” needs a {list} answered at launch, and the blocks it repeats written inside it.', [
+            // The braces stay out of the sentence: a translation keeps them, only the word inside changes (19/11).
+            $why = __('“:tag” needs a :list answered at launch, and the blocks it repeats written inside it.', [
                 ':tag' => $title,
+                ':list' => '{' . p__('process-tag', 'list') . '}',
             ]);
 
             return self::todo($raw, $title, $ref, $then, [], $why, $read, trim($words, " \t\n;"));
