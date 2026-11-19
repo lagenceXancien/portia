@@ -197,6 +197,24 @@ style du projet » allumé, éteint à chaque visite.
 `readProjectStyle()` (`studio-project.js`) lit le style d'un projet, ou celui
 du projet au-dessus d'un dossier, pour les Studios et le Chat.
 
+## Préparer avec l'IA
+
+Lot 9 (19/11). « Préparer le projet avec l'IA » dans « Nouveau projet »
+(maquette « Nouveau projet »), allumé quand il est proposé, avec son prix à
+côté. Le prix est `ProjectPreparation::price()` : le plus qu'une réponse peut
+coûter (`INPUT_TOKENS` lus, `OUTPUT_TOKENS` écrits au plus, au tarif du modèle
+utilitaire `option.features.titler.model`), arrondi au crédit au-dessus, posé
+par `WorkFoldersView` (`preparation_credits`, absent quand le forfait n'a pas ce
+modèle). Une fois le projet créé, `POST /work-folders/{id}/preparation` met
+dans le projet de 3 à 6 tâches (`CreateWorkFolderTaskRequestHandler::make()`,
+comme « À faire ») et un premier texte (document rangé par
+`ProjectFiling::file()`, qui porte le prix : le projet le compte dans ses
+crédits) ; puis il débite exactement ce prix (`UtilityModelJson::quote()` ne
+débite rien, `debit()` débite le prix). Une réponse sans texte ou illisible ne
+coûte rien. La même fenêtre liste alors ce qui a été mis, coché ; « Ouvrir le
+projet » retire ce qui est décoché (la tâche, ou le texte à la corbeille, où il
+reste compté) et ouvre le projet. La fenêtre ne se ferme pas entre les deux.
+
 ## Retiré
 
 | Lot | Quoi | Restes en base |
