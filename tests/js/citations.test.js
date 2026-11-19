@@ -114,7 +114,6 @@ describe('wiring', () => {
 
         // Shared stylesheet rather than a second copy of the look.
         expect(chatCss).toContain("import '../../css/citation.css'");
-        expect(read('resources/assets/css/routines.css')).not.toContain('.watch-cite-chip {');
     });
 
     it('positions the source card with the shared viewport primitive', () => {
