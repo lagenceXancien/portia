@@ -52006,3 +52006,56 @@ msgstr "Récents"
 msgctxt "button"
 msgid "Unfold"
 msgstr "Déplier"
+
+msgid "The AI is preparing « :name »"
+msgstr "L’IA prépare « :name »"
+
+msgid "What the AI proposes"
+msgstr "Ce que l’IA propose"
+
+msgid "The project is created"
+msgstr "Le projet est créé"
+
+msgid "A list of things to do and a first text, in a few seconds."
+msgstr "Une liste de choses à faire et un premier texte, en quelques secondes."
+
+msgid "Untick what you do not keep. The rest is already in the project."
+msgstr "Décochez ce que vous ne gardez pas. Le reste est déjà dans le projet."
+
+msgid "Prepare the project with the AI"
+msgstr "Préparer le projet avec l’IA"
+
+msgid "It proposes a list of things to do and a first text. You keep what you want."
+msgstr "Elle propose une liste de choses à faire et un premier texte. Vous gardez ce que vous voulez."
+
+msgid "First text"
+msgstr "Premier texte"
+
+msgctxt "button"
+msgid "Open the project"
+msgstr "Ouvrir le projet"
+
+msgid "The AI could not prepare the project. Nothing was debited."
+msgstr "L’IA n’a pas pu préparer le projet. Rien n’a été débité."
+
+msgid "Only a project can be prepared with the AI."
+msgstr "Seul un projet peut être préparé avec l’IA."
+
+msgid "Not enough credits left to prepare the project."
+msgstr "Il ne reste pas assez de crédits pour préparer le projet."
+
+msgid "Your plan does not include the AI that prepares projects."
+msgstr "Votre forfait ne comprend pas l’IA qui prépare les projets."
+
+msgid ":count credit"
+msgid_plural ":count credits"
+msgstr[0] ":count crédit"
+msgstr[1] ":count crédits"
+
+msgid ":count credit used"
+msgid_plural ":count credits used"
+msgstr[0] ":count crédit utilisé"
+msgstr[1] ":count crédits utilisés"
+
+msgid "1 credit used"
+msgstr "1 crédit utilisé"

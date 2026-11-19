@@ -49,7 +49,8 @@ export const projectsList = () => ({
   unfiled: 0,
   canCreateTeam: false,
   isProcessing: false,
-  projectModel: { name: '', team_id: '', summary: '' },
+  projectModel: { name: '', team_id: '', summary: '', prepare: false },
+  preparation: null,
   teamModel: { name: '', emails: [] },
   teamEmailDraft: '',
   managed: null,
@@ -226,9 +227,11 @@ export const projectsList = () => ({
     return new Intl.DateTimeFormat(document.documentElement.lang || undefined, options).format(day);
   },
 
-  // « Nouveau projet »: a name is enough; for oneself or for a team, and what it is about if one wants.
+  // « Nouveau projet »: a name is enough; for oneself or for a team, and what it is about if one wants. « Préparer le
+  // projet avec l'IA » is on when offered (mockup « Nouveau projet », lot 9 of « Projets »).
   openNewProject(teamId = '') {
-    this.projectModel = { name: '', team_id: teamId, summary: '' };
+    this.projectModel = { name: '', team_id: teamId, summary: '', prepare: Boolean(this.$refs?.prepareOption) };
+    this.preparation = null;
     window.modal.open('new-project');
   },
 
@@ -239,18 +242,49 @@ export const projectsList = () => ({
   createProject() {
     if (this.isProcessing || !this.projectModel.name.trim()) return;
     this.isProcessing = true;
-    api.post('/work-folders', {
+    return api.post('/work-folders', {
       type: 'project',
       name: this.projectModel.name.trim(),
       summary: this.projectModel.summary.trim(),
       parent_id: this.projectModel.team_id || '',
     })
       .then((response) => {
-        window.location.href = response.data.href || `/app/work-folders/${response.data.id}`;
+        const href = response.data.href || `/app/work-folders/${response.data.id}`;
+        if (this.projectModel.prepare) return this.prepareProject(response.data.id, href);
+        window.location.href = href;
       })
       .finally(() => {
         this.isProcessing = false;
       });
+  },
+
+  /** What the AI put in the new project, ticked; the window stays open until « Ouvrir le projet ». */
+  async prepareProject(id, href) {
+    this.preparation = { state: 'working', id, href };
+    try {
+      const data = (await api.post(`/work-folders/${id}/preparation`, {}, { errorHandler: false })).data;
+      this.preparation = {
+        state: 'ready', id, href,
+        text: { ...data.text, keep: true },
+        tasks: (data.tasks || []).map((task) => ({ ...task, keep: true })),
+      };
+    } catch (error) {
+      this.preparation = { state: 'failed', id, href, message: error?.response?.data?.message || __('The AI could not prepare the project. Nothing was debited.') };
+    }
+  },
+
+  /** What is unticked leaves the project (the text to the trash), then the project opens. */
+  async openPrepared() {
+    const { state, id, href, text, tasks } = this.preparation;
+    if (state === 'working' || this.isProcessing) return;
+    this.isProcessing = true;
+    if (state === 'ready') {
+      await Promise.allSettled([
+        ...tasks.filter((task) => !task.keep).map((task) => api.delete(`/work-folder-tasks/${task.id}`, { errorHandler: false })),
+        ...(text.keep ? [] : [api.delete(`/library/${text.id}`, { errorHandler: false })]),
+      ]);
+    }
+    window.location.href = href;
   },
 
   // « Nouvelle équipe »: a name, then its people, in « Gérer l'équipe ».
