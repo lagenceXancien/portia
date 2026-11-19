@@ -49,9 +49,13 @@
      shadow-float, shadow-window), corners grow with the object (rounded-control
      10px, rounded-tile 12px, rounded-zone 16px, rounded-window 20px) and every
      control shares one of four heights (h-control-xs 28 … h-control-lg 40). */
+  /* The faint ring (css-variables.twig) turns light in dark mode, so a field still shows its edge in
+     dark mode, where a dark shadow cannot be seen. */
   --shadow-field:
+    0 0 0 1px var(--color-field-ring),
     0 1px 2px rgba(16, 24, 40, 0.06), 0 2px 8px -2px rgba(16, 24, 40, 0.08);
   --shadow-field-focus:
+    0 0 0 1px var(--color-field-ring-focus),
     0 1px 2px rgba(16, 24, 40, 0.10), 0 8px 20px -6px rgba(16, 24, 40, 0.22);
   --shadow-raise:
     0 0 0 1px var(--color-line), 0 10px 24px -12px rgba(16, 24, 40, 0.18);
