@@ -1,7 +1,7 @@
 {# A workflow launched from the Chat (workflow tool, lot 11.1 of « Projets », screen 19): its name, who launched it and
    where it stands, its steps with who does them, and « … › Stop ». Under it, « À vous »: the steps that wait for
    whoever reads, answered here (lot 11.2). Read live by workflowCard() (process-runs.js). #}
-<div x-data="workflowCard(group.part)" class="flex flex-col gap-3 max-w-2xl text-sm">
+<div x-data="workflowCard(group.part)" class="flex flex-col gap-3 max-w-2xl text-sm" data-testid="workflow">
 <section class="box flex flex-col" data-density="compact" data-testid="workflow-card" :aria-label="run ? run.name : ''">
 	<template x-if="run">
 		<div class="flex flex-col gap-2">
@@ -35,7 +35,8 @@
 
 			<ol class="flex flex-col pt-1 border-t border-line-dimmed">
 				<template x-for="item in steps(run)" :key="item.node.id">
-					<li class="flex gap-3 items-center py-1.5 min-h-10" data-testid="workflow-card-step">
+					<li class="flex flex-col py-1.5 group/step" data-testid="workflow-card-step">
+					<div class="flex gap-3 items-center min-h-7">
 						<span class="grid place-items-center rounded-full size-5 shrink-0" aria-hidden="true"
 							:class="{ done: 'bg-content text-main', now: 'border-2 border-accent ring-4 ring-accent/20', todo: 'border-[1.6px] border-line' }[dot(item)]">
 							<i class="text-xs ti ti-check" x-show="dot(item) === 'done'"></i>
@@ -45,6 +46,13 @@
 						<span class="min-w-0 grow break-words" :class="{ 'font-semibold': dot(item) === 'now', 'text-content-dimmed': dot(item) === 'todo' }" x-text="title(item.node)"></span>
 						<span class="text-xs text-end shrink-0 max-w-[50%]" :class="mine(item) ? 'font-semibold' : 'text-content-dimmed'"
 							x-text="mine(item) ? `{{ p__('process', 'Yours, now')|e('js') }}` : stateLabel(item)"></span>
+					</div>
+					{# Steps to come, for whoever may work in the project: shown on hover, or kept open while being written. #}
+					<template x-if="!isPast(run) && !item.step">
+						<div class="text-xs opacity-0 group-hover/step:opacity-100 focus-within:opacity-100 transition-opacity" :class="adding && adding.node === item.node.id ? 'opacity-100' : ''">
+							{% include "/snippets/process-step-plan.twig" with { pad: 'ps-8' } %}
+						</div>
+					</template>
 					</li>
 				</template>
 			</ol>

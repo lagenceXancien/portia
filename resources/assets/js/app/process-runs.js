@@ -49,21 +49,10 @@ const waitedText = (step) => {
 
 export const folderProcesses = (folderId) => ({
   runs: [],
-  processes: [],
-  // What the folder's Agents wait for (lot 2 of « Processus par consigne », 14/11).
-  waits: [],
-  // Where they stand: their plan and log (lot 3, 14/11).
-  plans: [],
   me: null,
   loading: true,
-  choice: '',
-  // The form of the process chosen (07/11), answered by question.
-  answers: {},
   busy: false,
   reasons: {},
-  // Lot 3 (09/11): the launch form opens on demand; done and stopped runs are set apart.
-  launching: false,
-  showPast: false,
 
   init() {
     this.load();
@@ -74,17 +63,8 @@ export const folderProcesses = (folderId) => ({
     });
   },
 
-  // The launch form: open on demand, and at once where nothing ran yet.
-  formOpen() {
-    return this.launching || this.runs.length === 0;
-  },
-
   currentRuns() {
     return this.runs.filter((run) => !isPastRun(run));
-  },
-
-  pastRuns() {
-    return this.runs.filter(isPastRun);
   },
 
   isPast(run) {
@@ -107,72 +87,15 @@ export const folderProcesses = (folderId) => ({
     }
   },
 
-  planWait(plan) {
-    return this.waits.find((wait) => wait.mission_id === plan.mission_id) || null;
-  },
-
-  loneWaits() {
-    return this.waits.filter((wait) => !this.plans.some((plan) => plan.mission_id === wait.mission_id));
-  },
-
-  planIcon(status) {
-    return {
-      done: 'ti ti-circle-check text-success', doing: 'ti ti-progress text-content', waiting: 'ti ti-hourglass-high text-content',
-      skipped: 'ti ti-circle-minus text-content-dimmed',
-    }[status] || 'ti ti-circle-dashed text-content-dimmed';
-  },
-
-  planWord(status) {
-    return {
-      todo: __('To do'), doing: __('In progress'), waiting: __('Step waiting'), done: __('Step done'), skipped: __('Step set aside'),
-    }[status] || '';
-  },
-
-  planDone(plan) {
-    return plan.steps.filter((step) => step.status === 'done' || step.status === 'skipped').length;
-  },
-
-  moment(at) {
-    return new Date(at * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  },
-
   async load() {
     try {
       const data = (await api.get(`/work-folders/${folderId}/processes`, {}, { errorHandler: false })).data;
       this.runs = data.runs || [];
-      this.waits = data.waits || [];
-      this.plans = data.plans || [];
-      this.processes = data.processes || [];
       this.me = data.me;
-      this.choice = this.choice || this.processes[0]?.id || '';
     } catch (error) {
       toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
     } finally {
       this.loading = false;
-    }
-  },
-
-  questions() {
-    return this.processes.find((process) => process.id === this.choice)?.ask || [];
-  },
-
-  answered() {
-    return this.questions().every((question) => (question.type === 'yesno' ? ['yes', 'no'].includes(this.answers[question.label]) : (this.answers[question.label] || '').trim() !== ''));
-  },
-
-  async launch() {
-    if (!this.choice || this.busy) return;
-    this.busy = true;
-    try {
-      await api.post(`/work-folders/${folderId}/processes`, { process_id: this.choice, answers: this.answers }, { errorHandler: false });
-      toast.success(__('The process is launched.'));
-      this.answers = {};
-      this.launching = false;
-      await this.load();
-    } catch (error) {
-      toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
-    } finally {
-      this.busy = false;
     }
   },
 
@@ -295,11 +218,6 @@ export const folderProcesses = (folderId) => ({
   /** A date answered on the calendar (11/11): kept as a day, shown day first. */
   stampDay: (stamp) => dayOfStamp(stamp),
   dayStamp: (day) => stampOfDay(day),
-
-  answerText(answer) {
-    if (answer.type === 'yesno') return { yes: p__('process', 'Yes'), no: p__('process', 'No') }[answer.value] || '';
-    return answer.type === 'date' ? dayText(answer.value) : answer.value;
-  },
 
   icon(node) {
     // A task under way in a run (11/11): an empty box, since the editor's checkbox reads as done.

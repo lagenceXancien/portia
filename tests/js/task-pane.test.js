@@ -92,8 +92,10 @@ describe('a project in three tabs (lot 3 of « Projets », 18/11)', async () => 
         expect(projectTabFromAddress('?panel=memory')).toBe('know');
         expect(['overview', 'documents', 'canvas', 'links', 'contents'].map((panel) => projectTabFromAddress(`?panel=${panel}`)))
             .toEqual(['all', 'all', 'all', 'all', 'all']);
-        expect(projectTabFromAddress('?panel=processes')).toBe('processes');
-        expect(projectTabFromAddress('?panel=activity')).toBe('processes');
+        // The processes panel left with lot 11.4 of « Projets »: its address leads to « À faire », which says where they advance.
+        expect(projectTabFromAddress('?panel=processes')).toBe('todo');
+        expect(projectTabFromAddress('?tab=processes')).toBe('todo');
+        expect(projectTabFromAddress('?panel=activity')).toBe('todo');
         expect(projectTabFromAddress('?tab=nonsense')).toBe('all');
     });
 
