@@ -25313,6 +25313,113 @@
                     }
                 }
             }
+        },
+        "/library/transcriptions/{id}/passages": {
+            "post": {
+                "summary": "Meeting Passages",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-663030d1094bc4cd",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Library\\MeetingPassagesRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/library/transcriptions/{id}/passages/remove": {
+            "post": {
+                "summary": "Remove Meeting Passage",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-04230b2c62a973da",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Library\\RemoveMeetingPassageRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/work-folders/task-title": {
+            "post": {
+                "summary": "Suggest Task Title",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-968c2f4c0134a4c8",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\SuggestTaskTitleRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                },
+                "x-avatawork-fields": {
+                    "text": "required|string"
+                }
+            }
         }
     },
     "components": {
@@ -29860,8 +29967,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 464,
-        "generated_operation_count": 422,
+        "operation_count": 467,
+        "generated_operation_count": 425,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }
