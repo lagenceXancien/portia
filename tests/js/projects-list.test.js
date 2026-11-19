@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ get: vi.fn() }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), delete: vi.fn() }));
 
 vi.mock('alpinejs', () => ({ default: { data: vi.fn(), store: () => {} } }));
-vi.mock('../../resources/assets/js/app/api.js', () => ({ default: { get: mocks.get, post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
+vi.mock('../../resources/assets/js/app/api.js', () => ({ default: { get: mocks.get, post: mocks.post, patch: vi.fn(), delete: mocks.delete } }));
 vi.mock('../../resources/assets/js/base/toast.js', () => ({ toast: { success: vi.fn(), error: vi.fn(), show: vi.fn() } }));
 vi.mock('../../resources/assets/js/base/translate.js', () => ({
   __: (message) => message,
@@ -17,7 +17,7 @@ const page = (data) => ({ data: { data } });
 
 describe('« Projets » (lot 4 of « Projets »)', () => {
   beforeEach(() => {
-    mocks.get.mockReset();
+    Object.values(mocks).forEach((mock) => mock.mockReset());
     window.Alpine = { store: () => ({ id: 'me' }) };
   });
 
@@ -94,5 +94,66 @@ describe('a team project (lot 4 of « Projets »)', () => {
 
     expect(state.accessText({ parent: { type: 'team', name: 'Lucioles' }, access: { scope: 'PRIVATE' } })).toBe('The team');
     expect(state.accessIcon({ parent: { type: 'team' } })).toBe('ti-users');
+  });
+
+  it('prepares a new project with the AI, then leaves out what is unticked (lot 9)', async () => {
+    Object.values(mocks).forEach((mock) => mock.mockReset());
+    window.modal = { open: vi.fn(), close: vi.fn() };
+    window.history.replaceState({}, '', '/app/work-folders');
+    mocks.post.mockImplementation((url) => Promise.resolve(url === '/work-folders'
+      ? { data: { id: 'p1', href: '#p1' } }
+      : { data: { credits: 5, text: { id: 'doc', title: 'Annonce', excerpt: 'Du 1er au 24 décembre' }, tasks: [{ id: 'k1', title: 'Choisir' }, { id: 'k2', title: 'Relancer' }] } }));
+    mocks.delete.mockResolvedValue({});
+    const state = projectsList();
+    state.$refs = { prepareOption: {} };
+
+    state.openNewProject();
+    expect(state.projectModel.prepare).toBe(true);
+    state.projectModel.name = 'Promo de Noël';
+    await state.createProject();
+
+    expect(mocks.post).toHaveBeenLastCalledWith('/work-folders/p1/preparation', {}, { errorHandler: false });
+    expect(state.preparation.state).toBe('ready');
+    expect(state.preparation.tasks.every((task) => task.keep)).toBe(true);
+
+    state.preparation.tasks[1].keep = false;
+    state.preparation.text.keep = false;
+    await state.openPrepared();
+
+    expect(mocks.delete.mock.calls).toEqual([['/work-folders/p1/tasks/k2', { errorHandler: false }], ['/library/doc', { errorHandler: false }]]);
+    expect(window.location.hash).toBe('#p1');
+  });
+
+  it('opens a new project at once when the option is off or not offered', async () => {
+    Object.values(mocks).forEach((mock) => mock.mockReset());
+    window.modal = { open: vi.fn(), close: vi.fn() };
+    window.history.replaceState({}, '', '/app/work-folders');
+    mocks.post.mockResolvedValue({ data: { id: 'p2', href: '#p2' } });
+    const state = projectsList();
+
+    state.openNewProject();
+    expect(state.projectModel.prepare).toBe(false);
+    state.projectModel.name = 'Fête';
+    await state.createProject();
+
+    expect(mocks.post).toHaveBeenCalledTimes(1);
+    expect(state.preparation).toBe(null);
+    expect(window.location.hash).toBe('#p2');
+  });
+
+  it('says why the AI could not prepare, the project being made', async () => {
+    Object.values(mocks).forEach((mock) => mock.mockReset());
+    window.modal = { open: vi.fn(), close: vi.fn() };
+    mocks.post.mockImplementation((url) => url === '/work-folders'
+      ? Promise.resolve({ data: { id: 'p3', href: '#p3' } })
+      : Promise.reject(Object.assign(new Error('Forbidden'), { response: { data: { message: 'Not enough credits left to prepare the project.' } } })));
+    const state = projectsList();
+    state.$refs = { prepareOption: {} };
+
+    state.openNewProject();
+    state.projectModel.name = 'Fête';
+    await state.createProject();
+
+    expect(state.preparation).toMatchObject({ state: 'failed', message: 'Not enough credits left to prepare the project.' });
   });
 });

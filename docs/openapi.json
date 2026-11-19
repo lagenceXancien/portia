@@ -25248,6 +25248,44 @@
                 }
             }
         },
+        "/work-folders/{id}/preparation": {
+            "post": {
+                "summary": "Prepare Work Folder",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-ef468bac65c88fef",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\PrepareWorkFolderRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
         "/library/transcriptions/{id}/passages": {
             "post": {
                 "summary": "Meeting Passages",
@@ -29901,8 +29939,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 466,
-        "generated_operation_count": 423,
+        "operation_count": 467,
+        "generated_operation_count": 424,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

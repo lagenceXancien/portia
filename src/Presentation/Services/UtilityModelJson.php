@@ -13,6 +13,7 @@ use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\Stream\TextDeltaPart;
 use Ai\Domain\ValueObjects\Stream\UsagePart;
 use Ai\Domain\ValueObjects\Token;
+use Ai\Infrastructure\Services\CostCalculator;
 use Billing\Domain\Events\CreditUsageEvent;
 use Billing\Domain\ValueObjects\CreditCount;
 use Doctrine\ORM\EntityManagerInterface;
@@ -23,7 +24,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
  * A JSON answer from the workspace's utility model, billed to the workspace: how a workflow is drawn from a
- * sentence (ProcessDrafts). Kept from the AI creation of client folders, removed with lot 1 of « Projets » (18/11).
+ * sentence (ProcessDrafts), and how a new project is prepared, at a price said before (ProjectPreparation, lot 9 of
+ * « Projets »).
  */
 final class UtilityModelJson
 {
@@ -37,6 +39,7 @@ final class UtilityModelJson
         #[Inject('option.features.titler.model')]
         private ?string $utilityModel = null,
         private ?\Billing\Domain\Services\WorkspaceCreditLedger $ledger = null,
+        private ?CostCalculator $costs = null,
     ) {
     }
 
@@ -48,14 +51,68 @@ final class UtilityModelJson
      */
     public function json(WorkspaceEntity $workspace, string $prompt): array
     {
+        [$text, $cost] = $this->complete($workspace, $prompt);
+        $this->debit($workspace, $cost);
+
+        return $this->extractJson($text);
+    }
+
+    /**
+     * A JSON answer sold at a price said before (lot 9 of « Projets »): nothing is debited here, the caller debits
+     * that price with `debit()` once the answer is used, so an answer that cannot be used costs nothing.
+     *
+     * @return array<string,mixed>
+     */
+    public function quote(WorkspaceEntity $workspace, string $prompt, int $maxTokens): array
+    {
+        [$text] = $this->complete($workspace, $prompt, $maxTokens);
+
+        return $this->extractJson($text);
+    }
+
+    /**
+     * What an answer of at most $outputTokens to a prompt of at most $inputTokens costs at most, in whole credits;
+     * null when the workspace may not use the model.
+     */
+    public function price(WorkspaceEntity $workspace, int $inputTokens, int $outputTokens): ?CreditCount
+    {
+        $model = $this->writerModel();
+        if ($this->costs === null || !$workspace->isModelGranted($model)) {
+            return null;
+        }
+
+        $most = (float) ($this->costs->calculate($inputTokens, $model, CostCalculator::INPUT)->value ?? 0)
+            + (float) ($this->costs->calculate($outputTokens, $model, CostCalculator::OUTPUT)->value ?? 0);
+
+        return new CreditCount(max(1, (int) ceil($most)));
+    }
+
+    public function debit(WorkspaceEntity $workspace, CreditCount $cost): void
+    {
+        // Sous le verrou de l'espace : deux débits simultanés ne s'écrasent plus (C2-31).
+        $debit = fn () => $workspace->deductCredit($cost, $this->negativeBalance);
+        $this->ledger === null ? $debit() : $this->ledger->apply($workspace, $debit);
+        $this->events->dispatch(new CreditUsageEvent($workspace, $cost));
+        $this->em->flush();
+    }
+
+    public function model(): Model
+    {
+        return $this->writerModel();
+    }
+
+    /** @return array{0: string, 1: CreditCount} the answer and what it cost */
+    private function complete(WorkspaceEntity $workspace, string $prompt, ?int $maxTokens = null): array
+    {
         $model = $this->writerModel();
         $this->assertCanGenerate($workspace, $model);
 
         $service = $this->factory->create(CompletionServiceInterface::class, $model);
-        $generator = $service->generateCompletion($model, [
+        $generator = $service->generateCompletion($model, array_filter([
             'prompt' => $prompt,
             'temperature' => 0.2,
-        ]);
+            'max_tokens' => $maxTokens,
+        ], fn ($value) => $value !== null));
 
         // Services now stream text parts and a usage part; older ones still
         // yield chunks of tokens.
@@ -72,17 +129,8 @@ final class UtilityModelJson
         }
 
         $cost = $streamed ?? $generator->getReturn();
-        if (!$cost instanceof CreditCount) {
-            $cost = new CreditCount(0);
-        }
 
-        // Sous le verrou de l'espace : deux débits simultanés ne s'écrasent plus (C2-31).
-        $debit = fn () => $workspace->deductCredit($cost, $this->negativeBalance);
-        $this->ledger === null ? $debit() : $this->ledger->apply($workspace, $debit);
-        $this->events->dispatch(new CreditUsageEvent($workspace, $cost));
-        $this->em->flush();
-
-        return $this->extractJson($text);
+        return [$text, $cost instanceof CreditCount ? $cost : new CreditCount(0)];
     }
 
     private function writerModel(): Model
