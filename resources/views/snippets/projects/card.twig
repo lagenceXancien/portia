@@ -33,11 +33,13 @@
 		</span>
 	</a>
 
-	<div class="absolute top-3 end-3 z-10" @click.outside="$refs.cardMenu.removeAttribute('data-open')">
-		<button type="button" class="hidden button button-xs button-outline icon-only bg-main group-hover:flex" :class="$refs.cardMenu?.hasAttribute('data-open') ? '!flex' : ''" aria-label="{{ p__('label', 'Project actions') }}" @click="$refs.cardMenu.toggleAttribute('data-open')">
+	{# The menu's state is Alpine's: read from the DOM attribute, the « … » button hid once the pointer left the card,
+	   and click.outside never fires on a hidden element — the menu stayed open (19/11). #}
+	<div class="absolute top-3 end-3 z-10" x-data="{ menuOpen: false }" @click.outside="menuOpen = false" @keydown.escape.window="menuOpen = false">
+		<button type="button" class="hidden button button-xs button-outline icon-only bg-main group-hover:flex" :class="menuOpen ? '!flex' : ''" aria-label="{{ p__('label', 'Project actions') }}" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
 			<i class="ti ti-dots"></i>
 		</button>
-		<div class="z-20 menu min-w-48" x-ref="cardMenu" @click="$el.removeAttribute('data-open')">
+		<div class="z-20 menu min-w-48" :data-open="menuOpen ? '' : null" @click="menuOpen = false">
 			<ul>
 				<li><a class="menu-item hover:no-underline" :href="project.href || `app/work-folders/${project.id}`" target="_blank"><i class="ti ti-external-link"></i>{{ p__('button', 'Open in a new tab') }}</a></li>
 				<template x-if="canMove(project)">
