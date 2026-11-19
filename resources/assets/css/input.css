@@ -4,10 +4,18 @@ select[dir='rtl'] {
 }
 
 .input {
-  @apply bg-transparent w-full rounded-xl border border-line h-12 px-3 py-0 appearance-none font-normal text-base flex items-center placeholder:text-content-super-dimmed;
+  /* Design system V2: no hard border, a light shadow; 36 px like a button.
+     16 px type on phones, or iOS zooms in on focus. No outline on click: the
+     shadow deepens instead. */
+  @apply bg-main w-full rounded-control border-0 shadow-field h-control px-3 py-0 appearance-none font-normal text-base sm:text-sm flex items-center transition-shadow placeholder:text-content-super-dimmed;
+
+  &:focus,
+  &:focus-visible {
+    @apply shadow-field-focus outline-none ring-0;
+  }
 
   &:disabled {
-    @apply bg-line-dimmed cursor-not-allowed opacity-50;
+    @apply bg-line-dimmed shadow-none cursor-not-allowed opacity-50;
   }
 }
 
@@ -17,7 +25,7 @@ select.input {
 
 /* Textarea */
 textarea.input {
-  @apply min-h-[48px] resize-y h-auto py-3;
+  @apply min-h-control resize-y h-auto py-2;
 }
 
 .autogrow-textarea {
@@ -92,17 +100,22 @@ input[type='radio'].radio-button {
 
 /* Styles */
 .input-dimmed {
-  @apply bg-button-dimmed text-button-dimmed-content;
+  @apply bg-button-dimmed text-button-dimmed-content shadow-none;
+
+  &:focus,
+  &:focus-visible {
+    @apply bg-main;
+  }
 }
 
 /* Sizes */
 .input-sm,
 .input-xs {
-  @apply h-9 px-3 text-sm rounded-lg;
+  @apply h-control-sm px-2.5 text-[13px] rounded-[9px];
 }
 
 .input-xs {
-  @apply h-6 px-1.5;
+  @apply h-control-xs px-2 rounded-lg;
 }
 
 /*
