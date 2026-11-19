@@ -602,10 +602,6 @@ export const projectPage = () => ({
     }
   },
 
-  rangerDepth(folder) {
-    return Math.max(0, String(folder.path || '').split(' / ').length - 1);
-  },
-
   rangerHeading() {
     const count = this.selected.length;
 

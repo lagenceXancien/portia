@@ -124,18 +124,6 @@ const blankItem = () => ({
 
 const memoryItemTypes = ['note', 'artifact'];
 
-// `?panel=processes` opens a team's tab directly (the task card's process badge, 09/11). A project's tabs are
-// project-page.js's (lot 3 of « Projets », 18/11).
-const FOLDER_PANELS = ['overview', 'processes', 'documents', 'links'];
-
-export function panelFromAddress(fallback, search = typeof window === 'undefined' ? '' : window.location?.search) {
-  // Tracking and consumption had tabs until 09/11: the overview and the Details pane hold them now.
-  const panel = { tracking: 'overview', consumption: 'overview', activity: 'processes', contents: 'documents' }[new URLSearchParams(search || '').get('panel')]
-    ?? new URLSearchParams(search || '').get('panel');
-
-  return FOLDER_PANELS.includes(panel) ? panel : fallback;
-}
-
 /** A run's progress: its steps done, the one under way, how many in all. */
 export function runProgress(items) {
   const counted = items.filter((item) => !['milestone'].includes(item.node.type));
@@ -172,9 +160,6 @@ const blankFolderProfile = () => ({
   name: '',
   summary: '',
   status: 'active',
-  website: '',
-  industry: '',
-  primary_need: '',
 });
 
 const blankLink = () => ({
@@ -888,34 +873,6 @@ export function workFolderView() {
     },
   }));
 
-  Alpine.data('folderTracking', (url) => ({
-    report: null,
-    loading: true,
-    failed: false,
-
-    init() {
-      api.get(url, {}, { errorHandler: false })
-        .then((response) => {
-          this.report = response.data;
-        })
-        .catch(() => {
-          this.failed = true;
-        })
-        .finally(() => {
-          this.loading = false;
-        });
-    },
-
-    credits(value) {
-      return new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 0 }).format(Number(value || 0));
-    },
-
-    date(timestamp) {
-      return timestamp
-        ? new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: 'medium' }).format(new Date(timestamp * 1000))
-        : '';
-    },
-  }));
 
   // « Stop receiving these alerts » (trou n°9): the person leaves a routine's list.
   Alpine.data('alertStop', (target = {}) => ({
@@ -976,7 +933,7 @@ export function workFolderView() {
     taskModel: blankTask(),
     folderProfileModel: blankFolderProfile(),
     // A project opens on « Tout » (lot 3 of « Projets », 18/11), a team on its overview.
-    activePanel: initialFolder?.type === 'project' ? projectTabFromAddress() : panelFromAddress('overview'),
+    activePanel: projectTabFromAddress(),
     isProcessing: false,
     deletingId: null,
     pendingTaskDelete: null,
@@ -1160,51 +1117,13 @@ export function workFolderView() {
         });
     },
 
-    // The links, then what is filed and not linked yet. Pages and memories have their own sections.
-    folderContents() {
-      const linked = new Set(this.links.map((link) => link.resource_id));
-      const pages = new Set(this.documents.map((page) => page.id));
-
-      return [
-        ...this.links,
-        ...this.filedItems
-          .filter((item) => !linked.has(item.id) && !pages.has(item.id) && !['memory', 'document'].includes(item.object))
-          .map(filedContent),
-      ];
-    },
-
-    // Held and linked pages together, the latest worked on first.
-    folderDocuments() {
-      const untitled = __('Untitled document');
-      const held = this.documents.map((page) => ({
-        id: page.id,
-        title: page.title || untitled,
-        href: `app/editor/${page.id}`,
-        updated_at: page.updated_at || page.created_at,
-        linked: false,
-      }));
-      const ids = new Set(held.map((page) => page.id));
-      const linked = this.links
-        .filter((link) => link.is_available && link.resolved_object === 'document' && !ids.has(link.resource_id))
-        .map((link) => ({
-          id: link.resource_id,
-          title: link.resolved_title || link.title || untitled,
-          href: link.href,
-          updated_at: link.updated_at,
-          linked: true,
-        }));
-
-      return [...held, ...linked].sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
-    },
-
     /** Root first, for the breadcrumb: the readable folders above this one. */
     ancestors() {
       return this.folder.ancestors || [];
     },
 
     folderContextText() {
-      return this.folder.client_profile?.primary_need
-        || this.folder.summary
+      return this.folder.summary
         || this.folder.client_profile?.summary
         || __('No saved context for this folder.');
     },
@@ -1235,10 +1154,6 @@ export function workFolderView() {
       return current ? [current, ...others] : others;
     },
 
-    overflowCountLabel(count) {
-      return count === 1 ? __('+ 1 more') : __('+ %s more').replace('%s', count);
-    },
-
     parentFolderHref() {
       if (!this.folder.parent) {
         return null;
@@ -1252,9 +1167,6 @@ export function workFolderView() {
         name: this.folder.name || '',
         summary: this.folder.summary || '',
         status: this.folder.status || 'active',
-        website: this.folder.client_profile?.website || '',
-        industry: this.folder.client_profile?.industry || '',
-        primary_need: this.folder.client_profile?.primary_need || '',
       };
       window.modal.open('work-folder-profile');
     },
@@ -1458,9 +1370,6 @@ export function workFolderView() {
     openWebImport() {
       this.webImportModel = {
         ...blankWebImport(),
-        url: this.folder.client_profile?.website
-          ? this.normalizeWebsite(this.folder.client_profile.website)
-          : '',
       };
       this.webImportPreview = [];
       this.webImportSelectedUrls = [];
@@ -2369,13 +2278,6 @@ export function workFolderView() {
         });
     },
 
-    openCreateItem(type = 'note') {
-      this.currentItem = null;
-      this.itemModel = { ...blankItem(), type: memoryItemTypes.includes(type) ? type : 'note' };
-      window.modal.open('work-folder-item');
-      this.$nextTick(() => this.$refs.itemTitle?.focus());
-    },
-
     openViewItem(item) {
       this.viewItem = item;
       window.modal.open('work-folder-item-view');
@@ -2447,21 +2349,6 @@ export function workFolderView() {
       this.linkModel = { ...blankLink(), ...(type ? { type } : {}) };
       this.linkResourceQuery = '';
       this.selectedLinkResourceIds = [];
-      this.selectedLinkResourceMeta = [];
-      this.fetchLinkResources(true);
-      window.modal.open('work-folder-link');
-    },
-
-    openEditLink(link) {
-      this.currentLink = link;
-      this.linkModel = {
-        type: link.type || 'library_item',
-        resource_id: link.resource_id || '',
-        title: link.title || '',
-        share_mode: link.share_mode || 'locked',
-      };
-      this.linkResourceQuery = '';
-      this.selectedLinkResourceIds = link.resource_id ? [link.resource_id] : [];
       this.selectedLinkResourceMeta = [];
       this.fetchLinkResources(true);
       window.modal.open('work-folder-link');
@@ -2742,22 +2629,6 @@ export function workFolderView() {
       }, {});
     },
 
-    dateInput(value) {
-      if (!value) {
-        return '';
-      }
-      return String(value);
-    },
-
-    normalizeWebsite(value) {
-      const url = String(value || '').trim();
-      if (!url) {
-        return '#';
-      }
-
-      return /^https?:\/\//i.test(url) ? url : `https://${url}`;
-    },
-
     formatDate(value) {
       if (!value) {
         return __('No date');
@@ -2780,43 +2651,6 @@ export function workFolderView() {
 
     visualStudioProjectHref(project) {
       return `/app/visual-studio?project=${encodeURIComponent(project.id)}`;
-    },
-
-    taskStatusLabel(task) {
-      return {
-        todo: __('To do'),
-        in_progress: __('In progress'),
-        waiting: __('Pending'),
-        done: p__('task', 'Completed'),
-        cancelled: __('Canceled'),
-      }[task?.status] || task?.status_label || task?.status || __('To do');
-    },
-
-    taskPriorityLabel(task) {
-      return {
-        low: __('Minor'),
-        normal: __('Normal'),
-        high: __('Major'),
-        urgent: __('Urgent'),
-      }[task?.priority] || task?.priority_label || task?.priority || __('Normal');
-    },
-
-    taskPriorityClass(task) {
-      return {
-        low: 'text-content-dimmed',
-        normal: 'text-content-dimmed',
-        high: 'text-alert',
-        urgent: 'text-failure',
-      }[task?.priority] || 'text-content-dimmed';
-    },
-
-    taskPriorityIcon(task) {
-      return {
-        low: 'ti-arrow-down',
-        normal: 'ti-flag-3',
-        high: 'ti-arrow-up',
-        urgent: 'ti-alert-square-rounded',
-      }[task?.priority] || 'ti-flag-3';
     },
 
     linkResourceTitle(resource) {
@@ -3004,30 +2838,6 @@ export function workFolderView() {
       }[object] || (link?.type === 'library_item' ? 'documents' : 'library');
     },
 
-    linkCategories() {
-      return this.linkCategoryDefinitions()
-        .map((category) => ({
-          ...category,
-          count: this.folderContents().filter((link) => this.linkCategoryId(link) === category.id).length,
-        }))
-        .filter((category) => category.count > 0);
-    },
-
-    linkCategoryLinks(categoryId = null) {
-      const id = categoryId || this.currentLinkCategoryId;
-      return this.folderContents().filter((link) => this.linkCategoryId(link) === id);
-    },
-
-    openLinkCategory(category) {
-      this.currentLinkCategoryId = category?.id || category;
-      window.modal.open('work-folder-link-category');
-    },
-
-    currentLinkCategory() {
-      return this.linkCategoryDefinitions()
-        .find((category) => category.id === this.currentLinkCategoryId) || null;
-    },
-
     linkCategoryCountLabel(count) {
       return count === 1 ? __('1 item') : `${count} ${__('items')}`;
     },
@@ -3103,11 +2913,6 @@ export function workFolderView() {
         file: `/app/sources${sourceQuery}`,
         library_item: '/app/library',
       }[link?.type] || '#';
-    },
-
-    isLinkOpenable(link) {
-      const href = this.linkHref(link);
-      return Boolean(href && href !== '#');
     },
 
     linkItemIcon(link) {

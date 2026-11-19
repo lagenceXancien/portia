@@ -14,7 +14,7 @@
 		</button>
 	</div>
 
-	<p class="text-sm whitespace-pre-line break-words" :class="item.summary || item.client_profile?.primary_need ? '' : 'text-content-dimmed'" x-text="folderContextText()"></p>
+	<p class="text-sm whitespace-pre-line break-words" :class="item.summary ? '' : 'text-content-dimmed'" x-text="folderContextText()"></p>
 
 	<template x-if="item.root_project && item.root_project.id !== item.id">
 		{{ stats.row(p__('label', 'Project'), 'item.root_project.name', null, '`/app/work-folders/${item.root_project.id}`') }}

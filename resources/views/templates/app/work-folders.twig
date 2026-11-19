@@ -135,7 +135,7 @@
 
 					{# One section per team #}
 					<template x-for="team in teams" :key="team.id">
-						<section class="flex flex-col gap-3" data-testid="team-section">
+						<section class="flex flex-col gap-3 scroll-mt-20" :id="`team-${team.id}`" data-testid="team-section">
 							<div class="flex flex-wrap gap-2.5 items-center" x-data="teamMembers(team.id, team.name)">
 								<h2 class="text-sm font-semibold" x-text="team.name"></h2>
 								<span class="flex gap-1" x-show="loaded">

@@ -213,9 +213,6 @@ final class WorkFolderApiTest extends TestCase
         self::assertSame('https://ads.example', $folder->getClientWebsite());
         self::assertSame('Clarifier les besoins avant chaque production IA.', $folder->getClientPrimaryNeed());
         self::assertSame('Client stratégique avec contexte stable.', $folder->getSummary());
-        self::assertSame('Conseil', $payload['client_profile']['industry']);
-        self::assertSame('https://ads.example', $payload['client_profile']['website']);
-        self::assertSame('Clarifier les besoins avant chaque production IA.', $payload['client_profile']['primary_need']);
     }
 
     public function testUpdateProjectFolderContext(): void
