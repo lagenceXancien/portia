@@ -14,7 +14,7 @@ const CREATION = {
   id: 'e2e-video-1',
   title: 'Phare dans la tempête',
   state: 3,
-  prompt: 'a lighthouse in a storm',
+  params: { prompt: 'a lighthouse in a storm' },
   output_file: { url: 'about:blank' },
 };
 
@@ -28,6 +28,8 @@ const PROMPT = 'form [contenteditable]';
 async function interceptLibrary(page: Page) {
   await page.route('**/api/library/**', route =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(CREATION) }));
+  await page.route('**/api/generation-feedback/**', route =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ feedback: null }) }));
 }
 
 async function expectBar(page: Page) {
