@@ -47,7 +47,7 @@ function listed(process) {
         meta: [blocks === 1 ? __('1 block') : __(':count blocks', { ':count': blocks }), phases && (phases === 1 ? __('1 phase') : __(':count phases', { ':count': phases }))].filter(Boolean).join(' · '),
         how: !starts ? 'hand' : starts.event === 'schedule' ? 'schedule' : 'event',
         starts: short,
-        said: startsText(starts) || __('By hand, from a folder'),
+        said: startsText(starts) || __('By hand, from the Chat'),
     };
 }
 
@@ -105,7 +105,7 @@ function ProcessWindow({ process, choices, agents, canChange, onClose }) {
                     </div>
                     <div>
                         <h4 className="text-sm">{__('Starts')}</h4>
-                        <p className="mt-1 text-sm">{startsText(version.starts) || __('By hand, from a folder')}</p>
+                        <p className="mt-1 text-sm">{startsText(version.starts) || __('By hand, from the Chat')}</p>
                     </div>
                     <div className="flex flex-col gap-2">
                         <h4>{__('Its steps')}</h4>
@@ -203,7 +203,7 @@ function ProcessesRoot() {
                 <div className="flex gap-4 justify-between items-start">
                     <div className="flex flex-col gap-1 min-w-0">
                         <h1>{p__('heading', 'Processes')}</h1>
-                        <p className="text-sm text-content-dimmed">{__('A process lays out who does what, in what order: tasks, Agents, approvals, the client’s answer. Describe it in the Chat; launch it from a folder.')}</p>
+                        <p className="text-sm text-content-dimmed">{__('A process lays out who does what, in what order: tasks, Agents, approvals, the client’s answer. Describe it, launch it and follow it in the Chat.')}</p>
                     </div>
                     {state.can_change_in_chat && (
                         <a className="button button-sm shrink-0" href="/app/chat">

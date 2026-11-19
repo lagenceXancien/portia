@@ -48111,8 +48111,8 @@ msgstr "« :question » n’est pas demandé au lancement : ajoutez-le à la fic
 msgid "“:tag” needs a condition, written {information} = value."
 msgstr "« :tag » a besoin d’une condition, écrite {information} = valeur."
 
-msgid "By hand, from a folder"
-msgstr "À la main, depuis un dossier"
+msgid "By hand, from the Chat"
+msgstr "À la main, depuis le Chat"
 
 msgid "When a project is created"
 msgstr "Quand un projet est créé"
@@ -50537,8 +50537,8 @@ msgstr "Dites le changement dans le Chat : sa fiche suit. Une fois enregistré, 
 msgid "The owner of the workspace changes it, in the Chat."
 msgstr "Le propriétaire de l’espace le modifie, dans le Chat."
 
-msgid "A process lays out who does what, in what order: tasks, Agents, approvals, the client’s answer. Describe it in the Chat; launch it from a folder."
-msgstr "Un processus dit qui fait quoi, et dans quel ordre : tâches, Agents, validations, réponse du client. Décrivez-le dans le Chat ; lancez-le depuis un dossier."
+msgid "A process lays out who does what, in what order: tasks, Agents, approvals, the client’s answer. Describe it, launch it and follow it in the Chat."
+msgstr "Un processus dit qui fait quoi, et dans quel ordre : tâches, Agents, validations, réponse du client. Décrivez-le, lancez-le et suivez-le dans le Chat."
 
 msgctxt "button"
 msgid "Describe one in the Chat"

@@ -1139,14 +1139,11 @@ test('A step is added to a running folder only, before a step not reached yet', 
   await run.screenshot({ path: 'test-results/processes/53-ajout-etape-fait.png' });
   const model = await (await page.request.get('/api/processes')).json();
   expect(model.data.find((item: { id: string }) => item.id === process.id).nodes).toHaveLength(4);
-  // 09/11: ticked in the folder's tasks, the step opens the added one, shown without reloading.
-  // A client's projects are on its overview since 09/11.
-  await page.getByRole('button', { name: 'Vue d’ensemble', exact: true }).click();
-  await page.getByRole('link', { name, exact: true }).click();
-  await page.getByRole('button', { name: /^Tâches/ }).click();
-  const brief = page.locator('li', { hasText: 'Lire le brief' });
+  // 09/11: ticked in the project's « À faire », the step opens the added one, shown without reloading.
+  await page.goto(`/app/work-folders/${client.id}?tab=todo`);
+  const brief = page.getByTestId('project-task').filter({ hasText: 'Lire le brief' });
   await brief.getByRole('button', { name: 'Terminer' }).click();
-  await expect(page.locator('li', { hasText: 'Appeler le client' })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId('project-task').filter({ hasText: 'Appeler le client' })).toBeVisible({ timeout: 30000 });
   expect(errors).toEqual([]);
 });
 
@@ -1198,15 +1195,12 @@ test('A task opens in the card on the right, from My tasks, a folder and a proce
   await expect(approval).toHaveCount(0, { timeout: 30000 });
 
 
-  // From the project's tasks: the card, and the folder still on screen.
-  // A client's projects are on its overview since 09/11.
-  await page.getByRole('button', { name: 'Vue d’ensemble', exact: true }).click();
-  await page.getByRole('link', { name, exact: true }).click();
-  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible({ timeout: 30000 });
+  // From the project's « À faire »: the card, and the project still on screen.
+  await page.goto(`/app/work-folders/${client.id}?tab=todo`);
+  await expect(page.getByTestId('project-todo')).toBeVisible({ timeout: 30000 });
   const folderUrl = page.url();
-  await page.getByRole('button', { name: /^Tâches/ }).click();
-  await page.getByRole('button', { name: 'Terminées' }).click();
-  await page.locator('li', { hasText: 'Valider le devis' }).getByText('Valider le devis').click();
+  await page.getByRole('button', { name: /Faites ·/ }).click();
+  await page.getByTestId('project-task').filter({ hasText: 'Valider le devis' }).getByText('Valider le devis').click();
   await expect(card.locator('#task-pane-title')).toHaveValue('Valider le devis', { timeout: 30000 });
   expect(page.url()).toBe(folderUrl);
   await page.screenshot({ path: 'test-results/processes/72-fiche-dossier.png' });
@@ -1246,7 +1240,8 @@ test('A process stopped by hand closes the tasks of its steps under way', async 
   await page.goto(`/app/work-folders/${client.id}?tab=todo`);
   const strip = page.getByTestId('folder-overview-run');
   await expect(strip).toContainText(name, { timeout: 30000 });
-  await expect(strip).toContainText('Étape 1 sur 1');
+  await expect(strip).toContainText('avance dans le Chat');
+  await expect(strip).toContainText('0 sur 1');
   await page.screenshot({ path: 'test-results/processes/90-projet-a-faire.png', fullPage: true });
 
   await api(page, baseURL, 'post', `/api/processes/runs/${run.id}/cancel`, { node: '' });
@@ -1300,7 +1295,7 @@ test('My tasks reads by moment, searches, adds to the personal folder and lists 
   await expect(quick).toContainText('Personnel');
 
   // Done: the latest first.
-  await page.getByRole('tab', { name: 'Faites' }).click();
+  await page.getByRole('tab', { name: 'Terminées' }).click();
   await expect(page.getByText(`Fait ${stamp}`)).toBeVisible({ timeout: 30000 });
   await page.getByRole('tab', { name: /J’attends les autres/ }).click();
   await expect(page.getByRole('tab', { name: /J’attends les autres/ })).toHaveAttribute('aria-selected', 'true');
