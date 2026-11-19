@@ -6,7 +6,6 @@ import agentApi from './agent-api.js';
 import { friendlyError } from './missions.js';
 import { runOutcomeClass, runOutcomeLabel } from './run-outcome.js';
 import { monthDayOptions, monthlyLabel } from './monthly-label.js';
-import '../../css/routines.css';
 import { __, p__ } from '../base/translate';
 
 /** The Routines page: the Agent routines (AgentWork triggers), as on Claude's Routines page. */
