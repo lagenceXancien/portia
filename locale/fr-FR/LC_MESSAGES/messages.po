@@ -52056,3 +52056,6 @@ msgid ":count credit used"
 msgid_plural ":count credits used"
 msgstr[0] ":count crédit utilisé"
 msgstr[1] ":count crédits utilisés"
+
+msgid "1 credit used"
+msgstr "1 crédit utilisé"

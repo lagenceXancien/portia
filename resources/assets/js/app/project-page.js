@@ -414,7 +414,7 @@ export const projectPage = () => ({
   creditsText() {
     const value = new Intl.NumberFormat(locale(), { maximumFractionDigits: 0 }).format(this.projectCredits || 0);
 
-    return __(':count credits used').replace(':count', value);
+    return value === '1' ? __('1 credit used') : __(':count credits used').replace(':count', value);
   },
 
   /** Everything the folder holds, the latest first: filed creations, then what is only linked. */
