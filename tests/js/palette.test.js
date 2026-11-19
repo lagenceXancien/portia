@@ -36,11 +36,12 @@ describe('⌘K and the recent projects (lot 7 of « Projets »)', () => {
 
   it('says a folder with its project, and opens a creation where it was made', () => {
     expect(projectRows([
-      { id: 'p1', type: 'project', name: 'Promo' },
+      { id: 'p1', type: 'project', name: 'Promo', owner: { id: 'me' } },
       { id: 'f1', type: 'project', name: 'Visuels', parent: { type: 'project', name: 'Promo' } },
       { id: 't1', type: 'team', name: 'Lucioles' },
     ], 'me').map((row) => [row.title, row.sub, row.href])).toEqual([
-      ['Promo', 'Project', 'app/work-folders/p1'],
+      // Mockup « Recherche rapide »: what the project is to its reader.
+      ['Promo', 'Mine', 'app/work-folders/p1'],
       ['Visuels', 'Folder of « :name »'.replace(':name', 'Promo'), 'app/work-folders/f1'],
     ]);
     expect(creationRows([
@@ -65,7 +66,9 @@ describe('⌘K and the recent projects (lot 7 of « Projets »)', () => {
     await palette.search();
 
     expect(mocks.get).toHaveBeenCalledWith('/search', { query: 'promo' }, { errorHandler: false });
-    expect(palette.rows().map((row) => row.title)).toEqual(['Promo', 'Clip promo', ':action in « :name »'.replace(':action', 'Image').replace(':name', 'Promo')]);
+    expect(palette.rows().map((row) => row.title)).toEqual(['Promo', 'Clip promo', ':action in :name'.replace(':action', 'Image').replace(':name', 'Promo')]);
+    // The searched words in bold, the project's name otherwise (mockup « Recherche rapide »).
+    expect(palette.parts(palette.rows()[0]).map((part) => [part.text, part.bold])).toEqual([['Promo', true]]);
     palette.move(1);
     expect(palette.active).toBe(1);
     palette.move(-2);

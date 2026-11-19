@@ -24,6 +24,7 @@
 		<span x-text="taskDay(task)"></span>
 	</span>
 
+	{% if can_edit %}
 	<div class="relative shrink-0" @click.outside="$refs.taskMenu.removeAttribute('data-open')">
 		<button type="button" class="flex justify-center items-center rounded-lg size-7 text-content-dimmed hover:text-content" aria-label="{{ __('Actions') }}" @click="$refs.taskMenu.toggleAttribute('data-open')">
 			<i class="text-lg ti ti-dots"></i>
@@ -39,4 +40,5 @@
 			</ul>
 		</div>
 	</div>
+	{% endif %}
 </div>

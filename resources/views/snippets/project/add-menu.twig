@@ -11,6 +11,7 @@
 			<li><button type="button" class="menu-item" role="menuitem" @click="openCreateChildProject()"><i class="ti ti-folder-plus"></i>{{ p__('button', 'Folder') }}</button></li>
 			<li><button type="button" class="menu-item" role="menuitem" @click="openWebImport()"><i class="ti ti-world-plus"></i>{{ p__('button', 'Web page') }}</button></li>
 			<li><button type="button" class="menu-item" role="menuitem" @click="openPicker()" data-testid="project-add-existing"><i class="ti ti-folder-symlink"></i>{{ p__('button', 'Creations already made') }}</button></li>
+			<li><button type="button" class="menu-item" role="menuitem" @click="openCreateLink(null, 'source')" data-testid="project-add-link"><i class="ti ti-link"></i>{{ p__('button', 'Link a source or an assistant') }}</button></li>
 		</ul>
 	</div>
 </div>

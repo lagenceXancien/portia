@@ -90,11 +90,16 @@ class ImagesApi extends AiServicesApi implements
             // `images` and `frames` are uploads, and arrive through
             // getUploadedFiles() below. A client echoing a stored value back
             // would otherwise land a string where a list of files is expected.
-            if (in_array($key, ['images', 'frames', 'preset', 'work_folder_id'], true)) {
+            if (in_array($key, ['images', 'frames', 'preset', 'work_folder_id', 'project_style'], true)) {
                 continue;
             }
 
             $cmd->param($key, $value);
+        }
+
+        // « Avec le style du projet » (lot 8 of « Projets »): its colours, tone and logo join the prompt.
+        if ($this->filing !== null && is_string($cmd->params['prompt'] ?? null)) {
+            $cmd->param('prompt', $this->filing->styledPrompt($request, $folder, $cmd->params['prompt']));
         }
 
         $this->resolveSourceImage($cmd, $payload, $ws, $user);

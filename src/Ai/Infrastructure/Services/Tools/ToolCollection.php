@@ -741,7 +741,8 @@ class ToolCollection implements IteratorAggregate
         MessageEntity $message,
         ToolInterface $tool
     ): ?string {
-        $base = $tool->getSystemInstructions();
+        // With the message: « Style du projet » rides on it (lot 8 of « Projets »).
+        $base = $tool->getSystemInstructions($message);
 
         try {
             $response = $tool->call(

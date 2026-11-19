@@ -59,6 +59,8 @@ conversation,
 	preserveCurrentUrl: true,
 	disableHistory: true,
 	conversationEndpoint: document?.id ? `/editor/documents/${document.id}/conversation` : '/ai/conversations',
+	// A page made with « Avec le style du projet » (lot 8 of « Projets »): its Chat starts with « Style du projet » on.
+	projectStyleOn: () => Boolean(document?.project_style),
 	effortLabel: {{ {
 		'none': __('Disabled'),
 		'minimal': __('Minimal'),
