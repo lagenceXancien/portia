@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../resources/assets/js/app/api', () => ({ default: { get: vi.fn(() => new Promise(() => {})) } }));
 vi.mock('../../resources/assets/js/base/toast.js', () => ({ toast: { show: vi.fn(), error: vi.fn() } }));
@@ -144,6 +144,7 @@ describe('the arrows while a creation is open', () => {
         ];
         s.preview = s.creations[1];
         globalThis.window = { preview: { open: vi.fn() } };
+        globalThis.document = { querySelectorAll: () => [] };
 
         s.viewCreation();
 
@@ -152,6 +153,7 @@ describe('the arrows while a creation is open', () => {
         expect(index).toBe(1);
         expect(items[1]).toMatchObject({ title: 'vase', type: 'image' });
         delete globalThis.window;
+        delete globalThis.document;
     });
 
     it('shows ‹ and › only where they lead somewhere', () => {
@@ -196,11 +198,13 @@ describe('the arrows while a creation is open', () => {
 });
 
 describe('the page player while leaving it', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
     /** A studio whose result column holds one playing player. */
     function playing(activeTab = null) {
         const player = { pause: vi.fn() };
         const s = studio(activeTab);
-        s.$root = { querySelectorAll: selector => (selector === '[data-creation-player]' ? [player] : []) };
+        vi.stubGlobal('document', { querySelectorAll: selector => (selector === '[data-creation-player]' ? [player] : []) });
         s.loadTab = vi.fn();
         return { s, player };
     }

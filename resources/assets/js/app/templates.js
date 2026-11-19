@@ -206,9 +206,14 @@ export const toolTemplates = {
         }
     },
 
-    /** Pauses the page's own player: hidden or behind the viewer, it would keep its sound. */
+    /**
+     * Pauses the page's own player: hidden or behind the viewer, it would keep
+     * its sound. Looked up in the document, not under `$root`: from a tab
+     * button or a thumbnail `$root` is the nearest component (the head bar,
+     * the sidebar), which does not hold the result.
+     */
     pauseCreationPlayback() {
-        this.$root?.querySelectorAll('[data-creation-player]').forEach(media => media.pause());
+        document.querySelectorAll('[data-creation-player]').forEach(media => media.pause());
     },
 
     closeTab() {

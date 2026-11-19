@@ -16,7 +16,7 @@ const playing = (page: Page, selector: string) => page.evaluate(
     s => { const v = document.querySelector(s) as HTMLVideoElement | null; return !!v && !v.paused && !v.ended; },
     selector,
 );
-const allPaused = (page: Page) => page.evaluate(() => [...document.querySelectorAll('video')].every(v => v.paused));
+const playingVideos = (page: Page) => page.evaluate(() => [...document.querySelectorAll('video')].filter(v => !v.paused).map(v => v.outerHTML.slice(0, 160) + ' muted=' + v.muted + ' in=' + (v.closest('x-preview') ? 'viewer' : v.parentElement?.className.slice(0, 40))));
 
 async function startPlaying(page: Page, selector: string) {
     await page.locator(selector).waitFor({ state: 'visible' });
@@ -32,7 +32,14 @@ async function openResult(page: Page) {
     await page.route('**/stub-result.webm', route => route.fulfill({ status: 200, contentType: 'video/webm', path: clip }));
     await page.goto('/app/video', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('form [contenteditable]').first()).toBeVisible({ timeout: 20_000 });
-    await page.evaluate(`${data}.preview = { id: 'v1', object: 'video', state: 3, params: {}, meta: {}, input_files: [], output_files: [], output_file: { url: '/stub-result.webm' } }`);
+    // The bench holds no template and no shared creation, so the two tabs are
+    // absent; a studio that has some shows both.
+    await page.evaluate(`Object.assign(${data}, { templateCount: 3, communityAvailable: true })`);
+    // The 2.5 s clip is a few pixels tall: the arrows sit over its full-size
+    // button, which a real generation (hundreds of pixels) never allows. Give
+    // the player the size of a real one.
+    await page.addStyleTag({ content: 'video[data-creation-player] { min-width: 640px; min-height: 360px; }' });
+    await page.evaluate(`${data}.preview = { id: 'v1', /* the viewer needs a title: a real generation has its prompt */ object: 'video', state: 3, params: { prompt: 'A short clip' }, meta: {}, input_files: [], output_files: [], output_file: { url: '/stub-result.webm' } }`);
     await startPlaying(page, 'video[data-creation-player]');
 }
 
@@ -57,19 +64,16 @@ test.describe('video studio: no sound left behind', () => {
             }
 
             await expect(page.locator('x-preview.open')).toHaveCount(0);
-            expect(await allPaused(page)).toBe(true);
+            expect(await playingVideos(page)).toEqual([]);
         });
     }
 
     for (const tab of ['Creations', 'Templates', 'Community']) {
         test(`the ${tab} tab`, async ({ page }) => {
             await openResult(page);
-            const button = page.getByRole('button', { name: tab, exact: true }).first();
-            test.skip(await button.count() === 0, `no ${tab} tab on this bench`);
+            await page.getByRole('button', { name: tab, exact: true }).first().click();
 
-            await button.click();
-
-            expect(await allPaused(page)).toBe(true);
+            expect(await playingVideos(page)).toEqual([]);
         });
     }
 });

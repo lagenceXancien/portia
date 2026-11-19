@@ -155,6 +155,22 @@ describe('the viewer, closed three ways', () => {
     });
 });
 
+describe('a control inside a nested component', () => {
+    it('still pauses the player: $root there is the nested component, not the studio', async () => {
+        Alpine.data('outerStudio', () => ({ ...toolTemplates, init() {}, activeTab: null, loadTab: vi.fn(), creations: [] }));
+        const root = document.createElement('section');
+        root.innerHTML = '<div x-data="outerStudio"><header x-data="{}"><button type="button" @click="selectTab(\'creations\')">go</button></header><video data-creation-player></video></div>';
+        document.body.appendChild(root);
+        await Alpine.nextTick();
+
+        root.querySelector('button').click();
+
+        expect(paused).toContain(root.querySelector('video'));
+        Alpine.destroyTree(root);
+        root.remove();
+    });
+});
+
 describe('the composer reference thumbnails (model-params.js)', () => {
     it('pause the page player before the viewer opens, and open without the mixin', async () => {
         const { modelParamBindings } = await import('../../resources/assets/js/app/model-params.js');
