@@ -25,7 +25,7 @@
 			<template x-for="(file, index) in item.input_files" :key="file.url || index">
 				<button type="button"
 					class="size-6 shrink-0 overflow-hidden rounded-lg border border-line bg-line-dimmed transition-transform hover:scale-110"
-					@click="window.preview.open({
+					@click="$data.pauseCreationPlayback?.(); window.preview.open({
 						src: file.url,
 						title: file.meta?.name || `{{ label|e('js') }}`,
 						type: 'image',

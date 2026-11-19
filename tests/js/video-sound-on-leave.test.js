@@ -154,3 +154,62 @@ describe('the viewer, closed three ways', () => {
         expect(controller.el.getVideo()).toBeNull();
     });
 });
+
+describe('the composer reference thumbnails (model-params.js)', () => {
+    it('pause the page player before the viewer opens, and open without the mixin', async () => {
+        const { modelParamBindings } = await import('../../resources/assets/js/app/model-params.js');
+        const { previewReference } = modelParamBindings();
+        const entry = { item: { file: { src: 'https://cdn.test/r.png', type: 'image' } }, slot: {} };
+        const calls = [];
+        window.preview = { open: vi.fn(() => calls.slice()) };
+
+        previewReference.call({ pauseCreationPlayback: () => calls.push('paused') }, entry);
+        expect(window.preview.open.mock.results[0].value).toEqual(['paused']);
+
+        previewReference.call({}, entry);
+        expect(window.preview.open).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('the details sidebar thumbnails (generation-params.twig)', () => {
+    const params = untwig(read('resources/views/snippets/details/generation-params.twig'));
+    const files = [{ url: 'https://cdn.test/ref.png', size: 10, meta: { name: 'ref' } }];
+
+    beforeAll(() => {
+        Alpine.magic('insights', () => ({ generationParams: () => [] }));
+    });
+
+    async function mount(data) {
+        const root = document.createElement('section');
+        root.innerHTML = `<div x-data="${data}">${params}<video data-creation-player></video></div>`;
+        document.body.appendChild(root);
+        await Alpine.nextTick();
+        await Alpine.nextTick();
+        return root;
+    }
+
+    const thumb = root => root.querySelector('button img').closest('button');
+
+    it('pauses the page player before the viewer opens on an input file', async () => {
+        Alpine.data('detailsStudio', () => ({ ...toolTemplates, init() {}, item: { input_files: files, params: {} } }));
+        const root = await mount('detailsStudio');
+
+        thumb(root).click();
+
+        expect(window.preview.open).toHaveBeenCalledTimes(1);
+        expect(window.preview.open.mock.results[0].value).toContain(root.querySelector('video'));
+        Alpine.destroyTree(root);
+        root.remove();
+    });
+
+    it('still opens the viewer in a detail pane without the mixin', async () => {
+        Alpine.data('plainDetails', () => ({ init() {}, item: { input_files: files, params: {} } }));
+        const root = await mount('plainDetails');
+
+        thumb(root).click();
+
+        expect(window.preview.open).toHaveBeenCalledTimes(1);
+        Alpine.destroyTree(root);
+        root.remove();
+    });
+});
