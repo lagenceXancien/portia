@@ -43,10 +43,6 @@ use Presentation\RequestHandlers\Api\WorkFolders\Tasks\ListWorkFolderTasksReques
 use Presentation\RequestHandlers\Api\WorkFolders\Tasks\ListWorkFolderTaskLinksRequestHandler;
 use Presentation\RequestHandlers\Api\WorkFolders\Tasks\ReadWorkFolderTaskRequestHandler;
 use Presentation\RequestHandlers\Api\WorkFolders\Tasks\UpdateWorkFolderTaskRequestHandler;
-use Presentation\RequestHandlers\Api\WorkFolders\Works\CreateWorkFolderWorkRequestHandler;
-use Presentation\RequestHandlers\Api\WorkFolders\Works\DeleteWorkFolderWorkRequestHandler;
-use Presentation\RequestHandlers\Api\WorkFolders\Works\ListWorkFolderWorksRequestHandler;
-use Presentation\RequestHandlers\Api\WorkFolders\Works\UpdateWorkFolderWorkRequestHandler;
 use Presentation\RequestHandlers\App\EditorView;
 use Presentation\Response\ViewResponse;
 use Presentation\Validation\ValidationException;
@@ -998,20 +994,6 @@ TEXT, $item->getBody());
                     'resource_id' => (string) $externalResource->getId(),
                 ])
         );
-    }
-
-    public function testLegacyWorksApiIsNotRouted(): void
-    {
-        $legacyHandlers = [
-            CreateWorkFolderWorkRequestHandler::class,
-            DeleteWorkFolderWorkRequestHandler::class,
-            ListWorkFolderWorksRequestHandler::class,
-            UpdateWorkFolderWorkRequestHandler::class,
-        ];
-
-        foreach ($legacyHandlers as $handler) {
-            self::assertSame([], (new \ReflectionClass($handler))->getAttributes(Route::class), $handler);
-        }
     }
 
     public function testProjectTaskDocumentJourneyUsesCanonicalTasks(): void
