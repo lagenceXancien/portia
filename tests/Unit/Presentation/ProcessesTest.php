@@ -1745,6 +1745,38 @@ final class ProcessesTest extends TestCase
         );
     }
 
+    /**
+     * Lot 11.1 of « Projets »: a workflow is launched and followed from the Chat, in the conversation's project,
+     * and keeps its conversation; a conversation in no project launches nothing.
+     */
+    public function testTheChatLaunchesAWorkflowInItsConversationsProject(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        // The brief waits for its task: the run stays under way.
+        $steps->method('outcome')->willReturnCallback(static fn (array $node): ?string => $node['type'] === 'start' ? 'next' : null);
+        $workspace = $folder->getWorkspace();
+        $process = $templates->save((string) $workspace->getId(), (string) $owner->getId(), self::drawing());
+        $tool = new \AgentWork\Infrastructure\Chat\WorkflowTool($runs, $templates);
+        $conversation = new \Ai\Domain\Entities\ConversationEntity($workspace, $owner);
+        $call = static fn (array $params): array => json_decode((string) $tool->call($conversation, $workspace, $owner, null, $params)->content, true);
+
+        $refused = $call(['action' => 'launch', 'process_id' => $process['id']]);
+        self::assertStringContainsString('no project', $refused['error']);
+
+        $conversation->setWorkFolder($folder);
+        self::assertSame(['Brief'], array_column($call(['action' => 'list'])['workflows'], 'name'));
+        $launched = $call(['action' => 'launch', 'process_id' => $process['id']]);
+
+        self::assertSame('launched', $launched['status']);
+        self::assertSame((string) $folder->getId(), $launched['run']['folder_id']);
+        $run = $runs->get($launched['run']['id'], (string) $workspace->getId());
+        self::assertSame((string) $conversation->getId(), $runs->view($run)['conversation_id']);
+        self::assertSame('Brief', $call(['action' => 'status'])['runs'][0]['name']);
+
+        $stopped = $call(['action' => 'stop', 'run_id' => $launched['run']['id']]);
+        self::assertSame('stopped', $stopped['status']);
+    }
+
     private function engine(): array
     {
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
