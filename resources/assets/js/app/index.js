@@ -19,6 +19,7 @@ import { agentAccess, adminAccessLog } from './agent-access.js';
 import { agentBuilder, agentSheetCard, agentSheetPane, ownedAgents } from './owned-agents.js';
 import { savoirFaireCard, savoirFaireList, savoirFairePane } from './savoir-faire.js';
 import { processSheetCard, processSheetPane } from './process-sheet.js';
+import { workflowCard } from './process-runs.js';
 import { montageFrom, montagePick } from './montage.js';
 import { studioProjectStore } from './studio-project.js';
 import { sharePointSources, sharePointSourcePicker } from './sharepoint-sources.js';
@@ -334,6 +335,7 @@ async function bootstrap() {
     Alpine.data('agentSheetCard', agentSheetCard);
     Alpine.data('savoirFaireCard', savoirFaireCard);
     Alpine.data('processSheetCard', processSheetCard);
+    Alpine.data('workflowCard', workflowCard);
     Alpine.data('savoirFaireList', savoirFaireList);
     montagePick();
     Alpine.start();

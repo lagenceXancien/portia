@@ -59,6 +59,7 @@ class ProcessRuns
     /**
      * @param array<string, string> $answers the form filled at launch, by question; or those of the run before
      * @param bool $alone started by an event of the folder (07/11): no one chose it, no form was filled
+     * @param string $conversationId the Chat conversation it was launched from (lot 11): where it is followed
      *
      * @SuppressWarnings(PHPMD.BooleanArgumentFlag)
      */
@@ -69,6 +70,7 @@ class ProcessRuns
         int $chain = 0,
         array $answers = [],
         bool $alone = false,
+        string $conversationId = '',
     ): array {
         $workspaceId = (string) $folder->getWorkspace()->getId();
         $row = $this->templates->get($processId, $workspaceId);
@@ -105,7 +107,8 @@ class ProcessRuns
             'then' => (string) ($process['then'] ?? ''), 'chain' => $chain,
             'answers' => self::answered((array) ($process['ask'] ?? []), $answers, $chain === 0 && !$alone),
             'alone' => $alone,
-        ] + ($agentsAs === $launcher ? [] : ['agents_as' => (string) $agentsAs->getId()]);
+        ] + ($agentsAs === $launcher ? [] : ['agents_as' => (string) $agentsAs->getId()])
+            + ($conversationId === '' ? [] : ['conversation_id' => $conversationId]);
         $key = 'process-run:' . bin2hex(random_bytes(8));
         $owner = (string) $launcher->getId();
         $folderId = (string) $folder->getId();
@@ -784,6 +787,7 @@ class ProcessRuns
             'edges' => $payload['edges'], 'answers' => $payload['answers'] ?? [], 'asked' => $payload['asked'] ?? [],
             'steps' => (object) self::withReminders($run), 'history' => array_slice($payload['history'], -50),
             'started_at' => $payload['started_at'], 'updated_at' => (int) $run['updated_at'],
+            'conversation_id' => $payload['conversation_id'] ?? null,
         ];
     }
 
