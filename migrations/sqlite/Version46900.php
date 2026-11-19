@@ -13,9 +13,11 @@ use Doctrine\Migrations\AbstractMigration;
  */
 final class Version46900 extends AbstractMigration
 {
+    // Children before parents: feedback points at alerts and signals, documents at runs and sources, alerts at
+    // signals, signals at runs, and all of them at the watch.
     private const WATCH_TABLES = [
-        'watch_alert', 'watch_digest', 'watch_document', 'watch_feedback', 'watch_read_state', 'watch_run',
-        'watch_signal', 'watch_source', 'watch_worker_heartbeat', 'watch',
+        'watch_feedback', 'watch_document', 'watch_alert', 'watch_signal', 'watch_run', 'watch_source',
+        'watch_digest', 'watch_read_state', 'watch_worker_heartbeat', 'watch',
     ];
 
     public function getDescription(): string
@@ -25,7 +27,6 @@ final class Version46900 extends AbstractMigration
 
     public function up(Schema $schema): void
     {
-        // The watch's own tables first: they point at it.
         foreach (self::WATCH_TABLES as $table) {
             if ($schema->hasTable($table)) {
                 $this->addSql('DROP TABLE ' . $table);
