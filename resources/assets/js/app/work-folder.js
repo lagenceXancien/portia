@@ -320,7 +320,7 @@ export async function inviteToTeam(teamId, text, workspaceMembers = [], canInvit
 }
 
 export function workFolderView() {
-  // Trou n°13: the processes launched on the folder (process-runs.js, shared with the Chat's workflow card).
+  // The workflows under way, as « À faire » shows them (process-runs.js, shared with the Chat's workflow card).
   Alpine.data('folderProcesses', folderProcesses);
 
   /**
@@ -1554,11 +1554,6 @@ export function workFolderView() {
       window.addEventListener('sidebar-change', (event) => {
         if (!event.detail?.open || event.detail?.key !== 'task') {
           this.openTaskId = null;
-        }
-      });
-      window.addEventListener('folder-panel', (event) => {
-        if (event.detail?.panel) {
-          this.activePanel = event.detail.panel;
         }
       });
     },

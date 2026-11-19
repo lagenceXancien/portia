@@ -360,18 +360,21 @@ export function taskPaneView() {
             return [name, where].filter(Boolean).join(' · ');
         },
 
-        // The process behind the task, in its folder's « Processes » tab: switched to when the folder is the page.
-        showProcess() {
-            const folder = this.task?.folder_id;
-            // An Agent's task has no process to show (14/11): its work is in the folder's activity.
-            if (!folder || this.task?.metadata?.agent_mission) {
+        // The workflow behind the task (lot 11.4 of « Projets »): its conversation when I launched it, else the Chat.
+        async showProcess() {
+            // An Agent's task has no workflow to show (14/11): its work is in its conversation.
+            if (!this.task?.folder_id || this.task?.metadata?.agent_mission) {
                 return;
             }
-            if (window.location.pathname === `/app/work-folders/${folder}`) {
-                window.dispatchEvent(new CustomEvent('folder-panel', { detail: { panel: 'processes' } }));
-                return;
+            let href = '/app/chat';
+            try {
+                const data = (await api.get('/processes/runs/mine', {}, { errorHandler: false })).data;
+                const run = (data.runs || []).find((one) => one.id === this.task.metadata?.process_run);
+                if (run?.conversation_id && run.launcher_id === data.me) href = `/app/chat/${run.conversation_id}`;
+            } catch {
+                // The Chat's home lists it all the same.
             }
-            window.location.href = `/app/work-folders/${folder}?tab=processes`;
+            window.location.href = href;
         },
 
         async answer(action, extra = {}) {

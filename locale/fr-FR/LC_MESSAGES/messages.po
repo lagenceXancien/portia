@@ -46980,9 +46980,6 @@ msgctxt "process-block"
 msgid "End"
 msgstr "Fin"
 
-msgid "The process is launched."
-msgstr "Le processus est lancé."
-
 msgid "Say why you refuse: the person who redoes the step will read it."
 msgstr "Dites pourquoi vous refusez : la personne qui reprend l’étape le lira."
 
@@ -47054,9 +47051,6 @@ msgctxt "process"
 msgid "Cancelled"
 msgstr "Arrêté"
 
-msgid "Launch a process on this folder"
-msgstr "Lancer un processus sur ce dossier"
-
 msgctxt "label"
 msgid "Process"
 msgstr "Processus"
@@ -47064,12 +47058,6 @@ msgstr "Processus"
 msgctxt "button"
 msgid "Launch"
 msgstr "Lancer"
-
-msgid "No process yet."
-msgstr "Aucun processus pour l’instant."
-
-msgid "Draw one in Processes."
-msgstr "Dessinez-en un dans Processus."
 
 msgid "Launched on :date"
 msgstr "Lancé le :date"
@@ -48825,26 +48813,15 @@ msgctxt "button"
 msgid "Add a task"
 msgstr "Ajouter une tâche"
 
-msgctxt "button"
-msgid "Launch a process"
-msgstr "Lancer un processus"
-
 msgctxt "heading"
 msgid "To do"
 msgstr "À faire"
-
-msgctxt "heading"
-msgid "Done and stopped"
-msgstr "Terminés et arrêtés"
 
 msgid "Step :current of :total"
 msgstr "Étape :current sur :total"
 
 msgid "Nothing left to do on this project."
 msgstr "Plus rien à faire sur ce projet."
-
-msgid "No process under way on this folder."
-msgstr "Aucun processus en cours sur ce dossier."
 
 msgctxt "folder-tab"
 msgid "Overview"
@@ -49674,35 +49651,8 @@ msgstr "Refusé. La raison est transmise."
 msgid "The Agent “:agent” gives you the task “:title”"
 msgstr "L’Agent « :agent » vous confie la tâche « :title »"
 
-msgid "waits, and resumes on its own"
-msgstr "est en pause, reprendra tout seul"
-
-msgid "At the latest on :date"
-msgstr "Au plus tard le :date"
-
 msgid "The Agent “:agent” could not resume its work (:reason). Open it to resume it by hand."
 msgstr "L’Agent « :agent » n’a pas pu reprendre son travail (:reason). Ouvrez-le pour le reprendre à la main."
-
-msgid "Step done"
-msgstr "Faite"
-
-msgid "Step set aside"
-msgstr "Écarté"
-
-msgid "Updated :date"
-msgstr "Mis à jour le :date"
-
-msgid ":done of :total steps"
-msgstr ":done étapes sur :total"
-
-msgid "Waits, and resumes on its own:"
-msgstr "En pause, reprendra tout seul après :"
-
-msgid "What it did, and why"
-msgstr "Ce qu’il a fait, et pourquoi"
-
-msgid "Step waiting"
-msgstr "En attente"
 
 msgid "Credits per run"
 msgstr "Crédits max. par passage"
@@ -49871,12 +49821,6 @@ msgstr "Terminé, prévenir l’Agent"
 
 msgid "Done. The Agent will read your answer."
 msgstr "C’est fait. L’Agent lira votre réponse."
-
-msgid "Last work: :used of :cap credits"
-msgstr "Dernier travail : :used crédits sur :cap"
-
-msgid ":total credits on this folder"
-msgstr ":total crédits sur ce dossier"
 
 msgid ":name: all its actions"
 msgstr ":name : toutes ses actions"
@@ -52088,3 +52032,18 @@ msgstr "Créer un workflow"
 
 msgid "Agent work"
 msgstr "Travail d’Agent"
+
+msgid "The workflow :name advances in the Chat"
+msgstr "Le workflow :name avance dans le Chat"
+
+msgctxt "button"
+msgid "See the conversation"
+msgstr "Voir la conversation"
+
+msgctxt "button"
+msgid "Open the Chat"
+msgstr "Ouvrir le Chat"
+
+msgctxt "button"
+msgid "Answer in the Chat"
+msgstr "Répondre dans le Chat"

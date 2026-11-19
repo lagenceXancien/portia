@@ -94,12 +94,6 @@
 		{% include "/snippets/project/todo.twig" %}
 		{% include "/snippets/project/know.twig" %}
 
-		{# The processes of a project, open from « À faire » or « … » until the Chat runs them. #}
-		<template x-if="activePanel === 'processes'">
-			<section class="flex flex-col gap-4 min-w-0" x-data="folderProcesses(folder.id)">
-				{% include "/snippets/processes.twig" %}
-			</section>
-		</template>
 	</div>
 
 		<modal-element name="work-folder-profile">

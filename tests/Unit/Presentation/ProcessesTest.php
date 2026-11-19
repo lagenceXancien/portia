@@ -1825,7 +1825,28 @@ final class ProcessesTest extends TestCase
         self::assertFalse(ProcessRuns::waitsFor(['status' => 'blocked', 'payload' => ['steps' => ['v' => ['status' => 'active', 'assignee' => 'me']]]], 'me'));
     }
 
-    private function engine(?WorkFolderTaskRepositoryInterface $tasks = null): array
+    /**
+     * Lot 11.4 of « Projets »: a workflow is followed in the Chat. Launched without a conversation (a Routine, an event
+     * of the project), it opens its own in its project; launched from the Chat, it opens none.
+     */
+    public function testAWorkflowLaunchedWithoutAConversationOpensItsOwn(): void
+    {
+        $threads = $this->createMock(\AgentWork\Infrastructure\Chat\WorkflowThread::class);
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine(null, $threads);
+        $steps->method('outcome')->willReturnCallback(static fn (array $node): ?string => $node['type'] === 'start' ? 'next' : null);
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), self::drawing());
+        $threads->expects(self::once())->method('open')
+            ->with(self::isType('string'), 'Brief', $folder, $owner)
+            ->willReturn('conversation-1');
+
+        $alone = $runs->launch($process['id'], $folder, $owner, alone: true);
+        $fromChat = $runs->launch($process['id'], $folder, $owner, conversationId: 'chat-1');
+
+        self::assertSame('conversation-1', $runs->view($alone)['conversation_id']);
+        self::assertSame('chat-1', $runs->view($fromChat)['conversation_id']);
+    }
+
+    private function engine(?WorkFolderTaskRepositoryInterface $tasks = null, ?\AgentWork\Infrastructure\Chat\WorkflowThread $threads = null): array
     {
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
         $schema = new Schema();
@@ -1850,6 +1871,7 @@ final class ProcessesTest extends TestCase
             $this->createMock(WorkFolderService::class),
             $users,
             $tasks ?? $this->createMock(WorkFolderTaskRepositoryInterface::class),
+            threads: $threads,
         );
 
         return [$runs, $templates, $folder, $owner, $steps, $store];
