@@ -12,7 +12,7 @@ use WorkFolder\Domain\Entities\WorkFolderEntity;
 
 /**
  * A process (trou n°13): blocks drawn on a canvas and joined by arrows, kept as a `process` record.
- * Blocks: start, task (a person's task), agent, approval (yes / no), client (the client's answer, yes / no),
+ * Blocks: start, task (a person's task), agent, approval (yes / no), client (an awaited answer, from anyone named, yes / no),
  * choice (a person picks one of named answers, 05/11), designate (a person picks who does what follows: that
  * person becomes a role later blocks give their work to, 05/11), if (decides yes or no alone from an answer of
  * the form at launch, 07/11), notify, wait, end. Checked here before it is
@@ -830,13 +830,16 @@ class ProcessTemplates
      */
     private static function clientConfig(array $config): array
     {
+        // Whose answer it is (19/11): anyone the process names, « the client » being only one of them.
+        $from = mb_substr(trim((string) ($config['from'] ?? '')), 0, 60);
+        $named = $from === '' ? [] : ['from' => $from];
         $due = max(0, min(365, (int) ($config['due_days'] ?? 0)));
         if ($due === 0) {
-            return [];
+            return $named;
         }
         $silent = (string) ($config['silent'] ?? '');
 
-        return ['due_days' => $due] + (in_array($silent, ['yes', 'no', 'refused'], true) ? ['silent' => $silent] : []);
+        return $named + ['due_days' => $due] + (in_array($silent, ['yes', 'no', 'refused'], true) ? ['silent' => $silent] : []);
     }
 
     private static function askConfig(array $config, string $label): array

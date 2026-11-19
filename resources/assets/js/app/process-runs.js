@@ -181,7 +181,7 @@ export const folderProcesses = (folderId) => ({
     }
   },
 
-  /** The client's answer received outside Portia (08/11), with what they said. */
+  /** An answer received outside Portia (08/11), with what was said. */
   async clientAnswered(run, nodeId, answer) {
     if (this.busy) return;
     this.busy = true;
@@ -326,7 +326,10 @@ export const folderProcesses = (folderId) => ({
       return __('Opens when: :event', { ':event': (Object.fromEntries(waitEvents())[item.node.config.when] || '').toLowerCase() });
     }
     if (step.status === 'active') {
-      if (item.node.type === 'client') return p__('process', 'Waiting for the client');
+      // An answer awaited from whoever the process names (19/11), « the client » being only one of them.
+      if (item.node.type === 'client') {
+        return item.node.config?.from ? __('Waiting for the answer of :who', { ':who': item.node.config.from }) : __('Waiting for an answer');
+      }
       if (item.node.type === 'agent') return p__('process', 'The Agent is working');
       if (item.node.type === 'wait') return p__('process', 'Waiting');
       // « At the same time » (07/11): its blocks are under way.
@@ -463,8 +466,21 @@ export const workflowCard = (part) => {
       const theirs = this.mine(item) || this.stands(run, item);
       return this.canChoose(run, item) || this.canShare(run, item) || this.canDesignate(run, item) || this.canAnswer(run, item)
         || (item.node.type === 'ask' && theirs)
+        // What the step made, opened from « À vous »: the document to write, the meeting's decided tasks.
+        || (['document', 'meeting'].includes(item.node.type) && theirs)
         || (item.node.type === 'client' && run.launcher_id === this.me)
         || (Boolean(item.node.config?.optional) && theirs);
+    },
+
+    /**
+     * What a step says beside it: « À vous, maintenant » on the reader's, with what it waits for when that says more
+     * than who has it (« waiting for the answers », « meeting planned … »).
+     */
+    meta(item) {
+      if (!this.mine(item)) return this.stateLabel(item);
+      const plain = [__('With :name', { ':name': item.step.assignee_name || '' }), p__('process', 'Under way')];
+      const label = this.stepLabel(item);
+      return [p__('process', 'Yours, now'), plain.includes(label) ? '' : label].filter(Boolean).join(' · ');
     },
 
     dot(item) {
