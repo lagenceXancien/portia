@@ -14,6 +14,18 @@ export function openProjectShare(detail) {
   window.dispatchEvent(new CustomEvent('project-share-open', { detail }));
 }
 
+/** « Invitation envoyée le 15 nov. » (mockup « Équipe »), under an invitation not taken up yet. */
+export function invitedText(invitation) {
+  const day = invitation.invited_at ? new Intl.DateTimeFormat(document.documentElement.lang || undefined, { day: 'numeric', month: 'short' }).format(new Date(invitation.invited_at * 1000)) : '';
+  return day ? __('Invitation sent on :date').replace(':date', day) : __('Invitation sent');
+}
+
+/** « Renvoyer »: the invitation goes again, as a new one with the same access. */
+export async function resendInvitation(folderId, invitation) {
+  await api.delete(`/access/work_folder/${folderId}/invitations/${invitation.id}`, { errorHandler: false });
+  await api.post(`/access/work_folder/${folderId}/invitations`, { email: invitation.email, role: String(invitation.role || 'editor').toLowerCase() }, { errorHandler: false });
+}
+
 const ROLE_TEXT = {
   VIEWER: () => __('Can view'),
   COMMENTER: () => __('Can comment'),
@@ -40,6 +52,13 @@ export function projectShare() {
     notice: '',
     failure: '',
     removed: null,
+    transferOpen: false,
+    transferTo: '',
+    transferArmed: false,
+    // A folder's « Qui voit ce dossier ? » (decision 5 of « Projets », mockup « Qui voit… »): a draft until « Enregistrer ».
+    choice: 'project',
+    keepIds: [],
+    draftPending: true,
 
     openFor(detail = {}) {
       if (!detail.id) return Promise.resolve();
@@ -56,6 +75,12 @@ export function projectShare() {
       this.notice = '';
       this.failure = '';
       this.removed = null;
+      this.transferOpen = false;
+      this.transferTo = '';
+      this.transferArmed = false;
+      this.choice = 'project';
+      this.keepIds = [];
+      this.draftPending = true;
       window.modal.open('project-share');
 
       return this.load();
@@ -75,6 +100,12 @@ export function projectShare() {
         .then(([state, projectState]) => {
           this.state = state;
           this.projectState = projectState;
+          // The draft starts from what is saved, once per opening (an invitation meanwhile keeps it).
+          if (this.draftPending) {
+            this.draftPending = false;
+            this.choice = state?.restricted ? 'restricted' : 'project';
+            this.keepIds = this.grants().map((grant) => String(grant.user.id));
+          }
           // The team's members and the page's header follow (teamMembers listens).
           window.dispatchEvent(new CustomEvent('resource-access-updated', {
             detail: { type: 'work_folder', id: this.target.id, state },
@@ -113,7 +144,7 @@ export function projectShare() {
       }
       if (this.kind === 'team') return __('They all see and change every project of the team.');
 
-      return __('The people you invite see the whole project.');
+      return __('The people you invite see the whole project, except the reserved folders.');
     },
 
     ownerId(state = this.state) {
@@ -138,6 +169,13 @@ export function projectShare() {
     /** The people invited here, the owner apart. */
     grants() {
       const ownerId = this.ownerId();
+      // The server shows who else has access only to who may share: a guest sees themself, with what they may do.
+      if (this.state && !this.state.grants) {
+        const me = window.Alpine?.store('user');
+        const role = this.state.access?.effective_role;
+
+        return me?.id && role && String(me.id) !== ownerId ? [{ user: { id: me.id, name: me.name, email: me.email }, role }] : [];
+      }
       return (this.state?.grants?.members || []).filter((grant) => String(grant.user.id) !== ownerId);
     },
 
@@ -161,6 +199,98 @@ export function projectShare() {
       return __(':list and :last').replace(':list', names.slice(0, -1).join(', ')).replace(':last', names[names.length - 1]);
     },
 
+    /** « Seulement certaines personnes » chosen in the draft. */
+    restrictedView() {
+      return this.choice === 'restricted';
+    },
+
+    /** The project's people, each with what they may do there; its creator first, always kept. */
+    projectPeopleWithRoles() {
+      const state = this.projectState;
+      if (!state) return [];
+      const ownerId = String(state.owner?.id || '');
+      const rows = state.owner ? [{ ...state.owner, role: 'MANAGER', owner: true }] : [];
+      (state.grants?.members || []).forEach((grant) => {
+        if (String(grant.user.id) !== ownerId) rows.push({ ...grant.user, role: grant.role, owner: false });
+      });
+
+      return rows;
+    },
+
+    hasFolderGrant(id) {
+      return this.grants().some((grant) => String(grant.user.id) === String(id));
+    },
+
+    keeps(person) {
+      return person.owner || this.keepIds.includes(String(person.id));
+    },
+
+    chooseRestricted() {
+      if (this.canShare()) this.choice = 'restricted';
+    },
+
+    openToProject() {
+      if (this.canShare()) this.choice = 'project';
+    },
+
+    toggleKeep(person) {
+      if (person.owner || this.saving) return;
+      const id = String(person.id);
+      this.keepIds = this.keepIds.includes(id) ? this.keepIds.filter((item) => item !== id) : [...this.keepIds, id];
+    },
+
+    /** Whether « Enregistrer » has something to save. */
+    folderDirty() {
+      const saved = this.state?.restricted ? 'restricted' : 'project';
+      if (this.choice !== saved) return true;
+      if (this.choice !== 'restricted') return false;
+      const granted = new Set(this.grants().map((grant) => String(grant.user.id)));
+      const people = this.projectPeopleWithRoles().filter((person) => !person.owner).map((person) => String(person.id));
+
+      return people.some((id) => granted.has(id) !== this.keepIds.includes(id));
+    },
+
+    /**
+     * « Enregistrer »: reserve the folder to the people ticked (they get it themselves, then what is shared above stops
+     * reaching it), change who keeps a reserved one, or let it follow its project again.
+     */
+    async saveFolder() {
+      if (this.saving || !this.canShare()) return;
+      if (!this.folderDirty()) {
+        window.modal.close();
+        return;
+      }
+      this.saving = true;
+      this.failure = '';
+      const people = this.projectPeopleWithRoles().filter((person) => !person.owner);
+      const role = (person) => String(person.role || 'VIEWER').toLowerCase();
+      try {
+        if (this.choice === 'project') {
+          await api.put(this.endpoint('/restriction'), { restricted: false }, { errorHandler: false });
+        } else if (!this.state?.restricted) {
+          const members = people.filter((person) => this.keepIds.includes(String(person.id))).map((person) => ({ id: person.id, role: role(person) }));
+          await api.put(this.endpoint('/restriction'), { restricted: true, members }, { errorHandler: false });
+        } else {
+          for (const person of people) {
+            const id = String(person.id);
+            if (this.keepIds.includes(id) && !this.hasFolderGrant(id)) {
+              await api.put(this.endpoint(`/members/${id}`), { role: role(person) }, { errorHandler: false });
+            } else if (!this.keepIds.includes(id) && this.hasFolderGrant(id)) {
+              await api.delete(this.endpoint(`/members/${id}`), { errorHandler: false });
+            }
+          }
+        }
+        window.dispatchEvent(new CustomEvent('project-share-moved', { detail: { id: this.target.id } }));
+        this.draftPending = true;
+        await this.load();
+        window.modal.close();
+      } catch (error) {
+        this.failure = error?.response?.data?.message || __('This folder could not be saved. Try again.');
+      } finally {
+        this.saving = false;
+      }
+    },
+
     /** Members of the workspace not here yet (nor, for a folder, already in its project). */
     available() {
       const taken = new Set([this.ownerId(), ...this.grants().map((grant) => String(grant.user.id))]);
@@ -180,6 +310,67 @@ export function projectShare() {
       const query = this.query.trim();
       return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(query) && this.matches().length === 0
         && !(this.state?.workspace_members || []).some((member) => String(member.email || '').toLowerCase() === query.toLowerCase());
+    },
+
+    /** Someone outside the workspace: the owner and managers of the workspace may invite them to it. */
+    canInviteOutside() {
+      return Boolean(this.state?.can_invite) && this.kind !== 'team';
+    },
+
+    /** Invited from outside and not joined yet: they get the access when they join. */
+    pending() {
+      return this.state?.pending || [];
+    },
+
+    inviteOutside() {
+      const email = this.query.trim().toLowerCase();
+      if (!this.outsider() || !this.canInviteOutside() || this.saving) return Promise.resolve();
+      this.saving = true;
+      this.failure = '';
+      this.notice = '';
+
+      return api.post(this.endpoint('/invitations'), { email, role: this.role.toLowerCase() }, { errorHandler: false })
+        .then(() => {
+          this.query = '';
+          this.notice = __(':email is invited to the workspace: the access comes when they join.').replace(':email', email);
+          return this.load();
+        })
+        .catch((error) => {
+          this.failure = error?.response?.data?.message || __('This person could not be invited. Try again.');
+        })
+        .finally(() => { this.saving = false; });
+    },
+
+    invitedText,
+
+    resend(invitation) {
+      if (!this.canShare() || this.saving) return Promise.resolve();
+      this.saving = true;
+      this.failure = '';
+
+      return resendInvitation(this.target.id, invitation)
+        .then(() => {
+          this.notice = __('Invitation sent again to :email.').replace(':email', invitation.email);
+        })
+        .catch(() => {
+          this.failure = __('The invitation could not be sent again. Try again.');
+        })
+        .finally(() => {
+          this.saving = false;
+          return this.load();
+        });
+    },
+
+    withdraw(invitation) {
+      if (!this.canShare() || this.saving) return Promise.resolve();
+      this.saving = true;
+
+      return api.delete(this.endpoint(`/invitations/${invitation.id}`), { errorHandler: false })
+        .then(() => this.load())
+        .catch(() => {
+          this.failure = __('This invitation could not be withdrawn. Try again.');
+        })
+        .finally(() => { this.saving = false; });
     },
 
     isPicked(member) {
@@ -297,6 +488,39 @@ export function projectShare() {
       } finally {
         this.saving = false;
       }
+    },
+
+    /** The owner may hand a project or a team to another member, who can then do anything with it. */
+    canTransfer() {
+      return this.kind !== 'folder' && Boolean(this.state?.access?.capabilities?.transfer);
+    },
+
+    transferCandidates() {
+      const ownerId = this.ownerId();
+      return (this.state?.workspace_members || []).filter((member) => String(member.id) !== ownerId);
+    },
+
+    /** Irreversible for whoever hands it over: a second click confirms, as the button says. */
+    transfer() {
+      const id = String(this.transferTo || '');
+      if (!id || !this.canTransfer() || this.saving) return Promise.resolve();
+      if (!this.transferArmed) {
+        this.transferArmed = true;
+        setTimeout(() => { this.transferArmed = false; }, 4000);
+        return Promise.resolve();
+      }
+      this.transferArmed = false;
+      this.saving = true;
+
+      return api.post(this.endpoint('/transfer'), { user_id: id })
+        .then(() => {
+          this.transferOpen = false;
+          this.transferTo = '';
+          this.notice = __('The ownership is handed over.');
+          window.dispatchEvent(new CustomEvent('project-share-moved', { detail: { id: this.target.id } }));
+          return this.load();
+        })
+        .finally(() => { this.saving = false; });
     },
 
     link() {

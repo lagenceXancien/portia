@@ -13,6 +13,8 @@
     references  true to list the reference zones
     cinema      true for the cinema section
     styles      true for the style row
+    project     true for « Ranger dans » and « Avec le style du projet »
+    plan        the Studio: imagine, video or composer
 #}
 <div class="hidden min-h-0 flex-col gap-6 group-data-[key=settings]/sidebar:flex px-4 pb-6 grow" data-pane="settings">
 	<div class="flex h-head shrink-0 items-center justify-between gap-2 border-b border-line-dimmed">
@@ -60,6 +62,10 @@
 			</template>
 
 			{% include "/snippets/studio-options-fields.twig" %}
+
+			{% if project|default(false) %}
+				{% include "/snippets/studio-project-settings.twig" %}
+			{% endif %}
 
 			{% if styles|default(false) %}
 				<template x-if="stylesEnabled()">

@@ -20,6 +20,8 @@ import { cinemaWheelView } from './cinema-wheel.js';
 import { selectionText } from '../base/selection';
 import { ItemState } from './item-state';
 import { accessSummary } from './access-summary.js';
+import { readProjectStyle } from './studio-project.js';
+import { libraryWorkFolderLinkBindings } from './library-work-folder-link.js';
 import {
     appendReasoningToFormData,
     conversationPath,
@@ -574,6 +576,8 @@ export function chat() {
         // Des images de la Bibliothèque jointes par identifiant (library-attachments.js).
         ...libraryAttachmentsState(),
         ...libraryAttachmentsMethods,
+        // « Ranger ailleurs » under what a message made (mockup « Chat », lot 2 of « Projets »).
+        ...libraryWorkFolderLinkBindings(),
 
         // Le mode Studio : les pastilles du Studio Image ou Vidéo dans le composeur. Leurs
         // réglages partent avec le message ; l'outil du chat ou l'Agent les applique.
@@ -2225,7 +2229,10 @@ ${edit.text}`;
             if (workFolderId) {
                 this.workFolderId = workFolderId;
                 this.resolveWorkFolderSelection(workFolderId);
+                // Opened from « Créer » with « Avec le style du projet ».
+                this.loadProjectStyle(workFolderId, url.searchParams.get('project_style') === '1');
             }
+            this.$watch('selectedWorkFolderId', (id) => this.loadProjectStyle(id));
 
             if (query) {
                 this.prompt = query;
@@ -2560,6 +2567,26 @@ ${edit.text}`;
                     'ti ti-alert-square-rounded'
                 );
             }
+        },
+
+        // « Style du projet » (lot 8 of « Projets »): the chosen project's style, off until turned on.
+        projectStyle: null,
+        withProjectStyle: false,
+        projectStyleFor: null,
+        // A host whose page was made with the style (the Editor) starts the chip on.
+        projectStyleOn: options.projectStyleOn || null,
+
+        loadProjectStyle(id, turnOn = false) {
+            if (id === this.projectStyleFor) return;
+            this.projectStyleFor = id;
+            this.projectStyle = null;
+            this.withProjectStyle = false;
+            if (!id) return;
+            readProjectStyle(id).then((style) => {
+                if (this.projectStyleFor !== id) return;
+                this.projectStyle = style;
+                this.withProjectStyle = Boolean(style) && (turnOn || Boolean(this.projectStyleOn?.()));
+            });
         },
 
         get selectedWorkFolderId() {
@@ -4181,6 +4208,7 @@ ${edit.text}`;
 
             if (selectedWorkFolderId) {
                 data.append('work_folder_id', selectedWorkFolderId);
+                if (this.withProjectStyle && this.projectStyle) data.append('project_style', '1');
             }
 
             if (this.showsAgentControls()) {

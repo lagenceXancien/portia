@@ -4,6 +4,11 @@
 
 		/* Generations no media card already draws (history written before the
 		   card existed, or a pruned tool part), so none is shown twice. */
+		/** What the message made that is filed in the conversation's project (mockup « Chat », lot 2 of « Projets »). */
+		get filedMedia() {
+			return ({{ ref }}.items || []).filter(i => i?.id && ['image', 'video', 'composition', 'speech'].includes(i.object));
+		},
+
 		get unclaimedItems() {
 			const claimed = new Set(
 				({{ ref }}.parts || [])
@@ -1104,6 +1109,22 @@
 						</div>
 					</template>
 				</div>
+			</template>
+
+			{# « Rangées dans Promo de Noël · 12 crédits · Ranger ailleurs » (mockup « Chat », lot 2 of « Projets »). #}
+			<template x-if="!editing && !{{ ref }}.isProcessing && filedMedia.length > 0 && $data.selectedWorkFolderId && $data.workFolder?.name && typeof $data.openWorkFolderLinkModal === 'function'">
+				<p class="flex flex-wrap gap-x-2 gap-y-1 items-center text-xs text-content-dimmed" data-testid="message-filed">
+					<i class="ti ti-folder"></i>
+					<span>
+						<span x-text="filedMedia.length > 1 ? `{{ p__('several', 'Filed in')|e('js') }}` : `{{ __('Filed in')|e('js') }}`"></span>
+						<a :href="`/app/work-folders/${$data.selectedWorkFolderId}`" class="font-semibold text-content hover:underline" x-text="$data.workFolder.name"></a>
+					</span>
+					<template x-if="Number({{ ref }}.cost) > 0">
+						<span x-text="'· ' + `{{ __(':count credits')|e('js') }}`.replace(':count', Math.round(Number({{ ref }}.cost)).toLocaleString())"></span>
+					</template>
+					<span>·</span>
+					<button type="button" class="underline underline-offset-2 hover:text-content" @click="openWorkFolderLinkModal(filedMedia[0], filedMedia)">{{ __('File elsewhere') }}</button>
+				</p>
 			</template>
 
 			{# Mobilisé par le chat, l'Agent porte ses demandes et ses suites dans son bloc. #}

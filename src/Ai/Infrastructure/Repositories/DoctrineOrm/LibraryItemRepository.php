@@ -13,6 +13,7 @@ use Ai\Domain\Entities\DocumentEntity;
 use Ai\Domain\Entities\ImageEntity;
 use Ai\Domain\Entities\IsolatedVoiceEntity;
 use Ai\Domain\Entities\MemoryEntity;
+use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\Entities\SpeechEntity;
 use Ai\Domain\Entities\TranscriptionEntity;
 use Ai\Domain\Entities\VideoEntity;
@@ -439,6 +440,28 @@ class LibraryItemRepository extends AbstractRepository implements
 
             $qb->andWhere(self::ALIAS . '.memoryHash = :memoryHash')
                 ->setParameter(':memoryHash', $hash, Types::STRING);
+        });
+    }
+
+    #[Override]
+    public function onlyCreations(): static
+    {
+        return $this->filter(static function (QueryBuilder $qb) {
+            // After filterByType() the query reads one kind only: keep the part that concerns it.
+            $root = $qb->getRootEntities()[0] ?? self::ENTITY_CLASS;
+            $spoken = sprintf(
+                'EXISTS (SELECT creation_message.id.value FROM %s creation_message WHERE creation_message.conversation = %s)',
+                MessageEntity::class,
+                self::ALIAS,
+            );
+            if ($root === MemoryEntity::class) {
+                $qb->andWhere('1 = 0');
+            } elseif ($root === ConversationEntity::class) {
+                $qb->andWhere($spoken);
+            } elseif (is_a(ConversationEntity::class, $root, true)) {
+                $qb->andWhere(self::ALIAS . ' NOT INSTANCE OF ' . MemoryEntity::class)
+                    ->andWhere(self::ALIAS . ' NOT INSTANCE OF ' . ConversationEntity::class . ' OR ' . $spoken);
+            }
         });
     }
 

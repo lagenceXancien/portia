@@ -1,4 +1,4 @@
-{# « Tout » (lot 3 of « Projets », 18/11): the project's folders, then what it holds, the latest first, whatever made
+{# « Tout » (lot 3 of « Projets », 18/11): the project's folders (a row of chips on a phone, mockup « Mobile — Projet »), then what it holds, the latest first, whatever made
    it. A creation dragged onto a folder (or a folder of the path) is filed there; the move says first who would gain
    or lose access. ⇧ + click, or a tile's box, picks several: « Ranger dans… », « Télécharger », « Supprimer ». #}
 <section class="flex flex-col gap-4 min-w-0" x-show="activePanel === 'all'" data-testid="project-all" @keydown.escape.window="selected = []">
@@ -36,7 +36,9 @@
 				{% endfor %}
 			</div>
 
-			{% include "/snippets/project/add-menu.twig" %}
+			{% if can_create %}
+				{% include "/snippets/project/add-menu.twig" %}
+			{% endif %}
 		</div>
 	</template>
 
@@ -44,14 +46,15 @@
 		{% include "/snippets/project/empty.twig" %}
 	</template>
 
-	<ul class="grid grid-cols-2 gap-3 lg:grid-cols-4" x-show="children.length > 0">
+	<ul class="flex overflow-x-auto gap-2 [scrollbar-width:none] md:grid md:grid-cols-2 md:gap-3 lg:grid-cols-4" x-show="children.length > 0">
 		<template x-for="child in children" :key="child.id">
-			<li>
-				<a :href="child.href || `app/work-folders/${child.id}`" class="flex gap-3 items-center px-3 h-11 text-sm box hover:border-line" data-testid="project-folder"
+			<li class="shrink-0 md:shrink">
+				<a :href="child.href || `app/work-folders/${child.id}`" class="flex gap-2 items-center px-3 h-9 text-sm rounded-xl md:gap-3 md:h-11 box hover:border-line" data-testid="project-folder"
 					:class="dropTarget === child.id ? 'border-content bg-intermediate' : ''"
 					@dragover="dragOver(child, $event)" @dragleave="dropTarget = null" @drop.prevent="dropCard(child)">
-					<i class="text-lg ti ti-folder text-content-dimmed"></i>
-					<span class="font-semibold truncate grow" x-text="child.name"></span>
+					<i class="text-base md:text-lg ti ti-folder text-content-dimmed"></i>
+					<span class="font-semibold truncate max-w-40 md:max-w-none md:grow" x-text="child.name"></span>
+					<i class="ti ti-lock text-content-dimmed" x-show="child.restricted" x-tooltip.raw="{{ __('Reserved to certain people') }}"></i>
 					<span class="text-xs text-content-dimmed" x-show="childCounts[child.id] !== undefined" x-text="childCounts[child.id]"></span>
 				</a>
 			</li>

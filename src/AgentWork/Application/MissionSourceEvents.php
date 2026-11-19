@@ -69,7 +69,10 @@ final class MissionSourceEvents
         }
         $source = ['type' => 'work_folder', 'id' => (string) $folder->getId()];
         $context = ['title' => $folder->getName()];
-        $this->emit(RoutineEvents::FOLDER_CREATED, $parent, $source, (string) $folder->getId(), $context);
+        // A project made in a team is « a project is created » for the team's routines; a folder inside a project
+        // stays « a folder is created » (« Projets », 18/11).
+        $type = $folder->isProjet() ? RoutineEvents::PROJECT_CREATED : RoutineEvents::FOLDER_CREATED;
+        $this->emit($type, $parent, $source, (string) $folder->getId(), $context);
     }
 
     /**
@@ -105,8 +108,10 @@ final class MissionSourceEvents
             error_log('routine event ' . $type . ': ' . $error->getMessage());
         }
         // The processes that start alone (07/11) hear it on the folder it is about: the new one, when created.
-        $target = $type === RoutineEvents::FOLDER_CREATED ? (string) $source['id'] : (string) $folder->getId();
-        $this->processEvent($type, $folder, $target, $version);
+        // They tell a project from a folder themselves (`folder_type`), so a project is « folder.created » to them.
+        $created = in_array($type, [RoutineEvents::FOLDER_CREATED, RoutineEvents::PROJECT_CREATED], true);
+        $target = $created ? (string) $source['id'] : (string) $folder->getId();
+        $this->processEvent($created ? RoutineEvents::FOLDER_CREATED : $type, $folder, $target, $version);
     }
 
     /** An event a process may start on (07/11), heard once by the processes of the workspace. */

@@ -88,13 +88,12 @@
 			{# Title. Reads as plain text until hovered, becomes a field on
 			   click — the rename is the same commitRename() the sidebar uses. #}
 			<div class="min-w-0 flex-1" data-head-title>
-				{% if not library_item %}
-				<template x-if="{{ shown_item }}">
+				{# Plain text, too, for an item its reader may not rename. #}
+				<template x-if="{{ library_item ? shown_item ~ ' && !canRename(item)' : shown_item }}">
 					<span class="block max-w-full truncate px-2 py-1 text-sm border border-transparent" x-text="{{ head_config.title|default('item.title') }}"></span>
 				</template>
-				{% endif %}
 
-				<template x-if="{{ library_item ? shown_item ~ ' && !isRenaming' : 'false' }}">
+				<template x-if="{{ library_item ? shown_item ~ ' && !isRenaming && canRename(item)' : 'false' }}">
 					<button type="button"
 						class="max-w-full truncate rounded-lg px-2 py-1 text-start text-sm transition-colors border border-transparent hover:border-line hover:bg-intermediate hover:text-intermediate-content"
 						:class="item.title ? '' : 'text-content-dimmed'"
@@ -214,13 +213,15 @@
 				{# Embedded in the chat's Canvas (02/10), the page is the Canvas document's own: its name is the
 				   document's, and it is not deleted from there. #}
 				{% if library_item and not embedded|default(false) %}
-				<li>
-					<button type="button" class="menu-item" @click="startRename(menu)">
-						<i class="ti ti-pencil"></i>
-						{{ p__('button', 'Rename') }}
-						<kbd dir="ltr" x-text="shortcuts.hint('item_rename')"></kbd>
-					</button>
-				</li>
+				<template x-if="canRename(menu)">
+					<li>
+						<button type="button" class="menu-item" @click="startRename(menu)">
+							<i class="ti ti-pencil"></i>
+							{{ p__('button', 'Rename') }}
+							<kbd dir="ltr" x-text="shortcuts.hint('item_rename')"></kbd>
+						</button>
+					</li>
+				</template>
 				{% endif %}
 
 				<template x-if="menu.is_temporary">
@@ -270,13 +271,15 @@
 
 				{# Avatawork: a tool with nothing to delete sets delete_modal: false. #}
 				{% if head_config.delete_modal and not embedded|default(false) %}
-				<li>
-					<button type="button" class="menu-item text-failure" @click="confirmRemove(menu)">
-						<i class="ti ti-trash"></i>
-						{{ p__('button', 'Delete') }}
-						<kbd dir="ltr" x-text="shortcuts.hint('item_delete')"></kbd>
-					</button>
-				</li>
+				<template x-if="canRemove(menu)">
+					<li>
+						<button type="button" class="menu-item text-failure" @click="confirmRemove(menu)">
+							<i class="ti ti-trash"></i>
+							{{ p__('button', 'Delete') }}
+							<kbd dir="ltr" x-text="shortcuts.hint('item_delete')"></kbd>
+						</button>
+					</li>
+				</template>
 				{% endif %}
 				{% endif %}
 			</ul>

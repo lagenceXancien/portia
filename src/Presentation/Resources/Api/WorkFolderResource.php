@@ -70,12 +70,13 @@ class WorkFolderResource implements JsonSerializable
             'ancestors' => $ancestors,
             // Inside another folder, seen or not: a folder shared alone is not its guest's project (lot 5).
             'nested' => $folder->getParent() !== null,
+            'restricted' => $folder->isRestricted(),
             'depth' => count($folder->getAncestors()),
             'root_project' => $rootProject ? [
                 'id' => (string) $rootProject->getId(),
                 'name' => $rootProject->getName(),
             ] : null,
-            // A Projet's profile and brand kit (former client profile; its style comes with lot 8).
+            // A Projet's profile and its style (the brand kit, lot 8 of « Projets »).
             'client_profile' => $folder->isProjet() ? [
                 'id' => (string) $folder->getId(),
                 'name' => $folder->getName(),
