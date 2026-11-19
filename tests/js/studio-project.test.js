@@ -2,11 +2,11 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ get: vi.fn() }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 
-vi.mock('../../resources/assets/js/app/api.js', () => ({ default: { get: mocks.get } }));
+vi.mock('../../resources/assets/js/app/api.js', () => ({ default: { get: mocks.get, post: mocks.post } }));
 
-import { readProjectStyle, studioProjectField, studioProjectStore } from '../../resources/assets/js/app/studio-project.js';
+import { fileInProject, readProjectStyle, studioProjectField, studioProjectStore } from '../../resources/assets/js/app/studio-project.js';
 
 const paths = [
   { id: 'team-1', name: 'Marketing', type: 'team', path: 'Marketing' },
@@ -89,5 +89,18 @@ describe('the project a Studio files in (lot 2 of « Projets »)', () => {
     store.fromAddress();
     await vi.waitFor(() => expect(store.id).toBe('p-2'));
     expect(store.path).toBe('Marketing / Launch / Visuals');
+  });
+});
+
+describe('a creation made in the Editor or the Visual Studio (« Projets », 19/11)', () => {
+  it('is filed in its project, the move previewed then confirmed, not just linked', async () => {
+    mocks.post.mockReset().mockImplementation((url) => Promise.resolve({ data: url.endsWith('/move-preview') ? { fingerprint: 'fp-1' } : {} }));
+
+    await fileInProject('img-1', 'p-1');
+
+    expect(mocks.post.mock.calls.map(([url, body]) => [url, body])).toEqual([
+      ['/access/library_item/img-1/move-preview', { folder_id: 'p-1' }],
+      ['/access/library_item/img-1/move', { folder_id: 'p-1', fingerprint: 'fp-1' }],
+    ]);
   });
 });

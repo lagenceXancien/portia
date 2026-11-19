@@ -65,6 +65,32 @@ final class CreditConsumptionTest extends TestCase
         self::assertSame(700.0, $service->workspaceTotal(self::WS, new DateTimeImmutable('2026-10-01'), new DateTimeImmutable('2026-10-31')));
     }
 
+    /** « Projets », 19/11: a web page imported into a project counts there, on the day it was last read. */
+    public function testAWebPageImportedIntoAProjectCountsThere(): void
+    {
+        $db = $this->database();
+        $bytes = fn (string $id): string => Uuid::fromString($id)->getBytes();
+        $page = Uuid::uuid7()->getBytes();
+        $db->insert('data_unit', ['id' => $page, 'workspace_id' => $bytes(self::WS), 'user_id' => $bytes(self::AWA), 'title' => 'Tarifs du concurrent',
+            'used_credit_count' => 12.5, 'created_at' => '2026-09-20 10:00:00', 'updated_at' => '2026-10-04 10:00:00'],
+            ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY, 'user_id' => ParameterType::BINARY]);
+        $db->insert('work_folder_link', ['folder_id' => $bytes(self::SUB), 'type' => 'source', 'resource_id' => $page],
+            ['folder_id' => ParameterType::BINARY, 'resource_id' => ParameterType::BINARY]);
+        $free = Uuid::uuid7()->getBytes(); // read for nothing: not an entry
+        $db->insert('data_unit', ['id' => $free, 'workspace_id' => $bytes(self::WS), 'user_id' => $bytes(self::AWA), 'title' => 'Gratuit',
+            'used_credit_count' => 0, 'created_at' => '2026-10-04 10:00:00', 'updated_at' => null],
+            ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY, 'user_id' => ParameterType::BINARY]);
+        $db->insert('work_folder_link', ['folder_id' => $bytes(self::SUB), 'type' => 'source', 'resource_id' => $free],
+            ['folder_id' => ParameterType::BINARY, 'resource_id' => ParameterType::BINARY]);
+
+        $entries = (new CreditConsumption($db))->entries(self::WS, new DateTimeImmutable('2026-10-01'), new DateTimeImmutable('2026-10-31'));
+
+        self::assertCount(1, $entries);
+        self::assertSame(['source', 12.5, self::SUB, self::AWA, 'Tarifs du concurrent'],
+            [$entries[0]['kind'], $entries[0]['credits'], $entries[0]['folder_id'], $entries[0]['user_id'], $entries[0]['title']]);
+        self::assertSame([], (new CreditConsumption($db))->entries(self::WS, new DateTimeImmutable('2026-09-01'), new DateTimeImmutable('2026-09-30')));
+    }
+
     private function database(): Connection
     {
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
@@ -73,6 +99,8 @@ final class CreditConsumptionTest extends TestCase
         $db->executeStatement('CREATE TABLE agent_work_record (id TEXT, kind TEXT, workspace_id TEXT, owner_id TEXT, payload TEXT, created_at INTEGER)');
         $db->executeStatement('CREATE TABLE work_folder_closure (workspace_id BLOB, ancestor_folder_id BLOB, descendant_folder_id BLOB, depth INTEGER)');
         $db->executeStatement('CREATE TABLE stat (discr TEXT, workspace_id BLOB, date TEXT, metric REAL)');
+        $db->executeStatement('CREATE TABLE data_unit (id BLOB, workspace_id BLOB, user_id BLOB, title TEXT, used_credit_count REAL, created_at TEXT, updated_at TEXT)');
+        $db->executeStatement('CREATE TABLE work_folder_link (folder_id BLOB, type TEXT, resource_id BLOB)');
 
         return $db;
     }
