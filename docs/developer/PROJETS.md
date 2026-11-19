@@ -217,6 +217,20 @@ coûte rien. La même fenêtre liste alors ce qui a été mis, coché ; « Ouvri
 projet » retire ce qui est décoché (la tâche, ou le texte à la corbeille, où il
 reste compté) et ouvre le projet. La fenêtre ne se ferme pas entre les deux.
 
+## Les workflows dans le Chat (lot 11)
+
+Règle d'Yves (17/11) : un projet ne lance rien, tout se lance, se suit et se valide dans le Chat (écrans 19 à 21 de
+la maquette).
+
+- 11.1 (19/11) : l'outil du Chat `workflow` (`AgentWork\Infrastructure\Chat\WorkflowTool`, offert par
+  `WorkflowToolProvider` dans toute conversation) liste les workflows publiés que la personne peut lancer avec
+  leurs questions de lancement, lance dans le projet de la conversation (mêmes droits que la page du projet), dit où
+  en sont les workflows du projet et arrête un workflow. Le workflow retient sa conversation
+  (`conversation_id` dans le `process_run`). La conversation montre sa carte (`snippets/chat/workflow-card.twig`,
+  `workflowCard()`), relue toutes les 20 s tant qu'il avance, avec « … › Arrêter ».
+- Le composant d'un workflow en cours (`folderProcesses`, ses étapes, leurs libellés et leurs gestes) vit dans
+  `resources/assets/js/app/process-runs.js`, partagé par le panneau Processus du projet et la carte du Chat.
+
 ## Retiré
 
 | Lot | Quoi | Restes en base |

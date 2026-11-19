@@ -52011,3 +52011,20 @@ msgstr "Le projet est déjà à cet endroit."
 
 msgid "Web pages"
 msgstr "Pages web"
+
+msgctxt "label"
+msgid "Workflow actions"
+msgstr "Actions du workflow"
+
+msgctxt "process"
+msgid "Yours, now"
+msgstr "À vous, maintenant"
+
+msgid "This workflow can no longer be read here."
+msgstr "Ce workflow ne peut plus être lu ici."
+
+msgid "Looked at the workflows"
+msgstr "A consulté les workflows"
+
+msgid "Working on the workflow…"
+msgstr "Travail sur le workflow…"

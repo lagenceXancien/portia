@@ -1,0 +1,55 @@
+{# A workflow launched from the Chat (workflow tool, lot 11.1 of « Projets », screen 19): its name, who launched it and
+   where it stands, its steps with who does them, and « … › Stop ». Read live by workflowCard() (process-runs.js). #}
+<section x-data="workflowCard(group.part)" class="box flex flex-col max-w-2xl text-sm" data-density="compact" data-testid="workflow-card" :aria-label="run ? run.name : ''">
+	<template x-if="run">
+		<div class="flex flex-col gap-2">
+			<div class="flex gap-3 items-center min-w-0">
+				<span class="grid place-items-center size-8 rounded-lg shrink-0 bg-line-dimmed text-content-dimmed" aria-hidden="true">
+					<i class="ti ti-sitemap text-base"></i>
+				</span>
+				<span class="flex flex-col min-w-0 grow">
+					<span class="font-semibold truncate" x-text="run.name"></span>
+					<span class="text-xs truncate text-content-dimmed"
+						x-text="[`{{ __('Launched on :date')|e('js') }}`.replace(':date', date(run.started_at)), `{{ __(':done of :total')|e('js') }}`.replace(':done', progress(run).done).replace(':total', progress(run).total), isPast(run) ? runLabel(run) : ''].filter(Boolean).join(' · ')"></span>
+				</span>
+				<span class="hidden gap-0.5 items-center sm:flex" aria-hidden="true">
+					<template x-for="item in progress(run).items" :key="item.node.id">
+						<i class="block w-5 h-1 rounded-full" :class="{ done: 'bg-content', now: 'bg-accent', todo: 'bg-line' }[dot(item)]"></i>
+					</template>
+				</span>
+				<template x-if="!isPast(run)">
+					<div class="relative shrink-0" @click.outside="menuOpen = false" @keydown.escape.window="menuOpen = false">
+						<button type="button" class="button button-xs button-outline icon-only" :aria-expanded="menuOpen" aria-label="{{ p__('label', 'Workflow actions') }}" @click="menuOpen = !menuOpen" data-testid="workflow-card-menu">
+							<i class="ti ti-dots"></i>
+						</button>
+						<div class="z-20 menu min-w-40 end-0" :data-open="menuOpen ? '' : null">
+							<ul>
+								<li><button type="button" class="menu-item text-failure" :disabled="busy" @click="stop()" data-testid="workflow-card-stop"><i class="ti ti-player-stop"></i>{{ p__('button', 'Stop') }}</button></li>
+							</ul>
+						</div>
+					</div>
+				</template>
+			</div>
+
+			<ol class="flex flex-col pt-1 border-t border-line-dimmed">
+				<template x-for="item in steps(run)" :key="item.node.id">
+					<li class="flex gap-3 items-center py-1.5 min-h-10" data-testid="workflow-card-step">
+						<span class="grid place-items-center rounded-full size-5 shrink-0" aria-hidden="true"
+							:class="{ done: 'bg-content text-main', now: 'bg-accent ring-4 ring-accent/25', todo: 'border-[1.6px] border-line' }[dot(item)]">
+							<i class="text-xs ti ti-check" x-show="dot(item) === 'done'"></i>
+						</span>
+						<span class="min-w-0 grow break-words" :class="{ 'font-semibold': dot(item) === 'now', 'text-content-dimmed': dot(item) === 'todo' }" x-text="title(item.node)"></span>
+						<span class="text-xs text-end shrink-0 max-w-[50%]" :class="mine(item) ? 'font-semibold' : 'text-content-dimmed'"
+							x-text="mine(item) ? `{{ p__('process', 'Yours, now')|e('js') }}` : stateLabel(item)"></span>
+					</li>
+				</template>
+			</ol>
+		</div>
+	</template>
+	<template x-if="!run && !loading">
+		<p class="text-content-dimmed">{{ __('This workflow can no longer be read here.') }}</p>
+	</template>
+	<template x-if="!run && loading">
+		<div class="h-10 rounded-lg loading"></div>
+	</template>
+</section>
