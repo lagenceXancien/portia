@@ -242,6 +242,47 @@ class ProcessRuns
         return self::countRuns($this->store->list(self::KIND, $workspaceId, null, 500), $me);
     }
 
+    /**
+     * The runs under way that concern « $me » (lot 11.3 of « Projets », the Chat's home): launched by them, or with a
+     * step waiting for them; newest first.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function mine(string $workspaceId, string $me, int $limit = 10): array
+    {
+        $mine = [];
+        // ponytail: among the 500 latest runs, as figures(); an older run under way is not listed.
+        foreach ($this->store->list(self::KIND, $workspaceId, null, 500) as $run) {
+            if (!in_array($run['status'], ['active', 'blocked'], true)) {
+                continue;
+            }
+            if (($run['payload']['launcher_id'] ?? '') === $me || self::waitsFor($run, $me)) {
+                $mine[] = $run;
+            }
+            if (count($mine) >= $limit) {
+                break;
+            }
+        }
+
+        return $mine;
+    }
+
+    /** A step of the run under way waits for « $me », alone or among others (06/11). */
+    public static function waitsFor(array $run, string $me): bool
+    {
+        if (($run['status'] ?? '') !== 'active') {
+            return false;
+        }
+        foreach ((array) ($run['payload']['steps'] ?? []) as $step) {
+            $for = (array) ($step['assignees'] ?? [$step['assignee'] ?? null]);
+            if (($step['status'] ?? '') === 'active' && in_array($me, $for, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** Its steps, each one under way with its next reminder (lot 4, 16/11): the folder says « reminder on … ». */
     private static function withReminders(array $run): array
     {
