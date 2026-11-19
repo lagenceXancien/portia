@@ -527,9 +527,19 @@ export const workflowCard = (part) => {
       return ['active', 'blocked'].includes(item.step?.status) ? 'now' : 'todo';
     },
 
-    stop() {
+    /** « … › Stop », in the Chat's word: a workflow (Yves's, for the processes). */
+    async stop() {
       this.menuOpen = false;
-      this.answer(this.run, '', 'cancel');
+      if (this.busy || !await confirmWindow({ heading: p__('heading', 'Stop the workflow'), message: __('Stop this workflow? The tasks already given stay.'), confirm: p__('button', 'Stop') })) return;
+      this.busy = true;
+      try {
+        await api.post(`/processes/runs/${this.runId}/cancel`, { node: '' }, { errorHandler: false });
+        await this.load();
+      } catch (error) {
+        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+      } finally {
+        this.busy = false;
+      }
     },
   };
 };

@@ -14,7 +14,7 @@
 				</span>
 				<span class="hidden gap-0.5 items-center sm:flex" aria-hidden="true">
 					<template x-for="item in progress(run).items" :key="item.node.id">
-						<i class="block w-5 h-1 rounded-full" :class="{ done: 'bg-content', now: 'bg-accent', todo: 'bg-line' }[dot(item)]"></i>
+						<i class="block w-5 h-1 rounded-full" :class="{ done: 'bg-content', now: 'bg-accent/60', todo: 'bg-line' }[dot(item)]"></i>
 					</template>
 				</span>
 				<template x-if="!isPast(run)">
@@ -35,8 +35,10 @@
 				<template x-for="item in steps(run)" :key="item.node.id">
 					<li class="flex gap-3 items-center py-1.5 min-h-10" data-testid="workflow-card-step">
 						<span class="grid place-items-center rounded-full size-5 shrink-0" aria-hidden="true"
-							:class="{ done: 'bg-content text-main', now: 'bg-accent ring-4 ring-accent/25', todo: 'border-[1.6px] border-line' }[dot(item)]">
+							:class="{ done: 'bg-content text-main', now: 'border-2 border-accent ring-4 ring-accent/20', todo: 'border-[1.6px] border-line' }[dot(item)]">
 							<i class="text-xs ti ti-check" x-show="dot(item) === 'done'"></i>
+							{# The step under way: a ring and its centre, told apart from a done step whatever the accent colour. #}
+							<i class="block rounded-full size-2 bg-accent" x-show="dot(item) === 'now'"></i>
 						</span>
 						<span class="min-w-0 grow break-words" :class="{ 'font-semibold': dot(item) === 'now', 'text-content-dimmed': dot(item) === 'todo' }" x-text="title(item.node)"></span>
 						<span class="text-xs text-end shrink-0 max-w-[50%]" :class="mine(item) ? 'font-semibold' : 'text-content-dimmed'"
