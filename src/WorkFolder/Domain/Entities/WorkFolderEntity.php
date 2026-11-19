@@ -91,10 +91,6 @@ class WorkFolderEntity
     #[ORM\OneToMany(targetEntity: WorkFolderLinkEntity::class, mappedBy: 'folder', cascade: ['persist', 'remove'])]
     private Collection $links;
 
-    /** @var Collection<int,WorkFolderWorkEntity> */
-    #[ORM\OneToMany(targetEntity: WorkFolderWorkEntity::class, mappedBy: 'folder', cascade: ['persist', 'remove'])]
-    private Collection $works;
-
     /** @var Collection<int,WorkFolderTaskEntity> */
     #[ORM\OneToMany(targetEntity: WorkFolderTaskEntity::class, mappedBy: 'folder', cascade: ['persist', 'remove'])]
     private Collection $tasks;
@@ -115,7 +111,6 @@ class WorkFolderEntity
         $this->children = new ArrayCollection();
         $this->items = new ArrayCollection();
         $this->links = new ArrayCollection();
-        $this->works = new ArrayCollection();
         $this->tasks = new ArrayCollection();
     }
 
@@ -330,14 +325,6 @@ class WorkFolderEntity
     public function getLinks(): Traversable
     {
         return $this->links->getIterator();
-    }
-
-    /**
-     * @return Traversable<WorkFolderWorkEntity>
-     */
-    public function getWorks(): Traversable
-    {
-        return $this->works->getIterator();
     }
 
     /**

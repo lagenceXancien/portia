@@ -230,7 +230,7 @@ const alpineComponentLoaders = [
         load: () => import('./editor.js').then(({ editorView }) => editorView()),
     },
     {
-        names: ['projectsList', 'workFolderDetail', 'alertStop', 'folderTracking', 'folderProcesses', 'teamMembers', 'projectShare'],
+        names: ['projectsList', 'workFolderDetail', 'alertStop', 'folderProcesses', 'teamMembers', 'projectShare'],
         load: () => import('./work-folder.js').then(({ workFolderView }) => workFolderView()),
     },
     {
@@ -250,8 +250,8 @@ const alpineComponentLoaders = [
         load: () => import('./consumption.js').then(({ consumptionView }) => consumptionView()),
     },
     {
-        names: ['watchApp'],
-        load: () => import('./veille.js').then(({ watchView }) => watchView()),
+        names: ['routinesApp'],
+        load: () => import('./routines.js').then(({ routinesView }) => routinesView()),
     },
     {
         names: ['palette', 'navProjects'],

@@ -55,7 +55,9 @@ ce qui lit encore les liens (contexte des Agents, kit de marque, Routines
 ## La page d'un projet
 
 Lot 3 (18/11). `templates/app/work-folder.twig` montre trois onglets pour un
-dossier `project`, une page d'équipe sinon (ses onglets restent jusqu'au lot 4).
+dossier `project`. Une équipe n'a plus de page (lot 10) : son adresse
+`/app/work-folders/{id}` mène à sa section de la liste (`/app/work-folders#team-{id}`),
+où s'ouvre « Gérer l'équipe ».
 Le script des onglets est `resources/assets/js/app/project-page.js`
 (`projectPage()`, mêlé à `workFolderDetail`), les gabarits sont sous
 `resources/views/snippets/project/`.
@@ -230,19 +232,21 @@ reste compté) et ouvre le projet. La fenêtre ne se ferme pas entre les deux.
 | 3 (18/11) | Ancienne page d'un projet : vue d'ensemble, onglets Contenus (documents, canvas, mémoire, liens) et Activité, liste des tâches avec filtres « Encore ouvertes / En attente / Faites », « Les miennes », la saisie détaillée (responsable, dates, priorité, élément joint) et « Monter / Descendre ». Le second chemin de chargement de la page et son interrupteur `WORK_FOLDER_OVERVIEW_ENABLED`. L'ancien élément « tâche » des notes : devient une note (migration `Version46850`) | colonne `sort_order` des tâches (plus modifiée depuis la page) ; colonnes `is_done` et `due_at` des notes (plus remplies) |
 | 8 (18/11) | Le kit de marque dans « Modifier le contexte » (il passe dans « Modifier le style ») ; le kit suivi d'office par l'Éditeur et les Agents (il ne l'est plus qu'avec « Avec le style du projet ») | documents créés avant le lot 8 dans un projet : sans méta `project_style`, ils ne suivent plus le kit |
 | 1 (18/11) | Statuts des dossiers et vue en colonnes : pastille, « Parcours du client », menu et fenêtre des statuts, export du tableau, charge de travail, réglage « statut du dossier » des workflows, geste d'Agent `folder_set_stage`, routes `/work-folders/stages`, `/work-folders/statuses`, `/work-folders/{id}/stage` | lignes `agent_work_record` de sortes `folder_stage` et `folder_status_list` ; champs `stage` dans les workflows enregistrés, ignorés à la lecture |
+| 10 (19/11) | Page d'une équipe : en-tête, membres, onglets, vue d'ensemble et suivi (`snippets/tracking.twig`, route `GET /work-folders/{id}/tracking`), documents, liens et catégories de liens. L'adresse d'une équipe mène à sa section de la liste ; fil d'Ariane, recherche, récents et palette y renvoient. Site web, activité et besoin principal ne sont plus lus ni pré-remplis dans le contexte | colonnes `client_website`, `client_industry`, `client_primary_need` (plus lues) |
+| 10 (19/11) | API « Works » des dossiers, jamais routée depuis les tâches : gestionnaires, entité, dépôt, ressource, export RGPD (migration `Version46890`) | aucun : table `work_folder_work` supprimée |
+| 10 (19/11) | Nom « veille » des Routines dans le code : `RoutinesView`, `routines.twig/.js/.css`, `routinesApp` ; `/app/veille` renvoie toujours à `/app/routines`. Les tables de l'ancienne veille (`watch` et ses neuf tables) et le dossier d'une veille web (relation, rangement d'une page changée, `filterByFolder`) partent (migration `Version46900`) | aucun : tables `watch*` et colonne `web_monitor.folder_id` supprimées ; le migrateur `LegacyWebMonitorMigrator` reste pour les anciennes migrations |
+| 10 (19/11) | Lien d'une présentation rangée dans un projet : il menait à `/app/work-folders/{dossier}/presentations/{id}`, jamais routée ; il mène à `/app/presentations/{id}` | aucun |
 
 ## Encore là, en attendant leur lot
 
 - Les liens posés tout seuls par l'Éditeur (média créé dans un document) et
   par le Visual Studio (« Enregistrer dans la bibliothèque ») : ils lient sans
   ranger. Le canvas lui-même est rangé dans son projet.
-- La page d'une équipe (vue d'ensemble, documents, liens, processus) existe encore
-  par son adresse ; la liste ne l'ouvre plus (« Gérer l'équipe » à la place).
 - L'onglet Processus d'un dossier : il part quand le Chat porte les gestes des
   workflows (lancer, remplir, répartir, noter une réponse, passer ou ajouter
   une étape, arrêter).
 - Le module `ClientPresentation` lui-même (éditeur des présentations existantes,
-  pages publiques, revues) : avec la migration de données du lot 10.
+  pages publiques, revues) : les présentations déjà envoyées s'ouvrent toujours.
 
 ## Tests à lancer
 

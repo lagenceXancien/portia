@@ -15,14 +15,14 @@ vi.mock('../../resources/assets/js/app/api.js', () => ({
   default: { get: mocks.get, post: mocks.post, patch: mocks.patch },
 }));
 
-import { watchView } from '../../resources/assets/js/app/veille.js';
+import { routinesView } from '../../resources/assets/js/app/routines.js';
 
 const folder = { id: 'folder-1', name: 'Conformité' };
 const list = (data, meta = {}) => ({ data: { data, meta } });
 
 const component = (initialFolderId = '', initialProposalId = '') => {
-  watchView();
-  const registration = mocks.data.mock.calls.find(([name]) => name === 'watchApp');
+  routinesView();
+  const registration = mocks.data.mock.calls.find(([name]) => name === 'routinesApp');
   const state = registration[1](initialFolderId, initialProposalId);
   state.$nextTick = (callback) => callback();
   return state;

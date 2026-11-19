@@ -371,7 +371,7 @@ export function taskPaneView() {
                 window.dispatchEvent(new CustomEvent('folder-panel', { detail: { panel: 'processes' } }));
                 return;
             }
-            window.location.href = `/app/work-folders/${folder}?panel=processes`;
+            window.location.href = `/app/work-folders/${folder}?tab=processes`;
         },
 
         async answer(action, extra = {}) {

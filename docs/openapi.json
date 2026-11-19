@@ -29939,7 +29939,7 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 467,
+        "operation_count": 466,
         "generated_operation_count": 424,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }

@@ -271,14 +271,6 @@ final class PrivacyDataExporter
             ],
             'scope' => 'authored',
         ],
-        'work_folder_work' => [
-            'table' => 'work_folder_work',
-            'columns' => [
-                'id', 'folder_id', 'title', 'description', 'state', 'priority',
-                'due_at', 'starts_at', 'ends_at', 'created_at', 'updated_at',
-            ],
-            'scope' => 'authored',
-        ],
         'work_folder_links' => [
             'table' => 'work_folder_link',
             'columns' => [
