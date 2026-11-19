@@ -54,6 +54,8 @@ for (const size of sizes) {
             const bar = (await enhance.boundingBox())!;
             expect(bar.y).toBeGreaterThanOrEqual(box.y + box.height + 8 - 1);
 
+            await page.screenshot({ path: `test-results/prompt-tools-${size.name}.png` });
+
             // A deliberate click, then one Ctrl+Z.
             await enhance.click();
             await expect(input).toHaveJSProperty('value', 'A red fox crossing a snowy field at dawn');

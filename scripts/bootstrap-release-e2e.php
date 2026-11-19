@@ -128,6 +128,8 @@ $showcaseFeatures = $showcase ? [
     'community' => ['is_enabled' => true],
     // The REST API and its personal keys: what an MCP client signs with (studio-mcp).
     'api' => ['is_enabled' => true],
+    // Surprise me and Enhance under the prompt (prompt-tools-undo); /api/ai/prompts is intercepted there.
+    'prompt_composer' => ['surprise_enabled' => true, 'enhance_enabled' => true],
 ] : [];
 $saveOption('features', $showcaseFeatures + [
     'chat' => [
