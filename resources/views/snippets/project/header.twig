@@ -7,7 +7,7 @@
 			<span class="flex items-center min-w-0">
 				<i class="ti ti-chevron-right" aria-hidden="true"></i>
 				<template x-if="!crumb.current">
-					<a :href="`app/work-folders/${crumb.id}`" class="truncate max-w-48 hover:text-content" x-text="crumb.name"></a>
+					<a :href="crumb.type === 'team' ? `app/work-folders#team-${crumb.id}` : `app/work-folders/${crumb.id}`" class="truncate max-w-48 hover:text-content" x-text="crumb.name"></a>
 				</template>
 				<template x-if="crumb.current">
 					<span class="truncate max-w-64 text-content" x-text="crumb.name"></span>

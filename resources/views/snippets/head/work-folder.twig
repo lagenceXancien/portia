@@ -1,14 +1,5 @@
 {# A work folder's entries in the head bar "…" menu
    (templates/app/work-folder.twig). A project adds from « Tout » (lot 3 of « Projets »). #}
-<template x-if="item.type === 'team' && item.access?.capabilities?.create_child !== false">
-	<li>
-		<button type="button" class="menu-item" @click="closeMenu(); openCreateChildProject()">
-			<i class="ti ti-folder-plus"></i>
-			{{ p__('button', 'New project') }}
-		</button>
-	</li>
-</template>
-
 <template x-if="canMove(item)">
 	<li>
 		<button type="button" class="menu-item" @click="closeMenu(); openMove(item)">
@@ -18,26 +9,8 @@
 	</li>
 </template>
 
-<template x-if="item.type === 'team' && item.access?.capabilities?.create_child !== false">
-	<li>
-		<button type="button" class="menu-item" @click="closeMenu(); openCreateLink()">
-			<i class="ti ti-link"></i>
-			{{ p__('button', 'Link an item') }}
-		</button>
-	</li>
-</template>
-
-<template x-if="item.type === 'team' && item.access?.capabilities?.create_child !== false">
-	<li>
-		<button type="button" class="menu-item" @click="closeMenu(); openWebImport()">
-			<i class="ti ti-world-plus"></i>
-			{{ p__('button', 'Import from the web') }}
-		</button>
-	</li>
-</template>
-
 {# The processes keep their panel until the Chat runs them (lot « Workflows dans le Chat »). #}
-<template x-if="item.type === 'project' && item.access?.capabilities?.create_child !== false">
+<template x-if="item.access?.capabilities?.create_child !== false">
 	<li>
 		<button type="button" class="menu-item" @click="closeMenu(); activePanel = 'processes'">
 			<i class="ti ti-sitemap"></i>
@@ -50,7 +23,7 @@
 	<li>
 		<button type="button" class="menu-item" @click="closeMenu(); openEditFolderProfile()">
 			<i class="ti ti-adjustments-horizontal"></i>
-			<span x-text="item.type === 'project' ? `{{ p__('button', 'Edit context') }}` : `{{ p__('button', 'Edit profile') }}`"></span>
+			{{ p__('button', 'Edit context') }}
 		</button>
 	</li>
 </template>

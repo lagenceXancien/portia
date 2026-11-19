@@ -6,12 +6,12 @@ import agentApi from './agent-api.js';
 import { friendlyError } from './missions.js';
 import { runOutcomeClass, runOutcomeLabel } from './run-outcome.js';
 import { monthDayOptions, monthlyLabel } from './monthly-label.js';
-import '../../css/veille.css';
+import '../../css/routines.css';
 import { __, p__ } from '../base/translate';
 
 /** The Routines page: the Agent routines (AgentWork triggers), as on Claude's Routines page. */
-export function watchView() {
-  Alpine.data('watchApp', (initialFolderId = '', initialProposalId = '') => ({
+export function routinesView() {
+  Alpine.data('routinesApp', (initialFolderId = '', initialProposalId = '') => ({
     initialFolderId,
     initialProposalId,
     // « Les vôtres » ou « Modèles », comme la page Routines de Claude.

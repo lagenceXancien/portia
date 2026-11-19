@@ -18811,14 +18811,6 @@ msgctxt "heading"
 msgid "Linked items"
 msgstr "Objets liés"
 
-#: /resources/views/templates/app/work-folder.twig:543
-msgid "Documents, conversations, sources, assistants and files attached to the folder."
-msgstr "Documents, conversations, sources, assistants et fichiers attachés au dossier."
-
-#: /resources/views/templates/app/work-folder.twig:562
-msgid "No linked items. Link documents, conversations or sources to consult and reuse as AI context."
-msgstr "Aucun objet lié. Liez les documents, conversations ou sources à consulter et réutiliser comme contexte IA."
-
 #: /resources/views/templates/app/work-folder.twig:566
 msgctxt "button"
 msgid "Link an item"
@@ -19055,10 +19047,6 @@ msgstr ""
 msgctxt "label"
 msgid "Context"
 msgstr "Contexte"
-
-#: /resources/views/templates/app/work-folder.twig:883
-msgid "Project goal, deliverables, deadlines and constraints"
-msgstr "Objectif, livrables, échéances et contraintes du projet"
 
 #: /resources/views/templates/app/work-folder.twig:893
 #: /resources/views/templates/app/work-folders.twig:607
@@ -33321,12 +33309,6 @@ msgstr "Ressource"
 msgid "Products"
 msgstr "Produits"
 
-msgid "+ 1 more"
-msgstr "+ 1 autre"
-
-msgid "+ %s more"
-msgstr "+ %s autres"
-
 msgid "Viewer"
 msgstr "Lecteur"
 
@@ -43328,15 +43310,6 @@ msgctxt "button"
 msgid "Document"
 msgstr "Document"
 
-msgid "Pages written in this folder or linked to it."
-msgstr "Les pages écrites dans ce dossier ou liées à lui."
-
-msgid "Write the folder’s first page: it will be shared with the folder."
-msgstr "Écrivez la première page du dossier : elle sera partagée avec lui."
-
-msgid "Linked to the folder"
-msgstr "Liée au dossier"
-
 msgid "In the folder"
 msgstr "Dans le dossier"
 
@@ -46688,46 +46661,15 @@ msgctxt "label"
 msgid "Open tasks"
 msgstr "Tâches ouvertes"
 
-msgctxt "label"
-msgid "Due this week"
-msgstr "À rendre cette semaine"
-
-msgctxt "label"
-msgid "Credits this month"
-msgstr "Crédits ce mois"
-
-msgid "Open: :count"
-msgstr "Ouvertes : :count"
-
-msgid "Late: :count"
-msgstr "En retard : :count"
-
-msgid "This week: :count"
-msgstr "Cette semaine : :count"
-
 msgctxt "heading"
 msgid "Late"
 msgstr "En retard"
-
-msgctxt "heading"
-msgid "Due this week"
-msgstr "À rendre cette semaine"
-
-msgctxt "heading"
-msgid "Workload"
-msgstr "Charge par personne"
 
 msgid "Nothing is late."
 msgstr "Rien n’est en retard."
 
 msgid "Nothing is due in the next seven days."
 msgstr "Rien n’est à rendre dans les sept prochains jours."
-
-msgid "No assignee"
-msgstr "Sans responsable"
-
-msgid "The tracking could not be read. Try again in a moment."
-msgstr "Le suivi n’a pas pu être lu. Réessayez dans un instant."
 
 msgid "On the last day of every month at :time"
 msgstr "Le dernier jour de chaque mois à :time"
@@ -47311,22 +47253,12 @@ msgctxt "heading"
 msgid "Members"
 msgstr "Membres"
 
-msgctxt "button"
-msgid "Add a member"
-msgstr "Ajouter un membre"
-
 msgctxt "label"
 msgid "Creator"
 msgstr "Créateur"
 
-msgid "Members see this team, its projects and their folders. The others do not see it."
-msgstr "Les membres voient cette équipe, ses projets et leurs dossiers. Les autres ne la voient pas."
-
 msgid "Shared with the whole workspace: every member sees it."
 msgstr "Partagée avec tout l’espace de travail : chaque membre la voit."
-
-msgid "No one else sees this team yet. Add its members."
-msgstr "Personne d’autre ne voit encore cette équipe. Ajoutez ses membres."
 
 msgctxt "input-value"
 msgid "Select members"
@@ -50853,9 +50785,6 @@ msgstr "Rouge"
 msgid "A process starts on a project or a team."
 msgstr "Un processus démarre sur un projet ou une équipe."
 
-msgid "Create a project to start the team’s work."
-msgstr "Créez un projet pour lancer le travail de l’équipe."
-
 msgid "e.g. Christmas promo"
 msgstr "ex. Promo de Noël"
 
@@ -50868,10 +50797,6 @@ msgstr "Projet créé."
 msgctxt "button"
 msgid "See the folder above"
 msgstr "Voir le dossier au-dessus"
-
-msgctxt "heading"
-msgid "Edit the team"
-msgstr "Modifier l’équipe"
 
 msgctxt "heading"
 msgid "In the same team"

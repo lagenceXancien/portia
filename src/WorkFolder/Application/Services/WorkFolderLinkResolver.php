@@ -292,8 +292,7 @@ class WorkFolderLinkResolver
             $target instanceof PresetEntity => '/app/promptkit/' . $id,
             $target instanceof VisualStudioProjectEntity => '/app/visual-studio?project=' . rawurlencode($id),
             $target instanceof VoiceEntity => '/app/voiceover?voice=' . rawurlencode($id),
-            $target instanceof ClientPresentationEntity => '/app/work-folders/'
-                . $target->getFolder()->getId() . '/presentations/' . $id,
+            $target instanceof ClientPresentationEntity => '/app/presentations/' . $id,
             default => '/app',
         };
     }

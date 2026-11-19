@@ -70,16 +70,6 @@ describe('task card (lot 1, 09/11)', () => {
     });
 });
 
-describe('folder tab from the address (09/11)', async () => {
-    const { panelFromAddress } = await import('../../resources/assets/js/app/work-folder.js');
-
-    it('opens a known tab, else the folder default', () => {
-        expect(panelFromAddress('overview', '?panel=processes')).toBe('processes');
-        expect(panelFromAddress('overview', '?panel=nope')).toBe('overview');
-        expect(panelFromAddress('tracking', '')).toBe('tracking');
-    });
-});
-
 describe('a run stopped by hand (09/11)', async () => {
     const { stoppedWithRun } = await import('../../resources/assets/js/app/work-folder.js');
 
@@ -91,18 +81,9 @@ describe('a run stopped by hand (09/11)', async () => {
     });
 });
 
-describe('a team in four tabs, a project in three (lot 3 of « Projets », 18/11)', async () => {
-    const { isPastRun, panelFromAddress, runProgress } = await import('../../resources/assets/js/app/work-folder.js');
+describe('a project in three tabs (lot 3 of « Projets », 18/11)', async () => {
+    const { isPastRun, runProgress } = await import('../../resources/assets/js/app/work-folder.js');
     const { projectTabFromAddress } = await import('../../resources/assets/js/app/project-page.js');
-
-    it('opens a team on its overview, and the former tabs where they went', () => {
-        expect(panelFromAddress('overview', '')).toBe('overview');
-        expect(panelFromAddress('overview', '?panel=tracking')).toBe('overview');
-        expect(panelFromAddress('overview', '?panel=consumption')).toBe('overview');
-        expect(panelFromAddress('overview', '?panel=activity')).toBe('processes');
-        expect(panelFromAddress('overview', '?panel=contents')).toBe('documents');
-        expect(panelFromAddress('overview', '?panel=links')).toBe('links');
-    });
 
     it('opens a project on « Tout », and the old addresses of e-mails where their content went', () => {
         expect(projectTabFromAddress('')).toBe('all');

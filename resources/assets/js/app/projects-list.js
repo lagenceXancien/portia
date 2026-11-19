@@ -122,6 +122,9 @@ export const projectsList = () => ({
     } finally {
       this.loading = false;
     }
+    // A team's former page leads here (lot 10 of « Projets »): its section, once drawn.
+    const hash = typeof window === 'undefined' ? '' : window.location.hash;
+    if (hash.startsWith('#team-')) this.$nextTick?.(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }));
   },
 
   changeSort(sort) {
