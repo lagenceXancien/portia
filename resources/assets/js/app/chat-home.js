@@ -20,6 +20,8 @@ export function waitingStore() {
         tasks: [],
         runs: [],
         suggested: [],
+        // Whether I make processes (20/11): the owner, or whoever the owner allowed.
+        makesProcesses: false,
         me: null,
         busy: false,
         // The word of a refusal, by task; the task whose refusal is being written.
@@ -37,6 +39,7 @@ export function waitingStore() {
                 this.tasks = tasks.filter((task) => isDecision(task) || isQuestion(task) || ['share', 'ask'].includes(processKind(task)));
                 this.runs = mine.runs || [];
                 this.suggested = mine.suggested || [];
+                this.makesProcesses = mine.makes_processes === true;
                 this.me = mine.me || null;
             } finally {
                 this.loading = false;

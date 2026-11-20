@@ -50492,9 +50492,6 @@ msgstr "Le modifier dans le Chat"
 msgid "Say the change in the Chat; its sheet follows. Once saved, the folders under way keep their version."
 msgstr "Dites le changement dans le Chat : sa fiche suit. Une fois enregistré, les dossiers en cours gardent leur version."
 
-msgid "The owner of the workspace changes it, in the Chat."
-msgstr "Le propriétaire de l’espace le modifie, dans le Chat."
-
 msgid "A process lays out who does what, in what order: tasks, Agents, approvals, the client’s answer. Describe it, launch it and follow it in the Chat."
 msgstr "Un processus dit qui fait quoi, et dans quel ordre : tâches, Agents, validations, réponse du client. Décrivez-le, lancez-le et suivez-le dans le Chat."
 
@@ -52035,3 +52032,12 @@ msgstr "Travail sur le processus…"
 
 msgid "Process"
 msgstr "Processus"
+
+msgid "The owner of the workspace, or whoever they allow, changes it in the Chat."
+msgstr "Le propriétaire de l’espace, ou qui il autorise, le modifie dans le Chat."
+
+msgid "You make and change the processes. Open it to whoever you want: they do it in the Chat."
+msgstr "Vous créez et modifiez les processus. Ouvrez ce droit à qui vous voulez : ils le font dans le Chat."
+
+msgid "You alone"
+msgstr "Vous seul"

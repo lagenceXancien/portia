@@ -32,6 +32,7 @@ final class ListMyRunsRequestHandler extends ProcessesApi implements RequestHand
         private ProcessRuns $runs,
         private ProcessTemplates $templates,
         private WorkFolderRepositoryInterface $folders,
+        private \AgentWork\Application\AgentAudience $audience,
     ) {
     }
 
@@ -74,7 +75,10 @@ final class ListMyRunsRequestHandler extends ProcessesApi implements RequestHand
             )), 0, 2),
         );
 
-        return new JsonResponse(['me' => $me, 'runs' => $runs, 'suggested' => $suggested]);
+        return new JsonResponse([
+            'me' => $me, 'runs' => $runs, 'suggested' => $suggested,
+            'makes_processes' => $workspace->isShared() && $this->audience->makesProcesses($workspace, $user),
+        ]);
     }
 
     private static function clientStepUnderWay(array $run): bool

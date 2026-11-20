@@ -101,7 +101,7 @@
 				<i class="ti ti-sitemap"></i><span x-text="`{{ __('Launch « :name »')|e('js') }}`.replace(':name', process.name)"></span>
 			</button>
 		</template>
-		<button type="button" class="button button-sm button-outline rounded-full"
+		<button x-show="$store.waiting.makesProcesses" type="button" class="button button-sm button-outline rounded-full"
 			@click="prompt = `{{ __('I want to make a process: ')|e('js') }}`; $nextTick(() => $refs.prompt?.focus())">
 			<i class="ti ti-plus"></i>{{ p__('button', 'Make a process') }}
 		</button>
