@@ -481,7 +481,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 	<modal-element name="meeting-tasks-modal">
 		<template x-if="taskDraft?.rows">
 			<x-form>
-				<form class="flex flex-col gap-6 modal min-h-96 md:!w-[min(46rem,calc(100%_-_3rem))]" @submit.prevent="createMeetingTasks()" @click="taskMenu = null">
+				<form class="flex flex-col gap-6 modal min-h-96 modal-l" @submit.prevent="createMeetingTasks()" @click="taskMenu = null">
 					<div class="flex gap-3 items-center">
 						<x-avatar icon="list-check"></x-avatar>
 						<div class="min-w-0 grow">
