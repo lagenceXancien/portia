@@ -67,7 +67,7 @@ test('The owner names a position, gives it to a member and opens an Agent to it'
     await expect(firstAgent.getByText('Caché pour tous les membres')).toBeVisible();
     await firstAgent.getByRole('button', { name: 'Choisir qui' }).click();
     await firstAgent.getByLabel('Média planneur').check();
-    await expect(firstAgent.getByText('Ouvert à : Média planneur')).toBeVisible();
+    await expect(firstAgent.getByText('Partagé avec : Média planneur')).toBeVisible();
   }
   await page.screenshot({ path: 'test-results/workspace-positions/workspace.png', fullPage: true });
 
@@ -129,18 +129,18 @@ test('The owner opens an Agent to a position and to a person', async ({ page, ba
   await media.getByRole('button', { name: 'Choisir qui' }).click();
   await media.getByLabel('Chargé de compte').check();
   await media.getByLabel('member Validation').check();
-  await expect(media.getByText('Ouvert à : Chargé de compte, member Validation')).toBeVisible();
+  await expect(media.getByText('Partagé avec : Chargé de compte, member Validation')).toBeVisible();
   await expect(budget.getByText('Caché pour tous les membres')).toBeVisible();
   await agents.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/workspace-positions/agents.png' });
 
   await media.getByLabel('member Validation').uncheck();
-  await expect(media.getByText('Ouvert à : Chargé de compte')).toBeVisible();
+  await expect(media.getByText('Partagé avec : Chargé de compte')).toBeVisible();
 
   // « Tous les membres » opens the Agent to everyone, even people who join later.
   await budget.getByRole('button', { name: 'Choisir qui' }).click();
   await budget.getByLabel('Tous les membres').check();
-  await expect(budget.getByText('Ouvert à : Tous les membres')).toBeVisible();
+  await expect(budget.getByText('Partagé avec : Tous les membres')).toBeVisible();
   await expect(budget.getByLabel('member Validation')).toBeHidden();
   await budget.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/workspace-positions/5-tous-les-membres.png' });
