@@ -46,8 +46,7 @@ final class WorkFolderContextRetrievalIndexTest extends TestCase
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
         $client = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'ADS', $user))
-            ->setSummary('Client assurance.')
-            ->setClientPrimaryNeed('Structurer une charte graphique cohérente.');
+            ->setSummary("Client assurance.\n\nBesoin principal : Structurer une charte graphique cohérente.");
         $project = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Charte graphique', $user))
             ->setParent($client)
             ->setSummary('Créer la charte du client.');

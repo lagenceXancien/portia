@@ -32,13 +32,25 @@ class WorkflowThread
     public function open(string $runId, string $name, WorkFolderEntity $project, UserEntity $person): string
     {
         $conversation = new ConversationEntity($project->getWorkspace(), $person);
-        $conversation->setTitle(new Title(mb_substr('Workflow · ' . $name, 0, 120)));
+        $conversation->setTitle(new Title(mb_substr(__('Process') . ' · ' . $name, 0, 120)));
         $conversation->setWorkFolder($project);
         $this->items->add($conversation);
         $this->em->flush();
         $this->post((string) $conversation->getId(), $runId, $name, $project);
 
         return (string) $conversation->getId();
+    }
+
+    /** Whether the conversation is still there, and the person's. */
+    public function isOf(string $conversationId, UserEntity $person): bool
+    {
+        try {
+            $conversation = $this->items->ofId(new Id($conversationId));
+        } catch (\Throwable) {
+            return false;
+        }
+
+        return $conversation instanceof ConversationEntity && $conversation->getUser()->getId()->equals($person->getId());
     }
 
     /** The card of a run, at the end of a conversation: a line saying it started, then the card the Chat reads. */
@@ -52,7 +64,7 @@ class WorkflowThread
         $model = $last?->getModel() ?? new Model('workflow');
         $request = MessageEntity::userMessage(
             $conversation,
-            new PartCollection([new TextPart('Workflow · ' . $name)]),
+            new PartCollection([new TextPart(__('Process') . ' · ' . $name)]),
             $conversation->getUser(),
             $model,
             new CreditCount(0),

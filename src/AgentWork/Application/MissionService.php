@@ -26,9 +26,6 @@ final class MissionService
             . $folder->getType()->value . ', id ' . (string) $folder->getId() . ')';
         $facts = [
             'Résumé' => $folder->getSummary(),
-            'Secteur' => $folder->getClientIndustry(),
-            'Site web' => $folder->getClientWebsite(),
-            'Besoin principal' => $folder->getClientPrimaryNeed(),
         ];
         foreach ($facts as $label => $value) {
             if (trim((string) $value) !== '') {

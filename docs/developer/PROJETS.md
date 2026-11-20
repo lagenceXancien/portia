@@ -249,6 +249,14 @@ la maquette).
   nom de celui pour qui il tourne (`WorkflowThread`) ; celui qui en suit un autre poste sa carte dans la même. « Ajouter
   une étape avant » et « Demander cette étape » passent dans la carte (au survol d'une étape à venir,
   `snippets/process-step-plan.twig`). La route `POST /work-folders/{id}/processes` reste pour l'API et les tests.
+- Suite (20/11, décisions d'Yves) : un seul mot à l'écran, « Processus » (« process » en anglais), dans le Chat, son
+  accueil, la carte, « À faire » et le titre de la conversation qu'un processus ouvre ; l'outil du Chat garde sa clé
+  `workflow` mais dit au modèle de ne jamais écrire « workflow ». Celui qui n'a pas lancé un processus le suit dans
+  une conversation à lui : `GET /app/processes/runs/{id}/chat` (`ProcessRunChatView`, `ProcessRuns::threadFor()`)
+  l'ouvre la première fois avec la carte et la garde (ligne `agent_work_record` de sorte `process_thread`, à côté
+  du run, jamais dedans) ; l'accueil du Chat, « À faire » et « Répondre dans le Chat » y mènent (`runChatHref()` de
+  `process-runs.js`). L'accueil ne suggère « Lancer « … » » que pour un processus que la personne peut lancer
+  (`ProcessRuns::mayOffer()`, `ProcessSteps::names()`).
 
 ## Retiré
 
@@ -272,10 +280,16 @@ la maquette).
 | suite (19/11) | Liens posés tout seuls par l'Éditeur (média, voix, réunion créés dans un document) et par le Visual Studio (« Enregistrer dans la bibliothèque ») : ils rangent maintenant, comme « Ranger » (`fileInProject()` de `studio-project.js` : aperçu puis déplacement). Une page web importée garde ce qu'elle a coûté à lire et à indexer (`WebIngestionPageService`), et compte dans les crédits de son projet (`CreditConsumption`, sorte `source`). « Déplacer » d'un projet ne propose que Moi ou une équipe | aucun |
 | 11.4 (19/11) | Le panneau Processus d'un projet (`snippets/processes.twig`, son onglet, son entrée « … », l'adresse `?tab=processes` qui mène à « À faire »), son formulaire de lancement, ses blocs « Attentes » et « Plans » des Agents (`MissionWaits::ofFolder`, `MissionPlans::ofFolder`) et les workflows finis ou arrêtés repliés ; ce que la liste des workflows d'un projet n'envoie plus (processus lançables, attentes, plans) | aucun |
 
+| suite (20/11) | Le chat latéral de la page Processus (retiré le 16/11, il s'ouvrait encore et promettait « Redessiner ») | aucun |
+| suite (20/11) | Les trois champs des anciens dossiers client (secteur, site web, besoin principal) : l'IA et les Agents ne les lisent plus, l'API ne les écrit plus ; leur texte rejoint le résumé du projet (« Bon à savoir »), que l'IA lit (migration `Version46910`). Avec eux partent le budget mensuel d'un dossier, les contacts d'un dossier et le lien d'un destinataire de présentation à un contact, et les lignes des statuts et des alertes de budget | aucun : colonnes `client_website`, `client_industry`, `client_primary_need`, `monthly_credit_budget`, table `work_folder_contact` et colonne `client_presentation_recipient.contact_id` supprimées (sous SQLite, `contact_id` reste vide : une clé étrangère la tient) |
+
 ## Encore là, en attendant leur lot
 
 - Le module `ClientPresentation` lui-même (éditeur des présentations existantes,
-  pages publiques, revues) : les présentations déjà envoyées s'ouvrent toujours.
+  pages publiques, revues) : les présentations déjà envoyées s'ouvrent toujours. Décision d'Yves (20/11) : on le
+  garde et on l'adapte, pour présenter un Projet.
+- Les colonnes `is_done` et `due_at` des notes (`work_folder_item`) : plus remplies depuis le lot 3, mais encore
+  lues par l'API des éléments et par les présentations.
 
 ## Tests à lancer
 

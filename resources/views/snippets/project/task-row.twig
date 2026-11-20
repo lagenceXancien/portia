@@ -17,7 +17,7 @@
 
 	{# A workflow's step is answered in its conversation (lot 11.4 of « Projets », screen 21); another, in its card. #}
 	<template x-if="taskWaits(task) && taskChat(task)">
-		<a class="button button-sm button-outline shrink-0" :href="`/app/chat/${taskChat(task)}`" data-testid="project-task-chat">{{ p__('button', 'Answer in the Chat') }}</a>
+		<a class="button button-sm button-outline shrink-0" :href="taskChat(task)" data-testid="project-task-chat">{{ p__('button', 'Answer in the Chat') }}</a>
 	</template>
 	<template x-if="taskWaits(task) && !taskChat(task)">
 		<button type="button" class="button button-sm button-outline shrink-0" @click="openTask(task)">{{ p__('button', 'Answer') }}</button>

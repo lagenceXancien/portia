@@ -257,8 +257,7 @@ final class PrivacyDataExporter
             'table' => 'work_folder',
             'columns' => [
                 'id', 'workspace_id', 'parent_id', 'name', 'type', 'status',
-                'summary', 'client_website', 'client_industry',
-                'client_primary_need', 'created_at', 'updated_at',
+                'summary', 'created_at', 'updated_at',
             ],
             'scope' => 'folder_owner',
         ],

@@ -49349,9 +49349,6 @@ msgctxt "tracking"
 msgid "Stage"
 msgstr "Statut"
 
-msgid "Process assistant"
-msgstr "Assistant des processus"
-
 msgid "This answer holds no process to draw."
 msgstr "Cette réponse ne contient pas de processus à dessiner."
 
@@ -49377,9 +49374,6 @@ msgstr "Annuler"
 
 msgid "Processes"
 msgstr "Processus"
-
-msgid "Describe the process, or the change you want. The assistant rewrites it; “Redraw” shows it on the drawing."
-msgstr "Décrivez le processus, ou le changement voulu. L’assistant le réécrit ; « Redessiner » l’affiche sur le dessin."
 
 msgctxt "label"
 msgid "Agents made by the workspace’s owner"
@@ -50507,9 +50501,6 @@ msgstr "Le modifier dans le Chat"
 
 msgid "Say the change in the Chat; its sheet follows. Once saved, the folders under way keep their version."
 msgstr "Dites le changement dans le Chat : sa fiche suit. Une fois enregistré, les dossiers en cours gardent leur version."
-
-msgid "The owner of the workspace changes it, in the Chat."
-msgstr "Le propriétaire de l’espace le modifie, dans le Chat."
 
 msgid "A process lays out who does what, in what order: tasks, Agents, approvals, the client’s answer. Describe it, launch it and follow it in the Chat."
 msgstr "Un processus dit qui fait quoi, et dans quel ordre : tâches, Agents, validations, réponse du client. Décrivez-le, lancez-le et suivez-le dans le Chat."
@@ -51930,29 +51921,9 @@ msgstr "Le projet est déjà à cet endroit."
 msgid "Web pages"
 msgstr "Pages web"
 
-msgctxt "label"
-msgid "Workflow actions"
-msgstr "Actions du workflow"
-
 msgctxt "process"
 msgid "Yours, now"
 msgstr "À vous, maintenant"
-
-msgid "This workflow can no longer be read here."
-msgstr "Ce workflow ne peut plus être lu ici."
-
-msgid "Looked at the workflows"
-msgstr "A consulté les workflows"
-
-msgid "Working on the workflow…"
-msgstr "Travail sur le workflow…"
-
-msgctxt "heading"
-msgid "Stop the workflow"
-msgstr "Arrêter le workflow"
-
-msgid "Stop this workflow? The tasks already given stay."
-msgstr "Arrêter ce workflow ? Les tâches déjà confiées restent."
 
 msgctxt "process"
 msgid "Yours"
@@ -51977,9 +51948,6 @@ msgctxt "button"
 msgid "Send the refusal"
 msgstr "Envoyer le refus"
 
-msgid "Workflow"
-msgstr "Workflow"
-
 msgctxt "button"
 msgid "Note the answer"
 msgstr "Noter la réponse"
@@ -51988,32 +51956,15 @@ msgctxt "process"
 msgid "waits for you"
 msgstr "vous attend"
 
-msgid "Launch the workflow « :name »."
-msgstr "Lance le workflow « :name »."
-
 msgid "Launch « :name »"
 msgstr "Lancer « :name »"
-
-msgid "I want to make a workflow: "
-msgstr "Je veux créer un workflow : "
-
-msgctxt "button"
-msgid "Make a workflow"
-msgstr "Créer un workflow"
 
 msgid "Agent work"
 msgstr "Travail d’Agent"
 
-msgid "The workflow :name advances in the Chat"
-msgstr "Le workflow :name avance dans le Chat"
-
 msgctxt "button"
 msgid "See the conversation"
 msgstr "Voir la conversation"
-
-msgctxt "button"
-msgid "Open the Chat"
-msgstr "Ouvrir le Chat"
 
 msgctxt "button"
 msgid "Answer in the Chat"
@@ -52062,3 +52013,41 @@ msgstr "« :value » n’est pas une suite : la réponse est attendue."
 
 msgid "Awaited answer"
 msgstr "Réponse attendue"
+
+msgid "This process can no longer be read here."
+msgstr "Ce processus ne peut plus être lu ici."
+
+msgctxt "label"
+msgid "Process actions"
+msgstr "Actions du processus"
+
+msgid "Launch the process « :name »."
+msgstr "Lance le processus « :name »."
+
+msgid "I want to make a process: "
+msgstr "Je veux créer un processus : "
+
+msgctxt "button"
+msgid "Make a process"
+msgstr "Créer un processus"
+
+msgid "The process :name advances in the Chat"
+msgstr "Le processus :name avance dans le Chat"
+
+msgid "Looked at the processes"
+msgstr "A consulté les processus"
+
+msgid "Working on the process…"
+msgstr "Travail sur le processus…"
+
+msgid "Process"
+msgstr "Processus"
+
+msgid "The owner of the workspace, or whoever they allow, changes it in the Chat."
+msgstr "Le propriétaire de l’espace, ou qui il autorise, le modifie dans le Chat."
+
+msgid "You make and change the processes. Open it to whoever you want: they do it in the Chat."
+msgstr "Vous créez et modifiez les processus. Ouvrez ce droit à qui vous voulez : ils le font dans le Chat."
+
+msgid "You alone"
+msgstr "Vous seul"

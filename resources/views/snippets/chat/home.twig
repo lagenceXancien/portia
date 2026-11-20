@@ -64,7 +64,7 @@
 					</span>
 					<span class="flex flex-col min-w-0 grow">
 						<span class="text-sm font-semibold" x-text="$store.waiting.awaitedFrom(run) ? `{{ __('Answer awaited from :who')|e('js') }}`.replace(':who', $store.waiting.awaitedFrom(run)) : `{{ __('Answer awaited')|e('js') }}`"></span>
-						<span class="text-xs truncate text-content-dimmed" x-text="[`{{ __('Workflow')|e('js') }} ${run.name}`, run.project.name].join(' · ')"></span>
+						<span class="text-xs truncate text-content-dimmed" x-text="[`{{ p__('label', 'Process')|e('js') }} ${run.name}`, run.project.name].join(' · ')"></span>
 					</span>
 					<a class="button button-sm" :href="$store.waiting.runHref(run)">{{ p__('button', 'Note the answer') }}</a>
 				</div>
@@ -97,13 +97,13 @@
 	<div class="flex flex-wrap gap-2">
 		<template x-for="process in $store.waiting.suggested" :key="process.id">
 			<button type="button" class="button button-sm button-outline rounded-full"
-				@click="prompt = `{{ __('Launch the workflow « :name ».')|e('js') }}`.replace(':name', process.name); $nextTick(() => $refs.prompt?.focus())">
+				@click="prompt = `{{ __('Launch the process « :name ».')|e('js') }}`.replace(':name', process.name); $nextTick(() => $refs.prompt?.focus())">
 				<i class="ti ti-sitemap"></i><span x-text="`{{ __('Launch « :name »')|e('js') }}`.replace(':name', process.name)"></span>
 			</button>
 		</template>
-		<button type="button" class="button button-sm button-outline rounded-full"
-			@click="prompt = `{{ __('I want to make a workflow: ')|e('js') }}`; $nextTick(() => $refs.prompt?.focus())">
-			<i class="ti ti-plus"></i>{{ p__('button', 'Make a workflow') }}
+		<button x-show="$store.waiting.makesProcesses" type="button" class="button button-sm button-outline rounded-full"
+			@click="prompt = `{{ __('I want to make a process: ')|e('js') }}`; $nextTick(() => $refs.prompt?.focus())">
+			<i class="ti ti-plus"></i>{{ p__('button', 'Make a process') }}
 		</button>
 	</div>
 </div>
