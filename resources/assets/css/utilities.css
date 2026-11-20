@@ -129,3 +129,8 @@ input[type='radio'].peer ~ i.ti-circle-dot-filled::before {
   font-size: 17px;
   line-height: 24px;
 }
+/* The footer hairline in the regular line grey, so it reads on screen; it
+   also wins over the border-line-dimmed some footers carry in markup. */
+.modal > :last-child:has(> .button, > button.button) {
+  border-top-color: var(--color-line);
+}

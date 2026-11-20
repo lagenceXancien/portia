@@ -123,7 +123,7 @@ modal-element {
   /* Footer: the row of actions, last in the card, behind a hairline that runs
      edge to edge; it sticks to the bottom while a long window scrolls. */
   & > :last-child:has(> .button, > button.button) {
-    @apply sticky z-10 pt-3.5 -mx-6 px-6 bg-main border-t border-line-dimmed;
+    @apply sticky z-10 pt-3.5 -mx-6 px-6 bg-main border-t border-line;
     bottom: calc(-1 * var(--modal-pad-bottom));
     margin-bottom: calc(-1 * var(--modal-pad-bottom));
     padding-bottom: var(--modal-pad-bottom);
