@@ -41,3 +41,70 @@
   .reference-nudge, .reference-nudge::after { animation: none; }
   .reference-nudge::after { box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-content) 35%, transparent); }
 }
+
+/*
+  Design system V2, lot 4: choices in rounded squares, « on » in the primary
+  button's anthracite rather than success green.
+
+  The switch and the icon checkbox/radio are written out inline in ~220 places
+  (V5 markup). They are redrawn here, in the utilities layer so these win over
+  the inline utilities, rather than rewriting every copy. Selectors key on the
+  utilities only those controls carry.
+*/
+
+/* Switch: 34 × 20, square-ish track and thumb. */
+.peer ~ .rounded-3xl.peer-checked\:bg-success {
+  width: 34px;
+  height: 20px;
+  border-radius: 7px;
+
+  &::after {
+    top: 2px;
+    left: 2px;
+    margin: 0;
+    width: 16px;
+    height: 16px;
+    border-radius: 5px;
+    background: var(--color-main);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  }
+}
+
+.peer:checked ~ .rounded-3xl.peer-checked\:bg-success {
+  background-color: var(--color-button);
+
+  &::after {
+    left: 16px;
+  }
+}
+
+/* Icon checkbox: « on » in anthracite. */
+.peer:checked ~ .ti-square-rounded-check-filled.text-success {
+  color: var(--color-button);
+}
+
+/* Icon radio: drawn as a rounded square, filled with a centre mark when on.
+   The icon sheet is unlayered, so its glyph cannot be replaced from here; it is
+   shrunk to nothing instead and the square drawn around it. */
+input[type='radio'].peer ~ i:is(.ti-circle, .ti-circle-dot-filled) {
+  font-size: 0;
+  line-height: 0;
+}
+
+input[type='radio'].peer ~ i:is(.ti-circle, .ti-circle-dot-filled)::before {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  border: 1.5px solid var(--color-line);
+  background: var(--color-main);
+}
+
+input[type='radio'].peer ~ i.ti-circle-dot-filled::before {
+  border-color: var(--color-button);
+  background: var(--color-button-content);
+  box-shadow: inset 0 0 0 3.5px var(--color-button);
+}
