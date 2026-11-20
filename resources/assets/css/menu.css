@@ -62,8 +62,9 @@
     }
   }
 
-  /* A destructive action (red) stands apart: a hairline above the first one. */
-  & li:not(:has(> .text-failure)) + li:has(> .text-failure) {
+  /* A destructive action (red) stands apart: a hairline above the first one.
+     « ~ » and not « + »: Alpine leaves <template> tags between the items. */
+  & li:not(:has(> .text-failure)) ~ li:has(> .text-failure):not(li:has(> .text-failure) ~ li) {
     @apply mt-1 pt-1 border-t border-line-dimmed rounded-none;
 
     & > .menu-item {
