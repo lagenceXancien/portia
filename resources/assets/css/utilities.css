@@ -108,3 +108,14 @@ input[type='radio'].peer ~ i.ti-circle-dot-filled::before {
   background: var(--color-button-content);
   box-shadow: inset 0 0 0 3.5px var(--color-button);
 }
+
+/*
+  Design system V2, lot 6: no link is underlined, not even on hover. The
+  hover:underline / group-hover:underline left in ~90 templates (V5 markup)
+  fade the text instead; rewriting every copy would only make conflicts.
+*/
+.hover\:underline:hover,
+.group:hover .group-hover\:underline {
+  text-decoration-line: none;
+  opacity: 0.7;
+}
