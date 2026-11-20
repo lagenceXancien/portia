@@ -3,7 +3,7 @@
 import api from './api';
 import { toast } from '../base/toast';
 import { confirmWindow } from '../base/confirm';
-import { __ } from '../base/translate';
+import { __, p__ } from '../base/translate';
 import { accessSummary } from './access-summary.js';
 import { isLate, waitsForAnswer } from './task-pane.js';
 import { runChatHref } from './process-runs.js';
