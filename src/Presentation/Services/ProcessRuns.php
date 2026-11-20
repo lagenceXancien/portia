@@ -413,6 +413,14 @@ class ProcessRuns
         return in_array((string) $person->getId(), $allowedIds, true);
     }
 
+    /** Before a project is chosen (the Chat's home): whether the process names this person among its launchers. */
+    public function mayOffer(array $process, \Workspace\Domain\Entities\WorkspaceEntity $workspace, UserEntity $person): bool
+    {
+        $whos = (array) ($process['launched_by'] ?? []);
+
+        return $whos === [] || $this->steps->names($whos, $workspace, $person);
+    }
+
     /** At its end, the process named as « then » starts on the same folder, by the same person (07/11). */
     private function follow(array $run, WorkFolderEntity $folder, UserEntity $launcher): array
     {

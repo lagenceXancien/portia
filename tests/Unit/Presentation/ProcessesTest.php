@@ -229,6 +229,29 @@ final class ProcessesTest extends TestCase
         self::assertCount(4, ProcessTemplates::checked(self::drawing())['nodes']);
     }
 
+    /** The Chat's home suggests a process only to someone it names among its launchers (20/11). */
+    public function testTheHomeSuggestsOnlyWhatThePersonMayLaunch(): void
+    {
+        [$runs, , $folder, $owner] = $this->engine();
+        $store = (new \ReflectionProperty($runs, 'store'))->getValue($runs);
+        $steps = new ProcessSteps(
+            $this->createMock(WorkFolderTaskRepositoryInterface::class),
+            $this->createMock(LibraryItemRepositoryInterface::class),
+            $this->createMock(TaskAssignee::class),
+            $this->createMock(TaskNotices::class),
+            $store,
+            $this->createMock(EntityManagerInterface::class),
+        );
+        $workspace = $folder->getWorkspace();
+        $me = (string) $owner->getId();
+
+        self::assertTrue($steps->names([['type' => 'launcher', 'id' => null]], $workspace, $owner));
+        self::assertTrue($steps->names([['type' => 'user', 'id' => 'someone'], ['type' => 'user', 'id' => $me]], $workspace, $owner));
+        self::assertFalse($steps->names([['type' => 'user', 'id' => 'someone']], $workspace, $owner));
+        // A position nobody here holds, a role only a project knows: not offered.
+        self::assertFalse($steps->names([['type' => 'position', 'id' => 'bd'], ['type' => 'role', 'id' => 'client']], $workspace, $owner));
+    }
+
     /** A « Wait » block may wait for an event of the folder rather than a time (26/10). */
     public function testAWaitForAnEventGoesOnWhenItComesFromTheFolder(): void
     {
@@ -985,6 +1008,8 @@ final class ProcessesTest extends TestCase
         ]));
         $this->assertSame([['type' => 'position', 'id' => 'bd']], $quote['launched_by']);
         $this->assertFalse($runs->mayLaunch($quote, $folder, $owner));
+        $steps->method('names')->willReturn(false);
+        $this->assertFalse($runs->mayOffer($quote, $folder->getWorkspace(), $owner));
         try {
             $runs->launch($quote['id'], $folder, $owner);
             $this->fail('A process launched by other people was launched.');
@@ -994,6 +1019,7 @@ final class ProcessesTest extends TestCase
         // « Prospect » then « Devis »: at its end, « Devis » starts on its own, even for someone who may not launch it.
         $prospect = $templates->save($workspaceId, (string) $owner->getId(), $short('Prospect', ['then' => $quote['id']]));
         $this->assertTrue($runs->mayLaunch($prospect, $folder, $owner));
+        $this->assertTrue($runs->mayOffer($prospect, $folder->getWorkspace(), $owner), 'nobody named: anyone');
         $first = $runs->launch($prospect['id'], $folder, $owner);
         $this->assertSame('done', $first['status']);
         $this->assertNotEmpty($first['payload']['followed_by']);
