@@ -35,6 +35,8 @@ use WorkFolder\Domain\ValueObjects\WorkFolderType;
 class ProcessRuns
 {
     public const KIND = 'process_run';
+    /** Beside a run: the conversation one person follows it in, when they did not launch it (20/11). */
+    public const THREAD = 'process_thread';
     /** « For each » reached its number of items over (08/11): the others close, the process goes on. */
     private const ENOUGH = '~enough';
     /** A block started this many times in one run is a loop no one is answering: the run stops. */
@@ -411,6 +413,41 @@ class ProcessRuns
         $allowedIds = array_map(static fn (UserEntity $one): string => (string) $one->getId(), $allowed);
 
         return in_array((string) $person->getId(), $allowedIds, true);
+    }
+
+    /**
+     * The conversation where this person follows the run (decision 3 of lot 11, 20/11): whoever launched it, the one it
+     * was launched from; anyone else (a step waits for them, they work in the project), one of their own, opened in the
+     * run's project with its card the first time and kept for the next. Kept beside the run, never in it: the engine
+     * saves the run while it advances.
+     */
+    public function threadFor(array $run, UserEntity $person): ?string
+    {
+        $payload = $run['payload'];
+        $personId = (string) $person->getId();
+        $launched = (string) ($payload['conversation_id'] ?? '');
+        if ($personId === (string) ($payload['launcher_id'] ?? '') && $launched !== '') {
+            return $launched;
+        }
+        if ($this->threads === null) {
+            return null;
+        }
+        $key = $run['id'] . ':' . $personId;
+        $kept = $this->store->byKey(self::THREAD, (string) $run['workspace_id'], $key);
+        $conversationId = (string) ($kept['payload']['conversation_id'] ?? '');
+        if ($conversationId !== '' && $this->threads->isOf($conversationId, $person)) {
+            return $conversationId;
+        }
+        $project = $this->folders->ofId(new Id((string) $payload['task_folder_id']));
+        $conversationId = $this->threads->open($run['id'], (string) $payload['name'], $project, $person);
+        if ($kept === null) {
+            $this->store->create(self::THREAD, (string) $run['workspace_id'], $personId, $key, ['conversation_id' => $conversationId], $run['id'], 'done');
+        } else {
+            $kept['payload']['conversation_id'] = $conversationId;
+            $this->store->save($kept);
+        }
+
+        return $conversationId;
     }
 
     /** Before a project is chosen (the Chat's home): whether the process names this person among its launchers. */

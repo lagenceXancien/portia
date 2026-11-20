@@ -47,7 +47,20 @@ const waitedText = (step) => {
   return [since, remind].filter(Boolean).join(' · ');
 };
 
+/**
+ * Where a process is followed in the Chat (20/11): whoever launched it, the conversation it came from; anyone else,
+ * a conversation of their own, made on the first visit.
+ */
+export function runChatHref(run, me) {
+  return run.conversation_id && run.launcher_id === me
+    ? `/app/chat/${run.conversation_id}`
+    : `/app/processes/runs/${run.id}/chat`;
+}
+
 export const folderProcesses = (folderId) => ({
+  chatHref(run) {
+    return runChatHref(run, this.me);
+  },
   runs: [],
   me: null,
   loading: true,
@@ -491,7 +504,7 @@ export const workflowCard = (part) => {
     /** « … › Stop », in the Chat's word: a workflow (Yves's, for the processes). */
     async stop() {
       this.menuOpen = false;
-      if (this.busy || !await confirmWindow({ heading: p__('heading', 'Stop the workflow'), message: __('Stop this workflow? The tasks already given stay.'), confirm: p__('button', 'Stop') })) return;
+      if (this.busy || !await confirmWindow({ heading: p__('heading', 'Stop the process'), message: __('Stop this process? The tasks already given stay.'), confirm: p__('button', 'Stop') })) return;
       this.busy = true;
       try {
         await api.post(`/processes/runs/${this.runId}/cancel`, { node: '' }, { errorHandler: false });

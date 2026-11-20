@@ -21,7 +21,7 @@
 				</span>
 				<template x-if="!isPast(run)">
 					<div class="relative shrink-0" @click.outside="menuOpen = false" @keydown.escape.window="menuOpen = false">
-						<button type="button" class="button button-xs button-outline icon-only" :aria-expanded="menuOpen" aria-label="{{ p__('label', 'Workflow actions') }}" @click="menuOpen = !menuOpen" data-testid="workflow-card-menu">
+						<button type="button" class="button button-xs button-outline icon-only" :aria-expanded="menuOpen" aria-label="{{ p__('label', 'Process actions') }}" @click="menuOpen = !menuOpen" data-testid="workflow-card-menu">
 							<i class="ti ti-dots"></i>
 						</button>
 						<div class="z-20 menu min-w-40 end-0" :data-open="menuOpen ? '' : null">
@@ -63,7 +63,7 @@
 		</div>
 	</template>
 	<template x-if="!run && !loading">
-		<p class="text-content-dimmed">{{ __('This workflow can no longer be read here.') }}</p>
+		<p class="text-content-dimmed">{{ __('This process can no longer be read here.') }}</p>
 	</template>
 	<template x-if="!run && loading">
 		<div class="h-10 rounded-lg loading"></div>

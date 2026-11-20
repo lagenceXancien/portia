@@ -6,6 +6,7 @@ import { confirmWindow } from '../base/confirm';
 import { __ } from '../base/translate';
 import { accessSummary } from './access-summary.js';
 import { isLate, waitsForAnswer } from './task-pane.js';
+import { runChatHref } from './process-runs.js';
 import { openProjectShare } from './project-share.js';
 import { folderTreeRows, openTowards, recentPlaces, rememberPlace } from './folder-tree.js';
 
@@ -749,15 +750,13 @@ export const projectPage = () => ({
   async loadRunChats() {
     try {
       const data = (await api.get(`/work-folders/${this.folder.id}/processes`, {}, { errorHandler: false })).data;
-      this.runChats = Object.fromEntries((data.runs || [])
-        .filter((run) => run.conversation_id && run.launcher_id === data.me)
-        .map((run) => [run.id, run.conversation_id]));
+      this.runChats = Object.fromEntries((data.runs || []).map((run) => [run.id, runChatHref(run, data.me)]));
     } catch {
       this.runChats = {};
     }
   },
 
-  /** Where a workflow's step is answered: its conversation, when it is mine to open; else its card, here. */
+  /** Where a process's step is answered: the conversation it is followed in (mine, when I did not launch it). */
   taskChat(task) {
     return this.runChats[task.metadata?.process_run] || '';
   },
@@ -771,7 +770,7 @@ export const projectPage = () => ({
 
     return [
       // « Workflow Devis » (screen 21): the step says which workflow it belongs to.
-      task.metadata?.process_name ? `${__('Workflow')} ${task.metadata.process_name}` : null,
+      task.metadata?.process_name ? `${p__('label', 'Process')} ${task.metadata.process_name}` : null,
       task.assignee && !mine ? __('For :name').replace(':name', task.assignee.name) : null,
       ...this.taskAttachedLinks(task).map((link) => link.title || link.resolved_title).filter(Boolean),
     ].filter(Boolean).join(' · ');

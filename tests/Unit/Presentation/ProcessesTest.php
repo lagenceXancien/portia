@@ -1872,6 +1872,35 @@ final class ProcessesTest extends TestCase
         self::assertSame('chat-1', $runs->view($fromChat)['conversation_id']);
     }
 
+    /** Someone who did not launch a process follows it in a conversation of their own, made once (20/11). */
+    public function testWhoeverDidNotLaunchFollowsInTheirOwnConversation(): void
+    {
+        $threads = $this->createMock(\AgentWork\Infrastructure\Chat\WorkflowThread::class);
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine(null, $threads);
+        $steps->method('outcome')->willReturnCallback(static fn (array $node): ?string => $node['type'] === 'start' ? 'next' : null);
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), self::drawing());
+        $run = $runs->launch($process['id'], $folder, $owner, conversationId: 'chat-1');
+        [$awa] = Fixtures::userAndWorkspace();
+
+        $kept = [];
+        $threads->method('isOf')->willReturnCallback(static function (string $id, $person) use (&$kept): bool {
+            return in_array($id, $kept, true);
+        });
+        $threads->expects(self::exactly(2))->method('open')
+            ->with($run['id'], 'Brief', $folder, $awa)
+            ->willReturnOnConsecutiveCalls('awa-1', 'awa-2');
+
+        self::assertSame('chat-1', $runs->threadFor($run, $owner), 'the launcher keeps the conversation it came from');
+        self::assertSame('awa-1', $runs->threadFor($run, $awa));
+        $kept = ['awa-1'];
+        self::assertSame('awa-1', $runs->threadFor($run, $awa), 'kept for the next time');
+        // Deleted by Awa: a new one, kept in its place.
+        $kept = [];
+        self::assertSame('awa-2', $runs->threadFor($run, $awa));
+        $kept = ['awa-2'];
+        self::assertSame('awa-2', $runs->threadFor($run, $awa));
+    }
+
     private function engine(?WorkFolderTaskRepositoryInterface $tasks = null, ?\AgentWork\Infrastructure\Chat\WorkflowThread $threads = null): array
     {
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
