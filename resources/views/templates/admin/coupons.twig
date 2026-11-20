@@ -43,7 +43,8 @@ list("coupons",
 	</div>
 
 	{# Filters #}
-	{% include "/snippets/filters.twig" with { 
+	{% include "/snippets/filters.twig" with {
+      search_placeholder: p__('placeholder', 'Search a coupon'),
       total: __("Total :count coupons"),
       filters: [
         {

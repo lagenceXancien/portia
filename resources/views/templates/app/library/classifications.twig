@@ -25,7 +25,8 @@ list("/library/classifications",
 	</div>
 
 	{# Filters #}
-	{% include "/snippets/filters.twig" with { 
+	{% include "/snippets/filters.twig" with {
+  search_placeholder: p__('placeholder', 'Search a classification'),
   total: __("Total :count classifications"),
   sort: [
     {

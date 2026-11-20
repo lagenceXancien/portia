@@ -25,7 +25,8 @@ list("/library/transcriptions",
 	</div>
 
 	{# Filters #}
-	{% include "/snippets/filters.twig" with { 
+	{% include "/snippets/filters.twig" with {
+  search_placeholder: p__('placeholder', 'Search a meeting'),
   total: __(":count meetings in total"),
   sort: [
     {

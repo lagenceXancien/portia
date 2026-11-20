@@ -26,6 +26,7 @@ list("/library/isolated-voices",
 
 	{# Filters #}
 	{% include "/snippets/filters.twig" with {
+  search_placeholder: p__('placeholder', 'Search a voice'),
   total: __("Total :count voices"),
   sort: [
     {
