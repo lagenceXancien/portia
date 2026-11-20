@@ -397,7 +397,7 @@
 							<span class="flex justify-center items-center rounded-full border border-dashed size-8 border-line text-content-dimmed shrink-0"><i class="ti ti-mail"></i></span>
 							<span class="flex flex-col min-w-0 grow">
 								<span class="text-sm font-semibold truncate" x-text="invitation.email"></span>
-								<span class="text-xs text-content-dimmed"><span x-text="invitedText(invitation)"></span> · <button type="button" class="font-semibold underline underline-offset-2 hover:text-content" @click="resend(invitation)">{{ p__('button', 'Send again') }}</button></span>
+								<span class="text-xs text-content-dimmed"><span x-text="invitedText(invitation)"></span> · <button type="button" class="link hover:text-content" @click="resend(invitation)">{{ p__('button', 'Send again') }}</button></span>
 							</span>
 							<button type="button" class="button button-xs button-ghost shrink-0" x-show="canShare" @click="withdraw(invitation)">{{ p__('button', 'Cancel') }}</button>
 						</div>

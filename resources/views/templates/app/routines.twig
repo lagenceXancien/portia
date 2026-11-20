@@ -350,7 +350,7 @@
           <p class="text-sm text-content-dimmed" x-show="routineConnectors && !connectorChoices().length">{{ __('This Agent has no connectors. Your administrator can allow some on its page.') }}</p>
           <p class="text-sm text-content-dimmed" x-show="unconnectedConnectors().length">
             <span>{{ __('Not connected yet:') }}</span> <span x-text="unconnectedConnectors().slice(0, 3).map((connector) => connector.label).join(', ') + (unconnectedConnectors().length > 3 ? ' {{ __('and :count more')|e('js') }}'.replace(':count', unconnectedConnectors().length - 3) : '')"></span> ·
-            <a href="app/settings/connections" class="underline hover:text-content" target="_blank" rel="noopener">{{ __('Connect a tool') }}</a>
+            <a href="app/settings/connections" class="link hover:text-content" target="_blank" rel="noopener">{{ __('Connect a tool') }}</a>
           </p>
         </div>
 
