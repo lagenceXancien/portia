@@ -39,7 +39,7 @@
 		@hashchange.window="const t = (window.location.hash.match(/^#(general|members|agents|usage|security)$/) || [])[1]; if (t) tab = t"
 		x-init="$nextTick(() => { const b = $el.querySelector(`[data-tab='${tab}']`); if (b && b.style.display === 'none') go('general'); })">
 		<div class="overflow-x-auto pb-1">
-		<div class="tabs w-fit" role="tablist" aria-label="{{ p__('heading', 'Workspace')|e('html_attr') }}">
+		<div class="tabs-line w-fit" role="tablist" aria-label="{{ p__('heading', 'Workspace')|e('html_attr') }}">
 			<button type="button" role="tab" class="flex gap-1.5 items-center" data-tab="general" :aria-selected="tab === 'general'" :class="{ active: tab === 'general' }" @click="go('general')"><i class="ti ti-building" aria-hidden="true"></i><span>{{ p__('workspace-tab', 'General') }}</span></button>
 			<button type="button" role="tab" class="flex gap-1.5 items-center" data-tab="members" :aria-selected="tab === 'members'" :class="{ active: tab === 'members' }" @click="go('members')"><i class="ti ti-users" aria-hidden="true"></i><span>{{ p__('workspace-tab', 'Members') }}</span></button>
 			<button type="button" role="tab" class="flex gap-1.5 items-center" data-tab="agents" :aria-selected="tab === 'agents'" :class="{ active: tab === 'agents' }" x-show="$store.user.id == $store.workspace.owner.id" @click="go('agents')"><i class="ti ti-robot" aria-hidden="true"></i><span>{{ p__('workspace-tab', 'Agents') }}</span></button>
