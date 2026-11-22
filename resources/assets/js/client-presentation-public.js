@@ -390,7 +390,7 @@ function renderUnlocked(root) {
 
     ${canDecide ? `<div class="sticky bottom-0 z-20 px-3 pb-3 sm:px-5 sm:pb-5" data-decision-bar>
       <div class="mx-auto flex max-w-3xl flex-wrap items-center gap-3 rounded-2xl bg-button px-4 py-3 text-button-content shadow-[0_12px_32px_-12px_rgba(16,24,40,.45)] sm:flex-nowrap sm:px-5">
-        <span class="min-w-0 grow text-sm"><strong>${__('Your decision')}</strong><span class="hidden opacity-70 sm:inline"> · ${__('one click, the team is told')}</span></span>
+        <span class="min-w-0 grow truncate text-sm"><strong>${__('Your decision')}</strong><span class="hidden opacity-70 lg:inline"> · ${__('one click, the team is told')}</span></span>
         ${state.reviewTokens.changes_requested ? `<button type="button" class="button button-sm shrink-0 bg-transparent text-button-content outline-1 outline-white/30" data-decision="changes_requested"><i class="ti ti-pencil"></i>${__('Request changes')}</button>` : ''}
         ${state.reviewTokens.approved ? `<button type="button" class="button button-sm button-accent shrink-0" data-decision="approved"><i class="ti ti-circle-check"></i>${__('Approve the presentation')}</button>` : ''}
       </div>
