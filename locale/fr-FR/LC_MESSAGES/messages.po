@@ -21909,10 +21909,6 @@ msgid "Voice"
 msgstr "Voix"
 
 msgctxt "input-value"
-msgid "Client presentation"
-msgstr "Présentation client"
-
-msgctxt "input-value"
 msgid "Terminé"
 msgstr ""
 
@@ -34548,9 +34544,6 @@ msgstr "%d nœuds · %d liens"
 
 msgid "Open asset"
 msgstr "Ouvrir asset"
-
-msgid "Client presentation"
-msgstr "Présentation client"
 
 msgid "Goals"
 msgstr "Objectifs"
@@ -52168,3 +52161,13 @@ msgstr "Navigation"
 msgctxt "button"
 msgid "Menu"
 msgstr "Menu"
+
+msgid "The Agent :name waits for an answer on this project"
+msgstr "L’Agent :name attend une réponse sur ce projet"
+
+msgid "Presentations"
+msgstr "Présentations"
+
+msgctxt "input-value"
+msgid "Presentation"
+msgstr "Présentation"
