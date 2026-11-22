@@ -119,7 +119,12 @@ function bodyHtml(blocks) {
   const parts = [];
   for (let i = 0; i < blocks.length; i += 1) {
     const block = blocks[i];
-    if (block?.type === 'header' && Number(block.data?.level || 2) <= 2 && plainText(block.data?.text)) {
+    const chapterHeading = (candidate) => candidate?.type === 'header' && Number(candidate.data?.level || 2) <= 2 && plainText(candidate.data?.text);
+    if (chapterHeading(block)) {
+      // A template's chapter left empty (« Vidéos » with no video) is neither in the page nor in the contents.
+      let next = i + 1;
+      while (next < blocks.length && !chapterHeading(blocks[next]) && !blockHtml(blocks[next])) next += 1;
+      if (next >= blocks.length || chapterHeading(blocks[next])) continue;
       chapters.push(plainText(block.data.text));
       parts.push(blockHtml(block, chapters.length));
       continue;
