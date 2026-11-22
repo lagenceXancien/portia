@@ -325,8 +325,8 @@
       </div>
 
       <div class="flex flex-col gap-4">
-        <div class="tabs self-start" role="tablist" aria-label="{{ __('Routine settings') }}">
-          <button type="button" role="tab" :aria-selected="routineFormTab === 'connectors'" :class="{ active: routineFormTab === 'connectors' }" @click="routineFormTab = 'connectors'">{{ p__('button', 'Connectors') }}<span class="ms-1 opacity-60" x-show="selectedConnectors().length" x-text="selectedConnectors().length"></span></button>
+        <div class="tabs-line" role="tablist" aria-label="{{ __('Routine settings') }}">
+          <button type="button" role="tab" :aria-selected="routineFormTab === 'connectors'" :class="{ active: routineFormTab === 'connectors' }" @click="routineFormTab = 'connectors'">{{ p__('button', 'Connectors') }}<span class="tab-count" x-show="selectedConnectors().length" x-text="selectedConnectors().length"></span></button>
           <button type="button" role="tab" :aria-selected="routineFormTab === 'behaviour'" :class="{ active: routineFormTab === 'behaviour' }" @click="routineFormTab = 'behaviour'">{{ p__('button', 'Behavior') }}</button>
           <button type="button" role="tab" :aria-selected="routineFormTab === 'notifications'" :class="{ active: routineFormTab === 'notifications' }" @click="routineFormTab = 'notifications'">{{ p__('button', 'Notifications') }}</button>
         </div>
