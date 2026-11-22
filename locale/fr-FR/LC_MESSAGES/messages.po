@@ -46965,10 +46965,6 @@ msgid "Approval"
 msgstr "Validation"
 
 msgctxt "process-block"
-msgid "Client’s answer"
-msgstr "Avis du client"
-
-msgctxt "process-block"
 msgid "Notify"
 msgstr "Prévenir"
 
@@ -46989,10 +46985,6 @@ msgstr "Arrêter ce processus ? Les tâches déjà confiées restent."
 msgctxt "process"
 msgid "Not reached"
 msgstr "Pas encore atteinte"
-
-msgctxt "process"
-msgid "Waiting for the client"
-msgstr "En attente du client"
 
 msgctxt "process"
 msgid "The Agent is working"
@@ -48252,12 +48244,6 @@ msgstr "Confié à :name : en attente du document"
 msgid "The task was closed but no document came into the folder."
 msgstr "La tâche a été fermée, mais aucun document n’est arrivé dans le dossier."
 
-msgid "The client answered outside Portia? Note it here."
-msgstr "Le client a répondu en dehors de Portia ? Notez-le ici."
-
-msgid "What the client said (optional)"
-msgstr "Ce que le client a dit (facultatif)"
-
 msgctxt "button"
 msgid "Approved"
 msgstr "Approuvée"
@@ -48271,9 +48257,6 @@ msgstr "Approuvée, notée par :name"
 
 msgid "Changes asked, noted by :name"
 msgstr "Modifications demandées, notées par :name"
-
-msgid "“:value” is not a way on: the client is waited for."
-msgstr "« :value » n’est pas une suite possible : on attend le client."
 
 msgid "Answer awaited within (days, 0 = no limit)"
 msgstr "Réponse attendue sous (jours, 0 = sans limite)"
@@ -48888,9 +48871,6 @@ msgstr "Choisir entre plusieurs suites"
 msgid "Pick who does what follows"
 msgstr "Choisir qui fera la suite"
 
-msgid "The client answers"
-msgstr "Le client répond"
-
 msgid "An Agent does the work"
 msgstr "Un Agent fait le travail"
 
@@ -49283,9 +49263,6 @@ msgstr "Les choix, ex. Banque / Retail / Santé"
 
 msgid "The choices"
 msgstr "Les choix"
-
-msgid "Waits for the client’s answer to a presentation of the folder: approved, changes asked for, or refused."
-msgstr "Attend la réponse du client à une présentation du dossier : approuvée, modifications demandées, ou refusée."
 
 msgctxt "label"
 msgid "Message to send (optional)"
@@ -50344,9 +50321,6 @@ msgstr "Lancé à la main"
 
 msgid "When a document arrives in a folder"
 msgstr "Quand un document arrive dans un dossier"
-
-msgid "Client’s answer"
-msgstr "Avis du client"
 
 msgid "Wait"
 msgstr "Attente"
@@ -51993,9 +51967,6 @@ msgctxt "button"
 msgid "Send the refusal"
 msgstr "Envoyer le refus"
 
-msgid "Has the client answered?"
-msgstr "Le client a-t-il répondu ?"
-
 msgid "Workflow"
 msgstr "Workflow"
 
@@ -52133,3 +52104,47 @@ msgstr "Rechercher un souvenir"
 msgctxt "placeholder"
 msgid "Search a source"
 msgstr "Rechercher une source"
+
+msgid "Acts on the folder: makes its subfolders, puts it in a team."
+msgstr "Agit sur le dossier : crée ses sous-dossiers, le range dans une équipe."
+
+msgid "Waits for an answer from someone you name (a client, an insurer, a supplier…): approved, changes asked for, or refused."
+msgstr "Attend la réponse de quelqu’un que vous nommez (un client, un assureur, un fournisseur…) : approuvée, modifications demandées ou refusée."
+
+msgid "Someone answers"
+msgstr "Quelqu’un répond"
+
+msgctxt "process-block"
+msgid "Awaited answer"
+msgstr "Attendre une réponse"
+
+msgctxt "process-tag"
+msgid "from"
+msgstr "de"
+
+msgid "Waiting for the answer of :who"
+msgstr "En attente d’une réponse : :who"
+
+msgid "Waiting for an answer"
+msgstr "En attente d’une réponse"
+
+msgid "Answer received from :who? Note it here."
+msgstr "Réponse reçue (:who) ? Notez-la ici."
+
+msgid "Answer received? Note it here."
+msgstr "Réponse reçue ? Notez-la ici."
+
+msgid "What was said (optional)"
+msgstr "Ce qui a été dit (facultatif)"
+
+msgid "Answer awaited from :who"
+msgstr "Réponse attendue : :who"
+
+msgid "Answer awaited"
+msgstr "Réponse attendue"
+
+msgid "“:value” is not a way on: the answer is waited for."
+msgstr "« :value » n’est pas une suite : la réponse est attendue."
+
+msgid "Awaited answer"
+msgstr "Réponse attendue"

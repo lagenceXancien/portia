@@ -24,7 +24,7 @@ export const BLOCKS = {
     share: { icon: 'users', help: () => __('A person hands out tasks to people chosen on the way. The process goes on once all of them are done.') },
     // 07/11: yes or no, decided alone from an answer of the form at launch.
     if: { icon: 'git-branch', help: () => __('Decides alone, from an answer of the form at launch: « Yes » or « No », each with its own arrow.') },
-    client: { icon: 'message-circle', help: () => __('Waits for the client’s answer to a presentation of the folder: approved, changes asked for, or refused.') },
+    client: { icon: 'message-circle', help: () => __('Waits for an answer from someone you name (a client, an insurer, a supplier…): approved, changes asked for, or refused.') },
     notify: { icon: 'bell', help: () => __('Tells one or several people, in the bell and by e-mail, then goes on at once.') },
     wait: { icon: 'clock', help: () => __('Waits the time set, or an event in the folder, then goes on.') },
     // 06/11: two waits racing, for example a signed document or seven days, whichever comes first.
@@ -64,7 +64,7 @@ export function blockHint(kind) {
         choice: __('Pick one of several ways on'),
         designate: __('Pick who does what follows'),
         share: __('Hand out tasks on the way'),
-        client: __('The client answers'),
+        client: __('Someone answers'),
         agent: __('An Agent does the work'),
         notify: __('Send a message'),
         folder: __('Make subfolders, file the folder'),
@@ -95,7 +95,7 @@ export function blockTitle(kind) {
         designate: p__('process-block', 'Designate'),
         share: p__('process-block', 'Share out'),
         if: p__('process-block', 'If'),
-        client: p__('process-block', 'Client’s answer'),
+        client: p__('process-block', 'Awaited answer'),
         notify: p__('process-block', 'Notify'),
         wait: p__('process-block', 'Wait'),
         race: p__('process-block', 'The first to come'),
@@ -182,7 +182,7 @@ export function instructionStarter(agentId, prompt, name = '') {
 /** What starts a process alone (07/11), as « event|folder type »; empty: by hand. */
 export function startsChoices() {
     return [
-        ['', __('By hand, from a folder')],
+        ['', __('By hand, from the Chat')],
         ['folder.created|top', __('When a project is created')],
         ['folder.created|', __('When a folder is created')],
         ['folder.document_added|', __('When a document is added to the folder')],

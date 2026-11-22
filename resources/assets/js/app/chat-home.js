@@ -11,7 +11,7 @@ const reader = folderProcesses('');
 /**
  * What waits for me, read once per page (lot 11.3 of « Projets », screen 20): the Chat's home lists it and sets it
  * right there, the sidebar's « Chat » counts it. The decisions are those of « My tasks » (a process's step or an
- * Agent's approval), the client answers those of the workflows I launched.
+ * Agent's approval), the answers awaited those of the workflows I launched.
  */
 export function waitingStore() {
     return {
@@ -73,6 +73,12 @@ export function waitingStore() {
             return run?.conversation_id && run.launcher_id === this.me
                 ? `/app/chat/${run.conversation_id}`
                 : `/app/work-folders/${task.folder_id}?tab=todo`;
+        },
+
+        /** Whose answer a workflow waits for, as written in it (19/11): « l’assureur », « le client »… */
+        awaitedFrom(run) {
+            const node = (run.nodes || []).find((one) => one.type === 'client' && ['active', 'blocked'].includes(run.steps?.[one.id]?.status));
+            return node?.config?.from || '';
         },
 
         runHref(run) {

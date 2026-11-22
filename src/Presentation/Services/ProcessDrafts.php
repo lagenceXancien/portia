@@ -312,8 +312,9 @@ class ProcessDrafts
                 'subfolders' => array_slice(array_map('strval', (array) ($step['subfolders'] ?? [])), 0, 12),
                 'team' => (string) ($step['team'] ?? ''),
             ],
-            // How long the client's answer is awaited, and the way on without it (08/11).
+            // Whose answer is awaited (19/11), how long, and the way on without it (08/11).
             'client' => [
+                'from' => mb_substr(trim((string) ($step['from'] ?? '')), 0, 60),
                 'due_days' => max(0, min(365, (int) ($step['due_days'] ?? 0))),
                 'silent' => (string) ($step['silent'] ?? ''),
             ],
@@ -631,7 +632,7 @@ class ProcessDrafts
             - "approval": a person approves or refuses. Add "position", "yes" and "no" (ids of the steps to go to).
               When several people approve, add "others" (more positions) and "mode": "chain" (one after the
               other), "all" (everyone must approve) or "first" (the first answer decides).
-            - "client": wait for the client's answer, noted by hand in the folder. Add "yes" and "no". If a delay is said, add "due_days", and "silent": "yes" or "no", the way on when no answer came by then.
+            - "client": wait for an answer from someone the person names (a client, an insurer, a supplier…), noted by hand in the folder; "from" says whose, as the person said it ("l'assureur"). Add "yes" and "no". If a delay is said, add "due_days", and "silent": "yes" or "no", the way on when no answer came by then.
             - "choice": a person picks one of several named answers. Add "position" and "branches":
               [["answer", "id of the step to go to"], ...], at least two.
             - "designate": a person picks who does what follows. Add "position" (who picks), "among" (a list of

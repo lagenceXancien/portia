@@ -25,6 +25,8 @@ final class ProcessTags
         'choix' => 'choice', 'choice' => 'choice', 'decision' => 'choice',
         'designer' => 'designate', 'designate' => 'designate', 'assign' => 'designate',
         'repartir' => 'share', 'distribuer' => 'share', 'share out' => 'share', 'hand out' => 'share',
+        // An answer awaited from anyone the process names (19/11): the client, an insurer, a supplier…
+        'reponse attendue' => 'client', 'attendre une reponse' => 'client', 'awaited answer' => 'client',
         'avis du client' => 'client', 'client' => 'client', "client's answer" => 'client',
         'prevenir' => 'notify', 'notifier' => 'notify', 'notify' => 'notify',
         'attendre' => 'wait', 'wait' => 'wait',
@@ -58,6 +60,7 @@ final class ProcessTags
         'relance' => 'remind', 'relancer' => 'remind', 'reminder' => 'remind', 'remind' => 'remind',
         'si retard' => 'late', 'en retard' => 'late', 'if late' => 'late',
         'si pas de reponse' => 'silent', 'sans reponse' => 'silent', 'if no answer' => 'silent',
+        'de' => 'from', 'de la part de' => 'from', 'from' => 'from',
         'lance par' => 'launched_by', 'launched by' => 'launched_by',
         'suite' => 'next', 'next process' => 'next',
         'au lancement, demander' => 'ask', 'au lancement demander' => 'ask', 'demander au lancement' => 'ask',
@@ -728,6 +731,10 @@ final class ProcessTags
                     $step['remind_who'] = self::launched([$whom])[0];
                 }
                 break;
+            case 'from':
+                // Whose answer is awaited (19/11): as the person writes it, « l’assureur », « le client ».
+                $step['from'] = mb_substr(trim($value), 0, 60);
+                break;
             case 'silent':
                 // « si pas de réponse : approuvée / modifications demandées / attendre » (08/11).
                 $said = self::plain($value);
@@ -740,7 +747,7 @@ final class ProcessTags
                 };
                 if ($step['silent'] === null) {
                     unset($step['silent']);
-                    self::warn($read, __('“:value” is not a way on: the client is waited for.', [':value' => $value]));
+                    self::warn($read, __('“:value” is not a way on: the answer is waited for.', [':value' => $value]));
                 }
                 break;
             case 'late':
