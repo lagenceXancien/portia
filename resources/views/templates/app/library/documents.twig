@@ -34,7 +34,8 @@ list("/library/documents",
 	{% endif %}
 
 	{# Filters #}
-	{% include "/snippets/filters.twig" with { 
+	{% include "/snippets/filters.twig" with {
+  search_placeholder: p__('placeholder', 'Search a document'),
   total: __("Total :count documents"),
   sort: [
     {

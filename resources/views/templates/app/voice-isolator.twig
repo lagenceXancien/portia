@@ -27,7 +27,7 @@ voiceIsolator({{ (voice ?? null )|json_encode()|raw }})
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {
+	{% include "/snippets/details.twig" with { type: __('Isolated voice'), type_icon: 'ti-wave-sine',
 		ref: 'preview',
 		insights: '/snippets/details/voice-isolator.twig',
 	} %}

@@ -28,7 +28,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {
+	{% include "/snippets/details.twig" with { type: __('Meeting'), type_icon: 'ti-microphone',
 		ref: 'preview',
 		insights: '/snippets/details/transcriber.twig',
 	} %}
@@ -481,7 +481,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 	<modal-element name="meeting-tasks-modal">
 		<template x-if="taskDraft?.rows">
 			<x-form>
-				<form class="flex flex-col gap-6 modal min-h-96 md:!w-[min(46rem,calc(100%_-_3rem))]" @submit.prevent="createMeetingTasks()" @click="taskMenu = null">
+				<form class="flex flex-col gap-6 modal min-h-96 modal-l" @submit.prevent="createMeetingTasks()" @click="taskMenu = null">
 					<div class="flex gap-3 items-center">
 						<x-avatar icon="list-check"></x-avatar>
 						<div class="min-w-0 grow">
@@ -526,7 +526,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 										</ul>
 									</div>
 								</div>
-								<div class="w-44 shrink-0 [&_.input]:h-8 [&_.input]:border-transparent [&_.input]:bg-transparent [&_.input]:text-sm [&_.input:hover]:bg-line-dimmed">
+								<div class="w-44 shrink-0 [&_.input]:h-8 [&_.input]:border-transparent [&_.input]:bg-transparent [&_.input]:shadow-none [&_.input]:text-sm [&_.input:hover]:bg-line-dimmed">
 									<x-datepicker placeholder="{{ __('Due date')|e('html_attr') }}" :data-value="row.due_at || null" @change="row.due_at = $el.getValue() ? String($el.getValue()) : ''"></x-datepicker>
 								</div>
 							</li>

@@ -29,15 +29,22 @@
 				</button>
 			</div>
 
-			<div class="flex flex-wrap gap-3 items-center" x-show="!firstVisit()">
-				<label class="flex gap-2 items-center px-3 w-full h-9 text-sm sm:w-72 box text-content-dimmed focus-within:border-line">
-					<i class="ti ti-search"></i>
-					<input type="search" class="p-0 font-normal bg-transparent border-0 shadow-none outline-none grow min-w-0 text-content placeholder:text-content-dimmed focus:outline-none focus-visible:outline-none focus:ring-0" placeholder="{{ p__('placeholder', 'Search a project') }}" x-model="query">
+			{# Design system V2: the same search as the list toolbar (snippets/filters.twig). #}
+			<div class="flex flex-wrap gap-2 items-center" x-show="!firstVisit()">
+				<label class="flex relative items-center w-full sm:w-72"
+					@keydown.window="if ($event.key === '/' && !$event.target.closest('input, textarea, select, [contenteditable]')) { $event.preventDefault(); $refs.query.focus() }">
+					<i class="absolute start-3 text-base pointer-events-none ti ti-search text-content-dimmed"></i>
+					<input type="search" x-ref="query" class="input ps-9 pe-9 peer [&::-webkit-search-cancel-button]:appearance-none" placeholder="{{ p__('placeholder', 'Search a project') }}" x-model="query" @keydown.escape="query = ''">
+					<kbd class="hidden absolute end-2.5 justify-center items-center px-1.5 h-5 text-[11px] font-medium rounded-md pointer-events-none sm:flex bg-intermediate text-content-dimmed peer-focus:hidden" x-show="!query">/</kbd>
+					<button type="button" class="flex absolute end-2 justify-center items-center rounded-md size-5 bg-intermediate text-content-dimmed hover:text-content" x-show="query" x-cloak @click="query = ''; $refs.query.focus()" aria-label="{{ p__('button', 'Reset') }}">
+						<i class="text-[13px] ti ti-x"></i>
+					</button>
 				</label>
 				<span class="grow"></span>
 				<div class="hidden relative sm:block" @click.outside="$refs.sortMenu.removeAttribute('data-open')">
 					<button type="button" class="button button-sm button-ghost" @click="$refs.sortMenu.toggleAttribute('data-open')">
-						<span x-text="sort === 'name' ? `{{ p__('button', 'By name')|e('js') }}` : `{{ p__('button', 'Recently changed')|e('js') }}`"></span>
+						<i class="ti ti-arrows-sort"></i>
+						<span class="text-content" x-text="sort === 'name' ? `{{ p__('button', 'By name')|e('js') }}` : `{{ p__('button', 'Recently changed')|e('js') }}`"></span>
 						<i class="ti ti-chevron-down"></i>
 					</button>
 					<div class="z-20 menu min-w-48" x-ref="sortMenu" @click="$el.removeAttribute('data-open')">
@@ -390,7 +397,7 @@
 							<span class="flex justify-center items-center rounded-full border border-dashed size-8 border-line text-content-dimmed shrink-0"><i class="ti ti-mail"></i></span>
 							<span class="flex flex-col min-w-0 grow">
 								<span class="text-sm font-semibold truncate" x-text="invitation.email"></span>
-								<span class="text-xs text-content-dimmed"><span x-text="invitedText(invitation)"></span> · <button type="button" class="font-semibold underline underline-offset-2 hover:text-content" @click="resend(invitation)">{{ p__('button', 'Send again') }}</button></span>
+								<span class="text-xs text-content-dimmed"><span x-text="invitedText(invitation)"></span> · <button type="button" class="link hover:text-content" @click="resend(invitation)">{{ p__('button', 'Send again') }}</button></span>
 							</span>
 							<button type="button" class="button button-xs button-ghost shrink-0" x-show="canShare" @click="withdraw(invitation)">{{ p__('button', 'Cancel') }}</button>
 						</div>

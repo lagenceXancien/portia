@@ -61,7 +61,7 @@
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {
+	{% include "/snippets/details.twig" with { type: __('Project'), type_icon: 'ti-folder',
 		ref: 'folder',
 		insights: '/snippets/details/work-folder.twig',
 		access_resource_type: 'work_folder',

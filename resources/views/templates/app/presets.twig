@@ -42,7 +42,8 @@ promptkitTemplates
 	</div>
 
 	{# Filters #}
-	{% include "/snippets/filters.twig" with { 
+	{% include "/snippets/filters.twig" with {
+  search_placeholder: p__('placeholder', 'Search a PromptKit template'),
   total: __("Total :count PromptKit templates"),
   filters: [
     {

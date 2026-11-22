@@ -44,7 +44,8 @@ list("assistants",
 
 	{# Filters #}
 	{% 
-  include "/snippets/filters.twig" with { 
+  include "/snippets/filters.twig" with {
+    search_placeholder: p__('placeholder', 'Search an assistant'),
     total: __('Total :count assistants'),
 		showHidden: true,
     sort: [

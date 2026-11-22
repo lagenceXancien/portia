@@ -26,7 +26,7 @@
 
 		<p class="text-sm text-content-dimmed">
 			<template x-if="!importing">
-				<span>{{ __('or drop files here') }} · <label class="font-semibold underline cursor-pointer underline-offset-2 text-content">{{ p__('button', 'Add a file') }}<input type="file" class="hidden" multiple accept="image/*,video/*,.pdf,.doc,.docx,.odt,.txt,.md,.html" @change="importFiles($event.target.files); $event.target.value = ''" data-testid="project-import-input"></label></span>
+				<span>{{ __('or drop files here') }} · <label class="link cursor-pointer text-content">{{ p__('button', 'Add a file') }}<input type="file" class="hidden" multiple accept="image/*,video/*,.pdf,.doc,.docx,.odt,.txt,.md,.html" @change="importFiles($event.target.files); $event.target.value = ''" data-testid="project-import-input"></label></span>
 			</template>
 			<template x-if="importing">
 				<span class="inline-flex gap-2 items-center"><i class="ti ti-loader-2 animate-spin"></i>{{ __('Adding…') }}</span>
