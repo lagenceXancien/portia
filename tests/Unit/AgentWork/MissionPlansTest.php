@@ -67,5 +67,15 @@ final class MissionPlansTest extends TestCase
         $mission['status'] = 'succeeded';
         $store->save($mission);
         self::assertSame([], $plans->working($folder));
+
+        // An Agent at work without a plan has its line all the same, with no count.
+        $store->create('mission', (string) $workspace->getId(), (string) $owner->getId(), 'n', [
+            'created_by_trigger' => 'chat', 'configuration' => ['agent_label' => 'Analyste'],
+            'sources' => [['type' => 'work_folder', 'id' => (string) $folder->getId()]],
+        ], status: 'queued');
+        self::assertSame([['agent' => 'Analyste', 'done' => 0, 'total' => 0]], array_map(
+            static fn (array $line): array => array_intersect_key($line, ['agent' => 0, 'done' => 0, 'total' => 0]),
+            $plans->working($folder),
+        ));
     }
 }

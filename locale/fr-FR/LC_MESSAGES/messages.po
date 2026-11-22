@@ -52060,3 +52060,6 @@ msgstr "Où en est l’Agent :name ?"
 
 msgid "The Agent :name works on this project for :person: :done of :total steps."
 msgstr "L’Agent :name travaille sur ce projet pour :person : :done étapes sur :total."
+
+msgid "The Agent :name works on this project for :person."
+msgstr "L’Agent :name travaille sur ce projet pour :person."
