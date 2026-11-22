@@ -52041,3 +52041,12 @@ msgstr "Vous créez et modifiez les processus. Ouvrez ce droit à qui vous voule
 
 msgid "You alone"
 msgstr "Vous seul"
+
+msgid "The Agent :name works on this project"
+msgstr "L’Agent :name travaille sur ce projet"
+
+msgid "Where does the Agent :name stand?"
+msgstr "Où en est l’Agent :name ?"
+
+msgid "The Agent :name works on this project for :person: :done of :total steps."
+msgstr "L’Agent :name travaille sur ce projet pour :person : :done étapes sur :total."
