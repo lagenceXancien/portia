@@ -52401,3 +52401,45 @@ msgstr ":agent a atteint son budget"
 msgctxt "task-group"
 msgid "Agents waiting for you"
 msgstr "Agents qui vous attendent"
+
+msgctxt "heading"
+msgid "Image studio"
+msgstr "Studio Image"
+
+msgctxt "heading"
+msgid "Video studio"
+msgstr "Studio Vidéo"
+
+msgctxt "heading"
+msgid "Music studio"
+msgstr "Studio Musique"
+
+msgctxt "heading"
+msgid "Voice studio"
+msgstr "Studio Voix"
+
+msgid "It creates and edits images from what you describe."
+msgstr "Il crée et retouche des images à partir de ce que vous décrivez."
+
+msgid "It makes short videos from a text or your images."
+msgstr "Il fait de courtes vidéos à partir d'un texte ou de vos images."
+
+msgid "It composes music and sound effects."
+msgstr "Il compose de la musique et des effets sonores."
+
+msgid "It has a text read aloud by a voice."
+msgstr "Il fait lire un texte par une voix."
+
+msgid ":studio is not open on your workspace yet"
+msgstr "Le :studio n'est pas encore ouvert sur votre espace"
+
+msgid "The owner of the workspace can open it with their plan."
+msgstr "Le propriétaire de l'espace peut l'ouvrir avec son forfait."
+
+msgctxt "button"
+msgid "See the plans"
+msgstr "Voir les forfaits"
+
+msgctxt "button"
+msgid "Ask the Chat"
+msgstr "Demander au Chat"
