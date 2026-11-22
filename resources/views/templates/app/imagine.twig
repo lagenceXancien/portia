@@ -45,7 +45,7 @@
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {
+	{% include "/snippets/details.twig" with { type: __('Image'), type_icon: 'ti-photo',
 		ref: 'preview',
 		insights: '/snippets/details/imagine.twig',
 	} %}

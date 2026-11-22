@@ -110,7 +110,7 @@ chat(
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {
+	{% include "/snippets/details.twig" with { type: __('Conversation'), type_icon: 'ti-message',
 		ref: 'conversation',
 		insights: '/snippets/details/chat.twig',
 	} %}

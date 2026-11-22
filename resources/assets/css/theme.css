@@ -78,7 +78,7 @@
   /* Tool chrome geometry, from the design system. Declared here rather than
      inline so the Canvas view can introduce a wider panel without hunting
      down every `w-` / `me-` that assumes 360px. */
-  --spacing-panel: 360px;
+  --spacing-panel: 380px; /* Design system V2 (lot 9): the detail panel. */
   --spacing-head: 56px;
 
   /* Default width for a resizable panel (Canvas today). Matches the design's
