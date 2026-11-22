@@ -63,8 +63,10 @@ function escapeHtml(value) {
   return div.innerHTML;
 }
 
+// Stored text is HTML: an entity already written (« l&#039;offre ») is shown as its character, not escaped twice (22/11).
 function inlineHtml(value) {
   return escapeHtml(value)
+    .replace(/&amp;(#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);/gi, '&$1;')
     .replace(/&lt;(\/?(?:b|strong|i|em|u|mark|code))&gt;/g, '<$1>')
     .replace(/&lt;br\s*\/?&gt;/g, '<br>');
 }
