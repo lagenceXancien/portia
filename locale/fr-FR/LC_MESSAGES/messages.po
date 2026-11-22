@@ -52356,3 +52356,6 @@ msgstr "Une Routine est une tâche que Portia fait seule, à heure fixe : un ré
 msgctxt "heading"
 msgid "Create"
 msgstr "Créer"
+
+msgid "Create the first one: Portia runs it on its own, at the time you choose."
+msgstr "Créez la première : Portia la lance seule, à l'heure que vous choisissez."
