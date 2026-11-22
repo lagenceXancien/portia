@@ -79,7 +79,7 @@
 			</label>
 
 			<div class="flex flex-wrap gap-1 items-center">
-				{{ filtersUi.chip('folder', p__('label', 'Folder'), 'folderLabel(filters.folder)', 'choices().folders', 'choice.id', 'choice.label') }}
+				{{ filtersUi.chip('folder', p__('label', 'Project'), 'folderLabel(filters.folder)', 'choices().folders', 'choice.id', 'choice.label') }}
 				{{ filtersUi.chip('process', p__('label', 'Process'), 'filters.process', 'choices().processes', 'choice', 'choice') }}
 				{{ filtersUi.chip('priority', p__('label', 'Priority'), 'priorityLabel(filters.priority)', "['urgent', 'high', 'normal', 'low']", 'choice', 'priorityLabel(choice)') }}
 			</div>

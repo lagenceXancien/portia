@@ -4172,7 +4172,7 @@ msgid "Contexte de travail"
 msgstr ""
 
 msgid "Work context"
-msgstr "Dossier"
+msgstr "Projet"
 
 #: /resources/views/snippets/chat/editor-composer.twig:148
 #: /resources/views/templates/app/chat.twig:1004
@@ -4330,7 +4330,7 @@ msgstr ""
 
 msgctxt "heading"
 msgid "Work context"
-msgstr "Dossier"
+msgstr "Projet"
 
 #: /resources/views/snippets/chat/editor-modals.twig:274
 #: /resources/views/snippets/library/work-folder-link-modal.twig:26
@@ -4349,7 +4349,7 @@ msgid "Aucun dossier"
 msgstr ""
 
 msgid "No folder"
-msgstr "Aucun dossier"
+msgstr "Aucun projet"
 
 #: /resources/views/snippets/chat/editor-modals.twig:283
 #: /resources/views/templates/app/chat.twig:722
@@ -52346,3 +52346,6 @@ msgstr "Une Routine est une tâche que Portia fait seule, à heure fixe. Partez 
 
 msgid "A process lays out who does what, in what order: tasks, Agents, approvals. Describe it, launch it and follow it in the Chat."
 msgstr "Un processus dit qui fait quoi, et dans quel ordre : tâches, Agents, validations. Décrivez-le, lancez-le et suivez-le dans le Chat."
+
+msgid "You already have <strong class='font-semibold text-content'>1 creation</strong>: it stays in « No project » until you file it"
+msgstr "Vous avez déjà <strong class='font-semibold text-content'>1 création</strong> : elle reste dans « Sans projet » jusqu’à ce que vous la rangiez"

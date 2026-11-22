@@ -102,7 +102,9 @@
 							<i class="ti ti-list"></i>
 							{# The catalogue's words around the number, the number alone bound as text. #}
 							{% set unfiled_parts = __('You already have <strong class=\'font-semibold text-content\'>:count creations</strong>: they stay in « No project » until you file them')|split(':count', 2) %}
-							<span class="truncate grow text-start">{{ unfiled_parts[0]|raw }}<span x-text="unfiled"></span>{{ (unfiled_parts[1] ?? '')|raw }}</span>
+							{# One creation is singular (« 1 créations » was seen in review, 22/11). #}
+							<span class="truncate grow text-start" x-show="unfiled === 1">{{ __('You already have <strong class=\'font-semibold text-content\'>1 creation</strong>: it stays in « No project » until you file it')|raw }}</span>
+							<span class="truncate grow text-start" x-show="unfiled !== 1">{{ unfiled_parts[0]|raw }}<span x-text="unfiled"></span>{{ (unfiled_parts[1] ?? '')|raw }}</span>
 							<i class="ti ti-arrow-right"></i>
 						</a>
 					</template>
