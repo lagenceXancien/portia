@@ -52390,3 +52390,18 @@ msgstr ":agent a atteint son budget"
 msgctxt "task-group"
 msgid "Agents waiting for you"
 msgstr "Agents qui vous attendent"
+
+msgid "Agents at work"
+msgstr "Agents au travail"
+
+msgid "Ended · 7 days"
+msgstr "Terminés · 7 jours"
+
+msgid "See the :count others"
+msgstr "Voir les :count autres"
+
+msgid "When you hand work to an Agent, you follow it here, whatever the project."
+msgstr "Quand vous confiez un travail à un Agent, vous le suivez ici, quel que soit le projet."
+
+msgid "Portia is checking what was done"
+msgstr "Portia vérifie ce qui a été fait"
