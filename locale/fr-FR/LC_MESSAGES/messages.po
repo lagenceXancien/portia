@@ -52447,3 +52447,6 @@ msgstr "Voir les forfaits"
 msgctxt "button"
 msgid "Ask the Chat"
 msgstr "Demander au Chat"
+
+msgid "No model is ready for this studio yet. The owner of the workspace can choose one."
+msgstr "Aucun modèle n'est encore prêt pour ce studio. Le propriétaire de l'espace peut en choisir un."

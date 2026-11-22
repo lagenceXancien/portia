@@ -23,7 +23,7 @@
 		aria-haspopup="menu"
 		@click="studioMenu = !studioMenu">
 		<i class="text-base ti {{ current.icon }}"></i>
-		<span>{{ current.label }}</span>
+		<span>{{ {image: p__('heading', 'Image studio'), video: p__('heading', 'Video studio'), music: p__('heading', 'Music studio')}[current.key]|default(current.label) }}</span>
 		<i class="text-xs ti ti-chevron-down"></i>
 	</button>
 
