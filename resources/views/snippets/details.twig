@@ -124,6 +124,10 @@
 							<x-time class="ms-auto text-end" :datetime="item.updated_at" data-type="datetime"></x-time>
 						</div>
 					</template>
+
+					{% if info is defined and info %}
+						{% include info %}
+					{% endif %}
 				</div>
 			</div>
 
