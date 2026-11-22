@@ -116,31 +116,82 @@ ul.info {
   }
 }
 
+/* Design system V2 (lot 5): no more filled pill. Two kinds:
+   - .tabs, a segmented control to pick one view of the same list (filters,
+     cards/list, periods): a soft grey track, the active choice in white;
+   - .tabs-line, the sections of one page (a project, a workspace, a plan):
+     text with a thin underline under the active one. */
 .tabs {
-  @apply border border-line rounded-xl p-1 flex items-center gap-1 shrink-0;
+  @apply flex items-center gap-0.5 p-[3px] rounded-control bg-intermediate shrink-0;
 
   & button {
-    @apply text-sm border-transparent border bg-transparent whitespace-nowrap 
-    px-2 rounded-lg h-7 flex items-center justify-center text-center 
-    font-semibold cursor-pointer opacity-75;
+    @apply flex gap-1.5 items-center justify-center h-7 px-3 rounded-[7px]
+      text-[13px] font-medium text-content-dimmed whitespace-nowrap text-center
+      bg-transparent border-0 cursor-pointer transition-colors;
+
+    & i {
+      @apply text-[15px];
+    }
 
     &:disabled {
       @apply opacity-50 cursor-not-allowed pointer-events-none;
     }
 
     &:hover {
-      @apply opacity-100;
+      @apply text-content;
     }
 
     &.active {
-      @apply bg-button text-button-content border-button opacity-100;
+      @apply bg-main text-content font-semibold;
+      box-shadow: 0 0 0 1px var(--color-line-dimmed), 0 1px 2px rgba(16, 24, 40, 0.06);
     }
   }
 
   &.tabs-sm {
+    @apply p-0.5 rounded-[9px];
+
     & button {
-      @apply h-6 px-1.5 text-xs;
+      @apply h-6 px-2 text-xs rounded-md;
     }
+  }
+}
+
+.tabs-line {
+  @apply flex items-center gap-5 border-b border-line-dimmed shrink-0;
+
+  & button {
+    @apply relative flex gap-1.5 items-center h-10 px-px text-sm font-medium text-content-dimmed
+      whitespace-nowrap bg-transparent border-0 cursor-pointer transition-colors;
+
+    & i {
+      @apply text-base;
+    }
+
+    &:hover {
+      @apply text-content;
+    }
+
+    &:disabled {
+      @apply opacity-50 cursor-not-allowed pointer-events-none;
+    }
+
+    &.active {
+      @apply text-content font-semibold;
+
+      &::after {
+        content: '';
+        @apply absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-content;
+      }
+    }
+  }
+
+  /* A count next to a tab: a small grey pill, lime on the active tab. */
+  & .tab-count {
+    @apply px-1.5 py-0.5 text-[11px] font-semibold leading-none rounded-full bg-intermediate text-content-dimmed;
+  }
+
+  & button.active .tab-count {
+    @apply bg-accent text-accent-content;
   }
 }
 

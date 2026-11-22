@@ -28,7 +28,7 @@
 					<span x-text="'· ' + creationsText()"></span>
 				</template>
 				<template x-if="projectCredits">
-					<span>· <button type="button" class="underline underline-offset-2 hover:text-content" @click="openConsumption()" x-text="creditsText()"></button></span>
+					<span>· <button type="button" class="link hover:text-content" @click="openConsumption()" x-text="creditsText()"></button></span>
 				</template>
 				<template x-if="folder.updated_at || folder.created_at">
 					<span class="hidden sm:inline" x-text="'· ' + changedLabel(folder.updated_at || folder.created_at)"></span>

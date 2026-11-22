@@ -45,6 +45,36 @@
   --shadow-menu:
     0px 4px 6px -2px rgba(0, 0, 9, 0.03), 0px 12px 16px -4px rgba(0, 0, 9, 0.08);
 
+  /* Design system V2: four shadows replace hard borders (shadow-field, shadow-raise,
+     shadow-float, shadow-window), corners grow with the object (rounded-control
+     10px, rounded-tile 12px, rounded-zone 16px, rounded-window 20px) and every
+     control shares one of four heights (h-control-xs 28 … h-control-lg 40). */
+  /* The faint ring (css-variables.twig) turns light in dark mode, so a field still shows its edge in
+     dark mode, where a dark shadow cannot be seen. */
+  --shadow-field:
+    0 0 0 1px var(--color-field-ring),
+    0 1px 2px rgba(16, 24, 40, 0.06), 0 2px 8px -2px rgba(16, 24, 40, 0.08);
+  --shadow-field-focus:
+    0 0 0 1px var(--color-field-ring-focus),
+    0 1px 2px rgba(16, 24, 40, 0.10), 0 8px 20px -6px rgba(16, 24, 40, 0.22);
+  --shadow-raise:
+    0 0 0 1px var(--color-line), 0 10px 24px -12px rgba(16, 24, 40, 0.18);
+  --shadow-float:
+    0 0 0 1px var(--color-line-dimmed), 0 2px 6px -2px rgba(16, 24, 40, 0.08),
+    0 18px 40px -14px rgba(16, 24, 40, 0.26);
+  --shadow-window:
+    0 0 0 1px rgba(16, 24, 40, 0.06), 0 24px 64px -20px rgba(16, 24, 40, 0.40);
+
+  --radius-control: 10px;
+  --radius-tile: 12px;
+  --radius-zone: 16px;
+  --radius-window: 20px;
+
+  --spacing-control-xs: 28px;
+  --spacing-control-sm: 32px;
+  --spacing-control: 36px;
+  --spacing-control-lg: 40px;
+
   /* Tool chrome geometry, from the design system. Declared here rather than
      inline so the Canvas view can introduce a wider panel without hunting
      down every `w-` / `me-` that assumes 360px. */

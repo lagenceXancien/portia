@@ -206,7 +206,7 @@ list("/sources",
 									<span class="block text-xs text-content-dimmed">{{ __('Untick it when each subfolder has its own folder here.') }}</span>
 								</span>
 							</label>
-							<p x-show="!workFolders.length" class="text-sm">{{ __('No Avatawork folder yet.') }} <a href="/app/work-folders" class="font-semibold underline">{{ __('Create a folder') }}</a></p>
+							<p x-show="!workFolders.length" class="text-sm">{{ __('No Avatawork folder yet.') }} <a href="/app/work-folders" class="link">{{ __('Create a folder') }}</a></p>
 							<p class="text-xs text-content-dimmed"><span class="text-content" x-text="scopeSummary(site)"></span> · {{ __('This choice organizes search. It grants no additional SharePoint permissions.') }}</p>
 						</div>
 					</template>
@@ -387,6 +387,7 @@ list("/sources",
 
 	{# Filters #}
 	{% include "/snippets/filters.twig" with {
+  search_placeholder: p__('placeholder', 'Search a source'),
   total: __("Total :count sources"),
 	filters: [
 		{
