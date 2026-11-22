@@ -297,7 +297,10 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                 'attempts' => array_map(fn ($a) => ['id' => $a['id'], 'number' => $a['payload']['number'], 'status' => $a['status'], 'created_at' => $a['created_at']], $this->store->list('attempt', $ws, $missionId)),
                 'artifacts' => array_map(fn ($artifact) => $this->deliverables->view($artifact, $user), $this->store->list('artifact', $ws, $missionId)),
                 // Tout ce que l'Agent a créé en chemin, montré dans le chat (26/09).
-                'creations' => $this->media?->creations($mission) ?? []]);
+                'creations' => $this->media?->creations($mission) ?? [],
+                // Its plan, ticked as it goes, at the head of its card (A.1.1, 22/11): empty when it keeps none.
+                'plan' => array_map(static fn (array $step): array => ['label' => $step['label'], 'status' => $step['status'], 'note' => $step['note']],
+                    (new \AgentWork\Application\MissionPlans($this->store))->of($missionId, $ws)['steps'] ?? [])]);
         } catch (MissionException $error) { return new JsonResponse(['code' => $error->reason, 'message' => $error->reason], StatusCode::from($error->httpStatus)); }
     }
     /**
