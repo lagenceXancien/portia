@@ -52447,3 +52447,12 @@ msgstr "Voir les forfaits"
 msgctxt "button"
 msgid "Ask the Chat"
 msgstr "Demander au Chat"
+
+msgid "Waits for :name to answer."
+msgstr "Attend la réponse de :name."
+
+msgid "Waits for the person who launched it."
+msgstr "Attend la personne qui l’a lancé."
+
+msgid "Launched by :name: anyone on the project may answer."
+msgstr "Lancé par :name : tout membre du projet peut répondre."
