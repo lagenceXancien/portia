@@ -52153,3 +52153,7 @@ msgstr "L’Agent :name travaille sur ce projet pour :person."
 msgctxt "heading"
 msgid "Information"
 msgstr "Informations"
+
+msgctxt "nav"
+msgid "Tools"
+msgstr "Outils"
