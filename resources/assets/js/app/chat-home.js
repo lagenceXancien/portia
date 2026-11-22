@@ -18,6 +18,8 @@ export function waitingStore() {
         loaded: false,
         loading: false,
         tasks: [],
+        // The Chat's Agents waiting for me (A.1.3, 22/11): their answer, approval or credits.
+        agents: [],
         runs: [],
         suggested: [],
         // Whether I make processes (20/11): the owner, or whoever the owner allowed.
@@ -32,10 +34,12 @@ export function waitingStore() {
             if (this.loading) return;
             this.loading = true;
             try {
-                const [tasks, mine] = await Promise.all([
+                const [tasks, mine, agents] = await Promise.all([
                     api.get('/work-folder-tasks/mine', { view: 'todo' }, { errorHandler: false }).then((r) => r.data?.data || []).catch(() => []),
                     api.get('/processes/runs/mine', {}, { errorHandler: false }).then((r) => r.data || {}).catch(() => ({})),
+                    api.get('/missions', { waiting: 1 }, { errorHandler: false }).then((r) => r.data?.data || []).catch(() => []),
                 ]);
+                this.agents = agents;
                 this.tasks = tasks.filter((task) => isDecision(task) || isQuestion(task) || ['share', 'ask'].includes(processKind(task)));
                 this.runs = mine.runs || [];
                 this.suggested = mine.suggested || [];
@@ -53,6 +57,11 @@ export function waitingStore() {
 
         count() {
             return this.tasks.length + this.clientWaits().length;
+        },
+
+        /** The navigation's number on « Mes tâches », where all of it is settled now (A.1.2-3): tasks and Agents. */
+        navCount() {
+            return this.count() + this.agents.length;
         },
 
         /** The home replaces the Chat's welcome once something waits or runs. */
