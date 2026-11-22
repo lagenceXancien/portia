@@ -67,7 +67,7 @@ true,
 	{# List #}
 	<div class="group/list" data-state="initial" :data-state="state" x-data="assistants">
 		<div class="hidden group-data-[state=empty]/list:block">
-			{% include "sections/empty.twig" with { title: p__('heading', 'Empty result set'), message: __('There are no assistants yet.'), reset: __('There are no assistants matching your filters.') } %}
+			{% include "sections/empty.twig" with { title: p__('heading', 'Empty result set'), action: { href: 'app/assistants/new' }, message: __('There are no assistants yet.'), reset: __('There are no assistants matching your filters.') } %}
 		</div>
 
 		<template x-if="!fetched && !showSearchResults">
