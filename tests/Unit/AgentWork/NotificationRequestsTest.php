@@ -46,7 +46,11 @@ final class NotificationRequestsTest extends TestCase
         $routine['status'] = 'succeeded';
         self::assertSame([], MissionNotificationRequests::current($routine, [$op]), 'la fin reste dite par l’avis de la routine');
         $chat = ['id' => 'chat', 'status' => 'waiting_approval', 'payload' => ['notify_email' => false, 'attempt_id' => 'attempt', 'configuration' => ['unattended' => false]]];
-        self::assertSame([], MissionNotificationRequests::current($chat, [$op]), 'un travail suivi à l’écran ne change pas');
+        // 22/11 « À vous »: one watched from the Chat is told too, its e-mail held 30 minutes.
+        self::assertSame([MissionNotificationRequests::MAIL_AFTER], array_column(MissionNotificationRequests::current($chat, [$op]), 'mail_after'));
+        self::assertSame([0], array_column(MissionNotificationRequests::current(['status' => 'waiting_approval'] + $routine, [$op]), 'mail_after'), 'a routine mails at once');
+        $chat['status'] = 'succeeded';
+        self::assertSame([], MissionNotificationRequests::current($chat, [$op]), 'its end is seen on screen');
     }
 
     public function testOldActionAndOldAttemptBecomeObsolete(): void

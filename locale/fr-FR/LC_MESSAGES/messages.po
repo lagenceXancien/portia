@@ -52359,3 +52359,9 @@ msgstr "Créer"
 
 msgid "Create the first one: Portia runs it on its own, at the time you choose."
 msgstr "Créez la première : Portia la lance seule, à l'heure que vous choisissez."
+
+msgid ":agent needs your approval"
+msgstr ":agent attend votre accord"
+
+msgid ":agent has reached its budget"
+msgstr ":agent a atteint son budget"
