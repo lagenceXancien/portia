@@ -147,7 +147,7 @@ function reviewStatusLabel(status) {
   return {
     open: __('Open for comments'),
     requested: __('Approval requested'),
-    approved: __('Approved by the client'),
+    approved: __('Approved'),
     changes_requested: __('Changes requested'),
   }[status] || status || __('Open for comments');
 }
@@ -162,7 +162,7 @@ function renderReviewPanel(presentation, recipient) {
   if (!canReview) {
     return `
       <section class="mt-12 rounded-2xl border border-line-dimmed bg-intermediate p-5" data-review-panel>
-        <h2 class="text-xl font-medium">${__('Client approval')}</h2>
+        <h2 class="text-xl font-medium">${__('Approval')}</h2>
         <p class="mt-1 text-sm text-content-dimmed">${escapeHtml(__('Current status: :status').replace(':status', () => reviewStatusLabel(status)))}</p>
         <p class="mt-3 text-sm text-content-dimmed">${__('You can keep viewing with this link. To approve or request changes, use the personal, time-limited invitation you received by email.')}</p>
       </section>
@@ -175,7 +175,7 @@ function renderReviewPanel(presentation, recipient) {
     <section class="mt-12 rounded-2xl border border-line-dimmed bg-intermediate p-5" data-review-panel>
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-xl font-medium">${__('Client approval')}</h2>
+          <h2 class="text-xl font-medium">${__('Approval')}</h2>
           <p class="mt-1 text-sm text-content-dimmed">${escapeHtml(__('Current status: :status').replace(':status', () => reviewStatusLabel(status)))}</p>
         </div>
         ${state.reviewNotice ? `<span class="badge">${escapeHtml(state.reviewNotice)}</span>` : ''}

@@ -291,11 +291,25 @@ la maquette).
 
 ## Encore là, en attendant leur lot
 
-- Le module `ClientPresentation` lui-même (éditeur des présentations existantes,
-  pages publiques, revues) : les présentations déjà envoyées s'ouvrent toujours. Décision d'Yves (20/11) : on le
-  garde et on l'adapte, pour présenter un Projet.
-- Les colonnes `is_done` et `due_at` des notes (`work_folder_item`) : plus remplies depuis le lot 3, mais encore
-  lues par l'API des éléments et par les présentations.
+- Les colonnes `is_done` et `due_at` des notes (`work_folder_item`) : plus remplies depuis le lot 3, encore lues par
+  l'API des éléments (plus par les présentations depuis le 22/11).
+
+## Présentation de projet (22/11, décisions d'Yves)
+
+Le module `ClientPresentation` est gardé et adapté pour présenter un Projet :
+- « Créer → Présentation » (touche P), pour qui peut modifier le projet, mène à `GET /app/presentations/new?folder=`
+  (`PresentationStartView`, `templates/app/presentation-start.twig`, `presentationStart` de `work-folder.js`) : on
+  choisit le but, « Faire le point », « Montrer nos créations », « Faire une proposition » ou « Page blanche ».
+- `POST /api/work-folders/{id}/presentations` (`goal`) crée la présentation, son lien `client_presentation` dans le
+  projet (elle apparaît dans « Tout ») et son 1er jet : `PresentationDraft` donne à l'IA le résumé, les tâches et les
+  créations du projet, numérotées `[[M1]]`… ; chaque repère devient le bloc média de la création. Modèle : le premier
+  modèle de texte de l'espace, comme l'IA des éditeurs ; crédits débités de l'espace. Sans IA (modèle, crédits), le
+  modèle du but s'ouvre, et la présentation le dit (`?draft=template`).
+- La présentation lit aussi les créations rangées dans le projet sans lien (`ClientPresentationAssetProvider`,
+  droit de lecture de chacune), plus `is_done`/`due_at`.
+- Forme : une page qui défile (pas de diapositives). Envoi direct, sans relecture interne. Textes : « la personne à
+  qui vous présentez » au lieu de « client » / « contacts » ; trois modèles au lieu de cinq.
+- Pas repris : le bloc « Présentation » des Processus et le déclencheur de Routine sur une validation.
 
 ## Tests à lancer
 

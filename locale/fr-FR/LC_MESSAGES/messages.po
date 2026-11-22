@@ -13972,29 +13972,13 @@ msgstr "Actualiser"
 msgid "Refresh"
 msgstr "Actualiser"
 
-#: /resources/views/templates/app/client-presentation.twig:68
-msgid "Folder presented"
-msgstr "Dossier présenté"
-
 #: /resources/views/templates/app/client-presentation.twig:81
 msgid "Public link status"
 msgstr "État du lien public"
 
-#: /resources/views/templates/app/client-presentation.twig:86
-msgid "Client approval"
-msgstr "Validation client"
-
 #: /resources/views/templates/app/client-presentation.twig:105
 msgid "Add a block"
 msgstr "Ajouter un bloc"
-
-#: /resources/views/templates/app/client-presentation.twig:113
-msgid "Filter folder blocks"
-msgstr "Filtrer les blocs du dossier"
-
-#: /resources/views/templates/app/client-presentation.twig:117
-msgid "Folder assets"
-msgstr "Éléments du dossier"
 
 #: /resources/views/templates/app/client-presentation.twig:136
 msgid "Loading assets..."
@@ -14084,10 +14068,6 @@ msgctxt "button"
 msgid "Reopen"
 msgstr "Rouvrir"
 
-#: /resources/views/templates/app/client-presentation.twig:241
-msgid "No client feedback yet."
-msgstr "Aucun retour client pour le moment."
-
 #: /resources/views/templates/app/client-presentation.twig:265
 msgid "No published versions yet."
 msgstr "Aucune version publiée pour le moment."
@@ -14165,10 +14145,6 @@ msgstr "Laisser vide pour conserver le mot de passe actuel"
 msgid "Branding"
 msgstr ""
 
-#: /resources/views/templates/app/client-presentation.twig:377
-msgid "Client or project name"
-msgstr "Nom client ou projet"
-
 #: /resources/views/templates/app/client-presentation.twig:380
 msgid "Sharing note"
 msgstr "Note de partage"
@@ -14195,16 +14171,8 @@ msgstr ""
 msgid "Name"
 msgstr "Nom"
 
-#: /resources/views/templates/app/client-presentation.twig:403
-msgid "Name of the contact to send the presentation to"
-msgstr "Nom du contact à qui envoyer la présentation"
-
 #: /resources/views/templates/app/client-presentation.twig:406
 msgid "Email"
-msgstr ""
-
-#: /resources/views/templates/app/client-presentation.twig:407
-msgid "email@client.com"
 msgstr ""
 
 #: /resources/views/templates/app/client-presentation.twig:414
@@ -34482,9 +34450,6 @@ msgstr "Commenter"
 msgid "No comments yet."
 msgstr "Aucun commentaire pour le moment."
 
-msgid "Approved by the client"
-msgstr "Approuvée"
-
 msgid "Current status: :status"
 msgstr "Statut actuel : :status"
 
@@ -34587,15 +34552,6 @@ msgstr "Ouvrir asset"
 msgid "Client presentation"
 msgstr "Présentation client"
 
-msgid "Project presentation"
-msgstr "Présentation projet"
-
-msgid "A clear structure to present the context, goals, deliverables, and next steps."
-msgstr "Structure claire pour présenter le contexte, les objectifs, les livrables et les prochaines étapes."
-
-msgid "Present the folder’s context, the client’s goals, and what’s at stake."
-msgstr "Présentez le contexte du dossier, les objectifs du client et les enjeux principaux."
-
 msgid "Goals"
 msgstr "Objectifs"
 
@@ -34608,12 +34564,6 @@ msgstr "Livrables attendus"
 msgid "Success criteria"
 msgstr "Critères de réussite"
 
-msgid "Selected assets"
-msgstr "Assets sélectionnés"
-
-msgid "Drag the images, videos, documents, or deliverables to present here."
-msgstr "Glissez ici les images, vidéos, documents ou livrables à présenter."
-
 msgid "Next steps"
 msgstr "Prochaines étapes"
 
@@ -34622,39 +34572,6 @@ msgstr "Corrections éventuelles"
 
 msgid "Delivery date"
 msgstr "Date de livraison"
-
-msgid "Creative delivery"
-msgstr "Livraison créative"
-
-msgid "Built to present visuals, videos, creative variants, and production notes."
-msgstr "Pensé pour présenter des visuels, vidéos, variantes créatives et notes de production."
-
-msgid "Add a short statement of intent and the scope of the delivery."
-msgstr "Ajoutez une courte note d’intention et le périmètre de la livraison."
-
-msgid "Main selection"
-msgstr "Sélection principale"
-
-msgid "Drag the final assets into this section."
-msgstr "Glissez les assets finalisés dans cette section."
-
-msgid "Variants and options"
-msgstr "Variantes et options"
-
-msgid "Present useful alternatives or directions you didn’t pursue."
-msgstr "Présentez les alternatives utiles ou les pistes non retenues."
-
-msgid "Please comment directly on the relevant assets so all feedback stays in one place."
-msgstr "Merci de commenter directement les assets concernés pour centraliser les retours."
-
-msgid "Client proposal"
-msgstr "Proposition client"
-
-msgid "Proposal format with promise, scope, deliverables, timeline, and expected decision."
-msgstr "Format proposition avec promesse, périmètre, livrables, calendrier et décision attendue."
-
-msgid "Summarize the opportunity, the client’s need, and the proposed solution."
-msgstr "Résumez l’opportunité, le besoin client et la solution proposée."
 
 msgid "Proposed scope"
 msgstr "Périmètre proposé"
@@ -34677,18 +34594,6 @@ msgstr "Indiquez les jalons clés, dépendances et dates importantes."
 msgid "Expected decision"
 msgstr "Décision attendue"
 
-msgid "Explain clearly what the client needs to approve."
-msgstr "Expliquez clairement ce que le client doit valider."
-
-msgid "Progress report"
-msgstr "Rapport d’avancement"
-
-msgid "To show what’s done, what’s left, and the blocking decisions."
-msgstr "Pour montrer ce qui a été fait, ce qui reste à faire et les décisions bloquantes."
-
-msgid "A short summary of the period this report covers."
-msgstr "Synthèse courte de la période couverte par ce rapport."
-
 msgid "Done so far"
 msgstr "Fait"
 
@@ -34709,18 +34614,6 @@ msgstr "Points à surveiller"
 
 msgid "To approve"
 msgstr "À valider"
-
-msgid "List the decisions or approvals needed from the client."
-msgstr "Listez les arbitrages ou validations nécessaires côté client."
-
-msgid "Asset gallery"
-msgstr "Galerie d’assets"
-
-msgid "A simple presentation focused on images, videos, documents, and deliverables."
-msgstr "Une présentation simple centrée sur les images, vidéos, documents et livrables."
-
-msgid "Drag the folder’s assets into the order you want them read."
-msgstr "Glissez les assets du dossier dans l’ordre de lecture souhaité."
 
 msgid "Drop the visuals to review here."
 msgstr "Déposez ici les visuels à inspecter."
@@ -42129,15 +42022,6 @@ msgstr "Découper"
 msgid "Start from a template"
 msgstr "Partir d’un modèle"
 
-msgid "Or bring in what the folder holds"
-msgstr "Ou reprendre ce que contient le dossier"
-
-msgid "The main goal, the expected deliverables and the success criteria."
-msgstr "L’objectif principal, les livrables attendus et les critères de réussite."
-
-msgid "Client approval, possible revisions and the delivery date."
-msgstr "La validation du client, les retouches éventuelles et la date de livraison."
-
 msgid "The deliverables you propose, one per line."
 msgstr "Les livrables proposés, un par ligne."
 
@@ -42242,9 +42126,6 @@ msgstr "Que doit écrire l’IA ici ?"
 
 msgid "See it as the client will"
 msgstr "Voir comme le client"
-
-msgid "This is what your client will see. Nothing is published or sent."
-msgstr "Voici ce que verra votre client. Rien n’est publié ni envoyé."
 
 msgid "Back to editing"
 msgstr "Revenir à l’édition"
@@ -52053,3 +51934,123 @@ msgstr "L’Agent :name travaille sur ce projet pour :person : :done étapes sur
 
 msgid "The Agent :name works on this project for :person."
 msgstr "L’Agent :name travaille sur ce projet pour :person."
+
+msgid "The AI could not write this time: here is the template to fill."
+msgstr "L’IA n’a pas pu écrire cette fois : voici le modèle à remplir."
+
+msgid "From the project"
+msgstr "Du projet"
+
+msgid "Project summary"
+msgstr "Résumé du projet"
+
+msgid "New feedback on :title"
+msgstr "Nouveau retour sur :title"
+
+msgid "Project presented"
+msgstr "Projet présenté"
+
+msgid "Recipients"
+msgstr "Destinataires"
+
+msgid "Back to the project"
+msgstr "Retour au projet"
+
+msgid "Search the project"
+msgstr "Chercher dans le projet"
+
+msgid "In the project"
+msgstr "Dans le projet"
+
+msgid "See it as they will"
+msgstr "Voir comme la personne le verra"
+
+msgid "No feedback yet."
+msgstr "Aucun retour pour le moment."
+
+msgid "Or bring in what the project holds"
+msgstr "Ou reprenez ce que contient le projet"
+
+msgid "Name of the person you present to"
+msgstr "Nom de la personne à qui vous présentez"
+
+msgid "their@email.com"
+msgstr "son@email.com"
+
+msgctxt "button"
+msgid "Presentation"
+msgstr "Présentation"
+
+msgid "Present the project"
+msgstr "Présenter le projet"
+
+msgid "This is what the person you present to will see. Nothing is published or sent."
+msgstr "Voici ce que verra la personne à qui vous présentez. Rien n’est publié ni envoyé."
+
+msgid "Where we stand"
+msgstr "Faire le point"
+
+msgid "What is done, what is in progress, what waits for an answer."
+msgstr "Ce qui est fait, ce qui est en cours, ce qui attend une réponse."
+
+msgid "In two sentences, where the project is today."
+msgstr "En deux phrases, où en est le projet aujourd’hui."
+
+msgid "The decisions or approvals you expect from the reader."
+msgstr "Les décisions ou validations que vous attendez de la personne."
+
+msgid "Show our creations"
+msgstr "Montrer nos créations"
+
+msgid "The images, videos and documents of the project, each introduced."
+msgstr "Les images, vidéos et documents du projet, chacun présenté."
+
+msgid "A word on what you show, and how to read it."
+msgstr "Un mot sur ce que vous montrez, et comment le lire."
+
+msgid "Comment directly on a creation: all the feedback stays in one place."
+msgstr "Commentez directement une création : tous les retours restent au même endroit."
+
+msgid "Make a proposal"
+msgstr "Faire une proposition"
+
+msgid "The need, what we propose, the timeline and the decision expected."
+msgstr "Le besoin, ce que nous proposons, le calendrier et la décision attendue."
+
+msgid "The need you heard, and what you propose in one sentence."
+msgstr "Le besoin que vous avez entendu, et ce que vous proposez en une phrase."
+
+msgid "Say clearly what you expect the reader to approve."
+msgstr "Dites clairement ce que vous attendez que la personne valide."
+
+msgctxt "title"
+msgid "New presentation"
+msgstr "Nouvelle présentation"
+
+msgctxt "heading"
+msgid "New presentation"
+msgstr "Nouvelle présentation"
+
+msgid "Say what it is for: the AI writes a first draft from the project, its tasks and its creations. You reread it before sharing it."
+msgstr "Dites à quoi elle sert : l’IA écrit un premier jet à partir du projet, de ses tâches et de ses créations. Vous le relisez avant de le partager."
+
+msgid "Blank page"
+msgstr "Page blanche"
+
+msgid "You write it yourself, and bring in the project’s creations as you go."
+msgstr "Vous l’écrivez vous-même, en reprenant les créations du projet au fil de l’eau."
+
+msgid "The AI reads the project and writes your presentation… It takes a few seconds."
+msgstr "L’IA lit le projet et rédige votre présentation… Cela prend quelques secondes."
+
+msgid "Where we stand · :name"
+msgstr "Où on en est · :name"
+
+msgid "Our creations · :name"
+msgstr "Nos créations · :name"
+
+msgid "Our proposal · :name"
+msgstr "Notre proposition · :name"
+
+msgid "Presentation · :name"
+msgstr "Présentation · :name"
