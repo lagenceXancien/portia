@@ -52181,3 +52181,12 @@ msgstr "Présentations"
 msgctxt "input-value"
 msgid "Presentation"
 msgstr "Présentation"
+
+msgid "Ask anything: Portia files what it makes in this project"
+msgstr "Demandez ce que vous voulez : Portia range ce qu’il crée dans ce projet"
+
+msgid "Your creations will show up here"
+msgstr "Vos créations apparaîtront ici"
+
+msgid "Describe what you want above: Portia files it in this project."
+msgstr "Décrivez ce que vous voulez au-dessus : Portia le range dans ce projet."

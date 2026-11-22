@@ -30,6 +30,8 @@ class WorkFolderView extends AppView implements RequestHandlerInterface
 
     public function __construct(
         private WorkFolderRepositoryInterface $folders,
+        private \Presentation\Services\ChatModelDirectory $models,
+        private \Presentation\Services\ChatFeatureGate $chat,
         #[Inject('option.features.visual_studio.is_enabled')]
         private bool $isVisualStudioEnabled = true,
     ) {
@@ -66,6 +68,8 @@ class WorkFolderView extends AppView implements RequestHandlerInterface
         return new ViewResponse('/templates/app/work-folder.twig', [
             'folder' => new WorkFolderResource($folder),
             'visual_studio_enabled' => $this->isVisualStudioAllowed($workspace),
+            // Chantier 3, lot 3.1: an empty project starts with the Chat's own composer, which needs its catalogue.
+            'chat_services' => $this->chat->isEnabledFor($workspace) ? $this->models->services($workspace) : [],
         ]);
     }
 
