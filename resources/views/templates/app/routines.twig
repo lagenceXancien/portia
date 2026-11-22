@@ -28,7 +28,7 @@
           <h1>{{ p__('heading', 'Routines') }}</h1>
           <p class="mt-1 max-w-xl text-sm text-content-dimmed">{{ __('Tasks Portia does on its own, at a set time: a summary in the morning, a watch every week.') }}</p>
         </div>
-        <button type="button" class="self-start button button-sm shrink-0 md:self-auto" @click="openRoutineForm()"><i class="ti ti-plus"></i>{{ p__('button', 'New routine') }}</button>
+        <button type="button" class="self-start button button-sm shrink-0 md:self-auto" x-show="!(routinesTab === 'mine' && listState() === 'empty' && !isFiltered)" @click="openRoutineForm()"><i class="ti ti-plus"></i>{{ p__('button', 'New routine') }}</button>
       </div>
 
       {# Claude's toolbar: the tabs on the left; search, filter, sort and
@@ -104,7 +104,7 @@
         <div class="hidden flex-col gap-8 group-data-[state=empty]/list:flex">
           <div class="flex flex-col gap-4 items-center text-center">
             <template x-if="!isFiltered">
-              <div>{% include "sections/empty.twig" with { title: p__('heading', 'No Routine yet'), message: __('A Routine is a task Portia does on its own, at a set time. Start from a template below, or create your own.'), action: { click: 'openRoutineForm()', label: p__('button', 'New routine') } } %}</div>
+              <div>{% include "sections/empty.twig" with { title: p__('heading', 'No Routine yet'), message: __('A Routine is a task Portia does on its own, at a set time: a summary in the morning, a watch every week.'), action: { click: 'openRoutineForm()', label: p__('button', 'New routine') } } %}</div>
             </template>
             <template x-if="isFiltered">
               <div class="flex flex-col gap-2 items-center">
@@ -115,7 +115,7 @@
           </div>
           <template x-if="!isFiltered">
             <div class="flex flex-col gap-6">
-              <h3 class="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('heading', 'Templates') }}</h3>
+              <h3 class="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed" x-show="routineTemplates?.length">{{ p__('heading', 'Templates') }}</h3>
               <div class="-mx-3">{{ templates_grid }}</div>
             </div>
           </template>

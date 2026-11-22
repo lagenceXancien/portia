@@ -52360,3 +52360,6 @@ msgstr "Un processus dit qui fait quoi, et dans quel ordre : tâches, Agents, va
 
 msgid "You already have <strong class='font-semibold text-content'>1 creation</strong>: it stays in « No project » until you file it"
 msgstr "Vous avez déjà <strong class='font-semibold text-content'>1 création</strong> : elle reste dans « Sans projet » jusqu’à ce que vous la rangiez"
+
+msgid "A Routine is a task Portia does on its own, at a set time: a summary in the morning, a watch every week."
+msgstr "Une Routine est une tâche que Portia fait seule, à heure fixe : un résumé le matin, une veille chaque semaine."
