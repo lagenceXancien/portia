@@ -526,7 +526,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 										</ul>
 									</div>
 								</div>
-								<div class="w-44 shrink-0 [&_.input]:h-8 [&_.input]:border-transparent [&_.input]:bg-transparent [&_.input]:text-sm [&_.input:hover]:bg-line-dimmed">
+								<div class="w-44 shrink-0 [&_.input]:h-8 [&_.input]:border-transparent [&_.input]:bg-transparent [&_.input]:shadow-none [&_.input]:text-sm [&_.input:hover]:bg-line-dimmed">
 									<x-datepicker placeholder="{{ __('Due date')|e('html_attr') }}" :data-value="row.due_at || null" @change="row.due_at = $el.getValue() ? String($el.getValue()) : ''"></x-datepicker>
 								</div>
 							</li>
