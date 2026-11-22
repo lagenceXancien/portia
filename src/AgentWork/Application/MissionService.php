@@ -442,7 +442,7 @@ final class MissionService
         });
     }
 
-    public function visible(WorkspaceEntity $workspace, UserEntity $user, int $offset = 0, string $query = '', int $limit = 50, bool $withoutChat = false, ?string $conversationId = null): array
+    public function visible(WorkspaceEntity $workspace, UserEntity $user, int $offset = 0, string $query = '', int $limit = 50, bool $withoutChat = false, ?string $conversationId = null, bool $waitingForMe = false): array
     {
         $result = [];
         $matched = 0;
@@ -456,6 +456,9 @@ final class MissionService
                 // Le panneau d'une conversation ne veut que ses propres demandes.
                 if ($conversationId !== null && ($mission['payload']['conversation_id'] ?? null) !== $conversationId) { continue; }
                 if ($query !== '' && mb_stripos($mission['payload']['prompt'], $query) === false) { continue; }
+                // « My tasks » (A.1.2): the Agents waiting for this reader; a process step's question is already a task.
+                if ($waitingForMe && (!in_array($mission['status'], ['waiting_approval', 'waiting_user', 'waiting_budget'], true)
+                    || $mission['owner_id'] !== (string) $user->getId() || ($mission['payload']['created_by_trigger'] ?? '') === 'process')) { continue; }
                 // Le contrôle d'accès interroge la base : après les filtres, pas sur les 91 travaux de l'espace (27/09).
                 $this->access->assert($mission, $workspace, $user);
                 if ($matched++ < $offset) { continue; }
@@ -563,6 +566,7 @@ final class MissionService
             'finished_at' => $p['finished_at'] ?? null,
             // L'Agent qui fait ce travail : son visage et son rôle dans les Tâches du chat (25/09).
             'agent_id' => $p['configuration']['agent_definition_id'] ?? null,
+            'agent_label' => $p['configuration']['agent_label'] ?? null,
             'prompt' => $p['prompt'] ?? '', 'model' => $p['configuration']['model'] ?? null, 'credit_cap' => $p['credit_cap'] ?? null,
             // Un plafond signé ne grandit qu'avec un nouvel accord ; une tranche automatique, d'elle-même.
             'auto_budget' => !empty($p['auto_budget']),

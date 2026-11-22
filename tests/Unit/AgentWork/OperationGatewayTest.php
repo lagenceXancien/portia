@@ -168,6 +168,11 @@ final class OperationGatewayTest extends TestCase
         // Le panneau d'une conversation ne lit que ses propres demandes.
         $service->create($workspace, $owner, $definition + ['prompt' => 'Dans la conversation', 'conversation_id' => 'conv-1'], 'chat-2', 'chat');
         self::assertSame(['Dans la conversation'], array_column($service->visible($workspace, $owner, 0, '', 50, false, 'conv-1'), 'prompt'));
+
+        // « My tasks » (A.1.2) lists only the Agents waiting for this reader.
+        $waiting = $service->create($workspace, $owner, $definition + ['prompt' => 'Attend ma réponse'], 'chat-3', 'chat');
+        $waiting['status'] = 'waiting_user'; $this->store->save($waiting);
+        self::assertSame(['Attend ma réponse'], array_column($service->visible($workspace, $owner, 0, '', 50, false, null, true), 'prompt'));
         self::assertSame([], $service->visible($workspace, $owner, 0, '', 50, false, 'conv-2'));
     }
 
