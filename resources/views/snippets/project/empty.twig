@@ -88,10 +88,7 @@
 			</p>
 			<p class="text-xs text-failure" x-show="importFailure" x-text="importFailure"></p>
 
-			{# In a folder, « Nouveau » is in the bar above. #}
-			<template x-if="!inSubfolder()">
-				<div class="mt-4">{% include "/snippets/project/add-menu.twig" %}</div>
-			</template>
+			{# Adding is in the project's one « Créer » menu, at the top (vague 2, 22/11). #}
 		</section>
 	{% endif %}
 </div>

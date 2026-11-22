@@ -408,8 +408,27 @@ export const projectPage = () => ({
     return this.inSubfolder() ? (this.rootFolder?.name || this.rootProject().name) : this.folder.name;
   },
 
+  /** Vague 2 (22/11): what was made, without the conversations, which have their own compact row. */
+  creationCards() {
+    return this.visibleCards().filter((card) => card.object !== 'conversation');
+  },
+
+  conversationCards() {
+    return this.visibleCards().filter((card) => card.object === 'conversation');
+  },
+
+  /** The project changes when what it holds changes: the latest of its own date and its cards'. */
+  changedAt() {
+    const own = this.folder?.updated_at || this.folder?.created_at;
+    const ownSeconds = typeof own === 'object' && own
+      ? Number(own.timestamp ?? (Date.parse(own.date) / 1000)) || 0
+      : Number(own) || 0;
+
+    return Math.max(ownSeconds, ...this.projectCards().map((card) => Number(card.at) || 0));
+  },
+
   creationsText() {
-    const count = this.projectCards().length;
+    const count = this.projectCards().filter((card) => card.object !== 'conversation').length;
     if (count === 0) return __('No creation yet');
 
     return count === 1 ? __('1 creation') : __(':count creations').replace(':count', count);

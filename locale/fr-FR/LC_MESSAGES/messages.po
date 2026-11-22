@@ -52352,3 +52352,7 @@ msgstr "Vous avez déjà <strong class='font-semibold text-content'>1 création<
 
 msgid "A Routine is a task Portia does on its own, at a set time: a summary in the morning, a watch every week."
 msgstr "Une Routine est une tâche que Portia fait seule, à heure fixe : un résumé le matin, une veille chaque semaine."
+
+msgctxt "heading"
+msgid "Create"
+msgstr "Créer"
