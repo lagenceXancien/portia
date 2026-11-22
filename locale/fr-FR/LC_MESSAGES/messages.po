@@ -52284,3 +52284,11 @@ msgstr "Pour ce message"
 
 msgid "Tip: type :key to call an Agent"
 msgstr "Astuce : tapez :key pour appeler un Agent"
+
+msgctxt "placeholder"
+msgid "None"
+msgstr "Aucun"
+
+msgctxt "button"
+msgid "Create the routine"
+msgstr "Créer la routine"

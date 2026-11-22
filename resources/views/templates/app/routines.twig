@@ -199,11 +199,19 @@
      the Comportement and Notifications tabs. Connecteurs arrive with Composio. #}
   <template x-if="routineForm && !routineFormLeaving">
     <form class="flex flex-col gap-8 w-full max-w-3xl" @submit.prevent="saveRoutineForm()" novalidate>
-      <nav class="flex gap-1 items-center text-sm" aria-label="{{ __('Breadcrumb') }}">
-        <a href="app/routines" class="font-semibold hover:underline" @click.prevent="closeRoutineForm()">{{ p__('heading', 'Routines') }}</a>
-        <span class="text-content-dimmed">/</span>
-        <span class="text-content-dimmed truncate" x-text="routineForm.id ? (routineForm.name || '{{ p__('heading', 'Routine')|e('js') }}') : '{{ p__('heading', 'New routine')|e('js') }}'"></span>
-      </nav>
+      {# Chantier 4, lot 4.5 (mockup « Routines · créer »): the way back, the title, and the two actions at hand. #}
+      <div class="flex flex-wrap gap-4 justify-between items-end">
+        <div class="min-w-0">
+          <nav class="flex gap-1 items-center text-xs" aria-label="{{ __('Breadcrumb') }}">
+            <a href="app/routines" class="font-semibold text-content-dimmed hover:text-content" @click.prevent="closeRoutineForm()">{{ p__('heading', 'Routines') }}</a>
+          </nav>
+          <h2 class="mt-1 text-2xl font-semibold tracking-tight truncate" x-text="routineForm.id ? (routineForm.name || '{{ p__('heading', 'Routine')|e('js') }}') : '{{ p__('heading', 'New routine')|e('js') }}'"></h2>
+        </div>
+        <div class="flex gap-2 items-center shrink-0">
+          <button type="button" class="button button-sm button-outline" @click="closeRoutineForm()">{{ p__('button', 'Cancel') }}</button>
+          <button type="submit" class="button button-sm" :processing="routineBusy" :disabled="!routineFormValid()">{% include "/snippets/spinner.twig" %}<span x-text="routineForm.id ? '{{ p__('button', 'Save')|e('js') }}' : '{{ p__('button', 'Create the routine')|e('js') }}'"></span></button>
+        </div>
+      </div>
 
       <div>
         <label for="routine-name">{{ p__('label', 'Name') }}</label>
@@ -221,9 +229,9 @@
           <p class="mt-2 text-xs text-content-dimmed" x-show="routineAgents && !routineAgents.length" x-cloak>{{ __('No Agent can run on its own. Your administrator can enable one on its page.') }}</p>
         </div>
         <div>
-          <label for="routine-folder">{{ p__('label', 'Folder') }}</label>
+          <label for="routine-folder">{{ p__('label', 'Project') }} <span class="font-normal text-content-dimmed">· {{ __('optional') }}</span></label>
           <select id="routine-folder" class="mt-2 input" x-model="routineForm.folder_id">
-            <option value="">{{ p__('placeholder', 'Folder') }}</option>
+            <option value="">{{ p__('placeholder', 'None') }}</option>
             <template x-for="folder in routineFolders" :key="folder.id"><option :value="folder.id" x-text="folder.name" :selected="folder.id === routineForm.folder_id"></option></template>
           </select>
         </div>
@@ -247,18 +255,18 @@
             </div>
           </div>
           <div class="grid gap-4 sm:grid-cols-3">
-            <div>
-              <label for="routine-every">{{ p__('label', 'Pace') }}</label>
-              <select id="routine-every" class="mt-2 input" x-model="routineForm.every">
-                <template x-if="hourlyAllowed()"><option value="hour" :selected="routineForm.every === 'hour'">{{ __('Hourly') }}</option></template>
-                <option value="day" :selected="routineForm.every === 'day'">{{ __('Every day') }}</option>
-                <option value="weekdays" :selected="routineForm.every === 'weekdays'">{{ __('Weekdays') }}</option>
-                <option value="week" :selected="routineForm.every === 'week'">{{ __('Every week') }}</option>
-                <option value="month" :selected="routineForm.every === 'month'">{{ __('Every month') }}</option>
-                <option value="quarter" :selected="routineForm.every === 'quarter'">{{ __('Every quarter') }}</option>
-                <option value="once" :selected="routineForm.every === 'once'">{{ __('Once') }}</option>
-                <option value="none" :selected="routineForm.every === 'none'">{{ __('No schedule') }}</option>
-              </select>
+            <div class="sm:col-span-3">
+              <span class="label" id="routine-every">{{ p__('label', 'Pace') }}</span>
+              <div class="flex flex-wrap gap-1.5 mt-2" role="radiogroup" aria-labelledby="routine-every">
+                <template x-if="hourlyAllowed()"><button type="button" role="radio" class="px-3 h-8 text-sm font-medium rounded-[9px] transition-colors" :aria-checked="routineForm.every === 'hour'" :class="routineForm.every === 'hour' ? 'bg-button text-button-content' : 'bg-intermediate text-content-dimmed hover:text-content'" @click="routineForm.every = 'hour'">{{ __('Hourly') }}</button></template>
+                <button type="button" role="radio" class="px-3 h-8 text-sm font-medium rounded-[9px] transition-colors" :aria-checked="routineForm.every === 'day'" :class="routineForm.every === 'day' ? 'bg-button text-button-content' : 'bg-intermediate text-content-dimmed hover:text-content'" @click="routineForm.every = 'day'">{{ __('Every day') }}</button>
+                <button type="button" role="radio" class="px-3 h-8 text-sm font-medium rounded-[9px] transition-colors" :aria-checked="routineForm.every === 'weekdays'" :class="routineForm.every === 'weekdays' ? 'bg-button text-button-content' : 'bg-intermediate text-content-dimmed hover:text-content'" @click="routineForm.every = 'weekdays'">{{ __('Weekdays') }}</button>
+                <button type="button" role="radio" class="px-3 h-8 text-sm font-medium rounded-[9px] transition-colors" :aria-checked="routineForm.every === 'week'" :class="routineForm.every === 'week' ? 'bg-button text-button-content' : 'bg-intermediate text-content-dimmed hover:text-content'" @click="routineForm.every = 'week'">{{ __('Every week') }}</button>
+                <button type="button" role="radio" class="px-3 h-8 text-sm font-medium rounded-[9px] transition-colors" :aria-checked="routineForm.every === 'month'" :class="routineForm.every === 'month' ? 'bg-button text-button-content' : 'bg-intermediate text-content-dimmed hover:text-content'" @click="routineForm.every = 'month'">{{ __('Every month') }}</button>
+                <button type="button" role="radio" class="px-3 h-8 text-sm font-medium rounded-[9px] transition-colors" :aria-checked="routineForm.every === 'quarter'" :class="routineForm.every === 'quarter' ? 'bg-button text-button-content' : 'bg-intermediate text-content-dimmed hover:text-content'" @click="routineForm.every = 'quarter'">{{ __('Every quarter') }}</button>
+                <button type="button" role="radio" class="px-3 h-8 text-sm font-medium rounded-[9px] transition-colors" :aria-checked="routineForm.every === 'once'" :class="routineForm.every === 'once' ? 'bg-button text-button-content' : 'bg-intermediate text-content-dimmed hover:text-content'" @click="routineForm.every = 'once'">{{ __('Once') }}</button>
+                <button type="button" role="radio" class="px-3 h-8 text-sm font-medium rounded-[9px] transition-colors" :aria-checked="routineForm.every === 'none'" :class="routineForm.every === 'none' ? 'bg-button text-button-content' : 'bg-intermediate text-content-dimmed hover:text-content'" @click="routineForm.every = 'none'">{{ __('No schedule') }}</button>
+              </div>
             </div>
             <div x-show="routineForm.every === 'week'">
               <label for="routine-weekday">{{ p__('label', 'Day') }}</label>
