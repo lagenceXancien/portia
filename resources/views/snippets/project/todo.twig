@@ -3,7 +3,7 @@
 <section class="flex flex-col gap-2 min-w-0 max-w-3xl" x-show="activePanel === 'todo'" x-init="loadRunChats()" data-testid="project-todo">
 	{# The workflows under way (lot 11.4 of « Projets », screen 21): they advance in the Chat, where they are followed;
 	   a project launches nothing. #}
-	<div class="flex flex-col gap-2" x-data="folderProcesses(folder.id)" x-show="currentRuns().length > 0">
+	<div class="flex flex-col gap-2" x-data="folderProcesses(folder.id)" x-show="currentRuns().length > 0 || agents.length > 0">
 		<template x-for="entry in currentRuns().map((run) => ({ run, state: progress(run) }))" :key="entry.run.id">
 			<a class="flex gap-3 items-center px-4 py-3 text-sm box hover:border-line hover:no-underline" data-testid="folder-overview-run"
 				:href="chatHref(entry.run)">
@@ -19,6 +19,18 @@
 				</span>
 				<span class="text-xs font-semibold shrink-0"
 					>{{ p__('button', 'See the conversation') }}</span>
+			</a>
+		</template>
+		{# The Agents at work on it (22/11): one line each, for whoever reads the project; the plan stays in the Chat. #}
+		<template x-for="line in agents" :key="line.mission_id">
+			<a class="flex gap-3 items-center px-4 py-3 text-sm box hover:border-line hover:no-underline" data-testid="project-agent-line"
+				:href="agentHref(line)">
+				<i class="text-lg ti ti-sparkles text-content-dimmed"></i>
+				<span class="min-w-0 truncate grow">
+					<span x-text="`{{ __('The Agent :name works on this project')|e('js') }}`.replace(':name', line.agent)"></span>
+					<span class="text-content-dimmed" x-show="line.total > 0" x-text="' · ' + `{{ __(':done of :total')|e('js') }}`.replace(':done', line.done).replace(':total', line.total)"></span>
+				</span>
+				<span class="text-xs font-semibold shrink-0">{{ p__('button', 'See the conversation') }}</span>
 			</a>
 		</template>
 	</div>

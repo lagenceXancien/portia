@@ -61,7 +61,12 @@ export const folderProcesses = (folderId) => ({
   chatHref(run) {
     return runChatHref(run, this.me);
   },
+  // The Agents at work on the project (22/11): one line each, followed in the Chat.
+  agentHref(line) {
+    return `/app/agents/works/${line.mission_id}/chat`;
+  },
   runs: [],
+  agents: [],
   me: null,
   loading: true,
   busy: false,
@@ -104,6 +109,7 @@ export const folderProcesses = (folderId) => ({
     try {
       const data = (await api.get(`/work-folders/${folderId}/processes`, {}, { errorHandler: false })).data;
       this.runs = data.runs || [];
+      this.agents = data.agents || [];
       this.me = data.me;
     } catch (error) {
       toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
