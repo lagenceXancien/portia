@@ -45,7 +45,8 @@ list("voices",
 	</div>
 
 	{# Filters #}
-	{% include "/snippets/filters.twig" with { 
+	{% include "/snippets/filters.twig" with {
+  search_placeholder: p__('placeholder', 'Search a voice'),
   total: __("Total :count voices"),
   showHidden: true,
   filters: [

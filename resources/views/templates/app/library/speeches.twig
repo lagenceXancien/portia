@@ -26,6 +26,7 @@ list("/library/speeches",
 
 	{# Filters #}
 	{% include "/snippets/filters.twig" with {
+  search_placeholder: p__('placeholder', 'Search a voice-over'),
   total: __("Total :count voice-overs"),
   sort: [
     {

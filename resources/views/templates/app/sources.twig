@@ -387,6 +387,7 @@ list("/sources",
 
 	{# Filters #}
 	{% include "/snippets/filters.twig" with {
+  search_placeholder: p__('placeholder', 'Search a source'),
   total: __("Total :count sources"),
 	filters: [
 		{
