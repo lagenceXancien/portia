@@ -16,10 +16,13 @@
 				<x-avatar class="w-8 h-8 group-data-[mobile-menu=account]/html:outline-offset-2 group-data-[mobile-menu=account]/html:outline-1 group-data-[mobile-menu=account]/html:outline-line" title="{{ user.first_name ~ " " ~ user.last_name }}" src="{{ user.avatar }}"></x-avatar>
 			</button>
 
-			<button data-testid="mobile-nav-toggle" class="text-content-dimmed group-data-[mobile-menu=nav]/html:text-content ms-2" @click=" document.documentElement.dataset.mobileMenu !=='nav' ? document.documentElement.dataset.mobileMenu='nav' : delete document.documentElement.dataset.mobileMenu">
+{# In the app the phone bar's « Menu » opens the navigation (lot 2.4): one menu, not two (vague 1, 22/11). #}
+			{% if view_namespace != 'app' %}
+						<button data-testid="mobile-nav-toggle" class="text-content-dimmed group-data-[mobile-menu=nav]/html:text-content ms-2" @click=" document.documentElement.dataset.mobileMenu !=='nav' ? document.documentElement.dataset.mobileMenu='nav' : delete document.documentElement.dataset.mobileMenu">
 				<i class="text-2xl ti ti-menu-deep group-data-[mobile-menu=nav]/html:hidden rotate-180 block"></i>
 				<i class="hidden text-2xl ti ti-x group-data-[mobile-menu=nav]/html:inline"></i>
 			</button>
+			{% endif %}
 		</div>
 	</div>
 
