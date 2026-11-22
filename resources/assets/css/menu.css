@@ -82,3 +82,9 @@
   }
   */
 }
+
+/* Navigation V2, lot 2.2: the « Créer » menu, wider, opening to the right
+   of its button. */
+.menu.create-menu {
+  @apply start-0 end-auto p-2 w-[380px] rounded-zone;
+}

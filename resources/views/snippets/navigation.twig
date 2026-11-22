@@ -164,7 +164,7 @@
 		{% for url in tool_urls %}{% if by_url[url] is defined %}{% set tools = tools|merge([by_url[url]]) %}{% endif %}{% endfor %}
 		{% set moved = primary_urls|merge(tool_urls) %}
 		{% set regrouped = {'v2_primary': {label: null, collapsible: false, items: picked}, 'v2_tools': {label: 'Tools', collapsible: true, items: tools}} %}
-		{% for key, section in sections %}
+		{% for key, section in sections|filter((section, key) => key != 'apps' or not (hide_apps|default(false))) %}
 			{% set rest = section.items|default([])|filter(item => item.url not in moved) %}
 			{% if rest|length > 0 %}
 				{% set regrouped = regrouped|merge({(key): {label: section.label, collapsible: section.collapsible, items: rest}}) %}
@@ -192,7 +192,7 @@
 				{% if section.label %}
 					<h4 class="px-1.5 pt-3 pb-1 text-[11px] font-semibold tracking-wide uppercase text-intermediate-content-dimmed{{ section.collapsible ? ' flex' : '' }}">
 						{% if section.collapsible %}
-							<button type="button" class="cursor-pointer" data-nav-section-toggle="{{ view_namespace }}.{{ state_key }}" @click="toggleSection()" :aria-expanded="expanded.toString()">
+							<button type="button" class="tracking-wide uppercase cursor-pointer" data-nav-section-toggle="{{ view_namespace }}.{{ state_key }}" @click="toggleSection()" :aria-expanded="expanded.toString()">
 								<span>{{ p__('nav', section.label) }}</span>
 								<i class="ti ti-chevron-right transition-transform inline-flex rotate-90 group-[.is-collapsed]/nav-section:rotate-0"></i>
 							</button>

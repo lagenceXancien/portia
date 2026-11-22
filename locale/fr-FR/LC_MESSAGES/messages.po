@@ -52157,3 +52157,6 @@ msgstr "Informations"
 msgctxt "nav"
 msgid "Tools"
 msgstr "Outils"
+
+msgid "Ask, create: Portia takes care of the rest"
+msgstr "Demandez, créez : Portia s’occupe du reste"
