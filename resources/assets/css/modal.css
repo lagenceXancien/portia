@@ -127,11 +127,7 @@ modal-element {
     bottom: calc(-1 * var(--modal-pad-bottom));
     margin-bottom: calc(-1 * var(--modal-pad-bottom));
     padding-bottom: var(--modal-pad-bottom);
-
-    &::before {
-      content: '';
-      @apply absolute inset-x-0 bottom-full h-4 pointer-events-none bg-linear-to-t from-main to-transparent;
-    }
+    /* No white fade above it any more: it sat on the hairline and hid it. */
   }
 }
 
