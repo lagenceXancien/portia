@@ -1131,7 +1131,7 @@
 						<span x-text="'· ' + `{{ __(':count credits')|e('js') }}`.replace(':count', Math.round(Number({{ ref }}.cost)).toLocaleString())"></span>
 					</template>
 					<span>·</span>
-					<button type="button" class="underline underline-offset-2 hover:text-content" @click="openWorkFolderLinkModal(filedMedia[0], filedMedia)">{{ __('File elsewhere') }}</button>
+					<button type="button" class="link hover:text-content" @click="openWorkFolderLinkModal(filedMedia[0], filedMedia)">{{ __('File elsewhere') }}</button>
 				</p>
 			</template>
 
