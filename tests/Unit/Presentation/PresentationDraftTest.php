@@ -52,4 +52,16 @@ final class PresentationDraftTest extends TestCase
         self::assertSame(['paragraph', 'avataworkAsset', 'avataworkAsset'], array_column($blocks, 'type'));
         self::assertSame([], PresentationDraft::blocks("  \n", [], 'update', new EditorDocumentFormatter()), 'nothing written: the template stands in');
     }
+
+    public function testThePageOpensOnThePresentationsTitle(): void
+    {
+        $blocks = PresentationDraft::titled([
+            ['type' => 'header', 'data' => ['text' => 'Faire le point', 'level' => 1]],
+            ['type' => 'paragraph', 'data' => ['text' => 'Tout avance.']],
+        ], 'Où on en est · Promo');
+
+        self::assertSame(['Où on en est · Promo', 'Tout avance.'], array_map(static fn (array $b): string => $b['data']['text'], $blocks));
+        self::assertSame(1, $blocks[0]['data']['level']);
+        self::assertSame('Où on en est · Promo', PresentationDraft::titled([], 'Où on en est · Promo')[0]['data']['text']);
+    }
 }

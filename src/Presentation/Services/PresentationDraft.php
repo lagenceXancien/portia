@@ -8,6 +8,9 @@ use Ai\Application\Services\EditorDocumentFormatter;
 use Ai\Domain\Completion\CompletionServiceInterface;
 use Ai\Domain\Services\AiServiceFactoryInterface;
 use Ai\Domain\ValueObjects\Model;
+use Ai\Domain\ValueObjects\Chunk;
+use Ai\Domain\ValueObjects\Stream\TextDeltaPart;
+use Ai\Domain\ValueObjects\Stream\UsagePart;
 use Ai\Domain\ValueObjects\Token;
 use Billing\Domain\Events\CreditUsageEvent;
 use Billing\Domain\Services\BillingService;
@@ -61,13 +64,25 @@ class PresentationDraft
             $markdown = $this->complete(self::prompt($goal, $folder->getName(), $title, $assets, $media, $user->getLanguage()->value), $folder);
             $blocks = self::blocks($markdown, $media, $goal, $this->formatter);
             if ($blocks !== []) {
-                return ['content' => self::value($blocks), 'written' => true];
+                return ['content' => self::value(self::titled($blocks, $title)), 'written' => true];
             }
         } catch (Throwable $error) {
             error_log('presentation draft: ' . $error->getMessage());
         }
+        $template = $this->templates->content((string) self::GOALS[$goal]) ?? self::value([]);
+        $template['blocks'] = self::titled($template['blocks'], $title);
 
-        return ['content' => $this->templates->content((string) self::GOALS[$goal]) ?? self::value([]), 'written' => false];
+        return ['content' => $template, 'written' => false];
+    }
+
+    /** The page opens on the presentation's title: the public page shows that heading as its own (22/11). */
+    public static function titled(array $blocks, string $title): array
+    {
+        if (($blocks[0]['type'] ?? '') === 'header' && (int) ($blocks[0]['data']['level'] ?? 0) === 1) {
+            array_shift($blocks);
+        }
+
+        return [self::block('header', ['text' => $title, 'level' => 1]), ...$blocks];
     }
 
     /** The creations a presentation can show, numbered for the AI. @return list<array<string,mixed>> */
@@ -182,13 +197,19 @@ class PresentationDraft
         $this->billing?->assertCanConsume($workspace, $model);
         $service = $this->factory->create(CompletionServiceInterface::class, $model);
         $generator = $service->generateCompletion($model, ['prompt' => $prompt, 'temperature' => 0.4, 'reasoning' => false]);
+        // Text pieces and the cost, as the newer streams send them, or chunks as the older do.
         $text = '';
+        $streamed = null;
         foreach ($generator as $chunk) {
-            if ($chunk->data instanceof Token) {
+            if ($chunk instanceof TextDeltaPart) {
+                $text .= $chunk->delta;
+            } elseif ($chunk instanceof UsagePart) {
+                $streamed = $chunk->cost;
+            } elseif ($chunk instanceof Chunk && $chunk->data instanceof Token) {
                 $text .= $chunk->data->value;
             }
         }
-        $cost = $generator->getReturn();
+        $cost = $streamed ?? $generator->getReturn();
         if ($cost instanceof CreditCount) {
             (new WorkspaceCreditLedger($this->em))->apply($workspace, fn () => $workspace->deductCredit($cost, $this->negativeBalance));
             $this->events->dispatch(new CreditUsageEvent($workspace, $cost));
