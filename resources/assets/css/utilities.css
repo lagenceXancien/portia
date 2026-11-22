@@ -119,3 +119,18 @@ input[type='radio'].peer ~ i.ti-circle-dot-filled::before {
   text-decoration-line: none;
   opacity: 0.7;
 }
+
+/*
+  Design system V2, lot 8: a window title is 17 px. About 100 window titles
+  still carry the V5 text-xl in their markup; this brings them in line from
+  here instead of rewriting every template.
+*/
+.modal h2.text-xl {
+  font-size: 17px;
+  line-height: 24px;
+}
+/* The footer hairline in the regular line grey, so it reads on screen; it
+   also wins over the border-line-dimmed some footers carry in markup. */
+.modal > :last-child:has(> .button, > button.button) {
+  border-top-color: var(--color-line);
+}
