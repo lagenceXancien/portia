@@ -239,7 +239,7 @@ function ProcessesRoot() {
                 )}
                 {!state.loading && state.data.length > 0 && (
                     <div className="flex flex-col gap-1 text-sm">
-                        <div className="hidden gap-4 px-3.5 pb-1 text-[11px] font-semibold tracking-wide uppercase md:grid md:grid-cols-12 text-content-dimmed">
+                        <div className="hidden gap-4 px-3.5 pb-1 text-[11px] font-semibold tracking-wide uppercase whitespace-nowrap md:grid md:grid-cols-12 text-content-dimmed">
                             <span className="col-span-5 ps-[50px]">{p__('label', 'Process')}</span>
                             <span className="col-span-3">{p__('label', 'Starts')}</span>
                             <span className="col-span-2">{p__('label', 'Running')}</span>

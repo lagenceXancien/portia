@@ -21,11 +21,19 @@
       ] %}
       {% set icon_button = 'flex justify-center items-center rounded-lg size-8 text-content-dimmed hover:text-content hover:bg-line-dimmed peer-data-open:bg-line-dimmed' %}
 
-      <h1 class="font-editor-heading">{{ p__('heading', 'Routines') }}</h1>
+      {# Chantier 4, lot 4.5 (mockup « Routines · liste »): the title in the app's face with a line saying what a
+         routine is, « Nouvelle routine » as the page's main button. #}
+      <div class="flex flex-col gap-4 justify-between md:flex-row md:items-end">
+        <div>
+          <h1>{{ p__('heading', 'Routines') }}</h1>
+          <p class="mt-1 max-w-xl text-sm text-content-dimmed">{{ __('Tasks Portia does on its own, at a set time: a summary in the morning, a watch every week.') }}</p>
+        </div>
+        <button type="button" class="self-start button button-sm shrink-0 md:self-auto" @click="openRoutineForm()"><i class="ti ti-plus"></i>{{ p__('button', 'New routine') }}</button>
+      </div>
 
       {# Claude's toolbar: the tabs on the left; search, filter, sort and
          « Nouvelle routine » on the right. #}
-      <div class="flex flex-wrap gap-3 justify-between items-center -mt-2 md:-mt-4">
+      <div class="flex flex-wrap gap-3 justify-between items-center -mt-2">
         <div class="flex gap-1 items-center" role="tablist" aria-label="{{ p__('heading', 'Routines') }}">
           <button type="button" role="tab" class="px-3 h-8 text-sm rounded-lg" :aria-selected="routinesTab === 'mine'" :class="routinesTab === 'mine' ? 'bg-line-dimmed text-content font-semibold' : 'text-content-dimmed hover:text-content'" @click="routinesTab = 'mine'">{{ p__('button', 'Yours') }}</button>
           <button type="button" role="tab" class="px-3 h-8 text-sm rounded-lg" :aria-selected="routinesTab === 'templates'" :class="routinesTab === 'templates' ? 'bg-line-dimmed text-content font-semibold' : 'text-content-dimmed hover:text-content'" @click="routinesTab = 'templates'">{{ p__('button', 'Templates') }}</button>
@@ -60,7 +68,6 @@
             <button type="button" class="{{ icon_button }}" @click="$refs.sortMenu.toggleAttribute('data-open')" x-tooltip.raw="{{ p__('label', 'Sort by') }}"><i class="text-xl ti ti-arrows-sort"></i></button>
           </div>
 
-          <button type="button" class="button button-sm shrink-0 ms-2" @click="openRoutineForm()">{{ p__('button', 'New routine') }}</button>
         </div>
       </div>
 
@@ -117,16 +124,16 @@
           </template>
         </div>
 
-        <div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-content-dimmed text-xs group-data-[state=empty]/list:hidden">
-          <div class="col-span-6">{{ p__('label', 'Routine') }}</div>
+        <div class="hidden md:grid grid-cols-12 gap-3 items-center px-3.5 pb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed group-data-[state=empty]/list:hidden">
+          <div class="col-span-6 ps-[50px]">{{ p__('label', 'Routine') }}</div>
           <div class="col-span-2">{{ p__('label', 'State') }}</div>
           <div class="col-span-3">{{ p__('label', 'Next run') }}</div>
           <div class="col-span-1"></div>
         </div>
 
-        <ul class="text-sm group-data-[state=empty]/list:hidden flex flex-col gap-1" aria-live="polite">
+        <ul class="text-sm group-data-[state=empty]/list:hidden flex flex-col gap-0.5" aria-live="polite">
           {% for i in range(1,4) %}
-            <li class="hidden md:grid-cols-12 justify-between gap-3 items-center p-3 box group-data-[state=initial]/list:flex md:group-data-[state=initial]/list:grid">
+            <li class="hidden md:grid-cols-12 justify-between gap-3 items-center px-3.5 py-3 rounded-xl group-data-[state=initial]/list:flex md:group-data-[state=initial]/list:grid">
               <div class="flex col-span-6 gap-3 items-center">
                 <div class="avatar loading"></div>
                 <div><div class="my-0.5 w-32 h-5 loading"></div><div class="my-0.5 w-20 h-5 loading md:hidden"></div></div>
@@ -138,13 +145,13 @@
           {# Agent routines: a row opens the routine, as on Claude's page. #}
           <template x-for="routine in sorted(visibleAgentRoutines(), (routine) => routineName(routine))" :key="routine.id">
             {# Its own scope: $refs.context is this row's menu. #}
-            <li class="flex relative gap-3 justify-between items-center p-3 md:grid md:grid-cols-12 box hover:border-line" x-data>
-              <button type="button" class="absolute top-0 left-0 w-full h-full rounded-2xl cursor-pointer" @click="openRoutineForm(routine)" :aria-label="'{{ __('Edit routine :name')|e('js') }}'.replace(':name', routineName(routine))"></button>
+            <li class="flex relative gap-3 justify-between items-center px-3.5 py-3 rounded-xl md:grid md:grid-cols-12 hover:bg-intermediate" x-data>
+              <button type="button" class="absolute top-0 left-0 w-full h-full rounded-xl cursor-pointer" @click="openRoutineForm(routine)" :aria-label="'{{ __('Edit routine :name')|e('js') }}'.replace(':name', routineName(routine))"></button>
 
               <div class="flex gap-3 items-center min-w-0 md:col-span-6">
-                <x-avatar :icon="routine.payload?.type === 'event' ? 'folder' : 'robot'"></x-avatar>
+                <span class="grid place-items-center rounded-[11px] size-[38px] shrink-0 bg-main shadow-[0_0_0_1px_var(--color-line-dimmed)] text-content-dimmed" aria-hidden="true"><i class="text-lg ti" :class="routine.payload?.type === 'event' ? 'ti-folder' : 'ti-clock-play'"></i></span>
                 <div class="min-w-0">
-                  <div class="line-clamp-1" x-text="routineName(routine)"></div>
+                  <div class="font-semibold line-clamp-1" x-text="routineName(routine)"></div>
                   <div class="mt-1 text-xs text-content-dimmed truncate" x-text="[routine.payload?.agent, routineRhythm(routine)].filter(Boolean).join(' · ')"></div>
                   <div class="mt-1 text-xs text-failure" x-show="routineError(routine)" x-text="routineError(routine)"></div>
                   {# Phones hide the State column: the badge goes under the name, so a paused or blocked routine does not look active. #}

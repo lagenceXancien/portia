@@ -52225,3 +52225,6 @@ msgstr "Tout ce que vous avez à faire, dans tous vos projets."
 #. Sources list (chantier 4, lot 4.1): the kind of a link source.
 msgid "Web page"
 msgstr "Page web"
+
+msgid "Tasks Portia does on its own, at a set time: a summary in the morning, a watch every week."
+msgstr "Des tâches que Portia fait seule, à heure fixe : un résumé le matin, une veille chaque semaine."
