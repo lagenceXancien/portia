@@ -52212,3 +52212,6 @@ msgstr "Crédits utilisés"
 
 msgid "Nothing yet."
 msgstr "Rien pour l'instant."
+
+msgid "Specialised AIs, with their instructions and their documents. Pick one to chat with."
+msgstr "Des IA spécialisées, avec leurs consignes et leurs documents. Choisissez-en un pour discuter."
