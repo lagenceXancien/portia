@@ -64,7 +64,7 @@ class CreateWorkFolderPresentationRequestHandler extends WorkFoldersApi implemen
         $draft = $this->draft->write($folder, $user, $goal, $title);
 
         $presentation = new ClientPresentationEntity($workspace, $user, $folder, $title, $draft['content']);
-        $presentation->setMetadata(['template' => PresentationDraft::GOALS[$goal] ?? 'blank', 'goal' => $goal, 'drafted' => $draft['written'] && $goal !== 'blank']);
+        $presentation->setMetadata(['template' => PresentationDraft::GOALS[$goal] ?? 'blank', 'goal' => $goal, 'drafted' => $draft['written'] && $goal !== 'blank', 'draft_credits' => $draft['credits']]);
         $this->presentations->add($presentation);
         $link = new WorkFolderLinkEntity($folder, WorkFolderLinkType::CLIENT_PRESENTATION, $presentation->getId(), $user);
         $link->setTitle($title);

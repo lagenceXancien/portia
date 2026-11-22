@@ -27,7 +27,7 @@
 				:href="agentHref(line)">
 				<i class="text-lg ti ti-sparkles text-content-dimmed"></i>
 				<span class="min-w-0 truncate grow">
-					<span x-text="`{{ __('The Agent :name works on this project')|e('js') }}`.replace(':name', line.agent)"></span>
+					<span x-text="(line.waiting ? `{{ __('The Agent :name waits for an answer on this project')|e('js') }}` : `{{ __('The Agent :name works on this project')|e('js') }}`).replace(':name', line.agent)"></span>
 					<span class="text-content-dimmed" x-show="line.total > 0" x-text="' · ' + `{{ __(':done of :total')|e('js') }}`.replace(':done', line.done).replace(':total', line.total)"></span>
 				</span>
 				<span class="text-xs font-semibold shrink-0">{{ p__('button', 'See the conversation') }}</span>

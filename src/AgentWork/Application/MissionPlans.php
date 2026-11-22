@@ -104,7 +104,7 @@ final class MissionPlans
      * The Agents at work on this folder (Yves, 22/11): one line each in « À faire », seen by whoever reads the folder;
      * its plan stays in the Chat. Not those a process started: its own line already says where it stands.
      *
-     * @return list<array{mission_id:string,agent:string,owner_id:string,done:int,total:int}>
+     * @return list<array{mission_id:string,agent:string,owner_id:string,done:int,total:int,waiting:bool}>
      */
     public function working(WorkFolderEntity $folder): array
     {
@@ -113,8 +113,10 @@ final class MissionPlans
         // ponytail: the space's last 200 works, newest first, read in PHP; a folder index if they grow.
         foreach ($this->store->list('mission', $workspaceId, null, 200) as $mission) {
             $agent = (string) ($mission['payload']['configuration']['agent_label'] ?? 'Agent');
+            // At work or waiting for someone; not one stuck on its provider's error (« reconciliation », seen 22/11).
+            $state = MissionState::tryFrom((string) $mission['status']);
             if (isset($lines[$agent]) || ($mission['payload']['created_by_trigger'] ?? '') === 'process'
-                || MissionState::tryFrom((string) $mission['status'])?->terminal() !== false
+                || $state === null || $state->terminal() || $state === MissionState::RECONCILIATION
                 || self::folderOf($mission) !== (string) $folder->getId()) {
                 continue;
             }
@@ -124,6 +126,7 @@ final class MissionPlans
                 'mission_id' => (string) $mission['id'], 'agent' => $agent, 'owner_id' => (string) $mission['owner_id'],
                 'done' => count(array_filter($steps, static fn (array $step): bool => in_array($step['status'], ['done', 'skipped'], true))),
                 'total' => count($steps),
+                'waiting' => in_array($state, [MissionState::WAITING_USER, MissionState::WAITING_APPROVAL, MissionState::WAITING_BUDGET], true),
             ];
         }
 

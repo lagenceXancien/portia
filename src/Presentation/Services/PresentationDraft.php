@@ -52,19 +52,20 @@ class PresentationDraft
     ) {
     }
 
-    /** @return array{content: array<string,mixed>, written: bool} written: false when the template stands in */
+    /** @return array{content: array<string,mixed>, written: bool, credits: float} written: false when the template stands in */
     public function write(WorkFolderEntity $folder, UserEntity $user, string $goal, string $title): array
     {
         if ($goal === 'blank') {
-            return ['content' => self::value([self::block('header', ['text' => $title, 'level' => 1]), self::block('paragraph', ['text' => ''])]), 'written' => true];
+            return ['content' => self::value([self::block('header', ['text' => $title, 'level' => 1]), self::block('paragraph', ['text' => ''])]), 'written' => true, 'credits' => 0.0];
         }
         $assets = $this->assets->assetsForFolder($folder, $user);
         $media = self::media($assets);
+        $credits = 0.0;
         try {
-            $markdown = $this->complete(self::prompt($goal, $folder->getName(), $title, $assets, $media, $user->getLanguage()->value), $folder);
+            [$markdown, $credits] = $this->complete(self::prompt($goal, $folder->getName(), $title, $assets, $media, $user->getLanguage()->value), $folder);
             $blocks = self::blocks($markdown, $media, $goal, $this->formatter);
             if ($blocks !== []) {
-                return ['content' => self::value(self::titled($blocks, $title)), 'written' => true];
+                return ['content' => self::value(self::titled($blocks, $title)), 'written' => true, 'credits' => $credits];
             }
         } catch (Throwable $error) {
             error_log('presentation draft: ' . $error->getMessage());
@@ -72,7 +73,7 @@ class PresentationDraft
         $template = $this->templates->content((string) self::GOALS[$goal]) ?? self::value([]);
         $template['blocks'] = self::titled($template['blocks'], $title);
 
-        return ['content' => $template, 'written' => false];
+        return ['content' => $template, 'written' => false, 'credits' => $credits];
     }
 
     /** The page opens on the presentation's title: the public page shows that heading as its own (22/11). */
@@ -189,8 +190,12 @@ class PresentationDraft
         ], static fn ($value) => $value !== null && $value !== '');
     }
 
-    /** The model's answer, billed to the workspace as the editors' AI is. */
-    private function complete(string $prompt, WorkFolderEntity $folder): string
+    /**
+     * The model's answer and what it cost, billed to the workspace as the editors' AI is.
+     *
+     * @return array{0: string, 1: float}
+     */
+    private function complete(string $prompt, WorkFolderEntity $folder): array
     {
         $workspace = $folder->getWorkspace();
         $model = $this->model($workspace);
@@ -216,7 +221,7 @@ class PresentationDraft
             $this->em->flush();
         }
 
-        return $text;
+        return [$text, $cost instanceof CreditCount ? (float) $cost->value : 0.0];
     }
 
     /** The editors' model: the first text model the workspace may use. */
