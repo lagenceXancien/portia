@@ -33,8 +33,8 @@ describe('Routines page shell', () => {
   it('lists routines as the V5 library does: skeletons, rows, empty state', () => {
     expect(template).toContain('class="group/list"');
     expect(template).toContain(':data-state="listState()"');
-    // Empty, it reads as Claude's: one line, a wavy rule, then the templates.
-    expect(template).toContain("{{ __('No routines yet.') }}");
+    // Empty, it is the design system's empty page, then the templates under a small-caps title.
+    expect(template).toContain("p__('heading', 'No Routine yet')");
     expect(template).toContain('{{ templates_grid }}');
     expect(template).toContain("{{ __('No routines match this search.') }}");
     expect(template).toContain('@click="resetFilters()"');

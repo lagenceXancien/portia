@@ -60,14 +60,14 @@
 		{% endif %}
 	</div>
 
-	{# `action`: { href, label? } — the one way to fill the page, under the text.
+	{# `action`: { href or click, label? } — the one way to fill the page, under the text.
 	   Hidden after a search that found nothing: the reset link speaks then. #}
-	{% if action is defined and action.href is defined %}
-		<a href="{{ action.href }}" class="mt-4 button button-sm"
+	{% if action is defined and (action.href is defined or action.click is defined) %}
+		<{{ action.href is defined ? 'a' : 'button' }} {% if action.href is defined %}href="{{ action.href }}"{% else %}type="button" @click="{{ action.click }}"{% endif %} class="mt-4 button button-sm"
 			{% if reset is defined %}x-show="typeof isFiltered === 'undefined' || !isFiltered"{% endif %}>
 			<i class="ti ti-plus"></i>
 			<span>{{ action.label|default(p__('button', 'Create')) }}</span>
-		</a>
+		</{{ action.href is defined ? 'a' : 'button' }}>
 	{% endif %}
 
 </div>

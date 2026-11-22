@@ -52318,3 +52318,31 @@ msgstr "Son étape"
 
 msgid "Its :count steps"
 msgstr "Ses :count étapes"
+
+msgctxt "heading"
+msgid "No source yet"
+msgstr "Aucune source pour l'instant"
+
+msgid "Add a file or a web page: Portia reads it to answer you, in every conversation."
+msgstr "Ajoutez un fichier ou une page web : Portia le lit pour vous répondre, dans toutes vos conversations."
+
+msgctxt "heading"
+msgid "No assistant yet"
+msgstr "Aucun assistant pour l'instant"
+
+msgid "An assistant is an AI with its own instructions and documents. Create the first one."
+msgstr "Un assistant est une IA avec ses propres consignes et documents. Créez le premier."
+
+msgctxt "button"
+msgid "Create an assistant"
+msgstr "Créer un assistant"
+
+msgctxt "heading"
+msgid "No Routine yet"
+msgstr "Aucune Routine pour l'instant"
+
+msgid "A Routine is a task Portia does on its own, at a set time. Start from a template below, or create your own."
+msgstr "Une Routine est une tâche que Portia fait seule, à heure fixe. Partez d'un modèle ci-dessous, ou créez la vôtre."
+
+msgid "A process lays out who does what, in what order: tasks, Agents, approvals. Describe it, launch it and follow it in the Chat."
+msgstr "Un processus dit qui fait quoi, et dans quel ordre : tâches, Agents, validations. Décrivez-le, lancez-le et suivez-le dans le Chat."
