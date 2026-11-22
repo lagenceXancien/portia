@@ -1,4 +1,4 @@
-<nav x-data x-ref="menu">
+<nav x-data x-ref="menu" @keydown.escape.window="delete document.documentElement.dataset.mobileMenu">
 	<div class="flex justify-between items-center p-4">
 		<div class="flex gap-4 items-center">
 			<a href="{{ view_namespace == 'admin' ? 'admin' : 'app' }}">
@@ -29,6 +29,13 @@
 	<hr class="-mt-px"/>
 
 	<div class="hidden group-data-[mobile-menu=nav]/html:block py-4">
+		{# The panel covers the phone bar and its « Menu »: it closes itself (review of #534). #}
+		<div class="flex justify-between items-center px-4 pb-2">
+			<span class="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('button', 'Menu') }}</span>
+			<button type="button" class="grid place-items-center rounded-lg size-9 text-content-dimmed hover:text-content hover:bg-intermediate" aria-label="{{ p__('button', 'Close') }}" data-testid="mobile-nav-close" @click="delete document.documentElement.dataset.mobileMenu">
+				<i class="text-xl ti ti-x"></i>
+			</button>
+		</div>
 		{% include "snippets/navigation.twig" with { hide_apps: view_namespace == 'app' } %}
 	</div>
 
