@@ -260,8 +260,8 @@ x-markdown a[href^="#open:"] {
   min-width: 6rem;
   height: 2.25rem;
   --range-progress: 0%;
-  --range-track-height: 0.75rem;
-  --range-thumb-size: 1.45rem;
+  --range-track-height: 4px;
+  --range-thumb-size: 18px;
 }
 
 .range-control-track,
@@ -276,10 +276,8 @@ x-markdown a[href^="#open:"] {
 .range-control-track {
   inset-inline: 0;
   height: var(--range-track-height);
-  border: 1px solid var(--color-line);
   border-radius: 999px;
-  background: var(--color-main);
-  box-shadow: inset 0 1px 2px color-mix(in oklab, var(--color-content) 10%, transparent);
+  background: var(--color-line);
 }
 
 .range-control-fill {
@@ -288,20 +286,22 @@ x-markdown a[href^="#open:"] {
   height: var(--range-track-height);
   border-radius: 999px;
   background: var(--color-button);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-button-content) 18%, transparent);
 }
 
 .range-control-thumb {
   inset-inline-start: var(--range-progress);
   width: var(--range-thumb-size);
   height: var(--range-thumb-size);
-  border: 2px solid var(--color-button);
-  border-radius: 999px;
+  border-radius: 6px;
   background: var(--color-main);
-  box-shadow:
-    0 0 0 1px var(--color-line),
-    0 6px 14px color-mix(in oklab, var(--color-content) 20%, transparent);
+  /* Design system V2: a rounded square, like every other control. */
+  box-shadow: 0 0 0 1.5px var(--color-button), 0 1px 3px rgba(0, 0, 0, 0.18);
   transform: translate(-50%, -50%);
+  transition: transform 0.12s;
+}
+
+.range-control:hover .range-control-thumb {
+  transform: translate(-50%, -50%) scale(1.08);
 }
 
 .range-input {
@@ -354,7 +354,7 @@ x-markdown a[href^="#open:"] {
 }
 
 .range-control:focus-within .range-control-thumb {
-  box-shadow: 0 0 0 2px var(--color-main), 0 0 0 4px var(--color-button);
+  box-shadow: 0 0 0 1.5px var(--color-button), 0 0 0 4px var(--color-field-ring-focus);
 }
 
 .range-control:has(.range-input:disabled) {
@@ -566,7 +566,7 @@ input[type='checkbox'].checkbox {
 }
 
 input[type='radio'].radio-option {
-  @apply appearance-none shrink-0 m-0 w-5 h-5 rounded-full border border-line bg-transparent cursor-pointer;
+  @apply appearance-none shrink-0 m-0 w-5 h-5 rounded-md border border-line bg-transparent cursor-pointer;
   &:checked {
     border: 6px solid var(--color-button);
     background: var(--color-button-content);
