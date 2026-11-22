@@ -52297,3 +52297,34 @@ msgstr "Pour ce message"
 
 msgid "Tip: type :key to call an Agent"
 msgstr "Astuce : tapez :key pour appeler un Agent"
+
+msgctxt "placeholder"
+msgid "None"
+msgstr "Aucun"
+
+msgctxt "button"
+msgid "Create the routine"
+msgstr "Créer la routine"
+
+msgctxt "heading"
+msgid "New assistant"
+msgstr "Nouvel assistant"
+
+msgctxt "label"
+msgid "Its role in one sentence"
+msgstr "Son rôle en une phrase"
+
+msgid "Seen by the people who use it."
+msgstr "Visible par les personnes qui l'utilisent."
+
+msgid "What it does, how it speaks, what it must avoid."
+msgstr "Ce qu'il fait, comment il parle, ce qu'il doit éviter."
+
+msgid "Created from this meeting"
+msgstr "Créée depuis cette réunion"
+
+msgid "Its step"
+msgstr "Son étape"
+
+msgid "Its :count steps"
+msgstr "Ses :count étapes"

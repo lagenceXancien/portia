@@ -64,11 +64,12 @@
 		<div class="flex overflow-y-auto flex-col gap-5 p-4 min-h-0 grow scrollbar-hairline" @click="taskMenu = null">
 			{# Ticked here, unless a process waits for an answer instead. #}
 			<div class="flex gap-3 items-start">
-				<button type="button" class="mt-px text-2xl shrink-0" x-show="!waitsForAnswer()"
+				{# Chantier 4, lot 4.3 (mockup « Mes tâches · détail »): the design system's rounded square, as in the lists. #}
+				<button type="button" class="grid place-items-center mt-1 rounded-md transition-colors size-5 shrink-0" x-show="!waitsForAnswer()"
+					:class="model.status === 'done' ? 'bg-button text-button-content' : 'bg-main shadow-[inset_0_0_0_1.5px_var(--color-line)] hover:shadow-[inset_0_0_0_1.5px_var(--color-content-dimmed)]'"
 					:aria-label="model.status === 'done' ? `{{ p__('button', 'Reopen')|e('js') }}` : `{{ p__('button', 'Complete')|e('js') }}`"
 					@click.stop="toggleDone()">
-					<i class="ti ti-square-rounded text-content-dimmed hover:text-content" x-show="model.status !== 'done'"></i>
-					<i class="ti ti-square-rounded-check-filled text-success" x-show="model.status === 'done'"></i>
+					<i class="text-sm ti ti-check" x-show="model.status === 'done'"></i>
 				</button>
 				<div class="flex flex-col gap-1 min-w-0 grow">
 					<label class="sr-only" for="task-pane-title">{{ p__('label', 'Title') }}</label>
@@ -78,11 +79,20 @@
 						x-model="model.title"
 						@keydown.enter.prevent="$el.blur()"
 						@blur="save()"></textarea>
-					<template x-if="origin">
-						<a class="text-xs truncate text-content-dimmed hover:text-content" :href="origin.href" x-text="origin.label"></a>
-					</template>
 				</div>
 			</div>
+
+			{# Where it comes from, as a reference card (« Créée depuis cette réunion »), not a link in the text. #}
+			<template x-if="origin">
+				<a class="flex gap-3 items-center p-3 rounded-xl transition-colors bg-intermediate hover:bg-line-dimmed" :href="origin.href">
+					<span class="grid place-items-center rounded-[10px] size-8 shrink-0 bg-main text-content-dimmed"><i class="ti ti-microphone"></i></span>
+					<span class="flex flex-col min-w-0">
+						<span class="text-sm font-semibold truncate" x-text="(origin.label.match(/«\s*(.+?)\s*»/) || [])[1] || origin.label"></span>
+						<span class="text-xs truncate text-content-dimmed" x-text="'{{ __('Created from this meeting')|e('js') }}' + ((origin.label.match(/·\s*([\d:]+)\s*$/) || [])[1] ? ' · ' + origin.label.match(/·\s*([\d:]+)\s*$/)[1] : '')"></span>
+					</span>
+					<i class="ti ti-arrow-up-right ms-auto text-content-dimmed"></i>
+				</a>
+			</template>
 
 			<template x-if="kind() || task.metadata?.agent_mission">
 				<button type="button" class="self-start max-w-full badge" data-testid="task-pane-process" @click.stop="showProcess()">
@@ -180,7 +190,7 @@
 			<div>
 				<label class="sr-only" for="task-pane-description">{{ p__('label', 'Description') }}</label>
 				<textarea id="task-pane-description" rows="2"
-					class="block p-0 w-full text-sm bg-transparent border-0 outline-hidden resize-none [field-sizing:content] min-h-10 placeholder:text-content-super-dimmed"
+					class="block p-0 w-full text-sm bg-transparent border-0 outline-hidden focus:ring-0 focus:border-0 resize-none [field-sizing:content] min-h-10 placeholder:text-content-super-dimmed"
 					placeholder="{{ __('Add context, success criteria or blockers') }}"
 					x-model="model.description"
 					@blur="save()"></textarea>
