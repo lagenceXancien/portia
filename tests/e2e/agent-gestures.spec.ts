@@ -85,8 +85,10 @@ test('A task an Agent gave is done from its card with an answer for the Agent', 
   });
 
   await page.goto('/app/tasks');
-  // Ticked in the list, it opens rather than closing without a word for the Agent (14/11).
-  await page.locator('li', { hasText: title }).getByRole('button', { name: 'Terminer' }).click({ timeout: 30_000 });
+  // No box to tick (17/11): it opens on its card, never closed without a word for the Agent.
+  const line = page.locator('li', { hasText: title });
+  await expect(line.getByRole('button', { name: 'Terminer' })).toHaveCount(0, { timeout: 30_000 });
+  await line.getByText(title).click();
   const reply = page.getByTestId('task-pane-agent-reply');
   await expect(reply).toBeVisible({ timeout: 30_000 });
   expect((await (await page.request.get(`/api/work-folder-tasks/${task.id}`)).json()).status).not.toBe('done');

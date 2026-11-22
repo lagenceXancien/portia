@@ -11,7 +11,6 @@ test('The routine form offers every month and every quarter, with the day, and s
   await page.reload();
 
   await page.getByRole('button', { name: 'Nouvelle routine' }).click();
-  await page.getByRole('menuitem', { name: /Routine d’Agent/ }).click();
   await page.locator('#routine-every').selectOption('month', { force: true });
   await page.locator('#routine-month-day').selectOption('5', { force: true });
   await expect(page.getByText('Le 5 de chaque mois à 09:00')).toBeVisible();

@@ -32,6 +32,7 @@ final class ListMyRunsRequestHandler extends ProcessesApi implements RequestHand
         private ProcessRuns $runs,
         private ProcessTemplates $templates,
         private WorkFolderRepositoryInterface $folders,
+        private \AgentWork\Application\AgentAudience $audience,
     ) {
     }
 
@@ -67,10 +68,17 @@ final class ListMyRunsRequestHandler extends ProcessesApi implements RequestHand
         }
         $suggested = array_map(
             static fn (array $process): array => ['id' => $process['id'], 'name' => $process['name']],
-            array_slice($this->templates->all((string) $workspace->getId()), 0, 2),
+            // Only those I may launch (20/11): a suggestion I could not follow would be a dead end.
+            array_slice(array_values(array_filter(
+                $this->templates->all((string) $workspace->getId()),
+                fn (array $process): bool => $this->runs->mayOffer($process, $workspace, $user),
+            )), 0, 2),
         );
 
-        return new JsonResponse(['me' => $me, 'runs' => $runs, 'suggested' => $suggested]);
+        return new JsonResponse([
+            'me' => $me, 'runs' => $runs, 'suggested' => $suggested,
+            'makes_processes' => $workspace->isShared() && $this->audience->makesProcesses($workspace, $user),
+        ]);
     }
 
     private static function clientStepUnderWay(array $run): bool

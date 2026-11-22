@@ -129,7 +129,7 @@ function ProcessWindow({ process, choices, agents, canChange, onClose }) {
                             <ul className="info"><li>{__('Say the change in the Chat; its sheet follows. Once saved, the folders under way keep their version.')}</li></ul>
                         </div>
                     ) : (
-                        <ul className="info"><li>{__('The owner of the workspace changes it, in the Chat.')}</li></ul>
+                        <ul className="info"><li>{__('The owner of the workspace, or whoever they allow, changes it in the Chat.')}</li></ul>
                     )}
                 </div>
             )}

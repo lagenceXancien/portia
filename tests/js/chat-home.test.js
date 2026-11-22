@@ -40,6 +40,8 @@ describe('what waits for me, on the Chat\'s home (lot 11.3 of « Projets »)', (
     expect(store.answersHere(store.tasks[1])).toBe(false);
     expect(store.href(store.tasks[0])).toBe('/app/chat/c1');
     expect(store.href(store.tasks[2])).toBe('/app/work-folders/p-1?tab=todo');
+    // Launched by someone else: followed in a conversation of my own (20/11).
+    expect(store.runHref({ ...store.runs[0], id: 'r2', launcher_id: 'awa' })).toBe('/app/processes/runs/r2/chat');
 
     // A refusal asks for its word first, then goes.
     store.refuse(store.tasks[0]);

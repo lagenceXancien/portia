@@ -30,6 +30,7 @@ use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\Entities\WorkFolderTaskEntity;
 use WorkFolder\Domain\Repositories\WorkFolderTaskRepositoryInterface;
 use WorkFolder\Domain\ValueObjects\WorkFolderTaskStatus;
+use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
  * What each block of a process does when its turn comes, and how its end is seen (trou n°13).
@@ -302,6 +303,29 @@ class ProcessSteps
         }
 
         return array_values($found);
+    }
+
+    /**
+     * Whether the person is among these launchers before any project is chosen (the Chat's home):
+     * named, holding a named position, or « whoever launches ». A role is only known in a project.
+     */
+    public function names(array $whos, WorkspaceEntity $workspace, UserEntity $person): bool
+    {
+        $id = (string) $person->getId();
+        $members = null;
+        foreach ($whos as $who) {
+            if ($who['type'] === 'launcher' || ($who['type'] === 'user' && (string) $who['id'] === $id)) {
+                return true;
+            }
+            if ($who['type'] === 'position') {
+                $members ??= $this->agents?->audience()->settings($workspace)['members'] ?? [];
+                if (in_array($who['id'], AgentAudience::held($members, $id), true)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /** @return array{task_id: string, assignee: string, assignee_name: string} */

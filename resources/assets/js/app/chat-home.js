@@ -1,9 +1,9 @@
 'use strict';
 
 import api from './api';
-import { __ } from '../base/translate';
+import { __, p__ } from '../base/translate';
 import { answerStep, isDecision, isQuestion, processKind } from './task-pane.js';
-import { folderProcesses, runProgress } from './process-runs.js';
+import { folderProcesses, runChatHref, runProgress } from './process-runs.js';
 
 /** The steps of a run in reading order, as its card reads them. */
 const reader = folderProcesses('');
@@ -20,6 +20,8 @@ export function waitingStore() {
         tasks: [],
         runs: [],
         suggested: [],
+        // Whether I make processes (20/11): the owner, or whoever the owner allowed.
+        makesProcesses: false,
         me: null,
         busy: false,
         // The word of a refusal, by task; the task whose refusal is being written.
@@ -37,6 +39,7 @@ export function waitingStore() {
                 this.tasks = tasks.filter((task) => isDecision(task) || isQuestion(task) || ['share', 'ask'].includes(processKind(task)));
                 this.runs = mine.runs || [];
                 this.suggested = mine.suggested || [];
+                this.makesProcesses = mine.makes_processes === true;
                 this.me = mine.me || null;
             } finally {
                 this.loading = false;
@@ -67,12 +70,10 @@ export function waitingStore() {
             return ['active', 'blocked'].includes(item.step?.status) ? 'now' : 'todo';
         },
 
-        /** Where a task is answered in full: the conversation its workflow was launched from by me, else its project. */
+        /** Where a task is answered in full: the conversation its process is followed in, else its project. */
         href(task) {
             const run = this.runs.find((one) => one.id === task.metadata?.process_run);
-            return run?.conversation_id && run.launcher_id === this.me
-                ? `/app/chat/${run.conversation_id}`
-                : `/app/work-folders/${task.folder_id}?tab=todo`;
+            return run ? this.runHref(run) : `/app/work-folders/${task.folder_id}?tab=todo`;
         },
 
         /** Whose answer a workflow waits for, as written in it (19/11): « l’assureur », « le client »… */
@@ -82,9 +83,7 @@ export function waitingStore() {
         },
 
         runHref(run) {
-            return run.conversation_id && run.launcher_id === this.me
-                ? `/app/chat/${run.conversation_id}`
-                : `/app/work-folders/${run.project.id}?tab=todo`;
+            return runChatHref(run, this.me);
         },
 
         /** Answered here: a plain approval (no mail to read first), a choice, a designation, an Agent's approval. */
@@ -103,7 +102,7 @@ export function waitingStore() {
         },
 
         meta(task) {
-            const from = this.isAgent(task) ? __('Agent work') : (task.metadata?.process_name ? `${__('Workflow')} ${task.metadata.process_name}` : '');
+            const from = this.isAgent(task) ? __('Agent work') : (task.metadata?.process_name ? `${p__('label', 'Process')} ${task.metadata.process_name}` : '');
             return [from, task.folder_name].filter(Boolean).join(' · ');
         },
 
