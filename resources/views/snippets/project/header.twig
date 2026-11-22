@@ -16,22 +16,22 @@
 		</template>
 	</nav>
 
-	<div class="flex gap-3 justify-between items-start">
+	<div class="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start">
 		<div class="flex flex-col gap-1 min-w-0">
 			<h1 class="break-words" x-text="projectName()">{{ folder.name }}</h1>
 
-			<p class="flex flex-wrap gap-x-2 gap-y-1 items-center text-sm text-content-dimmed" data-testid="project-meta">
+			<p class="flex flex-wrap gap-x-3 gap-y-1 items-center text-sm sm:gap-x-2 text-content-dimmed" data-testid="project-meta">
 				<template x-if="accessText()">
 					<span class="inline-flex gap-1.5 items-center"><i class="ti" :class="accessIcon()"></i><span x-text="accessText()"></span></span>
 				</template>
 				<template x-if="!loading.links && !inSubfolder()">
-					<span x-text="'· ' + creationsText()"></span>
+					<span class="sm:before:content-['·'] sm:before:me-2" x-text="creationsText()"></span>
 				</template>
 				<template x-if="projectCredits">
-					<span>· <button type="button" class="link hover:text-content" @click="openConsumption()" x-text="creditsText()"></button></span>
+					<span class="sm:before:content-['·'] sm:before:me-2"><button type="button" class="link hover:text-content" @click="openConsumption()" x-text="creditsText()"></button></span>
 				</template>
 				<template x-if="folder.updated_at || folder.created_at">
-					<span class="hidden sm:inline" x-text="'· ' + changedLabel(changedAt())"></span>
+					<span class="hidden sm:inline before:content-['·'] before:me-2" x-text="changedLabel(changedAt())"></span>
 				</template>
 			</p>
 		</div>
