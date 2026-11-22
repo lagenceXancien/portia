@@ -52163,3 +52163,7 @@ msgstr "Présentation · :name"
 msgctxt "heading"
 msgid "Information"
 msgstr "Informations"
+
+msgctxt "nav"
+msgid "Tools"
+msgstr "Outils"
