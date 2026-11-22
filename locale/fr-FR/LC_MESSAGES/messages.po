@@ -52309,3 +52309,9 @@ msgstr "Ce qu'il fait, comment il parle, ce qu'il doit éviter."
 
 msgid "Created from this meeting"
 msgstr "Créée depuis cette réunion"
+
+msgid "Its step"
+msgstr "Son étape"
+
+msgid "Its :count steps"
+msgstr "Ses :count étapes"
