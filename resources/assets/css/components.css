@@ -383,3 +383,37 @@ ul.info {
     animation: none !important;
   }
 }
+
+/* Design system V2 (lot 10): the ghost cards of an empty page
+   (sections/empty.twig). Three outlines of what will come, the middle one
+   raised; the row fades out at both ends. */
+.empty-ghosts {
+  @apply flex relative gap-3.5 justify-center items-center pt-4 pb-7 -mt-4 w-full max-w-[560px];
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 22%, #000 78%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 22%, #000 78%, transparent 100%);
+}
+
+.empty-ghost {
+  @apply overflow-hidden flex-none w-[196px] text-start rounded-tile bg-main;
+  box-shadow: 0 0 0 1px var(--color-line-dimmed);
+}
+
+.empty-ghost-side {
+  @apply opacity-55 scale-[0.94];
+  filter: blur(0.6px);
+}
+
+.empty-ghost-main {
+  @apply relative z-[1];
+  box-shadow:
+    0 0 0 1px var(--color-line-dimmed),
+    0 2px 4px rgba(16, 24, 40, 0.04),
+    0 12px 28px -8px rgba(16, 24, 40, 0.14);
+}
+
+/* On a phone, only the middle card. */
+@media (max-width: 40rem) {
+  .empty-ghost-side {
+    @apply hidden;
+  }
+}
