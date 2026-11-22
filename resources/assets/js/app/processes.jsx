@@ -204,7 +204,7 @@ function ProcessesRoot() {
                 <div className="flex gap-4 justify-between items-start">
                     <div className="flex flex-col gap-1 min-w-0">
                         <h1>{p__('heading', 'Processes')}</h1>
-                        <p className="text-sm text-content-dimmed">{__('A process lays out who does what, in what order: tasks, Agents, approvals, the client’s answer. Describe it, launch it and follow it in the Chat.')}</p>
+                        <p className="text-sm text-content-dimmed">{__('A process lays out who does what, in what order: tasks, Agents, approvals. Describe it, launch it and follow it in the Chat.')}</p>
                     </div>
                     {state.can_change_in_chat && (
                         <a className="button button-sm shrink-0" href="/app/chat">
@@ -228,14 +228,27 @@ function ProcessesRoot() {
                         <span className="px-2 text-xs text-content-dimmed" role="status">{shown.length === 1 ? __('1 process') : __(':count processes', { ':count': shown.length })}</span>
                     </div>
                 )}
-                {state.loading && <div className="h-16 box loading"></div>}
+                {/* Vague 1 (22/11): while it loads, the rows' shape; empty, the design system's empty page with its one gesture. */}
+                {state.loading && (
+                    <div className="flex flex-col gap-0.5" aria-hidden="true">
+                        {[0, 1, 2, 3].map((n) => (
+                            <div key={n} className="flex gap-3.5 items-center px-3.5 py-3">
+                                <span className="rounded-[11px] size-[38px] loading"></span>
+                                <span className="flex flex-col gap-1.5 grow"><span className="w-48 h-3.5 rounded loading"></span><span className="w-20 h-3 rounded loading"></span></span>
+                            </div>
+                        ))}
+                    </div>
+                )}
                 {!state.loading && state.data.length === 0 && (
-                    <div className="flex flex-col gap-1 items-center p-8 text-center box">
-                        <i className="text-3xl ti ti-sitemap text-content-dimmed"></i>
-                        <span className="font-medium">{p__('heading', 'No process yet')}</span>
-                        <span className="text-sm text-content-dimmed">
+                    <div className="flex flex-col gap-1 items-center py-12 text-center">
+                        <span className="grid place-items-center mb-3 rounded-[13px] size-11 bg-intermediate text-content-dimmed"><i className="text-xl ti ti-sitemap"></i></span>
+                        <span className="text-[15px] leading-[22px] font-semibold">{p__('heading', 'No process yet')}</span>
+                        <span className="max-w-[42ch] text-[13px] leading-[19px] text-content-dimmed">
                             {__('Describe the first one in the Chat: from a new lead to the project’s kick-off, for instance.')}
                         </span>
+                        {state.can_change_in_chat && (
+                            <a className="mt-4 button button-sm" href="/app/chat"><i className="ti ti-message-2"></i> {p__('button', 'Describe one in the Chat')}</a>
+                        )}
                     </div>
                 )}
                 {!state.loading && state.data.length > 0 && (

@@ -89,6 +89,13 @@ true,
 			</div>
 		</template>
 
+		{# Vague 1 (22/11): no assistant in any section — the V2 empty page, not a blank one. #}
+		<template x-if="fetched && !showSearchResults && state !== 'empty' && ['private', 'team', 'community', 'system'].every((key) => !list[key].resources.length)">
+			<div>
+				{% include "sections/empty.twig" with { title: p__('heading', 'No assistant yet'), message: __('An assistant is an AI with its own instructions and documents. Create the first one.'), action: { href: 'app/assistants/new', label: p__('button', 'Create an assistant') } } %}
+			</div>
+		</template>
+
 		<template x-if="fetched && !showSearchResults">
 			<div class="flex flex-col gap-8 group-data-[state=empty]/list:hidden">
 				<template x-if="list.private.resources.length > 0">
