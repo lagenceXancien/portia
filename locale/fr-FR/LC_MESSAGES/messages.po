@@ -52190,3 +52190,11 @@ msgstr "Vos créations apparaîtront ici"
 
 msgid "Describe what you want above: Portia files it in this project."
 msgstr "Décrivez ce que vous voulez au-dessus : Portia le range dans ce projet."
+
+msgctxt "heading"
+msgid "Add to the project"
+msgstr "Ajouter au projet"
+
+msgctxt "button"
+msgid "Files"
+msgstr "Des fichiers"

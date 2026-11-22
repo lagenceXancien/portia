@@ -1,17 +1,20 @@
-{# « Nouveau » of « Tout »: what is not created here, a folder, a web page, creations already made (filed here, several
-   at once: lot 7 of « Projets »). #}
+{# « Ajouter » of « Tout » (chantier 3, lot 3.3, mockup « Projet · menu Ajouter »): everything that comes into the
+   project without being created in it — files, creations already made (several at once: lot 7 of « Projets »), a web
+   page, a source or an assistant, a folder. #}
 <div class="relative shrink-0" @click.outside="$refs.addMenu.removeAttribute('data-open')">
 	<button type="button" class="button button-sm button-outline" aria-haspopup="menu" @click="$refs.addMenu.toggleAttribute('data-open')" data-testid="project-add">
 		<i class="ti ti-plus"></i>
-		{{ p__('button', 'New') }}
+		{{ p__('button', 'Add') }}
 		<i class="ti ti-chevron-down opacity-70"></i>
 	</button>
-	<div class="z-30 menu min-w-56" x-ref="addMenu" role="menu" @click="$el.removeAttribute('data-open')">
+	<div class="z-30 menu min-w-60" x-ref="addMenu" role="menu" @click="$el.removeAttribute('data-open')">
+		<div class="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('heading', 'Add to the project') }}</div>
 		<ul>
-			<li><button type="button" class="menu-item" role="menuitem" @click="openCreateChildProject()"><i class="ti ti-folder-plus"></i>{{ p__('button', 'Folder') }}</button></li>
-			<li><button type="button" class="menu-item" role="menuitem" @click="openWebImport()"><i class="ti ti-world-plus"></i>{{ p__('button', 'Web page') }}</button></li>
+			<li><label class="cursor-pointer menu-item" role="menuitem"><i class="ti ti-upload"></i>{{ p__('button', 'Files') }}<input type="file" class="hidden" multiple accept="image/*,video/*,.pdf,.doc,.docx,.odt,.txt,.md,.html" @change="importFiles($event.target.files); $event.target.value = ''"></label></li>
 			<li><button type="button" class="menu-item" role="menuitem" @click="openPicker()" data-testid="project-add-existing"><i class="ti ti-folder-symlink"></i>{{ p__('button', 'Creations already made') }}</button></li>
+			<li><button type="button" class="menu-item" role="menuitem" @click="openWebImport()"><i class="ti ti-world-plus"></i>{{ p__('button', 'Web page') }}</button></li>
 			<li><button type="button" class="menu-item" role="menuitem" @click="openCreateLink(null, 'source')" data-testid="project-add-link"><i class="ti ti-link"></i>{{ p__('button', 'Link a source or an assistant') }}</button></li>
+			<li><button type="button" class="menu-item" role="menuitem" @click="openCreateChildProject()"><i class="ti ti-folder-plus"></i>{{ p__('button', 'Folder') }}</button></li>
 		</ul>
 	</div>
 </div>
