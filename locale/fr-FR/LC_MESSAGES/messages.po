@@ -52370,3 +52370,30 @@ msgstr "Créer"
 
 msgid "Create the first one: Portia runs it on its own, at the time you choose."
 msgstr "Créez la première : Portia la lance seule, à l'heure que vous choisissez."
+
+msgid "Your turn"
+msgstr "À vous"
+
+msgid "Portia is checking what was done before going on. Nothing to do on your side."
+msgstr "Portia vérifie ce qui a été fait avant de continuer. Rien à faire de votre côté."
+
+msgid "Step :n of :total: :label"
+msgstr "Étape :n sur :total : :label"
+
+msgid ":spent credits of :cap"
+msgstr ":spent crédits sur :cap"
+
+msgid "Waits for your approval to go on."
+msgstr "Attend votre accord pour continuer."
+
+msgid "Waits for your answer to go on."
+msgstr "Attend votre réponse pour continuer."
+
+msgid "Has used its whole budget: add credits for it to go on."
+msgstr "A utilisé tout son budget : ajoutez des crédits pour qu’il continue."
+
+msgid ":agent needs your approval"
+msgstr ":agent attend votre accord"
+
+msgid ":agent has reached its budget"
+msgstr ":agent a atteint son budget"

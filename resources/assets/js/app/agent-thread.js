@@ -1310,6 +1310,41 @@ export function agentThread() {
       return mission?.auto_budget === false ? mission.credit_cap : null;
     },
 
+    /** A.1.1 (22/11) : son plan, coché au fil de l'eau ; vide quand il n'en tient pas. */
+    plan() { return this.thread()?.mission?.plan || []; },
+
+    planIcon(step) {
+      return { done: 'ti-check', skipped: 'ti-check', doing: 'ti-player-play', waiting: 'ti-player-pause' }[step.status] || 'ti-circle';
+    },
+
+    /** Une phrase d'état : l'étape en cours de son plan, sinon ce qu'il fait ou attend. */
+    stateLine() {
+      const thread = this.thread();
+      if (thread?.activityStage() === 'verifying' || thread?.mission?.status === 'reconciliation') {
+        return __('Portia is checking what was done before going on. Nothing to do on your side.');
+      }
+      const steps = this.plan();
+      const at = steps.findIndex(step => step.status === 'doing' || step.status === 'waiting');
+      if (this.phase() === 'running' && at >= 0) {
+        return __('Step :n of :total: :label').replace(':n', at + 1).replace(':total', steps.length).replace(':label', steps[at].label);
+      }
+      // « À vous » (maquette, 6 états) : ce qu'il attend, dit à la personne.
+      return {
+        waiting_approval: __('Waits for your approval to go on.'),
+        waiting_user: __('Waits for your answer to go on.'),
+        waiting_budget: __('Has used its whole budget: add credits for it to go on.'),
+      }[this.phase()] || '';
+    },
+
+    /** « 12 crédits sur 40 » pendant le travail, sur son plafond signé. */
+    budgetLine() {
+      const cap = Number(this.signedCap() || 0);
+      if (!cap || !(this.running() || this.waiting())) return null;
+      const spent = Math.max(0, Number(this.thread()?.mission?.committed_credits || 0));
+      return { text: __(':spent credits of :cap').replace(':spent', Math.ceil(spent).toLocaleString()).replace(':cap', Math.ceil(cap).toLocaleString()),
+        percent: Math.min(100, Math.round(spent / cap * 100)) };
+    },
+
     async launch() {
       if (this.busy || !this.result?.preparation_id || !this.budgetValid()) return;
       this.busy = true; this.error = '';
