@@ -9,10 +9,8 @@
     
     hidden
     
-    border 
-    border-line-dimmed 
-    rounded-2xl 
-    
+    rounded-tile
+
     bg-main 
     text-content
     
@@ -28,11 +26,8 @@
 
     p-1;
 
-  /* Avatawork (10/11): the same hairline and soft shadow as the windows' card. */
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--color-line) 60%, transparent),
-    0 2px 6px -2px rgb(16 24 40 / 0.08),
-    0 16px 36px -14px rgb(16 24 40 / 0.24);
+  /* Design system V2 (lot 7): every floating thing wears the same shadow. */
+  box-shadow: var(--shadow-float);
 
   &.menu-bl {
     @apply start-0 end-auto;
@@ -51,11 +46,30 @@
   }
 
   & li {
-    @apply rounded-xl overflow-hidden;
+    @apply rounded-lg overflow-hidden;
   }
 
+  /* 32 px rows, 13 px text, a 15 px icon in the secondary colour. */
   .menu-item {
-    @apply flex gap-2 items-center px-4 py-2 hover:bg-intermediate rounded-xl overflow-hidden text-start w-full;
+    @apply flex gap-2 items-center px-2.5 min-h-8 py-1.5 text-[13px] hover:bg-intermediate rounded-lg overflow-hidden text-start w-full;
+
+    & > i:first-child {
+      @apply text-[15px] text-content-dimmed;
+    }
+
+    &.text-failure > i:first-child {
+      @apply text-failure;
+    }
+  }
+
+  /* A destructive action (red) stands apart: a hairline above the first one.
+     « ~ » and not « + »: Alpine leaves <template> tags between the items. */
+  & li:not(:has(> .text-failure)) ~ li:has(> .text-failure):not(li:has(> .text-failure) ~ li) {
+    @apply mt-1 pt-1 border-t border-line-dimmed rounded-none;
+
+    & > .menu-item {
+      @apply rounded-lg;
+    }
   }
 
   /*
