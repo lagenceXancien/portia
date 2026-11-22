@@ -52397,3 +52397,7 @@ msgstr ":agent attend votre accord"
 
 msgid ":agent has reached its budget"
 msgstr ":agent a atteint son budget"
+
+msgctxt "task-group"
+msgid "Agents waiting for you"
+msgstr "Agents qui vous attendent"

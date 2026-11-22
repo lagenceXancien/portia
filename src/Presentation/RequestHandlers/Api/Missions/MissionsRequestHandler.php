@@ -200,7 +200,8 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                 $offset = max(0, (int) ($request->getQueryParams()['offset'] ?? 0));
                 $conversation = trim((string) ($request->getQueryParams()['conversation'] ?? '')) ?: null;
                 $rows = $this->service->visible($workspace, $user, $offset, mb_substr((string) ($request->getQueryParams()['q'] ?? ''), 0, 200), 51,
-                    (string) ($request->getQueryParams()['without_chat'] ?? '') === '1', $conversation);
+                    (string) ($request->getQueryParams()['without_chat'] ?? '') === '1', $conversation,
+                    (string) ($request->getQueryParams()['waiting'] ?? '') === '1');
                 // Le panneau « Livrables » d'une conversation lit ses documents
                 // sans ouvrir chaque demande une à une.
                 if ($conversation !== null) {
