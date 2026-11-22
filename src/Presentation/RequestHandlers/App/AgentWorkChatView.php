@@ -52,8 +52,7 @@ class AgentWorkChatView extends AppView implements RequestHandlerInterface
         $ws = (string) $workspace->getId();
         try {
             $mission = $this->store->get((string) $request->getAttribute('id'), $ws);
-            $plan = $this->plans->of((string) $mission['id'], $ws) ?? throw new \RuntimeException('no plan');
-            $folder = $this->folders->ofId(new Id((string) $plan['folder_id']));
+            $folder = $this->folders->ofId(new Id(MissionPlans::folderOf($mission)));
         } catch (Throwable) {
             return new RedirectResponse('/app/chat');
         }
@@ -69,13 +68,15 @@ class AgentWorkChatView extends AppView implements RequestHandlerInterface
             $kept = $this->store->byKey(self::THREAD, $ws, $mission['id'] . ':' . $personId);
             $conversationId = (string) ($kept['payload']['conversation_id'] ?? '');
             $mine = $conversationId !== '' && $this->threads->isOf($conversationId, $user);
+            $agent = (string) ($mission['payload']['configuration']['agent_label'] ?? 'Agent');
+            $plan = $this->plans->of((string) $mission['id'], $ws);
             $moved = (int) ($plan['updated_at'] ?? 0);
             if (!$mine || $moved > (int) ($kept['payload']['told_at'] ?? 0)) {
                 $conversationId = $this->threads->answer(
                     $mine ? $conversationId : null,
-                    __('Agent') . ' · ' . $plan['agent'],
-                    __('Where does the Agent :name stand?', [':name' => $plan['agent']]),
-                    $this->said($plan, (string) $mission['owner_id']),
+                    __('Agent') . ' · ' . $agent,
+                    __('Where does the Agent :name stand?', [':name' => $agent]),
+                    $this->said($agent, $plan, (string) $mission['owner_id']),
                     $folder,
                     $user,
                 );
@@ -96,16 +97,18 @@ class AgentWorkChatView extends AppView implements RequestHandlerInterface
         return new RedirectResponse('/app/chat/' . $conversationId);
     }
 
-    private function said(array $plan, string $ownerId): string
+    /** What the Chat says: who it works for, and its plan when it wrote one. */
+    private function said(string $agent, ?array $plan, string $ownerId): string
     {
         $owner = $this->em->find(UserEntity::class, new Id($ownerId));
+        $person = $owner instanceof UserEntity ? trim($owner->getFirstName()->value . ' ' . $owner->getLastName()->value) : '—';
+        if (($plan['steps'] ?? []) === []) {
+            return __('The Agent :name works on this project for :person.', [':name' => $agent, ':person' => $person]);
+        }
         $done = count(array_filter($plan['steps'], static fn (array $step): bool => in_array($step['status'], ['done', 'skipped'], true)));
 
         return __('The Agent :name works on this project for :person: :done of :total steps.', [
-            ':name' => $plan['agent'],
-            ':person' => $owner instanceof UserEntity ? trim($owner->getFirstName()->value . ' ' . $owner->getLastName()->value) : '—',
-            ':done' => $done,
-            ':total' => count($plan['steps']),
+            ':name' => $agent, ':person' => $person, ':done' => $done, ':total' => count($plan['steps']),
         ]) . "\n\n" . MissionPlans::lines($plan);
     }
 }

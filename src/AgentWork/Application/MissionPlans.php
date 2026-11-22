@@ -109,30 +109,36 @@ final class MissionPlans
     public function working(WorkFolderEntity $folder): array
     {
         $lines = [];
-        // ponytail: the space's last 200 plans, read in PHP; a folder index if they grow.
-        foreach ($this->store->list(self::KIND, (string) $folder->getWorkspace()->getId(), null, 200) as $plan) {
-            $p = $plan['payload'];
-            if (($p['folder_id'] ?? '') !== (string) $folder->getId() || isset($lines[$p['agent']])) {
+        $workspaceId = (string) $folder->getWorkspace()->getId();
+        // ponytail: the space's last 200 works, newest first, read in PHP; a folder index if they grow.
+        foreach ($this->store->list('mission', $workspaceId, null, 200) as $mission) {
+            $agent = (string) ($mission['payload']['configuration']['agent_label'] ?? 'Agent');
+            if (isset($lines[$agent]) || ($mission['payload']['created_by_trigger'] ?? '') === 'process'
+                || MissionState::tryFrom((string) $mission['status'])?->terminal() !== false
+                || self::folderOf($mission) !== (string) $folder->getId()) {
                 continue;
             }
-            try {
-                $mission = $this->store->get((string) $p['mission_id']);
-            } catch (\Throwable) {
-                continue;
-            }
-            if (MissionState::tryFrom((string) $mission['status'])?->terminal() !== false
-                || ($mission['payload']['created_by_trigger'] ?? '') === 'process') {
-                continue;
-            }
-            $lines[$p['agent']] = [
-                'mission_id' => (string) $mission['id'], 'agent' => (string) $p['agent'], 'owner_id' => (string) $mission['owner_id'],
-                'done' => count(array_filter($p['steps'], static fn (array $step): bool => in_array($step['status'], ['done', 'skipped'], true))),
-                'total' => count($p['steps']),
-                'updated_at' => (int) ($p['updated_at'] ?? $plan['updated_at']),
+            // Its plan, when it wrote one: an Agent may work without (seen on the recette, 22/11).
+            $steps = $this->of((string) $mission['id'], $workspaceId)['steps'] ?? [];
+            $lines[$agent] = [
+                'mission_id' => (string) $mission['id'], 'agent' => $agent, 'owner_id' => (string) $mission['owner_id'],
+                'done' => count(array_filter($steps, static fn (array $step): bool => in_array($step['status'], ['done', 'skipped'], true))),
+                'total' => count($steps),
             ];
         }
-        usort($lines, static fn (array $a, array $b): int => $b['updated_at'] <=> $a['updated_at']);
 
-        return array_map(static fn (array $line): array => array_diff_key($line, ['updated_at' => 0]), $lines);
+        return array_values($lines);
+    }
+
+    /** The project a work is on: the first folder among its sources, or ''. */
+    public static function folderOf(array $mission): string
+    {
+        foreach ((array) ($mission['payload']['sources'] ?? []) as $source) {
+            if (is_array($source) && ($source['type'] ?? '') === 'work_folder') {
+                return (string) ($source['id'] ?? '');
+            }
+        }
+
+        return '';
     }
 }
