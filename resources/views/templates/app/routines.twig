@@ -449,7 +449,7 @@
       <div class="flex flex-wrap gap-2 justify-end items-center">
         <p class="text-sm text-content-dimmed me-auto" x-show="routineFormMissing()" x-text="routineFormMissing()"></p>
         <button type="button" class="button button-outline" @click="closeRoutineForm()">{{ p__('button', 'Cancel') }}</button>
-        <button type="submit" class="button" :processing="routineBusy" :disabled="!routineFormValid()">{% include "/snippets/spinner.twig" %}<span x-text="routineForm.id ? '{{ p__('button', 'Save')|e('js') }}' : '{{ p__('button', 'Create')|e('js') }}'"></span></button>
+        <button type="submit" class="button" :processing="routineBusy" :disabled="!routineFormValid()">{% include "/snippets/spinner.twig" %}<span x-text="routineForm.id ? '{{ p__('button', 'Save')|e('js') }}' : '{{ p__('button', 'Create the routine')|e('js') }}'"></span></button>
       </div>
     </form>
   </template>
