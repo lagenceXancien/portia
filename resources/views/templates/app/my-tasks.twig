@@ -135,6 +135,8 @@
 			</div>
 		</template>
 
+		{% include "/snippets/my-tasks/agents-waiting.twig" %}
+
 		{# What a process waits for: answered here, the process goes on. #}
 		<template x-if="loaded.todo && decisions().length > 0">
 			<section class="flex flex-col gap-2 p-3 rounded-2xl bg-intermediate" data-testid="my-tasks-decisions">
