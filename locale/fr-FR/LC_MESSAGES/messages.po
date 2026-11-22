@@ -52218,3 +52218,10 @@ msgstr "Des IA spécialisées, avec leurs consignes et leurs documents. Choisiss
 
 msgid "The files and web pages Portia reads to answer you. Add them once, use them everywhere."
 msgstr "Les fichiers et pages web que Portia lit pour vous répondre. Ajoutez-les une fois, utilisez-les partout."
+
+msgid "Everything you have to do, in all your projects."
+msgstr "Tout ce que vous avez à faire, dans tous vos projets."
+
+#. Sources list (chantier 4, lot 4.1): the kind of a link source.
+msgid "Web page"
+msgstr "Page web"
