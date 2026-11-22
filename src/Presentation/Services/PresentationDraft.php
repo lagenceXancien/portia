@@ -72,8 +72,36 @@ class PresentationDraft
         }
         $template = $this->templates->content((string) self::GOALS[$goal]) ?? self::value([]);
         $template['blocks'] = self::titled($template['blocks'], $title);
+        if ($goal === 'showcase') {
+            $template['blocks'] = self::withMedia($template['blocks'], $media);
+        }
 
         return ['content' => $template, 'written' => false, 'credits' => $credits];
+    }
+
+    /**
+     * Without the AI, « Nos créations » still shows the project's creations (22/11): under the
+     * template's first section heading, else right after the title.
+     */
+    public static function withMedia(array $blocks, array $media): array
+    {
+        if ($media === []) {
+            return $blocks;
+        }
+        $at = 1;
+        foreach ($blocks as $i => $block) {
+            if ($i > 0 && ($block['type'] ?? '') === 'header') {
+                $at = $i + 1;
+                // The template's hint under that heading (« Déposez ici… ») gives way to the creations.
+                if (($blocks[$at]['type'] ?? '') === 'paragraph') {
+                    array_splice($blocks, $at, 1);
+                }
+                break;
+            }
+        }
+        array_splice($blocks, $at, 0, array_map(static fn (array $asset): array => self::block('avataworkAsset', self::assetData($asset)), $media));
+
+        return $blocks;
     }
 
     /** The page opens on the presentation's title: the public page shows that heading as its own (22/11). */

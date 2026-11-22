@@ -64,4 +64,19 @@ final class PresentationDraftTest extends TestCase
         self::assertSame(1, $blocks[0]['data']['level']);
         self::assertSame('Où on en est · Promo', PresentationDraft::titled([], 'Où on en est · Promo')[0]['data']['text']);
     }
+
+    /** 22/11: without the AI, « Nos créations » still shows the creations, under the template's first section. */
+    public function testWithoutTheAiTheTemplateStillShowsTheCreations(): void
+    {
+        $blocks = PresentationDraft::withMedia([
+            ['type' => 'header', 'data' => ['text' => 'Nos créations', 'level' => 1]],
+            ['type' => 'paragraph', 'data' => ['text' => 'Un mot sur ce que vous montrez.']],
+            ['type' => 'header', 'data' => ['text' => 'Images', 'level' => 2]],
+            ['type' => 'paragraph', 'data' => ['text' => '']],
+            ['type' => 'header', 'data' => ['text' => 'Vidéos', 'level' => 2]],
+        ], PresentationDraft::media(self::ASSETS));
+
+        self::assertSame(['header', 'paragraph', 'header', 'avataworkAsset', 'avataworkAsset', 'header'], array_column($blocks, 'type'));
+        self::assertSame([['type' => 'header', 'data' => ['text' => 'T', 'level' => 1]]], PresentationDraft::withMedia([['type' => 'header', 'data' => ['text' => 'T', 'level' => 1]]], []));
+    }
 }
