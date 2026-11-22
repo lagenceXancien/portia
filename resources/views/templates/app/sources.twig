@@ -14,13 +14,18 @@ list("/sources",
 {% block title p__('title', 'Sources')|title %}
 
 {% block template %}
-	<div class="flex flex-col gap-4 justify-between mt-4 md:items-center md:flex-row">
-		<h1>{{ __('Sources') }}</h1>
+	{# Chantier 4, lot 4.1 (mockup « Sources · liste »): the title says what a source is for, « Ajouter » is the page's
+	   main button. #}
+	<div class="flex flex-col gap-4 justify-between mt-4 md:items-end md:flex-row">
+		<div>
+			<h1>{{ __('Sources') }}</h1>
+			<p class="mt-1 max-w-xl text-sm text-content-dimmed">{{ __('The files and web pages Portia reads to answer you. Add them once, use them everywhere.') }}</p>
+		</div>
 
 		<div class="relative" x-data @click.outside="$refs.context.removeAttribute('data-open')">
-			<button type="button" data-shortcut="create" @click="$refs.context.toggleAttribute('data-open')" class="button button-sm button-outline">
+			<button type="button" data-shortcut="create" @click="$refs.context.toggleAttribute('data-open')" class="button button-sm">
 				<i class="ti ti-plus"></i>
-				{{ p__('button', 'Add source') }}
+				{{ p__('button', 'Add') }}
 				{% include "/snippets/kbd.twig" with { id: 'create' } only %}
 			</button>
 
@@ -429,14 +434,9 @@ list("/sources",
 			{% include "sections/empty.twig" with { title: p__('heading', 'Empty result set'), message: __('There are no sources yet.'), reset: __('There are no source matching your search.') } %}
 		</div>
 
-		<div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-content-dimmed text-xs group-data-[state=empty]/list:hidden">
-			<div class="col-span-11">{{ p__('label', 'Source') }}</div>
-			<div class="col-span-1"></div>
-		</div>
-
-		<ul class="text-sm group-data-[state=empty]/list:hidden flex flex-col gap-1">
+		<ul class="text-sm group-data-[state=empty]/list:hidden flex flex-col gap-0.5">
 			{% for i in range(1,5) %}
-				<li class="hidden md:grid-cols-12 justify-between gap-3 items-center p-3 box group-data-[state=initial]/list:flex md:group-data-[state=initial]/list:grid">
+				<li class="hidden md:grid-cols-12 justify-between gap-3 items-center px-3.5 py-3 rounded-xl group-data-[state=initial]/list:flex md:group-data-[state=initial]/list:grid">
 					<div class="flex col-span-11 gap-3 items-center">
 						<div class="avatar loading"></div>
 
@@ -465,64 +465,51 @@ list("/sources",
 			{% endfor %}
 
 			<template x-for="item in resources" :key="item.id">
-				<li class="flex relative gap-3 justify-between items-center p-3 md:grid md:grid-cols-12 box hover:border-line" x-data>
-					<div class="flex gap-3 items-center md:col-span-11">
-						<x-avatar :title="item.title" :icon="item.object == 'file_unit' ? 'file-text' :  'link'"></x-avatar>
+				<li class="flex relative gap-3.5 items-center px-3.5 py-3 rounded-xl hover:bg-intermediate" x-data>
+					<span class="grid place-items-center rounded-[11px] size-[38px] bg-main shadow-[0_0_0_1px_var(--color-line-dimmed)] text-content-dimmed shrink-0" aria-hidden="true">
+						<i class="text-lg ti" :class="item.object == 'file_unit' ? 'ti-file-text' : 'ti-world'"></i>
+					</span>
 
-						<div>
-							<div class="flex items-center gap-2">
-								<div class="flex items-center gap-1">
-									<template x-if="item.user">
-										<span x-tooltip="item.user?.id && item.user?.id == $store.user?.id ? `{{ __('Owned by you') }}` : `{{ __('Owned by :name')|replace({':name': '${item.user.first_name}'})|raw }}`">
-											<x-avatar :title="`${item.user.first_name} ${item.user.last_name}`" :src="item.user.avatar" class="avatar-xs"></x-avatar>
-										</span>
-									</template>
+					<div class="min-w-0 grow">
+						<template x-if="item.object == 'file_unit'">
+							<div x-text="item.title || `{{ __('Untitled resource') }}`" class="font-semibold truncate" :class="item.title ? '' : 'text-content-dimmed'"></div>
+						</template>
 
-									<template x-if="item.visibility == 1">
-										<span class="avatar avatar-xs" x-tooltip.raw="{{ __('Accessible to all workspace members') }}">
-											<i class="text-sm ti ti-building"></i>
-										</span>
-									</template>
+						<template x-if="item.object == 'link_unit'">
+							<a :href="item.url" target="_blank" rel="noopener noreferrer" class="block font-semibold truncate hover:underline" :class="item.title ? '' : 'text-content-dimmed'" x-text="item.title || `{{ __('Untitled resource') }}`"></a>
+						</template>
 
-									<template x-if="item.visibility == 0">
-										<span class="avatar avatar-xs" x-tooltip="item.user?.id && item.user?.id == $store.user?.id ? `{{ __('Accessible to you only') }}` : `{{ __('Accessible only by owner') }}`">
-											<i class="text-sm ti ti-lock"></i>
-										</span>
-									</template>
-								</div>
+						<div class="mt-0.5 text-xs text-content-dimmed truncate [&>*]:before:content-['·'] [&>*]:before:mx-1.5 [&>*]:first:before:hidden">
+							<span x-text="item.object == 'file_unit' ? `{{ __('File')|e('js') }} ${(item.file?.extension || '').toUpperCase()}`.trim() : `{{ __('Web page')|e('js') }}`"></span>
 
-								<template x-if="item.object == 'file_unit'">
-									<div x-text="item.title || `{{ __('Untitled resource') }}`" class="line-clamp-1" :class="item.title ? '' : 'text-content-dimmed'"></div>
-								</template>
+							<template x-if="item.object == 'link_unit' && item.url">
+								<span x-text="(() => { try { return new URL(item.url).hostname.replace(/^www\./, '') } catch (e) { return '' } })()"></span>
+							</template>
 
-								<template x-if="item.object == 'link_unit'">
-									<a :href="item.url" target="_blank" rel="noopener noreferrer" class="hover:underline line-clamp-1" :class="item.title ? '' : 'text-content-dimmed'" x-text="item.title || `{{ __('Untitled resource') }}`"></a>
-								</template>
-							</div>
+							<x-time :datetime="item.created_at" data-type="date"></x-time>
 
-							<div class="mt-1 text-xs text-content-dimmed [&>*]:before:content-['·'] [&>*]:before:mx-2  [&>*]:first:before:hidden">
-								<x-time :datetime="item.created_at" data-type="date"></x-time>
+							<template x-if="item.object == 'file_unit'">
+								<x-filesize :data-value="item.file.size"></x-filesize>
+							</template>
 
-								{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
-								<x-credit fraction="4" :data-value="item.cost" format="{{ __(":count credits") }}" x-tooltip="item.cost"></x-credit>
-								{% endif %}
+							{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
+							<x-credit fraction="4" :data-value="item.cost" format="{{ __(":count credits") }}" x-tooltip="item.cost"></x-credit>
+							{% endif %}
 
-								<template x-if="item.object == 'file_unit'">
-									<span class="uppercase" x-text="item.file.extension"></span>
-								</template>
-
-								<template x-if="item.object == 'file_unit'">
-									<x-filesize :data-value="item.file.size"></x-filesize>
-								</template>
-
-								<template x-if="item.indexed === false">
-									<span class="text-alert">{{ __('Needs reindexing') }}</span>
-								</template>
-							</div>
+							<template x-if="item.indexed === false">
+								<span class="text-alert">{{ __('Needs reindexing') }}</span>
+							</template>
 						</div>
 					</div>
 
-					<div class="justify-self-end md:col-span-1">
+					{# Who can use it, as words (the mockup's badge); the owner shows in the tooltip when it is not you. #}
+					<span class="hidden gap-1 items-center px-2 h-[22px] text-[11.5px] font-semibold rounded-[7px] sm:inline-flex bg-intermediate text-content-dimmed shrink-0"
+						x-tooltip="item.user && item.user.id != $store.user?.id ? `{{ __('Owned by :name')|replace({':name': '${item.user.first_name}'})|raw }}` : ''">
+						<i class="text-xs ti" :class="item.visibility == 1 ? 'ti-building' : 'ti-lock'"></i>
+						<span x-text="item.visibility == 1 ? `{{ __('The whole workspace')|e('js') }}` : (item.user?.id && item.user?.id == $store.user?.id ? `{{ __('Only you')|e('js') }}` : `{{ __('Private')|e('js') }}`)"></span>
+					</span>
+
+					<div class="shrink-0">
 						<div class="relative" @click.outside="$refs.context.removeAttribute('data-open')">
 							{% include "snippets/context-menu-trigger.twig" with {
 								menu_ref: 'context',
