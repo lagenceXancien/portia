@@ -67,7 +67,7 @@
 {% block sidebar %}
 	{% include "/snippets/details.twig" with { type: __('Project'), type_icon: 'ti-folder',
 		ref: 'folder',
-		insights: '/snippets/details/work-folder.twig',
+		insights: '/snippets/details/work-folder.twig', info: '/snippets/details/work-folder-info.twig',
 		access_resource_type: 'work_folder',
 	} %}
 	{% include "/snippets/task-pane.twig" %}

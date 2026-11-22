@@ -42,18 +42,6 @@
 
 {# A plain label/value row, for facts that are text rather than figures —
    dimensions, voice, language, preset. #}
-{# One line of information, the label on the left and the value on the right (a project's « Détails », lot 3.5). #}
-{% macro line(label, value, href) %}
-	<div class="flex gap-3 justify-between items-baseline py-1 min-w-0 text-sm">
-		<span class="text-content-dimmed shrink-0">{{ label }}</span>
-		{% if href %}
-			<a :href="{{ href }}" class="font-medium truncate hover:underline" x-text="{{ value }}"></a>
-		{% else %}
-			<span class="font-medium truncate" x-text="{{ value }}"></span>
-		{% endif %}
-	</div>
-{% endmacro %}
-
 {% macro row(label, value, description, href) %}
 	<div class="flex flex-col">
 		<h4 class="text-xs text-content-dimmed font-normal">{{ label }}</h4>
