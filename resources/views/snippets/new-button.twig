@@ -86,6 +86,12 @@
 	{% set writer_on = option.features.writer.is_enabled ?? true %}
 
 	<div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
+		{% if variant == 'bar' %}
+			{# Navigation V2, lot 2.4: « Créer » in the middle of the phone's bar; the same menu opens upward. #}
+			<button type="button" class="grid place-items-center rounded-tile size-[38px] bg-button text-button-content" aria-label="{{ p__('button', 'Create') }}" data-new-button="bar" @click="open = !open">
+				<i class="text-xl ti ti-plus transition-transform" :class="open ? 'rotate-45' : ''"></i>
+			</button>
+		{% else %}
 		<button type="button" class="gap-1.5 px-2.5 h-[30px] text-[12.5px] button" :class="open ? 'opacity-90' : ''" aria-label="{{ __('New') }}" data-new-button="sidebar" data-shortcut="create" @click="open = !open" x-tooltip.placement.bottom="{ content: () => shortcuts.tooltip(`{{ __('New') }}`, 'create'), allowHTML: true }">
 			<i class="text-[15px] ti ti-plus"></i>
 			<span>{{ p__('button', 'Create') }}</span>
@@ -93,8 +99,9 @@
 
 		{# The « new » shortcut (base/shortcut-bindings.js) follows a link: the page's own. #}
 		{% if nb %}<a href="{{ nb.link }}" class="hidden" data-new-button="shortcut" aria-hidden="true" tabindex="-1"></a>{% endif %}
+		{% endif %}
 
-		<div class="menu create-menu" :data-open="open">
+		<div class="menu create-menu{{ variant == 'bar' ? ' create-menu-up' : '' }}" :data-open="open">
 			{% if chat_item %}
 				<div data-new-offer="{{ nb and nb.link == 'app/chat' ? 'here' : 'chat' }}">
 					<a href="app/chat" class="flex gap-2.5 items-center p-2.5 rounded-tile bg-intermediate hover:bg-line-dimmed" @click="open = false">
