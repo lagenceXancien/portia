@@ -382,6 +382,19 @@ export function chat() {
             return agentModeLabel(this.agentModeId());
         },
 
+        /** L'Agent surligné dans le menu « @ » (chantier 5, lot 5.3) : ↑ ↓ le déplacent, Entrée le prend. */
+        mentionIndex: 0,
+
+        mentionStep(delta) {
+            const count = this.mentionMatches().length;
+            if (count) this.mentionIndex = (Math.min(this.mentionIndex, count - 1) + delta + count) % count;
+        },
+
+        mentionPicked() {
+            const matches = this.mentionMatches();
+            return matches[Math.min(this.mentionIndex, matches.length - 1)];
+        },
+
         /** « @Rap » en fin de saisie propose les Agents, comme chez Atoms (25/09). */
         mentionMatches() {
             if (!this.showsAgentControls()) return [];
@@ -394,6 +407,7 @@ export function chat() {
         /** La mention choisit l'Agent, comme le menu, et s'efface du texte. */
         pickMention(agent) {
             this.chooseAgent(agent.id);
+            this.mentionIndex = 0;
             this.prompt = (this.prompt || '').replace(/@[\p{L}\p{N}_-]*$/u, '');
             this.$nextTick(() => this.$refs.prompt?.focus());
         },

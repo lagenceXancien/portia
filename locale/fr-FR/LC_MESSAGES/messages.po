@@ -52274,3 +52274,26 @@ msgstr "L'équipe est prévenue tout de suite. Vous pouvez garder cette page : e
 
 msgid "Table of contents"
 msgstr "Sommaire"
+
+msgid "Call an Agent"
+msgstr "Appeler un Agent"
+
+msgid "↑ ↓ to choose · Enter to confirm"
+msgstr "↑ ↓ pour choisir · Entrée pour valider"
+
+msgctxt "heading"
+msgid "Add"
+msgstr "Ajouter"
+
+msgid "From the device"
+msgstr "Depuis l'appareil"
+
+msgid "Your creations"
+msgstr "Vos créations"
+
+msgctxt "heading"
+msgid "For this message"
+msgstr "Pour ce message"
+
+msgid "Tip: type :key to call an Agent"
+msgstr "Astuce : tapez :key pour appeler un Agent"
