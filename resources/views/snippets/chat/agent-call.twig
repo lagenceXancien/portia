@@ -58,7 +58,7 @@
 		<span class="truncate text-content-dimmed" x-text="[profile()?.role || {{ __('Agent')|json_encode|e('html_attr') }}, clock()].filter(Boolean).join(' · ')"></span>
 		<span class="text-xs tabular-nums ms-auto shrink-0 text-content-dimmed" x-show="meta() && !waiting()" x-text="meta()"></span>
 		{# A.1.1 (22/11) : le seul citron de la carte, sur ce qui attend la personne. #}
-		<span class="inline-flex gap-1 items-center px-2 h-6 text-xs font-semibold rounded-lg ms-auto shrink-0 bg-accent text-accent-content" x-show="waiting()" x-cloak>
+		<span class="inline-flex gap-1 items-center px-2 h-6 text-xs font-semibold rounded-lg ms-auto shrink-0 bg-accent text-accent-content" x-show="waiting() && (!thread()?.mission || thread().canAnswer())" x-cloak>
 			<i class="ti ti-hand-finger" aria-hidden="true"></i>{{ __('Your turn') }}
 		</span>
 	</div>
