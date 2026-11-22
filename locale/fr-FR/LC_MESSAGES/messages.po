@@ -1961,7 +1961,7 @@ msgstr "Charger plus"
 #: /resources/views/templates/app/library/videos.twig:38
 msgctxt "heading"
 msgid "Empty result set"
-msgstr "Ensemble de résultats vide"
+msgstr "Aucun résultat"
 
 #: /resources/views/snippets/media-history.twig:101
 #: /resources/views/templates/app/library/images.twig:38
@@ -51841,6 +51841,102 @@ msgctxt "button"
 msgid "Answer in the Chat"
 msgstr "Répondre dans le Chat"
 
+msgctxt "placeholder"
+msgid "Search an account"
+msgstr "Rechercher un compte"
+
+msgctxt "placeholder"
+msgid "Search an Agent"
+msgstr "Rechercher un Agent"
+
+msgctxt "placeholder"
+msgid "Search an assistant"
+msgstr "Rechercher un assistant"
+
+msgctxt "placeholder"
+msgid "Search a category"
+msgstr "Rechercher une catégorie"
+
+msgctxt "placeholder"
+msgid "Search a connector"
+msgstr "Rechercher un connecteur"
+
+msgctxt "placeholder"
+msgid "Search a coupon"
+msgstr "Rechercher un coupon"
+
+msgctxt "placeholder"
+msgid "Search an order"
+msgstr "Rechercher une commande"
+
+msgctxt "placeholder"
+msgid "Search a plan"
+msgstr "Rechercher un forfait"
+
+msgctxt "placeholder"
+msgid "Search a plugin"
+msgstr "Rechercher un plugin"
+
+msgctxt "placeholder"
+msgid "Search a template"
+msgstr "Rechercher un modèle"
+
+msgctxt "placeholder"
+msgid "Search an entry"
+msgstr "Rechercher une entrée"
+
+msgctxt "placeholder"
+msgid "Search a theme"
+msgstr "Rechercher un thème"
+
+msgctxt "placeholder"
+msgid "Search a user"
+msgstr "Rechercher un utilisateur"
+
+msgctxt "placeholder"
+msgid "Search a voice"
+msgstr "Rechercher une voix"
+
+msgctxt "placeholder"
+msgid "Search a workspace"
+msgstr "Rechercher un espace de travail"
+
+msgctxt "placeholder"
+msgid "Search an artifact"
+msgstr "Rechercher un artefact"
+
+msgctxt "placeholder"
+msgid "Search a classification"
+msgstr "Rechercher une classification"
+
+msgctxt "placeholder"
+msgid "Search a conversation"
+msgstr "Rechercher une conversation"
+
+msgctxt "placeholder"
+msgid "Search a document"
+msgstr "Rechercher un document"
+
+msgctxt "placeholder"
+msgid "Search a voice-over"
+msgstr "Rechercher une voix off"
+
+msgctxt "placeholder"
+msgid "Search a meeting"
+msgstr "Rechercher une réunion"
+
+msgctxt "placeholder"
+msgid "Search a PromptKit template"
+msgstr "Rechercher un modèle PromptKit"
+
+msgctxt "placeholder"
+msgid "Search a memory"
+msgstr "Rechercher un souvenir"
+
+msgctxt "placeholder"
+msgid "Search a source"
+msgstr "Rechercher une source"
+
 msgid "Acts on the folder: makes its subfolders, puts it in a team."
 msgstr "Agit sur le dossier : crée ses sous-dossiers, le range dans une équipe."
 
@@ -52054,3 +52150,6 @@ msgstr "Notre proposition · :name"
 
 msgid "Presentation · :name"
 msgstr "Présentation · :name"
+msgctxt "heading"
+msgid "Information"
+msgstr "Informations"

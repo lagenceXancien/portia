@@ -31,7 +31,7 @@ clientPresentationView({{ presentation|json_encode|raw }})
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {
+	{% include "/snippets/details.twig" with { type: __('Presentation'), type_icon: 'ti-presentation',
 		ref: 'presentation',
 		insights: '/snippets/details/client-presentation.twig',
 		access_resource_type: 'client_presentation',

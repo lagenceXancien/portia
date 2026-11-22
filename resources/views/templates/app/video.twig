@@ -45,7 +45,7 @@
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {
+	{% include "/snippets/details.twig" with { type: __('Video'), type_icon: 'ti-video',
 		ref: 'preview',
 		insights: '/snippets/details/video.twig',
 	} %}

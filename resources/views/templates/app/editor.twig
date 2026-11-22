@@ -99,7 +99,7 @@ conversation,
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {
+	{% include "/snippets/details.twig" with { type: __('Document'), type_icon: 'ti-file-text',
 		ref: 'document',
 		insights: '/snippets/details/editor.twig',
 	} %}

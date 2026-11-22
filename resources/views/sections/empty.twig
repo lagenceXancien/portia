@@ -1,21 +1,40 @@
-<div class="my-16 pt-16 flex flex-col items-center justify-center gap-8 text-center">
-	<div class="relative flex justify-center text-content-dimmed">
-		<i class="absolute flex items-center justify-center size-16 -mx-8 -mt-6 text-3xl outline-4 top-1/2 left-1/2 ti ti-help-square-rounded-filled bg-line-dimmed rounded-3xl outline-main rotate-[-15deg] -translate-y-14 -translate-x-5 opacity-50 scale-110 border border-line"></i>
-		<i class="absolute flex items-center justify-center size-16 -mx-8 -mt-8 text-3xl outline-4 top-1/2 left-1/2 ti ti-square-rounded-plus-filled bg-line-dimmed rounded-3xl outline-main rotate-[20deg] -translate-y-8 translate-x-6 opacity-75 scale-105 border border-line"></i>
-		<i class="relative flex items-center justify-center size-16 text-3xl outline-4 ti ti-archive-filled bg-line-dimmed rounded-3xl outline-main border border-line"></i>
+{# Design system V2 (lot 10): an empty page shows what will fill it — three
+   ghost cards, the middle one raised, the side ones fading — then one line
+   that says what goes here. #}
+<div class="flex flex-col items-center justify-center my-12 text-center empty-state">
+	<div class="empty-ghosts" aria-hidden="true">
+		{% for side in ['side', 'main', 'side'] %}
+			<div class="empty-ghost empty-ghost-{{ side }}">
+				<div class="flex gap-2.5 p-3.5 pb-3">
+					<span class="rounded-[9px] size-[34px] bg-line-dimmed shrink-0"></span>
+					<span class="flex flex-col gap-1.5 pt-1 grow">
+						<span class="w-3/4 h-[7px] rounded bg-line-dimmed"></span>
+						<span class="w-1/2 h-[7px] rounded bg-line-dimmed"></span>
+					</span>
+				</div>
+				<div class="flex flex-col gap-1.5 px-3.5 pb-3.5">
+					<span class="h-[7px] rounded bg-line-dimmed"></span>
+					<span class="w-5/6 h-[7px] rounded bg-line-dimmed"></span>
+				</div>
+				<div class="flex gap-1.5 items-center px-3.5 py-2 border-t border-line-dimmed bg-line-super-dimmed">
+					<span class="rounded-md size-[18px] bg-line-dimmed"></span>
+					<span class="w-12 h-[7px] rounded bg-line-dimmed"></span>
+				</div>
+			</div>
+		{% endfor %}
 	</div>
 
-	<div class="flex flex-col items-center gap-1">
-		<h2>{{ title }}</h2>
+	<div class="flex flex-col items-center gap-1 max-w-[42ch]">
+		<h2 class="text-[15px] leading-[22px] font-semibold">{{ title }}</h2>
 
 		{% if reset is defined %}
 			<template x-if="typeof isFiltered !== 'undefined' && isFiltered">
-				<p class="text-sm text-content-dimmed">
+				<p class="text-[13px] leading-[19px] text-content-dimmed">
 					{{ reset }}
 					<br>
 
 					{% set reset_button %}
-					<button class="text-content hover:underline" @click="$dispatch('lc.reset')">
+					<button class="link" @click="$dispatch('lc.reset')">
 						{{ p__('button', 'Reset filters') }}
 					</button>
 					{% endset %}
@@ -27,18 +46,28 @@
 
 		{# Private mode hides everything made outside the session: say so, or the list reads as lost (r28). #}
 		<template x-if="$store.privateMode?.active && !$store.privateMode?.excluded">
-			<p class="text-sm text-content-dimmed">{{ __('Private mode is on: only what you create in this private session shows here.') }}</p>
+			<p class="text-[13px] leading-[19px] text-content-dimmed">{{ __('Private mode is on: only what you create in this private session shows here.') }}</p>
 		</template>
 
 		{% if reset is defined %}
 			<template x-if="typeof isFiltered === 'undefined' || !isFiltered">
-				<p class="text-sm text-content-dimmed">
+				<p class="text-[13px] leading-[19px] text-content-dimmed">
 					{{ message }}
 				</p>
 			</template>
 		{% else %}
-			<p class="text-sm text-content-dimmed">{{ message }}</p>
+			<p class="text-[13px] leading-[19px] text-content-dimmed">{{ message }}</p>
 		{% endif %}
 	</div>
+
+	{# `action`: { href, label? } — the one way to fill the page, under the text.
+	   Hidden after a search that found nothing: the reset link speaks then. #}
+	{% if action is defined and action.href is defined %}
+		<a href="{{ action.href }}" class="mt-4 button button-sm"
+			{% if reset is defined %}x-show="typeof isFiltered === 'undefined' || !isFiltered"{% endif %}>
+			<i class="ti ti-plus"></i>
+			<span>{{ action.label|default(p__('button', 'Create')) }}</span>
+		</a>
+	{% endif %}
 
 </div>

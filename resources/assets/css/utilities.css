@@ -108,3 +108,29 @@ input[type='radio'].peer ~ i.ti-circle-dot-filled::before {
   background: var(--color-button-content);
   box-shadow: inset 0 0 0 3.5px var(--color-button);
 }
+
+/*
+  Design system V2, lot 6: no link is underlined, not even on hover. The
+  hover:underline / group-hover:underline left in ~90 templates (V5 markup)
+  fade the text instead; rewriting every copy would only make conflicts.
+*/
+.hover\:underline:hover,
+.group:hover .group-hover\:underline {
+  text-decoration-line: none;
+  opacity: 0.7;
+}
+
+/*
+  Design system V2, lot 8: a window title is 17 px. About 100 window titles
+  still carry the V5 text-xl in their markup; this brings them in line from
+  here instead of rewriting every template.
+*/
+.modal h2.text-xl {
+  font-size: 17px;
+  line-height: 24px;
+}
+/* The footer hairline in the regular line grey, so it reads on screen; it
+   also wins over the border-line-dimmed some footers carry in markup. */
+.modal > :last-child:has(> .button, > button.button) {
+  border-top-color: var(--color-line);
+}
