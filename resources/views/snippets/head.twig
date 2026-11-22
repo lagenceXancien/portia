@@ -202,6 +202,8 @@
 			@scroll.window="closeMenu()"
 			@resize.window="closeMenu()">
 			<ul class="flex flex-col">
+				{# Avatawork (22/11): `menu_details: false` / `menu_new_tab: false` when the page shows them already. #}
+				{% if head_config.menu_details is not defined or head_config.menu_details is not same as(false) %}
 				<li>
 					<button type="button" class="menu-item" @click="togglePane('details')">
 						<i class="ti ti-info-circle"></i>
@@ -209,6 +211,7 @@
 						<kbd dir="ltr" x-text="shortcuts.hint('toggle_panel')"></kbd>
 					</button>
 				</li>
+				{% endif %}
 
 				{# Embedded in the chat's Canvas (02/10), the page is the Canvas document's own: its name is the
 				   document's, and it is not deleted from there. #}
@@ -261,6 +264,7 @@
 					</li>
 				</template>
 
+				{% if head_config.menu_new_tab is not defined or head_config.menu_new_tab is not same as(false) %}
 				<li>
 					<button type="button" class="menu-item" @click="openInNewTab(menu)">
 						<i class="ti ti-arrow-up-right"></i>
@@ -268,6 +272,7 @@
 						<kbd dir="ltr" x-text="shortcuts.hint('item_new_tab')"></kbd>
 					</button>
 				</li>
+				{% endif %}
 
 				{# Avatawork: a tool with nothing to delete sets delete_modal: false. #}
 				{% if head_config.delete_modal and not embedded|default(false) %}
