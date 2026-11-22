@@ -54,7 +54,7 @@ final class MissionPlansTest extends TestCase
 
         // 22/11: « À faire » shows one line per Agent at work, its plan in the Chat.
         self::assertSame([[
-            'mission_id' => (string) $mission['id'], 'agent' => 'Prospects', 'owner_id' => (string) $owner->getId(), 'done' => 1, 'total' => 2,
+            'mission_id' => (string) $mission['id'], 'agent' => 'Prospects', 'owner_id' => (string) $owner->getId(), 'done' => 1, 'total' => 2, 'waiting' => false,
         ]], $plans->working($folder));
         self::assertSame([], $plans->working($other));
         self::assertSame("✓ Qualifier — Budget confirmé\n⏸ Devis", MissionPlans::lines($plans->of((string) $mission['id'], $mission['workspace_id'])));
@@ -73,9 +73,18 @@ final class MissionPlansTest extends TestCase
             'created_by_trigger' => 'chat', 'configuration' => ['agent_label' => 'Analyste'],
             'sources' => [['type' => 'work_folder', 'id' => (string) $folder->getId()]],
         ], status: 'queued');
-        self::assertSame([['agent' => 'Analyste', 'done' => 0, 'total' => 0]], array_map(
-            static fn (array $line): array => array_intersect_key($line, ['agent' => 0, 'done' => 0, 'total' => 0]),
+        $analyst = $store->byKey('mission', (string) $workspace->getId(), 'n');
+        self::assertSame([['agent' => 'Analyste', 'done' => 0, 'total' => 0, 'waiting' => false]], array_map(
+            static fn (array $line): array => array_intersect_key($line, ['agent' => 0, 'done' => 0, 'total' => 0, 'waiting' => 0]),
             $plans->working($folder),
         ));
+
+        // Waiting for someone, it says so; stuck on its provider's error (« reconciliation »), it shows no more (22/11).
+        $analyst['status'] = 'waiting_user';
+        $analyst = $store->save($analyst);
+        self::assertTrue($plans->working($folder)[0]['waiting']);
+        $analyst['status'] = 'reconciliation';
+        $analyst = $store->save($analyst);
+        self::assertSame([], $plans->working($folder));
     }
 }

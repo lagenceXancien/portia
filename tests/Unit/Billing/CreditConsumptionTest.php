@@ -91,6 +91,27 @@ final class CreditConsumptionTest extends TestCase
         self::assertSame([], (new CreditConsumption($db))->entries(self::WS, new DateTimeImmutable('2026-09-01'), new DateTimeImmutable('2026-09-30')));
     }
 
+    /** 22/11: a presentation's first draft, written by the AI, counts in its project; one written by hand costs nothing. */
+    public function testAPresentationsFirstDraftCountsInItsProject(): void
+    {
+        $db = $this->database();
+        $bytes = fn (string $id): string => Uuid::fromString($id)->getBytes();
+        $types = ['id' => ParameterType::BINARY, 'workspace_id' => ParameterType::BINARY, 'user_id' => ParameterType::BINARY, 'folder_id' => ParameterType::BINARY];
+        $drafted = Uuid::uuid7();
+        $db->insert('client_presentation', ['id' => $drafted->getBytes(), 'workspace_id' => $bytes(self::WS), 'user_id' => $bytes(self::YVES),
+            'folder_id' => $bytes(self::CLIENT), 'title' => 'Où on en est', 'metadata' => json_encode(['goal' => 'update', 'draft_credits' => 3.5]),
+            'deleted_at' => null, 'created_at' => '2026-10-05 10:00:00'], $types);
+        $db->insert('client_presentation', ['id' => Uuid::uuid7()->getBytes(), 'workspace_id' => $bytes(self::WS), 'user_id' => $bytes(self::YVES),
+            'folder_id' => $bytes(self::CLIENT), 'title' => 'Page blanche', 'metadata' => json_encode(['goal' => 'blank']),
+            'deleted_at' => null, 'created_at' => '2026-10-05 10:00:00'], $types);
+
+        $entries = (new CreditConsumption($db))->entries(self::WS, new DateTimeImmutable('2026-10-01'), new DateTimeImmutable('2026-10-31'));
+
+        self::assertSame([['presentation', 3.5, self::CLIENT, self::YVES, 'Où on en est']], array_map(
+            static fn (array $e): array => [$e['kind'], $e['credits'], $e['folder_id'], $e['user_id'], $e['title']], $entries));
+        self::assertSame('app/presentations/' . $drafted->toString(), CreditConsumption::url($entries[0]));
+    }
+
     private function database(): Connection
     {
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
@@ -101,6 +122,7 @@ final class CreditConsumptionTest extends TestCase
         $db->executeStatement('CREATE TABLE stat (discr TEXT, workspace_id BLOB, date TEXT, metric REAL)');
         $db->executeStatement('CREATE TABLE data_unit (id BLOB, workspace_id BLOB, user_id BLOB, title TEXT, used_credit_count REAL, created_at TEXT, updated_at TEXT)');
         $db->executeStatement('CREATE TABLE work_folder_link (folder_id BLOB, type TEXT, resource_id BLOB)');
+        $db->executeStatement('CREATE TABLE client_presentation (id BLOB, workspace_id BLOB, user_id BLOB, folder_id BLOB, title TEXT, metadata TEXT, deleted_at TEXT, created_at TEXT)');
 
         return $db;
     }

@@ -72,6 +72,7 @@ const ICONS = {
   assistant: 'robot',
   preset: 'template',
   voice: 'microphone-2',
+  client_presentation: 'presentation',
 };
 
 const PAGES = {
@@ -467,7 +468,7 @@ export const projectPage = () => ({
       text: __('Text'),
       sound: __('Sound'),
     };
-    const label = card.object === 'conversation' ? __('Conversation') : (kinds[card.kind] || '');
+    const label = { conversation: __('Conversation'), client_presentation: p__('button', 'Presentation') }[card.object] || kinds[card.kind] || '';
 
     return [label, this.cardDay(card.at)].filter(Boolean).join(' · ');
   },
