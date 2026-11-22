@@ -27,6 +27,7 @@ final class ListFolderProcessesRequestHandler extends WorkFolderTrackingApi impl
     public function __construct(
         private WorkFolderRepositoryInterface $folders,
         private ProcessRuns $runs,
+        private \AgentWork\Application\MissionPlans $plans,
     ) {
     }
 
@@ -35,6 +36,10 @@ final class ListFolderProcessesRequestHandler extends WorkFolderTrackingApi impl
         $folder = $this->findWorkFolder($request, $this->folders, 'id', Permission::WORK_FOLDER_READ);
         $user = $request->getAttribute(UserEntity::class);
 
-        return new JsonResponse(['runs' => $this->runs->ofFolder($folder, $user), 'me' => (string) $user->getId()]);
+        return new JsonResponse([
+            'runs' => $this->runs->ofFolder($folder, $user),
+            'agents' => $this->plans->working($folder),
+            'me' => (string) $user->getId(),
+        ]);
     }
 }

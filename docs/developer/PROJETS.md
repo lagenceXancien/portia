@@ -257,6 +257,12 @@ la maquette).
   du run, jamais dedans) ; l'accueil du Chat, « À faire » et « Répondre dans le Chat » y mènent (`runChatHref()` de
   `process-runs.js`). L'accueil ne suggère « Lancer « … » » que pour un processus que la personne peut lancer
   (`ProcessRuns::mayOffer()`, `ProcessSteps::names()`).
+- Suite (22/11, décision d'Yves) : « À faire » montre une ligne par Agent au travail sur le projet, pour tous ceux
+  qui lisent le projet : « L'Agent … travaille sur ce projet · n sur N · Voir la conversation » (`MissionPlans::working()`,
+  renvoyé par `GET /api/work-folders/{id}/processes` sous `agents`) ; son plan reste dans le Chat. Un Agent qu'un
+  processus a lancé n'a pas la sienne : celle du processus suffit. `GET /app/agents/works/{id}/chat`
+  (`AgentWorkChatView`) ramène celui qui l'a lancé à sa conversation ; les autres à une conversation à eux, dans le
+  projet, où le Chat dit où en est l'Agent (ligne `agent_thread`), redit quand le plan a bougé.
 
 ## Retiré
 

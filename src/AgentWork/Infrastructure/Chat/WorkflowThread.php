@@ -41,6 +41,30 @@ class WorkflowThread
         return (string) $conversation->getId();
     }
 
+    /**
+     * A question and its answer at the end of the person's conversation, opened in the project when there is none
+     * (22/11: someone follows an Agent another person launched, where the Chat answers the rest).
+     *
+     * @return string the conversation
+     */
+    public function answer(?string $conversationId, string $title, string $question, string $answer, WorkFolderEntity $project, UserEntity $person): string
+    {
+        $conversation = $conversationId !== null ? $this->items->ofId(new Id($conversationId)) : null;
+        if (!$conversation instanceof ConversationEntity) {
+            $conversation = new ConversationEntity($project->getWorkspace(), $person);
+            $conversation->setTitle(new Title(mb_substr($title, 0, 120)));
+            $conversation->setWorkFolder($project);
+            $this->items->add($conversation);
+        }
+        $last = $conversation->getLastMessage();
+        $model = $last?->getModel() ?? new Model('workflow');
+        $request = MessageEntity::userMessage($conversation, new PartCollection([new TextPart($question)]), $person, $model, new CreditCount(0), $last);
+        MessageEntity::assistantMessage($conversation, new PartCollection([new TextPart($answer)]), $request, new CreditCount(0), $model);
+        $this->em->flush();
+
+        return (string) $conversation->getId();
+    }
+
     /** Whether the conversation is still there, and the person's. */
     public function isOf(string $conversationId, UserEntity $person): bool
     {
