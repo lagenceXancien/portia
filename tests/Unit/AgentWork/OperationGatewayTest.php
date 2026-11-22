@@ -173,6 +173,13 @@ final class OperationGatewayTest extends TestCase
         $waiting = $service->create($workspace, $owner, $definition + ['prompt' => 'Attend ma réponse'], 'chat-3', 'chat');
         $waiting['status'] = 'waiting_user'; $this->store->save($waiting);
         self::assertSame(['Attend ma réponse'], array_column($service->visible($workspace, $owner, 0, '', 50, false, null, true), 'prompt'));
+
+        // « Agents at work » (A.1.3): live works and those ended within seven days, not older ones.
+        $old = $service->create($workspace, $owner, $definition + ['prompt' => 'Fini il y a longtemps'], 'chat-4', 'chat');
+        $old['status'] = 'succeeded'; $old['payload']['finished_at'] = time() - 8 * 86400; $this->store->save($old);
+        $atWork = array_column($service->visible($workspace, $owner, 0, '', 50, false, null, false, true), 'prompt');
+        self::assertContains('Attend ma réponse', $atWork);
+        self::assertNotContains('Fini il y a longtemps', $atWork);
         self::assertSame([], $service->visible($workspace, $owner, 0, '', 50, false, 'conv-2'));
     }
 
