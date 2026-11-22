@@ -270,7 +270,7 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                 });
             }
             if ($operationId = $request->getAttribute('operationId')) {
-                $this->access->assert($mission, $workspace, $user, true);
+                $this->access->assertResponder($mission, $workspace, $user);
                 $operation = $this->store->get($operationId, $ws);
                 if ($operation['parent_id'] !== $missionId) { throw new MissionException('operation_not_found', 404); }
                 // Le coût de la version modifiée, avant de l'autoriser (27/09).
@@ -280,7 +280,9 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                     return $this->json(['estimated_credits' => $this->estimated($mission, $tools[$operation['payload']['name']]['handler'] ?? '', $edited)]);
                 }
                 $this->operations->approve($operation, (string) $user->getId(), (string) ($input['fingerprint'] ?? ''),
-                    ($input['approve'] ?? false) === true, (string) ($input['reason'] ?? ''), ($input['always'] ?? false) === true,
+                    ($input['approve'] ?? false) === true, (string) ($input['reason'] ?? ''),
+                    // « Always » is a standing rule on someone's Agent: its owner's call, not the team's (A.1.4).
+                    ($input['always'] ?? false) === true && $mission['owner_id'] === (string) $user->getId(),
                     is_array($input['arguments'] ?? null) ? $input['arguments'] : null);
                 return $this->json(['status' => 'accepted']);
             }
@@ -299,6 +301,9 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                 // Ce que l'accord va coûter : « Autoriser » sur un plan vidéo ne disait pas ses ~460 crédits (recette 26/09).
                 'estimated_credits' => $o['status'] === 'waiting_approval' ? $this->estimated($mission, $tools[$o['payload']['name']]['handler'] ?? '', $o['payload']['arguments'] ?? []) : null], $this->store->list('operation', $ws, $missionId));
             return $this->json(MissionService::publicView($mission, (string) $user->getId()) + ['waiting_for' => $this->waitingFor($mission, $user),
+                // A.1.4 (22/11): the team answers too, and the card says whose turn it is.
+                'can_answer' => $mission['owner_id'] === (string) $user->getId() || $this->access->projectEditor($mission, $user),
+                'owner_name' => $this->access->ownerName($mission),
                 'events' => $this->store->events($missionId, (int) ($request->getQueryParams()['after'] ?? 0)),
                 'items' => array_column($this->store->list('item', $ws, $missionId), 'payload'), 'operations' => $operations,
                 // Une coupure se signale le temps du rattrapage, pas pour toujours : chaque reprise du flux en note une (30/09).
@@ -330,7 +335,7 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                 $assignee = false;
             }
         }
-        if (!$assignee) { $this->access->assert($mission, $workspace, $user, true); }
+        if (!$assignee) { $this->access->assertResponder($mission, $workspace, $user); }
         $operation = $this->store->get($operationId, (string) $workspace->getId());
         if ($operation['parent_id'] !== $mission['id']) { throw new MissionException('operation_not_found', 404); }
         if ($assignee && ($operation['status'] !== 'waiting_answer' || $question['status'] === 'done')) {

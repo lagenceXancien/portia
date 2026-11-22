@@ -366,6 +366,11 @@ export function agentThread() {
       return this.mission?.can_steer === true;
     },
 
+    /** Its questions and approvals: its owner, or (A.1.4, 22/11) anyone who may edit its project. */
+    canAnswer() {
+      return this.mission?.can_answer === true || this.canSteer();
+    },
+
     /**
      * Le travail s'est arrêté parce qu'un accès a changé.
      *
@@ -1327,6 +1332,14 @@ export function agentThread() {
       const at = steps.findIndex(step => step.status === 'doing' || step.status === 'waiting');
       if (this.phase() === 'running' && at >= 0) {
         return __('Step :n of :total: :label').replace(':n', at + 1).replace(':total', steps.length).replace(':label', steps[at].label);
+      }
+      // A.1.4 : quand la réponse revient à quelqu'un d'autre, la carte dit qui.
+      const owner = thread?.mission?.owner_name;
+      if (this.waiting() && thread?.mission && !thread.canAnswer()) {
+        return owner ? __('Waits for :name to answer.').replace(':name', owner) : __('Waits for the person who launched it.');
+      }
+      if (this.waiting() && thread?.mission && !thread.canSteer() && owner) {
+        return __('Launched by :name: anyone on the project may answer.').replace(':name', owner);
       }
       // « À vous » (maquette, 6 états) : ce qu'il attend, dit à la personne.
       return {
