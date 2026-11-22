@@ -52185,3 +52185,30 @@ msgstr "Ajouter au projet"
 msgctxt "button"
 msgid "Files"
 msgstr "Des fichiers"
+
+msgctxt "heading"
+msgid "What Portia knows"
+msgstr "Ce que Portia sait"
+
+msgctxt "button"
+msgid "Complete in « Good to know »"
+msgstr "Compléter dans « À savoir »"
+
+msgctxt "label"
+msgid "Created on"
+msgstr "Créé le"
+
+msgctxt "label"
+msgid "Changed"
+msgstr "Modifié"
+
+msgctxt "label"
+msgid "Creations"
+msgstr "Créations"
+
+msgctxt "label"
+msgid "Credits used"
+msgstr "Crédits utilisés"
+
+msgid "Nothing yet."
+msgstr "Rien pour l'instant."
