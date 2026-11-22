@@ -10,9 +10,10 @@
 <template x-if="item.type === 'project'">
 	<div class="flex flex-col gap-5">
 		<div class="grid grid-cols-3 gap-1">
-			{{ stats.tile(__('Open tasks'), 'openTasksCount()') }}
+			{# Short labels: three tiles share the pane's width (« Tâches » counts the open ones, « Crédits » those used). #}
+			{{ stats.tile(p__('label', 'Tasks'), 'openTasksCount()') }}
 			{{ stats.tile(p__('label', 'Creations'), 'projectCards().length') }}
-			{{ stats.tile(p__('label', 'Credits used'), 'new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(projectCredits || 0)') }}
+			{{ stats.tile(p__('label', 'Credits'), 'new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(projectCredits || 0)') }}
 		</div>
 
 		<section class="flex flex-col gap-2">

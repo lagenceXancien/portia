@@ -52225,3 +52225,6 @@ msgstr "Crédits utilisés"
 
 msgid "Nothing yet."
 msgstr "Rien pour l'instant."
+
+msgid "The files and web pages Portia reads to answer you. Add them once, use them everywhere."
+msgstr "Les fichiers et pages web que Portia lit pour vous répondre. Ajoutez-les une fois, utilisez-les partout."
