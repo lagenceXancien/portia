@@ -1328,7 +1328,12 @@ export function agentThread() {
       if (this.phase() === 'running' && at >= 0) {
         return __('Step :n of :total: :label').replace(':n', at + 1).replace(':total', steps.length).replace(':label', steps[at].label);
       }
-      return '';
+      // « À vous » (maquette, 6 états) : ce qu'il attend, dit à la personne.
+      return {
+        waiting_approval: __('Waits for your approval to go on.'),
+        waiting_user: __('Waits for your answer to go on.'),
+        waiting_budget: __('Has used its whole budget: add credits for it to go on.'),
+      }[this.phase()] || '';
     },
 
     /** « 12 crédits sur 40 » pendant le travail, sur son plafond signé. */

@@ -52371,3 +52371,12 @@ msgstr "Étape :n sur :total : :label"
 
 msgid ":spent credits of :cap"
 msgstr ":spent crédits sur :cap"
+
+msgid "Waits for your approval to go on."
+msgstr "Attend votre accord pour continuer."
+
+msgid "Waits for your answer to go on."
+msgstr "Attend votre réponse pour continuer."
+
+msgid "Has used its whole budget: add credits for it to go on."
+msgstr "A utilisé tout son budget : ajoutez des crédits pour qu’il continue."
