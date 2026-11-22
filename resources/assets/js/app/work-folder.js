@@ -559,6 +559,10 @@ export function workFolderView() {
     },
 
     init() {
+      // Vague 2 (22/11): the Details pane does not open by itself on a project; the remembered choice stays for other pages.
+      if (window.sidebar?.isOpen?.('details')) {
+        delete document.documentElement.dataset.sidebar;
+      }
       this.listenToTaskCard();
       this.fetchDocuments();
       this.fetchFiledItems();
