@@ -52241,3 +52241,36 @@ msgstr "Page web"
 
 msgid "Tasks Portia does on its own, at a set time: a summary in the morning, a watch every week."
 msgstr "Des tâches que Portia fait seule, à heure fixe : un résumé le matin, une veille chaque semaine."
+
+msgid "Thank you, it is approved"
+msgstr "Merci, c'est validé"
+
+msgid "1 chapter"
+msgstr "1 chapitre"
+
+msgid ":count chapters"
+msgstr ":count chapitres"
+
+msgid "Presented to :name"
+msgstr "Présenté à :name"
+
+msgid "1 comment"
+msgstr "1 commentaire"
+
+msgid ":count comments"
+msgstr ":count commentaires"
+
+msgid "Your decision"
+msgstr "Votre décision"
+
+msgid "Approve the presentation"
+msgstr "Valider la présentation"
+
+msgid "one click, the team is told"
+msgstr "un clic, l'équipe est prévenue"
+
+msgid "The team is told straight away. You can keep this page: it stays open."
+msgstr "L'équipe est prévenue tout de suite. Vous pouvez garder cette page : elle reste ouverte."
+
+msgid "Table of contents"
+msgstr "Sommaire"
