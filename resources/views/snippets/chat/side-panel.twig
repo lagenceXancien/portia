@@ -36,11 +36,11 @@
 	</button>
 </div>
 
-<div class="tabs tabs-sm self-start">
+<div class="overflow-x-auto px-1 -mx-1 shrink-0 scrollbar-hairline"><div class="tabs tabs-sm w-max">
 	{% for key, label in tabs %}
 		<button type="button" :class="panelTab === '{{ key }}' ? 'active' : ''" @click="openPanel('{{ key }}'){% if key != 'follow' %}; following = false{% endif %}">{{ label }}{% if key == 'agents' %}<span class="inline-block px-1 rounded-md ms-1 min-w-[18px] text-center text-[10.5px] font-bold leading-[18px] bg-accent text-accent-content" x-show="$store.waiting?.agents?.length > 0" x-text="$store.waiting?.agents?.length" x-cloak></span>{% endif %}</button>
 	{% endfor %}
-</div>
+</div></div>
 
 {# La barre de défilement va au bord du panneau, pas contre l'aperçu (27/09). #}
 <div class="min-h-0 grow overflow-y-auto scrollbar-hairline -me-4 pe-4">
