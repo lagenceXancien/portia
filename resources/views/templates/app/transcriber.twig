@@ -28,7 +28,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {
+	{% include "/snippets/details.twig" with { type: __('Meeting'), type_icon: 'ti-microphone',
 		ref: 'preview',
 		insights: '/snippets/details/transcriber.twig',
 	} %}

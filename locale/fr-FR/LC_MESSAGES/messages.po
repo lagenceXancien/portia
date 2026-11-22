@@ -52149,3 +52149,7 @@ msgstr "L’Agent :name travaille sur ce projet pour :person : :done étapes sur
 
 msgid "The Agent :name works on this project for :person."
 msgstr "L’Agent :name travaille sur ce projet pour :person."
+
+msgctxt "heading"
+msgid "Information"
+msgstr "Informations"

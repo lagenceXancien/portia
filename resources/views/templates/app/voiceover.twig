@@ -32,7 +32,7 @@ voiceover(
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {
+	{% include "/snippets/details.twig" with { type: __('Voice-over'), type_icon: 'ti-microphone-2',
 		ref: 'preview',
 		insights: '/snippets/details/voiceover.twig',
 	} %}
