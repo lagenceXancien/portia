@@ -1,7 +1,8 @@
 {# Navigation V2, lot 2.4: the phone's bar. Five gestures — Chat, Projects,
    « Créer » in the middle, My tasks, and Menu, which opens the rest of the
    navigation (the header's menu). It sits under the scrolling content in the
-   page's flow, not over it, so a composer at the bottom stays above it. #}
+   page's flow, not over it, so a composer at the bottom stays above it; its own
+   layer (z-40) lets the « Créer » menu open over that composer. #}
 {% set bar_items = [
 	{ url: '/app/chat', href: 'app/chat', icon: 'message-circle', label: p__('nav', 'Chat') },
 	{ url: '/app/work-folders', href: 'app/work-folders', icon: 'folder', label: p__('nav', 'Projects') },
@@ -10,7 +11,7 @@
 ] %}
 {% set active_menu = active_menu ?? null %}
 
-<nav class="flex justify-between items-center px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] border-t lg:hidden bg-main border-line-dimmed" aria-label="{{ p__('label', 'Navigation') }}" data-testid="bottom-bar">
+<nav class="relative z-40 flex justify-between items-center px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] border-t lg:hidden bg-main border-line-dimmed" aria-label="{{ p__('label', 'Navigation') }}" data-testid="bottom-bar">
 	{% for item in bar_items %}
 		{% if item is null %}
 			{% include "/snippets/new-button.twig" with { variant: 'bar' } %}
