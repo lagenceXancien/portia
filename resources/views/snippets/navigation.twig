@@ -31,11 +31,12 @@
 					{% endif %}
 
 					{{ p__('nav', item.label) }}
-					{# What waits for me (lot 11.3 of « Projets »): counted on « Chat », where it is settled. #}
-					{% if item.url == '/app/chat' %}
+					{# What waits for me, counted on « Mes tâches » where it is settled (A.1.3, 22/11, mockup « Agents au
+					   travail »): the decisions and questions of tasks and processes, and the Chat's Agents waiting for me. #}
+					{% if item.url == '/app/tasks' %}
 						<span class="px-1.5 ms-auto text-xs font-semibold rounded-full bg-accent text-accent-content" x-cloak
 							x-data x-init="$store.waiting && !$store.waiting.loaded && setTimeout(() => $store.waiting.load(), 800)"
-							x-show="$store.waiting?.count() > 0" x-text="$store.waiting?.count()" data-testid="chat-waiting-count"></span>
+							x-show="$store.waiting?.navCount() > 0" x-text="$store.waiting?.navCount()" data-testid="tasks-waiting-count"></span>
 					{% endif %}
 					{% if item_locked and not lock %}
 						<i class="hidden ms-auto text-base ti ti-lock group-hover:block" x-tooltip.raw.placement.right="{{ item.url == '/app/routines' ? __('Available with Agents') : __('Not included in your plan') }}"></i>
