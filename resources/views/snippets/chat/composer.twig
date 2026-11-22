@@ -121,22 +121,27 @@
 			</div>
 		</template>
 
-		{# « @Rap » propose les Agents ; Entrée prend le premier (25/09, comme Atoms). #}
+		{# « @Rap » propose les Agents (25/09, comme Atoms). Chantier 5, lot 5.3 (maquette « Projet vide · appeler un
+		   Agent avec @ ») : un titre, une tuile et une ligne par Agent, ↑ ↓ pour choisir, Entrée pour valider. #}
 		<template x-if="!recording && mentionMatches().length">
 			<div class="relative -mb-4 w-full h-0">
-				<ul data-open class="w-72 menu menu-tl whitespace-normal" data-testid="{{ composer_testid }}-mentions">
-					<template x-for="agent in mentionMatches()" :key="agent.id">
-						<li>
-							<button type="button" class="menu-item" @mousedown.prevent @click="pickMention(agent)">
-								<x-avatar class="avatar-xs shrink-0" :title="agent.name" :src="agent.avatar"></x-avatar>
-								<span class="flex flex-col min-w-0">
-									<span class="truncate" x-text="agent.name"></span>
-									<span class="text-xs truncate text-content-dimmed" x-text="agent.role || agent.description || agent.usage"></span>
-								</span>
-							</button>
-						</li>
-					</template>
-				</ul>
+				<div data-open class="p-1.5 w-80 max-w-[calc(100vw-2rem)] menu menu-tl whitespace-normal" data-testid="{{ composer_testid }}-mentions">
+					<div class="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ __('Call an Agent') }}</div>
+					<ul>
+						<template x-for="(agent, index) in mentionMatches()" :key="agent.id">
+							<li>
+								<button type="button" class="gap-3 py-2 menu-item" :class="mentionPicked()?.id === agent.id && 'bg-intermediate'" @mousedown.prevent @mouseenter="mentionIndex = index" @click="pickMention(agent)">
+									<x-avatar class="rounded-[10px] size-8 shrink-0" :title="agent.name" :src="agent.avatar"></x-avatar>
+									<span class="flex flex-col min-w-0">
+										<span class="font-semibold truncate" x-text="agent.name"></span>
+										<span class="text-xs truncate text-content-dimmed" x-text="agent.role || agent.description || agent.usage"></span>
+									</span>
+								</button>
+							</li>
+						</template>
+					</ul>
+					<div class="px-2.5 pt-2 pb-1 mt-1 text-[11px] border-t border-line-super-dimmed text-content-dimmed">{{ __('↑ ↓ to choose · Enter to confirm') }}</div>
+				</div>
 			</div>
 		</template>
 
@@ -146,10 +151,12 @@
 					x-ref="prompt"
 					data-testid="{{ composer_testid }}-compose-input"
 					:value="prompt"
-					@input="prompt = $event.target.value"
+					@input="prompt = $event.target.value; mentionIndex = 0"
+					@keydown.up="mentionMatches().length && ($event.preventDefault(), mentionStep(-1))"
+					@keydown.down="mentionMatches().length && ($event.preventDefault(), mentionStep(1))"
 					:placeholder="isRecording ? `{{ __('Listening...')|e('html_attr') }}` : $data.placeholderText ? placeholderText : (agentWorking && composerRoute === 'agent' ? `{{ __('Add details to the ongoing work')|e('html_attr') }}` : (agentWorking && composerRoute === 'queue' ? `{{ __('Send after the work')|e('html_attr') }}` : (planDeclined ? `{{ __('Different idea? Type it here')|e('html_attr') }}` : (!conversation && $data.selectedAgent?.()?.description ? shortHint($data.selectedAgent().description) : (!conversation && $data.agentHint ? shortHint(agentHint) : `{{ __('Ask anything')|e('html_attr') }}`)))))"
 					:disabled="isRecording || !canContinueConversation"
-					@keydown.enter="mentionMatches().length ? ($event.preventDefault(), pickMention(mentionMatches()[0])) : {{ chat_enabled ? 'enter($event)' : 'null' }}"
+					@keydown.enter="mentionMatches().length ? ($event.preventDefault(), pickMention(mentionPicked())) : {{ chat_enabled ? 'enter($event)' : 'null' }}"
 					@paste="paste"></x-composer-input>
 			</div>
 		</template>
@@ -167,13 +174,21 @@
 				@keydown.escape="panel && ($event.stopPropagation(), panel = null)">
 				<div class="relative">
 					<div data-testid="{{ composer_testid }}-plus-menu" class="w-80 max-w-[calc(100vw-2rem)] menu menu-tl max-h-[70vh] overflow-y-auto whitespace-normal" :data-open="['root', 'agent', 'studio'].includes(panel) ? '' : null">
+						{# Chantier 5, lot 5.2 (maquette « Projet vide · menu + ouvert ») : ce qu'on ajoute, puis le cadre du
+						   message (projet, Agent, Studio, assistant), puis l'astuce « @ ». #}
 						<template x-if="panel === 'root'">
 							<ul>
+								<template x-if="adapter && adapter.file_types.length > 0">
+									<li class="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed" role="presentation">{{ p__('heading', 'Add') }}</li>
+								</template>
 								<template x-if="adapter && adapter.file_types.length > 0">
 									<li>
 										<button type="button" class="menu-item" @click="panel = null; $refs.file.click()" :disabled="files.length >= maxFiles || !canContinueConversation">
 											<i class="text-base ti ti-paperclip" aria-hidden="true"></i>
-											<span>{{ __('Add files') }}</span>
+											<span class="flex flex-col min-w-0">
+												<span>{{ p__('button', 'Files') }}</span>
+												<span class="text-xs text-content-dimmed">{{ __('From the device') }}</span>
+											</span>
 										</button>
 									</li>
 								</template>
@@ -183,11 +198,15 @@
 									<li>
 										<button type="button" class="menu-item" data-testid="{{ composer_testid }}-library" @click="panel = null; openLibraryPicker({{ __('Images go to the chat and the Agent; videos and audio go to the Agent')|json_encode|e('html_attr') }})" :disabled="remainingAttachments() === 0 || !canContinueConversation">
 											<i class="text-base ti ti-photo" aria-hidden="true"></i>
-											<span>{{ __('Attach from Library') }}</span>
+											<span class="flex flex-col min-w-0">
+												<span>{{ __('Library') }}</span>
+												<span class="text-xs text-content-dimmed">{{ __('Your creations') }}</span>
+											</span>
 										</button>
 									</li>
 								</template>
 
+								<li class="pt-2 mt-1 border-t border-line-super-dimmed" role="presentation"><span class="block px-2.5 pb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('heading', 'For this message') }}</span></li>
 								<template x-if="!$store.privateMode?.active">
 									<li>
 										<button type="button" class="menu-item" data-testid="{{ composer_testid }}-work-folder-picker-open" @click="panel = null; openWorkFolderPicker()">
@@ -254,6 +273,9 @@
 										</span>
 									</button>
 								</li>
+								<template x-if="showsAgentControls() && agents.length > 0">
+									<li class="px-2.5 pt-2 pb-1 mt-1 text-xs border-t border-line-super-dimmed text-content-dimmed" role="presentation">{{ __('Tip: type :key to call an Agent')|replace({':key': '<kbd class="px-1 font-semibold rounded border border-line">@</kbd>'})|raw }}</li>
+								</template>
 							</ul>
 						</template>
 
