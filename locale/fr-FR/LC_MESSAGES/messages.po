@@ -52171,3 +52171,150 @@ msgstr "Présentations"
 msgctxt "input-value"
 msgid "Presentation"
 msgstr "Présentation"
+
+msgid "Ask anything: Portia files what it makes in this project"
+msgstr "Demandez ce que vous voulez : Portia range ce qu’il crée dans ce projet"
+
+msgid "Your creations will show up here"
+msgstr "Vos créations apparaîtront ici"
+
+msgid "Describe what you want above: Portia files it in this project."
+msgstr "Décrivez ce que vous voulez au-dessus : Portia le range dans ce projet."
+
+msgctxt "heading"
+msgid "Add to the project"
+msgstr "Ajouter au projet"
+
+msgctxt "button"
+msgid "Files"
+msgstr "Des fichiers"
+
+msgctxt "heading"
+msgid "What Portia knows"
+msgstr "Ce que Portia sait"
+
+msgctxt "button"
+msgid "Complete in « Good to know »"
+msgstr "Compléter dans « À savoir »"
+
+msgctxt "label"
+msgid "Created on"
+msgstr "Créé le"
+
+msgctxt "label"
+msgid "Changed"
+msgstr "Modifié"
+
+msgctxt "label"
+msgid "Creations"
+msgstr "Créations"
+
+msgctxt "label"
+msgid "Credits used"
+msgstr "Crédits utilisés"
+
+msgid "Nothing yet."
+msgstr "Rien pour l'instant."
+
+msgid "Specialised AIs, with their instructions and their documents. Pick one to chat with."
+msgstr "Des IA spécialisées, avec leurs consignes et leurs documents. Choisissez-en un pour discuter."
+
+msgid "The files and web pages Portia reads to answer you. Add them once, use them everywhere."
+msgstr "Les fichiers et pages web que Portia lit pour vous répondre. Ajoutez-les une fois, utilisez-les partout."
+
+msgid "Everything you have to do, in all your projects."
+msgstr "Tout ce que vous avez à faire, dans tous vos projets."
+
+#. Sources list (chantier 4, lot 4.1): the kind of a link source.
+msgid "Web page"
+msgstr "Page web"
+
+msgid "Tasks Portia does on its own, at a set time: a summary in the morning, a watch every week."
+msgstr "Des tâches que Portia fait seule, à heure fixe : un résumé le matin, une veille chaque semaine."
+
+msgid "Thank you, it is approved"
+msgstr "Merci, c'est validé"
+
+msgid "1 chapter"
+msgstr "1 chapitre"
+
+msgid ":count chapters"
+msgstr ":count chapitres"
+
+msgid "Presented to :name"
+msgstr "Présenté à :name"
+
+msgid "1 comment"
+msgstr "1 commentaire"
+
+msgid ":count comments"
+msgstr ":count commentaires"
+
+msgid "Your decision"
+msgstr "Votre décision"
+
+msgid "Approve the presentation"
+msgstr "Valider la présentation"
+
+msgid "one click, the team is told"
+msgstr "un clic, l'équipe est prévenue"
+
+msgid "The team is told straight away. You can keep this page: it stays open."
+msgstr "L'équipe est prévenue tout de suite. Vous pouvez garder cette page : elle reste ouverte."
+
+msgid "Table of contents"
+msgstr "Sommaire"
+
+msgid "Call an Agent"
+msgstr "Appeler un Agent"
+
+msgid "↑ ↓ to choose · Enter to confirm"
+msgstr "↑ ↓ pour choisir · Entrée pour valider"
+
+msgctxt "heading"
+msgid "Add"
+msgstr "Ajouter"
+
+msgid "From the device"
+msgstr "Depuis l'appareil"
+
+msgid "Your creations"
+msgstr "Vos créations"
+
+msgctxt "heading"
+msgid "For this message"
+msgstr "Pour ce message"
+
+msgid "Tip: type :key to call an Agent"
+msgstr "Astuce : tapez :key pour appeler un Agent"
+
+msgctxt "placeholder"
+msgid "None"
+msgstr "Aucun"
+
+msgctxt "button"
+msgid "Create the routine"
+msgstr "Créer la Routine"
+
+msgctxt "heading"
+msgid "New assistant"
+msgstr "Nouvel assistant"
+
+msgctxt "label"
+msgid "Its role in one sentence"
+msgstr "Son rôle en une phrase"
+
+msgid "Seen by the people who use it."
+msgstr "Visible par les personnes qui l'utilisent."
+
+msgid "What it does, how it speaks, what it must avoid."
+msgstr "Ce qu'il fait, comment il parle, ce qu'il doit éviter."
+
+msgid "Created from this meeting"
+msgstr "Créée depuis cette réunion"
+
+msgid "Its step"
+msgstr "Son étape"
+
+msgid "Its :count steps"
+msgstr "Ses :count étapes"

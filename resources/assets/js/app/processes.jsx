@@ -96,25 +96,23 @@ function ProcessWindow({ process, choices, agents, canChange, onClose }) {
                 <div className="flex flex-col gap-6 modal" role="dialog" aria-modal="true" aria-labelledby="process-read-title" data-testid="process-window">
                     <div className="flex gap-4 justify-between items-start">
                         <div className="flex flex-col gap-1 min-w-0">
+                            {/* Chantier 4, lot 4.4 (mockup « Processus · fiche »): how it starts reads under its name. */}
                             <h2 id="process-read-title">{version.name || p__('process', 'Unnamed')}</h2>
+                            <p className="text-sm text-content-dimmed">{startsText(version.starts) || __('By hand, from the Chat')}</p>
                             {version.description && <p className="text-sm text-content-dimmed">{version.description}</p>}
                         </div>
                         <button type="button" className="flex justify-center items-center rounded-full border border-transparent size-8 shrink-0 bg-line-dimmed hover:border-line" aria-label={p__('button', 'Close')} onClick={onClose}>
                             <i className="text-xl ti ti-x"></i>
                         </button>
                     </div>
-                    <div>
-                        <h4 className="text-sm">{__('Starts')}</h4>
-                        <p className="mt-1 text-sm">{startsText(version.starts) || __('By hand, from the Chat')}</p>
-                    </div>
                     <div className="flex flex-col gap-2">
-                        <h4>{__('Its steps')}</h4>
+                        <h4 className="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{steps.length === 1 ? __('Its step') : __('Its :count steps', { ':count': steps.length })}</h4>
                         <ol className="flex overflow-y-auto flex-col gap-3 max-h-80">
                             {steps.map((node, index) => (
                                 <li key={node.id} className="flex gap-3 items-start text-sm">
-                                    <span className="grid place-items-center text-xs font-semibold rounded-full size-6 shrink-0 bg-line-dimmed">{index + 1}</span>
+                                    <span className="grid place-items-center text-xs font-semibold rounded-[8px] size-6 shrink-0 bg-intermediate">{index + 1}</span>
                                     <span className="flex flex-col pt-0.5 min-w-0">
-                                        <span>{node.label || blockTitle(node.type)}</span>
+                                        <span className="font-medium">{node.label || blockTitle(node.type)}</span>
                                         <span className="text-xs text-content-dimmed">{[blockTitle(node.type), who(node)].filter(Boolean).join(' · ')}</span>
                                     </span>
                                 </li>
@@ -122,11 +120,14 @@ function ProcessWindow({ process, choices, agents, canChange, onClose }) {
                         </ol>
                     </div>
                     {canChange ? (
-                        <div className="flex flex-col gap-2">
-                            <button type="button" className="w-full button" onClick={change} data-testid="process-change-in-chat">
-                                <i className="ti ti-message-2"></i> {p__('button', 'Change it in the Chat')}
-                            </button>
-                            <ul className="info"><li>{__('Say the change in the Chat; its sheet follows. Once saved, the folders under way keep their version.')}</li></ul>
+                        <div className="flex flex-col gap-3 pt-4 border-t border-line-dimmed">
+                            <p className="text-xs text-content-dimmed">{__('Say the change in the Chat; its sheet follows. Once saved, the folders under way keep their version.')}</p>
+                            <div className="flex flex-wrap gap-2 justify-end">
+                                <button type="button" className="button button-sm button-outline" onClick={onClose}>{p__('button', 'Close')}</button>
+                                <button type="button" className="button button-sm" onClick={change} data-testid="process-change-in-chat">
+                                    <i className="ti ti-message-2"></i> {p__('button', 'Change it in the Chat')}
+                                </button>
+                            </div>
                         </div>
                     ) : (
                         <ul className="info"><li>{__('The owner of the workspace, or whoever they allow, changes it in the Chat.')}</li></ul>
@@ -213,9 +214,10 @@ function ProcessesRoot() {
                 </div>
                 <ProcessWindow process={open} choices={choices} agents={agents} canChange={state.can_change_in_chat === true} onClose={closeWindow} />
                 {!state.loading && state.data.length > 0 && (
-                    <div className="flex flex-wrap gap-3 items-center p-2 box">
-                        <div className="flex gap-2 items-center px-2 min-w-48 grow">
-                            <i className="ti ti-search text-content-dimmed" aria-hidden="true"></i>
+                    // Chantier 4, lot 4.4 (mockup « Processus · liste »): the search as a field, the views beside it.
+                    <div className="flex flex-wrap gap-2 items-center">
+                        <div className="flex gap-2 items-center px-3 h-9 min-w-48 grow rounded-[10px] bg-main shadow-field">
+                            <i className="text-lg ti ti-search text-content-dimmed" aria-hidden="true"></i>
                             <input className="p-0 text-sm bg-transparent border-0 grow focus:ring-0" value={query} placeholder={__('Search…')} aria-label={__('Search…')} onChange={(event) => setQuery(event.target.value)} />
                         </div>
                         <div className="tabs tabs-sm" role="tablist">
@@ -223,7 +225,7 @@ function ProcessesRoot() {
                                 <button key={key} type="button" role="tab" aria-selected={view === key} className={view === key ? 'active' : ''} onClick={() => setView(key)}>{text}</button>
                             ))}
                         </div>
-                        <span className="pe-2 text-xs text-content-dimmed" role="status">{shown.length === 1 ? __('1 process') : __(':count processes', { ':count': shown.length })}</span>
+                        <span className="px-2 text-xs text-content-dimmed" role="status">{shown.length === 1 ? __('1 process') : __(':count processes', { ':count': shown.length })}</span>
                     </div>
                 )}
                 {state.loading && <div className="h-16 box loading"></div>}
@@ -238,24 +240,24 @@ function ProcessesRoot() {
                 )}
                 {!state.loading && state.data.length > 0 && (
                     <div className="flex flex-col gap-1 text-sm">
-                        <div className="hidden gap-4 px-3 text-xs md:grid md:grid-cols-12 text-content-dimmed">
-                            <span className="col-span-5">{p__('label', 'Process')}</span>
+                        <div className="hidden gap-4 px-3.5 pb-1 text-[11px] font-semibold tracking-wide uppercase whitespace-nowrap md:grid md:grid-cols-12 text-content-dimmed">
+                            <span className="col-span-5 ps-[50px]">{p__('label', 'Process')}</span>
                             <span className="col-span-3">{p__('label', 'Starts')}</span>
                             <span className="col-span-2">{p__('label', 'Running')}</span>
                             <span className="col-span-2">{p__('label', 'Last launch')}</span>
                         </div>
                         {shown.length === 0 && <p className="p-6 text-center box text-content-dimmed">{__('No process matches.')}</p>}
-                        <ul className="flex flex-col gap-1">
+                        <ul className="flex flex-col gap-0.5">
                             {shown.map((process) => {
                                 const row = listed(process);
                                 const last = launchedText(process.last_run_at);
                                 return (
                                     // The whole row opens the process; its name is the button the keyboard reaches.
-                                    <li key={process.id} className="gap-4 items-center p-3 cursor-pointer md:grid md:grid-cols-12 box hover:border-line" data-testid="process-row" onClick={() => setOpen(process)}>
+                                    <li key={process.id} className="gap-4 items-center px-3.5 py-3 rounded-xl cursor-pointer md:grid md:grid-cols-12 hover:bg-intermediate" data-testid="process-row" onClick={() => setOpen(process)}>
                                         <div className="flex gap-3 items-center min-w-0 md:col-span-5">
-                                            <span className="flex justify-center items-center rounded-full size-9 shrink-0 bg-line-super-dimmed"><i className="text-lg ti ti-sitemap text-content-dimmed"></i></span>
+                                            <span className="grid place-items-center rounded-[11px] size-[38px] shrink-0 bg-main shadow-[0_0_0_1px_var(--color-line-dimmed)]"><i className="text-lg ti ti-sitemap text-content-dimmed"></i></span>
                                             <button type="button" className="flex flex-col gap-0.5 min-w-0 text-start">
-                                                <span className="flex gap-2 items-center min-w-0 font-medium">
+                                                <span className="flex gap-2 items-center min-w-0 font-semibold">
                                                     <span className="truncate">{shownVersion(process).name || p__('process', 'Unnamed')}</span>
                                                     {process.published === false && <span className="badge shrink-0">{__('Draft')}</span>}
                                                 </span>

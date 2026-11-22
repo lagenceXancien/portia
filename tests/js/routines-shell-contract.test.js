@@ -25,7 +25,7 @@ describe('Routines page shell', () => {
   });
 
   it('opens the Agent routine form straight from « New routine », without a menu', () => {
-    expect(template).toContain('@click="openRoutineForm()">{{ p__(\'button\', \'New routine\') }}</button>');
+    expect(template).toContain('@click="openRoutineForm()"><i class="ti ti-plus"></i>{{ p__(\'button\', \'New routine\') }}</button>');
     expect(template).not.toContain('x-ref="newRoutine"');
     expect(template).toContain('<template x-if="routineForm && !routineFormLeaving">');
   });
