@@ -52304,7 +52304,7 @@ msgstr "Aucun"
 
 msgctxt "button"
 msgid "Create the routine"
-msgstr "Créer la routine"
+msgstr "Créer la Routine"
 
 msgctxt "heading"
 msgid "New assistant"

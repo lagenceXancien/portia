@@ -136,7 +136,7 @@ export function routinesView() {
       const s = template.schedule || {};
       if (s.every === 'month' || s.every === 'quarter') return monthlyLabel(s.every, s.month_day, s.time);
       if (s.every === 'week') {
-        const day = new Date(Date.UTC(2024, 0, s.weekday || 1)).toLocaleDateString(undefined, { weekday: 'long', timeZone: 'UTC' });
+        const day = new Date(Date.UTC(2024, 0, s.weekday || 1)).toLocaleDateString(document.documentElement.lang || undefined, { weekday: 'long', timeZone: 'UTC' });
         return __('Every :day at :time').replace(':day', day).replace(':time', s.time);
       }
       return {
@@ -179,16 +179,16 @@ export function routinesView() {
           : __('When a document arrives in the folder');
       }
       const next = routine.next_at && routine.next_at < 1e11 ? new Date(routine.next_at * 1000) : null;
-      const time = (p.wall_time || '').slice(0, 5) || (next ? next.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '');
+      const time = (p.wall_time || '').slice(0, 5) || (next ? next.toLocaleTimeString(document.documentElement.lang || undefined, { hour: '2-digit', minute: '2-digit' }) : '');
       if (p.schedule?.every === 'weekdays') return __('Weekdays at :time').replace(':time', p.schedule.time);
       if (p.schedule?.every === 'month' || p.schedule?.every === 'quarter') return monthlyLabel(p.schedule.every, p.schedule.month_day, p.schedule.time);
       if (p.schedule?.every === 'once') {
-        const day = new Date(p.schedule.date + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+        const day = new Date(p.schedule.date + 'T12:00').toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'long' });
         return __('Once, on :date at :time').replace(':date', day).replace(':time', p.schedule.time);
       }
       if (p.interval_seconds === 3600) return __('Every hour');
       if (p.interval_seconds === 604800 && next) {
-        return __('Every :day at :time').replace(':day', next.toLocaleDateString(undefined, { weekday: 'long' })).replace(':time', time);
+        return __('Every :day at :time').replace(':day', next.toLocaleDateString(document.documentElement.lang || undefined, { weekday: 'long' })).replace(':time', time);
       }
       if (p.interval_seconds === 86400) return __('Every day at :time').replace(':time', time);
       return __('At regular intervals');
@@ -208,7 +208,7 @@ export function routinesView() {
         // Each event by its own name: « A task is completed », not always « On each added document » (26/10).
         return [...(p.events || []).map((event) => this.eventLabel(event)), p.api?.token_hash ? __('On call') : ''].filter(Boolean).join(' · ') || '—';
       }
-      return new Date(routine.next_at * 1000).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      return new Date(routine.next_at * 1000).toLocaleString(document.documentElement.lang || undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     },
 
     routineError(routine) {
@@ -349,7 +349,7 @@ export function routinesView() {
       const f = this.routineForm;
       if (!f) return '';
       if (f.every === 'once') {
-        const day = f.date ? new Date(f.date + 'T12:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+        const day = f.date ? new Date(f.date + 'T12:00').toLocaleDateString(document.documentElement.lang || undefined, { weekday: 'long', day: 'numeric', month: 'long' }) : '';
         return __('Once, on :date at :time').replace(':date', day).replace(':time', f.time);
       }
       if (f.every === 'none') return __('No schedule: only on another trigger');
@@ -357,7 +357,7 @@ export function routinesView() {
       if (f.every === 'weekdays') return __('Weekdays at :time').replace(':time', f.time);
       if (f.every === 'month' || f.every === 'quarter') return monthlyLabel(f.every, f.month_day, f.time);
       if (f.every === 'week') {
-        const day = new Date(Date.UTC(2024, 0, f.weekday)).toLocaleDateString(undefined, { weekday: 'long', timeZone: 'UTC' });
+        const day = new Date(Date.UTC(2024, 0, f.weekday)).toLocaleDateString(document.documentElement.lang || undefined, { weekday: 'long', timeZone: 'UTC' });
         return __('Every :day at :time').replace(':day', day).replace(':time', f.time);
       }
       return __('Every day at :time').replace(':time', f.time);
@@ -369,7 +369,7 @@ export function routinesView() {
 
     weekdayOptions() {
       // 1er janvier 2024 = lundi : le jour ISO n tombe le n janvier.
-      return [1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: new Date(Date.UTC(2024, 0, n)).toLocaleDateString(undefined, { weekday: 'long', timeZone: 'UTC' }) }));
+      return [1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: new Date(Date.UTC(2024, 0, n)).toLocaleDateString(document.documentElement.lang || undefined, { weekday: 'long', timeZone: 'UTC' }) }));
     },
 
     routineFormValid() { return Boolean(this.routineForm) && !this.routineFormMissing(); },
@@ -521,7 +521,7 @@ export function routinesView() {
     runOutcomeClass,
 
     runDate(run) {
-      return run.created_at ? new Date(run.created_at * 1000).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+      return run.created_at ? new Date(run.created_at * 1000).toLocaleString(document.documentElement.lang || undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
     },
 
     async renewRoutine(routine) {
