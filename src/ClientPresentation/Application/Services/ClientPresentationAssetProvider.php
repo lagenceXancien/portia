@@ -45,6 +45,7 @@ final class ClientPresentationAssetProvider
         private ?WorkFolderRepositoryInterface $folders = null,
         private ?FileService $files = null,
         private ?DocumentReader $reader = null,
+        private ?\Presentation\AccessControls\LibraryItemAccessControl $access = null,
     ) {
         $this->formatter = new ClientPresentationAssetFormatter();
     }
@@ -84,6 +85,28 @@ final class ClientPresentationAssetProvider
             }
         }
 
+        // A creation filed in the project without a link to it (22/11): the project page shows it, so does this.
+        if ($viewer !== null && $this->access !== null) {
+            $linked = array_filter(array_map(static fn (array $asset): string => (string) ($asset['metadata']['resource_id'] ?? ''), $assets));
+            foreach ($this->filedItems($folder) as $item) {
+                if (in_array((string) $item->getId(), $linked, true) || $item instanceof \Ai\Domain\Entities\ConversationEntity
+                    || $item->isTrashed() || !$this->access->isGranted(\Presentation\AccessControls\Permission::LIBRARY_ITEM_READ, $viewer, $item)) {
+                    continue;
+                }
+                $assets[] = $this->formatter->libraryItemAsset([
+                    'id' => 'library:' . (string) $item->getId(),
+                    'type' => 'asset',
+                    'title' => (string) $item->getTitle()->value,
+                    'description' => '',
+                    'thumbnail_url' => null,
+                    'preview_url' => null,
+                    'source' => 'library_item',
+                    'presentation_mode' => 'attachment',
+                    'metadata' => ['library_item_id' => (string) $item->getId(), 'resource_id' => (string) $item->getId()],
+                ], $item);
+            }
+        }
+
         if ($this->folders !== null) {
             foreach ($this->folders->filterByParent($folder)->sortByName(SortDirection::ASC) as $child) {
                 if ($child instanceof WorkFolderEntity) {
@@ -117,6 +140,21 @@ final class ClientPresentationAssetProvider
         return array_values($assets);
     }
 
+    /**
+     * ponytail: the project's last 100 creations; page them if projects grow.
+     *
+     * @return iterable<\Ai\Domain\Entities\AbstractLibraryItemEntity>
+     */
+    private function filedItems(WorkFolderEntity $folder): iterable
+    {
+        return $this->libraryItems
+            ->filterByWorkspace($folder->getWorkspace())
+            ->filterByMetaValue('work_folder_id', (string) $folder->getId())
+            ->excludeMetaKey('work_folder_task_id')
+            ->onlyCreations()
+            ->setMaxResults(new \Shared\Domain\ValueObjects\MaxResults(100));
+    }
+
     public function assetById(
         WorkFolderEntity $folder,
         string $id,
@@ -136,7 +174,7 @@ final class ClientPresentationAssetProvider
         return [
             'id' => 'folder:' . (string) $folder->getId() . ':context',
             'type' => 'folder_context',
-            'title' => __('Folder context'),
+            'title' => __('Project summary'),
             'description' => $context,
             'thumbnail_url' => null,
             'preview_url' => '/app/work-folders/' . (string) $folder->getId(),
@@ -165,8 +203,6 @@ final class ClientPresentationAssetProvider
             'presentation_mode' => 'native_text',
             'metadata' => [
                 'item_id' => (string) $item->getId(),
-                'is_done' => $item->isDone(),
-                'due_at' => $item->getDueAt()?->format(DATE_ATOM),
                 'text' => $text,
             ],
         ];

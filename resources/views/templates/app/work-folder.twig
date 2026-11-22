@@ -44,6 +44,10 @@
 {% set can_create = folder_rights.create_child ?? true %}
 {% set can_edit = folder_rights.edit ?? true %}
 {% set can_share = folder_rights.share ?? true %}
+{# « Présentation » (22/11): whoever may work in the project presents it; its own page asks what it is for. #}
+{% if can_edit %}
+	{% set project_create = project_create|merge([{ icon: 'presentation', label: p__('button', 'Presentation'), href: '/app/presentations/new?folder=', hotkey: 'P', palette: __('Present the project') }]) %}
+{% endif %}
 {% if not can_create %}
 	{% set project_create = [] %}
 {% endif %}
