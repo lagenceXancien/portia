@@ -88,3 +88,9 @@
 .menu.create-menu {
   @apply start-0 end-auto p-2 w-[380px] rounded-zone;
 }
+
+/* Navigation V2, lot 2.4: from the phone's bar the menu opens upward,
+   centred on the button. */
+.menu.create-menu.create-menu-up {
+  @apply top-auto bottom-full mt-0 mb-2 start-1/2 -translate-x-1/2 w-[min(380px,calc(100vw-1rem))];
+}

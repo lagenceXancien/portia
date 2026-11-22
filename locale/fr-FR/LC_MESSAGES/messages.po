@@ -52170,3 +52170,11 @@ msgstr "Outils"
 
 msgid "Ask, create: Portia takes care of the rest"
 msgstr "Demandez, créez : Portia s’occupe du reste"
+
+msgctxt "label"
+msgid "Navigation"
+msgstr "Navigation"
+
+msgctxt "button"
+msgid "Menu"
+msgstr "Menu"
