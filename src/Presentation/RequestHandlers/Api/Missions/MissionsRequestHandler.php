@@ -201,7 +201,16 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                 $conversation = trim((string) ($request->getQueryParams()['conversation'] ?? '')) ?: null;
                 $rows = $this->service->visible($workspace, $user, $offset, mb_substr((string) ($request->getQueryParams()['q'] ?? ''), 0, 200), 51,
                     (string) ($request->getQueryParams()['without_chat'] ?? '') === '1', $conversation,
-                    (string) ($request->getQueryParams()['waiting'] ?? '') === '1');
+                    (string) ($request->getQueryParams()['waiting'] ?? '') === '1', (string) ($request->getQueryParams()['at_work'] ?? '') === '1');
+                // « Agents at work » (A.1.3) names each work's project.
+                if ((string) ($request->getQueryParams()['at_work'] ?? '') === '1') {
+                    $folders = array_column($this->access->usableFolders($workspace, $user), 'name', 'id');
+                    foreach ($rows as &$row) {
+                        $row['folder'] = null;
+                        foreach ($row['sources'] as $source) { if (($source['type'] ?? '') === 'work_folder' && isset($folders[$source['id'] ?? ''])) { $row['folder'] = $folders[$source['id']]; break; } }
+                    }
+                    unset($row);
+                }
                 // Le panneau « Livrables » d'une conversation lit ses documents
                 // sans ouvrir chaque demande une à une.
                 if ($conversation !== null) {

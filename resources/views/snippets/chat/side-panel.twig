@@ -3,6 +3,7 @@
    workspace: what the Agent is doing right now, and the jobs of this
    conversation; then Livrables, Sources and Routines. #}
 {% set tabs = {
+	agents: __('Agents at work'),
 	follow: p__('panel', 'Live'),
 	tasks: __('Tasks'),
 	deliverables: __('Deliverables'),
@@ -37,12 +38,61 @@
 
 <div class="tabs tabs-sm self-start">
 	{% for key, label in tabs %}
-		<button type="button" :class="panelTab === '{{ key }}' ? 'active' : ''" @click="openPanel('{{ key }}'){% if key != 'follow' %}; following = false{% endif %}">{{ label }}</button>
+		<button type="button" :class="panelTab === '{{ key }}' ? 'active' : ''" @click="openPanel('{{ key }}'){% if key != 'follow' %}; following = false{% endif %}">{{ label }}{% if key == 'agents' %}<span class="inline-block px-1 rounded-md ms-1 min-w-[18px] text-center text-[10.5px] font-bold leading-[18px] bg-accent text-accent-content" x-show="$store.waiting?.agents?.length > 0" x-text="$store.waiting?.agents?.length" x-cloak></span>{% endif %}</button>
 	{% endfor %}
 </div>
 
 {# La barre de défilement va au bord du panneau, pas contre l'aperçu (27/09). #}
 <div class="min-h-0 grow overflow-y-auto scrollbar-hairline -me-4 pe-4">
+{# Agents au travail (A.1.3, 22/11, maquette « agents-au-travail ») : mes Agents de tous les projets,
+   ceux qui m'attendent d'abord. Une ligne ouvre la conversation où se lit la carte. Logique : js/app/agents-waiting.js. #}
+{% macro agentRow(kind) %}
+	<a :href="href(row)" class="flex gap-2.5 items-center py-2 px-2.5 rounded-xl hover:bg-intermediate"
+		{% if kind == 'yours' %}style="box-shadow: inset 3px 0 0 var(--color-accent); background: color-mix(in srgb, var(--color-accent) 10%, var(--color-main))"{% endif %}>
+		<span class="grid place-items-center rounded-lg size-[30px] shrink-0 bg-intermediate text-[11.5px] font-semibold" x-text="initials(row)"></span>
+		<span class="min-w-0 grow">
+			<span class="block text-sm font-semibold truncate" x-text="title(row)"></span>
+			<span class="block text-xs truncate text-content-dimmed">
+				<span x-show="row.folder" x-text="row.folder + ' · '"></span>{% if kind == 'yours' %}<span class="inline-block rounded-full size-[7px] bg-accent me-1 align-[1px]"></span>{% endif %}<span x-text="state(row)"></span>{% if kind == 'ended' %}<span x-text="' · ' + when(row)"></span>{% endif %}
+			</span>
+		</span>
+		<span class="text-end shrink-0 tabular-nums">
+			<span class="block text-[11.5px] font-semibold" x-text="cap(row) ? credits(row) + ' / ' + cap(row) : credits(row)"></span>
+			<span class="block text-[11.5px] text-content-dimmed" x-show="!cap(row) || {{ kind == 'busy' ? 'false' : 'true' }}">{{ __('credits') }}</span>
+			{% if kind == 'busy' %}
+				<span class="block overflow-hidden mt-1 rounded w-14 h-1 bg-line-dimmed ms-auto" x-show="cap(row)"><span class="block h-full bg-content" :style="`width: ${share(row)}%`"></span></span>
+			{% endif %}
+		</span>
+	</a>
+{% endmacro %}
+{% import _self as agentsUi %}
+<div class="flex flex-col gap-4 pb-4" x-show="panelTab === 'agents'" x-cloak
+	x-data="agentsAtWork" x-effect="panelTab === 'agents' && load()" data-testid="agents-at-work">
+	<template x-if="yours().length">
+		<section>
+			<h3 class="px-2.5 mb-1 text-[11px] font-semibold tracking-wider leading-[22px] uppercase text-content-dimmed">{{ __('Your turn') }} · <span x-text="yours().length"></span></h3>
+			<template x-for="row in yours()" :key="row.id">{{ agentsUi.agentRow('yours') }}</template>
+		</section>
+	</template>
+	<template x-if="busy().length">
+		<section>
+			<h3 class="px-2.5 mb-1 text-[11px] font-semibold tracking-wider leading-[22px] uppercase text-content-dimmed">{{ __('In progress') }} · <span x-text="busy().length"></span></h3>
+			<template x-for="row in busy()" :key="row.id">{{ agentsUi.agentRow('busy') }}</template>
+		</section>
+	</template>
+	<template x-if="ended().length">
+		<section>
+			<h3 class="px-2.5 mb-1 text-[11px] font-semibold tracking-wider leading-[22px] uppercase text-content-dimmed">{{ __('Ended · 7 days') }}</h3>
+			<template x-for="row in (showAll ? ended() : ended().slice(0, 5))" :key="row.id">{{ agentsUi.agentRow('ended') }}</template>
+			<button type="button" class="px-2.5 text-xs text-content-dimmed hover:text-content" x-show="!showAll && ended().length > 5" @click="showAll = true"
+				x-text="{{ __('See the :count others')|json_encode|e('html_attr') }}.replace(':count', ended().length - 5)"></button>
+		</section>
+	</template>
+	<template x-if="loaded && !rows.length">
+		<p class="text-sm text-content-dimmed">{{ __('When you hand work to an Agent, you follow it here, whatever the project.') }}</p>
+	</template>
+</div>
+
 {# Suivi : ce que l'Agent fait maintenant, comme l'espace qui suit l'agent chez Atoms. #}
 <div class="flex flex-col gap-3 pb-4" x-show="panelTab === 'follow'" x-cloak>
 	<template x-if="followView()">

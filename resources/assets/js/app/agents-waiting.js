@@ -9,6 +9,20 @@ import Alpine from 'alpinejs';
 import api from './api';
 import { __ } from '../base/translate';
 
+const WHY = () => ({
+    waiting_approval: __('Waits for your approval to go on.'),
+    waiting_user: __('Waits for your answer to go on.'),
+    waiting_budget: __('Has used its whole budget: add credits for it to go on.'),
+});
+
+const WAITING = ['waiting_approval', 'waiting_user', 'waiting_budget'];
+const LIVE = ['queued', 'running', 'reconciliation'];
+
+/** Where a work is read: its conversation, else its page. */
+function hrefOf(agent) {
+    return agent.conversation_id ? `/app/chat/${agent.conversation_id}` : `/app/missions?mission_id=${agent.id}`;
+}
+
 export function agentsWaitingView() {
     Alpine.data('agentsWaiting', () => ({
         agents: [],
@@ -23,15 +37,73 @@ export function agentsWaitingView() {
         },
 
         why(agent) {
-            return {
-                waiting_approval: __('Waits for your approval to go on.'),
-                waiting_user: __('Waits for your answer to go on.'),
-                waiting_budget: __('Has used its whole budget: add credits for it to go on.'),
-            }[agent.status] || '';
+            return WHY()[agent.status] || '';
         },
 
-        href(agent) {
-            return agent.conversation_id ? `/app/chat/${agent.conversation_id}` : `/app/missions?mission_id=${agent.id}`;
+        href: hrefOf,
+    }));
+
+    /**
+     * The Chat's right panel, « Agents at work » (A.1.3, 22/11): this person's Agents
+     * across projects, the ones waiting for them first, then the busy ones, then
+     * what ended within seven days. A row opens the work's conversation.
+     */
+    Alpine.data('agentsAtWork', () => ({
+        rows: [],
+        loaded: false,
+        showAll: false,
+
+        async load() {
+            try {
+                const response = await api.get('/missions', { at_work: 1 }, { errorHandler: false });
+                this.rows = response.data?.data ?? [];
+            } catch {
+                this.rows = [];
+            }
+            this.loaded = true;
         },
+
+        yours() { return this.rows.filter((row) => WAITING.includes(row.status)); },
+        busy() { return this.rows.filter((row) => LIVE.includes(row.status)); },
+        ended() { return this.rows.filter((row) => !WAITING.includes(row.status) && !LIVE.includes(row.status)); },
+
+        initials(row) {
+            const words = (row.agent_label || __('Agent')).trim().split(/\s+/);
+            return (words[0][0] + (words[1]?.[0] || words[0][1] || '')).toUpperCase();
+        },
+
+        title(row) {
+            return (row.prompt || '').split('\n')[0];
+        },
+
+        state(row) {
+            if (WAITING.includes(row.status)) { return WHY()[row.status]; }
+            if (row.status === 'reconciliation') { return __('Portia is checking what was done'); }
+            if (LIVE.includes(row.status)) { return __('Working'); }
+            if (row.status === 'succeeded') { return __('Done'); }
+            if (row.status === 'cancelled') { return __('Stopped'); }
+            return __('Did not finish');
+        },
+
+        when(row) {
+            const at = (row.finished_at || row.created_at) * 1000;
+            return new Date(at).toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'short' });
+        },
+
+        credits(row) {
+            return Math.round(Number(row.committed_credits) || 0);
+        },
+
+        /** A cap only when the person signed one: an automatic slice is no limit to show. */
+        cap(row) {
+            return !row.auto_budget && Number(row.credit_cap) > 0 ? Math.round(Number(row.credit_cap)) : null;
+        },
+
+        share(row) {
+            const cap = this.cap(row);
+            return cap ? Math.min(100, Math.round((this.credits(row) / cap) * 100)) : 0;
+        },
+
+        href: hrefOf,
     }));
 }
