@@ -3,7 +3,8 @@
    propre ligne, le chat clôt la tâche. Le rendu, lui, n'emploie que les
    primitives V5 (26/09) : en-tête de message, ligne d'activité (`ti-point` et
    filet `w-px bg-line`), `.badge`, `.composer-tag`, `.box`, `.menu`. #}
-<div x-data="agentCall(group.part, {{ ref }}, conversation?.id)" x-init="profile = () => (agents || []).find(agent => agent.id === group.part.params?.agent_id)" class="flex flex-col gap-2 max-w-2xl text-sm">
+<div x-data="agentCall(group.part, {{ ref }}, conversation?.id)" x-init="profile = () => (agents || []).find(agent => agent.id === group.part.params?.agent_id)" class="flex flex-col gap-2 max-w-2xl text-sm"
+	:class="missionId && 'p-4 rounded-2xl border bg-main ' + (waiting() ? 'border-content shadow-md' : 'border-line-dimmed')" data-testid="agent-card">
 	{# La passation, dans la voix du chat : une ligne d'outil V5, puis la consigne. #}
 	<div class="flex flex-col gap-2" x-data="{ briefOpen: false }">
 		<button type="button" class="flex gap-4 text-start" @click="briefOpen = !briefOpen" :aria-expanded="briefOpen.toString()">
@@ -55,12 +56,37 @@
 		<x-avatar class="avatar-sm shrink-0" :title="agentName" :src="profile()?.avatar"></x-avatar>
 		<span class="font-bold truncate" x-text="agentName"></span>
 		<span class="truncate text-content-dimmed" x-text="[profile()?.role || {{ __('Agent')|json_encode|e('html_attr') }}, clock()].filter(Boolean).join(' · ')"></span>
-		<span class="text-xs tabular-nums ms-auto shrink-0 text-content-dimmed" x-show="meta()" x-text="meta()"></span>
+		<span class="text-xs tabular-nums ms-auto shrink-0 text-content-dimmed" x-show="meta() && !waiting()" x-text="meta()"></span>
+		{# A.1.1 (22/11) : le seul citron de la carte, sur ce qui attend la personne. #}
+		<span class="inline-flex gap-1 items-center px-2 h-6 text-xs font-semibold rounded-lg ms-auto shrink-0 bg-accent text-accent-content" x-show="waiting()" x-cloak>
+			<i class="ti ti-hand-finger" aria-hidden="true"></i>{{ __('Your turn') }}
+		</span>
 	</div>
 	<div class="text-xs text-content-dimmed truncate" x-show="missionId && profile()?.mcp_connections?.length"
 		x-text="`{{ __('Uses: :names')|e('js') }}`.replace(':names', (profile()?.mcp_connections || []).join(', '))"></div>
 
 	<div class="flex flex-col gap-2 min-w-0 ps-8" x-show="missionId || unavailableReason() || error || ['dismissed', 'expired', 'load_failed'].includes(phase())">
+		{# A.1.1 (22/11) : où il en est en une phrase, son plan coché, sa dépense sur son budget. #}
+		<template x-if="missionId && stateLine()">
+			<p class="text-sm" x-text="stateLine()"></p>
+		</template>
+		<template x-if="missionId && plan().length > 0 && !['succeeded', 'failed', 'cancelled', 'gone'].includes(phase())">
+			<ul class="flex flex-col gap-0.5 m-0 p-0 list-none" data-testid="agent-plan">
+				<template x-for="(step, index) in plan()" :key="index">
+					<li class="flex gap-2.5 items-center px-2 min-h-7 text-sm rounded-lg"
+						:class="{ 'bg-intermediate font-semibold': step.status === 'doing', 'font-semibold': step.status === 'waiting', 'text-content-dimmed': ['done', 'skipped', 'todo'].includes(step.status) }">
+						<i class="w-4 text-center ti shrink-0" :class="planIcon(step)" aria-hidden="true"></i>
+						<span class="min-w-0 truncate" x-text="step.label" :title="step.note || step.label"></span>
+					</li>
+				</template>
+			</ul>
+		</template>
+		<template x-if="missionId && budgetLine()">
+			<div class="flex gap-2.5 items-center text-xs text-content-dimmed" data-testid="agent-budget">
+				<span class="shrink-0 tabular-nums" x-text="budgetLine().text"></span>
+				<span class="overflow-hidden h-1.5 rounded-full grow bg-line-dimmed"><span class="block h-full rounded-full bg-content" :style="`width:${budgetLine().percent}%`"></span></span>
+			</div>
+		</template>
 		{# Son déroulé : la ligne d'activité V5, repliable, vivante pendant le travail. #}
 		<template x-if="group.steps.length > 0 || phase() === 'running' || phase() === 'loading'">
 			<div>
