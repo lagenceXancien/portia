@@ -52292,3 +52292,17 @@ msgstr "Aucun"
 msgctxt "button"
 msgid "Create the routine"
 msgstr "Créer la routine"
+
+msgctxt "heading"
+msgid "New assistant"
+msgstr "Nouvel assistant"
+
+msgctxt "label"
+msgid "Its role in one sentence"
+msgstr "Son rôle en une phrase"
+
+msgid "Seen by the people who use it."
+msgstr "Visible par les personnes qui l'utilisent."
+
+msgid "What it does, how it speaks, what it must avoid."
+msgstr "Ce qu'il fait, comment il parle, ce qu'il doit éviter."
