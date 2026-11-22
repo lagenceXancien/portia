@@ -102,12 +102,9 @@
          wavy rule, then the templates. #}
       <div class="group/list" data-state="initial" :data-state="listState()">
         <div class="hidden flex-col gap-8 group-data-[state=empty]/list:flex">
-          <div class="flex flex-col gap-4 items-center py-8 text-center">
-            <svg class="text-content-dimmed" width="72" height="72" viewBox="0 0 72 72" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="36" cy="40" r="24"/><path d="M30 8h12M36 8v8M54 20l4-4M36 40V27M36 40l9 6"/><path d="M20 40h3M49 40h3M36 56v-3" opacity=".5"/>
-            </svg>
+          <div class="flex flex-col gap-4 items-center text-center">
             <template x-if="!isFiltered">
-              <p class="text-content-dimmed">{{ __('No routines yet.') }}</p>
+              <div>{% include "sections/empty.twig" with { title: p__('heading', 'No Routine yet'), message: __('A Routine is a task Portia does on its own, at a set time. Start from a template below, or create your own.'), action: { click: 'openRoutineForm()', label: p__('button', 'New routine') } } %}</div>
             </template>
             <template x-if="isFiltered">
               <div class="flex flex-col gap-2 items-center">
@@ -118,7 +115,7 @@
           </div>
           <template x-if="!isFiltered">
             <div class="flex flex-col gap-6">
-              <svg class="w-full h-2 text-line" aria-hidden="true"><defs><pattern id="routines-wave" width="16" height="8" patternUnits="userSpaceOnUse"><path d="M0 4q4-4 8 0t8 0" fill="none" stroke="currentColor" stroke-width="1.5"/></pattern></defs><rect width="100%" height="8" fill="url(#routines-wave)"/></svg>
+              <h3 class="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('heading', 'Templates') }}</h3>
               <div class="-mx-3">{{ templates_grid }}</div>
             </div>
           </template>

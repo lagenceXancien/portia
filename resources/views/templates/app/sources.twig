@@ -56,12 +56,6 @@ list("/sources",
 		</div>
 	</div>
 
-	<template x-if="$store.workspace.is_personal">
-		<section class="box grid gap-2" data-density="comfortable">
-			<h2>{{ __('SharePoint sources') }}</h2>
-			<p class="text-sm text-content-dimmed">{{ __('SharePoint knowledge is available in shared workspaces. Personal files and links are still available below.') }}</p>
-		</section>
-	</template>
 
 	{# Adding SharePoint: V5's add-source modal pattern, opened from the "+"
 	   menu or by the /app/sources?add=sharepoint deep link. #}
@@ -431,7 +425,7 @@ list("/sources",
 	{# List #}
 	<div class="group/list" data-state="initial" :data-state="state">
 		<div class="hidden group-data-[state=empty]/list:block">
-			{% include "sections/empty.twig" with { title: p__('heading', 'Empty result set'), message: __('There are no sources yet.'), reset: __('There are no source matching your search.') } %}
+			{% include "sections/empty.twig" with { title: p__('heading', 'No source yet'), message: __('Add a file or a web page: Portia reads it to answer you, in every conversation.'), reset: __('There are no source matching your search.'), action: { click: "modal.open('new-file-source-modal')", label: p__('button', 'Add a file') } } %}
 		</div>
 
 		<ul class="text-sm group-data-[state=empty]/list:hidden flex flex-col gap-0.5">
