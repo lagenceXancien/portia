@@ -52306,3 +52306,6 @@ msgstr "Visible par les personnes qui l'utilisent."
 
 msgid "What it does, how it speaks, what it must avoid."
 msgstr "Ce qu'il fait, comment il parle, ce qu'il doit éviter."
+
+msgid "Created from this meeting"
+msgstr "Créée depuis cette réunion"
