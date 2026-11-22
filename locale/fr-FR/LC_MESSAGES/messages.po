@@ -1961,7 +1961,7 @@ msgstr "Charger plus"
 #: /resources/views/templates/app/library/videos.twig:38
 msgctxt "heading"
 msgid "Empty result set"
-msgstr "Ensemble de résultats vide"
+msgstr "Aucun résultat"
 
 #: /resources/views/snippets/media-history.twig:101
 #: /resources/views/templates/app/library/images.twig:38
