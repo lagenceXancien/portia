@@ -25,7 +25,7 @@
 		{% if can_create|default(false) %}
 			<div class="px-2.5 pt-2 pb-1 mt-1 text-[11px] font-semibold tracking-wide uppercase border-t border-line-dimmed text-content-dimmed">{{ p__('heading', 'Add') }}</div>
 			<ul>
-				<li><label class="cursor-pointer menu-item" role="menuitem"><i class="ti ti-upload"></i>{{ p__('button', 'Files') }}<input type="file" class="hidden" multiple accept="image/*,video/*,.pdf,.doc,.docx,.odt,.txt,.md,.html" @change="importFiles($event.target.files); $event.target.value = ''"></label></li>
+				<li><label class="font-normal cursor-pointer menu-item" role="menuitem"><i class="ti ti-upload"></i>{{ p__('button', 'Files') }}<input type="file" class="hidden" multiple accept="image/*,video/*,.pdf,.doc,.docx,.odt,.txt,.md,.html" @change="importFiles($event.target.files); $event.target.value = ''"></label></li>
 				<li><button type="button" class="menu-item" role="menuitem" @click="openPicker()" data-testid="project-add-existing"><i class="ti ti-folder-symlink"></i>{{ p__('button', 'Creations already made') }}</button></li>
 				<li><button type="button" class="menu-item" role="menuitem" @click="openWebImport()"><i class="ti ti-world-plus"></i>{{ p__('button', 'Web page') }}</button></li>
 				<li><button type="button" class="menu-item" role="menuitem" @click="openCreateLink(null, 'source')" data-testid="project-add-link"><i class="ti ti-link"></i>{{ p__('button', 'Link a source or an assistant') }}</button></li>

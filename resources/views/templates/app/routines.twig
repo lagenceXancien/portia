@@ -104,7 +104,7 @@
         <div class="hidden flex-col gap-8 group-data-[state=empty]/list:flex">
           <div class="flex flex-col gap-4 items-center text-center">
             <template x-if="!isFiltered">
-              <div>{% include "sections/empty.twig" with { title: p__('heading', 'No Routine yet'), message: __('A Routine is a task Portia does on its own, at a set time: a summary in the morning, a watch every week.'), action: { click: 'openRoutineForm()', label: p__('button', 'New routine') } } %}</div>
+              <div>{% include "sections/empty.twig" with { title: p__('heading', 'No Routine yet'), message: __('Create the first one: Portia runs it on its own, at the time you choose.'), action: { click: 'openRoutineForm()', label: p__('button', 'New routine') } } %}</div>
             </template>
             <template x-if="isFiltered">
               <div class="flex flex-col gap-2 items-center">
