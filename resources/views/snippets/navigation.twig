@@ -162,7 +162,10 @@
 		{% for url in primary_urls %}{% if by_url[url] is defined %}{% set picked = picked|merge([by_url[url]]) %}{% endif %}{% endfor %}
 		{% set tools = [] %}
 		{% for url in tool_urls %}{% if by_url[url] is defined %}{% set tools = tools|merge([by_url[url]]) %}{% endif %}{% endfor %}
-		{% set moved = primary_urls|merge(tool_urls) %}
+		{# Navigation V2, lot 2.3: « Models » leaves the side bar. The page stays
+		   (the studios' model pickers lead to it); where the choice of a model
+		   lives for good is a decision still open in the backlog. #}
+		{% set moved = primary_urls|merge(tool_urls)|merge(['/app/models']) %}
 		{% set regrouped = {'v2_primary': {label: null, collapsible: false, items: picked}, 'v2_tools': {label: 'Tools', collapsible: true, items: tools}} %}
 		{% for key, section in sections|filter((section, key) => key != 'apps' or not (hide_apps|default(false))) %}
 			{% set rest = section.items|default([])|filter(item => item.url not in moved) %}
