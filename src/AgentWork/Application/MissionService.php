@@ -16,6 +16,9 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 
 final class MissionService
 {
+    /** A work still going: an Agent busy, or waiting for someone. */
+    public const LIVE = ['queued', 'running', 'waiting_user', 'waiting_approval', 'waiting_budget', 'reconciliation'];
+
     /**
      * What an Agent knows of a folder before it starts: its sources are only ids, and the folder's
      * reading tool is not in every profile. The « Analyste marché » of 24/10 could not even name the client.
@@ -26,9 +29,6 @@ final class MissionService
             . $folder->getType()->value . ', id ' . (string) $folder->getId() . ')';
         $facts = [
             'Résumé' => $folder->getSummary(),
-            'Secteur' => $folder->getClientIndustry(),
-            'Site web' => $folder->getClientWebsite(),
-            'Besoin principal' => $folder->getClientPrimaryNeed(),
         ];
         foreach ($facts as $label => $value) {
             if (trim((string) $value) !== '') {
@@ -132,9 +132,18 @@ final class MissionService
                 // Les actions choisies pour l'Agent, pas toutes celles de son modèle.
                 'tools' => array_values(array_intersect($published, $agent['definition']['tools'] ?? $published)),
             ], 'execution_profile' => $agent['execution_profile']]];
-            $selectedConnectors = is_array($input['connectors'] ?? null) ? $input['connectors'] : [];
+            // A routine names its connectors; a work someone launches (chat, by hand) takes the Agent's own,
+            // those the person connected (pilot « Nouveau prospect », 14/11: Outlook never reached the chat).
+            $selectedConnectors = is_array($input['connectors'] ?? null) ? $input['connectors']
+                : ($unattended ? [] : array_values((array) ($agent['definition']['connectors'] ?? [])));
             $input = array_replace($input, $version['payload']['definition']);
             $input['sources'] = $confirmedSources;
+            // Who launched it, by name: a mail it drafts is signed, not left « [Votre prénom et nom] » (14/11).
+            $launcher = trim($user->getFirstName()->value . ' ' . $user->getLastName()->value);
+            if (!$unattended && $launcher !== '') {
+                $input['instructions'] .= "\n\nThe person who launched this work is " . $launcher
+                    . '. Sign what you draft for them in their name, unless the instructions say otherwise.';
+            }
             // The Agent knows the position of whoever launched it (trou n°3).
             $position = $this->agentDefinitions->audience()->positionOf($workspace, $user);
             if ($position !== null) {
@@ -157,7 +166,7 @@ final class MissionService
             // Les connecteurs d'une routine (Gmail, Agenda…) : leurs actions rejoignent
             // celles de l'Agent pour cette exécution, liées à la connexion de la personne.
             if ($selectedConnectors !== [] && $this->connectors) {
-                $extra = $this->connectors->forRun($workspace, $user, $agent['definition']['connectors'] ?? [], $selectedConnectors, !$unattended && $triggerId !== 'agent_test');
+                $extra = $this->connectors->forRun($workspace, $user, $agent['definition']['connectors'] ?? [], $selectedConnectors, !$unattended && $triggerId !== 'agent_test', (array) ($agent['definition']['connector_actions'] ?? []));
                 $version['payload']['execution_profile']['profile']['tools'] = ($version['payload']['execution_profile']['profile']['tools'] ?? []) + $extra['tools'];
                 $input['tools'] = array_values(array_unique([...$input['tools'], ...array_keys($extra['tools'])]));
                 $input['connections'] = ($input['connections'] ?? []) + $extra['connections'];
@@ -246,6 +255,11 @@ final class MissionService
         if ($portiaAccess !== null) {
             $configuration['portia_access'] = $portiaAccess;
         }
+        if (isset($agent) && ($agent['definition']['gestures'] ?? []) !== []) {
+            $configuration['gestures'] = $agent['definition']['gestures'];
+            $configuration['gestures_ask'] = $agent['definition']['gestures_ask'] ?? [];
+            $configuration['run_budget'] = (float) ($agent['definition']['run_budget'] ?? MissionWaits::RUN_BUDGET);
+        }
         if ($mcpLeftOut !== []) {
             $configuration['mcp_left_out'] = $mcpLeftOut;
             $configuration['version_instructions'] .= "\nConnexions indisponibles pour ce travail : « " . implode(' », « ', array_column($mcpLeftOut, 'name'))
@@ -257,6 +271,8 @@ final class MissionService
         if ($mcpConnections !== []) { $configuration['mcp_connections'] = $mcpConnections; }
         // A run nobody watches (routine, admin's automated test): connector tools set to « ask » are left out.
         $configuration['unattended'] = $unattended;
+        // A dry run (lot 3, 15/11): the operation gateway notes each change instead of making it.
+        $configuration['dry_run'] = ($input['dry_run'] ?? false) === true;
         // L'échange précédent du même fil : gardé dans la configuration, une reprise le conserve.
         $configuration['conversation_context'] = mb_substr(trim((string) ($input['conversation_context'] ?? '')), -12000);
         if (\AgentWork\Domain\Provider::profile($modelProfile) === \AgentWork\Domain\Provider::ANTHROPIC) { $configuration['provider_account'] = 'anthropic_application'; }
@@ -429,7 +445,7 @@ final class MissionService
         });
     }
 
-    public function visible(WorkspaceEntity $workspace, UserEntity $user, int $offset = 0, string $query = '', int $limit = 50, bool $withoutChat = false, ?string $conversationId = null): array
+    public function visible(WorkspaceEntity $workspace, UserEntity $user, int $offset = 0, string $query = '', int $limit = 50, bool $withoutChat = false, ?string $conversationId = null, bool $waitingForMe = false, bool $atWork = false): array
     {
         $result = [];
         $matched = 0;
@@ -443,6 +459,12 @@ final class MissionService
                 // Le panneau d'une conversation ne veut que ses propres demandes.
                 if ($conversationId !== null && ($mission['payload']['conversation_id'] ?? null) !== $conversationId) { continue; }
                 if ($query !== '' && mb_stripos($mission['payload']['prompt'], $query) === false) { continue; }
+                // « My tasks » (A.1.2): the Agents waiting for this reader; a process step's question is already a task.
+                if ($waitingForMe && (!in_array($mission['status'], ['waiting_approval', 'waiting_user', 'waiting_budget'], true)
+                    || $mission['owner_id'] !== (string) $user->getId() || ($mission['payload']['created_by_trigger'] ?? '') === 'process')) { continue; }
+                // « Agents at work » (A.1.3): this reader's Agents, live or ended within seven days.
+                if ($atWork && ($mission['owner_id'] !== (string) $user->getId() || ($mission['payload']['created_by_trigger'] ?? '') === 'process'
+                    || (!in_array($mission['status'], self::LIVE, true) && (int) ($mission['payload']['finished_at'] ?? $mission['created_at']) < time() - 7 * 86400))) { continue; }
                 // Le contrôle d'accès interroge la base : après les filtres, pas sur les 91 travaux de l'espace (27/09).
                 $this->access->assert($mission, $workspace, $user);
                 if ($matched++ < $offset) { continue; }
@@ -514,13 +536,7 @@ final class MissionService
         }
         if ($type === 'mcp_call') {
             // Les actions intégrées se lisent par leur libellé, pas « Claude · deposit_deliverable ».
-            $label = match ($item['name'] ?? '') {
-                MissionTools::DELIVERABLE => MissionTools::deliverable()['label'],
-                MissionTools::ELICITATION => MissionTools::elicitation()['label'],
-                MissionTools::PAGE_READ, MissionTools::PAGE_WRITE => MissionTools::PAGE_LABELS[$item['name']],
-                MissionTools::TRACKING => MissionTools::TRACKING_LABEL,
-                default => $item['label'] ?? trim(($item['server_label'] ?? '') . ' · ' . ($item['name'] ?? ''), " ·"),
-            };
+            $label = MissionTools::label((string) ($item['name'] ?? '')) ?? $item['label'] ?? trim(($item['server_label'] ?? '') . ' · ' . ($item['name'] ?? ''), " ·");
             $output = $cut($item['output'] ?? '', 4000);
             // Une sortie coupée le dit, avec sa longueur réelle.
             $length = (int) ($item['output_length'] ?? mb_strlen(trim($text($item['output'] ?? ''))));
@@ -556,6 +572,7 @@ final class MissionService
             'finished_at' => $p['finished_at'] ?? null,
             // L'Agent qui fait ce travail : son visage et son rôle dans les Tâches du chat (25/09).
             'agent_id' => $p['configuration']['agent_definition_id'] ?? null,
+            'agent_label' => $p['configuration']['agent_label'] ?? null,
             'prompt' => $p['prompt'] ?? '', 'model' => $p['configuration']['model'] ?? null, 'credit_cap' => $p['credit_cap'] ?? null,
             // Un plafond signé ne grandit qu'avec un nouvel accord ; une tranche automatique, d'elle-même.
             'auto_budget' => !empty($p['auto_budget']),
@@ -602,9 +619,10 @@ final class MissionService
      * What the Agent is told when a work resumes (t25): the person adds a remark at most, never the brief again.
      * Resent as it was, the brief made a session with memory start over, and told a blank one nothing of what existed.
      */
-    public static function resumeMessage(string $brief, string $remark, bool $sameSession, bool $canReadWork): string
+    public static function resumeMessage(string $brief, string $remark, bool $sameSession, bool $canReadWork, bool $wake = false): string
     {
-        $remark = $remark !== '' ? "\n\nPrécision de la personne : " . $remark : '';
+        // Woken after a wait (lot 2, 14/11): what happened meanwhile, not a remark of the person's.
+        $remark = $remark !== '' ? ($wake ? "\n\n" : "\n\nPrécision de la personne : ") . $remark : '';
         if ($sameSession) {
             return 'Reprends ce travail là où il s’est arrêté et mène-le jusqu’à la livraison. Ce qui est déjà produit reste valable : ne le refais pas. '
                 . 'Si un outil t’a été refusé plus tôt, réessaie-le.' . $remark;
@@ -669,7 +687,7 @@ final class MissionService
                 && empty($mission['payload']['technical_restart_required'])
                 && MissionStore::fingerprint([$configuration['sources'], $configuration['connections']])
                     === MissionStore::fingerprint([$mission['payload']['sources'] ?? [], $mission['payload']['configuration']['connections'] ?? []]);
-            $message = self::resumeMessage($prompt, $remark, $same, in_array(MissionMedia::WORK, $configuration['tools'] ?? [], true));
+            $message = self::resumeMessage($prompt, $remark, $same, in_array(MissionMedia::WORK, $configuration['tools'] ?? [], true), ($input['wake'] ?? false) === true);
             // Rebuild only from the immutable profile already admitted for this
             // mission, never from old provider history or a newer catalogue row.
             $profile = $configuration['profile'] ?? null;

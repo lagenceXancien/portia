@@ -22,6 +22,10 @@ const tool = (icon, label, processing_label, display_param = null) => ({
 export const TOOLS = {
     call_agent: tool('ti-robot', __('Calls an agent'), __('Preparing the agent’s work…')),
     schedule_agent: tool('ti-clock', __('Suggests an automation'), __('Preparing the routine…')),
+    agent_sheet: tool('ti-robot', __('Writes an Agent’s sheet'), __('Writing the Agent’s sheet…')),
+    savoir_faire_sheet: tool('ti-book-2', __('Writes a savoir-faire'), __('Writing the savoir-faire…')),
+    process_sheet: tool('ti-route', __('Writes a process'), __('Writing the process…')),
+    workflow: tool('ti-route', __('Looked at the processes'), __('Working on the process…')),
     deposit_deliverable: tool('ti-file-check', __('Deliverable saved'), __('Saving the deliverable…'), 'filename'),
     generate_image: tool('ti-photo', __('Generated image'), __('Generating image...'), 'prompt'),
     generate_video: tool('ti-video', __('Generated video'), __('Generating video...'), 'prompt'),

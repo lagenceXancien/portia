@@ -12,7 +12,7 @@ use WorkFolder\Domain\Entities\WorkFolderEntity;
 
 /**
  * A process (trou n°13): blocks drawn on a canvas and joined by arrows, kept as a `process` record.
- * Blocks: start, task (a person's task), agent, approval (yes / no), client (the client's answer, yes / no),
+ * Blocks: start, task (a person's task), agent, approval (yes / no), client (an awaited answer, from anyone named, yes / no),
  * choice (a person picks one of named answers, 05/11), designate (a person picks who does what follows: that
  * person becomes a role later blocks give their work to, 05/11), if (decides yes or no alone from an answer of
  * the form at launch, 07/11), notify, wait, end. Checked here before it is
@@ -85,7 +85,7 @@ class ProcessTemplates
      */
     public const DRAFT = 'draft';
     /** What a draft keeps, unchecked: its words, cut to the lengths a published process allows. */
-    private const DRAFT_TEXT = ['name' => 120, 'description' => 500, 'source' => 8000, 'then' => 64, 'stage' => 60];
+    private const DRAFT_TEXT = ['name' => 120, 'description' => 500, 'source' => 8000, 'then' => 64];
     private const DRAFT_LISTS = ['nodes', 'edges', 'launched_by', 'ask', 'phases'];
     private const DRAFT_BYTES = 200000;
     private const WHO = ['position', 'user', 'launcher', 'role'];
@@ -103,15 +103,17 @@ class ProcessTemplates
      *
      * @return list<array<string, mixed>>
      */
-    public function all(string $workspaceId, bool $drafts = false): array
+    public function all(string $workspaceId, bool $drafts = false, string $ownDraftsOf = ''): array
     {
         $rows = [];
         foreach ($this->store->all(self::KIND, $workspaceId) as $row) {
-            if ($row['status'] === 'deleted' || (!$drafts && $row['status'] === self::DRAFT)) {
+            // 12/11: a member sees the drafts they started, never published yet, beside what is published.
+            $own = self::mayEdit($row, $ownDraftsOf, false);
+            if ($row['status'] === 'deleted' || (!$drafts && !$own && $row['status'] === self::DRAFT)) {
                 continue;
             }
-            $view = self::view($row);
-            if (!$drafts) {
+            $view = self::view($row) + ['editable' => $drafts || $own];
+            if (!$drafts && !$own) {
                 unset($view['draft']);
             }
             $rows[] = $view;
@@ -213,8 +215,23 @@ class ProcessTemplates
 
     public static function view(array $row): array
     {
+        $payload = $row['payload'];
+        if (is_array($payload['starts'] ?? null) && array_key_exists('folder_type', $payload['starts'])) {
+            $payload['starts']['folder_type'] = self::folderType($payload['starts']);
+        }
+
         return ['id' => $row['id'], 'updated_at' => (int) $row['updated_at'], 'published' => ($row['status'] ?? '') !== self::DRAFT]
-            + $row['payload'];
+            + $payload;
+    }
+
+    /**
+     * Who may change a process (12/11): the workspace's managers, and a member for the draft they
+     * started as long as it was never published. Publishing stays the managers'.
+     */
+    public static function mayEdit(array $row, string $userId, bool $manages): bool
+    {
+        return $manages
+            || (($row['status'] ?? '') === self::DRAFT && $userId !== '' && ($row['owner_id'] ?? '') === $userId);
     }
 
     /** The drawing as it will be kept, or a ValidationException that says what to fix. */
@@ -247,8 +264,6 @@ class ProcessTemplates
             'ask' => $ask,
             // Starts alone (07/11): on an event of a folder, launched on that folder.
             'starts' => self::starts($input['starts'] ?? null),
-            // The stage of the folder (07/11): set at launch; a block may change it once it is over.
-            'stage' => mb_substr(trim((string) ($input['stage'] ?? '')), 0, 60),
             // Deadlines counted in working days (11/11): Saturdays and Sundays skipped.
             'working_days' => ($input['working_days'] ?? false) === true,
             // A deadline for a whole phase (08/11), and who is told once it is late.
@@ -257,7 +272,7 @@ class ProcessTemplates
     }
 
     /**
-     * What starts the process alone (07/11): a folder created (a client, a project, or any), a document added
+     * What starts the process alone (07/11): a folder created (a Projet, or any folder), a document added
      * to a folder, a meeting transcribed. Nothing: it is launched by hand.
      *
      * @return array{event: string, folder_type: string}|null
@@ -271,11 +286,10 @@ class ProcessTemplates
         if (!in_array($event, self::STARTS, true)) {
             return null;
         }
-        $type = (string) ($starts['folder_type'] ?? '');
         // Only in one folder (08/11): « RH / Fiches de poste », its names from the top, as they are shown.
         $inside = mb_substr(trim((string) ($starts['in'] ?? ''), " \t\n/"), 0, 120);
 
-        return ['event' => $event, 'folder_type' => in_array($type, ['client', 'project'], true) ? $type : '']
+        return ['event' => $event, 'folder_type' => self::folderType($starts)]
             + ($inside === '' ? [] : ['in' => $inside]);
     }
 
@@ -362,13 +376,23 @@ class ProcessTemplates
         return array_values($kept);
     }
 
+    /**
+     * Which folders a « folder created » start listens to: « top » for a Projet only (at the top or in a team),
+     * empty for any. Lot 1 of « Projets » (18/11): a start saved as « a client » is read as « a Projet », one
+     * saved as « a project » as any folder, so no stored process needs rewriting.
+     */
+    public static function folderType(mixed $starts): string
+    {
+        $type = is_array($starts) ? (string) ($starts['folder_type'] ?? '') : '';
+
+        return in_array($type, ['top', 'client'], true) ? 'top' : '';
+    }
+
     /** Whether a process that starts alone starts on this event of this folder (07/11, 08/11). */
     public static function startsOn(mixed $starts, string $event, WorkFolderEntity $folder): bool
     {
-        $wanted = is_array($starts) ? (string) ($starts['folder_type'] ?? '') : '';
-
         return is_array($starts) && ($starts['event'] ?? '') === $event
-            && ($wanted === '' || $wanted === $folder->getType()->value)
+            && (self::folderType($starts) === '' || $folder->isProjet())
             && self::inside($folder, (string) ($starts['in'] ?? ''), $event === RoutineEvents::FOLDER_CREATED);
     }
 
@@ -482,12 +506,11 @@ class ProcessTemplates
 
     private static function config(string $type, array $config, string $label): array
     {
-        $stage = $type === 'start' ? '' : mb_substr(trim((string) ($config['stage'] ?? '')), 0, 60);
         // The phase it belongs to (07/11): a name shared by the blocks it groups.
         $phase = $type === 'start' ? '' : mb_substr(trim((string) ($config['phase'] ?? '')), 0, 60);
 
         return self::block($type, $config, $label) + self::followUps($type, $config, $label)
-            + ($stage === '' ? [] : ['stage' => $stage]) + ($phase === '' ? [] : ['phase' => $phase]);
+            + ($phase === '' ? [] : ['phase' => $phase]);
     }
 
     /**
@@ -807,13 +830,16 @@ class ProcessTemplates
      */
     private static function clientConfig(array $config): array
     {
+        // Whose answer it is (19/11): anyone the process names, « the client » being only one of them.
+        $from = mb_substr(trim((string) ($config['from'] ?? '')), 0, 60);
+        $named = $from === '' ? [] : ['from' => $from];
         $due = max(0, min(365, (int) ($config['due_days'] ?? 0)));
         if ($due === 0) {
-            return [];
+            return $named;
         }
         $silent = (string) ($config['silent'] ?? '');
 
-        return ['due_days' => $due] + (in_array($silent, ['yes', 'no', 'refused'], true) ? ['silent' => $silent] : []);
+        return $named + ['due_days' => $due] + (in_array($silent, ['yes', 'no', 'refused'], true) ? ['silent' => $silent] : []);
     }
 
     private static function askConfig(array $config, string $label): array
@@ -841,7 +867,7 @@ class ProcessTemplates
             }
         }
         $team = mb_substr(trim((string) ($config['team'] ?? '')), 0, 60);
-        if ($subfolders === [] && $team === '' && trim((string) ($config['stage'] ?? '')) === '') {
+        if ($subfolders === [] && $team === '') {
             throw new ValidationException(__('Say what “:label” does to the folder.', [':label' => $label]), 'nodes');
         }
 
@@ -1022,32 +1048,6 @@ class ProcessTemplates
         }
 
         return $body;
-    }
-
-    /**
-     * The folder stages the processes set (08/11), each once: a process's stage at launch, then those of its
-     * blocks, in the order its arrows reach them.
-     *
-     * @return list<string>
-     */
-    public static function stages(array $processes): array
-    {
-        $stages = [];
-        foreach ($processes as $process) {
-            $nodes = array_column((array) ($process['nodes'] ?? []), null, 'id');
-            $start = array_key_first(array_filter($nodes, static fn (array $node): bool => $node['type'] === 'start'));
-            $found = [(string) ($process['stage'] ?? '')];
-            foreach (array_keys($start === null ? [] : self::reachable((string) $start, $process['edges'] ?? [])) as $nodeId) {
-                $found[] = (string) ($nodes[$nodeId]['config']['stage'] ?? '');
-            }
-            foreach ($found as $stage) {
-                if ($stage !== '' && !in_array($stage, $stages, true)) {
-                    $stages[] = $stage;
-                }
-            }
-        }
-
-        return $stages;
     }
 
     /** @return array<string, true> in the order they are reached */

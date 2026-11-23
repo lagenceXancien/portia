@@ -85,6 +85,8 @@ final class ConsumptionResource
             'by_kind' => array_map(fn ($kind, $credits) => ['kind' => $kind, 'credits' => $round($credits)], array_keys($summary['by_kind']), $summary['by_kind']),
             'by_member' => $members ? array_map(fn ($id, $credits) => ['id' => $id ?: null, 'name' => $people[$id] ?? null, 'credits' => $round($credits)],
                 array_keys($summary['by_member']), $summary['by_member']) : null,
+            'by_month' => array_map(fn ($month, $credits) => ['month' => (string) $month, 'credits' => $round($credits)],
+                array_keys($summary['by_month']), $summary['by_month']),
             'top' => array_map(function (array $e) use ($viewer, $round, $members, $people): array {
                 $shown = self::readable($e, $viewer);
                 $private = $shown['title'] === '' && $e['title'] !== '';

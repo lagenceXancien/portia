@@ -35,8 +35,8 @@ use WorkFolder\Domain\ValueObjects\WorkFolderType;
 class ProcessRuns
 {
     public const KIND = 'process_run';
-    /** Where a folder stands (07/11), set by its processes: one record per folder. */
-    public const STAGE = 'folder_stage';
+    /** Beside a run: the conversation one person follows it in, when they did not launch it (20/11). */
+    public const THREAD = 'process_thread';
     /** « For each » reached its number of items over (08/11): the others close, the process goes on. */
     private const ENOUGH = '~enough';
     /** A block started this many times in one run is a loop no one is answering: the run stops. */
@@ -55,12 +55,14 @@ class ProcessRuns
         private UserRepositoryInterface $users,
         private WorkFolderTaskRepositoryInterface $tasks,
         private ?\AgentWork\Application\MissionSourceEvents $missionEvents = null,
+        private ?\AgentWork\Infrastructure\Chat\WorkflowThread $threads = null,
     ) {
     }
 
     /**
      * @param array<string, string> $answers the form filled at launch, by question; or those of the run before
      * @param bool $alone started by an event of the folder (07/11): no one chose it, no form was filled
+     * @param string $conversationId the Chat conversation it was launched from (lot 11): where it is followed
      *
      * @SuppressWarnings(PHPMD.BooleanArgumentFlag)
      */
@@ -71,9 +73,14 @@ class ProcessRuns
         int $chain = 0,
         array $answers = [],
         bool $alone = false,
+        string $conversationId = '',
     ): array {
         $workspaceId = (string) $folder->getWorkspace()->getId();
-        $process = $this->templates->get($processId, $workspaceId)['payload'];
+        $row = $this->templates->get($processId, $workspaceId);
+        $process = $row['payload'];
+        // Started alone (16/11): its Agents work for whoever wrote the process, not for the member who
+        // happened to create the folder — Sana's client started nothing, the Agent being opened to Yves only.
+        $agentsAs = $alone ? $this->author($row) ?? $launcher : $launcher;
         // « Launched by » (07/11) holds for whoever launches by hand; a process that follows another starts anyway.
         if ($chain === 0 && !$alone && !$this->mayLaunch($process, $folder, $launcher)) {
             throw new ValidationException(__('This process is launched by other people.'), 'id');
@@ -86,7 +93,7 @@ class ProcessRuns
             throw new ValidationException($message, 'id');
         }
         try {
-            $this->steps->assertAgents($process['nodes'], $folder, $launcher);
+            $this->steps->assertAgents($process['nodes'], $folder, $agentsAs);
         } catch (Throwable $error) {
             $message = __('An Agent of this process cannot work on its own yet.');
             throw new ValidationException($message, 'id', previous: $error);
@@ -103,17 +110,17 @@ class ProcessRuns
             'then' => (string) ($process['then'] ?? ''), 'chain' => $chain,
             'answers' => self::answered((array) ($process['ask'] ?? []), $answers, $chain === 0 && !$alone),
             'alone' => $alone,
-        ];
+        ] + ($agentsAs === $launcher ? [] : ['agents_as' => (string) $agentsAs->getId()])
+            + ($conversationId === '' ? [] : ['conversation_id' => $conversationId]);
         $key = 'process-run:' . bin2hex(random_bytes(8));
         $owner = (string) $launcher->getId();
         $folderId = (string) $folder->getId();
         $run = $this->store->create(self::KIND, $workspaceId, $owner, $key, $payload, $folderId, 'active');
+        $run = $this->threadOf($run, $conversationId, (string) $process['name'], $taskFolder, $launcher, $chain);
         // Seen on the recette (09/11): the cron took the run between its creation and its first step, found no
         // step, closed it as done, and the launch's own save then failed. The run is held while it starts.
         $lease = $this->store->claim($run['id'], 120);
         try {
-            $this->stage($run, (string) ($process['stage'] ?? ''));
-
             return $this->advance($this->activate($run, (string) $start, $folder, $taskFolder, $launcher));
         } finally {
             if ($lease !== null) {
@@ -145,7 +152,38 @@ class ProcessRuns
                 $this->launch($process['id'], $folder, $launcher, alone: true);
             } catch (Throwable $error) {
                 error_log('process ' . $process['id'] . ' did not start alone: ' . $error->getMessage());
+                $this->toldNotStarted($process, $folder, $error);
             }
+        }
+    }
+
+    /** The person who wrote the process, while still a member; null otherwise. */
+    private function author(array $row): ?UserEntity
+    {
+        try {
+            return $this->users->ofId(new Id((string) ($row['owner_id'] ?? '')));
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /** A process that could not start alone says so to whoever wrote it (16/11): it failed in silence before. */
+    private function toldNotStarted(array $process, WorkFolderEntity $folder, Throwable $error): void
+    {
+        $name = (string) ($process['name'] ?? '');
+        try {
+            // The list's rows carry no author: the process itself does.
+            $author = $this->author($this->templates->get((string) $process['id'], (string) $folder->getWorkspace()->getId()));
+            if ($author === null) {
+                return;
+            }
+            $this->steps->tell($author, $folder, static fn (): string => sprintf(
+                __('The process “%s” could not start on its own on this folder: %s'),
+                $name,
+                $error instanceof ValidationException ? $error->getMessage() : __('an error stopped it.'),
+            ));
+        } catch (Throwable $told) {
+            error_log('process not started, not told: ' . $told->getMessage());
         }
     }
 
@@ -196,102 +234,86 @@ class ProcessRuns
         return null;
     }
 
-    /** The stage of the run's folder (07/11): the last one a process set, with the process that set it. */
-    private function stage(array $run, string $stage): void
-    {
-        if ($stage === '') {
-            return;
-        }
-        $payload = ['stage' => $stage, 'process' => $run['payload']['name'], 'at' => time()];
-        // The answers of the form go with the stage (11/11): they stay once the run is over, for the tracking sheet.
-        $answers = array_values(array_map(
-            static fn (array $answer): array => [
-                'label' => (string) $answer['label'], 'type' => (string) $answer['type'], 'value' => (string) $answer['value'],
-            ],
-            array_filter((array) ($run['payload']['answers'] ?? []), static fn (array $answer): bool => ($answer['value'] ?? '') !== ''),
-        ));
-        if ($answers !== []) {
-            $payload['answers'] = $answers;
-        }
-        $this->placed($run['workspace_id'], $run['owner_id'], (string) $run['payload']['folder_id'], $payload);
-    }
-
-    /**
-     * The stage of a folder set by hand (08/11), from the board: until a process sets another. Empty: none.
-     *
-     * @return array{stage: string, process: string, by: string, at: int}|null
-     */
-    public function setStage(WorkFolderEntity $folder, UserEntity $person, string $stage): ?array
-    {
-        $payload = [
-            'stage' => mb_substr(trim($stage), 0, 60), 'process' => '',
-            'by' => trim($person->getFirstName()->value . ' ' . $person->getLastName()->value), 'at' => time(),
-        ];
-        $this->placed(
-            (string) $folder->getWorkspace()->getId(),
-            (string) $person->getId(),
-            (string) $folder->getId(),
-            $payload,
-        );
-
-        return $this->stageOf($folder);
-    }
-
-    /** The one record that says where a folder stands, created or rewritten. */
-    private function placed(string $workspaceId, string $ownerId, string $folderId, array $payload): void
-    {
-        $key = 'folder-stage:' . $folderId;
-        $mark = $payload['stage'] === '' ? [] : [['stage' => $payload['stage'], 'at' => $payload['at']]];
-        $first = $payload + ['history' => $mark];
-        $record = $this->store->create(self::STAGE, $workspaceId, $ownerId, $key, $first, $folderId, 'active');
-        $kept = $record['payload'];
-        if ($kept === $first) {
-            return;
-        }
-        // The date of each stage reached (11/11), in order; a folder placed before that starts from where it stood.
-        $before = ($kept['stage'] ?? '') === '' ? [] : [['stage' => $kept['stage'], 'at' => (int) ($kept['at'] ?? 0)]];
-        $history = array_values((array) ($kept['history'] ?? $before));
-        $last = $history === [] ? null : $history[array_key_last($history)]['stage'];
-        if ($mark !== [] && $last !== $payload['stage']) {
-            $history[] = $mark[0];
-        }
-        $record['payload'] = $payload
-            + (isset($kept['answers']) ? ['answers' => $kept['answers']] : [])
-            + ['history' => array_slice($history, -40)];
-        $this->store->save($record);
-    }
-
-    /** @return array{stage: string, process: string, at: int}|null where the folder stands, if anyone said */
-    public function stageOf(WorkFolderEntity $folder): ?array
-    {
-        $workspaceId = (string) $folder->getWorkspace()->getId();
-        $record = $this->store->byKey(self::STAGE, $workspaceId, 'folder-stage:' . $folder->getId());
-
-        return ($record['payload']['stage'] ?? '') === '' ? null : $record['payload'];
-    }
-
     /**
      * Where each process runs and when it was last launched (lot 6 of the redesign, 09/11): the list of the
      * processes says it in its « Running » and « Last launch » columns.
      *
      * @return array<string, array{running: int, last_run_at: ?int}>
      */
-    public function figures(string $workspaceId): array
+    public function figures(string $workspaceId, ?string $me = null): array
     {
         // ponytail: the 500 latest runs; a process last launched before them reads as never launched.
-        return self::countRuns($this->store->list(self::KIND, $workspaceId, null, 500));
+        return self::countRuns($this->store->list(self::KIND, $workspaceId, null, 500), $me);
+    }
+
+    /**
+     * The runs under way that concern « $me » (lot 11.3 of « Projets », the Chat's home): launched by them, or with a
+     * step waiting for them; newest first.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function mine(string $workspaceId, string $me, int $limit = 10): array
+    {
+        $mine = [];
+        // ponytail: among the 500 latest runs, as figures(); an older run under way is not listed.
+        foreach ($this->store->list(self::KIND, $workspaceId, null, 500) as $run) {
+            if (!in_array($run['status'], ['active', 'blocked'], true)) {
+                continue;
+            }
+            if (($run['payload']['launcher_id'] ?? '') === $me || self::waitsFor($run, $me)) {
+                $mine[] = $run;
+            }
+            if (count($mine) >= $limit) {
+                break;
+            }
+        }
+
+        return $mine;
+    }
+
+    /** A step of the run under way waits for « $me », alone or among others (06/11). */
+    public static function waitsFor(array $run, string $me): bool
+    {
+        if (($run['status'] ?? '') !== 'active') {
+            return false;
+        }
+        foreach ((array) ($run['payload']['steps'] ?? []) as $step) {
+            $for = (array) ($step['assignees'] ?? [$step['assignee'] ?? null]);
+            if (($step['status'] ?? '') === 'active' && in_array($me, $for, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Its steps, each one under way with its next reminder (lot 4, 16/11): the folder says « reminder on … ». */
+    private static function withReminders(array $run): array
+    {
+        $steps = (array) $run['payload']['steps'];
+        foreach ($steps as $nodeId => $step) {
+            $node = $run['payload']['nodes'][$nodeId] ?? null;
+            if (($step['status'] ?? '') === 'active' && $node !== null && $run['status'] === 'active') {
+                $steps[$nodeId]['remind_at'] = ProcessSteps::nextReminder($run, $node, $step);
+            }
+        }
+
+        return $steps;
     }
 
     /**
      * The folders each process runs on now, and its latest launch.
      *
      * @param iterable<array<string, mixed>> $runs
-     * @return array<string, array{running: int, last_run_at: ?int}>
+     * And the steps under way that wait for « $me » (lot 4, 16/11): « Ce qui m'attend ».
+     *
+     * @return array<string, array{running: int, last_run_at: ?int, for_me: int}>
      */
-    public static function countRuns(iterable $runs): array
+    public static function countRuns(iterable $runs, ?string $me = null): array
     {
         $folders = [];
         $last = [];
+        $mine = [];
         foreach ($runs as $run) {
             $processId = (string) ($run['payload']['process_id'] ?? '');
             if ($processId === '') {
@@ -301,38 +323,20 @@ class ProcessRuns
             if (in_array($run['status'] ?? '', ['active', 'blocked'], true)) {
                 $folders[$processId][(string) ($run['payload']['folder_id'] ?? $run['parent_id'] ?? '')] = true;
             }
+            foreach ($me !== null && ($run['status'] ?? '') === 'active' ? (array) ($run['payload']['steps'] ?? []) : [] as $step) {
+                $for = (array) ($step['assignees'] ?? [$step['assignee'] ?? null]);
+                if (($step['status'] ?? '') === 'active' && in_array($me, $for, true)) {
+                    $mine[$processId] = ($mine[$processId] ?? 0) + 1;
+                }
+            }
             $last[$processId] = max($last[$processId] ?? 0, (int) ($run['created_at'] ?? 0));
         }
         $out = [];
         foreach ($folders as $processId => $under) {
-            $out[$processId] = ['running' => count($under), 'last_run_at' => $last[$processId] ?: null];
+            $out[$processId] = ['running' => count($under), 'last_run_at' => $last[$processId] ?: null, 'for_me' => $mine[$processId] ?? 0];
         }
 
         return $out;
-    }
-
-    /**
-     * Where each folder of the workspace stands (08/11), for the board by stage: the stages in the order the
-     * processes set them, and the folders under each.
-     *
-     * @return array{stages: list<string>, folders: array<string, array{stage: string, process: string, at: int}>}
-     */
-    public function board(string $workspaceId): array
-    {
-        $folders = [];
-        foreach ($this->store->list(self::STAGE, $workspaceId, null, 500) as $record) {
-            if (($record['payload']['stage'] ?? '') !== '') {
-                $folders[(string) $record['parent_id']] = $record['payload'];
-            }
-        }
-        $stages = ProcessTemplates::stages($this->templates->all($workspaceId));
-        foreach ($folders as $where) {
-            if (!in_array($where['stage'], $stages, true)) {
-                $stages[] = $where['stage'];
-            }
-        }
-
-        return ['stages' => $stages, 'folders' => $folders];
     }
 
     /** Moves the run as far as it can go now, then saves it. */
@@ -353,6 +357,12 @@ class ProcessRuns
             }
         }
         $run = $this->followUps($run, $taskFolder, $launcher);
+        // An Agent step that asks (17/11): its question goes to the launcher as a task. Its trouble is never the run's.
+        try {
+            $this->steps->agentQuestions($run, $taskFolder, $launcher);
+        } catch (Throwable $error) {
+            error_log('process run ' . $run['id'] . ' question: ' . $error->getMessage());
+        }
         $was = $run['status'];
         $run['status'] = self::status($run);
         $run['next_at'] = time() + 60;
@@ -405,6 +415,49 @@ class ProcessRuns
         return in_array((string) $person->getId(), $allowedIds, true);
     }
 
+    /**
+     * The conversation where this person follows the run (decision 3 of lot 11, 20/11): whoever launched it, the one it
+     * was launched from; anyone else (a step waits for them, they work in the project), one of their own, opened in the
+     * run's project with its card the first time and kept for the next. Kept beside the run, never in it: the engine
+     * saves the run while it advances.
+     */
+    public function threadFor(array $run, UserEntity $person): ?string
+    {
+        $payload = $run['payload'];
+        $personId = (string) $person->getId();
+        $launched = (string) ($payload['conversation_id'] ?? '');
+        if ($personId === (string) ($payload['launcher_id'] ?? '') && $launched !== '') {
+            return $launched;
+        }
+        if ($this->threads === null) {
+            return null;
+        }
+        $key = $run['id'] . ':' . $personId;
+        $kept = $this->store->byKey(self::THREAD, (string) $run['workspace_id'], $key);
+        $conversationId = (string) ($kept['payload']['conversation_id'] ?? '');
+        if ($conversationId !== '' && $this->threads->isOf($conversationId, $person)) {
+            return $conversationId;
+        }
+        $project = $this->folders->ofId(new Id((string) $payload['task_folder_id']));
+        $conversationId = $this->threads->open($run['id'], (string) $payload['name'], $project, $person);
+        if ($kept === null) {
+            $this->store->create(self::THREAD, (string) $run['workspace_id'], $personId, $key, ['conversation_id' => $conversationId], $run['id'], 'done');
+        } else {
+            $kept['payload']['conversation_id'] = $conversationId;
+            $this->store->save($kept);
+        }
+
+        return $conversationId;
+    }
+
+    /** Before a project is chosen (the Chat's home): whether the process names this person among its launchers. */
+    public function mayOffer(array $process, \Workspace\Domain\Entities\WorkspaceEntity $workspace, UserEntity $person): bool
+    {
+        $whos = (array) ($process['launched_by'] ?? []);
+
+        return $whos === [] || $this->steps->names($whos, $workspace, $person);
+    }
+
     /** At its end, the process named as « then » starts on the same folder, by the same person (07/11). */
     private function follow(array $run, WorkFolderEntity $folder, UserEntity $launcher): array
     {
@@ -415,7 +468,8 @@ class ProcessRuns
         }
         try {
             $answers = array_column((array) ($run['payload']['answers'] ?? []), 'value', 'label');
-            $next = $this->launch($then, $folder, $launcher, $chain, $answers);
+            // It follows in the same conversation (lot 11.4 of « Projets »).
+            $next = $this->launch($then, $folder, $launcher, $chain, $answers, conversationId: (string) ($run['payload']['conversation_id'] ?? ''));
             $run['payload']['followed_by'] = $next['id'];
         } catch (Throwable $error) {
             error_log('process run ' . $run['id'] . ' then: ' . $error->getMessage());
@@ -426,12 +480,22 @@ class ProcessRuns
     }
 
     /** Yes or no on an approval step: by the person it was given to, or whoever launched the run. */
-    public function decide(array $run, string $nodeId, UserEntity $user, bool $approve, string $reason): array
+    /** @return null|array{to:string,subject:string,body:string} the mail this approval shows (lot 2, 15/11), if any */
+    public function approvalMail(array $run, string $nodeId, UserEntity $user): ?array
+    {
+        $mail = ((array) $this->waitingTask($run, $nodeId, 'approval', $user)->getMetadata())['process_mail'] ?? null;
+
+        return is_array($mail) ? $mail : null;
+    }
+
+    /** @param null|array{to:string,subject:string,body:string} $sent the mail sent with the approval, as sent */
+    public function decide(array $run, string $nodeId, UserEntity $user, bool $approve, string $reason, ?array $sent = null): array
     {
         $task = $this->waitingTask($run, $nodeId, 'approval', $user);
         $userId = (string) $user->getId();
         $metadata = (array) $task->getMetadata();
-        $task->setMetadata($metadata + ['process_reason' => mb_substr(trim($reason), 0, 1000), 'process_by' => $userId])
+        $task->setMetadata(($sent === null ? [] : ['process_mail_sent' => $sent + ['at' => time()]]) + $metadata
+            + ['process_reason' => mb_substr(trim($reason), 0, 1000), 'process_by' => $userId])
             ->setStatus($approve ? WorkFolderTaskStatus::DONE : WorkFolderTaskStatus::CANCELLED);
         $this->tasks->flush();
         // Given to several people (06/11): whoever answered no longer waits on this step.
@@ -776,8 +840,12 @@ class ProcessRuns
         return $run;
     }
 
-    /** @return list<array<string, mixed>> the folder's runs, newest first */
-    public function ofFolder(WorkFolderEntity $folder): array
+    /**
+     * @param ?UserEntity $viewer whoever reads them: the mail an approval waiting for them shows rides on its step
+     *                            (lot 11.2 of « Projets »), so the Chat's « À vous » sends it as the task card does
+     * @return list<array<string, mixed>> the folder's runs, newest first
+     */
+    public function ofFolder(WorkFolderEntity $folder, ?UserEntity $viewer = null): array
     {
         $workspaceId = (string) $folder->getWorkspace()->getId();
         $runs = $this->store->list(self::KIND, $workspaceId, (string) $folder->getId(), 20);
@@ -793,7 +861,35 @@ class ProcessRuns
         }
         usort($runs, static fn (array $left, array $right): int => $right['created_at'] <=> $left['created_at']);
 
-        return array_map($this->view(...), $runs);
+        return array_map(fn (array $run): array => $this->viewFor($run, $viewer), $runs);
+    }
+
+    /** A run's view, with the mail of each approval that waits for the viewer. */
+    private function viewFor(array $run, ?UserEntity $viewer): array
+    {
+        $view = $this->view($run);
+        if ($viewer === null || $run['status'] !== 'active') {
+            return $view;
+        }
+        $steps = (array) $view['steps'];
+        foreach ((array) ($run['payload']['steps'] ?? []) as $nodeId => $step) {
+            $node = $run['payload']['nodes'][$nodeId] ?? [];
+            if (($node['type'] ?? '') !== 'approval' || ($step['status'] ?? '') !== 'active') {
+                continue;
+            }
+            try {
+                $mail = $this->approvalMail($run, (string) $nodeId, $viewer);
+            } catch (Throwable) {
+                // Not the viewer's to answer: no mail to show them.
+                $mail = null;
+            }
+            if ($mail !== null) {
+                $steps[$nodeId] = (array) $steps[$nodeId] + ['mail' => $mail];
+            }
+        }
+        $view['steps'] = (object) $steps;
+
+        return $view;
     }
 
     /** @SuppressWarnings(PHPMD.StaticAccess) */
@@ -810,12 +906,37 @@ class ProcessRuns
                 $payload['nodes'],
             )),
             'edges' => $payload['edges'], 'answers' => $payload['answers'] ?? [], 'asked' => $payload['asked'] ?? [],
-            'steps' => (object) $payload['steps'], 'history' => array_slice($payload['history'], -50),
+            'steps' => (object) self::withReminders($run), 'history' => array_slice($payload['history'], -50),
             'started_at' => $payload['started_at'], 'updated_at' => (int) $run['updated_at'],
+            'conversation_id' => $payload['conversation_id'] ?? null,
         ];
     }
 
-    /** The tasks of a run go in a project: the folder itself, or a project made for the run beneath it. */
+    /**
+     * A run is followed in the Chat (lot 11.4 of « Projets »): launched there, it is already in its conversation; launched
+     * without one (a Routine, an event of the project), it opens its own in its project; one that follows another posts
+     * its card in that one's conversation. A conversation that cannot be made never stops the run.
+     */
+    private function threadOf(array $run, string $conversationId, string $name, WorkFolderEntity $project, UserEntity $person, int $chain): array
+    {
+        if ($this->threads === null || ($conversationId !== '' && $chain === 0)) {
+            return $run;
+        }
+        try {
+            if ($conversationId !== '') {
+                $this->threads->post($conversationId, $run['id'], $name, $project);
+            } else {
+                $conversationId = $this->threads->open($run['id'], $name, $project, $person);
+            }
+            $run['payload']['conversation_id'] = $conversationId;
+        } catch (Throwable $error) {
+            error_log('process run ' . $run['id'] . ' conversation: ' . $error->getMessage());
+        }
+
+        return $run;
+    }
+
+    /** The tasks of a run go in a project: the folder itself, or, on a team, a project made for the run in it. */
     private function taskFolder(WorkFolderEntity $folder, string $name, UserEntity $launcher): WorkFolderEntity
     {
         if ($folder->getType() === WorkFolderType::PROJECT) {
@@ -831,10 +952,10 @@ class ProcessRuns
                 parent: $folder,
             );
         } catch (Throwable $error) {
-            $message = __('A process starts on a client or a project.');
+            $message = __('A process starts on a project or a team.');
             throw new ValidationException($message, 'folder_id', previous: $error);
         }
-        // The client's routines hear the project a process opens, as one created by hand (27/10).
+        // The team's routines hear the project a process opens, as one created by hand (27/10).
         $this->missionEvents?->folderCreated($project);
 
         return $project;
@@ -1028,7 +1149,6 @@ class ProcessRuns
         $run['payload']['steps'][$nodeId]['port'] = $port;
         $run['payload']['steps'][$nodeId]['ended_at'] = time();
         $run['payload']['history'][] = ['node' => $nodeId, 'port' => $port, 'at' => time()];
-        $this->stage($run, (string) ($run['payload']['nodes'][$nodeId]['config']['stage'] ?? ''));
         $run = $this->closeRivals($run, $nodeId);
         foreach ($run['payload']['edges'] as $edge) {
             if ($edge['from'] === $nodeId && $edge['port'] === $port) {

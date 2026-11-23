@@ -32,7 +32,7 @@ modal-element {
    scrolling once the content genuinely outgrows the screen. Mobile keeps the
    bottom-sheet geometry. */
 .modal {
-  @apply p-6 pt-11 pb-[calc(1.5rem+env(safe-area-inset-bottom))] rounded-t-[2rem] md:rounded-[1.25rem] bg-main shadow-2xl
+  @apply p-6 pt-11 pb-[calc(1.5rem+env(safe-area-inset-bottom))] rounded-t-[2rem] md:rounded-window bg-main shadow-2xl
     fixed bottom-0 left-0 w-full max-h-[85dvh] overflow-auto overscroll-contain
 
     before:absolute before:top-4 before:left-1/2 before:-translate-x-1/2 before:w-[40px] before:h-1 before:bg-line before:rounded-full before:transform before:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] group-[[clicked]]/modal:before:scale-x-125
@@ -40,10 +40,10 @@ modal-element {
     md:max-h-[calc(100dvh-4rem)]
     md:overflow-auto
     md:before:hidden
-    md:p-8
-    md:pt-8
-    md:pb-8
-    md:w-[min(32.75rem,calc(100%_-_3rem))]
+    md:p-6
+    md:pt-6
+    md:pb-6
+    md:w-[min(33.75rem,calc(100%_-_3rem))]
     md:absolute
     md:-translate-x-1/2
     md:-translate-y-1/2
@@ -105,38 +105,48 @@ modal-element {
    what scrolls under it fades out. */
 .modal {
   --modal-pad-bottom: calc(1.5rem + env(safe-area-inset-bottom));
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--color-line) 60%, transparent),
-    0 2px 6px -2px rgb(16 24 40 / 0.08),
-    0 24px 56px -16px rgb(16 24 40 / 0.28);
+  /* Design system V2 (lot 8): the window shadow, the deepest of the four. */
+  box-shadow: var(--shadow-window);
   transition-property: opacity, transform, scale, visibility;
   transition-duration: 180ms;
   transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 
+  /* Header: a 17 px title, a 13 px line under it. */
   & h2 {
-    @apply text-xl leading-snug text-balance;
+    @apply text-[17px] leading-6 font-semibold text-balance;
   }
 
   & h2 + p {
-    @apply mt-1 text-sm font-normal text-content-dimmed;
+    @apply mt-1 text-[13px] leading-[19px] font-normal text-content-dimmed;
   }
 
+  /* Footer: the row of actions, last in the card, behind a hairline that runs
+     edge to edge; it sticks to the bottom while a long window scrolls. */
   & > :last-child:has(> .button, > button.button) {
-    @apply sticky z-10 pt-4 -mt-4 bg-main;
+    @apply sticky z-10 pt-3.5 -mx-6 px-6 bg-main border-t border-line;
     bottom: calc(-1 * var(--modal-pad-bottom));
     margin-bottom: calc(-1 * var(--modal-pad-bottom));
     padding-bottom: var(--modal-pad-bottom);
-
-    &::before {
-      content: '';
-      @apply absolute inset-x-0 bottom-full h-4 pointer-events-none bg-linear-to-t from-main to-transparent;
-    }
+    /* No white fade above it any more: it sat on the hairline and hid it. */
   }
 }
 
+/* The four widths of a window: s 420, m 540 (the default), l 720, xl 960. */
 @media (min-width: 48rem) {
   .modal {
-    --modal-pad-bottom: 2rem;
+    --modal-pad-bottom: 1.5rem;
+  }
+
+  .modal.modal-s {
+    width: min(26.25rem, calc(100% - 3rem));
+  }
+
+  .modal.modal-l {
+    width: min(45rem, calc(100% - 3rem));
+  }
+
+  .modal.modal-xl {
+    width: min(60rem, calc(100% - 3rem));
   }
 
   modal-element:not(.open) .modal {

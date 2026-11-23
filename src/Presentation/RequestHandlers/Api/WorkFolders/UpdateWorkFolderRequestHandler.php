@@ -34,11 +34,7 @@ class UpdateWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
             'name' => 'string',
             'summary' => 'string',
             'status' => 'string|in:active,archived',
-            'website' => 'sometimes|nullable|string',
-            'industry' => 'sometimes|nullable|string',
-            'primary_need' => 'sometimes|nullable|string',
             'brand_kit' => 'sometimes|nullable|array',
-            'monthly_budget' => 'sometimes|nullable|numeric|min:0',
         ]);
 
         $folder = $this->findWorkFolder($request, $this->folders, 'id', Permission::WORK_FOLDER_EDIT);
@@ -56,18 +52,6 @@ class UpdateWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
             $folder->setStatus(WorkFolderStatus::from($payload->status));
         }
 
-        if (property_exists($payload, 'website')) {
-            $folder->setClientWebsite($payload->website ?: null);
-        }
-
-        if (property_exists($payload, 'industry')) {
-            $folder->setClientIndustry($payload->industry ?: null);
-        }
-
-        if (property_exists($payload, 'primary_need')) {
-            $folder->setClientPrimaryNeed($payload->primary_need ?: null);
-        }
-
         // A client's brand kit (t13): colors, fonts, signature, legal lines, tone, files.
         if (property_exists($payload, 'brand_kit')) {
             $kit = json_decode(json_encode($payload->brand_kit ?? []), true) ?: [];
@@ -76,16 +60,6 @@ class UpdateWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
             $kit['loras'] = array_values(array_filter($folder->getBrandKit()['loras'], fn ($lora) => isset($keep[$lora['id']])));
             try { $folder->setBrandKit($kit); }
             catch (\InvalidArgumentException $error) { throw new \Presentation\Validation\ValidationException(\WorkFolder\Domain\ValueObjects\WorkFolderBrandKit::explain($error), 'brand_kit'); }
-        }
-
-        // A client's monthly budget (t29): money, so the workspace's owner or an admin sets it.
-        if (property_exists($payload, 'monthly_budget')) {
-            $workspace = $request->getAttribute(\Workspace\Domain\Entities\WorkspaceEntity::class);
-            $user = $request->getAttribute(\User\Domain\Entities\UserEntity::class);
-            if (!\Presentation\Resources\Api\ConsumptionResource::seesMembers($workspace, $user)) {
-                throw new \Presentation\Validation\ValidationException(__('Only the workspace owner can set a budget.'), 'monthly_budget');
-            }
-            $folder->setMonthlyCreditBudget($payload->monthly_budget === null || $payload->monthly_budget === '' ? null : (float) $payload->monthly_budget);
         }
 
         $this->folders->flush();

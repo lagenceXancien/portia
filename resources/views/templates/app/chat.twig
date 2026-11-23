@@ -57,6 +57,7 @@
 	own_delete_modal: false,
 	buttons: '/snippets/head/chat.twig',
 	actions: '/snippets/head/chat-actions.twig',
+	before: '/snippets/head/chat-project.twig',
 } %}
 {% set xdata %}
 chat(
@@ -109,7 +110,7 @@ chat(
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {
+	{% include "/snippets/details.twig" with { type: __('Conversation'), type_icon: 'ti-message',
 		ref: 'conversation',
 		insights: '/snippets/details/chat.twig',
 	} %}
@@ -123,22 +124,29 @@ chat(
 	<div class="hidden min-h-0 flex-col group-data-[key=work]/sidebar:flex grow" data-pane="work">
 		{% include "snippets/chat/side-panel.twig" %}
 	</div>
+
+	{# The sheet of an Agent the chat wrote (14/11), opened as soon as it proposes one. #}
+	{% include "snippets/chat/agent-sheet-pane.twig" %}
+	{% include "snippets/chat/savoir-faire-pane.twig" %}
+	{% include "snippets/chat/process-sheet-pane.twig" %}
 {% endblock %}
 
 {% block template %}
 	<div class="flex flex-col gap-4 grow">
-		<div class="relative" :class="conversation ? '' : 'flex justify-center my-auto'">
+		<div class="relative" :class="conversation ? '' : 'flex justify-center md:mt-auto md:mb-6'">
 			<template x-if="!conversation">
-				<div class="flex flex-col gap-6 my-10 text-center md:my-0" data-testid="chat-empty-state">
+				<div class="flex flex-col gap-6 my-10 w-full min-w-0 text-center md:my-0" data-testid="chat-empty-state">
+					{# What waits and what runs moved to the Projects page (23/11): the Chat's welcome is only for doing. #}
+					<template x-if="true">
+					<div class="flex flex-col gap-6">
 					<template x-if="assistant?.avatar">
 						<x-avatar :src="assistant.avatar" class="mx-auto size-16 private-grey"></x-avatar>
 					</template>
 
-					<template x-if="!assistant?.avatar">
-						<div class="mx-auto size-16 bg-linear-to-br from-[#00A6FB] to-[#006ABF] tool-icon">
-							<div class="bg-linear-to-br from-[#00A6FB] to-[#006ABF]"></div>
-							{% include "snippets/icons/chat.twig" %}
-						</div>
+					{# Chat V2 (23/11): no blue gradient tile (out of the DNA, cut under the head bar on a phone). An
+					   assistant without a picture gets a line icon on a neutral tile; the Chat itself greets the person. #}
+					<template x-if="assistant && !assistant.avatar">
+						<span class="grid place-items-center mx-auto rounded-[16px] size-14 bg-intermediate text-content-dimmed"><i class="text-3xl ti ti-message-dots"></i></span>
 					</template>
 
 					<div class="flex flex-col gap-2 items-center">
@@ -151,56 +159,43 @@ chat(
 
 						<template x-if="!assistant">
 							<div class="flex flex-col gap-1 items-center">
-								<h1>{{ p__('heading', 'Chat with AI') }}</h1>
-								<p class="text-lg font-light">
-									{{ __('Fast, smart, and always ready to assist.') }}
-								</p>
+								<h1>{{ __('Hello :name')|replace({ ':name': user.first_name|default('') })|trim }}</h1>
+								<p class="text-lg font-light text-content-dimmed">{{ __('What are we moving forward today?') }}</p>
 							</div>
 						</template>
 
-						{# L'équipe d'Agents, comme les visages de l'accueil d'Atoms (25/09). #}
-						<template x-if="!assistant && !$store.privateMode?.active && agents.length > 0">
-							<div class="flex gap-2 justify-center mt-2" data-testid="chat-agent-team">
-								<template x-for="agent in agents.slice(0, 8)" :key="agent.id">
-									<button type="button" class="rounded-full" @click="chooseAgent(agent.id); $nextTick(() => $refs.prompt?.focus())" x-tooltip="agent.role ? agent.name + ' · ' + agent.role : agent.name" :aria-label="agent.name">
-										<x-avatar :title="agent.name" :src="agent.avatar"></x-avatar>
-									</button>
-								</template>
-							</div>
-						</template>
-
+						{# The Agents' faces and the tools to connect left the empty Chat (23/11): a page for doing. #}
 						{% include "/snippets/private-note.twig" %}
 					</div>
+					</div>
+					</template>
+
+					{# « Automatique la prochaine fois » (lot 6, 16/11): the work an Agent just did, offered as a process once. #}
+					<template x-if="!assistant && !$store.privateMode?.active">
+						<div x-init="$store.processSheet?.loadOffer()">
+							<template x-if="$store.processSheet?.automateOffer">
+								<div class="flex flex-col gap-3 p-4 w-full max-w-xl box" data-testid="automate-offer">
+									<div class="flex gap-3 items-start">
+										<i class="text-xl ti ti-bolt text-content-dimmed"></i>
+										<div class="flex flex-col gap-1 min-w-0 text-sm">
+											<span class="font-medium" x-text="$store.processSheet.automateOffer.agent ? '{{ __('You just did with :name:')|e('js') }}'.replace(':name', $store.processSheet.automateOffer.agent) : '{{ __('You just did:')|e('js') }}'"></span>
+											<span class="text-content-dimmed" x-text="$store.processSheet.automateOffer.did.join(' · ')"></span>
+											<span>{{ __('Make it happen on its own next time?') }}</span>
+										</div>
+									</div>
+									<div class="flex gap-2 justify-end">
+										<button type="button" class="button button-sm button-outline" @click="$store.processSheet.answerOffer()">{{ p__('button', 'Not now') }}</button>
+										<button type="button" class="button button-sm" data-testid="automate-offer-yes"
+											@click="prompt = $store.processSheet.offerMessage(); $store.processSheet.answerOffer(); $nextTick(() => submit())">{{ p__('button', 'Yes, make it a process') }}</button>
+									</div>
+								</div>
+							</template>
+						</div>
+					</template>
 
 					{# Avatawork: the accounts this assistant's tools need. Without one
 					   the assistant simply lacks the tool and answers badly for a
 					   reason nobody sees in the thread. #}
-					{% if composio_invitation.items|default([])|length > 0 %}
-						<div class="flex flex-col gap-2 items-center">
-							<p class="text-sm text-content-dimmed">
-								{{ __('Connect your accounts so the assistant can use them.') }}
-							</p>
-
-							<div class="flex flex-wrap gap-2 justify-center">
-								{% for tool in composio_invitation.items %}
-									<a href="composio/connexion/{{ tool.slug }}" class="button button-sm button-outline">
-										{% if tool.logo %}
-											<img src="{{ tool.logo }}" alt="" width="16" height="16" loading="lazy" class="object-contain size-4" onerror="this.remove()">
-										{% else %}
-											<i class="ti ti-plug-connected"></i>
-										{% endif %}
-
-										{{ __('Connect %s', tool.label) }}
-									</a>
-								{% endfor %}
-
-								{# Others wait on the Connectors page: named, never listed here. #}
-								{% if composio_invitation.more %}
-									<a href="app/settings/connections" class="button button-sm button-ghost">{{ p__('composio', 'All connectors') }}<i class="ti ti-arrow-right"></i></a>
-								{% endif %}
-							</div>
-						</div>
-					{% endif %}
 				</div>
 			</template>
 
@@ -324,7 +319,9 @@ chat(
 {% endblock %}
 
 {% block footer %}
-	<div class="sticky bottom-0 z-40 mt-auto">
+	{# Before the first message, on a computer, the box rises to the middle under the greeting (as Gemini, 23/11);
+	   the first message sends it back to the bottom. A phone keeps it at the bottom, under the thumb. #}
+	<div class="sticky bottom-0 z-40 mt-auto" :class="conversation ? '' : 'md:mb-[30vh]'">
 		<div class="h-8 to-transparent bg-linear-to-t from-main"></div>
 
 		<div class="relative">
@@ -384,6 +381,12 @@ chat(
 			</template>
 
 			{% include "snippets/chat/composer.twig" with {studio_mode: 'generate_media' in capabilities} %}
+
+			{# Mockup « Chat » (lot 2 of « Projets »): where what the conversation makes goes. #}
+			<template x-if="selectedWorkFolderId && workFolder?.name && !$store.privateMode?.active">
+				<p class="mt-2 text-xs text-center text-content-dimmed" data-testid="chat-project-line" x-text="`{{ __('Everything this conversation makes is filed in « :name ».')|e('js') }}`.replace(':name', workFolder.name)"></p>
+			</template>
+			{% include "/snippets/library/work-folder-link-modal.twig" %}
 
 			{% include "/sections/footer.twig" %}
 		</div>
