@@ -25,7 +25,7 @@
 {# « Créer » (lot 3 of « Projets »): the Chat, the Editor, then the Studios the platform and the plan open. #}
 {% set plan_config = workspace.subscription.plan.config|default({}) %}
 {% set project_create = [
-	{ icon: 'message-circle', label: p__('button', 'Discuss with the AI'), short: p__('button', 'Discuss'), href: '/app/chat?work_folder_id=', hotkey: 'D', palette: __('Discuss with the AI') },
+	{ icon: 'message-dots', label: p__('button', 'Discuss with the AI'), short: p__('button', 'Discuss'), href: '/app/chat?work_folder_id=', hotkey: 'D', palette: __('Discuss with the AI') },
 	{ icon: 'file-text', label: p__('button', 'Text'), href: '/app/editor?folder=', hotkey: 'T', palette: __('Write a text') },
 ] %}
 {# A key each, as the mockup's « Créer » menu (lot 7 of « Projets »): it works while the menu is open. #}

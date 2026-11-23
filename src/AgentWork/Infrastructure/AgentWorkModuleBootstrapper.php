@@ -21,6 +21,6 @@ final class AgentWorkModuleBootstrapper implements BootstrapperInterface
         // Les workflows se lancent et se suivent dans le Chat (lot 11 de « Projets ») : un projet ne lance rien.
         $this->services->add('workflows', \AgentWork\Infrastructure\Chat\WorkflowToolProvider::class, \Ai\Infrastructure\Services\Tools\DynamicToolProviderInterface::class);
         // Les routines d'Agent ont leur page, Routines, au menu.
-        if ($this->profile->get('enabled', false) === true) { $this->navigation->item('app.build', new Item('/app/routines', 'Routines', 'clock-play')); }
+        if ($this->profile->get('enabled', false) === true) { $this->navigation->item('app.build', new Item('/app/routines', 'Routines', 'repeat')); }
     }
 }
