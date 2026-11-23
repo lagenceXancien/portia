@@ -28,7 +28,10 @@
 						<span class="grid place-items-center rounded-lg size-7 shrink-0 bg-intermediate text-content-dimmed"><i class="text-sm ti ti-message-circle"></i></span>
 						<span class="flex flex-col min-w-0 grow">
 							<span class="text-sm font-medium truncate" x-text="item.title || `{{ __('Untitled conversation')|e('js') }}`"></span>
-							<x-time class="text-xs text-content-dimmed" :datetime="item.updated_at" data-type="relative"></x-time>
+							<span class="flex gap-1 items-center text-xs text-content-dimmed">
+								<span class="truncate" x-text="item.work_folder?.name || `{{ __('Without a project')|e('js') }}`"></span>·
+								<x-time :datetime="item.updated_at" data-type="relative"></x-time>
+							</span>
 						</span>
 					</a>
 				</template>
