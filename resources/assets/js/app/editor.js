@@ -3925,7 +3925,7 @@ export function editorView() {
             this.routineStarting = routine.id;
             try {
                 await api.post(`/missions/triggers/${routine.id}/run`, {}, { headers: { 'Idempotency-Key': crypto.randomUUID() } });
-                toast.show(__('The Routine is running: the page updates when it writes.'), 'ti ti-clock-play');
+                toast.show(__('The Routine is running: the page updates when it writes.'), 'ti ti-repeat');
             } catch {
                 toast.error(__('Could not run the Routine.'));
             } finally {
@@ -4776,7 +4776,7 @@ export function editorView() {
             }
 
             return {
-                icon: { agent: 'ti-sparkles', routine: 'ti-clock-play' }[author.kind] || null,
+                icon: { agent: 'ti-sparkles', routine: 'ti-repeat' }[author.kind] || null,
                 text: initials(author.name),
                 label: this.blockAuthorLabel(id),
             };

@@ -241,7 +241,7 @@ function ProcessesRoot() {
                 )}
                 {!state.loading && state.data.length === 0 && (
                     <div className="flex flex-col gap-1 items-center py-12 text-center">
-                        <span className="grid place-items-center mb-3 rounded-[13px] size-11 bg-intermediate text-content-dimmed"><i className="text-xl ti ti-sitemap"></i></span>
+                        <span className="grid place-items-center mb-3 rounded-[13px] size-11 bg-intermediate text-content-dimmed"><i className="text-xl ti ti-route"></i></span>
                         <span className="text-[15px] leading-[22px] font-semibold">{p__('heading', 'No process yet')}</span>
                         <span className="max-w-[42ch] text-[13px] leading-[19px] text-content-dimmed">
                             {__('Describe the first one in the Chat: from a new lead to the project’s kick-off, for instance.')}
@@ -268,7 +268,7 @@ function ProcessesRoot() {
                                     // The whole row opens the process; its name is the button the keyboard reaches.
                                     <li key={process.id} className="gap-4 items-center px-3.5 py-3 rounded-xl cursor-pointer md:grid md:grid-cols-12 hover:bg-intermediate" data-testid="process-row" onClick={() => setOpen(process)}>
                                         <div className="flex gap-3 items-center min-w-0 md:col-span-5">
-                                            <span className="grid place-items-center rounded-[11px] size-[38px] shrink-0 bg-main shadow-[0_0_0_1px_var(--color-line-dimmed)]"><i className="text-lg ti ti-sitemap text-content-dimmed"></i></span>
+                                            <span className="grid place-items-center rounded-[11px] size-[38px] shrink-0 bg-main shadow-[0_0_0_1px_var(--color-line-dimmed)]"><i className="text-lg ti ti-route text-content-dimmed"></i></span>
                                             <button type="button" className="flex flex-col gap-0.5 min-w-0 text-start">
                                                 <span className="flex gap-2 items-center min-w-0 font-semibold">
                                                     <span className="truncate">{shownVersion(process).name || p__('process', 'Unnamed')}</span>

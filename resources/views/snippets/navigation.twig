@@ -227,7 +227,7 @@
 				<template x-for="project in projects" :key="project.id">
 					<li>
 						<a :href="`app/work-folders/${project.id}`" class="flex gap-2 items-center p-1 text-sm rounded-lg hover:bg-intermediate lg:hover:bg-main hover:no-underline" :class="isCurrent(project) ? 'bg-main text-content' : ''">
-							<i class="text-lg ti ti-folder text-intermediate-content-dimmed"></i>
+							<i class="text-lg ti ti-folders text-intermediate-content-dimmed"></i>
 							<span class="truncate" x-text="project.name"></span>
 						</a>
 					</li>
