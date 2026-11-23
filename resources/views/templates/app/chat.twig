@@ -135,8 +135,7 @@ chat(
 	<div class="flex flex-col gap-4 grow">
 		<div class="relative" :class="conversation ? '' : 'flex justify-center md:my-auto'">
 			<template x-if="!conversation">
-				<div class="flex flex-col gap-6 my-10 w-full min-w-0 text-center md:my-0" data-testid="chat-empty-state"
-					x-init="$store.waiting.loaded || $store.waiting.load()">
+				<div class="flex flex-col gap-6 my-10 w-full min-w-0 text-center md:my-0" data-testid="chat-empty-state">
 					{# What waits and what runs moved to the Projects page (23/11): the Chat's welcome is only for doing. #}
 					<template x-if="true">
 					<div class="flex flex-col gap-6">
@@ -165,17 +164,7 @@ chat(
 							</div>
 						</template>
 
-						{# L'équipe d'Agents, comme les visages de l'accueil d'Atoms (25/09). #}
-						<template x-if="!assistant && !$store.privateMode?.active && agents.length > 0">
-							<div class="flex gap-2 justify-center mt-2" data-testid="chat-agent-team">
-								<template x-for="agent in agents.slice(0, 8)" :key="agent.id">
-									<button type="button" class="rounded-full" @click="chooseAgent(agent.id); $nextTick(() => $refs.prompt?.focus())" x-tooltip="agent.role ? agent.name + ' · ' + agent.role : agent.name" :aria-label="agent.name">
-										<x-avatar :title="agent.name" :src="agent.avatar"></x-avatar>
-									</button>
-								</template>
-							</div>
-						</template>
-
+						{# The Agents' faces and the tools to connect left the empty Chat (23/11): a page for doing. #}
 						{% include "/snippets/private-note.twig" %}
 					</div>
 					</div>
@@ -209,12 +198,6 @@ chat(
 					{# Avatawork: the accounts this assistant's tools need. Without one
 					   the assistant simply lacks the tool and answers badly for a
 					   reason nobody sees in the thread. #}
-					{# Chat V2 (23/11): business accounts no longer sit in the middle of the welcome; one quiet link to the Connectors page. #}
-					{% if composio_invitation.items|default([])|length > 0 %}
-						<a href="app/settings/connections" class="inline-flex gap-1.5 items-center self-center text-sm text-content-dimmed hover:text-content" data-testid="chat-connect-tools">
-							<i class="ti ti-plug"></i>{{ __('Connect your tools (:names…)')|replace({ ':names': composio_invitation.items|slice(0, 2)|map(t => t.label)|join(', ') }) }}<i class="ti ti-chevron-right"></i>
-						</a>
-					{% endif %}
 				</div>
 			</template>
 
