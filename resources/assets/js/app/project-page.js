@@ -65,7 +65,7 @@ const ICONS = {
   speech: 'microphone',
   composition: 'music',
   isolated_voice: 'wave-sine',
-  conversation: 'message-circle',
+  conversation: 'message-dots',
   canvas: 'layout-board',
   source: 'world',
   file: 'paperclip',
