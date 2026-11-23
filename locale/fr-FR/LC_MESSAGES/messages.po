@@ -52503,3 +52503,42 @@ msgstr "pour le :date"
 
 msgid "Routines of this conversation"
 msgstr "Routines de cette conversation"
+
+msgid "What are we moving forward today?"
+msgstr "Sur quoi avance-t-on aujourd’hui ?"
+
+msgid "Write a message"
+msgstr "Écrire un message"
+
+msgid "Summarize a document"
+msgstr "Résumer un document"
+
+msgid "Organize my week"
+msgstr "Organiser ma semaine"
+
+msgid "Help me write a message: "
+msgstr "Aide-moi à écrire un message : "
+
+msgid "Summarize this document: "
+msgstr "Résume ce document : "
+
+msgid "Create an image of "
+msgstr "Crée une image de "
+
+msgid "Help me organize my week: "
+msgstr "Aide-moi à organiser ma semaine : "
+
+msgid "Pick up"
+msgstr "Reprendre"
+
+msgid "Untitled conversation"
+msgstr "Conversation sans titre"
+
+msgid "Connect your tools (:names…)"
+msgstr "Relier vos outils (:names…)"
+
+msgid "File in a project…"
+msgstr "Ranger dans un projet…"
+
+msgid "Write to :name…"
+msgstr "Écrivez à :name…"
