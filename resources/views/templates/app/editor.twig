@@ -139,9 +139,11 @@ conversation,
 							</details>
 						</template>
 
-					<div x-show="!isCreating" class="relative">
+					{# x-cloak: before Alpine starts, the AI popover showed over the skeleton (review, 23/11). #}
+					<div x-show="!isCreating" x-cloak class="relative">
 						<div
 							x-show="aiPopoverOpen"
+							x-cloak
 							x-transition
 							:style="aiPopoverStyle"
 							class="avata-editor-ai-popover"
@@ -735,15 +737,14 @@ conversation,
 			<button type="button" class="avata-editor-chat-close lg:hidden" @click="chatOpen = false" aria-label="{{ __('Close') }}" x-tooltip.raw="{{ __('Close') }}">
 				<i class="ti ti-chevron-down text-xl"></i>
 			</button>
-				<template x-if="!conversation && !conversationLoadFailed">
-					{# A skeleton of the conversation, not a lone spinner (review, 22/11). #}
-					<div class="flex flex-col gap-3 justify-end px-4 pb-4 min-h-0 grow" aria-busy="true">
-						<div class="self-end w-2/3 h-10 rounded-2xl loading"></div>
-						<div class="w-5/6 h-4 loading"></div>
-						<div class="w-3/4 h-4 loading"></div>
-						<div class="w-1/2 h-4 loading"></div>
-					</div>
-				</template>
+				{# A skeleton of the conversation, not a lone spinner (review, 22/11). An x-show, not an x-if:
+				   shown from the first paint, before Alpine starts, and hidden once the conversation is there. #}
+				<div x-show="!conversation && !conversationLoadFailed" class="flex flex-col gap-3 justify-end px-4 pb-4 min-h-0 grow" aria-busy="true">
+					<div class="self-end w-2/3 h-10 rounded-2xl loading"></div>
+					<div class="w-5/6 h-4 loading"></div>
+					<div class="w-3/4 h-4 loading"></div>
+					<div class="w-1/2 h-4 loading"></div>
+				</div>
 
 				<template x-if="!conversation && conversationLoadFailed">
 					<div class="flex min-h-0 grow items-center justify-center overflow-y-auto px-6 text-center text-sm text-content-dimmed">
