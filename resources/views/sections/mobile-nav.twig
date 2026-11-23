@@ -28,7 +28,8 @@
 
 	<hr class="-mt-px"/>
 
-	<div class="hidden group-data-[mobile-menu=nav]/html:block py-4">
+	{# The page itself does not scroll on a phone: the menu scrolls, or what follows « Pinned » is out of reach (23/11). #}
+	<div class="hidden group-data-[mobile-menu=nav]/html:block py-4 max-h-[calc(100dvh-4rem)] overflow-y-auto">
 		{# The panel covers the phone bar and its « Menu »: it closes itself (review of #534). #}
 		<div class="flex justify-between items-center px-4 pb-2">
 			<span class="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('button', 'Menu') }}</span>
@@ -39,7 +40,7 @@
 		{% include "snippets/navigation.twig" with { hide_apps: view_namespace == 'app' } %}
 	</div>
 
-	<div class="hidden group-data-[mobile-menu=account]/html:flex flex-col gap-4">
+	<div class="hidden group-data-[mobile-menu=account]/html:flex flex-col gap-4 max-h-[calc(100dvh-4rem)] overflow-y-auto">
 		<div>
 			{% if view_namespace == 'app' %}
 				<div class="flex gap-4 justify-between items-center px-4">

@@ -2074,7 +2074,8 @@ export function chat() {
             if (this.contentElement && typeof MutationObserver === 'function' && !this.handoff) {
                 let queued = false;
                 this._followObserver = new MutationObserver(() => {
-                    if (queued || !this._followBottom) return;
+                    // The home page is no thread: its placeholder typing kept it at its foot on a phone (23/11).
+                    if (queued || !this._followBottom || !this.conversation) return;
                     queued = true;
                     requestAnimationFrame(() => {
                         queued = false;

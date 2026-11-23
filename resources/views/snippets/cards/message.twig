@@ -1228,7 +1228,7 @@
 					</template>
 
 					<template x-if="!{{ ref }}.silent">
-						<div class="avata-message-meta flex gap-2 items-center px-2 py-px rounded-lg border opacity-0 transition-all border-line-dimmed group-hover/message:opacity-100 group-hover/message:delay-200">
+						<div class="avata-message-meta hidden md:flex gap-2 items-center px-2 py-px rounded-lg border opacity-0 transition-all border-line-dimmed group-hover/message:opacity-100 group-hover/message:delay-200">
 							<template x-if="{{ ref }}.role == 'assistant' && {{ ref }}.model">
 								<span class="flex gap-1 items-center">
 									<i class="text-base ti ti-cpu"></i>
