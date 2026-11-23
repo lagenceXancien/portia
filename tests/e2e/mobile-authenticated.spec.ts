@@ -116,6 +116,30 @@ test.describe.serial('parcours mobile authentifié', () => {
       .toBeLessThanOrEqual(1);
   });
 
+  // Recette 23/11: the home page opened at its foot, its block was wider than the screen, the menu did not scroll.
+  test("l'accueil du chat s'ouvre en haut et le menu défile", async ({ page }) => {
+    await page.goto('/app/chat');
+    const home = page.getByTestId('chat-empty-state');
+    await expect(home).toBeVisible({ timeout: 60_000 });
+    await page.waitForTimeout(3_000); // the placeholder types meanwhile
+    const state = await home.evaluate((el) => {
+      let scroller = el.parentElement;
+      while (scroller && getComputedStyle(scroller).overflowY !== 'auto') scroller = scroller.parentElement;
+      const box = el.getBoundingClientRect();
+      return { top: scroller?.scrollTop ?? 0, left: box.left, right: box.right, width: window.innerWidth };
+    });
+    await page.screenshot({ path: 'test-results/mobile-vues/chat-accueil.png' });
+    expect(state.top, "l'accueil s'ouvre en haut").toBe(0);
+    expect(state.left).toBeGreaterThanOrEqual(0);
+    expect(state.right).toBeLessThanOrEqual(state.width + 1);
+
+    await page.evaluate(() => { document.documentElement.dataset.mobileMenu = 'nav'; });
+    const menu = page.locator('nav [class*="mobile-menu=nav"]').first();
+    await expect(menu).toBeVisible();
+    expect(await menu.evaluate(el => getComputedStyle(el).overflowY)).toBe('auto');
+    await page.screenshot({ path: 'test-results/mobile-vues/chat-menu.png' });
+  });
+
   // Yves, 11/11: the redesigned Folders, My tasks and Processes screens, on a phone, nothing beyond the screen's edge.
   test('les dossiers, mes tâches et les processus tiennent dans un écran de téléphone', async ({ page, baseURL }) => {
     const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
