@@ -148,11 +148,10 @@ chat(
 						<x-avatar :src="assistant.avatar" class="mx-auto size-16 private-grey"></x-avatar>
 					</template>
 
-					<template x-if="!assistant?.avatar">
-						<div class="mx-auto size-16 bg-linear-to-br from-[#00A6FB] to-[#006ABF] tool-icon">
-							<div class="bg-linear-to-br from-[#00A6FB] to-[#006ABF]"></div>
-							{% include "snippets/icons/chat.twig" %}
-						</div>
+					{# Chat V2 (23/11): no blue gradient tile (out of the DNA, cut under the head bar on a phone). An
+					   assistant without a picture gets a line icon on a neutral tile; the Chat itself greets the person. #}
+					<template x-if="assistant && !assistant.avatar">
+						<span class="grid place-items-center mx-auto rounded-[16px] size-14 bg-intermediate text-content-dimmed"><i class="text-3xl ti ti-message-circle"></i></span>
 					</template>
 
 					<div class="flex flex-col gap-2 items-center">
@@ -165,10 +164,8 @@ chat(
 
 						<template x-if="!assistant">
 							<div class="flex flex-col gap-1 items-center">
-								<h1>{{ p__('heading', 'Chat with AI') }}</h1>
-								<p class="text-lg font-light">
-									{{ __('Fast, smart, and always ready to assist.') }}
-								</p>
+								<h1>{{ __('Hello :name')|replace({ ':name': user.first_name|default('') })|trim }}</h1>
+								<p class="text-lg font-light text-content-dimmed">{{ __('What are we moving forward today?') }}</p>
 							</div>
 						</template>
 
@@ -187,6 +184,8 @@ chat(
 					</div>
 					</div>
 					</template>
+
+					{% include "/snippets/chat/welcome-start.twig" %}
 
 					{# « Automatique la prochaine fois » (lot 6, 16/11): the work an Agent just did, offered as a process once. #}
 					<template x-if="!assistant && !$store.privateMode?.active">
@@ -214,31 +213,11 @@ chat(
 					{# Avatawork: the accounts this assistant's tools need. Without one
 					   the assistant simply lacks the tool and answers badly for a
 					   reason nobody sees in the thread. #}
+					{# Chat V2 (23/11): business accounts no longer sit in the middle of the welcome; one quiet link to the Connectors page. #}
 					{% if composio_invitation.items|default([])|length > 0 %}
-						<div class="flex flex-col gap-2 items-center">
-							<p class="text-sm text-content-dimmed">
-								{{ __('Connect your accounts so the assistant can use them.') }}
-							</p>
-
-							<div class="flex flex-wrap gap-2 justify-center">
-								{% for tool in composio_invitation.items %}
-									<a href="composio/connexion/{{ tool.slug }}" class="button button-sm button-outline">
-										{% if tool.logo %}
-											<img src="{{ tool.logo }}" alt="" width="16" height="16" loading="lazy" class="object-contain size-4" onerror="this.remove()">
-										{% else %}
-											<i class="ti ti-plug-connected"></i>
-										{% endif %}
-
-										{{ __('Connect %s', tool.label) }}
-									</a>
-								{% endfor %}
-
-								{# Others wait on the Connectors page: named, never listed here. #}
-								{% if composio_invitation.more %}
-									<a href="app/settings/connections" class="button button-sm button-ghost">{{ p__('composio', 'All connectors') }}<i class="ti ti-arrow-right"></i></a>
-								{% endif %}
-							</div>
-						</div>
+						<a href="app/settings/connections" class="inline-flex gap-1.5 items-center self-center text-sm text-content-dimmed hover:text-content" data-testid="chat-connect-tools">
+							<i class="ti ti-plug"></i>{{ __('Connect your tools (:names…)')|replace({ ':names': composio_invitation.items|slice(0, 2)|map(t => t.label)|join(', ') }) }}<i class="ti ti-chevron-right"></i>
+						</a>
 					{% endif %}
 				</div>
 			</template>
