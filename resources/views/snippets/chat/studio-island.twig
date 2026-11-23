@@ -8,13 +8,13 @@
 {# Le mode Studio : le composant Image ou Vidéo du Studio lui-même, pas une copie. Ses modales
    portent le préfixe studio- (celles du chat gardent leurs noms) et ses pastilles vont dans le composeur. #}
 {% set studio_modal_prefix = 'studio-' %}
-{# Its price, as the Studio's box shows it (media-composer.twig): it follows the model and the settings chosen. #}
+{# Its price, as the Studio's box shows it (media-composer.twig): whole credits, « 49 credits », never « 48,40 » or « 15,25 k ». #}
 {% set studio_cost %}
 	{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
 		<template x-if="generationEstimate() > 0">
 			<span class="flex gap-1 items-center ms-auto text-xs font-semibold shrink-0 text-content-dimmed" x-tooltip.raw="{{ __('Minimum credits required to use this model') }}">
 				<i class="text-base ti ti-coins"></i>
-				<x-credit data-empty-label="—" :data-value="generationEstimate()" format="{{ __(":count") }}"></x-credit>
+				<x-credit data-empty-label="—" :data-value="Math.ceil(Number(generationEstimate()))" fraction="false" compact="false" format="{{ __(":count credits") }}"></x-credit>
 			</span>
 		</template>
 	{% endif %}
