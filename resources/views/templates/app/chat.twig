@@ -133,7 +133,7 @@ chat(
 
 {% block template %}
 	<div class="flex flex-col gap-4 grow">
-		<div class="relative" :class="conversation ? '' : 'flex justify-center md:my-auto'">
+		<div class="relative" :class="conversation ? '' : 'flex justify-center md:mt-auto md:mb-6'">
 			<template x-if="!conversation">
 				<div class="flex flex-col gap-6 my-10 w-full min-w-0 text-center md:my-0" data-testid="chat-empty-state">
 					{# What waits and what runs moved to the Projects page (23/11): the Chat's welcome is only for doing. #}
@@ -319,7 +319,9 @@ chat(
 {% endblock %}
 
 {% block footer %}
-	<div class="sticky bottom-0 z-40 mt-auto">
+	{# Before the first message, on a computer, the box rises to the middle under the greeting (as Gemini, 23/11);
+	   the first message sends it back to the bottom. A phone keeps it at the bottom, under the thumb. #}
+	<div class="sticky bottom-0 z-40 mt-auto" :class="conversation ? '' : 'md:mb-[30vh]'">
 		<div class="h-8 to-transparent bg-linear-to-t from-main"></div>
 
 		<div class="relative">
