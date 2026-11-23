@@ -44,6 +44,7 @@ plugins({{ strings|json_encode|raw }})
 
 	{# Filters #}
 	{% include "/snippets/filters.twig" with {
+	search_placeholder: p__('placeholder', 'Search a plugin'),
 	total: __('Total :count plugins'),
 	filters: [
 		{

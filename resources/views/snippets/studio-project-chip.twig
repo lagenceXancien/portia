@@ -1,0 +1,18 @@
+{# The project the Studio files what it makes in (lot 2 of « Projets », 18/11). Its window: studio-project-modal.twig. #}
+<span class="contents" x-init="$store.studioProject.fromAddress()">
+	<template x-if="!$store.studioProject.id">
+		<button type="button" class="flex justify-center items-center rounded-xl shrink-0 size-8 text-content-dimmed hover:bg-line-dimmed hover:text-content hover:border hover:border-line" @click="$store.studioProject.open()" x-tooltip.raw="{{ __('File in a project') }}" aria-label="{{ __('File in a project') }}" data-testid="studio-project-open">
+			<i class="text-xl ti ti-folder"></i>
+		</button>
+	</template>
+
+	<template x-if="$store.studioProject.id">
+		<span class="flex items-center h-8 rounded-xl border border-line bg-line-dimmed text-sm min-w-0 max-w-56" data-testid="studio-project-chip">
+			<button type="button" class="flex gap-1.5 items-center ps-2 min-w-0 h-full" @click="$store.studioProject.open()" x-tooltip="$store.studioProject.path">
+				<i class="ti ti-folder"></i>
+				<span class="truncate" x-text="$store.studioProject.name"></span>
+			</button>
+			<button type="button" class="flex items-center px-1.5 h-full text-content-dimmed hover:text-content" @click="$store.studioProject.clear()" :aria-label="`{{ __('Remove :name')|e('js') }}`.replace(':name', $store.studioProject.name)"><i class="ti ti-x"></i></button>
+		</span>
+	</template>
+</span>

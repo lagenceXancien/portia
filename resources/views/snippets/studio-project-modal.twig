@@ -1,0 +1,42 @@
+{# Where the Studio files what it makes (lot 2 of « Projets »): a project or one of its folders, with its path. #}
+<modal-element name="studio-project">
+	<div class="flex flex-col gap-6 modal" data-testid="studio-project-modal">
+		<div class="flex justify-between items-center">
+			<h2 class="text-xl">{{ p__('heading', 'File in a project') }}</h2>
+
+			{% include "/snippets/modal-close.twig" %}
+		</div>
+
+		<p class="text-sm text-content-dimmed">{{ __('What you create here goes in the project: its members see it, and it counts in its credits.') }}</p>
+
+		<div class="flex flex-col gap-2">
+			<input type="search" class="input" placeholder="{{ p__('placeholder', 'Search a project or a folder') }}" x-model="$store.studioProject.query">
+
+			<div class="scroll-area">
+				<div class="flex flex-col gap-1">
+					<button type="button" class="box flex items-center gap-3 text-start hover:border-line" @click="$store.studioProject.clear()">
+						<x-avatar icon="folder-off"></x-avatar>
+
+						<div class="min-w-0 grow">
+							<h3 class="text-sm">{{ __('No project') }}</h3>
+							<div class="text-xs text-content-dimmed">{{ __('Your creations stay in your Library only.') }}</div>
+						</div>
+
+						<template x-if="!$store.studioProject.id">
+							<i class="text-xl ti ti-check text-success"></i>
+						</template>
+					</button>
+
+					<template x-if="$store.studioProject.loading && $store.studioProject.projects.length === 0">
+						<div class="flex flex-col gap-1">
+							<div class="h-[4.625rem] rounded-2xl loading"></div>
+							<div class="h-[4.625rem] rounded-2xl loading"></div>
+						</div>
+					</template>
+
+					{% include "/snippets/project/folder-tree.twig" with {rows: '$store.studioProject.rows()', chosen: '$store.studioProject.id', choose: '$store.studioProject.chooseRow.bind($store.studioProject)', toggle: '$store.studioProject.toggle.bind($store.studioProject)', here: '$store.studioProject.isHere'} %}
+				</div>
+			</div>
+		</div>
+	</div>
+</modal-element>

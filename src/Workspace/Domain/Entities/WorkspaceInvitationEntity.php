@@ -36,6 +36,14 @@ class WorkspaceInvitationEntity
     #[ORM\ManyToOne(targetEntity: WorkspaceEntity::class, inversedBy: 'invitations')]
     private WorkspaceEntity $workspace;
 
+    /**
+     * The access the invitation promises (« Projets », 18/11): a project or a folder, granted when the person joins.
+     *
+     * @var null|list<array{type:string,id:string,role:string,by:string}>
+     */
+    #[ORM\Column(type: Types::JSON, name: 'promised_access', nullable: true)]
+    private ?array $access = null;
+
     public function __construct(
         WorkspaceEntity $workspace,
         Email $email
@@ -70,6 +78,27 @@ class WorkspaceInvitationEntity
     public function setUpdatedAt(): void
     {
         $this->updatedAt = new DateTime();
+    }
+
+    /** @return list<array{type:string,id:string,role:string,by:string}> */
+    public function getAccess(): array
+    {
+        return $this->access ?? [];
+    }
+
+    /** One promise per resource: the latest role stands. */
+    public function promiseAccess(string $type, string $id, string $role, string $by): void
+    {
+        $this->withdrawAccess($type, $id);
+        $this->access = [...($this->access ?? []), ['type' => $type, 'id' => $id, 'role' => $role, 'by' => $by]];
+    }
+
+    public function withdrawAccess(string $type, string $id): void
+    {
+        $this->access = array_values(array_filter(
+            $this->access ?? [],
+            static fn (array $item): bool => !($item['type'] === $type && $item['id'] === $id),
+        )) ?: null;
     }
 
     public function getWorkspace(): WorkspaceEntity
