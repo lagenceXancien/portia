@@ -69,10 +69,9 @@
 		</button>
 	</template>
 
-	{# Desktop only, like V5's: on a phone the settings button beside
-	   them opens the same choices in the options modal. #}
+	{# On every screen since the phone row scrolls (vague 3, lot 6): the mockup shows Number and Style there too. #}
 	<template x-if="!selectedTemplate">
-		<div class="hidden flex-wrap gap-1 items-center lg:flex">
+		<div class="flex flex-wrap gap-1 items-center max-sm:flex-nowrap">
 			{# Keyed by model too: the sound effects' « 5 » kept the music's labels (02/10). #}
 			<template x-for="f in quickParamsList" :key="(adapter?.model?.key || '') + ':' + f.key">
 				<div class="relative shrink-0" @click.outside="openParam === f.key && (openParam = null)">
