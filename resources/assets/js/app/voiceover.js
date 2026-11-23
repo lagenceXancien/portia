@@ -6,6 +6,27 @@ import api from './api';
 import { __ } from '../base/translate';
 import { toast } from '../base/toast';
 
+/** « Français +54 »: the account's language first, else English, named in the account's language. */
+export function voiceLanguages(languages, lang = document.documentElement.lang || 'en') {
+    if (!languages?.length) {
+        return '';
+    }
+
+    const base = lang.slice(0, 2).toLowerCase();
+    const rank = locale => {
+        const code = String(locale.code || '').toLowerCase();
+        return code.startsWith(base) ? 0 : code.startsWith('en') ? 1 : 2;
+    };
+    const first = [...languages].sort((a, b) => rank(a) - rank(b))[0];
+
+    let name = first.name || first.code;
+    try {
+        name = new Intl.DisplayNames([lang], { type: 'language' }).of(String(first.code).split(/[-_]/)[0]) || name;
+    } catch (e) { /* an unknown code keeps the server's name */ }
+
+    return name.charAt(0).toUpperCase() + name.slice(1) + (languages.length > 1 ? ` +${languages.length - 1}` : '');
+}
+
 export function voiceover() {
     // `embedded` (e08): the box inside another page (a document), which keeps its own address and Recents.
     Alpine.data('voiceover', (voice = null, speech = null, { embedded = false } = {}) => ({
@@ -81,9 +102,8 @@ export function voiceover() {
             return {
                 ...voice,
                 flags: languages.slice(0, 3),
-                // The composer's voice choice (vague 3, lot 7): « français, anglais +54 ».
-                langs: languages.slice(0, 2).map(locale => locale.name || locale.code).join(', ')
-                    + (languages.length > 2 ? ` +${languages.length - 2}` : ''),
+                // The composer's voice choice (vague 3): « Français +54 », the account's language first.
+                langs: voiceLanguages(languages),
                 traits: [voice.age, voice.accent, voice.gender]
                     .filter(Boolean)
                     .join(' \u00b7 '),

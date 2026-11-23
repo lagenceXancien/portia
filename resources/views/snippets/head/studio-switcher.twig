@@ -6,12 +6,13 @@
   (its ?image= way in, the one « Animer en vidéo » uses).
 
   Takes (from head_config):
-    studio  'image' | 'video' | 'music', the studio this page is
+    studio  'image' | 'video' | 'music' | 'voice', the studio this page is
 #}
 {% set studios = [
 	{key: 'image', label: p__('nav', 'Image'), icon: 'ti-photo', url: 'app/imagine'},
 	{key: 'video', label: p__('nav', 'Video'), icon: 'ti-movie', url: 'app/video'},
 	{key: 'music', label: p__('nav', 'Music'), icon: 'ti-music', url: 'app/composer'},
+	{key: 'voice', label: p__('nav', 'Voice'), icon: 'ti-microphone', url: 'app/voiceover'},
 ] %}
 {% set current = studios|filter(s => s.key == head_config.studio)|first %}
 
@@ -23,7 +24,7 @@
 		aria-haspopup="menu"
 		@click="studioMenu = !studioMenu">
 		<i class="text-base ti {{ current.icon }}"></i>
-		<span>{{ {image: p__('heading', 'Image studio'), video: p__('heading', 'Video studio'), music: p__('heading', 'Music studio')}[current.key]|default(current.label) }}</span>
+		<span>{{ {image: p__('heading', 'Image studio'), video: p__('heading', 'Video studio'), music: p__('heading', 'Music studio'), voice: p__('heading', 'Voice studio')}[current.key]|default(current.label) }}</span>
 		<i class="text-xs ti ti-chevron-down"></i>
 	</button>
 

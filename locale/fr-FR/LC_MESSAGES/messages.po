@@ -52494,3 +52494,7 @@ msgstr "Décrivez une image, une scène ou un style : le modèle la crée."
 
 msgid "Describe a scene, a movement or a shot, and the model films it."
 msgstr "Décrivez une scène, un mouvement ou un plan : le modèle le filme."
+
+msgctxt "nav"
+msgid "Voice"
+msgstr "Voix"
