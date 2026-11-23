@@ -76,9 +76,14 @@ export function voiceover() {
          * locales of a multilingual voice to draw three of them.
          */
         decorate(voice) {
+            const languages = voice.supported_languages || [];
+
             return {
                 ...voice,
-                flags: (voice.supported_languages || []).slice(0, 3),
+                flags: languages.slice(0, 3),
+                // The composer's voice choice (vague 3, lot 7): « français, anglais +54 ».
+                langs: languages.slice(0, 2).map(locale => locale.name || locale.code).join(', ')
+                    + (languages.length > 2 ? ` +${languages.length - 2}` : ''),
                 traits: [voice.age, voice.accent, voice.gender]
                     .filter(Boolean)
                     .join(' \u00b7 '),

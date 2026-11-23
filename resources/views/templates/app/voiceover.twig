@@ -1,9 +1,8 @@
 {% extends "/layouts/main.twig" %}
-{# `/app/voiceover` with no id redirects to the voices list — picking a voice
-   is the first step of a new voiceover, so that list is the entry point. #}
+{# Vague 3, lot 7: `/app/voiceover` opens on the first voice; the voice is chosen in the composer. #}
 {% set new_button = {
   label: p__('button', 'New voiceover'),
-  link: 'app/voiceover/voices'
+  link: 'app/voiceover'
 } %}
 
 {% set active_menu = '/app/voiceover' %}
@@ -43,13 +42,10 @@ voiceover(
 		<div :class="preview || isProcessing ? '' : 'flex justify-center my-auto'">
 			<template x-if="!preview && !isProcessing">
 				<div class="my-10 text-center md:my-0">
-					<div class="mx-auto w-16 h-16 bg-linear-to-br from-[#BCE143] to-[#30C862] tool-icon">
-						<div class="bg-linear-to-br from-[#BCE143] to-[#30C862]"></div>
+					{# Vague 3 (22/11): a line icon on a neutral tile — no gradient (Avatawork's DNA). #}
+					<span class="grid place-items-center mx-auto rounded-[16px] size-14 bg-intermediate text-content-dimmed"><i class="text-3xl ti ti-microphone"></i></span>
 
-						{% include "snippets/icons/voiceover.twig" %}
-					</div>
-
-					<h1 class="mt-6">{{ p__('heading', 'Speech') }}</h1>
+					<h1 class="mt-6">{{ p__('heading', 'Voice studio') }}</h1>
 					<p class="mt-1 text-lg font-light text-content-dimmed">
 						{{ __('Effortlessly transform written text into spoken words.') }}
 					</p>
