@@ -6,6 +6,15 @@ import { __, p__ } from '../base/translate';
 import { agentModeLabel } from './agent-modes.js';
 import { agentMessageParts, agentMessageFiles, agentArtifactLinks, agentStepSegments } from './agent-message.js';
 
+/**
+ * A check that the engine refused for good (A.1.5): a 4xx of the Agent's engine, or its setup changed
+ * while it started. An engine or worker briefly away is not one: the server tries again by itself.
+ */
+export function refusedForGood(error) {
+  return error === 'provider_resource_configuration_changed'
+    || (typeof error === 'string' && /^(agents|anthropic)_http_(400|401|403|404|413|422)$/.test(error));
+}
+
 const LIVE = ['queued', 'running', 'waiting_user', 'waiting_approval', 'waiting_budget'];
 const WAITING = ['waiting_user', 'waiting_approval', 'waiting_budget'];
 
@@ -204,7 +213,7 @@ export function agentThread() {
      * le serveur a gardé une erreur. Ce n'est plus « Portia vérifie », c'est une fin, à reprendre.
      */
     stalled() {
-      return this.mission?.status === 'reconciliation' && !!this.mission?.error;
+      return this.mission?.status === 'reconciliation' && refusedForGood(this.mission?.error);
     },
 
     isRunning() {

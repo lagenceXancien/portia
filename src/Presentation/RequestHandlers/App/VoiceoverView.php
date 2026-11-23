@@ -52,43 +52,43 @@ class VoiceoverView extends AppView implements
 
         $id = $request->getAttribute('id');
 
-        if (!$id) {
-            return new RedirectResponse('/app/voiceover/voices');
-        }
-
         $speech = null;
         $voice = null;
 
-        // First check if the ID belongs to a document
-        $cmd = new ReadLibraryItemCommand($id);
-
-        try {
-            /** @var SpeechEntity */
-            $speech = $this->dispatcher->dispatch($cmd);
-
-            if (
-                !($speech instanceof SpeechEntity)
-                || !$this->ac->isGranted(Permission::LIBRARY_ITEM_READ, $user, $speech)
-            ) {
-                return new RedirectResponse('/app/voiceover/voices');
-            }
-
-            $voice = $speech->getVoice();
-        } catch (LibraryItemNotFoundException $th) {
-            // Document not found, we'll check if it's a voice
-            $speech = null;
-        }
-
-        if (!$speech) {
-            // Couln't find a speech, let's check if it's a voice
-            $cmd = new ReadVoiceCommand($id);
+        // Vague 3, lot 7 (22/11): no id opens the studio on the first voice, chosen in the composer;
+        // the list of voices is no longer a screen to cross first.
+        if ($id) {
+            // First check if the ID belongs to a document
+            $cmd = new ReadLibraryItemCommand($id);
 
             try {
-                /** @var VoiceEntity */
-                $voice = $this->dispatcher->dispatch($cmd);
-                // $data['voice'] = new VoiceResource($voice);
-            } catch (VoiceNotFoundException $th) {
-                return new RedirectResponse('/app/voiceover/voices');
+                /** @var SpeechEntity */
+                $speech = $this->dispatcher->dispatch($cmd);
+
+                if (
+                    !($speech instanceof SpeechEntity)
+                    || !$this->ac->isGranted(Permission::LIBRARY_ITEM_READ, $user, $speech)
+                ) {
+                    return new RedirectResponse('/app/voiceover');
+                }
+
+                $voice = $speech->getVoice();
+            } catch (LibraryItemNotFoundException $th) {
+                // Document not found, we'll check if it's a voice
+                $speech = null;
+            }
+
+            if (!$speech) {
+                // Couln't find a speech, let's check if it's a voice
+                $cmd = new ReadVoiceCommand($id);
+
+                try {
+                    /** @var VoiceEntity */
+                    $voice = $this->dispatcher->dispatch($cmd);
+                    // $data['voice'] = new VoiceResource($voice);
+                } catch (VoiceNotFoundException $th) {
+                    return new RedirectResponse('/app/voiceover');
+                }
             }
         }
 

@@ -52473,3 +52473,12 @@ msgstr "Lancé par :name : tout membre du projet peut répondre."
 
 msgid "The Agent’s engine refused to start this work. Resume it to start again."
 msgstr "Le moteur de l’Agent a refusé de lancer ce travail. Reprenez-le pour le relancer."
+
+msgid "Write the text to say"
+msgstr "Écrivez le texte à dire"
+
+msgid "Choose the voice"
+msgstr "Choisir la voix"
+
+msgid "All voices"
+msgstr "Toutes les voix"
