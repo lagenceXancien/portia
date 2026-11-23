@@ -27,6 +27,18 @@ class ToolCollection implements IteratorAggregate
     /** Characters of a single tool result handed back to the model. */
     public const MAX_RESULT_CHARS = 60000;
 
+    /**
+     * What the chat does when it cannot do what is asked (16/11): asked to create a client folder with a
+     * contact, it said nothing, read the agency's own production app through a connection for a minute and a
+     * half, then forgot the request and answered in English.
+     */
+    public const LIMITS = 'WHAT YOU CANNOT DO: when the person asks you to create, change or delete something in this '
+        . 'application (a folder, a contact, a task, a process…) and neither your tools nor an Agent listed to you can do it, say so at once '
+        . 'in one or two sentences: you cannot do it here, and how they can (on the page itself, or with an Agent opened to them'
+        . '). Do not look for a way round it. Never do it in another application through one of '
+        . 'the workspace\'s connections unless the person named that application. Always answer in the language the person '
+        . 'wrote in.';
+
     private array $tools = [];
 
     /**
@@ -472,6 +484,7 @@ class ToolCollection implements IteratorAggregate
                 $yielded[$key] = true;
                 yield $key => $tool;
             }
+
         }
 
         yield from $this->providedTools($message, $yielded);
@@ -628,6 +641,11 @@ class ToolCollection implements IteratorAggregate
             $instructions[] = $citations;
         }
 
+        // Only a model with tools wanders off looking for a way: without any, it can but answer.
+        if ($seen !== []) {
+            $instructions[] = self::LIMITS;
+        }
+
         return $instructions;
     }
 
@@ -723,7 +741,8 @@ class ToolCollection implements IteratorAggregate
         MessageEntity $message,
         ToolInterface $tool
     ): ?string {
-        $base = $tool->getSystemInstructions();
+        // With the message: « Style du projet » rides on it (lot 8 of « Projets »).
+        $base = $tool->getSystemInstructions($message);
 
         try {
             $response = $tool->call(

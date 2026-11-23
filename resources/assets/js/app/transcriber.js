@@ -1,6 +1,7 @@
 'use strict';
 
 import Alpine from 'alpinejs';
+import { studioProjectField } from './studio-project.js';
 import api from './api';
 import { buildTranscriptionExport, speakerName } from './transcription-export';
 import { matchingPeople, memberNamed, talkShares } from './meeting-speakers.js';
@@ -9,6 +10,7 @@ import sidebar from '../base/sidebar.js';
 import { resizablePanel } from '../base/panel-resize.js';
 import { saveChunk, clearBackup, readBackup, newRecordingId } from './recording-backup.js';
 import { toast } from '../base/toast';
+import { libraryWorkFolderLinkBindings } from './library-work-folder-link';
 import { __ } from '../base/translate';
 
 export function transcriberView() {
@@ -546,10 +548,11 @@ export function transcriberView() {
         isDeleting: false,
         isOpeningEditor: false,
         activeTranscriptionAction: null,
+        // « Ranger dans un projet » (lot 2 of « Projets »), the Library's window.
+        ...libraryWorkFolderLinkBindings(),
         workFolders: [],
         workFoldersLoaded: false,
         isLoadingWorkFolders: false,
-        isLinkingWorkFolder: false,
         isSavingWorkFolderMemory: false,
 
         preview: transcription,
@@ -580,10 +583,6 @@ export function transcriberView() {
         analyser: null,
         recordingTimer: null,
         animationFrame: null,
-        workFolderLink: {
-            folder_id: '',
-            title: '',
-        },
         workFolderMemory: {
             folder_id: '',
             title: '',
@@ -1259,6 +1258,8 @@ export function transcriberView() {
             try {
                 const formData = new FormData();
                 formData.append('file', this.file, this.file.name || 'capture.webm');
+                // The project chosen on the page (lot 2 of « Projets »).
+                Object.entries(studioProjectField(Alpine.store('studioProject'))).forEach(([key, value]) => formData.append(key, value));
 
                 const response = await api.post('/ai/transcriptions', formData);
                 let transcription = await response.json();
@@ -1384,19 +1385,6 @@ export function transcriberView() {
                 });
         },
 
-        openWorkFolderLink(transcription) {
-            if (!transcription?.id) {
-                return;
-            }
-
-            this.workFolderLink = {
-                folder_id: '',
-                title: transcription.title || __('Untitled resource'),
-            };
-            this.fetchWorkFolders();
-            window.modal.open('link-work-folder-modal');
-        },
-
         openWorkFolderMemoryModal(transcription) {
             if (!transcription?.id) {
                 return;
@@ -1427,32 +1415,6 @@ export function transcriberView() {
                 });
         },
 
-        linkWorkFolder(transcription) {
-            if (
-                this.isLinkingWorkFolder
-                || !transcription?.id
-                || !this.workFolderLink.folder_id
-                || !this.workFolderLink.title
-            ) {
-                return;
-            }
-
-            this.isLinkingWorkFolder = true;
-
-            api.post(`/work-folders/${this.workFolderLink.folder_id}/links`, {
-                type: 'library_item',
-                resource_id: transcription.id,
-                title: this.workFolderLink.title,
-            })
-                .then(() => {
-                    window.modal.close();
-                    toast.success(__('Item linked to the folder.'));
-                })
-                .finally(() => {
-                    this.isLinkingWorkFolder = false;
-                });
-        },
-
         saveWorkFolderMemory(transcription) {
             if (
                 this.isSavingWorkFolderMemory
@@ -1471,10 +1433,10 @@ export function transcriberView() {
             }, { errorHandler: false })
                 .then(() => {
                     window.modal.close();
-                    toast.success(__('Summary saved to the folder’s memory.'));
+                    toast.success(__('Summary added to « Good to know ».'));
                 })
                 .catch(() => {
-                    toast.error(__('Couldn’t save the summary to the folder’s memory.'));
+                    toast.error(__('Couldn’t add the summary to « Good to know ».'));
                 })
                 .finally(() => {
                     this.isSavingWorkFolderMemory = false;

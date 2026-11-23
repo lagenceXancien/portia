@@ -265,142 +265,129 @@
 {% endfor %}
 {% set filters = new_filters %}
 
+{#
+    Design system V2: the list toolbar sits on the page, no card around it.
+    Search on the left (the field of the lot 3, « / » to reach it, a cross or
+    Escape to clear), filters right after it, then the result count and the
+    sort on the right, both at the 32 px button size.
+#}
+{% set count_block %}
+    {% if total is defined %}
+        <template x-if="all === null">
+            <div class="w-20 h-4 rounded-md loading"></div>
+        </template>
+
+        <template x-if="all !== null">
+            <div class="text-[13px] tabular-nums text-content-dimmed whitespace-nowrap">
+                {{ total|replace({':count': '<span x-text="all"></span>'})|raw }}
+            </div>
+        </template>
+    {% endif %}
+
+    {% if showHidden is defined %}
+        <template x-if="all > total">
+            <i class="text-xs ti ti-slash text-content-super-dimmed"></i>
+        </template>
+
+        <template x-if="all > total">
+            <a :href="window.location.pathname + '?all'" class="text-[13px] whitespace-nowrap text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Click to show all') }}">
+                {{ __(":count hidden")|replace({':count': '<span x-text="all-total"></span>'})|raw }}
+            </a>
+        </template>
+    {% endif %}
+{% endset %}
+
 <div class="{{ tabs ? 'block' : 'hidden md:block' }}" x-data="lc({{ (filters ?? [])|json_encode }}, {{ (sort ?? [])|json_encode }}, {{ tabs|json_encode }})">
-    <div class="flex gap-3 items-center p-3 rounded-xl border border-line-dimmed group/wrp">
+    <div class="flex flex-wrap gap-2 items-center">
         {% if tabs %}
             <div class="tabs tabs-sm">
                 <template x-for="t in tabs.options" :key="t.value">
                     <button type="button" :class="params[tabs.model] == t.value ? 'active' : null" @click="params[tabs.model] = t.value" x-text="t.label"></button>
                 </template>
             </div>
-
-            {% if search or filters is not empty %}
-                <span class="block h-6 w-px bg-line-dimmed shrink-0"></span>
-            {% endif %}
         {% endif %}
 
         {% if search %}
-            <div class="relative w-5 overflow-hidden shrink-0 group group-[:focus-within:has([type=search]:focus)]/wrp:grow" :class="{'grow': filters.length == 0 || (filters.length < 3 && (!sort || sort.length < 1))}">
-                <input type="search" name="query" placeholder="{{ __('Search...') }}" class="block p-0 ps-7 w-full h-8 bg-transparent border-none appearance-none cursor-pointer placeholder:text-content-dimmed focus:outline-hidden focus:ring-0 focus:cursor-text peer text-content" autocomplete="off" x-model="params.query">
-
-                <i class="absolute start-0 text-xl -translate-y-1/2 pointer-events-none ti ti-search top-1/2 text-content-dimmed group-hover:text-content peer-not-placeholder-shown:text-content peer-focus:text-content"></i>
-            </div>
-        {% endif %}
-
-        {% if search is empty and filters is empty %}
-            {% if total is defined or hidden is defined %}
-                <div class="flex gap-1 items-center px-3">
-                    {% if total is defined %}
-                        <template x-if="all === null">
-                            <div class="w-24 h-4 rounded-md loading"></div>
-                        </template>
-
-                        <template x-if="all !== null">
-                            <div class="text-xs text-content-dimmed">
-                                {{ total|replace({':count': '<span x-text="all"></span>'})|raw }}
-                            </div>
-                        </template>
-                    {% endif %}
-
-                    {% if showHidden is defined %}
-                        <template x-if="all > total">
-                            <i class="text-xs ti ti-slash text-content-super-dimmed"></i>
-                        </template>
-
-                        <template x-if="all > total">
-                            <a :href="window.location.pathname + '?all'" class="text-xs text-content-dimmed hover:text-content hover:underline" x-tooltip.raw="{{ __('Click to show all') }}">
-                                {{ __(":count hidden")|replace({':count': '<span x-text="all-total"></span>'})|raw }}
-                            </a>
-                        </template>
-                    {% endif %}
-                </div>
-            {% endif %}
+            <label class="flex relative items-center w-full sm:w-72 shrink-0"
+                @keydown.window="if ($event.key === '/' && !$event.target.closest('input, textarea, select, [contenteditable]')) { $event.preventDefault(); $refs.query.focus() }">
+                <i class="absolute start-3 text-base pointer-events-none ti ti-search text-content-dimmed"></i>
+                <input type="search" name="query" x-ref="query" placeholder="{{ search_placeholder ?? __('Search...') }}" class="input ps-9 pe-9 peer [&::-webkit-search-cancel-button]:appearance-none" autocomplete="off" x-model="params.query" @keydown.escape="params.query = ''">
+                <kbd class="hidden absolute end-2.5 justify-center items-center px-1.5 h-5 text-[11px] font-medium rounded-md pointer-events-none sm:flex bg-intermediate text-content-dimmed peer-focus:hidden" x-show="!params.query">/</kbd>
+                <button type="button" class="flex absolute end-2 justify-center items-center rounded-md size-5 bg-intermediate text-content-dimmed hover:text-content" x-show="params.query" x-cloak @click="params.query = ''; $refs.query.focus()" aria-label="{{ p__('button', 'Reset') }}">
+                    <i class="text-[13px] ti ti-x"></i>
+                </button>
+            </label>
         {% endif %}
 
         <template x-if="filters.length > 0">
-            <div class="flex gap-4 items-center" :class="{'group-[:focus-within:has([type=search]:focus)]/wrp:hidden': filters.length > 2 || (sort && sort.length > 0)}">
-                {% if search %}
-                    <span class="block h-6 w-px bg-line-dimmed" x-show="sort && sort.length > 0"></span>
-                {% endif %}
+            <div class="flex flex-wrap gap-2 items-center">
+                <template x-for="f in filters">
+                    <template x-if="!f.hidden">
+                        <div class="relative z-30 group has-[[data-open]]:z-50" x-data :data-selected="params[f.model] && f.options.length > 0" @click.outside="$refs.filter.removeAttribute('data-open')">
 
-                <div class="flex flex-wrap gap-2 items-center">
-                    <template x-for="f in filters">
-                        <template x-if="!f.hidden">
-                            <div class="relative z-30 group has-[[data-open]]:z-50" x-data :data-selected="params[f.model] && f.options.length > 0" @click.outside="$refs.filter.removeAttribute('data-open')">
+                            <button type="button" class="inline-flex gap-1.5 items-center px-2.5 font-medium whitespace-nowrap transition-colors h-control-sm rounded-[9px] text-[13px] text-content-dimmed shadow-[inset_0_0_0_1px_var(--color-line)] hover:text-content group-data-selected:shadow-none group-data-selected:bg-intermediate group-data-selected:text-content disabled:opacity-50" @click="$refs.filter.toggleAttribute('data-open')" :disabled="f.options.length < 1">
 
-                                <button class="relative whitespace-nowrap flex items-center gap-1 px-2 h-8 text-sm border border-transparent rounded-lg text-content-dimmed group-data-selected:border-line hover:group-data-selected:border-line disabled:opacity-50" @click="$refs.filter.toggleAttribute('data-open')" x-tooltip="f.label" :disabled="f.options.length < 1">
+                                <i class="text-[15px] ti ti-plus group-data-selected:hidden"></i>
 
-                                    <i class="text-xl ti ti-square-rounded-plus-filled group-data-selected:hidden"></i>
+                                <span x-text="f.label" class="group-data-selected:text-content-dimmed"></span>
 
-                                    <i class="hidden text-xl text-content ti ti-square-rounded-x-filled group-data-selected:block transition-all hover:scale-125 hover:rotate-90" @click.stop="params[f.model]=null"></i>
+                                <span class="hidden group-data-selected:inline" x-text="f.options.find(o => o.value == params[f.model])?.label"></span>
 
-                                    <span x-text="f.label" class="group-data-selected:hidden"></span>
+                                <i class="hidden ms-0.5 text-xs ti ti-x text-content-dimmed hover:text-content group-data-selected:block" @click.stop="params[f.model]=null"></i>
+                            </button>
 
-                                    <span class="hidden group-data-selected:inline text-content font-medium" x-text="f.options.find(o => o.value == params[f.model])?.label"></span>
-
-                                    <svg class="absolute top-0 left-0 w-full h-full rounded-lg text-line-dimmed group-hover:text-line group-data-selected:hidden" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                        <rect cx="56" width="100%" height="100%" stroke="currentColor" stroke-dasharray="4 2" rx="8" ry="8" stroke-width="2"/>
-                                    </svg>
-                                </button>
-
-                                <div class="max-h-72 menu menu-bl" @click="$el.removeAttribute('data-open')" x-ref="filter">
-                                    <ul class="text-sm">
-                                        <template x-for="option in f.options">
-                                            <li>
-                                                <button class="menu-item" x-text="option.label" @click="params[f.model]=option.value;"></button>
-                                            </li>
-                                        </template>
-                                    </ul>
-                                </div>
+                            <div class="max-h-72 menu menu-bl" @click="$el.removeAttribute('data-open')" x-ref="filter">
+                                <ul class="text-sm">
+                                    <template x-for="option in f.options">
+                                        <li>
+                                            <button class="menu-item" x-text="option.label" @click="params[f.model]=option.value;"></button>
+                                        </li>
+                                    </template>
+                                </ul>
                             </div>
-                        </template>
+                        </div>
                     </template>
+                </template>
 
-                    <template x-for="f in filters">
-                        <template x-if="f.hidden && params[f.model]">
-                            <div class="relative group" x-data data-selected>
-                                <button class="flex relative gap-1 items-center px-2 h-8 text-sm whitespace-nowrap rounded-lg border text-content border-line hover:border-line" x-tooltip="`${f.label}: ${params[f.model]}`">
-
-                                    <i class="text-xl transition-all text-content ti ti-square-rounded-x-filled hover:scale-125 hover:rotate-90" @click.stop="params[f.model]=null"></i>
-
-                                    <span x-text="f.label"></span>
-                                </button>
-                            </div>
-                        </template>
+                <template x-for="f in filters">
+                    <template x-if="f.hidden && params[f.model]">
+                        <span class="inline-flex gap-1.5 items-center px-2.5 font-medium whitespace-nowrap h-control-sm rounded-[9px] text-[13px] bg-intermediate text-content" x-tooltip="`${f.label}: ${params[f.model]}`">
+                            <span x-text="f.label"></span>
+                            <button type="button" class="ms-0.5 text-content-dimmed hover:text-content" @click="params[f.model]=null" aria-label="{{ p__('button', 'Reset') }}"><i class="text-xs ti ti-x"></i></button>
+                        </span>
                     </template>
-                </div>
+                </template>
             </div>
         </template>
 
-        <div class="flex gap-3 items-center ms-auto shrink-0">
+        <div class="flex gap-2 items-center ms-auto shrink-0">
             <template x-if="isFiltered">
-                <button class="flex gap-1 items-center text-sm transition-colors text-content-dimmed hover:text-content group" @click="resetFilters()" x-tooltip.raw="{{ p__('button', 'Reset') }}">
+                <button type="button" class="button button-sm button-ghost" @click="resetFilters()">
                     <template x-if="isLoading">
-                        {% include "/snippets/spinner.twig" with {size: '20px', class: 'group-hover:hidden'} %}
+                        {% include "/snippets/spinner.twig" with {size: '15px'} %}
                     </template>
 
-                    <i class="text-xl ti ti-x" :class="{'hidden group-hover:block': isLoading}"></i>
+                    <i class="ti ti-x" x-show="!isLoading"></i>
+                    <span>{{ p__('button', 'Reset') }}</span>
                 </button>
             </template>
 
-            <template x-if="isFiltered && sort && sort.length > 0">
-                <span class="block h-6 w-px bg-line-dimmed"></span>
-            </template>
+            {{ count_block }}
 
             <template x-if="sort && sort.length > 0">
-                <div class="relative ms-auto" x-data @click.outside="$refs.sortel.removeAttribute('data-open')" x-tooltip.raw="{{ p__('label', 'Sort by') }}">
+                <div class="relative" x-data @click.outside="$refs.sortel.removeAttribute('data-open')">
 
                     <input type="hidden" name="sort" x-model="orderby">
 
-                    <button class="flex gap-1 items-center px-2 h-8 text-sm rounded-lg border border-transparent hover:border-line" type="button" @click="$refs.sortel.toggleAttribute('data-open')">
+                    <button class="button button-sm button-ghost" type="button" @click="$refs.sortel.toggleAttribute('data-open')" aria-label="{{ p__('label', 'Sort by') }}" x-tooltip.raw="{{ p__('label', 'Sort by') }}">
 
-                        <i class="text-sm ti ti-sort-ascending-2 text-content-dimmed" x-show="dir=='asc'"></i>
-                        <i class="text-sm ti ti-sort-descending-2 text-content-dimmed" x-show="dir=='desc'"></i>
-                        <span class="me-1 text-content-dimmed" x-show="!dir">{{ p__('label', 'Sort by') }}:</span>
+                        <i class="ti ti-arrows-sort" x-show="!dir"></i>
+                        <i class="ti ti-sort-ascending-2" x-show="dir=='asc'"></i>
+                        <i class="ti ti-sort-descending-2" x-show="dir=='desc'"></i>
 
-                        <span x-text="sort.find(o => o.value == orderby)?.label"></span>
+                        <span class="text-content" x-text="sort.find(o => o.value == orderby)?.label"></span>
 
-                        <i class="text-xl ti ti-chevron-down"></i>
+                        <i class="ti ti-chevron-down"></i>
                     </button>
 
                     <div class="menu" x-ref="sortel" @click="$el.removeAttribute('data-open')">
@@ -423,32 +410,4 @@
             </template>
         </div>
     </div>
-
-    {% if (search or filters is not empty) and (total is defined or hidden is defined) %}
-        <div class="flex gap-1 items-center px-3 mt-3">
-            {% if total is defined %}
-                <template x-if="all === null">
-                    <div class="w-24 h-4 rounded-md loading"></div>
-                </template>
-
-                <template x-if="all !== null">
-                    <div class="text-xs text-content-dimmed">
-                        {{ total|replace({':count': '<span x-text="all"></span>'})|raw }}
-                    </div>
-                </template>
-            {% endif %}
-
-            {% if showHidden is defined %}
-                <template x-if="all > total">
-                    <i class="text-xs ti ti-slash text-content-super-dimmed"></i>
-                </template>
-
-                <template x-if="all > total">
-                    <a :href="window.location.pathname + '?all'" class="text-xs text-content-dimmed hover:text-content hover:underline" x-tooltip.raw="{{ __('Click to show all') }}">
-                        {{ __(":count hidden")|replace({':count': '<span x-text="all-total"></span>'})|raw }}
-                    </a>
-                </template>
-            {% endif %}
-        </div>
-    {% endif %}
 </div>

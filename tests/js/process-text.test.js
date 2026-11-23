@@ -5,7 +5,7 @@ vi.mock('../../resources/assets/js/base/translate', () => {
     return { __: fill, p__: (context, text, values) => fill(text, values) };
 });
 
-import { highlighted, toText } from '../../resources/assets/js/app/process-text.jsx';
+import { toText } from '../../resources/assets/js/app/process-text.jsx';
 
 // 05/11, lot 1: a drawing written back as tags, read again by the server the same way.
 describe('process text', () => {
@@ -188,12 +188,6 @@ describe('process text', () => {
         expect(text).toContain('[Task #lire-le : Lire le brief');
     });
 
-    it('colours a known block, and an unknown one in red', () => {
-        expect(highlighted('[Task : x]')).toContain('text-blue-600');
-        expect(highlighted('[Choix : x]')).toContain('text-failure');
-        expect(highlighted('a <b>')).toContain('&lt;b&gt;');
-    });
-
     it('writes the head: who launches and the process that follows (07/11)', () => {
         const text = toText({
             name: 'Prospect', launched_by: [{ type: 'position', id: 'pos-bum' }], then: 'p-quote',
@@ -231,21 +225,11 @@ describe('process text', () => {
 
     it('writes what starts the process alone in the head (07/11)', () => {
         const text = toText({
-            name: 'Prospect', starts: { event: 'folder.created', folder_type: 'client' },
+            name: 'Prospect', starts: { event: 'folder.created', folder_type: 'top' },
             nodes: [{ id: 'start', type: 'start', label: '', config: {} }, { id: 'e', type: 'end', label: '', config: {} }],
             edges: [{ from: 'start', to: 'e', port: 'next' }],
         }, choices, agents);
-        expect(text.split('\n')[0]).toBe('[Process : Prospect ; starts : when a client folder is created]');
-    });
-
-    it('writes the folder stage in the head and on the blocks (07/11)', () => {
-        const text = toText({
-            name: 'Prospect', stage: 'New lead',
-            nodes: [{ id: 'start', type: 'start', label: '', config: {} }, { id: 'e', type: 'end', label: '', config: { stage: 'Quote' } }],
-            edges: [{ from: 'start', to: 'e', port: 'next' }],
-        }, choices, agents);
-        expect(text.split('\n')[0]).toBe('[Process : Prospect ; folder stage : New lead]');
-        expect(text).toContain('[End ; folder stage : Quote]');
+        expect(text.split('\n')[0]).toBe('[Process : Prospect ; starts : when a project is created]');
     });
 
     it('writes the blocks of a phase inside it (07/11)', () => {

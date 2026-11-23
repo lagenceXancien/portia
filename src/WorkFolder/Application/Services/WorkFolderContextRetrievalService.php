@@ -232,10 +232,6 @@ class WorkFolderContextRetrievalService
     {
         $q = $this->normalize($query);
 
-        if (preg_match('/contact|email|mail|telephone|téléphone|client principal|interlocuteur/u', $q)) {
-            return 'contact';
-        }
-
         if (preg_match('/tache|tâche|deadline|echeance|échéance|statut|avance|avancement|priorite|priorité/u', $q)) {
             return 'task';
         }
@@ -258,10 +254,9 @@ class WorkFolderContextRetrievalService
     private function typeBoost(string $type, string $intent): float
     {
         $map = [
-            'contact' => ['client_contact' => 0.16],
             'task' => ['project_task' => 0.16, 'task_editor_document' => 0.08],
             'document' => ['task_editor_document' => 0.14, 'linked_library_item' => 0.12, 'linked_conversation' => 0.10],
-            'client' => ['folder_profile' => 0.08, 'parent_folder_profile' => 0.12, 'client_contact' => 0.08],
+            'client' => ['folder_profile' => 0.08, 'parent_folder_profile' => 0.12],
             'summary' => ['folder_profile' => 0.12, 'parent_folder_profile' => 0.08, 'project_task' => 0.06],
         ];
 

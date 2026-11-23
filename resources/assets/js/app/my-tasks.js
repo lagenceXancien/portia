@@ -13,7 +13,7 @@ import Alpine from 'alpinejs';
 import api from './api';
 import { toast } from '../base/toast';
 import { __, p__ } from '../base/translate';
-import { answerStep, isDecision, isLate, openTaskCard, processKind } from './task-pane.js';
+import { answerStep, isDecision, isLate, isQuestion, openTaskCard, processKind, waitsForAnswer } from './task-pane.js';
 
 export const GROUPS = ['late', 'today', 'week', 'later', 'none'];
 
@@ -163,11 +163,11 @@ export function myTasksView() {
         },
 
         decisions() {
-            return this.view === 'todo' ? this.shown().filter(isDecision) : [];
+            return this.view === 'todo' ? this.shown().filter((task) => isDecision(task) || isQuestion(task)) : [];
         },
 
         groups() {
-            const plain = this.view === 'todo' ? this.shown().filter((task) => !isDecision(task)) : this.shown();
+            const plain = this.view === 'todo' ? this.shown().filter((task) => !isDecision(task) && !isQuestion(task)) : this.shown();
             const labels = {
                 late: p__('task-group', 'Late'),
                 today: p__('task-group', 'Today'),
@@ -257,6 +257,10 @@ export function myTasksView() {
             return isDecision(task);
         },
 
+        waitsForAnswer(task) {
+            return waitsForAnswer(task);
+        },
+
         openTask(task) {
             this.openTaskId = task.id;
             openTaskCard({ id: task.id, task });
@@ -264,11 +268,18 @@ export function myTasksView() {
 
         complete(task) {
             if (this.busy) return;
+            // A task that waits for an answer opens instead (14/11, 17/11): ticked here, the Agent resumed
+            // with nothing to read, or the process went on without a decision.
+            if (waitsForAnswer(task)) {
+                this.openTask(task);
+                return;
+            }
             this.busy = true;
             api.patch(`/work-folder-tasks/${task.id}`, { status: 'done' })
                 .then(() => {
                     this.lists.todo = this.lists.todo.filter((current) => current.id !== task.id);
-                    toast.success(__('Task completed.'));
+                    // A task ticked by mistake comes back in one click (18/11).
+                    toast.show(__('Task completed.'), 'success', { label: __('Undo'), run: () => this.reopen(task) });
                     this.load('todo');
                     if (this.loaded.done) this.load('done');
                 })

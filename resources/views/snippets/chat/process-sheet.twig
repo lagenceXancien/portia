@@ -1,0 +1,19 @@
+{# The sheet of a process the chat wrote (process_sheet, lot 1, 15/11): its name, how it starts, then « See the sheet »,
+   which opens it whole in the right pane (process-sheet-pane.twig). Same frame as the savoir-faire's sheet. #}
+<div x-data="processSheetCard(group.part)" class="box flex flex-col gap-3 text-sm max-w-2xl" data-density="compact" data-testid="process-sheet-card">
+	<template x-if="sheet">
+		<div class="flex flex-col gap-3">
+			<div class="flex gap-3 items-center min-w-0">
+				<span class="grid place-items-center size-7 rounded-lg shrink-0 bg-line-dimmed text-content-dimmed" aria-hidden="true">
+					<i class="ti ti-sitemap text-base"></i>
+				</span>
+				<p class="font-semibold truncate min-w-0 grow" x-text="sheet.name"></p>
+			</div>
+			<p class="text-content-dimmed" x-text="sheet.starts + ' · ' + '{{ __(':count steps')|e('js') }}'.replace(':count', sheet.steps.length)"></p>
+			<div class="flex flex-wrap gap-2 items-center">
+				<button type="button" class="button button-sm" @click="open()" data-testid="process-sheet-review">{{ __('See the sheet') }}</button>
+				<span class="text-xs text-content-dimmed">{{ __('Nothing is made before you review it. Ask here for any change.') }}</span>
+			</div>
+		</div>
+	</template>
+</div>

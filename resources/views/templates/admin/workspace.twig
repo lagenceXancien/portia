@@ -749,7 +749,7 @@ workspace({{ current_workspace|json_encode|raw }},
 
 <modal-element name="workspace-name">
 	<x-form>
-		<form class="flex flex-col gap-8 modal" @submit.prevent="rename($refs.name.value)">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="rename($refs.name.value)">
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'Rename workspace') }}</h2>
 
@@ -761,12 +761,12 @@ workspace({{ current_workspace|json_encode|raw }},
 				<input type="text" class="mt-2 input" id="workspace-name" required x-ref="name" :value.trim="workspace.name">
 			</div>
 
-			<div class="flex gap-4 justify-end">
-				<button type="button" class="button button-outline" @click="modal.close()" type="button">
+			<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+				<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()" type="button">
 					{{ p__('button', 'Cancel') }}
 				</button>
 
-				<button type="submit" class="button button-accent" :processing="isProcessing" :disabled="isProcessing">
+				<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isProcessing" :disabled="isProcessing">
 					{% include "/snippets/spinner.twig" %}
 
 					{{ p__('button', 'Save changes') }}
@@ -778,7 +778,7 @@ workspace({{ current_workspace|json_encode|raw }},
 
 <modal-element name="workspace-subscription">
 	<x-form>
-		<form class="flex flex-col gap-8 modal" @submit.prevent="subscribe($refs.plan.value)">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="subscribe($refs.plan.value)">
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'New subscription') }}</h2>
 
@@ -808,13 +808,13 @@ workspace({{ current_workspace|json_encode|raw }},
         </p>
       </div>
 
-      <div class="flex gap-4 justify-end">
-        <button type="button" class="button button-outline"
+      <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <button type="button" class="button button-outline justify-center w-full sm:w-auto"
           @click="modal.close()" type="button">
           {{ p__('button', 'Cancel') }}
         </button>
 
-        <button type="submit" class="button button-accent"
+        <button type="submit" class="button justify-center w-full sm:w-auto"
           :processing="isProcessing">
           {% include "/snippets/spinner.twig" %}
 
@@ -830,7 +830,7 @@ workspace({{ current_workspace|json_encode|raw }},
     value: workspace.credit_count === null ? workspace.credit_count : ''
 }">
   <x-form>
-    <form class="flex flex-col gap-8 modal"
+    <form class="flex flex-col gap-6 modal"
       @submit.prevent="adjustCredits(value, total)">
       <div class="flex justify-between items-center"> 
         <h2 class="text-xl">{{ p__('heading', 'Adjust add-on credits') }}</h2>
@@ -892,13 +892,13 @@ workspace({{ current_workspace|json_encode|raw }},
         </p>
       </div>
 
-      <div class="flex gap-4 justify-end">
-        <button type="button" class="button button-outline"
+      <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <button type="button" class="button button-outline justify-center w-full sm:w-auto"
           @click="modal.close()" type="button">
           {{ p__('button', 'Cancel') }}
         </button>
 
-        <button type="submit" class="button button-accent"
+        <button type="submit" class="button justify-center w-full sm:w-auto"
           :processing="isProcessing">
           {% include "/snippets/spinner.twig" %}
 
@@ -921,13 +921,13 @@ workspace({{ current_workspace|json_encode|raw }},
 } %}
 
 <modal-element name="workspace-knowledge-approval-modal">
-	<form class="flex flex-col gap-8 modal" @submit.prevent="saveKnowledgeApproval(true)">
+	<form class="flex flex-col gap-6 modal" @submit.prevent="saveKnowledgeApproval(true)">
 		<div class="flex flex-col gap-2">
 			<h2 class="text-xl">{{ __('Approve secure check V2') }}</h2>
 			<p class="text-content-dimmed">{{ __('Only approve this pilot after validating that SharePoint permissions are actually enforced.') }}</p>
 		</div>
 
-		<div class="flex gap-2 items-center">
+		<div class="flex flex-wrap-reverse gap-2 items-center">
 			<button class="grow button button-outline" type="button" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
 			<button class="grow button" type="submit" :processing="knowledgeProcessing">{% include "/snippets/spinner.twig" %}{{ p__('button', 'Approve') }}</button>
 		</div>

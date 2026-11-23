@@ -76,6 +76,8 @@ final class ClaudeSessionConfigurationTest extends TestCase
         self::assertSame('Spécialiste : Specialist', $agents[0][2]['description'], 'the coordinator chooses a specialist by its name and job');
         self::assertSame('advisor', $agents[1][2]['multiagent']['agents'][1]['type']);
         self::assertSame('123', $agents[1][2]['skills'][0]['version']);
+        // 16/11: a page watched is read live with curl; web_fetch served a stale copy.
+        self::assertStringContainsString('lis-la avec curl', $agents[1][2]['system']);
         self::assertSame('user.define_outcome', $session['initial_events'][0]['type']);
         self::assertSame('/brief.txt', $session['resources'][0]['mount_path']);
         self::assertSame(['vault_1'], $session['vault_ids']);
