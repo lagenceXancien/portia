@@ -170,8 +170,6 @@ chat(
 					</div>
 					</template>
 
-					{% include "/snippets/chat/welcome-start.twig" %}
-
 					{# « Automatique la prochaine fois » (lot 6, 16/11): the work an Agent just did, offered as a process once. #}
 					<template x-if="!assistant && !$store.privateMode?.active">
 						<div x-init="$store.processSheet?.loadOffer()">

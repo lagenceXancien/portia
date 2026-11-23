@@ -1158,14 +1158,14 @@
 
 					<template x-if="!{{ ref }}.silent">
 						<div class="flex flex-wrap gap-2 items-center">
-							{# Chat V2 (23/11): on the Chat page the actions say their name; narrow panels (editor, floating) keep the icons. #}
-							<button type="button" @click="copy({{ ref }})" class="flex gap-1 items-center transition-all hover:text-content" aria-label="{{ __('Copy') }}" x-tooltip="embedded ? {{ __('Copy')|json_encode|e('html_attr') }} : ''">
-								<i class="text-xl ti ti-copy"></i><span class="text-xs" x-show="!embedded">{{ __('Copy') }}</span>
+							{# Icons only, with their tooltip, on every screen (Yves, 23/11: room on a phone). #}
+							<button type="button" @click="copy({{ ref }})" class="flex gap-1 items-center transition-all hover:text-content" aria-label="{{ __('Copy') }}" x-tooltip.raw="{{ __('Copy') }}">
+								<i class="text-xl ti ti-copy"></i>
 							</button>
 
 							<template x-if="{{ ref }}.role == 'assistant' && !({{ ref }}.parts || []).some(part => String(part.id || '').startsWith('automation-'))">
-								<button type="button" @click="regenerate({{ ref }})" :disabled="hasActiveGeneration" class="flex gap-1 items-center transition-all hover:text-content disabled:opacity-50" aria-label="{{ __('Regenerate') }}" x-tooltip="embedded ? {{ __('Regenerate')|json_encode|e('html_attr') }} : ''">
-									<i class="text-xl ti ti-refresh"></i><span class="text-xs" x-show="!embedded">{{ __('Regenerate') }}</span>
+								<button type="button" @click="regenerate({{ ref }})" :disabled="hasActiveGeneration" class="flex gap-1 items-center transition-all hover:text-content disabled:opacity-50" aria-label="{{ __('Regenerate') }}" x-tooltip.raw="{{ __('Regenerate') }}">
+									<i class="text-xl ti ti-refresh"></i>
 								</button>
 							</template>
 
@@ -1189,15 +1189,15 @@
 									</button>
 
 									<template x-if="selectedWorkFolderId">
-										<button type="button" @click="openMemorySaveModal({{ ref }})" class="flex gap-1 items-center transition-all hover:text-content" aria-label="{{ __('Keep for the project') }}" x-tooltip="embedded ? {{ __('Keep for the project')|json_encode|e('html_attr') }} : ''">
-											<i class="text-xl ti ti-database-plus"></i><span class="text-xs" x-show="!embedded">{{ __('Keep for the project') }}</span>
+										<button type="button" @click="openMemorySaveModal({{ ref }})" class="flex gap-1 items-center transition-all hover:text-content" aria-label="{{ __('Keep for the project') }}" x-tooltip.raw="{{ __('Keep for the project') }}">
+											<i class="text-xl ti ti-database-plus"></i>
 										</button>
 									</template>
 
 									{# Without a project yet: file the conversation in one (Chat V2, 23/11). #}
 									<template x-if="!selectedWorkFolderId && !embedded && typeof openWorkFolderPicker === 'function' && !$store.privateMode?.active">
-										<button type="button" @click="openWorkFolderPicker()" class="flex gap-1 items-center transition-all hover:text-content" data-testid="message-file-in-project">
-											<i class="text-xl ti ti-folder-plus"></i><span class="text-xs">{{ __('File in a project…') }}</span>
+										<button type="button" @click="openWorkFolderPicker()" class="flex gap-1 items-center transition-all hover:text-content" data-testid="message-file-in-project" aria-label="{{ __('File in a project…') }}" x-tooltip.raw="{{ __('File in a project…') }}">
+											<i class="text-xl ti ti-folder-plus"></i>
 										</button>
 									</template>
 
