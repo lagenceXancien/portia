@@ -1,20 +1,22 @@
-{# The Chat's home (lot 11.3 of « Projets », screen 20): what waits for me, set right here (a workflow's step, an Agent's
-   approval, an answer to note), the workflows under way, and some to launch. Read from $store.waiting
-   (chat-home.js); shown instead of the welcome once something waits or runs. #}
-<div class="flex flex-col gap-6 w-full max-w-3xl text-start" data-testid="chat-home">
-	<div class="flex flex-col gap-1">
-		<h1>{{ __('Hello :name')|replace({ ':name': user.first_name|default('') }) }}</h1>
-		<p class="text-content-dimmed" x-show="$store.waiting.navCount() > 0"
-			x-text="($store.waiting.navCount() === 1 ? `{{ __('1 thing waits for your answer.')|e('js') }}` : `{{ __(':count things wait for your answer.')|e('js') }}`.replace(':count', $store.waiting.navCount())) + ' ' + `{{ __('Everything is settled here, without changing page.')|e('js') }}`"></p>
+{# The Projects page at a glance (Yves, 23/11, mockup « Projets, la page d'arrivée »): what waits for the person,
+   answered right here (an Agent's approval, a workflow's step, an answer to note), and what is under way.
+   Read from $store.waiting (chat-home.js). Hidden when nothing waits or runs: the page is then as before.
+   It was the Chat's home (lot 11.3 of « Projets »); the Chat keeps only its welcome now. #}
+<div class="grid gap-6 w-full md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] text-start" data-testid="projects-at-a-glance"
+	x-init="$store.waiting.loaded || $store.waiting.load()" x-show="$store.waiting.shown()" x-cloak>
+	<div class="flex flex-col gap-3 min-w-0" x-show="$store.waiting.navCount() > 0">
+	<div class="flex gap-2 items-center text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">
+		<span>{{ __('Waits for you') }}</span>
+		<span class="px-1.5 rounded-md text-[11px] font-bold tracking-normal leading-[18px] bg-accent text-accent-content" x-text="$store.waiting.navCount()"></span>
+		<a href="app/tasks" class="ms-auto text-xs font-semibold tracking-normal normal-case text-content hover:underline">{{ __('See all in My tasks') }} →</a>
 	</div>
-
 	{# Chat V2 (23/11): the Agents waiting for the person, as « My tasks » shows them. #}
 	{% include "/snippets/my-tasks/agents-waiting.twig" with {in_home: true} %}
 
 	<template x-if="$store.waiting.count() > 0">
 		<section class="flex flex-col gap-2" aria-label="{{ p__('process', 'Yours') }}" data-testid="chat-home-yours">
-			<span class="text-xs font-semibold text-content-dimmed">{{ p__('process', 'Yours') }}</span>
-			<template x-for="task in $store.waiting.tasks" :key="task.id">
+			{# Three at most here; « My tasks » has them all. #}
+			<template x-for="task in $store.waiting.tasks.slice(0, 3)" :key="task.id">
 				<div class="flex flex-col gap-2 p-3 box" data-density="compact" data-testid="chat-home-item">
 					<div class="flex flex-wrap gap-3 items-center">
 						<span class="grid place-items-center rounded-lg size-8 shrink-0 bg-line-dimmed text-content-dimmed" aria-hidden="true">
@@ -74,10 +76,11 @@
 			</template>
 		</section>
 	</template>
+	</div>
 
 	<template x-if="$store.waiting.runs.length > 0">
-		<section class="flex flex-col gap-1" aria-label="{{ p__('process', 'Under way') }}" data-testid="chat-home-runs">
-			<span class="mb-1 text-xs font-semibold text-content-dimmed">{{ p__('process', 'Under way') }}</span>
+		<section class="flex flex-col gap-1 min-w-0" aria-label="{{ p__('process', 'Under way') }}" data-testid="chat-home-runs">
+			<span class="mb-2 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('process', 'Under way') }}</span>
 			<template x-for="run in $store.waiting.runs" :key="run.id">
 				<a class="flex gap-3 items-center px-3 h-11 text-sm rounded-xl hover:bg-intermediate hover:no-underline" :href="$store.waiting.runHref(run)">
 					<span class="flex gap-2 items-center min-w-0 grow">
@@ -96,17 +99,4 @@
 		</section>
 	</template>
 
-	{# What one may launch, or make (screen 20): put in the message box, sent by whoever reads it. #}
-	<div class="flex flex-wrap gap-2">
-		<template x-for="process in $store.waiting.suggested" :key="process.id">
-			<button type="button" class="button button-sm button-outline rounded-full"
-				@click="prompt = `{{ __('Launch the process « :name ».')|e('js') }}`.replace(':name', process.name); $nextTick(() => $refs.prompt?.focus())">
-				<i class="ti ti-sitemap"></i><span x-text="`{{ __('Launch « :name »')|e('js') }}`.replace(':name', process.name)"></span>
-			</button>
-		</template>
-		<button x-show="$store.waiting.makesProcesses" type="button" class="button button-sm button-outline rounded-full"
-			@click="prompt = `{{ __('I want to make a process: ')|e('js') }}`; $nextTick(() => $refs.prompt?.focus())">
-			<i class="ti ti-plus"></i>{{ p__('button', 'Make a process') }}
-		</button>
-	</div>
 </div>

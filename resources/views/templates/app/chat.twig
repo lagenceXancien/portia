@@ -137,12 +137,8 @@ chat(
 			<template x-if="!conversation">
 				<div class="flex flex-col gap-6 my-10 w-full min-w-0 text-center md:my-0" data-testid="chat-empty-state"
 					x-init="$store.waiting.loaded || $store.waiting.load()">
-					{# What waits for me and what runs (lot 11.3 of « Projets »): the home, instead of the welcome. #}
-					<template x-if="!assistant && !$store.privateMode?.active && $store.waiting.shown()">
-						{% include "/snippets/chat/home.twig" %}
-					</template>
-
-					<template x-if="assistant || $store.privateMode?.active || !$store.waiting.shown()">
+					{# What waits and what runs moved to the Projects page (23/11): the Chat's welcome is only for doing. #}
+					<template x-if="true">
 					<div class="flex flex-col gap-6">
 					<template x-if="assistant?.avatar">
 						<x-avatar :src="assistant.avatar" class="mx-auto size-16 private-grey"></x-avatar>
