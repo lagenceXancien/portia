@@ -18,6 +18,10 @@
 
 		<div class="flex gap-1 items-center max-sm:flex-nowrap flex-wrap">
 			<div class="flex flex-wrap gap-1 items-center min-w-0 grow max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:[scrollbar-width:none] [&>*]:shrink-0" x-data="{ more: false, look() { this.more = this.$el.scrollLeft + this.$el.clientWidth < this.$el.scrollWidth - 2 } }" x-init="$nextTick(() => look())" @scroll.passive="look()" @resize.window.debounce="look()" @click="$nextTick(() => look())">
+				{% if project|default(false) %}
+					{% include "/snippets/studio-project-chip.twig" %}
+				{% endif %}
+
 				{# The voice: the chip, and its short choice above it. #}
 				<div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
 					<div class="overflow-y-auto w-80 max-w-[calc(100vw-2rem)] max-h-96 menu menu-tl peer" x-anchored :data-open="open">
@@ -66,9 +70,6 @@
 					</button>
 				</div>
 
-				{% if project|default(false) %}
-					{% include "/snippets/studio-project-chip.twig" %}
-				{% endif %}
 				<span class="hidden sticky end-0 -ms-7 w-6 h-8 pointer-events-none max-sm:block bg-linear-to-l from-main to-transparent" x-show="more" aria-hidden="true"></span>
 			</div>
 
