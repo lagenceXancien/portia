@@ -6,7 +6,7 @@ import path from 'node:path';
 // boot Alpine and register a custom element on import. Same treatment as the
 // other module tests: stub them so the pure helpers can be exercised without a
 // DOM.
-vi.mock('alpinejs', () => ({ default: { data: vi.fn() } }));
+vi.mock('alpinejs', () => ({ default: { data: vi.fn(), store: vi.fn(() => undefined) } }));
 vi.mock('../../resources/assets/js/app/api.js', () => ({
     default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
 }));

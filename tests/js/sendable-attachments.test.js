@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 // The studios reach Alpine, the api client and the toast element on import.
-vi.mock('alpinejs', () => ({ default: { data: vi.fn() } }));
+vi.mock('alpinejs', () => ({ default: { data: vi.fn(), store: vi.fn(() => undefined) } }));
 vi.mock('../../resources/assets/js/app/api.js', () => ({
     default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
 }));

@@ -29,6 +29,7 @@ URL.createObjectURL = vi.fn(file => `blob:${file.name}`);
 URL.revokeObjectURL = vi.fn();
 
 import Alpine from 'alpinejs';
+import { studioProjectStore } from '../../resources/assets/js/app/studio-project.js';
 // The package's main entry is unbuilt source Node cannot resolve; the app gets the ESM build through Vite.
 import Tooltip from '@ryangjchandler/alpine-tooltip/dist/module.esm.js';
 import { imagineView } from '../../resources/assets/js/app/imagine.js';
@@ -77,6 +78,8 @@ let started = false;
 async function mount(html, studioName, catalog) {
     if (!started) {
         window.Alpine = Alpine;
+        // As app/index.js does: the studio reads the page's project when it sends.
+        Alpine.store('studioProject', studioProjectStore());
         Alpine.plugin(Tooltip);
         imagineView();
         videoView();
