@@ -1,0 +1,38 @@
+{#
+	Chat V2, welcome (mockup « Chat · V2, accueil et téléphone », 23/11): four everyday ideas to start, then the two
+	last conversations to pick up. An idea fills the box and nothing leaves without the person. Not with an
+	assistant chosen (its own welcome), nor in private mode (nothing remembered).
+#}
+{% set ideas = [
+	{icon: 'ti-pencil', label: __('Write a message'), prompt: __('Help me write a message: ')},
+	{icon: 'ti-file-text', label: __('Summarize a document'), prompt: __('Summarize this document: ')},
+	{icon: 'ti-photo', label: __('Create an image'), prompt: __('Create an image of ')},
+	{icon: 'ti-list-check', label: __('Organize my week'), prompt: __('Help me organize my week: ')},
+] %}
+<template x-if="!assistant && !$store.privateMode?.active">
+	<div class="flex flex-col gap-6 items-center w-full max-w-2xl mx-auto" data-testid="chat-welcome-start">
+		<div class="flex flex-wrap gap-2 justify-center">
+			{% for idea in ideas %}
+				<button type="button" class="button button-sm button-outline" data-testid="chat-idea"
+					@click="prompt = {{ idea.prompt|json_encode|e('html_attr') }}; $nextTick(() => $refs.prompt?.focus())">
+					<i class="ti {{ idea.icon }} text-content-dimmed"></i>{{ idea.label }}
+				</button>
+			{% endfor %}
+		</div>
+
+		<template x-if="($store.recents.items || []).filter(item => item.object === 'conversation').length > 0">
+			<section class="flex flex-col gap-1 w-full max-w-md text-start" data-testid="chat-pick-up">
+				<span class="px-1 text-xs font-semibold tracking-wide uppercase text-content-dimmed">{{ __('Pick up') }}</span>
+				<template x-for="item in ($store.recents.items || []).filter(item => item.object === 'conversation').slice(0, 2)" :key="item.id">
+					<a :href="`app/chat/${item.id}`" class="flex gap-3 items-center px-1 py-2 rounded-lg border-b border-line-super-dimmed hover:bg-line-super-dimmed">
+						<span class="grid place-items-center rounded-lg size-7 shrink-0 bg-intermediate text-content-dimmed"><i class="text-sm ti ti-message-circle"></i></span>
+						<span class="flex flex-col min-w-0 grow">
+							<span class="text-sm font-medium truncate" x-text="item.title || `{{ __('Untitled conversation')|e('js') }}`"></span>
+							<x-time class="text-xs text-content-dimmed" :datetime="item.updated_at" data-type="relative"></x-time>
+						</span>
+					</a>
+				</template>
+			</section>
+		</template>
+	</div>
+</template>
