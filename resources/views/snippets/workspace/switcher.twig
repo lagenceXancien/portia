@@ -64,14 +64,15 @@
 			</div>
 
 			<div class="mt-8">
-				{% if user.workspace_cap == null or user.workspace_cap > workspace_selector.owned_count|default(0) %}
+				{# 12/11: what the plan of the personal workspace still allows (and an administrator's limit on the person). #}
+				{% if user.shared_workspaces_left is null or user.shared_workspaces_left > 0 %}
 					<button class="w-full button" type="button" @click="modal.open('new-workspace')">
 						<i class="ti ti-plus"></i>
 
 						{{ p__('button', 'Add new workspace') }}
 					</button>
 				{% else %}
-					<div x-tooltip.raw="{{ __('You have reached the maximum number of workspaces') }}">
+					<div x-tooltip.raw="{{ __('Your plan allows no more shared workspaces.') }}">
 						<button class="w-full button" type="button" disabled>
 							{{ p__('button', 'Add new workspace') }}
 							<i class="ti ti-lock"></i>

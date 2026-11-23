@@ -31,9 +31,9 @@ describe('guided mission administration', () => {
     });
 
     it('refuses to publish a write action without its price', () => {
-        const f = { ...form(), writeTools: ['fill_work_folder'], writePrices: {} };
+        const f = { ...form(), writeTools: ['render_deliverable'], writePrices: {} };
 
-        expect(() => guidedProfile(f)).toThrow('work folder');
+        expect(() => guidedProfile(f)).toThrow('producing a deliverable');
     });
 
     it('publishes web search with its price, and never a hidden zero', () => {

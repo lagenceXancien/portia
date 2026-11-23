@@ -60,7 +60,7 @@ class WorkFolderLinkResource implements JsonSerializable
             WorkFolderLinkType::PRESET => p__('input-value', 'PromptKit'),
             WorkFolderLinkType::CANVAS => p__('input-value', 'Canvas'),
             WorkFolderLinkType::VOICE => p__('input-value', 'Voice'),
-            WorkFolderLinkType::CLIENT_PRESENTATION => p__('input-value', 'Client presentation'),
+            WorkFolderLinkType::CLIENT_PRESENTATION => p__('input-value', 'Presentation'),
         };
     }
 }

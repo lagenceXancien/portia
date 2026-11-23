@@ -20,7 +20,6 @@ use Shared\Infrastructure\FileSystem\SafeFileRemover;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\ValueObjects\WorkFolderBrandKit;
 use WorkFolder\Domain\ValueObjects\WorkFolderLinkType;
-use WorkFolder\Domain\ValueObjects\WorkFolderType;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -41,7 +40,7 @@ final class BrandLoraTraining
     public static function explain(DomainException $refused): string
     {
         return match ($refused->getMessage()) {
-            'lora_client_folder_only' => __('Only a client folder can train a model.'),
+            'lora_client_folder_only' => __('Only a project at the top can train a model.'),
             'lora_name_or_trigger_invalid' => __('Give the model a name and a single trigger word (letters, digits, - or _).'),
             'lora_needs_5_to_40_photos' => __('Choose between 5 and 40 kit photos with the Product or Photo role.'),
             'lora_tariff_missing' => __('Training is not priced yet. Ask an administrator to set its rate.'),
@@ -80,7 +79,7 @@ final class BrandLoraTraining
      */
     public function start(WorkspaceEntity $workspace, WorkFolderEntity $folder, string $name, string $trigger, array $fileIds): array
     {
-        if ($folder->getType() !== WorkFolderType::CLIENT) { throw new DomainException('lora_client_folder_only'); }
+        if (!$folder->isProjet()) { throw new DomainException('lora_client_folder_only'); }
         $name = trim($name);
         $trigger = trim($trigger);
         if ($name === '' || mb_strlen($name) > 80 || !preg_match('/^[\p{L}\p{N}_-]{2,40}$/u', $trigger)) { throw new DomainException('lora_name_or_trigger_invalid'); }

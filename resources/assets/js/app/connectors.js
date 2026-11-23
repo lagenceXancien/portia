@@ -326,7 +326,23 @@ export function connectorsView() {
             }
 
             api.post('/connectors', this.payload(), QUIET)
-                .then(response => {
+                .then(async response => {
+                    // Nothing to sign in to and no key of one's own to give (14/11): it is turned on at once,
+                    // rather than « Connection: not required » next to a « Connect » button.
+                    const personal = this.model.header_specs.some(h => h.name && h.required && !h.value);
+                    if (this.model.auth_mode === 'none' && !personal) {
+                        try {
+                            const connected = await api.post(`/connectors/${response.data.id}/connect`, { headers: {} }, QUIET);
+                            const connection = connected.data?.connector?.connection?.id;
+                            if (connection) {
+                                toast.defer(__('Connector added and turned on.'));
+                                window.location.href = `/app/settings/connections/${connection}`;
+                                return;
+                            }
+                        } catch {
+                            // Left to the « Connect » button of its page, as before.
+                        }
+                    }
                     toast.defer(__('Connector added. Connect to it to start using its tools.'));
                     window.location.href = `/app/settings/connectors/${response.data.id}`;
                 })

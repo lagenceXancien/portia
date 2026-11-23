@@ -24,13 +24,30 @@ import { blockTitle } from './process-blocks.js';
 /** The kinds of process step a person answers rather than ticks. */
 export const DECISIONS = ['approval', 'choice', 'designate'];
 
-/** The process step a task stands for, or '' when it is a plain task. */
+/** The process step a task stands for, or '' when it is a plain task. An Agent's approval reads as one (14/11). */
 export function processKind(task) {
-    return task?.metadata?.process_run ? String(task.metadata.process_kind || '') : '';
+    const metadata = task?.metadata;
+
+    return metadata?.process_run || metadata?.agent_mission ? String(metadata.process_kind || '') : '';
 }
 
 export function isDecision(task) {
     return DECISIONS.includes(processKind(task));
+}
+
+/** An Agent's question still open: it waits for an answer, written in the task's card (17/11). */
+export function isQuestion(task) {
+    return Boolean(task?.metadata?.agent_question) && !['done', 'cancelled'].includes(task?.status);
+}
+
+/**
+ * A task that only closes with an answer (17/11): a decision, an Agent's question, a task an Agent gave.
+ * Ticked or set to done, the process stopped, an approval passed without a reason, or the Agent waited
+ * forever; so its box opens the card instead, everywhere.
+ */
+export function waitsForAnswer(task) {
+    // A decision never reopens by hand, even done: its process has already gone on.
+    return isDecision(task) || isQuestion(task) || (Boolean(task?.metadata?.agent_mission) && !['done', 'cancelled'].includes(task?.status));
 }
 
 /** A timestamp (seconds) as the date pickers hold it: a string of seconds, or ''. */
@@ -95,19 +112,22 @@ export async function answerStep(task, action, extra = {}) {
     }
 
     try {
-        await api.post(
-            `/processes/runs/${task.metadata.process_run}/${action}`,
-            { node: task.metadata.process_node, ...extra },
-            { errorHandler: false },
-        );
+        // An approval an Agent asked for is answered on the task itself (14/11).
+        await (task.metadata.agent_mission
+            ? api.post(`/work-folder-tasks/${task.id}/decide`, { approve: action === 'approve', reason: extra.reason || '' }, { errorHandler: false })
+            : api.post(
+                `/processes/runs/${task.metadata.process_run}/${action}`,
+                { node: task.metadata.process_node, ...extra },
+                { errorHandler: false },
+            ));
     } catch (error) {
         toast.error(error?.response?.data?.message || FAILED());
         return false;
     }
 
     toast.success({
-        approve: __('Approved.'),
-        refuse: __('Refused. The process follows the refusal arrow.'),
+        approve: extra.mail ? __('Mail sent. The process goes on.') : __('Approved.'),
+        refuse: task.metadata.agent_mission ? __('Refused. The reason goes with it.') : __('Refused. The process follows the refusal arrow.'),
         choose: __('Answered. The process follows this answer.'),
         designate: __('Done. The blocks of this role go to the person you chose.'),
     }[action] || __('Done'));
@@ -115,16 +135,82 @@ export async function answerStep(task, action, extra = {}) {
     return true;
 }
 
+/**
+ * The questions an Agent asks in a task (17/11): the first, then its others, each with its offered
+ * answers and room to write one's own. Empty for any other task.
+ */
+export function questionRows(task) {
+    const asked = task?.metadata?.agent_question;
+    if (!asked) {
+        return [];
+    }
+
+    return [asked, ...(asked.more_questions || [])].map((row) => ({
+        question: String(row.question || ''),
+        options: (row.options || []).filter((option) => typeof option === 'string' && option.trim()),
+        multiple: row.multiple === true,
+        picked: [],
+        text: '',
+    }));
+}
+
+/** What the answer route takes, from the rows filled in; null while the first question has no answer. */
+export function questionAnswer(task, rows) {
+    const [first, ...more] = rows;
+    if (!first || (!first.picked.length && !first.text.trim())) {
+        return null;
+    }
+    const answer = (row) => ({ selected: row.picked, text: row.text.trim() });
+
+    return { fingerprint: task.metadata.agent_question.fingerprint, ...answer(first), more: more.map(answer) };
+}
+
+/**
+ * Answers an Agent's question from its task, on the route the chat uses. Resolves 'answered', 'closed'
+ * (already answered or dropped: the task closes) or null when it did not go through.
+ */
+export async function answerQuestion(task, rows) {
+    const body = questionAnswer(task, rows);
+    if (!body) {
+        toast.error(__('Choose an answer or write your own.'));
+        return null;
+    }
+    const { mission_id: mission, operation_id: operation } = task.metadata.agent_question;
+    const key = globalThis.crypto?.randomUUID ? crypto.randomUUID() : `answer-${Date.now()}`;
+    try {
+        const response = await api.post(`/missions/${mission}/operations/${operation}/answer`, body, {
+            errorHandler: false,
+            headers: { 'Idempotency-Key': key },
+        });
+        const status = response.data?.status === 'closed' ? 'closed' : 'answered';
+        if (status === 'closed') {
+            toast.error(__('This question was already answered or is no longer asked.'));
+        } else {
+            toast.success(__('Answer sent. The Agent goes on with its work.'));
+        }
+
+        return status;
+    } catch (error) {
+        toast.error(error?.response?.data?.message || FAILED());
+        return null;
+    }
+}
+
 export function taskPaneView() {
     Alpine.data('taskPane', () => ({
         task: null,
         model: modelOf(null),
         origin: null,
+        askedTask: null,
         assignees: [],
         assigneesFolder: null,
         loading: false,
         busy: false,
         reason: '',
+        // The mail a process approval shows (lot 2, 15/11): corrected here, sent with « Send ».
+        mail: null,
+        // An Agent's questions (17/11): what the person picks and writes, per question.
+        asked: [],
         taskMenu: null,
         menuOpen: false,
         saved: '',
@@ -187,6 +273,12 @@ export function taskPaneView() {
             this.task = task;
             this.origin = origin;
             this.model = model;
+            const mail = task.metadata?.process_mail;
+            this.mail = mail && this.mail?.taskId !== task.id ? { taskId: task.id, to: mail.to, subject: mail.subject, body: mail.body } : (mail ? this.mail : null);
+            if (this.askedTask !== task.id) {
+                this.askedTask = task.id;
+                this.asked = questionRows(task);
+            }
             this.loadAssignees(task.folder_id);
         },
 
@@ -268,17 +360,21 @@ export function taskPaneView() {
             return [name, where].filter(Boolean).join(' · ');
         },
 
-        // The process behind the task, in its folder's « Processes » tab: switched to when the folder is the page.
-        showProcess() {
-            const folder = this.task?.folder_id;
-            if (!folder) {
+        // The workflow behind the task (lot 11.4 of « Projets »): its conversation when I launched it, else the Chat.
+        async showProcess() {
+            // An Agent's task has no workflow to show (14/11): its work is in its conversation.
+            if (!this.task?.folder_id || this.task?.metadata?.agent_mission) {
                 return;
             }
-            if (window.location.pathname === `/app/work-folders/${folder}`) {
-                window.dispatchEvent(new CustomEvent('folder-panel', { detail: { panel: 'processes' } }));
-                return;
+            let href = '/app/chat';
+            try {
+                const data = (await api.get('/processes/runs/mine', {}, { errorHandler: false })).data;
+                const run = (data.runs || []).find((one) => one.id === this.task.metadata?.process_run);
+                if (run?.conversation_id && run.launcher_id === data.me) href = `/app/chat/${run.conversation_id}`;
+            } catch {
+                // The Chat's home lists it all the same.
             }
-            window.location.href = `/app/work-folders/${folder}?panel=processes`;
+            window.location.href = href;
         },
 
         async answer(action, extra = {}) {
@@ -287,8 +383,9 @@ export function taskPaneView() {
             }
             this.busy = true;
             const task = this.task;
+            const mail = action === 'approve' && this.mail ? { mail: { to: this.mail.to, subject: this.mail.subject, body: this.mail.body } } : {};
             const done = await answerStep(task, action, action === 'approve' || action === 'refuse'
-                ? { reason: this.reason.trim() }
+                ? { reason: this.reason.trim(), ...mail }
                 : extra);
             this.busy = false;
             if (!done) {
@@ -296,6 +393,64 @@ export function taskPaneView() {
             }
             this.reason = '';
             this.changed({ ...task, status: 'done' });
+            this.open({ id: task.id });
+        },
+
+        // A task an Agent gave, done with what the Agent reads when it resumes (14/11).
+        async replyAgent() {
+            if (this.busy || !this.task) {
+                return;
+            }
+            this.busy = true;
+            const task = this.task;
+            const user = Alpine.store('user') || {};
+            const by = `${user.first_name || ''} ${user.last_name || ''}`.trim();
+            try {
+                const response = await api.patch(`/work-folder-tasks/${task.id}`, {
+                    status: 'done',
+                    metadata: { ...(task.metadata || {}), process_reason: this.reason.trim(), ...(by ? { process_by: by } : {}) },
+                });
+                this.reason = '';
+                toast.success(__('Done. The Agent will read your answer.'));
+                this.changed(response.data);
+                this.open({ id: task.id, task: response.data });
+            } catch (error) {
+                toast.error(error?.response?.data?.message || FAILED());
+            } finally {
+                this.busy = false;
+            }
+        },
+
+        /** An Agent's question still waiting for this person's answer. */
+        question() {
+            return isQuestion(this.task);
+        },
+
+        waitsForAnswer() {
+            return waitsForAnswer(this.task);
+        },
+
+        pick(row, option) {
+            if (!row.multiple) {
+                row.picked = row.picked[0] === option ? [] : [option];
+                return;
+            }
+            row.picked = row.picked.includes(option) ? row.picked.filter((one) => one !== option) : [...row.picked, option];
+        },
+
+        async sendAnswer() {
+            if (this.busy || !this.task) {
+                return;
+            }
+            this.busy = true;
+            const task = this.task;
+            const status = await answerQuestion(task, this.asked);
+            this.busy = false;
+            if (!status) {
+                return;
+            }
+            this.askedTask = null;
+            this.changed({ ...task, status: status === 'answered' ? 'done' : task.status });
             this.open({ id: task.id });
         },
 

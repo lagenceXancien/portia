@@ -54,4 +54,20 @@ final class ComposioCatalogTest extends TestCase
         $this->expectException(ComposioRequestException::class);
         (new ComposioCatalog(new ComposioClient($transport, new RequestFactory(), new StreamFactory(), 'test'), $cache))->actions('outlook');
     }
+
+    /** 14/11: what Composio writes for its screens leaves; schema keywords go, a parameter named « title » stays. */
+    public function testTheModelReadsTheSchemaWithoutItsScreenFields(): void
+    {
+        $schema = ['type' => 'object', 'title' => 'Request', 'properties' => [
+            'title' => ['type' => 'string', 'title' => 'Title', 'description' => 'The page title.', 'human_parameter_name' => 'Title', 'human_parameter_description' => 'Name it.'],
+            'to' => ['type' => 'array', 'items' => ['type' => 'object', 'title' => 'Recipient', 'properties' => ['email' => ['type' => 'string', 'title' => 'Email']]]],
+            'when' => ['anyOf' => [['type' => 'string', 'title' => 'Date'], ['type' => 'null']], 'examples' => ['2026-11-14']],
+        ], 'required' => ['title']];
+
+        self::assertSame(['type' => 'object', 'properties' => [
+            'title' => ['type' => 'string', 'description' => 'The page title.'],
+            'to' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['email' => ['type' => 'string']]]],
+            'when' => ['anyOf' => [['type' => 'string'], ['type' => 'null']], 'examples' => ['2026-11-14']],
+        ], 'required' => ['title']], ComposioCatalog::forModel($schema));
+    }
 }

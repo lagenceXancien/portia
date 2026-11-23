@@ -80,6 +80,15 @@ export function itemActions() {
         // Read state ---------------------------------------------------------
 
         /** Only a finished item has a meaningful read state. */
+        /** An item that says what its reader may do (a folder does): no rename nor delete it would refuse. */
+        canRename(item) {
+            return item?.access?.capabilities?.edit !== false;
+        },
+
+        canRemove(item) {
+            return item?.access?.capabilities?.trash !== false;
+        },
+
         canToggleRead(item) {
             return !!item && isSuccess(item.state);
         },
@@ -305,6 +314,7 @@ export function itemActions() {
 
         startRename(item) {
             this.closeMenu();
+            if (!this.canRename(item)) return;
             this.renameValue = item.title || '';
             this.renamingId = item.id;
         },
@@ -346,6 +356,7 @@ export function itemActions() {
 
         confirmRemove(item) {
             this.closeMenu();
+            if (!this.canRemove(item)) return;
             this.pendingDelete = item;
             window.modal.open(this.config.delete_modal || 'recents-delete-modal');
         },

@@ -23,7 +23,8 @@
 		{% endif %}
 	</div>
 
-	{% include "/snippets/navigation.twig" %}
+	{# The desktop bar makes everything from « Créer » (new-button.twig): no list of applications here. #}
+	{% include "/snippets/navigation.twig" with { hide_apps: true } %}
 
 	<div class="flex flex-col gap-4 px-4 mt-auto">
 		{% if nav_mode != 'settings' %}

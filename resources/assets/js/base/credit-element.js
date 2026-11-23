@@ -67,7 +67,8 @@ export class CreditElement extends HTMLElement {
         let title = titleFormatter.format(amount);
         let text = formatter.format(amount);
 
-        if (text.length >= 7) {
+        // `compact="false"`: the whole number, never « 15,25 k » (the studios' cost, vague 3, 22/11).
+        if (text.length >= 7 && this.getAttribute('compact') !== 'false') {
             formatter = new Intl.NumberFormat(lang, { ...options, notation: 'compact', compactDisplay: 'short' });
             text = formatter.format(amount);
         }
