@@ -199,16 +199,26 @@ export function agentThread() {
       return this.mission?.execution_status || this.mission?.status || null;
     },
 
+    /**
+     * Une vérification qui ne mène plus nulle part (A.1.5, 22/11) : le fournisseur a refusé et
+     * le serveur a gardé une erreur. Ce n'est plus « Portia vérifie », c'est une fin, à reprendre.
+     */
+    stalled() {
+      return this.mission?.status === 'reconciliation' && !!this.mission?.error;
+    },
+
     isRunning() {
       // Pas encore démarrée et en vérification : le serveur retente seul (22/09, la
       // session OpenAI s'est créée 10 s après). Le suivi continue au lieu d'afficher « Reprendre ».
       // execution_status vaut alors « reconciliation » (repli sur le statut côté serveur).
+      if (this.stalled()) return false;
       return LIVE.includes(this.executionStatus())
         || (this.mission?.status === 'reconciliation' && [undefined, null, 'reconciliation'].includes(this.mission?.execution_status));
     },
 
     activityStage() {
       if (!this.mission) return 'loading';
+      if (this.stalled()) return 'ended';
       if (this.mission.status === 'reconciliation' && !this.mission.provider_session_ready) return 'verifying';
       if (this.mission.session_creation_started && !this.mission.provider_session_ready) {
         return this.mission.provider_connection_uncertain ? 'verifying' : 'connecting';
@@ -1325,7 +1335,7 @@ export function agentThread() {
     /** Une phrase d'état : l'étape en cours de son plan, sinon ce qu'il fait ou attend. */
     stateLine() {
       const thread = this.thread();
-      if (thread?.activityStage() === 'verifying' || thread?.mission?.status === 'reconciliation') {
+      if (!thread?.stalled() && (thread?.activityStage() === 'verifying' || thread?.mission?.status === 'reconciliation')) {
         return __('Portia is checking what was done before going on. Nothing to do on your side.');
       }
       const steps = this.plan();

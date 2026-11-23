@@ -52470,3 +52470,6 @@ msgstr "Attend la personne qui l’a lancé."
 
 msgid "Launched by :name: anyone on the project may answer."
 msgstr "Lancé par :name : tout membre du projet peut répondre."
+
+msgid "The Agent’s engine refused to start this work. Resume it to start again."
+msgstr "Le moteur de l’Agent a refusé de lancer ce travail. Reprenez-le pour le relancer."
