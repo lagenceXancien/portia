@@ -162,9 +162,11 @@ final class MiniMaxH3ReferencePricingTest extends TestCase
         ]);
 
         self::assertEqualsWithDelta($expected, (float) $video->getMeta('reserved_credit'), 0.0001);
-        self::assertEqualsWithDelta(4 * 88, (float) $video->getMeta('reference_extra_credit'), 0.0001);
 
-        // fal's invoice counts the 15 seconds; the four pictures past the fifth are added to it.
+        // fal's units carry the four pictures past the fifth (4 x $0.08 = 6.4 seconds at $0.05):
+        // the final charge is those units, nothing added on top. Measured on H3 Max on 23/11: 5 s at
+        // 480P with 1,024 tokens past the 4,096 came back as 5.4096 units ($0.02048 at $0.05 a unit).
+        $expected = (15 + 6.4) * 10;
         $billing = $this->createMock(BillingService::class);
         $billing->expects(self::once())->method('consume')
             ->with(self::anything(), self::callback(fn (CreditCount $cost) => abs((float) $cost->value - $expected) < 0.0001), self::anything());
@@ -175,7 +177,7 @@ final class MiniMaxH3ReferencePricingTest extends TestCase
             $this->createMock(CdnInterface::class),
             $calc,
             $billing,
-        ))($video, (object) ['status' => 'COMPLETED', 'billable_units' => 15]);
+        ))($video, (object) ['status' => 'COMPLETED', 'billable_units' => 15 + 6.4]);
 
         self::assertEqualsWithDelta($expected, (float) $video->getCost()->value, 0.0001);
     }

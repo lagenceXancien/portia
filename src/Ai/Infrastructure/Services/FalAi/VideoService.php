@@ -127,10 +127,6 @@ class VideoService implements VideoServiceInterface
 
         $this->client->queuePath((string) ($content->response_url ?? ''));
         $entity->addMeta('reserved_credit', $estimate->value);
-        // fal's invoice counts the seconds; the references past those included are added to it
-        // (VideoWebhookProcessor), the stored request no longer holding the files.
-        $extra = (float) $this->calc->referenceExtra($model, $params)->value;
-        if ($extra > 0) { $entity->addMeta('reference_extra_credit', $extra); }
         // Sa facture, rapportée à cette durée, fera l'estimation suivante (CostCalculator).
         if ($inputSeconds !== null) { $entity->addMeta('input_seconds', $inputSeconds); }
         $entity->addMeta('falai_id', $content->request_id);
