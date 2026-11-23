@@ -1022,7 +1022,7 @@ export function imagineView() {
 
             return this.sourceImage
                 ? __('Describe the change to make to this image')
-                : __('Type a prompt here...');
+                : __('Describe the image to create');
         },
 
         async submit() {

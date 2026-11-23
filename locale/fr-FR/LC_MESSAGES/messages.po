@@ -52482,3 +52482,15 @@ msgstr "Choisir la voix"
 
 msgid "All voices"
 msgstr "Toutes les voix"
+
+msgid "Describe the image to create"
+msgstr "Décrivez l'image à créer"
+
+msgid "Describe the video to create"
+msgstr "Décrivez la vidéo à créer"
+
+msgid "Describe an image, a scene or a style, and the model creates it."
+msgstr "Décrivez une image, une scène ou un style : le modèle la crée."
+
+msgid "Describe a scene, a movement or a shot, and the model films it."
+msgstr "Décrivez une scène, un mouvement ou un plan : le modèle le filme."
