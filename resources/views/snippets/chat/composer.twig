@@ -651,41 +651,15 @@
 {# Not in the floating panel of a Studio page (`studio_islands: false`, 23/11): the page is the Studio already, and
    these two islands with their models, options and styles windows weighed ~100 KB of every Studio page. #}
 {% if (studio_islands is not defined or studio_islands) %}
-{# Le mode Studio : le composant Image ou Vidéo du Studio lui-même, pas une copie. Ses modales
-   portent le préfixe studio- (celles du chat gardent leurs noms) et ses pastilles vont dans le composeur. #}
-{% set studio_modal_prefix = 'studio-' %}
-{# Its price, as the Studio's box shows it (media-composer.twig): it follows the model and the settings chosen. #}
-{% set studio_cost %}
-	{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
-		<template x-if="generationEstimate() > 0">
-			<span class="flex gap-1 items-center ms-auto text-xs font-semibold shrink-0 text-content-dimmed" x-tooltip.raw="{{ __('Minimum credits required to use this model') }}">
-				<i class="text-base ti ti-coins"></i>
-				<x-credit data-empty-label="—" :data-value="generationEstimate()" format="{{ __(":count") }}"></x-credit>
-			</span>
-		</template>
-	{% endif %}
-{% endset %}
-<template x-if="$data.studioMode === 'image' && $data.studioServices?.image">
-	<div data-studio-island x-data="imagine(null, studioServices.image, null, { embedded: true })" x-init="batchOffered = false; refreshQuickParams()">
-		<template x-teleport="#{{ composer_testid }}-studio-slot">
-			<div data-studio-chips class="flex gap-2 items-center"><div class="min-w-0 grow">{% include "/snippets/composer-chips.twig" with {styles: true} %}</div>{{ studio_cost }}</div>
-		</template>
-		{% include "/snippets/studio-models-modal.twig" %}
-		{% include "/snippets/studio-options-modal.twig" with {references: false, cinema: false} %}
-		{% include "/snippets/studio-styles-modal.twig" %}
-	</div>
+{# Chat V2 (23/11): the Image or Video studio of the Studio mode comes from /app/chat-studio-island the first time
+   the mode is chosen (snippets/chat/studio-island.twig), not with every Chat page: most visits never use it. The
+   answer is kept for the next switch. #}
+{% for kind in ['image', 'video'] %}
+<template x-if="$data.studioMode === '{{ kind }}' && $data.studioServices?.{{ kind }}">
+	<div x-init="(window.chatStudioIslands ??= {})['{{ kind }}:{{ composer_testid }}'] ??= fetch(new URL('app/chat-studio-island?kind={{ kind }}&slot={{ composer_testid|url_encode }}', document.baseURI), { credentials: 'same-origin' }).then(r => r.ok ? r.text() : Promise.reject(r.status));
+		window.chatStudioIslands['{{ kind }}:{{ composer_testid }}'].then(html => window.avataworkInsertMarkup($el, html)).catch(() => { delete window.chatStudioIslands['{{ kind }}:{{ composer_testid }}'] })"></div>
 </template>
-<template x-if="$data.studioMode === 'video' && $data.studioServices?.video">
-	<div data-studio-island x-data="video(null, studioServices.video, null, { embedded: true })" x-init="batchOffered = false; refreshQuickParams()">
-		<template x-teleport="#{{ composer_testid }}-studio-slot">
-			<div data-studio-chips class="flex gap-2 items-center"><div class="min-w-0 grow">{% include "/snippets/composer-chips.twig" with {styles: true} %}</div>{{ studio_cost }}</div>
-		</template>
-		{% include "/snippets/studio-models-modal.twig" %}
-		{% include "/snippets/studio-options-modal.twig" with {references: false, cinema: true} %}
-		{% include "/snippets/studio-styles-modal.twig" %}
-	</div>
-</template>
-{% set studio_modal_prefix = '' %}
+{% endfor %}
 {% endif %}
 
 {% include "/snippets/media-library-picker-modal.twig" with {picker_name: 'chat-library', picker_submit: __('Attach'), picker_heading: __('Your Library'),
