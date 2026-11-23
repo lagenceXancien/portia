@@ -46,7 +46,7 @@
 									<template x-if="estimate() > 0">
 										<span class="flex gap-1 items-center text-xs font-semibold text-content-dimmed" x-tooltip.raw="{{ __('Credits for this text with this voice') }}">
 											<i class="text-base ti ti-coins"></i>
-											<x-credit data-empty-label="—" :data-value="estimate()" format="{{ __(":count") }}"></x-credit>
+											<x-credit data-empty-label="—" :data-value="Math.ceil(Number(estimate()))" fraction="false" compact="false" format="{{ __(":count credits") }}"></x-credit>
 										</span>
 									</template>
 								{% endif %}
