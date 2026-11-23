@@ -52523,3 +52523,9 @@ msgstr "Conversation sans titre"
 
 msgid "Connect your tools (:names…)"
 msgstr "Relier vos outils (:names…)"
+
+msgid "File in a project…"
+msgstr "Ranger dans un projet…"
+
+msgid "Write to :name…"
+msgstr "Écrivez à :name…"
