@@ -1,0 +1,40 @@
+{#
+	The Studio mode of the Chat (snippets/chat/composer.twig): the Image or Video studio component itself, with its
+	models, options and styles windows, its chips teleported into the composer. Served alone by
+	/app/chat-studio-island (23/11), the first time the mode is chosen.
+
+	Takes: kind ('image' | 'video'), composer_testid (the composer's id prefix).
+#}
+{# Le mode Studio : le composant Image ou Vidéo du Studio lui-même, pas une copie. Ses modales
+   portent le préfixe studio- (celles du chat gardent leurs noms) et ses pastilles vont dans le composeur. #}
+{% set studio_modal_prefix = 'studio-' %}
+{# Its price, as the Studio's box shows it (media-composer.twig): it follows the model and the settings chosen. #}
+{% set studio_cost %}
+	{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
+		<template x-if="generationEstimate() > 0">
+			<span class="flex gap-1 items-center ms-auto text-xs font-semibold shrink-0 text-content-dimmed" x-tooltip.raw="{{ __('Minimum credits required to use this model') }}">
+				<i class="text-base ti ti-coins"></i>
+				<x-credit data-empty-label="—" :data-value="generationEstimate()" format="{{ __(":count") }}"></x-credit>
+			</span>
+		</template>
+	{% endif %}
+{% endset %}
+{% if kind == 'image' %}
+	<div data-studio-island x-data="imagine(null, studioServices.image, null, { embedded: true })" x-init="batchOffered = false; refreshQuickParams()">
+		<template x-teleport="#{{ composer_testid }}-studio-slot">
+			<div data-studio-chips class="flex gap-2 items-center"><div class="min-w-0 grow">{% include "/snippets/composer-chips.twig" with {styles: true} %}</div>{{ studio_cost }}</div>
+		</template>
+		{% include "/snippets/studio-models-modal.twig" %}
+		{% include "/snippets/studio-options-modal.twig" with {references: false, cinema: false} %}
+		{% include "/snippets/studio-styles-modal.twig" %}
+	</div>
+{% elseif kind == 'video' %}
+	<div data-studio-island x-data="video(null, studioServices.video, null, { embedded: true })" x-init="batchOffered = false; refreshQuickParams()">
+		<template x-teleport="#{{ composer_testid }}-studio-slot">
+			<div data-studio-chips class="flex gap-2 items-center"><div class="min-w-0 grow">{% include "/snippets/composer-chips.twig" with {styles: true} %}</div>{{ studio_cost }}</div>
+		</template>
+		{% include "/snippets/studio-models-modal.twig" %}
+		{% include "/snippets/studio-options-modal.twig" with {references: false, cinema: true} %}
+		{% include "/snippets/studio-styles-modal.twig" %}
+	</div>
+{% endif %}
