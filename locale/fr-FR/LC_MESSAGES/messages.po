@@ -52556,3 +52556,12 @@ msgstr "Écrivez à :name…"
 
 msgid "Without a project"
 msgstr "Sans projet"
+
+msgid "Waits for you"
+msgstr "Vous attend"
+
+msgid "See all in My tasks"
+msgstr "Tout voir dans Mes tâches"
+
+msgid ":count under way"
+msgstr ":count en cours"

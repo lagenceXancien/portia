@@ -15,9 +15,12 @@
 	<template x-if="!trash">
 		<div class="flex flex-col gap-7 min-w-0" data-testid="projects">
 			<div class="flex gap-4 justify-between items-center sm:items-end" x-show="!firstVisit()">
+				{# The page one lands on (23/11): it greets the person and says what waits, else it is « Projects » as before. #}
 				<div>
-					<h1>{{ p__('heading', 'Projects') }}</h1>
-					<p class="hidden mt-1 text-sm sm:block text-content-dimmed">{{ __('Everything you create for one aim, in one place.') }}</p>
+					<h1 x-text="$store.waiting.shown() ? {{ __('Hello :name')|replace({ ':name': user.first_name|default('') })|trim|json_encode|e('html_attr') }} : {{ p__('heading', 'Projects')|json_encode|e('html_attr') }}">{{ p__('heading', 'Projects') }}</h1>
+					<p class="mt-1 text-sm text-content-dimmed" x-show="$store.waiting.shown()" x-cloak
+						x-text="[$store.waiting.navCount() === 1 ? {{ __('1 thing waits for your answer.')|json_encode|e('html_attr') }} : ($store.waiting.navCount() > 1 ? {{ __(':count things wait for your answer.')|json_encode|e('html_attr') }}.replace(':count', $store.waiting.navCount()) : ''), $store.waiting.runs.length ? {{ __(':count under way')|json_encode|e('html_attr') }}.replace(':count', $store.waiting.runs.length) : ''].filter(Boolean).join(' · ')"></p>
+					<p class="hidden mt-1 text-sm sm:block text-content-dimmed" x-show="!$store.waiting.shown()">{{ __('Everything you create for one aim, in one place.') }}</p>
 				</div>
 				<button type="button" class="hidden sm:inline-flex button button-sm" @click="openNewProject()" data-testid="new-project">
 					<i class="ti ti-plus"></i>
@@ -28,6 +31,10 @@
 					<i class="ti ti-plus"></i>
 				</button>
 			</div>
+
+			<template x-if="!firstVisit()">
+				{% include "/snippets/projects/at-a-glance.twig" %}
+			</template>
 
 			{# Design system V2: the same search as the list toolbar (snippets/filters.twig). #}
 			<div class="flex flex-wrap gap-2 items-center" x-show="!firstVisit()">
