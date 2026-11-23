@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // 02/11: after a Remix the next submit sent the stored library ids back as one
 // JSON string the server refused, and an edit source nobody could see. These
 // tests drive the real studios: actionRemix() then submit(), and read the body.
-vi.mock('alpinejs', () => ({ default: { data: vi.fn() } }));
+vi.mock('alpinejs', () => ({ default: { data: vi.fn(), store: vi.fn(() => undefined) } }));
 vi.mock('../../resources/assets/js/app/api.js', () => ({
     default: {
         get: vi.fn(() => Promise.resolve({ json: () => Promise.resolve({}) })),
