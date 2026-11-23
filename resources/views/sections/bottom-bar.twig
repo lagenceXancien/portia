@@ -1,0 +1,30 @@
+{# Navigation V2, lot 2.4: the phone's bar. Five gestures — Chat, Projects,
+   « Créer » in the middle, My tasks, and Menu, which opens the rest of the
+   navigation (the header's menu). It sits under the scrolling content in the
+   page's flow, not over it, so a composer at the bottom stays above it; its own
+   layer (z-40) lets the « Créer » menu open over that composer. #}
+{% set bar_items = [
+	{ url: '/app/work-folders', href: 'app/work-folders', icon: 'folders', label: p__('nav', 'Projects') },
+	{ url: '/app/chat', href: 'app/chat', icon: 'message-dots', label: p__('nav', 'Chat') },
+	null,
+	{ url: '/app/tasks', href: 'app/tasks', icon: 'circle-check', label: p__('nav', 'My tasks') },
+] %}
+{% set active_menu = active_menu ?? null %}
+
+<nav class="relative z-40 flex justify-between items-center px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] border-t lg:hidden bg-main border-line-dimmed" aria-label="{{ p__('label', 'Navigation') }}" data-testid="bottom-bar">
+	{% for item in bar_items %}
+		{% if item is null %}
+			{% include "/snippets/new-button.twig" with { variant: 'bar' } %}
+		{% else %}
+			<a href="{{ item.href }}" data-prefetch class="flex flex-col gap-0.5 items-center py-1 w-16 rounded-xl text-[10.5px] font-semibold {{ active_menu == item.url ? 'text-content font-semibold bg-intermediate' : 'text-content-dimmed' }}">
+				<i class="text-[19px] leading-none ti ti-{{ item.icon }}"></i>
+				<span>{{ item.label }}</span>
+			</a>
+		{% endif %}
+	{% endfor %}
+
+	<button type="button" data-testid="mobile-nav-toggle" class="flex flex-col gap-0.5 items-center py-1 w-16 rounded-xl text-[10.5px] font-medium text-content-dimmed group-data-[mobile-menu=nav]/html:text-content group-data-[mobile-menu=nav]/html:bg-intermediate" @click="document.documentElement.dataset.mobileMenu !== 'nav' ? document.documentElement.dataset.mobileMenu = 'nav' : delete document.documentElement.dataset.mobileMenu" x-data>
+		<i class="text-[19px] leading-none ti ti-menu-2"></i>
+		<span>{{ p__('button', 'Menu') }}</span>
+	</button>
+</nav>

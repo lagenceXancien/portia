@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // 09/11 — Hailuo H3 / H3 Max: the studio refuses what the reference-to-video
 // endpoint would refuse, before the request leaves (VideoService::assertMediaInputsFit
 // says the same server side).
-vi.mock('alpinejs', () => ({ default: { data: vi.fn() } }));
+vi.mock('alpinejs', () => ({ default: { data: vi.fn(), store: vi.fn(() => undefined) } }));
 vi.mock('../../resources/assets/js/app/api.js', () => ({
     default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
 }));

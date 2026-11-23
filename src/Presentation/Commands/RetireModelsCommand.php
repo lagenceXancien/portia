@@ -39,7 +39,7 @@ final class RetireModelsCommand extends Command
             }
         }
         $changes = [];
-        foreach (['plan', 'plan_snapshot', 'chatbot', 'watch'] as $table) {
+        foreach (['plan', 'plan_snapshot', 'chatbot'] as $table) {
             foreach ($db->fetchAllAssociative('SELECT id, config FROM ' . $table) as $row) {
                 $before = json_decode($row['config'] ?? 'null', true, flags: JSON_THROW_ON_ERROR);
                 if (!is_array($before)) {

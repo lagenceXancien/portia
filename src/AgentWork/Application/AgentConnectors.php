@@ -58,7 +58,8 @@ final class AgentConnectors
      * @param list<string> $selected ceux que la routine a choisis
      * @return array{tools: array<string,array<string,mixed>>, connections: array<string,array{connection_id:string}>}
      */
-    public function forRun(WorkspaceEntity $workspace, UserEntity $user, array $allowed, array $selected, bool $writable = true): array
+    /** @param array<string,list<string>> $only the actions the Agent's sheet ticked, per toolkit; a toolkit absent keeps them all */
+    public function forRun(WorkspaceEntity $workspace, UserEntity $user, array $allowed, array $selected, bool $writable = true, array $only = []): array
     {
         $result = ['tools' => [], 'connections' => []];
         $plan = self::plan($workspace);
@@ -77,6 +78,7 @@ final class AgentConnectors
 
             $offered = 0;
             foreach ($actions as $action) {
+                if (is_array($only[$toolkit] ?? null) && !in_array($action['slug'], $only[$toolkit], true)) { continue; }
                 $readOnly = $this->kind->isReadOnly($action['slug'], $action['read_only']);
                 if (!$readOnly && !$writes) { continue; }
                 // An action the person refused (« Jamais », k07) stays refused when an Agent acts with their account,
@@ -93,6 +95,24 @@ final class AgentConnectors
         }
 
         return $result;
+    }
+
+    /**
+     * The actions an Agent's sheet offers to tick for a toolkit, in the order a run offers them (14/11).
+     *
+     * @return list<array{slug: string, read_only: bool, description: string}>
+     */
+    public function actionsOf(string $toolkit): array
+    {
+        $priority = array_flip(ComposioToolProvider::MAIL_ACTIONS);
+        $actions = $this->catalog->actions($toolkit);
+        usort($actions, static fn (array $a, array $b): int => [$priority[$a['slug']] ?? PHP_INT_MAX, $a['slug']] <=> [$priority[$b['slug']] ?? PHP_INT_MAX, $b['slug']]);
+
+        return array_map(fn (array $action): array => [
+            'slug' => $action['slug'],
+            'read_only' => $this->kind->isReadOnly($action['slug'], $action['read_only']),
+            'description' => mb_strimwidth(preg_split('/(?<=\.)\s/', (string) $action['description'])[0] ?? '', 0, 160, '…'),
+        ], $actions);
     }
 
     /**
