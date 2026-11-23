@@ -145,6 +145,49 @@
 			</div>
 		</template>
 
+		{# Who the message goes to, as a « @ » at its head (Chat V2, 23/11): the assistant, the Agent. A click opens its
+		   menu; what the Agent may do without asking lives there, no more a wheel beside it. #}
+		<template x-if="!recording && (assistant || (showsAgentControls() && (selectedAgentId || agentPlanning || agentMode)))">
+			<div class="flex flex-wrap gap-1.5 items-center -mb-2">
+				<template x-if="assistant">
+					<span class="flex items-center h-7 rounded-lg bg-line-dimmed text-sm font-semibold min-w-0 max-w-64" data-testid="{{ composer_testid }}-assistant-chip">
+						<button type="button" class="flex gap-1.5 items-center ps-1 pe-1 min-w-0 h-full" @click="showOptions()">
+							<x-avatar class="avatar-xs shrink-0" :src="assistant.avatar" icon="box"></x-avatar>
+							<span class="truncate" x-text="'@' + assistant.name"></span>
+						</button>
+						<button type="button" class="flex items-center px-1.5 h-full text-content-dimmed hover:text-content" @click="selectAssistant(null)" :aria-label="`{{ __('Remove :name')|e('js') }}`.replace(':name', assistant.name)"><i class="ti ti-x"></i></button>
+					</span>
+				</template>
+				<template x-if="showsAgentControls() && (selectedAgentId || agentPlanning || agentMode)">
+					<div class="relative" x-data="{ agentMenu: false }" @click.outside="agentMenu = false" @keydown.escape="agentMenu = false" data-testid="{{ composer_testid }}-agent-chip">
+						<button type="button" class="flex gap-1.5 items-center px-1.5 h-7 rounded-lg bg-line-dimmed text-sm font-semibold max-w-64" @click="agentMenu = !agentMenu" :aria-expanded="agentMenu.toString()">
+							<i class="ti" :class="agentPlanning ? 'ti-list-check' : 'ti-user-circle'"></i>
+							<span class="truncate" x-text="'@' + (selectedAgent()?.name || {{ __('Automatic')|json_encode|e('html_attr') }})"></span>
+							<i class="text-xs ti ti-chevron-down text-content-dimmed"></i>
+						</button>
+						<div class="w-72 menu menu-tl whitespace-normal" x-anchored :data-open="agentMenu ? '' : null" data-testid="{{ composer_testid }}-agent-mode">
+							<div class="px-3 pt-2 pb-1 text-[10.5px] font-semibold tracking-wide uppercase text-content-dimmed">{{ __('Before acting') }}</div>
+							<ul>
+								<template x-for="m in agentModeWheel()" :key="String(m.id)">
+									<li>
+										<button type="button" class="menu-item" @click="setAgentModeValue(m.id); agentMenu = false" x-tooltip="m.help || ''">
+											<span x-text="m.label"></span>
+											<i class="ti ti-check ms-auto" x-show="String(agentModeValue()) === String(m.id)"></i>
+										</button>
+									</li>
+								</template>
+							</ul>
+							<hr class="my-1 border-line-dimmed">
+							<ul>
+								<li><button type="button" class="menu-item" @click="agentMenu = false; panel = 'agent'"><i class="ti ti-switch-horizontal"></i>{{ __('Change the Agent') }}</button></li>
+								<li><button type="button" class="menu-item" @click="agentMenu = false; chooseAgent(null); agentPlanning = false; agentMode = null"><i class="ti ti-x"></i>{{ __('Remove the Agent') }}</button></li>
+							</ul>
+						</div>
+					</div>
+				</template>
+			</div>
+		</template>
+
 		<template x-if="!recording">
 			<div class="overflow-y-auto max-h-36 scrollbar text-content grow cursor-text me-[0.875rem]" @click="$refs.prompt.focus()">
 				<x-composer-input
@@ -385,18 +428,9 @@
 					</span>
 				</template>
 
-				{# What is chosen, as chips: a click reopens the choice, the cross takes it back. #}
-				<template x-if="!attachmentsExpanded && assistant">
-					<span class="flex items-center h-8 rounded-xl border border-line bg-line-dimmed text-sm min-w-0 max-w-56" data-testid="{{ composer_testid }}-assistant-chip">
-						<button type="button" class="flex gap-1.5 items-center ps-2 min-w-0 h-full" @click="showOptions()">
-							<x-avatar class="avatar-xs shrink-0" :src="assistant.avatar" icon="box"></x-avatar>
-							<span class="truncate" x-text="assistant.name"></span>
-						</button>
-						<button type="button" class="flex items-center px-1.5 h-full text-content-dimmed hover:text-content" @click="selectAssistant(null)" :aria-label="`{{ __('Remove :name')|e('js') }}`.replace(':name', assistant.name)"><i class="ti ti-x"></i></button>
-					</span>
-				</template>
-
-				<template x-if="!attachmentsExpanded && !$store.privateMode?.active && selectedWorkFolderId">
+				{# Chat V2 (23/11, mockup « Zone de saisie, proposition 2 »): the assistant and the Agent are a « @ » at the head of
+				   the message (below); the project chip only until the first message, the head bar shows it afterwards. #}
+				<template x-if="!attachmentsExpanded && !$store.privateMode?.active && selectedWorkFolderId && !conversation">
 					<span class="flex items-center h-8 rounded-xl border border-line bg-line-dimmed text-sm min-w-0 max-w-56" data-testid="{{ composer_testid }}-work-folder-chip">
 						<button type="button" class="flex gap-1.5 items-center ps-2 min-w-0 h-full" @click="openWorkFolderPicker()" x-tooltip.raw="{{ __('Work context') }}">
 							<i class="ti" :class="workFolderLoading ? 'ti-loader-2 animate-spin' : 'ti-folder'"></i>
@@ -408,44 +442,6 @@
 
 				{# « Style du projet » (lot 8 of « Projets », mockup « Chat »): off until turned on. #}
 				{% include "/snippets/studio-style-chip.twig" with {shown: '!attachmentsExpanded && !$store.privateMode?.active && selectedWorkFolderId && projectStyle', model: 'withProjectStyle', name: 'workFolderDisplayName()', plan: 'chat'} %}
-
-				<template x-if="!attachmentsExpanded && showsAgentControls() && (selectedAgentId || agentPlanning || agentMode)">
-					<span class="flex items-center h-8 rounded-xl border border-line bg-line-dimmed text-sm min-w-0 max-w-64" data-testid="{{ composer_testid }}-agent-chip">
-						<button type="button" class="flex gap-1.5 items-center ps-2 min-w-0 h-full" @click="panel = 'agent'" x-tooltip.raw="{{ __('Choose the agent') }}">
-							<i class="ti" :class="agentPlanning ? 'ti-list-check' : 'ti-robot'"></i>
-							<span class="truncate" x-text="selectedAgent()?.name || {{ __('Automatic')|json_encode|e('html_attr') }}"></span>
-						</button>
-						<button type="button" class="flex items-center px-1.5 h-full text-content-dimmed hover:text-content" @click="chooseAgent(null); agentPlanning = false; agentMode = null" aria-label="{{ __('Back to automatic') }}"><i class="ti ti-x"></i></button>
-					</span>
-				</template>
-
-				{# Ce que l'agent choisi peut faire sans demander (01/10) : la molette du Cinéma des Studios (cinema-wheel.js,
-				   studio-cinema.css), en version fine, à côté de lui. Recréée quand l'agent change : ses modes permis aussi. #}
-				<template x-if="!attachmentsExpanded && showsAgentControls() && (selectedAgentId || agentPlanning || agentMode)">
-					<template x-for="key in [String(selectedAgentId)]" :key="key">
-						<div class="cinema-panel is-slim" data-testid="{{ composer_testid }}-agent-mode" x-tooltip="agentModeWheel()[agentModeIndex()]?.help">
-							<section class="cinema-col" aria-label="{{ __('What it may do without asking') }}"
-								x-data="cinemaWheel(agentModeWheel().map((m) => ({ value: m.id, label: m.label })), () => agentModeValue(), (v) => setAgentModeValue(v))"
-								@keydown.up.prevent="step(-1)" @keydown.down.prevent="step(1)">
-								<div class="cinema-drum" tabindex="0" @wheel.prevent="step(Math.sign($event.deltaY))" @pointerdown="start($event)" @pointermove="move($event)" @pointerup="end($el.clientHeight)" @pointercancel="end($el.clientHeight)" @click.capture="dragged && ($event.stopPropagation(), dragged = false)">
-									<div class="cinema-track" :class="offset() !== null && 'is-dragging'" :style="'--i:' + index() + ';--drag:' + (offset() ?? 0) + 'px'">
-										<template x-for="(o, i) in options" :key="String(o.value)">
-											<div class="cinema-slot">
-												<button type="button" class="cinema-card" :class="{ 'is-active': i === index(), 'is-near': Math.abs(i - index()) === 1 }" :aria-pressed="i === index() ? 'true' : 'false'" :tabindex="i === index() ? 0 : -1" @click="i === index() ? step(1) : pick(o.value)">
-													<span class="cinema-card-label" x-text="o.label"></span>
-												</button>
-											</div>
-										</template>
-									</div>
-								</div>
-								<div class="cinema-steps">
-									<button type="button" class="cinema-step" @click="step(-1)" :disabled="index() === 0" aria-label="{{ __('Previous') }}"><i class="ti ti-chevron-up"></i></button>
-									<button type="button" class="cinema-step" @click="step(1)" :disabled="index() === options.length - 1" aria-label="{{ __('Next') }}"><i class="ti ti-chevron-down"></i></button>
-								</div>
-							</section>
-						</div>
-					</template>
-				</template>
 
 				<template x-if="!attachmentsExpanded && studioMode && typeof $data.setStudioMode === 'function'">
 					<span class="flex items-center h-8 rounded-xl border border-line bg-line-dimmed text-sm" data-testid="{{ composer_testid }}-studio-chip">

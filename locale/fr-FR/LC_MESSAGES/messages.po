@@ -52554,3 +52554,12 @@ msgstr "Tout voir dans Mes tâches"
 
 msgid ":count under way"
 msgstr ":count en cours"
+
+msgid "Before acting"
+msgstr "Avant d'agir"
+
+msgid "Change the Agent"
+msgstr "Changer d'Agent"
+
+msgid "Remove the Agent"
+msgstr "Retirer l'Agent"
