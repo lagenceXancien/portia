@@ -139,7 +139,8 @@
 	{% endif %}
 
 	{% if nav_mode != 'settings' and view_namespace == 'app' %}
-		{% set primary_urls = ['/app/chat', '/app/work-folders', '/app/library', '/app/tasks', '/app/routines'] %}
+		{# Projects first: the App opens on them, the project is where the work starts (Yves, 23/11). #}
+		{% set primary_urls = ['/app/work-folders', '/app/chat', '/app/library', '/app/tasks', '/app/routines'] %}
 		{% set tool_urls = ['/app/processes', '/app/assistants', '/app/sources', '/app/coach'] %}
 		{% set line_icons = {
 			'/app/chat': 'message-circle',
