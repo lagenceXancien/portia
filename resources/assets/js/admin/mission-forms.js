@@ -16,45 +16,6 @@ const amount = (value, label) => {
  */
 export const WRITE_TOOLS = [
     {
-        id: 'fill_work_folder', handler: 'work_system',
-        label: 'Fill in the work folder',
-        description: 'Écrire les informations structurées dans le dossier client sélectionné (pas un dossier projet) : des blocs « phase » (sous-dossiers), puis chaque tâche, check-list, échéance, décision, risque, note ou livrable comme un bloc à part dont parent_key est la clé de sa phase.',
-        price: 'writing to the work folder',
-        // Un « blueprint » décrit par { type: 'object' } seul laissait le modèle
-        // deviner un format que le serveur valide ensuite (WorkSystemBlueprintValidator).
-        parameters: {
-            type: 'object',
-            properties: {
-                source_index: { type: 'integer', minimum: 0 },
-                blueprint: {
-                    type: 'object',
-                    properties: {
-                        title: { type: 'string', minLength: 1, maxLength: 255 },
-                        summary: { type: 'string', maxLength: 1000 },
-                        blocks: {
-                            type: 'array', minItems: 1, maxItems: 80,
-                            items: {
-                                type: 'object',
-                                properties: {
-                                    key: { type: 'string', maxLength: 120 },
-                                    type: { type: 'string', enum: ['phase', 'task', 'checklist', 'note', 'document', 'deliverable', 'contact_role', 'deadline', 'decision', 'risk', 'resource'] },
-                                    title: { type: 'string', minLength: 1, maxLength: 255 },
-                                    description: { type: 'string', maxLength: 3000 },
-                                    parent_key: { type: 'string', maxLength: 120 },
-                                    due_at: { type: 'string', maxLength: 80 },
-                                    items: { type: 'array', maxItems: 50, items: { type: 'string', maxLength: 500 } },
-                                },
-                                required: ['type', 'title'], additionalProperties: false,
-                            },
-                        },
-                    },
-                    required: ['title', 'blocks'], additionalProperties: false,
-                },
-            },
-            required: ['source_index', 'blueprint'], additionalProperties: false,
-        },
-    },
-    {
         id: 'render_deliverable', handler: 'render_template',
         label: 'Produce a deliverable from a template',
         description: 'Remplir un modèle de document du preset sélectionné et déposer le livrable.',

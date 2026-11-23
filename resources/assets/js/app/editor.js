@@ -6,6 +6,7 @@ import '../../css/code.css';
 import Alpine from 'alpinejs';
 import { EventSourceParserStream } from 'eventsource-parser/stream';
 import api from './api';
+import { fileInProject } from './studio-project.js';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
 import { BlockEditor } from './block-editor';
@@ -855,7 +856,6 @@ export function editorView() {
         activityComparing: false,
         folderPages: [],
         folderPagesLoading: false,
-        presenting: false,
         // A render being annotated (e26): its card, and the numbered points with their remarks.
         annotation: null,
         // The Routines that keep this page up to date (e18).
@@ -1448,18 +1448,28 @@ export function editorView() {
 
             try {
                 // « New document » on a folder's page creates the page in that folder (e19).
-                const folder = new URLSearchParams(window.location.search).get('folder');
-                const response = await api.post('/editor/documents', {
-                    title: null,
-                    content: '',
-                    editor_value: blankEditorData(),
-                    ...(folder ? { work_folder_id: folder } : {}),
-                });
+                const address = new URLSearchParams(window.location.search);
+                const folder = address.get('folder');
+                const body = { title: null, content: '', editor_value: blankEditorData() };
+                // Opened from « Créer » with « Avec le style du projet » (lot 8 of « Projets »).
+                const style = address.get('project_style') === '1' ? { project_style: true } : {};
+                let response;
+                try {
+                    response = folder
+                        ? await api.post('/editor/documents', { ...body, ...style, work_folder_id: folder }, { errorHandler: false })
+                        : await api.post('/editor/documents', body);
+                } catch (error) {
+                    // A folder its reader may only see (18/11): no blank page, the text is kept in their creations.
+                    if (!folder || error?.response?.status !== 403) throw error;
+                    response = await api.post('/editor/documents', body);
+                    toast.show(__('You cannot create in this folder: this text is kept in your creations.'), 'ti ti-lock');
+                }
                 this.document = response.data;
                 this.updateCharacterCount(this.document.content || '');
                 const url = new URL(window.location.href);
                 url.pathname = `/app/editor/${this.document.id}`;
                 url.searchParams.delete('folder');
+                url.searchParams.delete('project_style');
                 window.history.replaceState({}, '', url);
                 this.preparePersistence();
             } finally {
@@ -2233,12 +2243,15 @@ export function editorView() {
             }
         },
 
-        /** The client folder's instructions and kit, as the AI reads them with this page (e13). */
+        /** The project's style as the AI reads it with this page (e13): only in a page made with it (lot 8 of « Projets »). */
         async loadFolderInstructions() {
             const folderId = this.document?.work_folder?.id;
-            if (!folderId) return;
+            if (!folderId || !this.document?.project_style) return;
 
-            const folder = await api.get(`/work-folders/${folderId}`, {}, { errorHandler: false }).then(r => r.data).catch(() => null);
+            const read = (id) => api.get(`/work-folders/${id}`, {}, { errorHandler: false }).then(r => r.data).catch(() => null);
+            let folder = await read(folderId);
+            // A folder works under its project's style.
+            if (folder?.root_project?.id && folder.root_project.id !== folder.id) folder = await read(folder.root_project.id);
             const kit = folder?.client_profile?.brand_kit || {};
             const lines = [
                 kit.instructions,
@@ -2249,16 +2262,12 @@ export function editorView() {
             this.folderInstructions = lines.length ? { name: folder.name, href: `/app/work-folders/${folderId}`, text: lines.join('\n') } : null;
         },
 
-        /** What is made from the page joins the document's folder, as the Studio's « Link to a folder ». */
+        /** What is made from the page is filed in the document's folder, as a Studio files its own (« Projets »). */
         fileInDocumentFolder(item) {
             const folderId = this.document?.work_folder?.id;
-            if (!folderId) return;
+            if (!folderId || !item?.id) return;
 
-            api.post(`/work-folders/${folderId}/links`, {
-                type: 'library_item',
-                resource_id: item.id,
-                title: String(item.title || item.params?.prompt || '').slice(0, 120) || undefined,
-            }, { errorHandler: false }).catch(() => {});
+            fileInProject(item.id, folderId).catch(() => {});
         },
 
         /**
@@ -3835,37 +3844,6 @@ export function editorView() {
                 this.conversation = response.data;
             } catch (error) {
                 this.contextEnabled = !this.contextEnabled;
-            }
-        },
-
-        /**
-         * « Present to the client » (e25): the page, saved, becomes a presentation
-         * of its folder, and the client's view opens in a new tab — opened on the
-         * click, or the browser would take it for a pop-up.
-         */
-        async presentDocument(mode = 'new') {
-            if (!this.document?.id || this.presenting) return;
-
-            const tab = window.open('', '_blank');
-            this.presenting = true;
-            try {
-                if (this.saveState === 'dirty') {
-                    clearTimeout(this.saveTimer);
-                    await this.save();
-                }
-                const response = await api.post(`/editor/documents/${this.document.id}/present`, { mode });
-                window.modal.close();
-                toast.success(mode === 'append' && !response.data.appended
-                    ? __('This folder had no presentation yet: a new one was made with this page.')
-                    : __('The presentation is ready: here is what the client will see.'));
-                // No new tab (blocked): the preview takes this one, the page is saved.
-                if (tab) tab.location.href = response.data.preview_url;
-                else window.location.href = response.data.preview_url;
-            } catch {
-                tab?.close();
-                toast.error(__('Could not make the presentation.'));
-            } finally {
-                this.presenting = false;
             }
         },
 

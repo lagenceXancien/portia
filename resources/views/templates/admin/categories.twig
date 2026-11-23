@@ -43,7 +43,8 @@ list("categories",
 	</div>
 
 	{# Filters #}
-	{% include "/snippets/filters.twig" with { 
+	{% include "/snippets/filters.twig" with {
+  search_placeholder: p__('placeholder', 'Search a category'),
   total: __('Total :count categories'),
   sort: [
     {

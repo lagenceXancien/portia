@@ -19,7 +19,6 @@ use Billing\Domain\ValueObjects\PlanConfig\VisualStudioConfig;
 use Billing\Domain\ValueObjects\PlanConfig\VoiceIsolatorConfig;
 use Billing\Domain\ValueObjects\PlanConfig\VoiceOverConfig;
 use Billing\Domain\ValueObjects\PlanConfig\WriterConfig;
-use Billing\Domain\ValueObjects\PlanConfig\WatchConfig;
 use Billing\Domain\ValueObjects\PlanConfig\RoutineConfig;
 use JsonSerializable;
 use Override;
@@ -38,7 +37,6 @@ class PlanConfig implements JsonSerializable
     public readonly StylesConfig $styles;
     public readonly VisualStudioConfig $visualStudio;
     public readonly CoachConfig $coach;
-    public readonly WatchConfig $watch;
     public readonly RoutineConfig $routines;
 
     public readonly MemoryConfig $memory;
@@ -46,6 +44,21 @@ class PlanConfig implements JsonSerializable
 
     /** Whether private mode — temporary, session-scoped generations — is allowed */
     public readonly bool $privateMode;
+
+    /** How many Agents the owner of a shared workspace may make (11/11): 0 = none, null = no limit. */
+    public readonly ?int $ownedAgents;
+
+    /**
+     * How many shared workspaces this plan, on a personal workspace, lets its owner create (12/11):
+     * 0 = none, null = no limit. A plan kept before the setting puts no limit: what was allowed stays.
+     */
+    public readonly ?int $sharedWorkspaces;
+
+    /**
+     * Which workspace the plan is for (12/11): « personal », « shared », or null for both (plans kept
+     * before the setting, and packs of credits).
+     */
+    public readonly ?string $workspaceKind;
 
     /** @var null|array<string,bool> null = all models allowed */
     public readonly ?array $models;
@@ -139,22 +152,7 @@ class PlanConfig implements JsonSerializable
 
         $this->routines = new RoutineConfig(is_array($data['routines'] ?? null) ? $data['routines'] : []);
 
-        $watch = is_array($data['watch'] ?? null) ? $data['watch'] : [];
-        $this->watch = new WatchConfig([
-            'is_enabled' => (bool) ($watch['is_enabled'] ?? false),
-            'active_watch_cap' => max(
-                0,
-                (int) ($watch['active_watch_cap'] ?? 10000)
-            ),
-            'monthly_provider_credit_cap' => isset($watch['monthly_provider_credit_cap'])
-                ? max(0, (int) $watch['monthly_provider_credit_cap'])
-                : null,
-            'max_sources_per_run' => max(
-                1,
-                min(1000, (int) ($watch['max_sources_per_run'] ?? 100))
-            ),
-        ]);
-
+        // The old Veille's `watch` block may still sit in saved plans: it is ignored.
         // La clef de garde reste $tools['memory'] : ce bloc n'ajoute que le
         // quota et l'enregistrement automatique. Un forfait enregistre avant
         // son existence herite donc de son propre droit `tools.memory`, sans
@@ -178,6 +176,13 @@ class PlanConfig implements JsonSerializable
             ),
         ]);
         $this->privateMode = (bool) ($data['private_mode'] ?? false);
+        // A plan saved before this setting allows none; an empty field in the form means no limit.
+        $owned = array_key_exists('owned_agents', $data) ? $data['owned_agents'] : 0;
+        $this->ownedAgents = $owned === null || $owned === '' ? null : max(0, (int) $owned);
+        $shared = $data['shared_workspaces'] ?? null;
+        $this->sharedWorkspaces = $shared === null || $shared === '' ? null : max(0, (int) $shared);
+        $kind = $data['workspace_kind'] ?? null;
+        $this->workspaceKind = in_array($kind, ['personal', 'shared'], true) ? $kind : null;
 
         if (array_key_exists('models', $data) && $data['models'] === null) {
             $this->models = null;
@@ -307,10 +312,12 @@ class PlanConfig implements JsonSerializable
             'styles' => $this->styles,
             'visual_studio' => $this->visualStudio,
             'coach' => $this->coach,
-            'watch' => $this->watch,
             'routines' => $this->routines,
             'memory' => $this->memory,
             'private_mode' => $this->privateMode,
+            'owned_agents' => $this->ownedAgents,
+            'shared_workspaces' => $this->sharedWorkspaces,
+            'workspace_kind' => $this->workspaceKind,
             'models' => $this->models,
             'tools' => $this->tools,
             'connectors' => $this->connectors,
@@ -332,5 +339,11 @@ class PlanConfig implements JsonSerializable
         }
 
         return (int) $value;
+    }
+
+    /** Whether a workspace of this kind may take the plan: one made for both takes any. */
+    public function fits(\Workspace\Domain\Entities\WorkspaceEntity $workspace): bool
+    {
+        return $this->workspaceKind === null || $this->workspaceKind === $workspace->getKind()->value;
     }
 }

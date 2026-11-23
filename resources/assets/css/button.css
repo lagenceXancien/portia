@@ -1,13 +1,13 @@
 .button {
   @apply inline-flex items-center justify-center gap-2
 
-        px-6 h-12 rounded-xl
+        px-3.5 h-control rounded-control
 
         text-button-content
         bg-button
 
         text-center
-        text-base
+        text-sm
         font-semibold
 
         transition-colors
@@ -23,7 +23,7 @@
         shrink-0;
 
   & i {
-    @apply text-2xl;
+    @apply text-base;
   }
 
   &:disabled {
@@ -95,13 +95,13 @@ button {
         focus:outline-hidden;
 }
 
-/* Sizes */
+/* Sizes — design system V2: 28 (xs), 32 (sm), 36 (default), 40 (lg). */
 .button-sm,
 .button-xs {
-  @apply h-9 px-2 text-sm rounded-lg gap-1;
+  @apply h-control-sm px-3 text-[13px] rounded-[9px] gap-1.5;
 
   & i {
-    @apply text-base;
+    @apply text-[15px];
   }
 
   & .spinner {
@@ -110,21 +110,33 @@ button {
 }
 
 .button-xs {
-  @apply h-6 px-1.5 gap-1;
+  @apply h-control-xs px-2.5 rounded-lg gap-1;
+
+  & i {
+    @apply text-sm;
+  }
+}
+
+.button-lg {
+  @apply h-control-lg px-4 rounded-tile;
 }
 
 /* ---- Avatawork : boutons propres à ses écrans. ---- */
 
 .button.icon-only {
-  width: 3rem;
+  width: var(--spacing-control);
   padding-inline: 0;
   flex-shrink: 0;
 }
 
 .button-sm.icon-only {
-  width: 2.25rem;
+  width: var(--spacing-control-sm);
 }
 
 .button-xs.icon-only {
-  width: 1.5rem;
+  width: var(--spacing-control-xs);
+}
+
+.button-lg.icon-only {
+  width: var(--spacing-control-lg);
 }

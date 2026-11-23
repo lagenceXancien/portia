@@ -20,7 +20,6 @@ use Billing\Domain\ValueObjects\CreditCount;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Fixtures;
 use Tests\Support\InMemoryLibraryItemRepository;
-use Tests\Support\InMemoryWorkFolderContactRepository;
 use Tests\Support\InMemoryWorkFolderItemRepository;
 use Tests\Support\InMemoryWorkFolderLinkRepository;
 use Tests\Support\InMemoryWorkFolderRepository;
@@ -29,7 +28,6 @@ use WorkFolder\Application\Services\WorkFolderContextBuilder;
 use WorkFolder\Application\Services\WorkFolderContextPackBuilder;
 use WorkFolder\Application\Services\WorkFolderContextRetrievalResult;
 use WorkFolder\Application\Services\WorkFolderContextRetrievalService;
-use WorkFolder\Domain\Entities\WorkFolderContactEntity;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\Entities\WorkFolderItemEntity;
 use WorkFolder\Domain\Entities\WorkFolderLinkEntity;
@@ -209,7 +207,6 @@ final class WorkFolderContextToolTest extends TestCase
             $folders,
             $items,
             $links,
-            new InMemoryWorkFolderContactRepository(),
             $tasks,
             new InMemoryLibraryItemRepository()
         );
@@ -227,11 +224,8 @@ final class WorkFolderContextToolTest extends TestCase
     public function testContextBuilderIncludesClientProjectAndTaskHierarchy(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $client = (new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'ADS', $user))
-            ->setSummary('Client context.')
-            ->setClientIndustry('Conseil')
-            ->setClientWebsite('https://ads.example')
-            ->setClientPrimaryNeed('Ship useful client work faster.');
+        $client = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'ADS', $user))
+            ->setSummary('Client context.');
         $project = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Site web', $user))
             ->setParent($client)
             ->setSummary('Projet de refonte.');
@@ -260,7 +254,6 @@ final class WorkFolderContextToolTest extends TestCase
             $folders,
             $items,
             $links,
-            new InMemoryWorkFolderContactRepository(),
             $tasks,
             $libraryItems
         );
@@ -304,17 +297,11 @@ final class WorkFolderContextToolTest extends TestCase
     public function testClientWorkFolderContextStripsLegacyCommercialSignals(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $client = (new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'ADS', $user))
-            ->setSummary('Client knowledge context.')
-            ->setClientIndustry('Conseil')
-            ->setClientWebsite('https://ads.example')
-            ->setClientPrimaryNeed('Ship useful client work faster.');
-        $contact = (new WorkFolderContactEntity($client, 'Yves Sieni'))
-            ->setIsPrimary(true);
+        $client = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'ADS', $user))
+            ->setSummary('Client knowledge context.');
 
         $folders = new InMemoryWorkFolderRepository();
         $folders->add($client);
-        $contacts = (new InMemoryWorkFolderContactRepository())->add($contact);
 
         $items = $this->createMock(WorkFolderItemRepositoryInterface::class);
         $items->method('filterByFolder')->willReturnSelf();
@@ -326,7 +313,6 @@ final class WorkFolderContextToolTest extends TestCase
             $folders,
             $items,
             new InMemoryWorkFolderLinkRepository(),
-            $contacts,
             new InMemoryWorkFolderTaskRepository(),
             new InMemoryLibraryItemRepository()
         );
@@ -334,56 +320,13 @@ final class WorkFolderContextToolTest extends TestCase
         $context = $builder->build($client);
 
         self::assertSame('ADS', $context['client_context']['company']['name']);
-        self::assertSame('Conseil', $context['client_context']['company']['industry']);
-        self::assertSame('Ship useful client work faster.', $context['client_context']['company']['primary_need']);
-        self::assertSame('Yves Sieni', $context['client_context']['contacts']['primary']['name']);
+        self::assertSame('Client knowledge context.', $context['client_context']['company']['summary']);
+        self::assertArrayNotHasKey('industry', $context['client_context']['company']);
+        self::assertArrayNotHasKey('contacts', $context['client_context']);
         self::assertArrayNotHasKey('health_score', $context['client_context']['company']);
         self::assertArrayNotHasKey('deals', $context['client_context']);
         self::assertArrayNotHasKey('activities', $context['client_context']);
         self::assertArrayNotHasKey('signals', $context['client_context']);
-    }
-
-    public function testClientContactsFeedRelevantWorkFolderContextBlocks(): void
-    {
-        [$user, $workspace] = Fixtures::userAndWorkspace();
-        $client = (new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'ADS', $user))
-            ->setSummary('Client knowledge context.')
-            ->setClientIndustry('Conseil');
-        $contact = (new WorkFolderContactEntity($client, 'Yves Sieni'))
-            ->setEmail('yves@example.com')
-            ->setRole('Directeur')
-            ->setIsPrimary(true)
-            ->setNotes('Prefere les syntheses courtes.');
-
-        $folders = new InMemoryWorkFolderRepository();
-        $folders->add($client);
-        $contacts = (new InMemoryWorkFolderContactRepository())->add($contact);
-
-        $items = $this->createMock(WorkFolderItemRepositoryInterface::class);
-        $items->method('filterByFolder')->willReturnSelf();
-        $items->method('setMaxResults')->willReturnSelf();
-        $items->method('getIterator')->willReturn(new ArrayIterator([]));
-        $items->method('count')->willReturn(0);
-        $builder = new WorkFolderContextBuilder(
-            $folders,
-            $items,
-            new InMemoryWorkFolderLinkRepository(),
-            $contacts,
-            new InMemoryWorkFolderTaskRepository(),
-            new InMemoryLibraryItemRepository()
-        );
-
-        $contactBlocks = array_values(array_filter(
-            $builder->relevantBlocks($client),
-            static fn(array $block): bool => $block['type'] === 'client_contact'
-        ));
-
-        self::assertCount(1, $contactBlocks);
-        self::assertSame('Yves Sieni', $contactBlocks[0]['title']);
-        self::assertStringContainsString('Role: Directeur', $contactBlocks[0]['text']);
-        self::assertStringContainsString('Email: yves@example.com', $contactBlocks[0]['text']);
-        self::assertStringContainsString('Primary contact: yes', $contactBlocks[0]['text']);
-        self::assertStringContainsString('syntheses courtes', $contactBlocks[0]['text']);
     }
 
     public function testContextBuilderReturnsTaskAttachedObjects(): void
@@ -412,7 +355,6 @@ final class WorkFolderContextToolTest extends TestCase
             $this->createMock(WorkFolderRepositoryInterface::class),
             $this->createMock(WorkFolderItemRepositoryInterface::class),
             $links,
-            new InMemoryWorkFolderContactRepository(),
             $this->createMock(WorkFolderTaskRepositoryInterface::class),
             (new InMemoryLibraryItemRepository())->add($linkedDocument)
         );
@@ -441,7 +383,6 @@ final class WorkFolderContextToolTest extends TestCase
             (new InMemoryWorkFolderRepository())->add($project),
             new InMemoryWorkFolderItemRepository(),
             (new InMemoryWorkFolderLinkRepository())->add($taskLink),
-            new InMemoryWorkFolderContactRepository(),
             (new InMemoryWorkFolderTaskRepository())->add($task),
             (new InMemoryLibraryItemRepository())->add($attachedDocument)
         );
@@ -498,7 +439,6 @@ final class WorkFolderContextToolTest extends TestCase
             $this->createMock(WorkFolderRepositoryInterface::class),
             $this->createMock(WorkFolderItemRepositoryInterface::class),
             $links,
-            new InMemoryWorkFolderContactRepository(),
             $this->createMock(WorkFolderTaskRepositoryInterface::class),
             $libraryItems
         );
@@ -558,7 +498,6 @@ final class WorkFolderContextToolTest extends TestCase
             $folders,
             $items,
             $links,
-            new InMemoryWorkFolderContactRepository(),
             $tasks,
             $libraryItems
         );
@@ -599,7 +538,6 @@ final class WorkFolderContextToolTest extends TestCase
             (new InMemoryWorkFolderRepository())->add($folder),
             new InMemoryWorkFolderItemRepository(),
             (new InMemoryWorkFolderLinkRepository())->add($link),
-            new InMemoryWorkFolderContactRepository(),
             new InMemoryWorkFolderTaskRepository(),
             (new InMemoryLibraryItemRepository())->add($document)
         );
@@ -640,7 +578,6 @@ final class WorkFolderContextToolTest extends TestCase
             (new InMemoryWorkFolderRepository())->add($folder),
             new InMemoryWorkFolderItemRepository(),
             new InMemoryWorkFolderLinkRepository(),
-            new InMemoryWorkFolderContactRepository(),
             (new InMemoryWorkFolderTaskRepository())->add($task),
             new InMemoryLibraryItemRepository()
         );

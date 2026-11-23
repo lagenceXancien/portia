@@ -21,6 +21,7 @@
 	</div>
 
 	{% include "/snippets/filters.twig" with {
+		search_placeholder: p__('placeholder', 'Search an Agent'),
 		filters: [
 			{
 				label: __('Engine'),
@@ -125,7 +126,7 @@
 						<i class="hidden text-xl ti ti-square-rounded-check-filled text-success peer-checked:block" aria-hidden="true"></i>
 						<span>{{ __('Also erase the history of its jobs: their steps, and what they left at the provider (sessions, environments, vaults). Deliverables already filed in the Library stay.') }}</span>
 					</label>
-					<div class="flex gap-2 items-center">
+					<div class="flex flex-wrap-reverse gap-2 items-center">
 						<button type="button" class="grow button button-outline" @click="modal.close(); deleting = null">{{ p__('button', 'Cancel') }}</button>
 						<button type="submit" class="grow button button-failure" :disabled="isDeleting" :processing="isDeleting">
 							{% include "/snippets/spinner.twig" %}

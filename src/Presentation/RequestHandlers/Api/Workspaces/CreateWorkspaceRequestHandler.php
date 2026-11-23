@@ -51,7 +51,7 @@ class CreateWorkspaceRequestHandler extends WorkspaceApi implements
             throw new NotFoundException(previous: $th);
         } catch (OwnedWorkspaceCapException $th) {
             throw new HttpException(
-                message: 'The owned workspace limit has been reached.',
+                message: 'Your plan allows no more shared workspaces.',
                 statusCode: StatusCode::UNPROCESSABLE_ENTITY,
                 previous: $th,
                 errorCode: 'owned_workspace_cap',

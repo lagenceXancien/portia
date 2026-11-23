@@ -438,7 +438,7 @@
 						<select id="billing.signup_plan" name="billing[signup_plan]" class="mt-2 input" :disabled="!plansFetched">
 							<option value="">{{ __('None') }}</option>
 
-							<template x-for="plan in plans" :key="plan.id">
+							<template x-for="plan in plans.filter((plan) => plan.config?.workspace_kind !== 'shared')" :key="plan.id">
 								<template x-if="plan.billing_cycle == 'monthly' || plan.billing_cycle == 'yearly'">
 									<option :value="plan.id" x-text="`${plan.title} / ${plan.billing_cycle}`" :selected="plan.id == '{{ option.billing.signup_plan ?? '' }}'"></option>
 								</template>

@@ -6,7 +6,9 @@ namespace Migrations\MySql;
 
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
-use Watch\Application\Migration\LegacyWebMonitorDatabaseMigrator;
+use Migrations\LegacyWebMonitorMigrator;
+
+require_once __DIR__ . '/../LegacyWebMonitorMigrator.php';
 
 final class Version44720 extends AbstractMigration
 {
@@ -22,7 +24,7 @@ final class Version44720 extends AbstractMigration
     public function postUp(Schema $schema): void
     {
         if ($schema->hasTable('watch') && $schema->hasTable('web_monitor')) {
-            (new LegacyWebMonitorDatabaseMigrator())->migrate($this->connection);
+            (new LegacyWebMonitorMigrator())->migrate($this->connection);
         }
     }
 
