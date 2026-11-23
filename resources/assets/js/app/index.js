@@ -350,7 +350,12 @@ async function bootstrap() {
     window.Alpine = Alpine;
     // Markup fetched later (the floating chat, 23/11): its on-demand components load first, then it goes in.
     window.avataworkInsertMarkup = async (element, html) => {
-        await loadAlpineComponents(componentNamesInMarkup(html));
+        const parsed = document.createElement('template');
+        parsed.innerHTML = html;
+        await Promise.all([
+            loadAlpineComponents(componentNamesInMarkup(html)),
+            window.avataworkDefineElements?.(parsed.content),
+        ]);
         element.innerHTML = html;
     };
 
