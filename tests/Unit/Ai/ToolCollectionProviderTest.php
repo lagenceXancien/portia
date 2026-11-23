@@ -116,7 +116,11 @@ final class ToolCollectionProviderTest extends TestCase
         }
 
         $this->assertSame(['acme__do'], $keys);
-        $this->assertSame([], $collection->getSystemInstructionsForMessage($this->message()));
+        // Only the rule every model with tools gets (16/11): the broken provider adds nothing.
+        $this->assertSame(
+            [\Ai\Infrastructure\Services\Tools\ToolCollection::LIMITS],
+            $collection->getSystemInstructionsForMessage($this->message()),
+        );
     }
 
     /**

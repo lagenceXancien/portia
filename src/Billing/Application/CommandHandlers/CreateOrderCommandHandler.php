@@ -65,6 +65,12 @@ class CreateOrderCommandHandler
             throw new PlanNotFoundException($cmd->plan);
         }
 
+        // 12/11: a plan says which workspace it is for; a pack of credits fits any.
+        if ($plan->getBillingCycle() !== \Billing\Domain\ValueObjects\BillingCycle::ONE_TIME
+            && !$plan->getConfig()->fits($ws)) {
+            throw new \Billing\Domain\Exceptions\PlanNotForWorkspaceException();
+        }
+
         $coupon = null;
 
         if ($cmd->coupon) {

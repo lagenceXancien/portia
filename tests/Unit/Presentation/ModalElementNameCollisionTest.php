@@ -37,7 +37,7 @@ final class ModalElementNameCollisionTest extends TestCase
         return [
             'shared modal set' => ['shared modal set', self::ROOT . '/snippets/chat/modals.twig'],
             'chat page' => ['chat page', self::ROOT . '/templates/app/chat.twig'],
-            'floating panel' => ['floating panel', self::ROOT . '/snippets/chat/floating-widget.twig'],
+            'floating panel' => ['floating panel', self::ROOT . '/snippets/chat/floating-panel.twig'],
             'composer' => ['composer', self::ROOT . '/snippets/chat/composer.twig'],
             'attachment stack' => ['attachment stack', self::ROOT . '/snippets/chat/attachment-stack.twig'],
             'memory modal' => ['memory modal', self::ROOT . '/snippets/chat/save-memory-output-modal.twig'],
@@ -132,7 +132,7 @@ final class ModalElementNameCollisionTest extends TestCase
     public function testTheFloatingPanelDefersSuperchargedToItsHost(): void
     {
         $panel = (string) file_get_contents(
-            self::ROOT . '/snippets/chat/floating-widget.twig'
+            self::ROOT . '/snippets/chat/floating-panel.twig'
         );
 
         self::assertStringContainsString('chat_skip_supercharged', $panel);

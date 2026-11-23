@@ -27,6 +27,26 @@ import { itemActions } from './item-actions';
  * Rename, share, delete, read/unread and the popover itself come from
  * `itemActions()`, shared with the tool head bar so the two menus agree.
  */
+/** Items grouped by their `work_folder`, groups in order of first appearance, items without one last. */
+export function groupByProject(items) {
+    const groups = new Map();
+    let loose = null;
+
+    for (const item of items || []) {
+        const folder = item.work_folder;
+
+        if (!folder?.id) {
+            (loose ??= { key: 'none', name: null, items: [] }).items.push(item);
+            continue;
+        }
+
+        if (!groups.has(folder.id)) groups.set(folder.id, { key: folder.id, name: folder.name, items: [] });
+        groups.get(folder.id).items.push(item);
+    }
+
+    return [...groups.values(), ...(loose ? [loose] : [])];
+}
+
 export function recentsView() {
     Alpine.data('recents', (config = {}, labels = {}) => ({
         ...itemActions(),
@@ -50,6 +70,14 @@ export function recentsView() {
 
         get recentItems() {
             return this.store.unpinned;
+        },
+
+        /**
+         * Chat V2 (23/11): the conversations by project, in the order a project was last used, then those
+         * without one. Each group: { key, name (null = no project), items }.
+         */
+        get recentGroups() {
+            return groupByProject(this.recentItems);
         },
 
         get loaded() {

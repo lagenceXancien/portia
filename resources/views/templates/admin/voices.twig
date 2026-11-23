@@ -35,7 +35,8 @@ list("voices")
 	{% endif %}
 
 	{% 
-  include "/snippets/filters.twig" with { 
+  include "/snippets/filters.twig" with {
+    search_placeholder: p__('placeholder', 'Search a voice'),
     total: total,
     sort: [
       {

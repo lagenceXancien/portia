@@ -79,6 +79,16 @@ final class AccessQueryScope
                   AND inherited_closure.descendant_folder_id = $folderColumn
                   AND ((inherited_grant.principal_type = 'user' AND inherited_grant.principal_id = :user)
                     OR (inherited_grant.principal_type = 'workspace' AND inherited_grant.principal_id = :workspace))
+                  AND NOT EXISTS (
+                    SELECT 1
+                    FROM work_folder_closure cut_closure
+                    INNER JOIN work_folder cut_folder
+                      ON cut_folder.id = cut_closure.ancestor_folder_id
+                     AND cut_folder.restricted = 1
+                    WHERE cut_closure.workspace_id = :workspace
+                      AND cut_closure.descendant_folder_id = $folderColumn
+                      AND cut_closure.depth < inherited_closure.depth
+                  )
             )";
             $conditions[] = "EXISTS (
                 SELECT 1

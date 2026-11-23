@@ -86,7 +86,7 @@ final class EditorDocumentsApiTest extends TestCase
     public function testADocumentCreatedFromItsFolderLivesInItAndNeverInAnotherWorkspacesFolder(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $client = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'ADS', $user);
+        $client = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'ADS', $user);
         $folder = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Site web', $user))->setParent($client);
         [$stranger, $otherWorkspace] = Fixtures::userAndWorkspace();
         $foreign = new WorkFolderEntity($otherWorkspace, WorkFolderType::PROJECT, 'Ailleurs', $stranger);

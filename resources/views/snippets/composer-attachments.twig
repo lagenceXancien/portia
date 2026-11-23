@@ -17,7 +17,7 @@
 
 <template x-if="referenceSlots().length > 0">
 	<div class="relative shrink-0" @click.outside="referenceMenuOpen = false">
-		<div class="w-max menu menu-tl" :data-open="referenceMenuOpen">
+		<div class="w-max menu menu-tl" x-anchored :data-open="referenceMenuOpen">
 			<ul>
 				<template x-for="action in referenceActions()" :key="action.key">
 					<li>

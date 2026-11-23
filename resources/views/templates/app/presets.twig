@@ -42,7 +42,8 @@ promptkitTemplates
 	</div>
 
 	{# Filters #}
-	{% include "/snippets/filters.twig" with { 
+	{% include "/snippets/filters.twig" with {
+  search_placeholder: p__('placeholder', 'Search a PromptKit template'),
   total: __("Total :count PromptKit templates"),
   filters: [
     {
@@ -70,7 +71,7 @@ promptkitTemplates
 	{# List #}
 	<div class="group/list" data-state="initial" :data-state="state">
 		<div class="hidden group-data-[state=empty]/list:block">
-			{% include "sections/empty.twig" with { title: p__('heading', 'No results'), message: __('No PromptKit templates yet.'), reset: __('No PromptKit templates match your search.') } %}
+			{% include "sections/empty.twig" with { title: p__('heading', 'No results'), action: { href: 'app/presets/new' }, message: __('No PromptKit templates yet.'), reset: __('No PromptKit templates match your search.') } %}
 		</div>
 
 		<div class="grid grid-cols-2 md:grid-cols-3 gap-1 group-data-[state=empty]/list:hidden">

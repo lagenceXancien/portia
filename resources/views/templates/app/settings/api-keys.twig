@@ -13,7 +13,7 @@ account({{ user|json_encode|raw }})
 	{% set apiEnabled = true %}
 {% elseif option.features.api.is_enabled is defined and option.features.api.is_enabled %}
 	{% set apiEnabled = true %}
-{% endif %}
+										{% endif %}
 
 {% block template %}
 	<div class="flex flex-col items-start gap-2">
@@ -80,6 +80,132 @@ account({{ user|json_encode|raw }})
 					</div>
 				</div>
 			</section>
+
+			{#
+			  « Create from Claude »: a guide one learns by doing. Each step is ticked by what really happened,
+			  not by a click: the key exists, then the studios' MCP endpoint (/api/mcp/studios) records that
+			  Claude connected, listed the models and created (preferences.studio_mcp, read by watchStudioMcp).
+			  Only the step to do now is open.
+			#}
+			{% if option.features.imagine.is_enabled|default(false) or option.features.video.is_enabled|default(false) %}
+				{% set waiting %}<i class="ti ti-loader-2 animate-spin"></i>{% endset %}
+				{% set copy_class = 'flex gap-3 justify-between items-start p-3 text-sm rounded-lg cursor-pointer bg-intermediate text-intermediate-content' %}
+
+				{#
+				  A key read back from the account is masked (stars): only one just generated can be written into the
+				  command. So the first step is done with a key one can still read, or once Claude has connected.
+				#}
+				<section class="flex flex-col gap-6 box" data-density="comfortable" x-init="watchStudioMcp()" x-data="{
+					placeholder: {{ p__('placeholder', 'YOUR_KEY')|json_encode|e('html_attr') }},
+					get fresh() { return !!user.api_key && !user.api_key.includes('*'); },
+					get command() { return 'claude mcp add --transport http portia-studios ' + location.origin + '/api/mcp/studios --header ' + JSON.stringify('X-Api-Key: ' + (this.fresh ? user.api_key : this.placeholder)); },
+					get done() { const seen = user.preferences?.studio_mcp || []; return [this.fresh || seen.includes('connected'), seen.includes('connected'), seen.includes('listed'), seen.includes('created')]; },
+					get current() { const next = this.done.indexOf(false); return next < 0 ? 4 : next; },
+				}">
+					<div class="flex gap-4 justify-between items-start">
+						<div class="flex flex-col gap-1">
+							<h2>{{ p__('heading', 'Create from Claude') }}</h2>
+
+							<p class="text-sm text-content-dimmed">
+								{{ __('Connect Claude Code to your Image and Video studios, one step at a time. Each step ticks itself once you have really done it.') }}
+							</p>
+						</div>
+
+						<span class="badge shrink-0" x-text="`${done.filter(Boolean).length} / 4`"></span>
+					</div>
+
+					<ol class="flex flex-col divide-y divide-line-dimmed">
+						{% for step in [
+							{
+								title: __('Generate your secret key'),
+								text: __('It acts in your name and uses your credits: keep it to yourself.'),
+							},
+							{
+								title: __('Connect Claude Code'),
+								text: __('Paste this command in a terminal. This step ticks itself as soon as Claude Code reaches your studios.'),
+								waiting: __('Waiting for Claude Code to connect…'),
+							},
+							{
+								title: __('Ask Claude for your models'),
+								text: __('Open a new Claude Code conversation and paste this request. It is free.'),
+								prompt: __('With portia-studios, list the image models and their price.'),
+								waiting: __('Waiting for Claude to list your models…'),
+							},
+							{
+								title: __('Create your first image'),
+								text: __('Paste this request. Claude asks for your agreement before creating; the image uses your credits and arrives in your library.'),
+								prompt: __('With portia-studios, create an image of an astronaut cat with the cheapest model.'),
+								waiting: __('Waiting for your first creation…'),
+							},
+						] %}
+							<li class="flex gap-4 items-start py-4 transition-opacity first:pt-0 last:pb-0" :class="current < {{ loop.index0 }} && 'opacity-50'">
+								<span class="flex justify-center items-center w-6 h-6 text-xs font-semibold rounded-full shrink-0" :class="done[{{ loop.index0 }}] ? 'bg-success/25 text-success' : 'bg-intermediate text-intermediate-content'">
+									<i class="ti ti-check" x-show="done[{{ loop.index0 }}]"></i>
+									<span x-show="!done[{{ loop.index0 }}]">{{ loop.index }}</span>
+								</span>
+
+								<div class="flex flex-col gap-2 min-w-0 grow">
+									<div class="font-medium">{{ step.title }}</div>
+
+									<div class="flex flex-col gap-3" x-show="current === {{ loop.index0 }}">
+										<p class="text-sm text-content-dimmed">{{ step.text }}</p>
+										{% if loop.index0 == 0 %}
+											<p class="text-sm text-content-dimmed" x-show="user.api_key">{{ __('Your current key can no longer be shown: a new one replaces it.') }}</p>
+										{% endif %}
+
+										{% if loop.index0 == 0 %}
+											<div>
+												<button type="button" class="button button-sm" @click="user.api_key ? modal.open('api-confirmation-modal') : generateApiKey()" :processing="generatingApiKey">
+													{% include "/snippets/spinner.twig" %}
+													{{ p__('button', 'Generate my key') }}
+												</button>
+											</div>
+										{% elseif loop.index0 == 1 %}
+											<x-copy class="{{ copy_class }} font-mono break-all" data-msg="{{ __('Copied to clipboard') }}" :data-copy="command">
+												<span x-text="command"></span>
+												<i class="text-lg ti ti-copy shrink-0"></i>
+											</x-copy>
+										{% else %}
+											<x-copy class="{{ copy_class }}" data-msg="{{ __('Copied to clipboard') }}" data-copy="{{ step.prompt }}">
+												<span>{{ step.prompt }}</span>
+												<i class="text-lg ti ti-copy shrink-0"></i>
+											</x-copy>
+										{% endif %}
+
+										{% if step.waiting is defined %}
+											<p class="flex gap-2 items-center text-sm text-content-dimmed">{{ waiting }} {{ step.waiting }}</p>
+										{% endif %}
+									</div>
+								</div>
+							</li>
+						{% endfor %}
+					</ol>
+
+					<div class="flex flex-col gap-3 p-4 rounded-lg bg-intermediate text-intermediate-content" x-show="current === 4">
+						<div class="font-medium">{{ __('Claude now creates in your studios') }}</div>
+
+						<p class="text-sm">
+							{{ __('Ask it for images or videos in your own words. It can also start from your own files and creations, and read your folders and tasks. To go further, try:') }}
+						</p>
+
+						{% for further in [
+							__('With portia-studios, create a 5-second video of a sunrise over the sea, and follow it until it is ready.'),
+							__('With portia-studios, add the image logo.png of this folder to my library, then create a poster that uses it.'),
+							__('With portia-studios, find my latest images and animate the best one into a video.'),
+							__('With portia-studios, show me my folders and what is in progress.'),
+						] %}
+							<x-copy class="flex gap-3 justify-between items-start p-3 text-sm rounded-lg cursor-pointer bg-main text-content" data-msg="{{ __('Copied to clipboard') }}" data-copy="{{ further }}">
+								<span>{{ further }}</span>
+								<i class="text-lg ti ti-copy shrink-0"></i>
+							</x-copy>
+						{% endfor %}
+
+						<div>
+							<a href="app/library/images" class="button button-outline button-sm">{{ p__('button', 'See my creations') }}</a>
+						</div>
+					</div>
+				</section>
+			{% endif %}
 
 			<modal-element name="api-confirmation-modal">
 				<form class="flex flex-col gap-6 modal" @submit.prevent>

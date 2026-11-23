@@ -6,7 +6,6 @@ namespace Presentation\Services;
 
 use AgentWork\Application\AgentAudience;
 use Throwable;
-use WorkFolder\Application\WorkSystems\WorkSystemBlueprintGenerator;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -24,7 +23,7 @@ class ProcessDrafts
 {
     private const TYPES = [
         'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate', 'race',
-        'together', 'if', 'each', 'meeting', 'document', 'folder', 'present', 'milestone', 'ask',
+        'together', 'if', 'each', 'meeting', 'document', 'folder', 'milestone', 'ask', 'share',
     ];
     private const WAIT_EVENTS = ['task.completed', 'meeting.transcribed', 'folder.document_added', 'folder.created'];
 
@@ -34,7 +33,7 @@ class ProcessDrafts
     private array $roles = [];
 
     public function __construct(
-        private WorkSystemBlueprintGenerator $generator,
+        private UtilityModelJson $generator,
         private AgentAudience $audience,
         private ?ProcessTemplates $templates = null,
     ) {
@@ -79,7 +78,7 @@ class ProcessDrafts
             'then' => $read['then'],
             'ask' => $read['ask'],
             'starts' => $read['starts'],
-            'stage' => $read['stage'],
+            'working_days' => $read['working_days'],
             'phases' => $read['phases'],
         ];
         $processes = $this->templates?->all((string) $workspace->getId()) ?? [];
@@ -137,7 +136,7 @@ class ProcessDrafts
             'then' => $this->next(trim((string) ($answer['then'] ?? '')), $processes),
             'ask' => ProcessTemplates::questions($answer['ask'] ?? null),
             'starts' => ProcessTemplates::starts($answer['starts'] ?? null),
-            'stage' => mb_substr(trim((string) ($answer['stage'] ?? '')), 0, 60),
+            'working_days' => ($answer['working_days'] ?? false) === true,
             'phases' => array_map(fn (array $phase): array => isset($phase['late_who']) && is_string($phase['late_who'])
                 ? ['late_who' => $this->who($phase['late_who'], $phase['name'], $positions, $people)] + $phase
                 : $phase, (array) ($answer['phases'] ?? [])),
@@ -193,7 +192,6 @@ class ProcessDrafts
         array $people,
     ): array {
         $kept = array_filter([
-            'stage' => mb_substr(trim((string) ($step['stage'] ?? '')), 0, 60),
             'phase' => mb_substr(trim((string) ($step['phase'] ?? '')), 0, 60),
         ], static fn (string $value): bool => $value !== '');
 
@@ -206,7 +204,12 @@ class ProcessDrafts
     {
         $who = fn (mixed $name): array => $this->who((string) $name, $label, $positions, $people);
         $kept = [];
-        if ((int) ($step['remind_days'] ?? 0) > 0) {
+        if (!empty($step['remind_plan'])) {
+            $kept['remind_plan'] = array_values(array_map('intval', (array) $step['remind_plan']));
+            if (($step['remind_who'] ?? '') !== '') {
+                $kept['remind_who'] = $who($step['remind_who']);
+            }
+        } elseif ((int) ($step['remind_days'] ?? 0) > 0) {
             $kept['remind_days'] = min(30, (int) $step['remind_days']);
             if (($step['remind_who'] ?? '') !== '') {
                 $kept['remind_who'] = $who($step['remind_who']);
@@ -255,7 +258,8 @@ class ProcessDrafts
                 'who' => $this->who($named, $label, $positions, $people),
                 'due_days' => max(0, min(365, (int) ($step['due_days'] ?? 0))),
                 'template' => (string) ($step['template'] ?? ''),
-            ] + (isset($step['meet']) ? ['meet' => $step['meet']] : []),
+            ] + (isset($step['meet']) ? ['meet' => $step['meet']] : [])
+                + ($type === 'task' && ($step['message'] ?? '') !== '' ? ['message' => (string) $step['message']] : []),
             // By one person, or by several in turn, all, or the first to answer (06/11).
             'approval' => [
                 'who' => $this->who($named, $label, $positions, $people),
@@ -289,6 +293,15 @@ class ProcessDrafts
                 ),
                 'becomes' => mb_substr(trim(ltrim(trim((string) ($step['becomes'] ?? '')), '@')), 0, 60),
             ],
+            // « Share out » (11/11): among whom the person may hand tasks; nobody named, anyone on the folder.
+            'share' => [
+                'who' => $this->who($named, $label, $positions, $people),
+                'due_days' => max(0, min(365, (int) ($step['due_days'] ?? 0))),
+                'among' => array_map(
+                    fn (mixed $name): array => $this->who((string) $name, $label, $positions, $people),
+                    array_slice((array) ($step['among'] ?? []), 0, 12),
+                ),
+            ],
             'agent' => $this->agent($step, $label, $agents),
             'ask' => [
                 'who' => $this->who($named, $label, $positions, $people),
@@ -298,10 +311,10 @@ class ProcessDrafts
             'folder' => [
                 'subfolders' => array_slice(array_map('strval', (array) ($step['subfolders'] ?? [])), 0, 12),
                 'team' => (string) ($step['team'] ?? ''),
-                'stage' => (string) ($step['stage'] ?? ''),
             ],
-            // How long the client's answer is awaited, and the way on without it (08/11).
+            // Whose answer is awaited (19/11), how long, and the way on without it (08/11).
             'client' => [
+                'from' => mb_substr(trim((string) ($step['from'] ?? '')), 0, 60),
                 'due_days' => max(0, min(365, (int) ($step['due_days'] ?? 0))),
                 'silent' => (string) ($step['silent'] ?? ''),
             ],
@@ -499,6 +512,13 @@ class ProcessDrafts
                     $edges[] = ['from' => $node['id'], 'to' => $goal, 'port' => $port];
                 }
             }
+            // The client's third answer (11/11): a refusal goes its own way, only when one is written.
+            if ($node['type'] === 'client' && ($step['refused'] ?? '') !== '') {
+                $goal = $target((string) $step['refused'], null, $node['label']);
+                if ($goal !== null && $goal !== $node['id']) {
+                    $edges[] = ['from' => $node['id'], 'to' => $goal, 'port' => 'refused'];
+                }
+            }
         }
 
         return $edges;
@@ -571,7 +591,7 @@ class ProcessDrafts
                 ? 'p' . $chunk . '-' . $ref
                 : (string) $ref;
             foreach ($drawn as $step) {
-                foreach (['id', 'then', 'yes', 'no'] as $key) {
+                foreach (['id', 'then', 'yes', 'no', 'refused'] as $key) {
                     if (isset($step[$key])) {
                         $step[$key] = $rename($step[$key]);
                     }
@@ -612,14 +632,13 @@ class ProcessDrafts
             - "approval": a person approves or refuses. Add "position", "yes" and "no" (ids of the steps to go to).
               When several people approve, add "others" (more positions) and "mode": "chain" (one after the
               other), "all" (everyone must approve) or "first" (the first answer decides).
-            - "client": wait for the client's answer to a presentation. Add "yes" and "no". If a delay is said, add "due_days", and "silent": "yes" or "no", the way on when no answer came by then.
+            - "client": wait for an answer from someone the person names (a client, an insurer, a supplier…), noted by hand in the folder; "from" says whose, as the person said it ("l'assureur"). Add "yes" and "no". If a delay is said, add "due_days", and "silent": "yes" or "no", the way on when no answer came by then.
             - "choice": a person picks one of several named answers. Add "position" and "branches":
               [["answer", "id of the step to go to"], ...], at least two.
             - "designate": a person picks who does what follows. Add "position" (who picks), "among" (a list of
               positions or people to pick from) and "becomes" (a role name; later steps may use it as "position").
             - "meeting": a person holds a meeting; it goes on once its transcript is in the folder. Add "position".
             - "document": a person puts a document in the folder; it goes on once it is there. Add "position".
-            - "present": a person sends a presentation of the folder to the client for review; it goes on once sent. Add "position".
             - "folder": acts on the folder. Add "subfolders" (names to create) and "team" (a team to put it in, or "").
             - "ask": a person answers "questions" on the way (list of {"label","type":"text"|"yesno"}); later blocks use them like those of the start. Add "position".
             - "milestone": a marker such as « Interviews over »; nothing to do.

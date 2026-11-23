@@ -126,6 +126,8 @@ $showcaseFeatures = $showcase ? [
     'voiceover' => ['is_enabled' => true],
     'writer' => ['is_enabled' => true],
     'community' => ['is_enabled' => true],
+    // The REST API and its personal keys: what an MCP client signs with (studio-mcp).
+    'api' => ['is_enabled' => true],
 ] : [];
 $saveOption('features', $showcaseFeatures + [
     'chat' => [
@@ -199,12 +201,6 @@ $plan->setConfig(new PlanConfig([
     'chat' => [
         'is_enabled' => true,
         'temporary_chat' => false,
-    ],
-    'watch' => [
-        'is_enabled' => true,
-        'active_watch_cap' => 10,
-        'monthly_provider_credit_cap' => 5,
-        'max_sources_per_run' => 10,
     ],
     'memory' => [
         'is_enabled' => true,

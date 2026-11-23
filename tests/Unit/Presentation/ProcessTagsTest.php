@@ -6,6 +6,7 @@ namespace Tests\Unit\Presentation;
 
 use PHPUnit\Framework\TestCase;
 use Presentation\Services\ProcessDrafts;
+use Presentation\Services\ProcessSteps;
 use Presentation\Services\ProcessTags;
 use Presentation\Services\ProcessTemplates;
 use Presentation\Validation\ValidationException;
@@ -94,6 +95,159 @@ final class ProcessTagsTest extends TestCase
         self::assertFalse(ProcessTemplates::hasTodo(ProcessTemplates::checked($drawing)));
     }
 
+    /** 11/11: a name that holds « et » or « and » stays one name; the word parts names only before an « @ ». */
+    public function testANameMayHoldAnd(): void
+    {
+        $read = ProcessTags::read(
+            '[Tâche : Lire ; qui : @Head of Growth and Strategy et @Recherche et Développement, @BUM and @Awa Koné]',
+        );
+        $step = $read['segments'][0]['step'];
+
+        self::assertSame('Head of Growth and Strategy', $step['who']);
+        self::assertSame(['Recherche et Développement', 'BUM', 'Awa Koné'], $step['others']);
+    }
+
+    /** 11/11: deadlines in working days, said in the head or in any deadline; week-ends are skipped. */
+    public function testDeadlinesCountWorkingDays(): void
+    {
+        $head = ProcessTags::read('[Processus : Devis ; délais : jours ouvrés]' . "
+" . '[Tâche : Chiffrer ; délai : 3 jours]');
+        self::assertTrue($head['working_days']);
+        self::assertSame(3, $head['segments'][0]['step']['due_days']);
+
+        $block = ProcessTags::read('[Processus : Devis]' . "
+" . '[Tâche : Chiffrer ; délai : 1 semaine ouvrée]');
+        self::assertTrue($block['working_days']);
+        self::assertSame(5, $block['segments'][0]['step']['due_days']);
+        self::assertFalse(ProcessTags::read('[Tâche : Chiffrer ; délai : 1 semaine]')['working_days']);
+        self::assertSame([7, 0], ProcessTags::duration('1 semaine'));
+        self::assertSame([2, 0], ProcessTags::duration('2 working days'));
+
+        // Friday 13 November 2026, 10:00: one working day later is Monday, three are Wednesday.
+        $friday = (new \DateTime('2026-11-13 10:00:00'))->getTimestamp();
+        self::assertSame('2026-11-16 10:00', date('Y-m-d H:i', ProcessSteps::dueAt($friday, 1, true)));
+        self::assertSame('2026-11-18 10:00', date('Y-m-d H:i', ProcessSteps::dueAt($friday, 3, true)));
+        self::assertSame('2026-11-14 10:00', date('Y-m-d H:i', ProcessSteps::dueAt($friday, 1)));
+        self::assertTrue($this->drawn('[Processus : Devis ; délais : jours ouvrés]' . "
+" . '[Tâche : Chiffrer]' . "
+" . '[Fin]')['working_days']);
+    }
+
+    /** 11/11: the client may refuse, a third way; reminders may follow a rhythm, then stop. */
+    public function testTheClientRefusalAndARhythmOfRemindersAreRead(): void
+    {
+        $text = '[Processus : Devis]' . PHP_EOL
+            . '[Avis du client #avis : Réponse au devis ; relance : 3 jours, 7 jours, puis 14 jours → @BUM ; délai : 30 jours'
+            . ' ; si pas de réponse : refus ; si oui → #gagne ; si non → #revoir ; si refus → #perdu]' . PHP_EOL
+            . '[Tâche #gagne : Lancer ; qui : @BUM ; → #fin]' . PHP_EOL
+            . '[Tâche #revoir : Revoir le devis ; qui : @BUM ; → #avis]' . PHP_EOL
+            . '[Tâche #perdu : Archiver ; qui : @BUM]' . PHP_EOL
+            . '[Fin #fin]';
+        $drawing = $this->drawn($text);
+        $nodes = array_column($drawing['nodes'], null, 'label');
+        $client = $nodes['Réponse au devis'];
+
+        self::assertSame([3, 7, 14], $client['config']['remind_plan']);
+        self::assertArrayNotHasKey('remind_days', $client['config']);
+        self::assertSame('refused', $client['config']['silent']);
+        $ways = [];
+        foreach ($drawing['edges'] as $edge) {
+            if ($edge['from'] === $client['id']) {
+                $ways[$edge['port']] = $edge['to'];
+            }
+        }
+        self::assertSame($nodes['Archiver']['id'], $ways['refused']);
+        self::assertSame($nodes['Lancer']['id'], $ways['yes']);
+        self::assertFalse(ProcessTemplates::hasTodo(ProcessTemplates::checked($drawing)));
+        self::assertSame([], ProcessTags::rhythm('tous les 3 jours'));
+        self::assertSame([2, 5], ProcessTags::rhythm('après 2 jours, puis 1 semaine ouvrée'));
+    }
+
+    /** 11/11: a question answered from a list of choices, written between brackets. */
+    public function testAQuestionMayOfferAListOfChoices(): void
+    {
+        $read = ProcessTags::read(
+            '[Processus : Prospect ; au lancement, demander : Nom, Taille (Start up / PME / Multinationale), Brief (oui/non)]',
+        );
+
+        self::assertSame([
+            ['label' => 'Nom', 'type' => 'text'],
+            ['label' => 'Taille', 'type' => 'choice', 'options' => ['Start up', 'PME', 'Multinationale']],
+            ['label' => 'Brief', 'type' => 'yesno'],
+        ], $read['ask']);
+        self::assertSame(
+            [['label' => 'Taille', 'type' => 'choice', 'options' => ['PME', 'Start up']], ['label' => 'Seul', 'type' => 'text']],
+            ProcessTemplates::questions([
+                ['label' => 'Taille', 'type' => 'choice', 'options' => ['PME', ' pme ', 'Start up', '']],
+                ['label' => 'Seul', 'type' => 'choice', 'options' => ['Un']],
+            ]),
+        );
+    }
+
+    /** 11/11: a task may carry the message to send, its {questions} answered when the task is given. */
+    public function testATaskCarriesTheMessageToSend(): void
+    {
+        $drawing = $this->drawn(
+            '[Processus : Brief ; au lancement, demander : Prospect]' . PHP_EOL
+            . '[Tâche : Envoyer le mail ; qui : @BUM ; message : « Bonjour {Prospect}, voici notre template ; à compléter. »]'
+            . PHP_EOL . '[Fin]',
+        );
+        $task = array_column(ProcessTemplates::checked($drawing)['nodes'], null, 'label')['Envoyer le mail'];
+
+        self::assertSame('Bonjour {Prospect}, voici notre template ; à compléter.', $task['config']['message']);
+        $filled = ProcessSteps::filled($task, [['label' => 'Prospect', 'type' => 'text', 'value' => 'Orange']]);
+        self::assertSame('Bonjour Orange, voici notre template ; à compléter.', $filled['config']['message']);
+    }
+
+    /** 11/11: the team a folder goes in may be an answer, chosen while the process runs. */
+    public function testTheTeamOfAFolderMayBeAnAnswer(): void
+    {
+        $drawing = $this->drawn(
+            '[Processus : Passation ; au lancement, demander : Équipe (BU Essai / BU ENOSIS)]' . PHP_EOL
+            . '[Dossier : Ranger le client ; ranger dans : {Équipe}]' . PHP_EOL . '[Fin]',
+        );
+        $folder = array_column(ProcessTemplates::checked($drawing)['nodes'], null, 'label')['Ranger le client'];
+
+        self::assertSame('{Équipe}', $folder['config']['team']);
+        $filled = ProcessSteps::filled($folder, [['label' => 'Équipe', 'type' => 'choice', 'value' => 'BU Essai']]);
+        self::assertSame('BU Essai', $filled['config']['team']);
+    }
+
+    /** 11/11: « Répartir » is read with whom tasks may be handed to. */
+    public function testShareOutIsRead(): void
+    {
+        $drawing = $this->drawn(
+            '[Processus : Reco]' . PHP_EOL
+            . '[Répartir : Attribuer les tâches ; qui : @BUM ; parmi : @Strategic Planner, @Awa Koné ; délai : 2 jours]'
+            . PHP_EOL . '[Fin]',
+        );
+        $share = array_column(ProcessTemplates::checked($drawing)['nodes'], null, 'label')['Attribuer les tâches'];
+
+        self::assertSame('share', $share['type']);
+        self::assertSame(['type' => 'position', 'id' => 'pos-bum'], $share['config']['who']);
+        self::assertSame(
+            [['type' => 'position', 'id' => 'pos-sp'], ['type' => 'user', 'id' => 'user-awa']],
+            $share['config']['among'],
+        );
+        self::assertSame(2, $share['config']['due_days']);
+        self::assertFalse(ProcessTemplates::hasTodo(ProcessTemplates::checked($drawing)));
+    }
+
+    /** 11/11: a question answered with a date, picked on a calendar and read day first. */
+    public function testAQuestionMayAskADate(): void
+    {
+        $read = ProcessTags::read('[Processus : Reco ; au lancement, demander : Prospect, Date de livraison (date)]');
+
+        self::assertSame(
+            [['label' => 'Prospect', 'type' => 'text'], ['label' => 'Date de livraison', 'type' => 'date']],
+            $read['ask'],
+        );
+        self::assertSame($read['ask'], ProcessTemplates::questions($read['ask']));
+        $node = ['id' => 't', 'type' => 'task', 'label' => 'Livrer le {Date de livraison}', 'config' => []];
+        $answers = [['label' => 'Date de livraison', 'type' => 'date', 'value' => '2026-11-30']];
+        self::assertSame('Livrer le 30/11/2026', ProcessSteps::filled($node, $answers)['label']);
+    }
+
     /** 07/11: « au lancement, demander » is the form filled at launch; « oui/non » asks yes or no. */
     public function testTheFormAtLaunchIsReadFromTheHead(): void
     {
@@ -146,8 +300,9 @@ final class ProcessTagsTest extends TestCase
         $starts = fn (string $value): ?array => ProcessTemplates::checked($this->drawn(
             "[Processus : P ; démarre : {$value}]\n[Tâche : Appeler]",
         ))['starts'];
-        self::assertSame(['event' => 'folder.created', 'folder_type' => 'client'], $starts('quand un dossier client est créé'));
-        self::assertSame(['event' => 'folder.created', 'folder_type' => 'project'], $starts('quand un projet est créé'));
+        // Lot 1 of « Projets » (18/11): a client created reads as a Projet created.
+        self::assertSame(['event' => 'folder.created', 'folder_type' => 'top'], $starts('quand un dossier client est créé'));
+        self::assertSame(['event' => 'folder.created', 'folder_type' => 'top'], $starts('quand un projet est créé'));
         self::assertSame(['event' => 'folder.created', 'folder_type' => ''], $starts('quand un dossier est créé'));
         self::assertSame(['event' => 'meeting.transcribed', 'folder_type' => ''], $starts('quand une réunion est transcrite'));
         self::assertNull($starts('à la main'));
@@ -157,20 +312,6 @@ final class ProcessTagsTest extends TestCase
         // 08/11: « dans … » is built: kept, no warning.
         self::assertSame('RH / Fiches', ProcessTemplates::checked($drawing)['starts']['in']);
         self::assertNotContains('warn', array_column($drawing['notes'], 'level'));
-    }
-
-    /** 07/11: « étape du dossier » in the head is set at launch; on a block, once the block is over. */
-    public function testTheFolderStageIsReadFromTheHeadAndTheBlocks(): void
-    {
-        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
-            [Processus : Prospect ; étape du dossier : Nouveau prospect]
-            [Tâche : Écrire la recommandation ; qui : @lanceur ; étape du dossier : Recommandation]
-            [Fin : étape du dossier : Devis]
-            TEXT));
-
-        self::assertSame('Nouveau prospect', $checked['stage']);
-        $stages = array_column(array_column($checked['nodes'], 'config', 'type'), 'stage');
-        self::assertSame(['Recommandation', 'Devis'], $stages);
     }
 
     /** 07/11: « Phase » groups the blocks it holds under a name; they run as written, one after the other. */
@@ -227,14 +368,13 @@ final class ProcessTagsTest extends TestCase
     {
         $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
             [Processus : Prospect]
-            [Dossier : Préparer le dossier ; sous-dossiers : Brief, Budget, brief ; ranger dans : Ventes ; étape du dossier : Brief]
+            [Dossier : Préparer le dossier ; sous-dossiers : Brief, Budget, brief ; ranger dans : Ventes]
             [Fin]
             TEXT));
         $folder = array_column($checked['nodes'], null, 'label')['Préparer le dossier'];
         self::assertSame('folder', $folder['type']);
         self::assertSame(['Brief', 'Budget'], $folder['config']['subfolders']);
         self::assertSame('Ventes', $folder['config']['team']);
-        self::assertSame('Brief', $folder['config']['stage']);
 
         $this->expectException(ValidationException::class);
         ProcessTemplates::checked($this->drawn("[Processus : Vide]
@@ -253,6 +393,25 @@ final class ProcessTagsTest extends TestCase
         $client = array_column($checked['nodes'], null, 'label')['L\'offre'];
         self::assertSame('client', $client['type']);
         self::assertSame(['due_days' => 5, 'silent' => 'no', 'late_who' => ['type' => 'launcher', 'id' => null]], $client['config']);
+    }
+
+    /**
+     * 19/11: the answer awaited is anyone's the process names, not only the client's: « [Réponse attendue : … ; de :
+     * l'assureur] » keeps whose; the old « Avis du client » still reads, with no one named.
+     */
+    public function testAnAnswerIsAwaitedFromWhoeverIsNamed(): void
+    {
+        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
+            [Processus : Devis assurance]
+            [Réponse attendue : Le tarif ; de : l'assureur ; délai : 7 jours ; si pas de réponse : refus]
+            [Avis du client : L'offre]
+            [Fin]
+            TEXT));
+        $nodes = array_column($checked['nodes'], null, 'label');
+        self::assertSame('client', $nodes['Le tarif']['type']);
+        self::assertSame(['from' => "l'assureur", 'due_days' => 7, 'silent' => 'refused'], $nodes['Le tarif']['config']);
+        self::assertSame('client', $nodes['L\'offre']['type']);
+        self::assertSame([], $nodes['L\'offre']['config']);
     }
 
     /** 08/11: « [Phase : X ; délai : 10 jours ; si retard : @lanceur …] » keeps the phase's deadline. */
@@ -381,19 +540,6 @@ final class ProcessTagsTest extends TestCase
         self::assertTrue($nodes['Former au CRM']['config']['on_demand']);
         self::assertSame('milestone', $nodes['Entretiens terminés']['type']);
         self::assertFalse(ProcessTemplates::hasTodo($checked));
-    }
-
-    /** 08/11: « Présentation client » is a task a presentation sent to the client ends. */
-    public function testTheClientPresentationIsRead(): void
-    {
-        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
-            [Processus : Offre]
-            [Présentation client : L'offre ; qui : @lanceur ; délai : 2 jours]
-            [Fin]
-            TEXT));
-        $present = array_column($checked['nodes'], null, 'label')["L'offre"];
-        self::assertSame('present', $present['type']);
-        self::assertSame(2, $present['config']['due_days']);
     }
 
     /** 08/11: « Réunion » and « Document » are tasks the folder's meeting or document ends. */
@@ -816,7 +962,8 @@ final class ProcessTagsTest extends TestCase
             [
                 'name' => $read['name'], 'description' => $read['description'], 'steps' => $steps,
                 'launched_by' => $read['launched_by'], 'then' => $read['then'], 'ask' => $read['ask'],
-                'starts' => $read['starts'], 'stage' => $read['stage'], 'phases' => $read['phases'],
+                'starts' => $read['starts'], 'phases' => $read['phases'],
+                'working_days' => $read['working_days'],
             ],
             self::POSITIONS,
             self::AGENTS,

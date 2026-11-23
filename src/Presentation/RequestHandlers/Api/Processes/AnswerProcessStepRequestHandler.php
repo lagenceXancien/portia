@@ -22,12 +22,13 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * « choose » an answer of a choice, « designate » a person (05/11), or « cancel » for the whole run,
  * by whoever launched it or a manager.
  */
-#[Route(path: '/runs/[uuid:id]/[approve|refuse|choose|designate|client|skip|ask|unask|add|fill|cancel:action]', method: RequestMethod::POST)]
+#[Route(path: '/runs/[uuid:id]/[approve|refuse|choose|designate|share|client|skip|ask|unask|add|fill|cancel:action]', method: RequestMethod::POST)]
 final class AnswerProcessStepRequestHandler extends ProcessesApi implements RequestHandlerInterface
 {
     public function __construct(
         private ProcessRuns $runs,
         private WorkFolderRepositoryInterface $folders,
+        private ?\Presentation\Services\ProcessMailSender $mails = null,
     ) {
     }
 
@@ -81,8 +82,8 @@ final class AnswerProcessStepRequestHandler extends ProcessesApi implements Requ
         if ($action === 'client') {
             // The client's answer received outside Portia (08/11): by whoever may work in the folder.
             $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $folder);
-            $approved = ($body['answer'] ?? '') === 'yes';
-            $run = $this->runs->clientAnswered($run, $nodeId, $user, $approved, (string) ($body['note'] ?? ''));
+            $answer = is_string($body['answer'] ?? null) ? $body['answer'] : '';
+            $run = $this->runs->clientAnswered($run, $nodeId, $user, $answer, (string) ($body['note'] ?? ''));
 
             return new JsonResponse($this->runs->view($run));
         }
@@ -92,9 +93,31 @@ final class AnswerProcessStepRequestHandler extends ProcessesApi implements Requ
 
             return new JsonResponse($this->runs->view($run));
         }
+        if ($action === 'share') {
+            // « Share out » (11/11): the tasks handed to people chosen on the way.
+            $rows = json_decode((string) json_encode($body['tasks'] ?? []), true);
+            $rows = array_values(array_filter(is_array($rows) ? $rows : [], 'is_array'));
+            $run = $this->runs->share($run, $nodeId, $user, $rows);
+
+            return new JsonResponse($this->runs->view($run));
+        }
         if ($action === 'designate') {
             $person = (string) ($body['person'] ?? '');
             $run = $this->runs->designate($run, $nodeId, $user, $person, (string) ($body['reason'] ?? ''));
+
+            return new JsonResponse($this->runs->view($run));
+        }
+        // An approval that shows a mail (lot 2, 15/11): « Send » sends it first, as corrected, from the approver's
+        // Outlook; the step is approved only once it is sent.
+        $prepared = $action === 'approve' ? $this->runs->approvalMail($run, $nodeId, $user) : null;
+        if ($prepared !== null && $this->mails !== null) {
+            // Never sent unseen: only the screen that showed the mail sends it back with « Send ».
+            if (!isset($body['mail'])) {
+                throw new \Presentation\Validation\ValidationException(__('Open the task to read the mail before sending it.'), 'mail');
+            }
+            $mail = \Presentation\Services\ProcessMailSender::edited(json_decode((string) json_encode($body['mail'] ?? null), true), $prepared);
+            $this->mails->send($user, $workspace, $mail);
+            $run = $this->runs->decide($run, $nodeId, $user, true, (string) ($body['reason'] ?? ''), $mail);
 
             return new JsonResponse($this->runs->view($run));
         }
