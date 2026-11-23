@@ -49,6 +49,20 @@ class InviteWorkspaceUserRequestHandler extends WorkspaceApi implements
             $invitation = $this->dispatcher->dispatch($cmd);
         } catch (WorkspaceNotFoundException $th) {
             throw new NotFoundException(previous: $th);
+        } catch (\Workspace\Domain\Exceptions\PersonalWorkspaceMembersException $th) {
+            throw new \Presentation\Exceptions\HttpException(
+                message: __('A personal workspace has no members. Create a shared workspace to work together.'),
+                statusCode: \Easy\Http\Message\StatusCode::UNPROCESSABLE_ENTITY,
+                previous: $th,
+                errorCode: 'personal_workspace_members',
+            );
+        } catch (\Workspace\Domain\Exceptions\WorkspacePlanRequiredException $th) {
+            throw new \Presentation\Exceptions\HttpException(
+                message: __('Subscribe to a plan to invite members.'),
+                statusCode: \Easy\Http\Message\StatusCode::UNPROCESSABLE_ENTITY,
+                previous: $th,
+                errorCode: 'workspace_plan_required',
+            );
         }
 
         return new JsonResponse(

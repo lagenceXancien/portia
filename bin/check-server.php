@@ -135,11 +135,11 @@ $report(is_file($registry) ? 'ok' : 'warn', 'Registre des modèles' . (is_file($
 
 // Services
 $section('Services');
-$temporalUsed = in_array($env('WATCH_ORCHESTRATOR'), ['temporal'], true) || $env('AGENT_WORK_PROFILE') !== '' || $env('TEMPORAL_ADDRESS') !== '';
+$temporalUsed = $env('AGENT_WORK_PROFILE') !== '' || $env('TEMPORAL_ADDRESS') !== '';
 if ($temporalUsed) {
     [$host, $port] = array_pad(explode(':', $env('TEMPORAL_ADDRESS', '127.0.0.1:7233'), 2), 2, '7233');
     $socket = @fsockopen($host, (int) $port, $errno, $errstr, 3);
-    $report($socket ? 'ok' : 'warn', 'Temporal joignable sur ' . $host . ':' . $port, $socket ? '' : 'Démarrez Temporal : sans lui, ni les Agents ni les veilles ne tournent.');
+    $report($socket ? 'ok' : 'warn', 'Temporal joignable sur ' . $host . ':' . $port, $socket ? '' : 'Démarrez Temporal : sans lui, les Agents ne tournent pas.');
     if ($socket) { fclose($socket); }
 }
 foreach (['AGENT_WORK_MCP_SECRET' => 'passerelle MCP des Agents', 'AGENT_WORK_WEBHOOK_SECRET' => 'webhooks OpenAI des Agents', 'AGENT_WORK_ANTHROPIC_WEBHOOK_SECRET' => 'webhooks Claude des Agents'] as $name => $purpose) {

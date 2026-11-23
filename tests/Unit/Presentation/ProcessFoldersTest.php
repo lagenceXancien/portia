@@ -24,7 +24,7 @@ final class ProcessFoldersTest extends TestCase
     public function testItMakesOnlyTheMissingSubfoldersAndStopsOnAnUnknownTeam(): void
     {
         [$owner, $workspace] = Fixtures::userAndWorkspace();
-        $client = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Client', $owner);
+        $client = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Client', $owner);
         $brief = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Brief', $owner);
         $folders = $this->createMock(WorkFolderRepositoryInterface::class);
         foreach (['filterByParent', 'filterNotTrashed', 'filterByWorkspace', 'filterByType', 'search'] as $filter) {

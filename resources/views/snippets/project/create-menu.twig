@@ -1,0 +1,42 @@
+{# « Créer » (lot 3 of « Projets », 18/11): the Chat, the Editor or a Studio, opened with the project already chosen,
+   so what is made there is filed here. `project_create` is set by templates/app/work-folder.twig. #}
+<div class="relative shrink-0" @click.outside="$refs.createMenu.removeAttribute('data-open')" data-testid="project-create"
+	@keydown.window="if ($refs.createMenu.hasAttribute('data-open') && !$event.metaKey && !$event.ctrlKey && !$event.altKey) { const tool = $refs.createMenu.querySelector(`[data-hotkey='${String($event.key).toUpperCase()}']`); if (tool) { $event.preventDefault(); tool.click() } }">
+	<button type="button" class="button button-sm" aria-haspopup="menu" @click="$refs.createMenu.toggleAttribute('data-open')">
+		<i class="ti ti-plus"></i>
+		{{ p__('button', 'Create') }}
+		<i class="ti ti-chevron-down opacity-70"></i>
+	</button>
+
+	{# Vague 2 (22/11): the project's one way to make or bring something in — « Créer », then « Ajouter ». #}
+	<div class="z-30 menu min-w-64 end-0 start-auto" x-ref="createMenu" role="menu" @click="$el.removeAttribute('data-open')">
+		<div class="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('heading', 'Create') }}</div>
+		<ul>
+			{% for tool in project_create %}
+				<li>
+					<a class="menu-item hover:no-underline" role="menuitem" :href="`{{ tool.href }}${folder.id}${withStyle ? '&project_style=1' : ''}`" data-hotkey="{{ tool.hotkey }}">
+						<i class="ti ti-{{ tool.icon }}"></i>
+						{{ tool.label }}
+						<kbd class="ms-auto">{{ tool.hotkey }}</kbd>
+					</a>
+				</li>
+			{% endfor %}
+		</ul>
+		{% if can_create|default(false) %}
+			<div class="px-2.5 pt-2 pb-1 mt-1 text-[11px] font-semibold tracking-wide uppercase border-t border-line-dimmed text-content-dimmed">{{ p__('heading', 'Add') }}</div>
+			<ul>
+				<li><label class="font-normal cursor-pointer menu-item" role="menuitem"><i class="ti ti-upload"></i>{{ p__('button', 'Files') }}<input type="file" class="hidden" multiple accept="image/*,video/*,.pdf,.doc,.docx,.odt,.txt,.md,.html" @change="importFiles($event.target.files); $event.target.value = ''"></label></li>
+				<li><button type="button" class="menu-item" role="menuitem" @click="openPicker()" data-testid="project-add-existing"><i class="ti ti-folder-symlink"></i>{{ p__('button', 'Creations already made') }}</button></li>
+				<li><button type="button" class="menu-item" role="menuitem" @click="openWebImport()"><i class="ti ti-world-plus"></i>{{ p__('button', 'Web page') }}</button></li>
+				<li><button type="button" class="menu-item" role="menuitem" @click="openCreateLink(null, 'source')" data-testid="project-add-link"><i class="ti ti-link"></i>{{ p__('button', 'Link a source or an assistant') }}</button></li>
+				<li><button type="button" class="menu-item" role="menuitem" @click="openCreateChildProject()"><i class="ti ti-folder-plus"></i>{{ p__('button', 'Folder') }}</button></li>
+			</ul>
+		{% endif %}
+		{# « Avec le style du projet » (lot 8, mockup « Tout »): off each time the page opens. #}
+		<template x-if="hasStyle()">
+			<div class="pt-1 mt-1 border-t border-line-dimmed" @click.stop>
+				{% include "/snippets/project/style-switch.twig" with {model: 'withStyle'} %}
+			</div>
+		</template>
+	</div>
+</div>

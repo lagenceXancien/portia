@@ -171,7 +171,7 @@
 						<h2 class="text-xl" x-text="{{ __('Delete :name?')|json_encode|e('html_attr') }}.replace(':name', deleting.name)"></h2>
 						<p class="text-sm text-content-dimmed">{{ __('No Agent can use it any more. An Agent that still composes with it must drop it first. This cannot be undone.') }}</p>
 					</div>
-					<div class="flex gap-2 items-center">
+					<div class="flex flex-wrap-reverse gap-2 items-center">
 						<button type="button" class="grow button button-outline" @click="modal.close(); deleting = null">{{ p__('button', 'Cancel') }}</button>
 						<button type="submit" class="grow button button-failure" :disabled="isDeleting" :processing="isDeleting">
 							{% include "/snippets/spinner.twig" %}

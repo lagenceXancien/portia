@@ -38,7 +38,8 @@ list("orders")
 
 	{# Filters #}
 	{% 
-  include "/snippets/filters.twig" with { 
+  include "/snippets/filters.twig" with {
+    search_placeholder: p__('placeholder', 'Search an order'),
     search: true,
     total: __('Total :count orders'),
     sort: [

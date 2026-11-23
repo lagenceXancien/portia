@@ -1,0 +1,114 @@
+{# The Projects page at a glance (Yves, 23/11, mockup « Projets, la page d'arrivée »): what waits for the person,
+   answered right here (an Agent's approval, a workflow's step, an answer to note), and what is under way.
+   Read from $store.waiting (chat-home.js). Hidden when nothing waits or runs: the page is then as before.
+   It was the Chat's home (lot 11.3 of « Projets »); the Chat keeps only its welcome now. #}
+<div class="grid gap-6 w-full text-start" data-testid="projects-at-a-glance"
+	:class="$store.waiting.runs.length && $store.waiting.navCount() ? 'md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]' : ''"
+	x-init="$store.waiting.loaded || $store.waiting.load()" x-show="$store.waiting.shown()" x-cloak>
+	<div class="flex flex-col gap-3 min-w-0" x-show="$store.waiting.navCount() > 0">
+	<div class="flex gap-2 items-center text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">
+		<span>{{ __('Waits for you') }}</span>
+		<span class="px-1.5 rounded-md text-[11px] font-bold tracking-normal leading-[18px] bg-accent text-accent-content" x-text="$store.waiting.navCount()"></span>
+		{# A V2 primitive (ghost button + line icon), as « All connectors » (23/11). #}
+		<a href="app/tasks" class="ms-auto tracking-normal normal-case button button-xs button-ghost">{{ __('See all in My tasks') }}<i class="ti ti-arrow-right"></i></a>
+	</div>
+	{# One line per Agent waiting (who, why, Open); three lines in all with the tasks below. #}
+	<template x-for="agent in $store.waiting.agents.slice(0, 3)" :key="agent.id">
+		<a :href="agent.conversation_id ? `/app/chat/${agent.conversation_id}` : `/app/missions?mission_id=${agent.id}`"
+			class="flex gap-3 items-center px-3 py-2.5 rounded-xl border border-line-dimmed hover:border-line hover:no-underline" data-testid="projects-agent-waiting">
+			<span class="grid place-items-center rounded-lg size-8 shrink-0 bg-line-dimmed text-content-dimmed" aria-hidden="true"><i class="text-base ti ti-sparkles"></i></span>
+			<span class="flex flex-col min-w-0 grow">
+				<span class="text-sm font-semibold truncate" x-text="agent.agent_label || `{{ __('Agent')|e('js') }}`"></span>
+				<span class="text-xs truncate text-content-dimmed" x-text="{ waiting_approval: `{{ __('Waits for your approval to go on.')|e('js') }}`, waiting_user: `{{ __('Waits for your answer to go on.')|e('js') }}`, waiting_budget: `{{ __('Has used its whole budget: add credits for it to go on.')|e('js') }}` }[agent.status] || ''"></span>
+			</span>
+			<span class="button button-sm shrink-0">{{ p__('button', 'Open') }}</span>
+		</a>
+	</template>
+
+	<template x-if="$store.waiting.count() > 0">
+		<section class="flex flex-col gap-2" aria-label="{{ p__('process', 'Yours') }}" data-testid="chat-home-yours">
+			{# Three at most here; « My tasks » has them all. #}
+			<template x-for="task in $store.waiting.tasks.slice(0, Math.max(0, 3 - $store.waiting.agents.length))" :key="task.id">
+				<div class="flex flex-col gap-2 p-3 box" data-density="compact" data-testid="chat-home-item">
+					<div class="flex flex-wrap gap-3 items-center">
+						<span class="grid place-items-center rounded-lg size-8 shrink-0 bg-line-dimmed text-content-dimmed" aria-hidden="true">
+							<i class="text-base ti" :class="$store.waiting.isAgent(task) ? 'ti-sparkles' : 'ti-circle-check'"></i>
+						</span>
+						<span class="flex flex-col min-w-0 grow">
+							<span class="text-sm font-semibold break-words" x-text="task.title"></span>
+							<span class="text-xs truncate text-content-dimmed" x-text="$store.waiting.meta(task)"></span>
+						</span>
+						<a class="button button-sm" :href="$store.waiting.href(task)"
+							:class="$store.waiting.answersHere(task) ? 'button-outline' : ''">{{ p__('button', 'Open') }}</a>
+						<template x-if="$store.waiting.answersHere(task) && $store.waiting.kind(task) === 'approval'">
+							<div class="flex gap-2">
+								<button type="button" class="button button-sm button-outline" :disabled="$store.waiting.busy" @click="$store.waiting.refuse(task)">{{ p__('button', 'Refuse') }}</button>
+								<button type="button" class="button button-sm" :disabled="$store.waiting.busy" @click="$store.waiting.answer(task, 'approve')"
+									x-text="$store.waiting.isAgent(task) ? `{{ p__('button', 'Allow')|e('js') }}` : `{{ p__('button', 'Approve')|e('js') }}`"></button>
+							</div>
+						</template>
+						<template x-if="$store.waiting.answersHere(task) && $store.waiting.kind(task) === 'choice'">
+							<div class="flex flex-wrap gap-2">
+								<template x-for="(option, index) in task.metadata.process_options || []" :key="index">
+									<button type="button" class="button button-sm button-outline" :disabled="$store.waiting.busy" @click="$store.waiting.answer(task, 'choose', { option: index })" x-text="option"></button>
+								</template>
+							</div>
+						</template>
+						<template x-if="$store.waiting.answersHere(task) && $store.waiting.kind(task) === 'designate'">
+							<div class="flex flex-wrap gap-2">
+								<template x-for="person in task.metadata.process_candidates || []" :key="person.id">
+									<button type="button" class="button button-sm button-outline" :disabled="$store.waiting.busy" @click="$store.waiting.answer(task, 'designate', { person: person.id })" x-text="person.name"></button>
+								</template>
+							</div>
+						</template>
+					</div>
+					{# Refusing needs a word: the person who redoes the step reads it. #}
+					<template x-if="$store.waiting.refusing === task.id">
+						<div class="flex flex-wrap gap-2 items-center">
+							<label class="sr-only" :for="`home-reason-${task.id}`">{{ p__('label', 'Reason') }}</label>
+							<input :id="`home-reason-${task.id}`" type="text" class="input input-sm grow" maxlength="1000"
+								placeholder="{{ __('Reason (required to refuse)') }}" x-model="$store.waiting.reasons[task.id]"
+								x-init="$nextTick(() => $el.focus())" @keydown.enter.prevent="$store.waiting.refuse(task)">
+							<button type="button" class="button button-sm button-outline" :disabled="$store.waiting.busy" @click="$store.waiting.refuse(task)">{{ p__('button', 'Send the refusal') }}</button>
+						</div>
+					</template>
+				</div>
+			</template>
+			<template x-for="run in $store.waiting.clientWaits().slice(0, Math.max(0, 3 - $store.waiting.agents.length - $store.waiting.tasks.length))" :key="'client-' + run.id">
+				<div class="flex flex-wrap gap-3 items-center p-3 box" data-density="compact" data-testid="chat-home-item">
+					<span class="grid place-items-center rounded-lg size-8 shrink-0 bg-line-dimmed text-content-dimmed" aria-hidden="true">
+						<i class="text-base ti ti-mail"></i>
+					</span>
+					<span class="flex flex-col min-w-0 grow">
+						<span class="text-sm font-semibold" x-text="$store.waiting.awaitedFrom(run) ? `{{ __('Answer awaited from :who')|e('js') }}`.replace(':who', $store.waiting.awaitedFrom(run)) : `{{ __('Answer awaited')|e('js') }}`"></span>
+						<span class="text-xs truncate text-content-dimmed" x-text="[`{{ p__('label', 'Process')|e('js') }} ${run.name}`, run.project.name].join(' · ')"></span>
+					</span>
+					<a class="button button-sm" :href="$store.waiting.runHref(run)">{{ p__('button', 'Note the answer') }}</a>
+				</div>
+			</template>
+		</section>
+	</template>
+	</div>
+
+	<template x-if="$store.waiting.runs.length > 0">
+		<section class="flex flex-col gap-1 min-w-0" aria-label="{{ p__('process', 'Under way') }}" data-testid="chat-home-runs">
+			<span class="mb-2 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('process', 'Under way') }}</span>
+			<template x-for="run in $store.waiting.runs" :key="run.id">
+				<a class="flex gap-3 items-center px-3 h-11 text-sm rounded-xl hover:bg-intermediate hover:no-underline" :href="$store.waiting.runHref(run)">
+					<span class="flex gap-2 items-center min-w-0 grow">
+						<span class="font-semibold truncate" x-text="run.name"></span>
+						<span class="truncate text-content-dimmed" x-text="'· ' + run.project.name"></span>
+					</span>
+					<span class="hidden gap-0.5 items-center sm:flex" aria-hidden="true">
+						<template x-for="item in $store.waiting.progress(run).items" :key="item.node.id">
+							<i class="block w-3.5 h-1 rounded-full" :class="{ done: 'bg-content', now: 'bg-accent/60', todo: 'bg-line' }[$store.waiting.dot(item)]"></i>
+						</template>
+					</span>
+					<span class="text-xs text-end shrink-0 text-content-dimmed w-36"
+						x-text="[`{{ __(':done of :total')|e('js') }}`.replace(':done', $store.waiting.progress(run).done).replace(':total', $store.waiting.progress(run).total), run.waits_for_me ? `{{ p__('process', 'waits for you')|e('js') }}` : ''].filter(Boolean).join(' · ')"></span>
+				</a>
+			</template>
+		</section>
+	</template>
+
+</div>
