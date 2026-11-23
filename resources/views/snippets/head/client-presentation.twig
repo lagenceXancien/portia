@@ -14,11 +14,11 @@
       <i class="text-xl ti" :class="isSaving ? 'ti-cloud-upload' : 'ti-cloud-check'"></i>
     </span>
 
-    <button type="button" class="{{ icon_button }}" aria-label="{{ __('Cancel') }}" @click="undo()" :disabled="!canUndo" x-tooltip.raw="{{ __('Cancel') }}">
+    <button type="button" class="hidden md:flex {{ icon_button }}" aria-label="{{ __('Cancel') }}" @click="undo()" :disabled="!canUndo" x-tooltip.raw="{{ __('Cancel') }}">
       <i class="text-xl ti ti-arrow-back-up"></i>
     </button>
 
-    <button type="button" class="{{ icon_button }}" aria-label="{{ __('Redo change') }}" @click="redo()" :disabled="!canRedo" x-tooltip.raw="{{ __('Redo change') }}">
+    <button type="button" class="hidden md:flex {{ icon_button }}" aria-label="{{ __('Redo change') }}" @click="redo()" :disabled="!canRedo" x-tooltip.raw="{{ __('Redo change') }}">
       <i class="text-xl ti ti-arrow-forward-up"></i>
     </button>
 
@@ -186,7 +186,8 @@
       </div>
     </div>
 
-    <div class="relative" x-data @click.outside="$refs.presentationHistoryMenu.removeAttribute('data-open')">
+    {# On a phone (375 px) the bar keeps adding, previewing, sending and comments; undo, redo and history wait for a wider screen. #}
+    <div class="hidden relative md:block" x-data @click.outside="$refs.presentationHistoryMenu.removeAttribute('data-open')">
       <button type="button" class="{{ icon_button }}" aria-label="{{ __('History') }}" @click="$refs.presentationHistoryMenu.toggleAttribute('data-open')" x-tooltip.raw="{{ __('History') }}">
         <i class="text-xl ti ti-history"></i>
       </button>
