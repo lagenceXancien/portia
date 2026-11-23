@@ -52542,3 +52542,6 @@ msgstr "Ranger dans un projet…"
 
 msgid "Write to :name…"
 msgstr "Écrivez à :name…"
+
+msgid "Without a project"
+msgstr "Sans projet"

@@ -133,7 +133,7 @@ chat(
 
 {% block template %}
 	<div class="flex flex-col gap-4 grow">
-		<div class="relative" :class="conversation ? '' : 'flex justify-center my-auto'">
+		<div class="relative" :class="conversation ? '' : 'flex justify-center md:my-auto'">
 			<template x-if="!conversation">
 				<div class="flex flex-col gap-6 my-10 text-center md:my-0" data-testid="chat-empty-state"
 					x-init="$store.waiting.loaded || $store.waiting.load()">
