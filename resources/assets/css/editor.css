@@ -92,8 +92,9 @@
     scrollbar-gutter: stable;
   }
 
+  /* The page uses the width it has (12/11): the margins were stacking up. */
   .avata-editor-document-frame {
-    width: min(100%, 64rem);
+    width: min(100%, 72rem);
   }
 
   /*
@@ -109,7 +110,7 @@
 
   .avata-editor-surface,
   .avata-editor-start {
-    --avata-editor-content-width: 46rem;
+    --avata-editor-content-width: 54rem;
     --avata-editor-comment-rail: 4.5rem;
     --avata-editor-native-rail: 3.25rem;
     --avata-editor-selection-bg: #bfdbfe;
@@ -168,10 +169,10 @@
   .avata-editor-surface .ProseMirror {
     min-width: 0;
     min-height: inherit;
-    padding-bottom: 12rem;
+    padding-bottom: 6rem;
     outline: none;
     font-size: 1rem;
-    line-height: 1.75;
+    line-height: 1.6;
   }
 
   .avata-editor-surface .ProseMirror > * {
@@ -184,7 +185,7 @@
   }
 
   .avata-editor-surface .ProseMirror :where(p, ul, ol, blockquote, pre, table) {
-    margin-block: 0.75em;
+    margin-block: 0.5em;
   }
 
   .avata-editor-surface .ProseMirror > :first-child {
@@ -192,7 +193,7 @@
   }
 
   .avata-editor-surface .ProseMirror :where(h1, h2, h3) {
-    margin-block: 1.6rem 0.55rem;
+    margin-block: 1.25rem 0.4rem;
     font-family: var(--font-editor-heading, inherit);
     font-weight: 600;
     line-height: 1.18;
@@ -371,7 +372,7 @@
     position: relative;
     min-width: 3rem;
     border: 1px solid var(--color-line);
-    padding: 0.45rem 0.65rem;
+    padding: 0.35rem 0.55rem;
     text-align: start;
     vertical-align: top;
   }

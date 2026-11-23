@@ -392,10 +392,9 @@ class AiModuleBootstrapper implements BootstrapperInterface
             $item = new Item(
                 $link,
                 p__('nav', 'Chat'),
-                'include:snippets/icons/chat.twig'
+                // The same icon everywhere (Yves, 23/11): a line icon, no blue gradient tile.
+                'message-dots'
             );
-            $item->from = '#00A6FB';
-            $item->to = '#006ABF';
             $item->description = p__('nav', 'Ask your business questions, analyze your information and get actionable answers.');
             $item->tags = [
                 p__('nav', 'AI assistant'),

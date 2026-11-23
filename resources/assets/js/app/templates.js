@@ -54,6 +54,8 @@ export const toolTemplates = {
     creationsLoaded: false,
     creationsKind: null,
     creationsQuery: '',
+    // « Plus tôt dans ce projet » (mockup « Studio », lot 2 of « Projets »): the chosen project's creations first.
+    creationsInProject: true,
     _creationsTimer: null,
 
     // Avatawork: the workshop mode -- Créations open and the Réglages pane
@@ -130,6 +132,10 @@ export const toolTemplates = {
 
         this.watchTabScroll();
         this.$watch('activeTab', tab => tab === 'creations' ? this.followCreations() : this.stopFollowingCreations());
+        // Another project chosen: the feed shows its creations.
+        this.$watch('$store.studioProject.id', () => {
+            if (this.creationsLoaded || this.creationsLoading) this.resetCreations();
+        });
 
         // ← → page through the creations while one is open (27/10). Not in a
         // page hosting the box: the page's own keys stay its own.
@@ -214,6 +220,20 @@ export const toolTemplates = {
         this.creationsLoading = false;
         this.paging.creations = { cursor: null, more: true };
         this.loadTab('creations');
+    },
+
+    /** The project whose creations the feed lists, when one is chosen and « Plus tôt dans ce projet » is on. */
+    creationsProject() {
+        const id = window.Alpine?.store('studioProject')?.id;
+
+        return this.creationsInProject && id ? id : null;
+    },
+
+    setCreationsInProject(on) {
+        if (this.creationsInProject !== on) {
+            this.creationsInProject = on;
+            this.resetCreations();
+        }
     },
 
     setCreationsKind(kind) {
@@ -540,7 +560,9 @@ export const toolTemplates = {
         if (name === 'creations') {
             const query = this.creationsQuery.trim();
 
-            return [`/library/${this.creationsKind}`, query ? { query } : {}];
+            const project = this.creationsProject();
+
+            return [`/library/${this.creationsKind}`, { ...(query ? { query } : {}), ...(project ? { work_folder: project } : {}) }];
         }
 
         return [`/community/${this._itemType}`, {}];

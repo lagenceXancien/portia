@@ -494,10 +494,6 @@ export function listView() {
                 .catch(error => { this.isDeleting = false; });
         },
 
-        linkTypeForResource() {
-            return this.isConversationList() ? 'conversation' : 'library_item';
-        },
-
 
         openTranscriptionInEditor(resource) {
             if (!resource?.id) {

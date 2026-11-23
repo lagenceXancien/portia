@@ -31,7 +31,6 @@ final class WebMonitorTest extends TestCase
             public function remove(WebMonitorEntity $monitor): static { return $this; }
             public function ofId(Id $id): WebMonitorEntity { return $this->monitor; }
             public function dueActive(int $limit = 20): Iterator { return new \ArrayIterator([]); }
-            public function filterByFolder(WorkFolderEntity $folder): static { return $this; }
             public function getIterator(): Iterator { return new \ArrayIterator([]); }
             public function slice(int $start, int $size = 20): static { return $this; }
             public function count(): int { return $this->monitor ? 1 : 0; }

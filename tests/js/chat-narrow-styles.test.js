@@ -68,7 +68,7 @@ describe('compact chat panel styles', () => {
     });
 
     it('is carried by the floating panel markup', () => {
-        const panel = read('resources/views/snippets/chat/floating-widget.twig');
+        const panel = read('resources/views/snippets/chat/floating-panel.twig');
 
         expect(panel).toContain('avata-chat-narrow');
         expect(panel).toContain('avata-editor-chat-scroll');

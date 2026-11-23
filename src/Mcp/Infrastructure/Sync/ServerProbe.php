@@ -92,7 +92,8 @@ final class ServerProbe
             }
 
             $report->message = $challenge === null
-                ? 'The server requires credentials but does not offer sign-in. Add them as request headers.'
+                // Shown in the add-connector window, in the person's language (14/11: it read in English).
+                ? __('The server requires credentials but does not offer sign-in. Add them as request headers.')
                 : $e->getMessage();
 
             return $report;
@@ -112,8 +113,7 @@ final class ServerProbe
             $report->clientSource = OAuthClientSource::MANUAL;
             $report->clientIdRequired = true;
             $report->step('Checking the sign-in provider', false, 'Needs a client ID');
-            $report->message = 'This server\'s sign-in provider needs an OAuth client registered by hand. '
-                . 'Enter its client ID under OAuth client.';
+            $report->message = __('This server’s sign-in provider needs an OAuth client registered by hand. Enter its client ID under OAuth client.');
         }
 
         return $report;

@@ -45,19 +45,21 @@
 {% block template %}
 	{% import _self as filtersUi %}
 	<div class="flex flex-col gap-6">
-		<div class="flex flex-wrap gap-4 justify-between items-center">
-			<div class="flex gap-2 items-center">
+		{# Chantier 4, lot 4.3 (mockup « Mes tâches · liste »): a line under the title, the tabs underlined, then the
+		   search and the filters; groups in small caps, one light row per task. #}
+		<div class="flex flex-wrap gap-4 justify-between items-end">
+			<div>
 				<h1>{{ p__('heading', 'My tasks') }}</h1>
-				<span class="badge" x-show="loaded.todo && count('todo') > 0" x-text="count('todo')"></span>
+				<p class="mt-1 text-sm text-content-dimmed">{{ __('Everything you have to do, in all your projects.') }}</p>
 			</div>
 			<button type="button" class="button button-sm" @click="show('todo'); startAdding('none')">
 				<i class="ti ti-plus"></i>{{ p__('button', 'New task') }}
 			</button>
 		</div>
 
-		{# The V5 filter bar: the tabs, the search, the filters. #}
-		<div class="flex flex-wrap gap-3 items-center p-3 rounded-xl border border-line-dimmed">
-			<div class="tabs tabs-sm" role="tablist">
+		{# The tabs, then the search and the filters. #}
+		<div class="flex flex-col gap-3">
+			<div class="overflow-x-auto px-1 -mx-1"><div class="tabs-line w-max" role="tablist">
 				<button type="button" role="tab" :class="view === 'todo' ? 'active' : ''" :aria-selected="view === 'todo'" @click="show('todo')">
 					{{ p__('tab', 'To do') }}<span class="opacity-60 ms-1" x-show="count('todo') > 0" x-text="count('todo')"></span>
 				</button>
@@ -67,20 +69,20 @@
 				<button type="button" role="tab" :class="view === 'done' ? 'active' : ''" :aria-selected="view === 'done'" @click="show('done')">
 					{{ p__('tab', 'Done') }}
 				</button>
-			</div>
+			</div></div>
 
-			<span class="hidden w-px h-6 sm:block bg-line-dimmed shrink-0"></span>
-
-			<label class="flex gap-2 items-center min-w-0 basis-32 grow">
-				<i class="text-xl ti ti-search text-content-dimmed"></i>
+			<div class="flex flex-wrap gap-2 items-center">
+			<label class="flex gap-2 items-center px-3 h-9 min-w-0 rounded-[10px] basis-48 grow bg-main shadow-field">
+				<i class="text-lg ti ti-search text-content-dimmed"></i>
 				<span class="sr-only">{{ p__('label', 'Search') }}</span>
-				<input type="search" size="1" class="block p-0 w-full min-w-0 h-8 bg-transparent border-none appearance-none focus:outline-hidden focus:ring-0 placeholder:text-content-dimmed" placeholder="{{ __('Search...') }}" x-model="query">
+				<input type="search" size="1" class="block p-0 w-full min-w-0 h-8 text-sm bg-transparent border-none appearance-none focus:outline-hidden focus:ring-0 placeholder:text-content-dimmed" placeholder="{{ __('Search...') }}" x-model="query">
 			</label>
 
 			<div class="flex flex-wrap gap-1 items-center">
-				{{ filtersUi.chip('folder', p__('label', 'Folder'), 'folderLabel(filters.folder)', 'choices().folders', 'choice.id', 'choice.label') }}
+				{{ filtersUi.chip('folder', p__('label', 'Project'), 'folderLabel(filters.folder)', 'choices().folders', 'choice.id', 'choice.label') }}
 				{{ filtersUi.chip('process', p__('label', 'Process'), 'filters.process', 'choices().processes', 'choice', 'choice') }}
 				{{ filtersUi.chip('priority', p__('label', 'Priority'), 'priorityLabel(filters.priority)', "['urgent', 'high', 'normal', 'low']", 'choice', 'priorityLabel(choice)') }}
+			</div>
 			</div>
 		</div>
 
@@ -98,9 +100,9 @@
 
 		<template x-if="!loaded[view]">
 			<div class="flex flex-col gap-1">
-				<div class="h-14 box loading"></div>
-				<div class="h-14 box loading"></div>
-				<div class="h-14 box loading"></div>
+				<div class="h-11 rounded-xl loading"></div>
+				<div class="h-11 rounded-xl loading"></div>
+				<div class="h-11 rounded-xl loading"></div>
 			</div>
 		</template>
 
@@ -133,6 +135,8 @@
 			</div>
 		</template>
 
+		{% include "/snippets/my-tasks/agents-waiting.twig" %}
+
 		{# What a process waits for: answered here, the process goes on. #}
 		<template x-if="loaded.todo && decisions().length > 0">
 			<section class="flex flex-col gap-2 p-3 rounded-2xl bg-intermediate" data-testid="my-tasks-decisions">
@@ -140,7 +144,7 @@
 					<i class="text-base ti ti-gavel text-content-dimmed"></i>
 					<span class="font-semibold">{{ p__('task-group', 'To decide') }}</span>
 					<span class="text-content-dimmed" x-text="decisions().length"></span>
-					<span class="text-xs ms-auto text-content-dimmed">{{ __('The process waits for your answer to go on.') }}</span>
+					<span class="text-xs ms-auto text-content-dimmed">{{ __('Each one waits for your answer to go on.') }}</span>
 				</div>
 				<ul class="flex flex-col gap-1 text-sm">
 					<template x-for="task in decisions()" :key="task.id">
@@ -152,7 +156,16 @@
 								</span>
 							</button>
 
-							<template x-if="kind(task) === 'approval'">
+							{# An Agent's question (17/11): answered in its card, where its questions are laid out. #}
+							<template x-if="task.metadata?.agent_question">
+								<button type="button" class="button button-sm" @click="openTask(task)"><i class="ti ti-message-question"></i>{{ p__('button', 'Answer') }}</button>
+							</template>
+
+							{# An approval that sends a mail (lot 2, 15/11): read in the task's pane before anything leaves. #}
+							<template x-if="kind(task) === 'approval' && task.metadata?.process_mail">
+								<button type="button" class="button button-sm" @click="openTask(task)"><i class="ti ti-mail"></i>{{ p__('button', 'Read the mail') }}</button>
+							</template>
+							<template x-if="kind(task) === 'approval' && !task.metadata?.process_mail">
 								<div class="flex flex-wrap gap-2 items-center">
 									<label class="sr-only" :for="`reason-${task.id}`">{{ p__('label', 'Reason') }}</label>
 									<input :id="`reason-${task.id}`" type="text" class="w-56 input input-sm" maxlength="1000"
@@ -186,34 +199,34 @@
 			<div class="flex flex-col gap-5">
 				<template x-for="group in groups()" :key="group.key">
 					<section class="flex flex-col gap-1" :data-group="group.key">
-						<button type="button" class="flex gap-2 items-center self-start px-1 h-8 text-sm font-semibold" :aria-expanded="!collapsed[group.key]" @click="toggle(group.key)">
-							<i class="text-base ti text-content-dimmed" :class="collapsed[group.key] ? 'ti-chevron-right' : 'ti-chevron-down'"></i>
+						<button type="button" class="flex gap-1.5 items-center self-start px-2 h-7 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed hover:text-content" :aria-expanded="!collapsed[group.key]" @click="toggle(group.key)">
+							<i class="text-sm ti" :class="collapsed[group.key] ? 'ti-chevron-right' : 'ti-chevron-down'"></i>
 							<span :class="group.key === 'late' ? 'text-failure' : ''" x-text="group.label"></span>
-							<span class="font-normal text-content-dimmed" x-text="group.tasks.length"></span>
+							<span :class="group.key === 'late' ? 'text-failure' : ''">· <span x-text="group.tasks.length"></span></span>
 						</button>
 
-						<ul class="flex flex-col gap-1 text-sm" x-show="!collapsed[group.key]">
+						<ul class="flex flex-col gap-0.5 text-sm" x-show="!collapsed[group.key]">
 							<template x-for="task in group.tasks" :key="task.id">
-								<li class="flex gap-3 items-center px-3 py-2.5 box hover:border-line" :class="openTaskId === task.id ? 'box-selected border-line' : ''">
-									<template x-if="view === 'todo'">
-										<button type="button" class="text-2xl shrink-0" aria-label="{{ p__('button', 'Complete') }}" :disabled="busy" @click="complete(task)">
-											<i class="ti ti-square-rounded text-content-dimmed hover:text-content"></i>
-										</button>
+								<li class="flex gap-3 items-center px-3.5 py-2.5 rounded-xl hover:bg-intermediate" :class="openTaskId === task.id ? 'bg-intermediate' : ''">
+									<template x-if="view === 'todo' && !waitsForAnswer(task)">
+										<button type="button" class="rounded-md size-[18px] shrink-0 bg-main shadow-[inset_0_0_0_1.5px_var(--color-line)] hover:shadow-[inset_0_0_0_1.5px_var(--color-content-dimmed)]" aria-label="{{ p__('button', 'Complete') }}" :disabled="busy" @click="complete(task)"></button>
 									</template>
 									<button type="button" class="flex flex-col gap-0.5 min-w-0 text-start grow" @click="openTask(task)">
-										<span class="break-words" x-text="task.title"></span>
+										<span class="font-medium break-words" x-text="task.title"></span>
+										{# The project sits in its own column from md up, under the title on a phone; the step always under. #}
 										<span class="flex flex-wrap gap-x-3 gap-y-0.5 items-center min-w-0 text-xs text-content-dimmed">
-											<span class="flex gap-1 items-center min-w-0"><i class="ti ti-folder"></i><span class="truncate" x-text="path(task)"></span></span>
+											<span class="flex gap-1 items-center min-w-0 md:hidden"><i class="ti ti-folder"></i><span class="truncate" x-text="path(task)"></span></span>
 											<template x-if="stepOf(task)">
-												<span class="flex gap-1 items-center min-w-0"><i class="ti ti-sitemap"></i><span class="truncate" x-text="stepOf(task)"></span></span>
+												<span class="flex gap-1 items-center min-w-0"><i class="ti ti-route"></i><span class="truncate" x-text="stepOf(task)"></span></span>
 											</template>
 										</span>
 									</button>
-									<div class="flex gap-3 items-center text-xs shrink-0">
+									<span class="hidden gap-1.5 items-center w-48 text-xs md:inline-flex text-content-dimmed shrink-0"><i class="ti ti-folder"></i><span class="truncate" x-text="path(task)"></span></span>
+									<div class="flex gap-3 justify-end items-center text-xs md:min-w-28 shrink-0">
 										<template x-if="priorityIcon(task)">
 											<i class="text-base ti" :class="priorityIcon(task)" :aria-label="priorityLabel(task.priority)" x-tooltip="priorityLabel(task.priority)"></i>
 										</template>
-										<span :class="late(task) ? 'text-failure' : 'text-content-dimmed'" x-text="when(task)"></span>
+										<span class="inline-flex items-center px-2 h-[22px] rounded-[7px] font-semibold" :class="late(task) ? 'bg-failure/10 text-failure' : 'text-content-dimmed'" x-show="when(task)" x-text="when(task)"></span>
 										<template x-if="view === 'waiting' && task.assignee">
 											<span class="flex gap-1.5 items-center max-w-40 text-content-dimmed">
 												<x-avatar class="avatar-xs" :title="task.assignee.name"></x-avatar>

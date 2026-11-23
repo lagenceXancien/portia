@@ -25,7 +25,8 @@
   `selectTab()`, `showTabs()`.
 #}
 <div class="flex absolute inset-x-0 justify-center items-center pointer-events-none h-head">
-	<template x-if="showTabs()">
+	{# One tab alone (the Music studio: « Créations » only, the Library being in the navigation) is no switch: no strip. #}
+	<template x-if="showTabs() && (tabs().templates || tabs().community)">
 		{# A phone's bar holds the strip or the generation's title, not both --
 		   there is no width for the pair. The title wins there, since the tabs
 		   are reachable again the moment the generation is closed. From md up
@@ -54,9 +55,7 @@
 				</button>
 			</template>
 
-			<a href="{{ head_config.library_url|default('app/library') }}" class="flex justify-center items-center px-2 h-7 text-sm rounded-[10px] border border-transparent cursor-pointer whitespace-nowrap hover:bg-main hover:border-line">
-				{{ p__('tab', 'Library') }}
-			</a>
+			{# The Library is in the navigation: not a fourth tab here (vague 3, 22/11). #}
 		</div>
 	</template>
 </div>
