@@ -7,7 +7,7 @@
 		<form class="modal flex flex-col gap-6" @submit.prevent>
 			<div class="flex justify-between items-center gap-4">
 				<div class="min-w-0">
-					<h2 class="text-xl">{{ p__('heading', 'Move folder') }}</h2>
+					<h2 class="text-xl" x-text="moveIsProject() ? `{{ p__('heading', 'Move project')|e('js') }}` : `{{ p__('heading', 'Move folder')|e('js') }}`">{{ p__('heading', 'Move folder') }}</h2>
 					<p class="mt-1 text-sm text-content-dimmed truncate" x-text="moveTarget?.name || ''"></p>
 				</div>
 				{% include "snippets/modal-close.twig" %}
@@ -16,16 +16,17 @@
 			<div>
 				<label for="work-folder-move-destination">{{ p__('label', 'Move to') }}</label>
 				<select id="work-folder-move-destination" class="mt-2 input" x-model="moveDestination" :disabled="moveLoading" @change="previewMove()">
-					<option value="">{{ p__('input-value', 'Top level, unfiled') }}</option>
+					<option value="" x-text="moveIsProject() ? `{{ p__('button', 'Me')|e('js') }}` : `{{ p__('input-value', 'Top level, unfiled')|e('js') }}`">{{ p__('input-value', 'Top level, unfiled') }}</option>
 					<template x-for="candidate in moveCandidates" :key="candidate.id">
 						<option :value="candidate.id" x-text="candidate.path" :selected="String(candidate.id) === String(moveDestination)"></option>
 					</template>
 				</select>
-				<p class="mt-1 text-xs text-content-dimmed">{{ __('Its subfolders, tasks and documents move with it.') }}</p>
+				<p class="mt-1 text-xs text-content-dimmed" x-show="!moveIsProject()">{{ __('Its subfolders, tasks and documents move with it.') }}</p>
+				<p class="mt-1 text-xs text-content-dimmed" x-show="moveIsProject()">{{ __('Everything in the project moves with it.') }}</p>
 			</div>
 
 			<div class="text-sm box" x-show="movePreview || moveError || moveIsNoop()">
-				<p x-show="moveIsNoop()">{{ __('The folder is already there.') }}</p>
+				<p x-show="moveIsNoop()" x-text="moveIsProject() ? `{{ __('The project is already there.')|e('js') }}` : `{{ __('The folder is already there.')|e('js') }}`">{{ __('The folder is already there.') }}</p>
 				<p class="text-failure" x-show="moveError" x-text="moveError"></p>
 				<template x-if="movePreview && !moveIsNoop()">
 					<div class="flex gap-2 items-start">
@@ -42,7 +43,7 @@
 				<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()">
 					{{ p__('button', 'Cancel') }}
 				</button>
-				<button type="button" class="button button-accent justify-center w-full sm:w-auto" :disabled="!movePreview || moveIsNoop() || moveProcessing" :processing="moveProcessing" @click="confirmMove()">
+				<button type="button" class="button justify-center w-full sm:w-auto" :disabled="!movePreview || moveIsNoop() || moveProcessing" :processing="moveProcessing" @click="confirmMove()">
 					{% include "/snippets/spinner.twig" %}
 					{{ p__('button', 'Move') }}
 				</button>

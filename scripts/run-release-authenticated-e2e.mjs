@@ -161,8 +161,6 @@ try {
     AVATAWORK_E2E_DETERMINISTIC_AGENTS: '1',
     ACCESS_POLICY_MODE: 'enforce',
     AVATAWORK_E2E_DETERMINISTIC_AI: '1',
-    AVATAWORK_E2E_DETERMINISTIC_WATCH: '1',
-    WATCH_ORCHESTRATOR: 'local',
     JWT_TOKEN: jwtToken,
     BYOK_KEK_KEYRING: JSON.stringify({ 1: encryptionKey }),
     BYOK_KEK_CURRENT_VERSION: '1',
@@ -259,7 +257,9 @@ try {
     // parce que ceux-ci dépensent le crédit de l'espace, et qu'un refus de
     // crédits ne dirait rien de l'écran. Un rejeu filtré (AVATAWORK_E2E_GREP)
     // vise un scénario du projet authentifié : il ne repasse pas par le téléphone.
-    const mobileResult = process.env.AVATAWORK_E2E_GREP ? { status: 0 } : await runPlaywright(
+    // AVATAWORK_E2E_MOBILE_GREP (11/11) replays phone scenarios alone, without the desktop ones.
+    const mobileGrep = process.env.AVATAWORK_E2E_MOBILE_GREP;
+    const mobileResult = process.env.AVATAWORK_E2E_GREP && !mobileGrep ? { status: 0 } : await runPlaywright(
       playwrightCli,
       'release-authenticated-mobile',
       {
@@ -273,7 +273,7 @@ try {
     }
     exitCode = mobileResult.status ?? 1;
 
-    if (exitCode === 0) {
+    if (exitCode === 0 && !mobileGrep) {
       const authenticatedResult = await runPlaywright(
         playwrightCli,
         'release-authenticated',
@@ -335,6 +335,9 @@ function runPlaywright(playwrightCli, project, environment) {
         ...(process.env.AVATAWORK_E2E_GREP && project === 'release-authenticated'
             ? ['--grep', process.env.AVATAWORK_E2E_GREP]
             : []),
+        ...(process.env.AVATAWORK_E2E_MOBILE_GREP && project === 'release-authenticated-mobile'
+            ? ['--grep', process.env.AVATAWORK_E2E_MOBILE_GREP]
+            : []),
       ],
       {
         cwd: root,
@@ -345,12 +348,14 @@ function runPlaywright(playwrightCli, project, environment) {
     child.stdout.on('data', chunk => { testOutput.push(String(chunk)); process.stdout.write(chunk); });
     child.stderr.on('data', chunk => { testOutput.push(String(chunk)); process.stderr.write(chunk); });
     let error;
+    // Ten minutes for a release; a longer replay of one file (AVATAWORK_E2E_GREP) may ask for more.
+    const limitMinutes = Number(process.env.AVATAWORK_E2E_PROJECT_MINUTES) || 10;
     const timeout = setTimeout(() => {
       error = new Error(
-        `Playwright project "${project}" exceeded the 10 minute timeout.`,
+        `Playwright project "${project}" exceeded the ${limitMinutes} minute timeout.`,
       );
       child.kill();
-    }, 600_000);
+    }, limitMinutes * 60_000);
 
     child.once('error', (spawnError) => {
       error = spawnError;

@@ -8,7 +8,7 @@
 		</span>
 		<p class="flex gap-2 items-baseline min-w-0 grow">
 			<span class="font-semibold truncate" x-text="proposal?.label || agentName"></span>
-			<span class="shrink-0 text-content-dimmed lowercase" x-show="state()" x-text="state()"></span>
+			<span class="shrink-0 text-content-dimmed" x-show="state()" x-text="state()"></span>
 		</p>
 	</div>
 
@@ -36,7 +36,7 @@
 					<i class="ti ti-loader-2 animate-spin" x-show="busy"></i>
 					<span>{{ __('Turn on') }}</span>
 				</button>
-				<button type="button" class="button button-sm button-outline" :disabled="busy" @click="decide('decline')">{{ __('Cancel') }}</button>
+				<button type="button" class="button button-sm button-outline" :disabled="busy" @click="decide('decline')">{{ p__('button', 'Don’t turn on') }}</button>
 				<a class="button button-sm button-outline" :href="'app/routines?proposal=' + proposal.id">{{ __('Customize in Routines') }}</a>
 			</div>
 		</div>

@@ -1,8 +1,8 @@
-{# Recent work folders, laid out like the Apps section below it
-   (sections/dashboard/tools.twig): heading, then .box cards three across. #}
+{# « Projets récents » (lot 7 of « Projets »): the projects one worked on last, « Personnel » apart, laid out like the
+   Apps section below it (sections/dashboard/tools.twig): heading, then .box cards three across. #}
 <div>
 	<div class="flex gap-2 justify-between items-center">
-		<h2>{{ p__('heading', 'Work folders') }}</h2>
+		<h2>{{ p__('heading', 'Recent projects') }}</h2>
 
 		<div class="flex gap-2 items-center">
 			<a href="app/work-folders" class="button button-sm button-outline">
@@ -11,7 +11,7 @@
 
 			<a href="app/work-folders?create=1" class="button button-sm">
 				<i class="ti ti-plus"></i>
-				{{ p__('button', 'New folder') }}
+				{{ p__('button', 'New project') }}
 			</a>
 		</div>
 	</div>
@@ -31,17 +31,12 @@
 		<template x-for="folder in recentFolders" :key="folder.id">
 			<a :href="folder.href" class="flex flex-col gap-4 box hover:border-line">
 				<div class="flex justify-center items-center w-10 h-10 rounded-[45%] bg-intermediate text-intermediate-content">
-					<i class="text-2xl ti" :class="folder.type === 'client' ? 'ti-building' : 'ti-folder'"></i>
+					<i class="text-2xl ti ti-folder"></i>
 				</div>
 
 				<div>
 					<h3 class="font-bold line-clamp-1" x-text="folder.name"></h3>
-					<p class="mt-1 text-sm text-content-dimmed line-clamp-2" x-text="folder.summary || `{{ __('No saved context') }}`"></p>
-				</div>
-
-				<div class="flex flex-wrap gap-1 mt-auto">
-					<span class="px-2 py-1 text-xs bg-transparent rounded-lg border border-line text-content" x-text="folder.type_label || folder.type"></span>
-					<span class="px-2 py-1 text-xs bg-transparent rounded-lg border border-line text-content" x-show="folder.status !== 'active'" x-text="folder.status_label || folder.status"></span>
+					<p class="mt-1 text-sm text-content-dimmed line-clamp-2" x-show="folder.summary" x-text="folder.summary"></p>
 				</div>
 			</a>
 		</template>
@@ -52,8 +47,8 @@
 			<span class="flex justify-center items-center w-10 h-10 rounded-full bg-intermediate text-intermediate-content shrink-0"><i class="text-2xl ti ti-folder"></i></span>
 
 			<div>
-				<p>{{ __('No folders yet') }}</p>
-				<p class="text-sm text-content-dimmed">{{ __('Create your first client or project folder to keep all your working context in one place.') }}</p>
+				<p>{{ __('No project yet') }}</p>
+				<p class="text-sm text-content-dimmed">{{ __('Everything you create for one aim, in one place.') }}</p>
 			</div>
 		</div>
 	</template>

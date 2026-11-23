@@ -89,9 +89,13 @@ final class PortiaAccess
     {
         return match ($name) {
             MissionTools::TRACKING => ['folders', false],
+            MissionTools::FOLDER_DOCUMENTS => ['documents', false],
             MissionTools::PAGE_READ => ['pages', false],
             MissionTools::PAGE_WRITE => ['pages', true],
             MissionTools::DELIVERABLE => ['library', true],
+            // The Agent's gestures change the folder: closed with it, and asked first when it asks (lot 1, 14/11).
+            MissionGestures::GIVE, MissionGestures::APPROVAL, MissionGestures::NOTIFY,
+            MissionGestures::SUBFOLDERS => ['folders', true],
             default => self::reachOfHandler((string) ($tool['handler'] ?? '')),
         };
     }
@@ -105,7 +109,6 @@ final class PortiaAccess
 
         return match ($handler) {
             'folder_context' => ['folders', false],
-            'work_system' => ['folders', true],
             'source' => ['library', false],
             'render_template' => ['library', true],
             'knowledge', 'sharepoint_folder' => ['documents', false],

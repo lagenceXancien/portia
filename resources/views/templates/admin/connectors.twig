@@ -53,6 +53,7 @@
 	{# Filters #}
 	{%
   include "/snippets/filters.twig" with {
+    search_placeholder: p__('placeholder', 'Search a connector'),
     total: __('Total :count connectors'),
     showHidden: true,
     filters: [

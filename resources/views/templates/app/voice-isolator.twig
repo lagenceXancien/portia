@@ -27,7 +27,7 @@ voiceIsolator({{ (voice ?? null )|json_encode()|raw }})
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {
+	{% include "/snippets/details.twig" with { type: __('Isolated voice'), type_icon: 'ti-wave-sine',
 		ref: 'preview',
 		insights: '/snippets/details/voice-isolator.twig',
 	} %}
@@ -214,7 +214,8 @@ voiceIsolator({{ (voice ?? null )|json_encode()|raw }})
 								</template>
 							</div>
 
-							<div class="ms-auto shrink-0">
+							<div class="flex gap-2 items-center ms-auto shrink-0">
+								{% include "/snippets/studio-project-chip.twig" %}
 								{% if workspace.subscription.plan.config.voice_isolator.is_enabled is defined and workspace.subscription.plan.config.voice_isolator.is_enabled %}
 									<button type="submit" :processing="isProcessing" class="p-0 w-10 h-10 rounded-[0.875rem] button button-accent">
 
@@ -234,6 +235,8 @@ voiceIsolator({{ (voice ?? null )|json_encode()|raw }})
 					</div>
 				</form>
 			</x-form>
+
+			{% include "/snippets/studio-project-modal.twig" %}
 
 			{% include "/sections/footer.twig" %}
 		</div>

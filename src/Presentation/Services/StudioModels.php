@@ -44,7 +44,8 @@ final class StudioModels
 
             $models = array_values(array_filter(
                 $service['models'],
-                fn($model) => $model['type'] === $type && ($model['enabled'] ?? false)
+                // A voice runs on its own model, ticked in the registry or not: its price must show all the same (vague 3, 22/11).
+                fn($model) => $model['type'] === $type && (($model['enabled'] ?? false) || $type === 'tts')
             ));
 
             foreach ($models as &$model) {

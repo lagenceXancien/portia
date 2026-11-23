@@ -7,12 +7,13 @@ namespace Presentation\Services;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Ramsey\Uuid\Uuid;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 
 /**
- * Where each folder of a list page stands (lot 4 of the redesign, 09/11/2026): its stage, the
+ * Where each folder of a list page stands (lot 4 of the redesign, 09/11/2026): the
  * process under way and how far it has gone, its open and late tasks, the people they are with.
  *
  * The tasks counted are the folder's own and those of its processes under way: a process launched
@@ -29,7 +30,6 @@ final class FolderProgress
 
     public function __construct(
         private MissionStore $store,
-        private ProcessRuns $runs,
         EntityManagerInterface $entityManager,
     ) {
         $this->connection = $entityManager->getConnection();
@@ -37,7 +37,7 @@ final class FolderProgress
 
     /**
      * @param list<WorkFolderEntity> $folders
-     * @return array<string, array{stage: ?string, run: ?array, tasks_count: int, late_tasks_count: int, people: list<array{id: string, name: string}>}>
+     * @return array<string, array{run: ?array, tasks_count: int, late_tasks_count: int, people: list<array{id: string, name: string}>}>
      */
     public function forFolders(array $folders, string $workspaceId): array
     {
@@ -45,12 +45,12 @@ final class FolderProgress
     }
 
     /**
-     * The same, from the folders' ids: the board by stage reads them so (pipeline, 10/11).
+     * The same, from the folders' ids.
      *
      * @SuppressWarnings(PHPMD.StaticAccess)
      *
      * @param list<string> $ids
-     * @return array<string, array{stage: ?string, run: ?array, tasks_count: int, late_tasks_count: int, people: list<array{id: string, name: string}>}>
+     * @return array<string, array{run: ?array, tasks_count: int, late_tasks_count: int, people: list<array{id: string, name: string}>}>
      */
     public function forIds(array $ids, string $workspaceId): array
     {
@@ -58,7 +58,6 @@ final class FolderProgress
         if ($ids === []) {
             return [];
         }
-        $stages = $this->runs->board($workspaceId)['folders'];
         $under = [];
         $runTasks = [];
         foreach ($this->store->underWay(ProcessRuns::KIND, $workspaceId, $ids) as $run) {
@@ -73,7 +72,6 @@ final class FolderProgress
         $out = [];
         foreach ($ids as $id) {
             $out[$id] = [
-                'stage' => isset($stages[$id]['stage']) && $stages[$id]['stage'] !== '' ? (string) $stages[$id]['stage'] : null,
                 'run' => $under[$id] ?? null,
                 'tasks_count' => $tasks[$id]['open'] ?? 0,
                 'late_tasks_count' => $tasks[$id]['late'] ?? 0,
@@ -121,6 +119,24 @@ final class FolderProgress
             'current' => $current,
             'blocked' => ($run['status'] ?? '') === 'blocked',
         ];
+    }
+
+    /**
+     * Where a step stands among the run's real steps, as « step 2 of 5 » (finishing pass, 10/11).
+     *
+     * @return array{process_step: int, process_steps: int}|array{}
+     */
+    public static function position(array $run, string $nodeId): array
+    {
+        $ids = [];
+        foreach ((array) ($run['payload']['nodes'] ?? []) as $node) {
+            if (!in_array($node['type'] ?? '', self::MARKS, true)) {
+                $ids[] = (string) ($node['id'] ?? '');
+            }
+        }
+        $place = array_search($nodeId, $ids, true);
+
+        return $place === false ? [] : ['process_step' => $place + 1, 'process_steps' => count($ids)];
     }
 
     /**
@@ -180,8 +196,13 @@ final class FolderProgress
         }
         if ($row['user_id'] !== null) {
             $user = Uuid::fromBytes($row['user_id'])->toString();
-            $figures['people'][$user] ??= ['id' => $user, 'name' => trim($row['first_name'] . ' ' . $row['last_name']), 'total' => 0];
+            $figures['people'][$user] ??= [
+                'id' => $user, 'name' => trim($row['first_name'] . ' ' . $row['last_name']), 'total' => 0, 'late' => 0,
+            ];
             $figures['people'][$user]['total']++;
+            if ($row['due_at'] !== null && (string) $row['due_at'] < $today) {
+                $figures['people'][$user]['late']++;
+            }
         }
 
         return $figures;

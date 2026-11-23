@@ -92,7 +92,6 @@ final class PrivacyDatabaseEraser
         'visual_studio_migration',
         'visual_studio_project',
         'voice',
-        'watch',
         'web_ingestion_job',
         'web_monitor',
         'work_folder',

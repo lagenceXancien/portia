@@ -61,6 +61,7 @@ list("/library/memories",
 
 		{# Filters #}
 		{% include "/snippets/filters.twig" with {
+	  search_placeholder: p__('placeholder', 'Search a memory'),
 	  total: __("Total :count saved memories"),
 	  sort: [
 	    {
@@ -183,12 +184,12 @@ list("/library/memories",
 					</template>
 				</div>
 
-				<div class="flex gap-2 justify-end">
-					<button type="button" class="button button-outline" @click="modal.close()">
+				<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+					<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()">
 						{{ p__('button', 'Cancel') }}
 					</button>
 
-					<button type="button" class="button" :disabled="!isValid || isSaving" :processing="isSaving" @click="save()">
+					<button type="button" class="button justify-center w-full sm:w-auto" :disabled="!isValid || isSaving" :processing="isSaving" @click="save()">
 						{% include "/snippets/spinner.twig" %}
 						{{ p__('button', 'Save') }}
 					</button>

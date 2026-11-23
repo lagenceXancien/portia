@@ -170,6 +170,9 @@
 								</template>
 							</div>
 
+							{% if project|default(false) %}
+								<div class="shrink-0" x-show="file">{% include "/snippets/studio-project-chip.twig" %}</div>
+							{% endif %}
 							{% if estimate %}
 							<div class="text-xs tabular-nums text-content-dimmed shrink-0 ms-auto" x-show="estimatedCredits !== null && (file || isRecording)"
 								x-text="`{{ __('About :credits credits')|e('js') }}`.replace(':credits', estimatedCredits)"></div>

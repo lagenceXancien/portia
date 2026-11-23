@@ -1,7 +1,7 @@
 {% extends "@emails/layout.twig" %}
 
 {% block subject %}
-{{ __('New client feedback on :title')|replace({':title': presentation.title}) }}
+{{ __('New feedback on :title')|replace({':title': presentation.title}) }}
 {% endblock %}
 
 {% block content %}
