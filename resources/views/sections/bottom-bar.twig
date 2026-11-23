@@ -4,10 +4,10 @@
    page's flow, not over it, so a composer at the bottom stays above it; its own
    layer (z-40) lets the « Créer » menu open over that composer. #}
 {% set bar_items = [
-	{ url: '/app/work-folders', href: 'app/work-folders', icon: 'folder', label: p__('nav', 'Projects') },
-	{ url: '/app/chat', href: 'app/chat', icon: 'message-circle', label: p__('nav', 'Chat') },
+	{ url: '/app/work-folders', href: 'app/work-folders', icon: 'folders', label: p__('nav', 'Projects') },
+	{ url: '/app/chat', href: 'app/chat', icon: 'message-dots', label: p__('nav', 'Chat') },
 	null,
-	{ url: '/app/tasks', href: 'app/tasks', icon: 'checkbox', label: p__('nav', 'My tasks') },
+	{ url: '/app/tasks', href: 'app/tasks', icon: 'circle-check', label: p__('nav', 'My tasks') },
 ] %}
 {% set active_menu = active_menu ?? null %}
 
@@ -16,7 +16,7 @@
 		{% if item is null %}
 			{% include "/snippets/new-button.twig" with { variant: 'bar' } %}
 		{% else %}
-			<a href="{{ item.href }}" data-prefetch class="flex flex-col gap-0.5 items-center py-1 w-16 rounded-xl text-[10.5px] font-medium {{ active_menu == item.url ? 'text-content font-semibold bg-intermediate' : 'text-content-dimmed' }}">
+			<a href="{{ item.href }}" data-prefetch class="flex flex-col gap-0.5 items-center py-1 w-16 rounded-xl text-[10.5px] font-semibold {{ active_menu == item.url ? 'text-content font-semibold bg-intermediate' : 'text-content-dimmed' }}">
 				<i class="text-[19px] leading-none ti ti-{{ item.icon }}"></i>
 				<span>{{ item.label }}</span>
 			</a>
