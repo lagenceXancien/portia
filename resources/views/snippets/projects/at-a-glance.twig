@@ -9,7 +9,8 @@
 	<div class="flex gap-2 items-center text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">
 		<span>{{ __('Waits for you') }}</span>
 		<span class="px-1.5 rounded-md text-[11px] font-bold tracking-normal leading-[18px] bg-accent text-accent-content" x-text="$store.waiting.navCount()"></span>
-		<a href="app/tasks" class="ms-auto text-xs font-semibold tracking-normal normal-case text-content hover:underline">{{ __('See all in My tasks') }} →</a>
+		{# A V2 primitive (ghost button + line icon), as « All connectors » (23/11). #}
+		<a href="app/tasks" class="ms-auto tracking-normal normal-case button button-xs button-ghost">{{ __('See all in My tasks') }}<i class="ti ti-arrow-right"></i></a>
 	</div>
 	{# One line per Agent waiting (who, why, Open); three lines in all with the tasks below. #}
 	<template x-for="agent in $store.waiting.agents.slice(0, 3)" :key="agent.id">
