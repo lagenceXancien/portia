@@ -1368,6 +1368,60 @@ export function agentThread() {
       }[this.phase()] || '';
     },
 
+    /**
+     * Chat V2 (23/11) : la carte calme. Le détail (consigne, plan, étapes, demandes) est replié
+     * derrière « Voir », sauf quand il porte une décision à prendre ici (lancer, un plan à approuver).
+     */
+    details: null,
+    detailsOpen() {
+      return this.details ?? (!this.missionId || Boolean(this.thread()?.planReady()));
+    },
+    toggleDetails() { this.details = !this.detailsOpen(); },
+
+    /** Sur quoi il travaille : la première ligne de la consigne. */
+    title() {
+      const line = this.task.trim().split('\n')[0] || '';
+      return line.length > 90 ? line.slice(0, 89) + '…' : line;
+    },
+
+    /** La ligne d'état de la carte : ce qu'il attend, ce qu'il fait, ou comment ça s'est fini. */
+    cardLine() {
+      const said = this.stateLine();
+      if (said) return said;
+      const phase = this.phase();
+      if (phase === 'running') return this.liveActivity() || __('Working');
+      if (phase === 'loading') return __('Loading tracking…');
+      return ({ succeeded: __('Done'), cancelled: __('Stopped'), gone: __('Work deleted') }[phase]) || __('Did not finish');
+    },
+
+    /** Ce qui attend la personne qui regarde la carte : le seul citron de la carte. */
+    yourTurn() {
+      const thread = this.thread();
+      return this.waiting() && Boolean(thread?.mission) && (this.phase() === 'waiting_budget' ? thread.canSteer() : thread.canAnswer());
+    },
+
+    /** Le geste principal, selon ce qu'il attend : accorder, répondre, des crédits, reprendre. */
+    cardAction() {
+      const thread = this.thread();
+      if (!thread?.mission) return null;
+      const phase = this.phase();
+      if (phase === 'waiting_approval' && thread.canAnswer()) return 'approve';
+      if (phase === 'waiting_user' && thread.canAnswer()) return 'answer';
+      if (phase === 'waiting_budget' && thread.canSteer()) return 'credits';
+      if (['failed', 'cancelled'].includes(phase) && thread.canSteer() && thread.resumable()) return 'resume';
+      return null;
+    },
+
+    /** « Ajouter des crédits » : l'espace à recharger, une tranche de plus, ou le plafond signé à relever. */
+    addCredits() {
+      const thread = this.thread();
+      if (!thread) return;
+      if (thread.outOfCredits()) { window.location.href = 'app/billing'; return; }
+      if (!thread.signedBudget()) { thread.continueBudget(); return; }
+      this.details = true;
+      return 'raise';
+    },
+
     /** « 12 crédits sur 40 » pendant le travail, sur son plafond signé. */
     budgetLine() {
       const cap = Number(this.signedCap() || 0);

@@ -35,6 +35,50 @@ describe('agent call card in a chat answer', () => {
     });
     afterEach(() => vi.unstubAllGlobals());
 
+    // Chat V2 (23/11): the calm card shows one gesture, the one the Agent waits for, and only to whom may make it.
+    it('offers the gesture the Agent waits for, and only to the person who may make it', () => {
+        const view = card({ status: 'started', mission_id: 'mis-1', agent: 'Rédactrice' });
+        view.missionId = 'mis-1';
+        const thread = { mission: { status: 'running' }, canAnswer: () => true, canSteer: () => true, resumable: () => true, planReady: () => false };
+        view.thread = () => thread;
+        const at = phase => { view.phase = () => phase; return view.cardAction(); };
+        expect(at('waiting_approval')).toBe('approve');
+        expect(at('waiting_user')).toBe('answer');
+        expect(at('waiting_budget')).toBe('credits');
+        expect(at('failed')).toBe('resume');
+        expect(at('running')).toBe(null);
+        expect(at('succeeded')).toBe(null);
+        // A project member who did not launch it reads « Waits for … to answer » and only sees « See ».
+        thread.canAnswer = () => false; thread.canSteer = () => false;
+        expect(at('waiting_user')).toBe(null);
+        expect(at('failed')).toBe(null);
+    });
+
+    it('keeps its details folded once the work runs, open while a decision is made right there', () => {
+        const view = card({ status: 'started', mission_id: 'mis-1', agent: 'Rédactrice' });
+        const thread = { planReady: () => false };
+        view.thread = () => thread;
+        expect(view.detailsOpen()).toBe(true); // not launched yet: the brief and Start stay in view
+        view.missionId = 'mis-1';
+        expect(view.detailsOpen()).toBe(false);
+        thread.planReady = () => true;
+        expect(view.detailsOpen()).toBe(true);
+        view.toggleDetails();
+        expect(view.detailsOpen()).toBe(false);
+    });
+
+    it('says in one line what it waits for, does, or how it ended', () => {
+        const view = card({ status: 'started', mission_id: 'mis-1', agent: 'Rédactrice' });
+        view.stateLine = () => '';
+        view.phase = () => 'succeeded';
+        expect(view.cardLine()).toBe('Done');
+        view.phase = () => 'failed';
+        expect(view.cardLine()).toBe('Did not finish');
+        view.stateLine = () => 'Waits for your answer to go on.';
+        expect(view.cardLine()).toBe('Waits for your answer to go on.');
+        expect(card({ status: 'started' }, { id: 'm-2' }).title()).toBe('Rédiger le rapport.');
+    });
+
     it('binds a work the chat already started to its message', async () => {
         const view = card({ status: 'started', mission_id: 'mis-1', agent: 'Rapports' });
         await view.resolve();
