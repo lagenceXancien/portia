@@ -14,10 +14,10 @@ use WorkFolder\Domain\ValueObjects\WorkFolderType;
 
 final class WorkFolderServiceTest extends TestCase
 {
-    public function testProjectCanBeAttachedToClientFolder(): void
+    public function testProjectCanBeAttachedToAProject(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $client = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Acme', $user);
+        $client = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Acme', $user);
 
         $repo = $this->createMock(WorkFolderRepositoryInterface::class);
         $repo
@@ -72,44 +72,25 @@ final class WorkFolderServiceTest extends TestCase
         self::assertNull($folder->getParent());
     }
 
-    public function testClientCannotHaveParent(): void
+    public function testAProjectSitsInATeamAndItsFoldersKeepTheirProject(): void
     {
-        [$user, $workspace] = Fixtures::userAndWorkspace();
-        $parent = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Acme', $user);
-
-        $repo = $this->createMock(WorkFolderRepositoryInterface::class);
-        $repo->expects(self::never())->method('add');
-
-        $this->expectException(InvalidArgumentException::class);
-
-        (new WorkFolderService($repo))->create(
-            $workspace,
-            WorkFolderType::CLIENT,
-            'Nested client',
-            $user,
-            parent: $parent
-        );
-    }
-
-    public function testAClientSitsInATeamAndItsFoldersKeepTheirClient(): void
-    {
-        // Trou n°7 : espace → BU → client → dossiers.
+        // Trou n°7 : espace → équipe → projet → dossiers.
         [$user, $workspace] = Fixtures::userAndWorkspace();
         $repo = $this->createMock(WorkFolderRepositoryInterface::class);
         $repo->method('add')->willReturnSelf();
         $service = new WorkFolderService($repo);
 
         $unit = $service->create($workspace, WorkFolderType::TEAM, 'Équipe Nord', $user);
-        $client = $service->create($workspace, WorkFolderType::CLIENT, 'Acme', $user, parent: $unit);
+        $client = $service->create($workspace, WorkFolderType::PROJECT, 'Acme', $user, parent: $unit);
         $shoot = $service->create($workspace, WorkFolderType::PROJECT, 'Shoot', $user, parent: $client);
 
         self::assertSame([$unit, $client], $shoot->getAncestors());
-        self::assertSame($client, $shoot->getRootClient());
-        self::assertNull($unit->getRootClient());
+        self::assertSame($client, $shoot->getRootProject());
+        self::assertNull($unit->getRootProject());
     }
 
     /** @dataProvider misplacedFolders */
-    public function testATeamStaysAtTheTopAndAClientNeverSitsInAFolder(
+    public function testATeamStaysAtTheTop(
         WorkFolderType $type,
         WorkFolderType $parentType,
     ): void {
@@ -126,14 +107,13 @@ final class WorkFolderServiceTest extends TestCase
     public static function misplacedFolders(): iterable
     {
         yield 'team in a team' => [WorkFolderType::TEAM, WorkFolderType::TEAM];
-        yield 'team in a client' => [WorkFolderType::TEAM, WorkFolderType::CLIENT];
-        yield 'client in a project' => [WorkFolderType::CLIENT, WorkFolderType::PROJECT];
+        yield 'team in a project' => [WorkFolderType::TEAM, WorkFolderType::PROJECT];
     }
 
-    public function testSubfoldersNestWithoutLimitAndKeepTheirClient(): void
+    public function testSubfoldersNestWithoutLimitAndKeepTheirProject(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $client = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Acme', $user);
+        $client = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Acme', $user);
 
         $repo = $this->createMock(WorkFolderRepositoryInterface::class);
         $repo->method('add')->willReturnSelf();
@@ -147,8 +127,8 @@ final class WorkFolderServiceTest extends TestCase
         }
 
         self::assertSame($path, $folder->getAncestors());
-        self::assertSame($client, $folder->getRootClient());
-        self::assertSame($client, $client->getRootClient());
+        self::assertSame($client, $folder->getRootProject());
+        self::assertSame($client, $client->getRootProject());
         self::assertSame([], $client->getAncestors());
     }
 
@@ -166,14 +146,17 @@ final class WorkFolderServiceTest extends TestCase
         (new WorkFolderService($repo))->create($workspace, WorkFolderType::PROJECT, 'Nested', $user, parent: $foreign);
     }
 
-    public function testUnfiledBranchHasNoClient(): void
+    /** Lot 1 of « Projets » (18/11): a project at the top is a Projet, and what is under it are its folders. */
+    public function testAProjectAtTheTopIsAProjetAndItsFoldersAreNot(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $unfiled = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Internal launch', $user);
-        $child = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Drafts', $user))->setParent($unfiled);
+        $top = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Internal launch', $user);
+        $child = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Drafts', $user))->setParent($top);
 
-        self::assertNull($child->getRootClient());
-        self::assertSame([$unfiled], $child->getAncestors());
+        self::assertSame($top, $child->getRootProject());
+        self::assertTrue($top->isProjet());
+        self::assertFalse($child->isProjet());
+        self::assertSame([$top], $child->getAncestors());
     }
 
 }

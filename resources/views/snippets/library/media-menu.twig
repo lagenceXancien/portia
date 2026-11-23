@@ -67,7 +67,7 @@
                 {% include "snippets/montage-uses.twig" with {item: 'menu'} %}
             {% endif %}
             <li><button type="button" class="menu-item" @click="const item = menu; closeMenu(); openWorkFolderLinkModal(item)">
-                <i aria-hidden="true" class="ti ti-folder-plus"></i>{{ p__('button', 'Link to a folder') }}
+                <i aria-hidden="true" class="ti ti-folder-plus"></i>{{ p__('button', 'File in a project') }}
             </button></li>
             <template x-if="mediaCan(menu, 'share')">
                 <li><button type="button" class="menu-item" @click="shareMedia(menu)">
