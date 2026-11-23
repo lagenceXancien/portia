@@ -70,7 +70,7 @@
 					</button>
 				</div>
 
-				<span class="hidden sticky end-0 -ms-7 w-6 h-8 pointer-events-none max-sm:block bg-linear-to-l from-main to-transparent" x-show="more" aria-hidden="true"></span>
+				<button type="button" class="hidden sticky end-0 -ms-9 justify-end items-center w-9 h-8 max-sm:flex bg-linear-to-l from-main from-55% to-transparent text-content-dimmed hover:text-content" x-show="more" @click.stop="$el.parentElement.scrollBy({ left: 160, behavior: 'smooth' })" aria-label="{{ __('More options') }}"><i class="text-base ti ti-chevron-right"></i></button>
 			</div>
 
 			<div class="flex gap-2 items-center ms-auto shrink-0">

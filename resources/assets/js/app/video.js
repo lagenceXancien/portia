@@ -63,7 +63,7 @@ export function videoView() {
         workflow: null,
 
         /** The params surfaced as composer chips, in display order (V5). */
-        quickKeys: ['resolution', 'aspect_ratio', 'duration'],
+        quickKeys: ['aspect_ratio', 'duration'],
 
         // Getters: labels are translated when shown, once the catalogue has loaded.
         workflowTabs: [

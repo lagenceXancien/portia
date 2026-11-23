@@ -117,8 +117,8 @@
 				<template x-if="!attachmentsExpanded">
 					{% include "/snippets/composer-chips.twig" with {styles: styles|default(false)} %}
 				</template>
-					{# More to see on the right (review of #557): a short fade at the edge, gone at the end of the row. #}
-					<span class="hidden sticky end-0 -ms-7 w-6 h-8 pointer-events-none max-sm:block bg-linear-to-l from-main to-transparent" x-show="more" aria-hidden="true"></span>
+					{# More to see on the right (reviews of #557, #560): a « › » at the edge that scrolls the row, gone at its end. #}
+					<button type="button" class="hidden sticky end-0 -ms-9 justify-end items-center w-9 h-8 max-sm:flex bg-linear-to-l from-main from-55% to-transparent text-content-dimmed hover:text-content" x-show="more" @click.stop="$el.parentElement.scrollBy({ left: 160, behavior: 'smooth' })" aria-label="{{ __('More options') }}"><i class="text-base ti ti-chevron-right"></i></button>
 				</div>
 
 				<div class="flex gap-2 items-center ms-auto shrink-0">
