@@ -290,6 +290,17 @@ describe('agent turn inside the conversation', () => {
         expect(view.isRunning()).toBe(false);
     });
 
+    it('ends a check the engine refused for good, so it can be resumed (A.1.5)', () => {
+        const view = panel();
+        view.mission = { id: 'mission-1', status: 'reconciliation', execution_status: 'reconciliation', error: 'provider_resource_configuration_changed' };
+        expect(view.stalled()).toBe(true);
+        expect(view.isRunning()).toBe(false);
+        view.mission = { id: 'mission-1', status: 'reconciliation', error: 'anthropic_http_400' };
+        expect(view.stalled()).toBe(true);
+        view.mission = { id: 'mission-1', status: 'reconciliation', error: 'anthropic_http_503' };
+        expect(view.stalled()).toBe(false);
+    });
+
     it('explains an unavailable agent instead of answering as a plain chat', () => {
         const view = panel();
         view.attach({

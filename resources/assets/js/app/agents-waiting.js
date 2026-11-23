@@ -8,6 +8,7 @@
 import Alpine from 'alpinejs';
 import api from './api';
 import { __ } from '../base/translate';
+import { refusedForGood } from './agent-thread.js';
 
 const WHY = () => ({
     waiting_approval: __('Waits for your approval to go on.'),
@@ -65,7 +66,7 @@ export function agentsWaitingView() {
 
         yours() { return this.rows.filter((row) => WAITING.includes(row.status)); },
         // A check that ended on a provider's error is an end, not work in progress (A.1.5).
-        busy() { return this.rows.filter((row) => LIVE.includes(row.status) && !(row.status === 'reconciliation' && row.error)); },
+        busy() { return this.rows.filter((row) => LIVE.includes(row.status) && !(row.status === 'reconciliation' && refusedForGood(row.error))); },
         ended() { return this.rows.filter((row) => !WAITING.includes(row.status) && !this.busy().includes(row)); },
 
         initials(row) {
@@ -79,7 +80,7 @@ export function agentsWaitingView() {
 
         state(row) {
             if (WAITING.includes(row.status)) { return WHY()[row.status]; }
-            if (row.status === 'reconciliation' && !row.error) { return __('Portia is checking what was done'); }
+            if (row.status === 'reconciliation' && !refusedForGood(row.error)) { return __('Portia is checking what was done'); }
             if (LIVE.includes(row.status)) { return __('Working'); }
             if (row.status === 'succeeded') { return __('Done'); }
             if (row.status === 'cancelled') { return __('Stopped'); }
