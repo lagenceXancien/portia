@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // 10/11 — Wan 3.0 / Wan 3.0 Prime: references go to reference-to-video, which
 // has no start or end frame; the studio refuses both together before the
 // request leaves (VideoService::assertMediaInputsFit says the same server side).
-vi.mock('alpinejs', () => ({ default: { data: vi.fn() } }));
+vi.mock('alpinejs', () => ({ default: { data: vi.fn(), store: vi.fn(() => undefined) } }));
 vi.mock('../../resources/assets/js/app/api.js', () => ({
     default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
 }));
