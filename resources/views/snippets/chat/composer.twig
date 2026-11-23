@@ -246,7 +246,7 @@
 								</template>
 
 								{# Mode Image ou Vidéo : les réglages du Studio pour ce message, que le chat applique ou confie à l'Agent. #}
-								<template x-if="typeof $data.setStudioMode === 'function' && ({{ studio_mode|default(false) ? 'true' : 'false' }} || agents.length > 0) && !$store.privateMode?.active">
+								<template x-if="{{ studio_islands|default(true) ? 'true' : 'false' }} && typeof $data.setStudioMode === 'function' && ({{ studio_mode|default(false) ? 'true' : 'false' }} || agents.length > 0) && !$store.privateMode?.active">
 									<li>
 										<button type="button" class="menu-item" data-testid="{{ composer_testid }}-studio-toggle" @click="panel = 'studio'">
 											<i class="text-base ti" :class="studioMode === 'video' ? 'ti-movie' : 'ti-photo-video'" aria-hidden="true"></i>
@@ -648,6 +648,9 @@
 	</div>
 </form>
 
+{# Not in the floating panel of a Studio page (`studio_islands: false`, 23/11): the page is the Studio already, and
+   these two islands with their models, options and styles windows weighed ~100 KB of every Studio page. #}
+{% if studio_islands|default(true) %}
 {# Le mode Studio : le composant Image ou Vidéo du Studio lui-même, pas une copie. Ses modales
    portent le préfixe studio- (celles du chat gardent leurs noms) et ses pastilles vont dans le composeur. #}
 {% set studio_modal_prefix = 'studio-' %}
@@ -683,6 +686,7 @@
 	</div>
 </template>
 {% set studio_modal_prefix = '' %}
+{% endif %}
 
 {% include "/snippets/media-library-picker-modal.twig" with {picker_name: 'chat-library', picker_submit: __('Attach'), picker_heading: __('Your Library'),
 	picker_empty: __('Nothing of this type in your Library yet.'),
