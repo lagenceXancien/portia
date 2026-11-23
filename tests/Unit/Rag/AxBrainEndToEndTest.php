@@ -297,7 +297,7 @@ final class AxBrainEndToEndTest extends TestCase
         $site = new SharePointSiteConnectionEntity($workspace, $tenant, 'tenant.sharepoint.com,site,web', 'https://tenant.sharepoint.com/sites/team', $urls);
         $site->verify(SelectedGrantRole::WRITE, SelectedGrantRole::READ);
         $drive = new SharePointDriveSelectionEntity($site, 'drive-id', 'Documents', 'https://tenant.sharepoint.com/sites/team/Documents', $urls, 'root');
-        $binding = new SharePointBindingEntity(new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Client', $owner), $site, $drive, 'root', '/');
+        $binding = new SharePointBindingEntity(new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Client', $owner), $site, $drive, 'root', '/');
 
         // Pinecone side already provisioned for the workspace.
         $connection = new RagWorkspaceConnectionEntity($workspace);

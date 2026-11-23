@@ -31,7 +31,6 @@ use User\Infrastructure\UserModuleBootstrapper;
 use Microsoft\Infrastructure\MicrosoftModuleBootstrapper;
 use VisualStudio\Infrastructure\VisualStudioModuleBootstrapper;
 use Voice\Infrastructure\VoiceModuleBootstrapper;
-use Watch\Infrastructure\WatchModuleBootstrapper;
 use WorkFolder\Infrastructure\WorkFolderModuleBootstrapper;
 use Workspace\Infrastructure\WorkspaceModuleBootstrapper;
 
@@ -58,7 +57,6 @@ return [
     ImportModuleBootstrapper::class,
     StatModuleBootstrapper::class,
     WorkFolderModuleBootstrapper::class,
-    WatchModuleBootstrapper::class,
     ClientPresentationModuleBootstrapper::class,
     ProgressionModuleBootstrapper::class,
     VisualStudioModuleBootstrapper::class,

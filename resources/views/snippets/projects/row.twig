@@ -1,0 +1,22 @@
+{# A project as a row (lot 4, the list view and the phone, mockup « Téléphone, mes projets »): its latest creation,
+   its name, what it holds, when it changed. Inside an x-for: one root. #}
+<li x-data x-init="loadCard(project)" data-testid="project-row">
+	<a :href="project.href || `app/work-folders/${project.id}`" class="flex gap-3 items-center py-2.5 hover:no-underline">
+		<span class="flex overflow-hidden justify-center items-center rounded-xl size-13 shrink-0 bg-intermediate">
+			<template x-if="card(project).cover[0]?.image">
+				<img :src="card(project).cover[0].image" alt="" class="object-cover w-full h-full" loading="lazy">
+			</template>
+			<template x-if="!card(project).cover[0]?.image && card(project).cover[0]?.video">
+				<video :src="card(project).cover[0].video" class="object-cover w-full h-full" muted playsinline preload="metadata"></video>
+			</template>
+			<template x-if="!card(project).cover[0]?.image && !card(project).cover[0]?.video">
+				<i class="text-xl ti text-content-dimmed" :class="`ti-${card(project).cover[0]?.icon || 'folder'}`"></i>
+			</template>
+		</span>
+		<span class="flex flex-col min-w-0 grow">
+			<span class="font-semibold truncate" x-text="project.name"></span>
+			<span class="text-xs truncate text-content-dimmed" x-text="[cardMeta(project), accessText(project)].filter(Boolean).join(' · ')"></span>
+		</span>
+		<span class="text-xs text-content-dimmed shrink-0" x-text="dayText(project.updated_at || project.created_at)"></span>
+	</a>
+</li>

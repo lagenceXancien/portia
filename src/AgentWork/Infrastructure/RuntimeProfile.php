@@ -80,7 +80,7 @@ final class RuntimeProfile
      * ils passent devant le fichier du serveur (27/09). Plus rien à éditer sur
      * le serveur pour ouvrir les Agents à un espace.
      */
-    public const SETTINGS = ['stage', 'enabled', 'workspace_ids', 'stopped_workspace_ids'];
+    public const SETTINGS = ['stage', 'enabled', 'workspace_ids', 'stopped_workspace_ids', 'client_base'];
     /** Sans fichier AGENT_WORK_PROFILE, un serveur neuf part de ces valeurs. */
     private const DEFAULTS = ['worker_concurrency' => 2, 'poll_seconds' => 5, 'max_mission_seconds' => 900];
     public function configure(string $key, mixed $value, string $owner): void
@@ -89,13 +89,28 @@ final class RuntimeProfile
         $valid = match ($key) {
             'enabled' => is_bool($value),
             'stage' => in_array($value, self::STAGES, true),
+            // The base the workspaces' own Agents run on, per engine (14/11): an environment and its resources.
+            'client_base' => self::validBase($value),
             default => is_array($value) && array_is_list($value) && count($value) <= 1000
                 && array_filter($value, fn ($id) => !is_string($id) || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/Di', $id)) === [],
         };
         if (!$valid) { throw new MissionException('invalid_runtime_setting', 422); }
-        if (is_array($value)) { $value = array_values(array_unique(array_map('strtolower', $value))); }
+        if (is_array($value) && $key !== 'client_base') { $value = array_values(array_unique(array_map('strtolower', $value))); }
         if ($key === 'stage' && $value === 'production') { $this->assertProductionReady(); }
         $this->store($key, $value, $owner);
+    }
+    /** provider => {environment, resources}; an engine left out offers no Agent made from scratch. */
+    private static function validBase(mixed $value): bool
+    {
+        if (!is_array($value) || count($value) > 4) { return false; }
+        foreach ($value as $provider => $base) {
+            if (!in_array($provider, [\AgentWork\Domain\Provider::OPENAI, \AgentWork\Domain\Provider::ANTHROPIC], true) || !is_array($base)
+                || !is_string($base['environment'] ?? null) || !is_array($base['resources'] ?? [])
+                || count($base['resources'] ?? []) > 100 || array_filter($base['resources'] ?? [], static fn ($id) => !is_string($id)) !== []) {
+                return false;
+            }
+        }
+        return true;
     }
     private function store(string $key, mixed $value, string $owner): void
     {

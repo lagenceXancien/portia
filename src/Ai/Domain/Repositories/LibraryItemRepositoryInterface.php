@@ -168,6 +168,12 @@ interface LibraryItemRepositoryInterface extends RepositoryInterface
     public function excludeTemporary(): static;
 
     /**
+     * Only what counts as a creation (« Projets », 18/11): no note, no conversation without a message (the one the
+     * Editor opens beside a text). « N créations sans projet » and the picker list the same.
+     */
+    public function onlyCreations(): static;
+
+    /**
      * Keeps only the items created in the given private-mode session. A
      * session with no value matches nothing.
      *

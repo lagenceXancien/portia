@@ -1,11 +1,28 @@
-{# The folder's own action in the head bar: what it shows the client. #}
+{# A chat about this folder (14/11): its Agents work in it, the folder already joined. It goes back to the folder's
+   latest conversation, where its Agent left off; a new one when there is none (each click opened a new one). #}
+<template x-if="item && item.access?.capabilities?.create_child !== false">
+	<a
+		:href="`/app/chat?work_folder_id=${item.id}`"
+		@click.prevent="api.get('/library/conversations', { limit: 1, work_folder: item.id })
+			.then((response) => { const last = (response.data?.data || [])[0]; window.location.href = last ? `/app/chat/${last.id}` : $el.href; })
+			.catch(() => { window.location.href = $el.href; })"
+		class="flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium transition-colors hover:bg-intermediate"
+		data-testid="folder-chat-button">
+		<i class="ti ti-message-circle text-lg"></i>
+		<span class="hidden sm:inline">{{ p__('button', 'Discuss') }}</span>
+	</a>
+</template>
+
+{# The folder's profile, one click away (11/11): it was hidden among a dozen entries of « … ». #}
 <template x-if="item">
 	<button
 		type="button"
-		class="flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium transition-colors hover:bg-intermediate disabled:pointer-events-none disabled:opacity-40"
-		:disabled="loading.presentation"
-		@click="openPresentation()">
-		<i class="ti ti-presentation text-lg"></i>
-		<span class="hidden sm:inline">{{ p__('button', 'Present') }}</span>
+		class="flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium transition-colors hover:bg-intermediate"
+		:class="isPaneOpen('details') ? 'bg-intermediate text-content' : ''"
+		data-testid="folder-details-button"
+		:aria-pressed="isPaneOpen('details')"
+		@click="togglePane('details')">
+		<i class="ti ti-layout-sidebar-right text-lg"></i>
+		<span class="hidden sm:inline">{{ p__('button', 'Details') }}</span>
 	</button>
 </template>

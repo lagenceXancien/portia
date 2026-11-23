@@ -132,9 +132,31 @@
 
 		<div class="grid min-h-0 grid-rows-[1fr] mt-1 group-[.is-collapsed]/nav-section:grid-rows-[0fr] group-[.is-collapsed]/nav-section:mt-0">
 			<ul class="flex overflow-hidden flex-col gap-0.5">
+				{% if recents.api_type|default('') == 'conversations' %}
+					{# Chat V2 (23/11): conversations by project, then those without one; « All projects » closes the list. #}
+					<template x-for="group in recentGroups" :key="group.key">
+						<li data-testid="recents-project-group">
+							<h5 class="flex gap-1.5 items-center px-1 pt-2 pb-1 text-[11px] font-semibold tracking-wide uppercase text-intermediate-content-dimmed">
+								<i class="ti text-sm" :class="group.name ? 'ti-folder' : 'ti-message-circle'"></i>
+								<span class="truncate" x-text="group.name || `{{ __('Without a project')|e('js') }}`"></span>
+							</h5>
+							<ul class="flex flex-col gap-0.5">
+								<template x-for="i in group.items" :key="i.id">
+									{{ recents_row }}
+								</template>
+							</ul>
+						</li>
+					</template>
+					<li>
+						<a href="app/work-folders" class="flex justify-between items-center p-1 mt-1 text-xs rounded-lg text-intermediate-content-dimmed hover:text-intermediate-content hover:no-underline">
+							{{ __('All projects') }}<i class="ti ti-chevron-right"></i>
+						</a>
+					</li>
+				{% else %}
 				<template x-for="i in recentItems" :key="i.id">
 					{{ recents_row }}
 				</template>
+				{% endif %}
 
 				<template x-if="!loaded">
 					<li>

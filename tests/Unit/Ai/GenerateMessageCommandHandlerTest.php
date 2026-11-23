@@ -905,7 +905,8 @@ SQL);
                 self::assertStringContainsString('[D1]', implode('', $events));
             }
             if (!$interrupted) {
-                self::assertSame('Workspace knowledge', $conversation->getTitle()->value);
+                // Titled with the person's own words, never by the unapproved titling model (15/11).
+                self::assertSame('Read the synthetic fixture', $conversation->getTitle()->value);
             }
         } finally {
             if ($previous === null) { unset($_ENV['INTERNAL_KNOWLEDGE_MODELS']); }
@@ -923,6 +924,16 @@ SQL);
             'legacy interrupted answer' => [true, true, true],
             'legacy valid answer' => [true, false, true],
         ];
+    }
+
+    public function testAConversationTheTitlerMayNotReadIsTitledWithThePersonsOwnWords(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $conversation = Fixtures::conversation($workspace, $user);
+        self::assertNull(GenerateMessageCommandHandler::ownTitle($conversation));
+        Fixtures::userMessage($conversation, $user, "Crée-moi un Agent qui applique cette procédure de relance
+ des devis clients chaque lundi.");
+        self::assertSame('Crée-moi un Agent qui applique cette procédure de relance…', GenerateMessageCommandHandler::ownTitle($conversation));
     }
 
     public function testKnowledgeHistoryCannotBeSentToAnUnapprovedModel(): void

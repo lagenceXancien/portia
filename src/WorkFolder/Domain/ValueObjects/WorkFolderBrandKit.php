@@ -7,9 +7,9 @@ namespace WorkFolder\Domain\ValueObjects;
 use InvalidArgumentException;
 
 /**
- * A client's brand kit (t13, 28/09): what the video Agent must use exactly and never
+ * A Projet's brand kit (t13, 28/09; a client's until lot 1 of « Projets »): what the video Agent must use exactly and never
  * leave to a model — colors, typefaces, signature, legal lines, tone, and the real
- * files (logo, fonts, app screens, product photos) linked to the client folder.
+ * files (logo, fonts, app screens, product photos) linked to the Projet.
  */
 final class WorkFolderBrandKit
 {
@@ -85,10 +85,61 @@ final class WorkFolderBrandKit
         return $kit;
     }
 
+    /** The kit's logo, one of the project's images. */
+    public static function logoId(array $kit): ?string
+    {
+        foreach ($kit['files'] ?? [] as $file) {
+            if (($file['role'] ?? '') === 'logo') { return $file['id']; }
+        }
+        return null;
+    }
+
+    /**
+     * What « Avec le style du projet » adds to an image's or a video's prompt (lot 8 of « Projets »): the colours and
+     * the tone, and the logo when it rides along as a reference image. Empty when the kit says none of them.
+     */
+    public static function forPicture(array $kit, bool $withLogo = false): string
+    {
+        $parts = [];
+        if ($kit['colors'] ?? []) {
+            $parts[] = 'Use the brand colours ' . implode(', ', array_map(static fn (array $color): string => trim($color['name'] . ' ' . $color['hex']), $kit['colors']));
+        }
+        if (($kit['tone'] ?? '') !== '') { $parts[] = 'Mood: ' . rtrim($kit['tone'], ". \n"); }
+        if ($withLogo) { $parts[] = 'Place the brand logo from the reference image discreetly, unchanged'; }
+
+        return $parts === [] ? '' : implode('. ', $parts) . '.';
+    }
+
+    /**
+     * What « Avec le style du projet » asks of the Chat (lot 8 of « Projets »): the project's style in what it writes
+     * and in the prompts of what it makes. Empty when the kit holds nothing.
+     */
+    public static function forWriting(array $kit, string $project): string
+    {
+        $lines = [];
+        if ($kit['colors'] ?? []) {
+            $lines[] = '- Colours: ' . implode(', ', array_map(static fn (array $color): string => trim($color['name'] . ' ' . $color['hex']), $kit['colors']));
+        }
+        if (($kit['tone'] ?? '') !== '') { $lines[] = '- Tone: ' . $kit['tone']; }
+        if ($kit['fonts'] ?? []) { $lines[] = '- Typefaces: ' . implode(', ', $kit['fonts']); }
+        if (($kit['tagline'] ?? '') !== '') { $lines[] = '- Signature: « ' . $kit['tagline'] . ' »'; }
+        if (($kit['legal'] ?? '') !== '') { $lines[] = '- Legal lines, word for word: ' . $kit['legal']; }
+        if (($kit['instructions'] ?? '') !== '') { $lines[] = '- Instructions: ' . $kit['instructions']; }
+        if (($logo = self::logoId($kit)) !== null) {
+            $lines[] = '- Logo: the library image ' . $logo . '; where a tool takes a reference image, give it this one and ask to place it unchanged.';
+        }
+        if ($lines === []) {
+            return '';
+        }
+
+        return "The person turned on « With the project's style » for this message. Follow the style of the project « $project » "
+            . "in what you write and in the prompts of the images and videos you make:\n" . implode("\n", $lines);
+    }
+
     /** The kit as the Agent reads it, in French, with the file ids it mounts. */
     public static function describe(array $kit, string $client): string
     {
-        $lines = ["Kit de marque du client « $client » (à respecter exactement, jamais laissé à un modèle) :"];
+        $lines = ["Kit de marque du projet « $client » (à respecter exactement, jamais laissé à un modèle) :"];
         if ($kit['colors'] ?? []) { $lines[] = '- Couleurs : ' . implode(', ', array_map(fn ($c) => trim($c['name'] . ' ' . $c['hex']), $kit['colors'])); }
         if ($kit['fonts'] ?? []) { $lines[] = '- Polices : ' . implode(', ', $kit['fonts']); }
         if (($kit['tagline'] ?? '') !== '') { $lines[] = '- Signature : « ' . $kit['tagline'] . ' »'; }

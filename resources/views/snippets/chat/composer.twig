@@ -121,22 +121,27 @@
 			</div>
 		</template>
 
-		{# « @Rap » propose les Agents ; Entrée prend le premier (25/09, comme Atoms). #}
+		{# « @Rap » propose les Agents (25/09, comme Atoms). Chantier 5, lot 5.3 (maquette « Projet vide · appeler un
+		   Agent avec @ ») : un titre, une tuile et une ligne par Agent, ↑ ↓ pour choisir, Entrée pour valider. #}
 		<template x-if="!recording && mentionMatches().length">
 			<div class="relative -mb-4 w-full h-0">
-				<ul data-open class="w-72 menu menu-tl whitespace-normal" data-testid="{{ composer_testid }}-mentions">
-					<template x-for="agent in mentionMatches()" :key="agent.id">
-						<li>
-							<button type="button" class="menu-item" @mousedown.prevent @click="pickMention(agent)">
-								<x-avatar class="avatar-xs shrink-0" :title="agent.name" :src="agent.avatar"></x-avatar>
-								<span class="flex flex-col min-w-0">
-									<span class="truncate" x-text="agent.name"></span>
-									<span class="text-xs truncate text-content-dimmed" x-text="agent.role || agent.description || agent.usage"></span>
-								</span>
-							</button>
-						</li>
-					</template>
-				</ul>
+				<div data-open class="p-1.5 w-80 max-w-[calc(100vw-2rem)] menu menu-tl whitespace-normal" data-testid="{{ composer_testid }}-mentions">
+					<div class="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ __('Call an Agent') }}</div>
+					<ul>
+						<template x-for="(agent, index) in mentionMatches()" :key="agent.id">
+							<li>
+								<button type="button" class="gap-3 py-2 menu-item" :class="mentionPicked()?.id === agent.id && 'bg-intermediate'" @mousedown.prevent @mouseenter="mentionIndex = index" @click="pickMention(agent)">
+									<x-avatar class="rounded-[10px] size-8 shrink-0" :title="agent.name" :src="agent.avatar"></x-avatar>
+									<span class="flex flex-col min-w-0">
+										<span class="font-semibold truncate" x-text="agent.name"></span>
+										<span class="text-xs truncate text-content-dimmed" x-text="agent.role || agent.description || agent.usage"></span>
+									</span>
+								</button>
+							</li>
+						</template>
+					</ul>
+					<div class="px-2.5 pt-2 pb-1 mt-1 text-[11px] border-t border-line-super-dimmed text-content-dimmed">{{ __('↑ ↓ to choose · Enter to confirm') }}</div>
+				</div>
 			</div>
 		</template>
 
@@ -146,10 +151,12 @@
 					x-ref="prompt"
 					data-testid="{{ composer_testid }}-compose-input"
 					:value="prompt"
-					@input="prompt = $event.target.value"
-					:placeholder="isRecording ? `{{ __('Listening...')|e('html_attr') }}` : (agentWorking && composerRoute === 'agent' ? `{{ __('Add details to the ongoing work')|e('html_attr') }}` : (agentWorking && composerRoute === 'queue' ? `{{ __('Send after the work')|e('html_attr') }}` : (planDeclined ? `{{ __('Different idea? Type it here')|e('html_attr') }}` : (!conversation && $data.selectedAgent?.()?.description ? shortHint($data.selectedAgent().description) : (!conversation && $data.agentHint ? shortHint(agentHint) : `{{ __('Ask anything')|e('html_attr') }}`)))))"
+					@input="prompt = $event.target.value; mentionIndex = 0"
+					@keydown.up="mentionMatches().length && ($event.preventDefault(), mentionStep(-1))"
+					@keydown.down="mentionMatches().length && ($event.preventDefault(), mentionStep(1))"
+					:placeholder="isRecording ? `{{ __('Listening...')|e('html_attr') }}` : $data.placeholderText ? placeholderText : (agentWorking && composerRoute === 'agent' ? `{{ __('Add details to the ongoing work')|e('html_attr') }}` : (agentWorking && composerRoute === 'queue' ? `{{ __('Send after the work')|e('html_attr') }}` : (planDeclined ? `{{ __('Different idea? Type it here')|e('html_attr') }}` : (!conversation && $data.selectedAgent?.()?.description ? shortHint($data.selectedAgent().description) : (!conversation && $data.agentHint ? shortHint(agentHint) : `{{ __('Write to :name…')|replace({':name': option.site.name|default('Avatawork')})|e('html_attr') }}`)))))"
 					:disabled="isRecording || !canContinueConversation"
-					@keydown.enter="mentionMatches().length ? ($event.preventDefault(), pickMention(mentionMatches()[0])) : {{ chat_enabled ? 'enter($event)' : 'null' }}"
+					@keydown.enter="mentionMatches().length ? ($event.preventDefault(), pickMention(mentionPicked())) : {{ chat_enabled ? 'enter($event)' : 'null' }}"
 					@paste="paste"></x-composer-input>
 			</div>
 		</template>
@@ -167,13 +174,21 @@
 				@keydown.escape="panel && ($event.stopPropagation(), panel = null)">
 				<div class="relative">
 					<div data-testid="{{ composer_testid }}-plus-menu" class="w-80 max-w-[calc(100vw-2rem)] menu menu-tl max-h-[70vh] overflow-y-auto whitespace-normal" :data-open="['root', 'agent', 'studio'].includes(panel) ? '' : null">
+						{# Chantier 5, lot 5.2 (maquette « Projet vide · menu + ouvert ») : ce qu'on ajoute, puis le cadre du
+						   message (projet, Agent, Studio, assistant), puis l'astuce « @ ». #}
 						<template x-if="panel === 'root'">
 							<ul>
+								<template x-if="adapter && adapter.file_types.length > 0">
+									<li class="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed" role="presentation">{{ p__('heading', 'Add') }}</li>
+								</template>
 								<template x-if="adapter && adapter.file_types.length > 0">
 									<li>
 										<button type="button" class="menu-item" @click="panel = null; $refs.file.click()" :disabled="files.length >= maxFiles || !canContinueConversation">
 											<i class="text-base ti ti-paperclip" aria-hidden="true"></i>
-											<span>{{ __('Add files') }}</span>
+											<span class="flex flex-col min-w-0">
+												<span>{{ p__('button', 'Files') }}</span>
+												<span class="text-xs text-content-dimmed">{{ __('From the device') }}</span>
+											</span>
 										</button>
 									</li>
 								</template>
@@ -183,15 +198,19 @@
 									<li>
 										<button type="button" class="menu-item" data-testid="{{ composer_testid }}-library" @click="panel = null; openLibraryPicker({{ __('Images go to the chat and the Agent; videos and audio go to the Agent')|json_encode|e('html_attr') }})" :disabled="remainingAttachments() === 0 || !canContinueConversation">
 											<i class="text-base ti ti-photo" aria-hidden="true"></i>
-											<span>{{ __('Attach from Library') }}</span>
+											<span class="flex flex-col min-w-0">
+												<span>{{ __('Library') }}</span>
+												<span class="text-xs text-content-dimmed">{{ __('Your creations') }}</span>
+											</span>
 										</button>
 									</li>
 								</template>
 
+								<li class="pt-2 mt-1 border-t border-line-super-dimmed" role="presentation"><span class="block px-2.5 pb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('heading', 'For this message') }}</span></li>
 								<template x-if="!$store.privateMode?.active">
 									<li>
 										<button type="button" class="menu-item" data-testid="{{ composer_testid }}-work-folder-picker-open" @click="panel = null; openWorkFolderPicker()">
-											<i class="text-base ti" :class="workFolderLoading ? 'ti-loader-2 animate-spin' : (workFolder?.type === 'client' ? 'ti-building' : 'ti-folder')" aria-hidden="true"></i>
+											<i class="text-base ti" :class="workFolderLoading ? 'ti-loader-2 animate-spin' : 'ti-folder'" aria-hidden="true"></i>
 											<span class="flex flex-col min-w-0">
 												<span>{{ __('Work context') }}</span>
 												<span class="text-xs truncate text-content-dimmed" x-text="selectedWorkFolderId ? workFolderDisplayName() : {{ __('No folder')|json_encode|e('html_attr') }}"></span>
@@ -227,7 +246,7 @@
 								</template>
 
 								{# Mode Image ou Vidéo : les réglages du Studio pour ce message, que le chat applique ou confie à l'Agent. #}
-								<template x-if="typeof $data.setStudioMode === 'function' && ({{ studio_mode|default(false) ? 'true' : 'false' }} || agents.length > 0) && !$store.privateMode?.active">
+								<template x-if="{{ (studio_islands is not defined or studio_islands) ? 'true' : 'false' }} && typeof $data.setStudioMode === 'function' && ({{ studio_mode|default(false) ? 'true' : 'false' }} || agents.length > 0) && !$store.privateMode?.active">
 									<li>
 										<button type="button" class="menu-item" data-testid="{{ composer_testid }}-studio-toggle" @click="panel = 'studio'">
 											<i class="text-base ti" :class="studioMode === 'video' ? 'ti-movie' : 'ti-photo-video'" aria-hidden="true"></i>
@@ -254,6 +273,9 @@
 										</span>
 									</button>
 								</li>
+								<template x-if="showsAgentControls() && agents.length > 0">
+									<li class="px-2.5 pt-2 pb-1 mt-1 text-xs border-t border-line-super-dimmed text-content-dimmed" role="presentation">{{ __('Tip: type :key to call an Agent')|replace({':key': '<kbd class="px-1 font-semibold rounded border border-line">@</kbd>'})|raw }}</li>
+								</template>
 							</ul>
 						</template>
 
@@ -377,12 +399,15 @@
 				<template x-if="!attachmentsExpanded && !$store.privateMode?.active && selectedWorkFolderId">
 					<span class="flex items-center h-8 rounded-xl border border-line bg-line-dimmed text-sm min-w-0 max-w-56" data-testid="{{ composer_testid }}-work-folder-chip">
 						<button type="button" class="flex gap-1.5 items-center ps-2 min-w-0 h-full" @click="openWorkFolderPicker()" x-tooltip.raw="{{ __('Work context') }}">
-							<i class="ti" :class="workFolderLoading ? 'ti-loader-2 animate-spin' : (workFolder?.type === 'client' ? 'ti-building' : 'ti-folder')"></i>
+							<i class="ti" :class="workFolderLoading ? 'ti-loader-2 animate-spin' : 'ti-folder'"></i>
 							<span class="truncate" x-text="workFolderDisplayName()"></span>
 						</button>
 						<button type="button" class="flex items-center px-1.5 h-full text-content-dimmed hover:text-content" @click="clearWorkFolder()" :aria-label="`{{ __('Remove :name')|e('js') }}`.replace(':name', workFolderDisplayName())"><i class="ti ti-x"></i></button>
 					</span>
 				</template>
+
+				{# « Style du projet » (lot 8 of « Projets », mockup « Chat »): off until turned on. #}
+				{% include "/snippets/studio-style-chip.twig" with {shown: '!attachmentsExpanded && !$store.privateMode?.active && selectedWorkFolderId && projectStyle', model: 'withProjectStyle', name: 'workFolderDisplayName()', plan: 'chat'} %}
 
 				<template x-if="!attachmentsExpanded && showsAgentControls() && (selectedAgentId || agentPlanning || agentMode)">
 					<span class="flex items-center h-8 rounded-xl border border-line bg-line-dimmed text-sm min-w-0 max-w-64" data-testid="{{ composer_testid }}-agent-chip">
@@ -623,41 +648,19 @@
 	</div>
 </form>
 
-{# Le mode Studio : le composant Image ou Vidéo du Studio lui-même, pas une copie. Ses modales
-   portent le préfixe studio- (celles du chat gardent leurs noms) et ses pastilles vont dans le composeur. #}
-{% set studio_modal_prefix = 'studio-' %}
-{# Its price, as the Studio's box shows it (media-composer.twig): it follows the model and the settings chosen. #}
-{% set studio_cost %}
-	{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
-		<template x-if="generationEstimate() > 0">
-			<span class="flex gap-1 items-center ms-auto text-xs font-semibold shrink-0 text-content-dimmed" x-tooltip.raw="{{ __('Minimum credits required to use this model') }}">
-				<i class="text-base ti ti-coins"></i>
-				<x-credit data-empty-label="—" :data-value="generationEstimate()" format="{{ __(":count") }}"></x-credit>
-			</span>
-		</template>
-	{% endif %}
-{% endset %}
-<template x-if="$data.studioMode === 'image' && $data.studioServices?.image">
-	<div data-studio-island x-data="imagine(null, studioServices.image, null, { embedded: true })" x-init="batchOffered = false; refreshQuickParams()">
-		<template x-teleport="#{{ composer_testid }}-studio-slot">
-			<div data-studio-chips class="flex gap-2 items-center"><div class="min-w-0 grow">{% include "/snippets/composer-chips.twig" with {styles: true} %}</div>{{ studio_cost }}</div>
-		</template>
-		{% include "/snippets/studio-models-modal.twig" %}
-		{% include "/snippets/studio-options-modal.twig" with {references: false, cinema: false} %}
-		{% include "/snippets/studio-styles-modal.twig" %}
-	</div>
+{# Not in the floating panel of a Studio page (`studio_islands: false`, 23/11): the page is the Studio already, and
+   these two islands with their models, options and styles windows weighed ~100 KB of every Studio page. #}
+{% if (studio_islands is not defined or studio_islands) %}
+{# Chat V2 (23/11): the Image or Video studio of the Studio mode comes from /app/chat-studio-island the first time
+   the mode is chosen (snippets/chat/studio-island.twig), not with every Chat page: most visits never use it. The
+   answer is kept for the next switch. #}
+{% for kind in ['image', 'video'] %}
+<template x-if="$data.studioMode === '{{ kind }}' && $data.studioServices?.{{ kind }}">
+	<div x-init="(window.chatStudioIslands ??= {})['{{ kind }}:{{ composer_testid }}'] ??= fetch(new URL('app/chat-studio-island?kind={{ kind }}&slot={{ composer_testid|url_encode }}', document.baseURI), { credentials: 'same-origin' }).then(r => r.ok ? r.text() : Promise.reject(r.status));
+		window.chatStudioIslands['{{ kind }}:{{ composer_testid }}'].then(html => window.avataworkInsertMarkup($el, html)).catch(() => { delete window.chatStudioIslands['{{ kind }}:{{ composer_testid }}'] })"></div>
 </template>
-<template x-if="$data.studioMode === 'video' && $data.studioServices?.video">
-	<div data-studio-island x-data="video(null, studioServices.video, null, { embedded: true })" x-init="batchOffered = false; refreshQuickParams()">
-		<template x-teleport="#{{ composer_testid }}-studio-slot">
-			<div data-studio-chips class="flex gap-2 items-center"><div class="min-w-0 grow">{% include "/snippets/composer-chips.twig" with {styles: true} %}</div>{{ studio_cost }}</div>
-		</template>
-		{% include "/snippets/studio-models-modal.twig" %}
-		{% include "/snippets/studio-options-modal.twig" with {references: false, cinema: true} %}
-		{% include "/snippets/studio-styles-modal.twig" %}
-	</div>
-</template>
-{% set studio_modal_prefix = '' %}
+{% endfor %}
+{% endif %}
 
 {% include "/snippets/media-library-picker-modal.twig" with {picker_name: 'chat-library', picker_submit: __('Attach'), picker_heading: __('Your Library'),
 	picker_empty: __('Nothing of this type in your Library yet.'),

@@ -40,7 +40,7 @@ class UpdateWorkFolderItemRequestHandler extends WorkFolderItemsApi implements R
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $this->validator->validateRequest($request, [
-            'type' => 'string|in:note,task,artifact',
+            'type' => 'string|in:note,artifact',
             'title' => 'string',
             'body' => 'string',
             'is_done' => 'boolean',
