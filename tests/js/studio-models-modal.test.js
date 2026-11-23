@@ -10,6 +10,7 @@ vi.mock('../../resources/assets/js/base/toast.js', () => ({ toast: { show: vi.fn
 
 import Alpine from 'alpinejs';
 import { videoView } from '../../resources/assets/js/app/video.js';
+import { studioProjectStore } from '../../resources/assets/js/app/studio-project.js';
 
 /*
  * C3 (02/11): the real « models » modal, rendered by Twig, mounted on the
@@ -62,6 +63,8 @@ beforeEach(() => useStorage(memoryStorage()));
 beforeAll(() => {
     modalHtml = execFileSync('php', ['-r', render], { cwd: root, encoding: 'utf8' });
     window.Alpine = Alpine;
+    // As app/index.js does: the studio reads the page's project when it sends.
+    Alpine.store('studioProject', studioProjectStore());
     window.modal = { close: vi.fn(), open: vi.fn() };
     Element.prototype.scrollIntoView = vi.fn();
     videoView();
