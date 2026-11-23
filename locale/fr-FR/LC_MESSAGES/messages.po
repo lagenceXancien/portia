@@ -52487,3 +52487,6 @@ msgstr "Décrivez une scène, un mouvement ou un plan : le modèle le filme."
 msgctxt "nav"
 msgid "Voice"
 msgstr "Voix"
+
+msgid "More options"
+msgstr "Plus d'options"
