@@ -66,7 +66,8 @@ export function waitingStore() {
 
         /** The home replaces the Chat's welcome once something waits or runs. */
         shown() {
-            return this.loaded && (this.count() > 0 || this.runs.length > 0);
+            // Chat V2 (23/11): the Agents waiting for the person count too, as « Waits for you » shows them.
+            return this.loaded && (this.navCount() > 0 || this.runs.length > 0);
         },
 
         progress(run) {

@@ -4,9 +4,12 @@
 <div class="flex flex-col gap-6 w-full max-w-3xl text-start" data-testid="chat-home">
 	<div class="flex flex-col gap-1">
 		<h1>{{ __('Hello :name')|replace({ ':name': user.first_name|default('') }) }}</h1>
-		<p class="text-content-dimmed" x-show="$store.waiting.count() > 0"
-			x-text="($store.waiting.count() === 1 ? `{{ __('1 thing waits for your answer.')|e('js') }}` : `{{ __(':count things wait for your answer.')|e('js') }}`.replace(':count', $store.waiting.count())) + ' ' + `{{ __('Everything is settled here, without changing page.')|e('js') }}`"></p>
+		<p class="text-content-dimmed" x-show="$store.waiting.navCount() > 0"
+			x-text="($store.waiting.navCount() === 1 ? `{{ __('1 thing waits for your answer.')|e('js') }}` : `{{ __(':count things wait for your answer.')|e('js') }}`.replace(':count', $store.waiting.navCount())) + ' ' + `{{ __('Everything is settled here, without changing page.')|e('js') }}`"></p>
 	</div>
+
+	{# Chat V2 (23/11): the Agents waiting for the person, as « My tasks » shows them. #}
+	{% include "/snippets/my-tasks/agents-waiting.twig" with {in_home: true} %}
 
 	<template x-if="$store.waiting.count() > 0">
 		<section class="flex flex-col gap-2" aria-label="{{ p__('process', 'Yours') }}" data-testid="chat-home-yours">
