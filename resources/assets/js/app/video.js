@@ -1145,7 +1145,7 @@ export function videoView() {
             const frames = this.activeFramesConfig();
 
             if (!frames?.reference_tag) {
-                return __('Type a prompt here...');
+                return __('Describe the video to create');
             }
 
             if (frames.elements_also) {
