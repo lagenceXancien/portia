@@ -54,6 +54,8 @@ class EditorDocumentResource implements JsonSerializable
             'updated_at' => new DateTimeResource($document->getUpdatedAt()),
             'params' => $document->getRequestParams(),
             'title' => $document->getTitle(),
+            // Made with « Avec le style du projet » (lot 8 of « Projets »).
+            'project_style' => $document->getMeta('project_style') === true,
             'content' => $content,
             'preset' => $document->getPreset()
                 ? new PresetResource($document->getPreset())

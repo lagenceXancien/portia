@@ -14,11 +14,11 @@
       <i class="text-xl ti" :class="isSaving ? 'ti-cloud-upload' : 'ti-cloud-check'"></i>
     </span>
 
-    <button type="button" class="{{ icon_button }}" aria-label="{{ __('Cancel') }}" @click="undo()" :disabled="!canUndo" x-tooltip.raw="{{ __('Cancel') }}">
+    <button type="button" class="hidden md:flex {{ icon_button }}" aria-label="{{ __('Cancel') }}" @click="undo()" :disabled="!canUndo" x-tooltip.raw="{{ __('Cancel') }}">
       <i class="text-xl ti ti-arrow-back-up"></i>
     </button>
 
-    <button type="button" class="{{ icon_button }}" aria-label="{{ __('Redo change') }}" @click="redo()" :disabled="!canRedo" x-tooltip.raw="{{ __('Redo change') }}">
+    <button type="button" class="hidden md:flex {{ icon_button }}" aria-label="{{ __('Redo change') }}" @click="redo()" :disabled="!canRedo" x-tooltip.raw="{{ __('Redo change') }}">
       <i class="text-xl ti ti-arrow-forward-up"></i>
     </button>
 
@@ -31,11 +31,11 @@
         <div class="mb-2">
           <div class="flex items-center gap-2 rounded-xl border border-line-dimmed px-3 py-2">
             <i class="ti ti-search text-content-dimmed"></i>
-            <input type="search" class="min-w-0 grow border-0 bg-transparent p-0 text-sm outline-none ring-0 placeholder:text-content-dimmed" x-model="assetQuery" placeholder="{{ __('Filter folder blocks') }}">
+            <input type="search" class="min-w-0 grow border-0 bg-transparent p-0 text-sm outline-none ring-0 placeholder:text-content-dimmed" x-model="assetQuery" placeholder="{{ __('Search the project') }}">
           </div>
         </div>
 
-        <div class="px-2 pb-2 pt-1 text-xs font-medium uppercase tracking-wide text-content-dimmed">{{ __('Folder assets') }}</div>
+        <div class="px-2 pb-2 pt-1 text-xs font-medium uppercase tracking-wide text-content-dimmed">{{ __('In the project') }}</div>
         <div class="grid gap-1">
           <template x-for="asset in filteredAssets" :key="asset.id">
             <button type="button" class="menu-item items-start whitespace-normal" @click="insertAssetFromPicker(asset)">
@@ -77,7 +77,7 @@
       </div>
     </div>
 
-    <button type="button" class="{{ icon_button }}" aria-label="{{ __('See it as the client will') }}" @click="previewAsClient()" x-tooltip.raw="{{ __('See it as the client will') }}">
+    <button type="button" class="{{ icon_button }}" aria-label="{{ __('See it as they will') }}" @click="previewAsClient()" x-tooltip.raw="{{ __('See it as they will') }}">
       <i class="text-xl ti ti-eye"></i>
     </button>
 
@@ -180,13 +180,14 @@
           </template>
 
           <div x-show="comments.length === 0" class="px-1 py-2 text-sm text-content-dimmed">
-            {{ __('No client feedback yet.') }}
+            {{ __('No feedback yet.') }}
           </div>
         </div>
       </div>
     </div>
 
-    <div class="relative" x-data @click.outside="$refs.presentationHistoryMenu.removeAttribute('data-open')">
+    {# On a phone (375 px) the bar keeps adding, previewing, sending and comments; undo, redo and history wait for a wider screen. #}
+    <div class="hidden relative md:block" x-data @click.outside="$refs.presentationHistoryMenu.removeAttribute('data-open')">
       <button type="button" class="{{ icon_button }}" aria-label="{{ __('History') }}" @click="$refs.presentationHistoryMenu.toggleAttribute('data-open')" x-tooltip.raw="{{ __('History') }}">
         <i class="text-xl ti ti-history"></i>
       </button>

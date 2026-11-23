@@ -1,0 +1,29 @@
+{#
+	The permission choice of the connectors: Always allow (check), Needs approval (hand), Never (ban), and when
+	asked Read only (eye). One implementation for every « may it? » of Portia (14/11): connections, Composio apps,
+	the gestures and the access of an Agent.
+
+	Expected variables:
+	  - value : Alpine expression of the current choice ('always' | 'ask' | 'never' | 'read')
+	  - set   : Alpine expression run on click, where %s is the choice, e.g. "setPermission(tool, '%s')"
+	  - read  : true to offer « Read only » too (optional)
+	  - label : what is chosen, for screen readers (optional)
+#}
+{% set options = [
+	{v: 'always', icon: 'ti-circle-check', on: 'bg-main text-success shadow-sm', tip: __('Always allow')},
+	{v: 'ask', icon: 'ti-hand-stop', on: 'bg-main text-content shadow-sm', tip: __('Needs approval')},
+] %}
+{% if read|default(false) %}
+	{% set options = options|merge([{v: 'read', icon: 'ti-eye', on: 'bg-main text-content shadow-sm', tip: __('Read only')}]) %}
+{% endif %}
+{% set options = options|merge([{v: 'never', icon: 'ti-ban', on: 'bg-main text-failure shadow-sm', tip: __('Never allow')}]) %}
+<div class="flex gap-0.5 p-0.5 rounded-lg shrink-0 bg-intermediate" role="radiogroup"{% if label is defined %} aria-label="{{ label }}"{% endif %}>
+	{% for option in options %}
+		<button type="button" role="radio" class="flex justify-center items-center w-8 h-7 rounded-md"
+			:class="{{ value }} == '{{ option.v }}' ? '{{ option.on }}' : 'text-content-dimmed hover:text-content'"
+			:aria-checked="{{ value }} == '{{ option.v }}'" aria-label="{{ option.tip }}"
+			@click="{{ set|format(option.v) }}" x-tooltip.raw="{{ option.tip }}">
+			<i class="text-lg ti {{ option.icon }}"></i>
+		</button>
+	{% endfor %}
+</div>

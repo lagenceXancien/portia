@@ -1,0 +1,28 @@
+{#
+	« My tasks », A.1.2 (22/11): the Chat's Agents waiting for me, at the top of « To do »,
+	laid out like the decisions a process waits for. Each one opens its conversation,
+	where the Agent's card asks. Logic in js/app/agents-waiting.js.
+#}
+{# Also on the Chat's home (Chat V2, 23/11: `in_home`), where there is no « My tasks » view to follow. #}
+<div x-data="agentsWaiting" x-show="{{ in_home|default(false) ? 'true' : "view === 'todo'" }} && agents.length > 0" x-cloak>
+	<section class="flex flex-col gap-2 p-3 rounded-2xl bg-intermediate" data-testid="my-tasks-agents">
+		<div class="flex flex-wrap gap-x-2 gap-y-1 items-center px-1 text-sm">
+			<i class="text-base ti ti-robot text-content-dimmed"></i>
+			<span class="font-semibold">{{ p__('task-group', 'Agents waiting for you') }}</span>
+			<span class="text-content-dimmed" x-text="agents.length"></span>
+		</div>
+		<ul class="flex flex-col gap-1 text-sm">
+			<template x-for="agent in agents" :key="agent.id">
+				<li class="flex flex-wrap gap-3 items-center p-3 rounded-xl border bg-main border-line-dimmed">
+					<a :href="href(agent)" class="flex flex-col gap-0.5 min-w-0 text-start grow basis-56">
+						<span class="font-medium break-words" x-text="agent.agent_label || `{{ __('Agent')|e('js') }}`"></span>
+						<span class="text-xs text-content-dimmed" x-text="why(agent)"></span>
+						<span class="text-xs truncate text-content-dimmed" x-text="agent.prompt"></span>
+					</a>
+					<span class="inline-flex gap-1 items-center px-2 h-6 text-xs font-semibold rounded-lg shrink-0 bg-accent text-accent-content"><i class="ti ti-hand-finger"></i>{{ __('Your turn') }}</span>
+					<a :href="href(agent)" class="button button-sm"><i class="ti ti-message"></i>{{ p__('button', 'Open') }}</a>
+				</li>
+			</template>
+		</ul>
+	</section>
+</div>

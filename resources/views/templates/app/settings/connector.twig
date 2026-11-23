@@ -128,7 +128,7 @@
 					<dt class="text-xs font-semibold uppercase text-content-dimmed">{{ p__('label', 'Made by') }}</dt>
 					<dd class="mt-1">
 						<template x-if="connector.publisher.url">
-							<a :href="connector.publisher.url" target="_blank" rel="noopener noreferrer" class="inline-flex gap-1 items-center underline">
+							<a :href="connector.publisher.url" target="_blank" rel="noopener noreferrer" class="link">
 								<span x-text="connector.publisher.name"></span>
 								<i class="ti ti-arrow-up-right"></i>
 							</a>
@@ -183,19 +183,23 @@
 			<template x-if="connector.links && (connector.links.documentation || connector.links.support || connector.links.privacy)">
 				<div>
 					<dt class="text-xs font-semibold uppercase text-content-dimmed">{{ p__('label', 'More info') }}</dt>
-					<dd class="flex flex-col gap-1 items-start mt-1">
-						{% for key, label in {
-							documentation: p__('label', 'Documentation'),
-							support: p__('label', 'Support'),
-							privacy: p__('label', 'Privacy policy')
-						} %}
-							<template x-if="connector.links.{{ key }}">
-								<a :href="connector.links.{{ key }}" target="_blank" rel="noopener noreferrer" class="inline-flex gap-1 items-center underline">
-									{{ label }}
-									<i class="ti ti-arrow-up-right"></i>
-								</a>
-							</template>
-						{% endfor %}
+					<dd class="flex flex-col gap-2 mt-2">
+						{% for key, item in {
+								documentation: { label: p__('label', 'Documentation'), icon: 'ti-book' },
+								support: { label: p__('label', 'Support'), icon: 'ti-lifebuoy' },
+								privacy: { label: p__('label', 'Privacy policy'), icon: 'ti-shield-lock' }
+							} %}
+								<template x-if="connector.links.{{ key }}">
+									<a :href="connector.links.{{ key }}" target="_blank" rel="noopener noreferrer" class="ref-card">
+										<span class="ref-card-icon"><i class="ti {{ item.icon }}"></i></span>
+										<span class="min-w-0">
+											<span class="ref-card-title">{{ item.label }}</span>
+											<span class="ref-card-detail" x-text="(() => { try { return new URL(connector.links.{{ key }}).hostname } catch (e) { return '' } })()"></span>
+										</span>
+										<i class="ti ti-arrow-up-right"></i>
+									</a>
+								</template>
+							{% endfor %}
 					</dd>
 				</div>
 			</template>

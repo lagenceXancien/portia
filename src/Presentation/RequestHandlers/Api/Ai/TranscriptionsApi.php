@@ -33,6 +33,7 @@ class TranscriptionsApi extends AiServicesApi implements
         private Validator $validator,
         private Dispatcher $dispatcher,
         private ?\Presentation\Services\StudioFeatureGate $features = null,
+        private ?\Presentation\Services\ProjectFiling $filing = null,
     ) {
     }
 
@@ -47,6 +48,8 @@ class TranscriptionsApi extends AiServicesApi implements
         $this->features?->assert($ws, 'transcriber');
 
         $this->validateRequest($request);
+        // The project chosen on the Studio's page, checked before anything is generated (lot 2 of « Projets »).
+        $folder = $this->filing?->folder($request);
         // Once received, the meeting is transcribed and kept even if the tab closes meanwhile (t05).
         ignore_user_abort(true);
 
@@ -97,6 +100,8 @@ class TranscriptionsApi extends AiServicesApi implements
             );
         }
 
+
+        $this->filing?->file($folder, $transcription, $user);
 
         return new JsonResponse(new TranscriptionResource(
             $transcription

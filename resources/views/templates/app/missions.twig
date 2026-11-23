@@ -22,7 +22,7 @@
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {ref: 'selected', insights: '/snippets/details/missions.twig'} %}
+	{% include "/snippets/details.twig" with { type: __('Mission'), type_icon: 'ti-target',ref: 'selected', insights: '/snippets/details/missions.twig'} %}
 {% endblock %}
 
 {% block template %}
@@ -84,6 +84,7 @@
 								<div class="line-clamp-1" x-text="trigger.payload.label || trigger.payload.mission.prompt"></div>
 								<div class="mt-1 text-xs text-content-dimmed truncate" x-text="[trigger.payload.agent, trigger.payload.mission?.credit_cap && (Math.floor(trigger.payload.mission.credit_cap) + ' {{ __('credits per run')|e('js') }}'), triggerLabel(trigger)].filter(Boolean).join(' · ')"></div>
 								<div class="mt-1 text-xs text-failure" x-show="trigger.status === 'blocked' && trigger.payload.error" x-text="friendlyError({ code: trigger.payload.error })"></div>
+								<span class="mt-1 badge whitespace-nowrap md:hidden" :class="trigger.status === 'active' ? 'badge-success' : (trigger.status === 'blocked' ? 'badge-alert' : '')" x-text="label(trigger.status)"></span>
 								<div class="mt-1 text-xs text-content-dimmed" x-show="trigger.status === 'catchup_pending'">{{ __('The schedule was interrupted. Resuming will prepare a single run, without piling up the missed ones.') }}</div>
 							</div>
 						</div>

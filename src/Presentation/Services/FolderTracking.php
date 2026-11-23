@@ -16,7 +16,7 @@ use WorkFolder\Domain\Repositories\WorkFolderTaskRepositoryInterface;
 
 /**
  * The « Tracking » of a team or a client (trou n°10): every folder below it, however deep, that the viewer can read.
- * One row per direct child with its open, late and this week's tasks and this month's credits against its budget;
+ * One row per direct child with its open, late and this week's tasks and this month's credits;
  * the late and this week's tasks; and how many open tasks each person holds. Read by the page and by Agents.
  */
 class FolderTracking
@@ -178,7 +178,6 @@ class FolderTracking
             'late' => 0,
             'week' => 0,
             'credits' => 0.0,
-            'budget' => $child->getMonthlyCreditBudget(),
         ];
     }
 

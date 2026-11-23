@@ -38960,14 +38960,6 @@
           "maxCount": 2
         },
         {
-          "id": "d55646c7dfe86b48bda90006f048ef886193147e892408ce07d1ffde80b28d18",
-          "category": "violation:warning",
-          "file": "src/Presentation/RequestHandlers/Api/WorkFolders/Works/CreateWorkFolderWorkRequestHandler.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 150 characters",
-          "maxCount": 1
-        },
-        {
           "id": "d559a89c110648f3819f4e5654d9f53c1d3bc2d2f87ab3deeb1e3d87d38232a4",
           "category": "violation:warning",
           "file": "src/AgentWork/Application/MissionMedia.php",
@@ -43728,14 +43720,6 @@
           "maxCount": 6
         },
         {
-          "id": "ef7287e1e3fb7a9917ea4d6ca5678523d7a630016f99025c487ef8d615512ab5",
-          "category": "violation:warning",
-          "file": "src/Presentation/RequestHandlers/Api/WorkFolders/Works/CreateWorkFolderWorkRequestHandler.php",
-          "rule": "Generic.Files.LineLength.TooLong",
-          "message": "Line exceeds 120 characters; contains 170 characters",
-          "maxCount": 1
-        },
-        {
           "id": "ef7faf0d8966b872ef04b8ab91adf3d462a2c69dc03e101f8484b5dd5d1eb040",
           "category": "violation:warning",
           "file": "src/AgentWork/Infrastructure/Commands/CollectMissionEventsCommand.php",
@@ -47142,14 +47126,6 @@
           "file": "src/Presentation/RequestHandlers/ConnectorClientMetadataRequestHandler.php",
           "rule": "Unused Code Rules/UnusedFormalParameter",
           "message": "Avoid unused parameters such as '$request'.",
-          "maxCount": 1
-        },
-        {
-          "id": "04b10dffd920f1d4123958b228908c0a6946d0ad44e098526cd79f5371f388ae",
-          "category": "violation",
-          "file": "src/WorkFolder/Domain/Exceptions/WorkFolderWorkNotFoundException.php",
-          "rule": "Naming Rules/ShortVariable",
-          "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
           "maxCount": 1
         },
         {
@@ -59713,14 +59689,6 @@
           "maxCount": 1
         },
         {
-          "id": "464f92dc51b9afb0c1c6d168d8022e7e62df3d9e920470bdd7daedc847b7a8f4",
-          "category": "violation",
-          "file": "src/Presentation/RequestHandlers/Api/WorkFolders/Works/UpdateWorkFolderWorkRequestHandler.php",
-          "rule": "Clean Code Rules/StaticAccess",
-          "message": "Avoid using static access to class '/WorkFolder/Domain/ValueObjects/WorkFolderWorkPriority' in method 'handle'.",
-          "maxCount": 1
-        },
-        {
           "id": "465b19dff987fef6475bf2ceec0a1efed9c49de49ce85a1026f4f8afa2e46904",
           "category": "violation",
           "file": "src/Progression/Application/Services/PedagogicalPlanQualityGate.php",
@@ -60521,14 +60489,6 @@
           "maxCount": 1
         },
         {
-          "id": "4ac8d419afb99c941198c17290988cb3b53883b4386385204dc34e7b7fa5da52",
-          "category": "violation",
-          "file": "src/Presentation/RequestHandlers/Api/WorkFolders/Works/UpdateWorkFolderWorkRequestHandler.php",
-          "rule": "Clean Code Rules/StaticAccess",
-          "message": "Avoid using static access to class '/WorkFolder/Domain/ValueObjects/WorkFolderWorkState' in method 'handle'.",
-          "maxCount": 1
-        },
-        {
           "id": "4aca4934c760aefcafadb4740ac5a48cab197ed3185e87195c9684a78780824a",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/Connectors/ConnectorPresenter.php",
@@ -61222,14 +61182,6 @@
           "file": "src/Presentation/RequestHandlers/Api/Presets/CountPresetsRequestHandler.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Preset/Domain/ValueObjects/Status' in method 'handle'.",
-          "maxCount": 1
-        },
-        {
-          "id": "4e4590885edb21988bb1b963e1f663775715d6d66598b7c8fc3ee111b2ab6c24",
-          "category": "violation",
-          "file": "src/Presentation/RequestHandlers/Api/WorkFolders/Works/CreateWorkFolderWorkRequestHandler.php",
-          "rule": "Code Size Rules/CyclomaticComplexity",
-          "message": "The method handle() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -63161,14 +63113,6 @@
           "maxCount": 1
         },
         {
-          "id": "59caf97eed2fca00b3de10bed78d745760f000f1602a1ba7eb7310dbad1261a4",
-          "category": "violation",
-          "file": "src/Presentation/RequestHandlers/Api/WorkFolders/Works/CreateWorkFolderWorkRequestHandler.php",
-          "rule": "Clean Code Rules/StaticAccess",
-          "message": "Avoid using static access to class '/WorkFolder/Domain/ValueObjects/WorkFolderWorkState' in method 'handle'.",
-          "maxCount": 1
-        },
-        {
           "id": "59d7de671a785516051086ea3937434fca1d34d9b7e00635946bad999a38d9f8",
           "category": "violation",
           "file": "src/Ai/Infrastructure/AiModuleBootstrapper.php",
@@ -63254,14 +63198,6 @@
           "file": "src/Presentation/RequestHandlers/Api/WorkFolders/Tasks/ListWorkFolderTaskLinksRequestHandler.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Presentation/RequestHandlers/Api/CollectionCursorPagination' in method 'handle'.",
-          "maxCount": 1
-        },
-        {
-          "id": "5a3d026bb0d573fbec1cc2b44c4f987410326b3ba659103f6e3ad23682dbe7c0",
-          "category": "violation",
-          "file": "src/Presentation/RequestHandlers/Api/WorkFolders/Works/UpdateWorkFolderWorkRequestHandler.php",
-          "rule": "Code Size Rules/NPathComplexity",
-          "message": "The method handle() has an NPath complexity of <number>. The configured NPath complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -63406,14 +63342,6 @@
           "file": "src/Ai/Infrastructure/Services/CostCalculator.php",
           "rule": "Naming Rules/ConstantNamingConventions",
           "message": "Constant SIZE_1024x1024 should be defined in uppercase",
-          "maxCount": 1
-        },
-        {
-          "id": "5adb18812ffd54f85a7f68c3c04c781a6eba9a4a062f7f62ebe2f31236e71123",
-          "category": "violation",
-          "file": "src/Presentation/RequestHandlers/Api/WorkFolders/Works/CreateWorkFolderWorkRequestHandler.php",
-          "rule": "Design Rules/CouplingBetweenObjects",
-          "message": "The class CreateWorkFolderWorkRequestHandler has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
           "maxCount": 1
         },
         {
@@ -64233,14 +64161,6 @@
           "maxCount": 1
         },
         {
-          "id": "5f76e9eb25ee1d8bbb1bc461d51a69d9218478965a712b9484f1a760d49fed7f",
-          "category": "violation",
-          "file": "src/Presentation/RequestHandlers/Api/WorkFolders/Works/UpdateWorkFolderWorkRequestHandler.php",
-          "rule": "Design Rules/CouplingBetweenObjects",
-          "message": "The class UpdateWorkFolderWorkRequestHandler has a coupling between objects value of <number>. Consider to reduce the number of dependencies under <number>.",
-          "maxCount": 1
-        },
-        {
           "id": "5f78a690d67c066ec6fa1055a44d58733eb278b568498609add7b1813a5ca94d",
           "category": "violation",
           "file": "src/Presentation/RequestHandlers/Api/Library/UpdateItemRequestHandler.php",
@@ -64566,14 +64486,6 @@
           "file": "src/Billing/Domain/Entities/SubscriptionEntity.php",
           "rule": "Code Size Rules/ExcessiveClassComplexity",
           "message": "The class SubscriptionEntity has an overall complexity of <number> which is very high. The configured complexity threshold is <number>.",
-          "maxCount": 1
-        },
-        {
-          "id": "60f450230c4d0ec675d6b8b8784a49207611a171b75b304abda83169793bddfa",
-          "category": "violation",
-          "file": "src/Presentation/RequestHandlers/Api/WorkFolders/Works/CreateWorkFolderWorkRequestHandler.php",
-          "rule": "Code Size Rules/CyclomaticComplexity",
-          "message": "The method validateTimeline() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -65190,14 +65102,6 @@
           "file": "src/Microsoft/Infrastructure/SharePoint/GraphSharePointBrowser.php",
           "rule": "Code Size Rules/CyclomaticComplexity",
           "message": "The method children() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
-          "maxCount": 1
-        },
-        {
-          "id": "642b57a381004b8f402a4eea00da6fb45771ba12359acf344ff6008c48b71648",
-          "category": "violation",
-          "file": "src/Presentation/RequestHandlers/Api/WorkFolders/Works/UpdateWorkFolderWorkRequestHandler.php",
-          "rule": "Code Size Rules/CyclomaticComplexity",
-          "message": "The method validateTimeline() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
           "maxCount": 1
         },
         {
@@ -76801,14 +76705,6 @@
           "maxCount": 1
         },
         {
-          "id": "a1dcca2fa85c2ea23885af0f0d0c09c4e6358312b70cd0b9d32590353e628aa5",
-          "category": "violation",
-          "file": "src/WorkFolder/Infrastructure/Repositories/DoctrineOrm/WorkFolderWorkRepository.php",
-          "rule": "Naming Rules/ShortVariable",
-          "message": "Avoid variables with short names like $em. Configured minimum length is <number>.",
-          "maxCount": 1
-        },
-        {
           "id": "a1deabf38f29536861e1abb9603adbd74d0b18334aaf63a32bd554c0476d501a",
           "category": "violation",
           "file": "src/Ai/Infrastructure/Services/Anthropic/MessageHistoryBuilder.php",
@@ -78385,14 +78281,6 @@
           "maxCount": 1
         },
         {
-          "id": "a9f9334949e6e2e6a20bb8efebf17e49c1f6e9c33ced13da01f64b80660a201f",
-          "category": "violation",
-          "file": "src/Presentation/RequestHandlers/Api/WorkFolders/Works/ListWorkFolderWorksRequestHandler.php",
-          "rule": "Clean Code Rules/StaticAccess",
-          "message": "Avoid using static access to class '/WorkFolder/Domain/ValueObjects/WorkFolderWorkState' in method 'handle'.",
-          "maxCount": 1
-        },
-        {
           "id": "a9fb8c64447b8da7818d6d08c5f24ce141baaf8ea03a7dba244a3ebf0a8fdce5",
           "category": "violation",
           "file": "src/Dataset/Application/CommandHandlers/IndexDataUnitCommandHandler.php",
@@ -78502,14 +78390,6 @@
           "file": "src/Access/Application/Services/AccessGrantManager.php",
           "rule": "Clean Code Rules/MissingImport",
           "message": "Missing class import via use statement (line '<number>', column '<number>').",
-          "maxCount": 1
-        },
-        {
-          "id": "aa6da1c7d1777dfa218d412229c41f943cc2623e5ba0ea42d0ddf6629da888b4",
-          "category": "violation",
-          "file": "src/Presentation/RequestHandlers/Api/WorkFolders/Works/CreateWorkFolderWorkRequestHandler.php",
-          "rule": "Clean Code Rules/StaticAccess",
-          "message": "Avoid using static access to class '/WorkFolder/Domain/ValueObjects/WorkFolderWorkPriority' in method 'handle'.",
           "maxCount": 1
         },
         {
@@ -79958,14 +79838,6 @@
           "file": "src/Presentation/RequestHandlers/App/ListPresetsRequestHandler.php",
           "rule": "Clean Code Rules/StaticAccess",
           "message": "Avoid using static access to class '/Preset/Domain/ValueObjects/Status' in method 'categories'.",
-          "maxCount": 1
-        },
-        {
-          "id": "b1f4218310d4a03d12514547d944dc6a2fcc9e6287a12011267c6db9b6e39584",
-          "category": "violation",
-          "file": "src/WorkFolder/Domain/Repositories/WorkFolderWorkRepositoryInterface.php",
-          "rule": "Naming Rules/ShortVariable",
-          "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
           "maxCount": 1
         },
         {
@@ -81697,14 +81569,6 @@
           "maxCount": 1
         },
         {
-          "id": "bbda6a49d5f7bd64b4261d35c0de5490d133896ac5eba2d8057b756398d0d89d",
-          "category": "violation",
-          "file": "src/Presentation/RequestHandlers/Api/WorkFolders/Works/UpdateWorkFolderWorkRequestHandler.php",
-          "rule": "Code Size Rules/CyclomaticComplexity",
-          "message": "The method handle() has a Cyclomatic Complexity of <number>. The configured cyclomatic complexity threshold is <number>.",
-          "maxCount": 1
-        },
-        {
           "id": "bbe4114e11b94a1258f6523eeb4a5a8bd635a22bf65e23d6ca2fb71625ce7a43",
           "category": "violation",
           "file": "src/Ai/Infrastructure/Services/Editing/TimelineRenderer.php",
@@ -82606,14 +82470,6 @@
           "file": "src/AgentWork/Infrastructure/Chat/AgentToolProvider.php",
           "rule": "Clean Code Rules/IfStatementAssignment",
           "message": "Avoid assigning values to variables in if clauses and the like (line '<number>', column '<number>').",
-          "maxCount": 1
-        },
-        {
-          "id": "c03bf60577b5afbf173d5fb41a531440b4ed2fc1126ca3e212b3abea04869c96",
-          "category": "violation",
-          "file": "src/WorkFolder/Infrastructure/Repositories/DoctrineOrm/WorkFolderWorkRepository.php",
-          "rule": "Naming Rules/ShortVariable",
-          "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
           "maxCount": 1
         },
         {
@@ -84558,14 +84414,6 @@
           "file": "src/Presentation/RequestHandlers/Api/Missions/ListMontageDraftsRequestHandler.php",
           "rule": "Naming Rules/ShortVariable",
           "message": "Avoid variables with short names like $b. Configured minimum length is <number>.",
-          "maxCount": 1
-        },
-        {
-          "id": "cba2a65efdf12e3eb16782d2a30d6084074a5cf87094edb6fe1b53bade243229",
-          "category": "violation",
-          "file": "src/WorkFolder/Domain/Entities/WorkFolderWorkEntity.php",
-          "rule": "Naming Rules/ShortVariable",
-          "message": "Avoid variables with short names like $id. Configured minimum length is <number>.",
           "maxCount": 1
         },
         {

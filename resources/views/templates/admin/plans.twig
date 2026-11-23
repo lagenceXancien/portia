@@ -43,7 +43,8 @@ list("plans",
 	</div>
 
 	{# Filters #}
-	{% include "/snippets/filters.twig" with { 
+	{% include "/snippets/filters.twig" with {
+  search_placeholder: p__('placeholder', 'Search a plan'),
   total: __("Total :count plans"),
   filters: [
     {

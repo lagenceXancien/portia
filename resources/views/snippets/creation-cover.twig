@@ -1,0 +1,25 @@
+{# A creation without a picture, drawn as a soft grey illustration (Yves, 18/11, after his reference): two chat
+   bubbles for a conversation, a folded sheet for a text, a wave for a sound; the rest keeps its icon. `card` is the JS
+   name of a filedCard() (project-page.js); the styles are « .cover-art » in resources/assets/css/components.css.
+   One root: the x-if that holds it takes a single element. #}
+<span class="cover-art-tile">
+	<template x-if="{{ card }}.object === 'conversation'">
+		<span class="cover-art" aria-hidden="true">
+			<span class="cover-art-bubble cover-art-back"><i></i><i></i></span>
+			<span class="cover-art-bubble cover-art-front"><i></i><i></i></span>
+		</span>
+	</template>
+	<template x-if="{{ card }}.object !== 'conversation' && {{ card }}.kind === 'text'">
+		<span class="cover-art" aria-hidden="true">
+			<span class="cover-art-sheet"><i></i><i></i><i></i><i></i></span>
+		</span>
+	</template>
+	<template x-if="{{ card }}.kind === 'sound'">
+		<span class="cover-art" aria-hidden="true">
+			<span class="cover-art-wave">{% for height in [38, 70, 100, 62, 34] %}<i style="height: {{ height }}%"></i>{% endfor %}</span>
+		</span>
+	</template>
+	<template x-if="{{ card }}.object !== 'conversation' && {{ card }}.kind !== 'text' && {{ card }}.kind !== 'sound'">
+		<i class="text-3xl ti text-content-dimmed" :class="`ti-${ {{ card }}.icon }`"></i>
+	</template>
+</span>

@@ -8,6 +8,7 @@ use Doctrine\DBAL\ParameterType;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Query\Expr\Andx;
 use Doctrine\ORM\QueryBuilder;
 use Iterator;
 use Override;
@@ -121,6 +122,23 @@ class WorkFolderRepository extends AbstractRepository implements WorkFolderRepos
     }
 
     #[Override]
+    public function filterVisibleRoots(array $visibleIds): static
+    {
+        if ($visibleIds === []) {
+            return $this->filterRoot();
+        }
+
+        return $this->filter(static function (QueryBuilder $qb) use ($visibleIds) {
+            $qb->andWhere(self::ALIAS . '.parent IS NULL OR IDENTITY(' . self::ALIAS . '.parent) NOT IN (:visibleParents)')
+                ->setParameter(
+                    'visibleParents',
+                    array_map(static fn(Id $id): string => $id->getValue()->getBytes(), $visibleIds),
+                    \Doctrine\DBAL\ArrayParameterType::BINARY,
+                );
+        });
+    }
+
+    #[Override]
     public function filterNotTrashed(): static
     {
         return $this->filter(static function (QueryBuilder $qb) {
@@ -131,7 +149,17 @@ class WorkFolderRepository extends AbstractRepository implements WorkFolderRepos
     #[Override]
     public function filterTrashed(): static
     {
+        // Every list starts with « not deleted » (AbstractRepository): the trash asked for both and stayed
+        // empty (18/11). Only that condition goes; the workspace and the other filters already set stay.
         return $this->filter(static function (QueryBuilder $qb) {
+            $where = $qb->getDQLPart('where');
+            $parts = $where instanceof Andx ? $where->getParts() : array_filter([$where]);
+            $qb->resetDQLPart('where');
+            foreach ($parts as $part) {
+                if ((string) $part !== self::ALIAS . '.deletedAt IS NULL') {
+                    $qb->andWhere($part);
+                }
+            }
             $qb->andWhere(self::ALIAS . '.deletedAt IS NOT NULL');
         });
     }

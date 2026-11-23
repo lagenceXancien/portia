@@ -48,7 +48,8 @@ class Helper
             $r->item('app.build', $item);
         }
 
-        $item = new Item('/app/work-folders', p__('nav', 'Work folders'), 'folder');
+        // « Projets » (lot 4 of « Projets », 18/11).
+        $item = new Item('/app/work-folders', p__('nav', 'Projects'), 'folder');
         $r->item('app.build', $item);
 
         // Trou n°8: the open tasks I must do, every folder.

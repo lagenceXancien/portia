@@ -54,9 +54,6 @@ foreach (
         'resource_access_grant',
         'work_folder_closure',
         'access_migration_issue',
-        'watch',
-        'watch_run',
-        'watch_worker_heartbeat',
         'web_ingestion_job',
         'microsoft_tenant_connection',
         'microsoft_workspace_identity',
@@ -166,30 +163,6 @@ if (!$reservationColumns['request_fingerprint']->getNotnull()) {
 if (!isset($reservationColumns['provider_result'])) {
     throw new RuntimeException(
         'Fresh SQLite installation omitted durable provider results.'
-    );
-}
-
-$watchRunColumns = $schema->listTableColumns('watch_run');
-foreach (
-    [
-        'quota_period_start',
-        'provider_credits_reserved',
-        'provider_credits_committed',
-        'quota_status',
-        'quota_expires_at',
-        'quota_settled_at',
-    ] as $column
-) {
-    if (!isset($watchRunColumns[$column])) {
-        throw new RuntimeException(
-            'Fresh SQLite installation omitted watch_run.' . $column
-        );
-    }
-}
-$watchRunIndexes = $schema->listTableIndexes('watch_run');
-if (!isset($watchRunIndexes['idx_watch_run_monthly_quota'])) {
-    throw new RuntimeException(
-        'Fresh SQLite installation omitted the Watch monthly quota index.'
     );
 }
 

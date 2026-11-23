@@ -80,6 +80,8 @@ export function friendlyError(error) {
     if (code === 'agent_model_not_available' || code === 'model_not_in_plan') return __('This agent’s model isn’t available in this workspace. Choose another agent or ask for an update.');
     if (errors[code]) return __(errors[code]);
     // Une panne du fournisseur n'est ni un manque de crédits ni une erreur de la personne.
+    // A.1.5 (22/11): the engine refused the work as it started, or its setup changed meanwhile; resuming starts it again.
+    if (code === 'provider_resource_configuration_changed' || (typeof code === 'string' && /^(agents|anthropic)_http_(400|422)$/.test(code))) return __('The Agent’s engine refused to start this work. Resume it to start again.');
     if (typeof code === 'string' && /^(agents|anthropic)_http_(401|403)$/.test(code)) return __('This Agent’s engine refuses the connection. Your admin needs to check its key.');
     if (typeof code === 'string' && /^(agents|anthropic)_http_(429|5\d\d)$|_unavailable$|_timeout$/.test(code)) return __('The Agent’s service isn’t responding right now. Try again in a few minutes: nothing was charged for this failure.');
     return __('The request didn’t go through. Your input has been kept: you can try again.');

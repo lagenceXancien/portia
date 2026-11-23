@@ -460,7 +460,7 @@ final class SharePointEffectiveAccessServiceTest extends TestCase
             $site, 'drive-id', 'Documents',
             'https://tenant.sharepoint.com/sites/team/Documents', $urls,
         );
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Client', $owner);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Client', $owner);
         $binding = new SharePointBindingEntity($folder, $site, $drive, 'root', '/');
         $unit = new FileUnitEntity(new FileEntity(
             new Storage(PrivateStorageInterface::LOOKUP_KEY), new ObjectKey('sources/policy.pdf'),
