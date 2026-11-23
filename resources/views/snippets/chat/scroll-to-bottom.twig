@@ -1,7 +1,8 @@
+{# Under the composer's menus (.menu is z-20, 14/11: it covered the « + » menu); an arrow says where it goes. #}
 <button
 	type="button"
 	data-testid="chat-scroll-to-bottom"
-	class="absolute bottom-full left-1/2 z-50 flex justify-center items-center mb-2 rounded-2xl border -translate-x-1/2 size-9 border-line bg-main text-content-dimmed hover:text-content hover:shadow hover:border-line"
+	class="absolute bottom-full left-1/2 z-10 flex justify-center items-center mb-2 rounded-2xl border -translate-x-1/2 size-9 border-line bg-main text-content-dimmed hover:text-content hover:shadow hover:border-line"
 	x-show="showScrollButton"
 	x-cloak
 	x-transition.opacity
@@ -13,6 +14,6 @@
 	</template>
 
 	<template x-if="!getLastMessage()?.isProcessing">
-		<i class="text-xl ti ti-mouse"></i>
+		<i class="text-xl ti ti-arrow-down"></i>
 	</template>
 </button>

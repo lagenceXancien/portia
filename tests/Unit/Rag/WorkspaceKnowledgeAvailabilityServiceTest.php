@@ -123,7 +123,7 @@ final class WorkspaceKnowledgeAvailabilityServiceTest extends TestCase
             'https://tenant.sharepoint.com/sites/team/Documents',
             $urlPolicy,
         );
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Process', $owner);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Process', $owner);
         $binding = new SharePointBindingEntity($folder, $site, $drive, 'root', '/');
         $source = new SharePointSourceScopeEntity($binding, '7. PROCESS');
 

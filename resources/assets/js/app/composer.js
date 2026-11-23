@@ -3,6 +3,7 @@
 import { toolTemplates } from './templates.js';
 import { takeStudioPrompt } from './studio-handoff.js';
 import Alpine from 'alpinejs';
+import { studioProjectField } from './studio-project.js';
 import api from './api';
 import { toast } from '../base/toast';
 import { pins } from '../base/pin';
@@ -12,6 +13,7 @@ import { lastUsed } from './last-used';
 import { modelParamBindings } from './model-params';
 import { studioModelPickerBindings } from './model-picker';
 import { studioBatchBindings } from './studio-batch';
+import { libraryWorkFolderLinkBindings } from './library-work-folder-link';
 import {
     activeModelConfig as workflowActiveModelConfig,
     adapterDisplayName as workflowAdapterDisplayName,
@@ -34,6 +36,8 @@ export function composerView() {
         ...modelParamBindings(),
         ...studioModelPickerBindings(),
         ...studioBatchBindings(),
+        // Its creations' menu offers « Ranger dans un projet », like Image and Video (it called a window missing here).
+        ...libraryWorkFolderLinkBindings(),
 
         // Avatawork: the tab strip and the Créations feed. Music has no
         // templates, so the members below keep saying "no template".
@@ -317,7 +321,7 @@ export function composerView() {
             this.isProcessing = true;
             this.preview = null;
 
-            const data = { ...this.params, prompt: this.prompt, model: this.adapter.model.key };
+            const data = { ...this.params, prompt: this.prompt, model: this.adapter.model.key, ...studioProjectField(Alpine.store('studioProject')) };
             const configured = this.configuredParamKeys();
 
             if (configured.has('instrumental')) {

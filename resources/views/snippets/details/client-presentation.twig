@@ -6,7 +6,7 @@
 
 <div class="flex flex-col gap-4">
 	<div class="flex flex-col">
-		<span class="text-xs text-content-dimmed">{{ __('Folder presented') }}</span>
+		<span class="text-xs text-content-dimmed">{{ __('Project presented') }}</span>
 		<a :href="item.folder.href" class="flex gap-1 items-center text-sm hover:underline">
 			<i class="ti ti-folder"></i>
 			<span class="truncate" x-text="item.folder.name"></span>
@@ -19,7 +19,7 @@
 	</div>
 
 	<div class="flex flex-col">
-		<span class="text-xs text-content-dimmed">{{ __('Client approval') }}</span>
+		<span class="text-xs text-content-dimmed">{{ __('Approval') }}</span>
 		<span class="text-sm" x-text="reviewStatusLabel()"></span>
 	</div>
 </div>
@@ -30,7 +30,7 @@
 	<div class="grid grid-cols-2 gap-1">
 		{{ stats.tile(__('Opens'), 'analytics.link_opens || 0', 'ti-eye') }}
 		{{ stats.tile(__('Comments'), 'analytics.comments || 0', 'ti-message-circle') }}
-		{{ stats.tile(__('Contacts'), '`${analytics.recipients_opened || 0}/${analytics.recipients_sent || 0}`', 'ti-users') }}
+		{{ stats.tile(__('Recipients'), '`${analytics.recipients_opened || 0}/${analytics.recipients_sent || 0}`', 'ti-users') }}
 		{{ stats.tile(__('Exports'), '`${analytics.exports?.html || 0}/${analytics.exports?.pdf || 0}`', 'ti-download') }}
 	</div>
 </div>

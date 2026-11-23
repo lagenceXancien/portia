@@ -101,6 +101,22 @@ foreach ($documents as $surface => $filename) {
         }
     }
 
+    // What each change expects (la porte Portia, lot 3, 15/11): the fields its handler validates, read from
+    // its source, so an Agent writes them right the first time instead of guessing from the error.
+    foreach ($routes[$surface] as $path => $methods) {
+        foreach ($methods as $method => $handler) {
+            if ($method === 'get' || !is_array($document['paths'][$path][$method] ?? null)) {
+                continue;
+            }
+            $fields = handlerFields($handler);
+            if ($fields === []) {
+                unset($document['paths'][$path][$method]['x-avatawork-fields']);
+            } else {
+                $document['paths'][$path][$method]['x-avatawork-fields'] = $fields;
+            }
+        }
+    }
+
     $document['info']['version'] = '4.1.1';
     $document['x-avatawork-route-inventory'] = [
         'source' => 'Easy\\Router route attributes',
@@ -143,6 +159,34 @@ function openApiPath(string $path): string
     }
 
     return '/' . trim($normalized, '/');
+}
+
+/**
+ * The fields a handler validates: the `'name' => 'rules'` pairs of its validateRequest(...) calls.
+ * ponytail: a static read of the source; a handler that validates elsewhere gives none, and the Agent
+ * learns its fields from the route's error instead.
+ *
+ * @return array<string,string>
+ */
+function handlerFields(string $handler): array
+{
+    try {
+        $file = (new ReflectionClass($handler))->getFileName();
+    } catch (ReflectionException) {
+        return [];
+    }
+    $source = is_string($file) ? (string) file_get_contents($file) : '';
+    $fields = [];
+    if (preg_match_all('/validateRequest\(\s*\$[A-Za-z_]+\s*,\s*\[(.*?)\]\s*\)\s*;/s', $source, $calls)) {
+        foreach ($calls[1] as $rules) {
+            preg_match_all('/[\'"]([A-Za-z0-9_.*]+)[\'"]\s*=>\s*[\'"]([^\'"]*)[\'"]/', $rules, $pairs, PREG_SET_ORDER);
+            foreach ($pairs as [, $name, $rule]) {
+                $fields[$name] = $rule;
+            }
+        }
+    }
+
+    return $fields;
 }
 
 /** @return array<string,mixed> */

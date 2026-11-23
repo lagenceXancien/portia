@@ -202,12 +202,6 @@ $plan->setConfig(new PlanConfig([
         'is_enabled' => true,
         'temporary_chat' => false,
     ],
-    'watch' => [
-        'is_enabled' => true,
-        'active_watch_cap' => 10,
-        'monthly_provider_credit_cap' => 5,
-        'max_sources_per_run' => 10,
-    ],
     'memory' => [
         'is_enabled' => true,
         'max_memories_per_user' => 50,

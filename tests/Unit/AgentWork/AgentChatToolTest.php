@@ -257,7 +257,8 @@ final class AgentChatToolTest extends TestCase
         $this->definitions()->save($this->owner, ['status' => false, 'revision' => $this->store->get($this->agentId, 'platform')['revision']]
             + $this->store->get($this->agentId, 'platform')['payload'], 'off', $this->agentId);
 
-        self::assertSame([], iterator_to_array($this->provider()->getToolsForMessage($this->message('Bonjour'))));
+        // No Agent to call; a savoir-faire can still be written for the Agents to come (lot 7, 15/11).
+        self::assertSame([\AgentWork\Infrastructure\Chat\SavoirFaireSheetTool::KEY], array_keys(iterator_to_array($this->provider()->getToolsForMessage($this->message('Bonjour')))));
     }
 
     public function testMemoryWorkOnlyGoesToAClaudeAgentThatAllowsIt(): void

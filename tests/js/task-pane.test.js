@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it } from 'vitest';
-import { isDecision, isLate, modelOf, payloadOf, pickerValue, processKind } from '../../resources/assets/js/app/task-pane.js';
+import { isDecision, isLate, modelOf, payloadOf, pickerValue, processKind, questionAnswer, questionRows } from '../../resources/assets/js/app/task-pane.js';
 
 describe('task card (lot 1, 09/11)', () => {
     const task = {
@@ -50,6 +50,9 @@ describe('task card (lot 1, 09/11)', () => {
         expect(isDecision({ ...task, metadata: { ...task.metadata, process_kind: 'task' } })).toBe(false);
         expect(processKind({ metadata: { process_kind: 'choice' } })).toBe('');
         expect(processKind({})).toBe('');
+        // An approval an Agent asked for reads as one (14/11); its plain task is no decision.
+        expect(isDecision({ metadata: { agent_mission: 'm1', process_kind: 'approval' } })).toBe(true);
+        expect(processKind({ metadata: { agent_mission: 'm1' } })).toBe('');
     });
 
     it('is late only before today and while not done', () => {
@@ -67,16 +70,6 @@ describe('task card (lot 1, 09/11)', () => {
     });
 });
 
-describe('folder tab from the address (09/11)', async () => {
-    const { panelFromAddress } = await import('../../resources/assets/js/app/work-folder.js');
-
-    it('opens a known tab, else the folder default', () => {
-        expect(panelFromAddress('tasks', '?panel=processes')).toBe('processes');
-        expect(panelFromAddress('tasks', '?panel=nope')).toBe('tasks');
-        expect(panelFromAddress('tracking', '')).toBe('tracking');
-    });
-});
-
 describe('a run stopped by hand (09/11)', async () => {
     const { stoppedWithRun } = await import('../../resources/assets/js/app/work-folder.js');
 
@@ -88,24 +81,22 @@ describe('a run stopped by hand (09/11)', async () => {
     });
 });
 
-describe('a folder in four tabs (lot 3, 09/11)', async () => {
-    const { folderTabOf, isPastRun, panelFromAddress, runProgress } = await import('../../resources/assets/js/app/work-folder.js');
+describe('a project in three tabs (lot 3 of « Projets », 18/11)', async () => {
+    const { isPastRun, runProgress } = await import('../../resources/assets/js/app/work-folder.js');
+    const { projectTabFromAddress } = await import('../../resources/assets/js/app/project-page.js');
 
-    it('puts each panel under its tab', () => {
-        expect(folderTabOf('overview')).toBe('overview');
-        expect(folderTabOf('tasks')).toBe('tasks');
-        expect(['documents', 'canvas', 'memory', 'links'].map(folderTabOf)).toEqual(['contents', 'contents', 'contents', 'contents']);
-        expect(['processes', 'watches'].map(folderTabOf)).toEqual(['activity', 'activity']);
-        expect(folderTabOf('nonsense')).toBe('overview');
-    });
-
-    it('opens the overview first, and the former tabs where they went', () => {
-        expect(panelFromAddress('overview', '')).toBe('overview');
-        expect(panelFromAddress('overview', '?panel=tracking')).toBe('overview');
-        expect(panelFromAddress('overview', '?panel=consumption')).toBe('overview');
-        expect(panelFromAddress('overview', '?panel=activity')).toBe('processes');
-        expect(panelFromAddress('overview', '?panel=contents')).toBe('documents');
-        expect(panelFromAddress('overview', '?panel=links')).toBe('links');
+    it('opens a project on « Tout », and the old addresses of e-mails where their content went', () => {
+        expect(projectTabFromAddress('')).toBe('all');
+        expect(projectTabFromAddress('?tab=todo')).toBe('todo');
+        expect(projectTabFromAddress('?panel=tasks')).toBe('todo');
+        expect(projectTabFromAddress('?panel=memory')).toBe('know');
+        expect(['overview', 'documents', 'canvas', 'links', 'contents'].map((panel) => projectTabFromAddress(`?panel=${panel}`)))
+            .toEqual(['all', 'all', 'all', 'all', 'all']);
+        // The processes panel left with lot 11.4 of « Projets »: its address leads to « À faire », which says where they advance.
+        expect(projectTabFromAddress('?panel=processes')).toBe('todo');
+        expect(projectTabFromAddress('?tab=processes')).toBe('todo');
+        expect(projectTabFromAddress('?panel=activity')).toBe('todo');
+        expect(projectTabFromAddress('?tab=nonsense')).toBe('all');
     });
 
     it('reads how far a run has gone', () => {
@@ -122,5 +113,46 @@ describe('a folder in four tabs (lot 3, 09/11)', async () => {
         expect(isPastRun({ status: 'blocked' })).toBe(false);
         expect(isPastRun({ status: 'done' })).toBe(true);
         expect(isPastRun({ status: 'cancelled' })).toBe(true);
+    });
+});
+
+describe('an Agent asks in a task (17/11)', () => {
+    const task = {
+        id: 'q1',
+        status: 'todo',
+        metadata: { agent_question: {
+            mission_id: 'm1', operation_id: 'o1', fingerprint: 'fp',
+            question: 'Quelle adresse ?', options: ['Je l’écris', ''], multiple: false,
+            more_questions: [{ question: 'Quel budget ?', options: ['5 000 €', '10 000 €'], multiple: true }],
+        } },
+    };
+
+    it('shows each question with its answers, and sends what was picked or written', () => {
+        const rows = questionRows(task);
+        expect(rows.map((row) => [row.question, row.options, row.multiple])).toEqual([
+            ['Quelle adresse ?', ['Je l’écris'], false],
+            ['Quel budget ?', ['5 000 €', '10 000 €'], true],
+        ]);
+        expect(questionAnswer(task, rows)).toBeNull();
+        rows[0].text = '  12 rue des Jardins ';
+        rows[1].picked = ['5 000 €'];
+        expect(questionAnswer(task, rows)).toEqual({
+            fingerprint: 'fp', selected: [], text: '12 rue des Jardins', more: [{ selected: ['5 000 €'], text: '' }],
+        });
+        expect(questionRows({ metadata: {} })).toEqual([]);
+        expect(isDecision(task)).toBe(false);
+    });
+});
+
+describe('waitsForAnswer (17/11)', () => {
+    it('keeps a decision, an open Agent question and an open Agent task from being ticked', async () => {
+        const { waitsForAnswer } = await import('../../resources/assets/js/app/task-pane.js');
+        expect(waitsForAnswer({ status: 'todo', metadata: { process_run: 'r', process_kind: 'choice' } })).toBe(true);
+        expect(waitsForAnswer({ status: 'done', metadata: { process_run: 'r', process_kind: 'approval' } })).toBe(true);
+        expect(waitsForAnswer({ status: 'todo', metadata: { agent_question: { fingerprint: 'f' } } })).toBe(true);
+        expect(waitsForAnswer({ status: 'done', metadata: { agent_question: { fingerprint: 'f' } } })).toBe(false);
+        expect(waitsForAnswer({ status: 'todo', metadata: { agent_mission: 'm' } })).toBe(true);
+        expect(waitsForAnswer({ status: 'done', metadata: { agent_mission: 'm' } })).toBe(false);
+        expect(waitsForAnswer({ status: 'todo', metadata: {} })).toBe(false);
     });
 });

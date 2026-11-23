@@ -19,6 +19,7 @@ use Presentation\RequestHandlers\Api\Library\ReadItemRequestHandler;
 use Presentation\Response\JsonResponse;
 use Presentation\Security\CanonicalPublicUrl;
 use Presentation\ServerRequestHandler;
+use Presentation\Services\PortiaApi;
 use Presentation\Services\StudioModels;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -195,24 +196,11 @@ class StudioMcpRequestHandler extends Api implements RequestHandlerInterface
         }
     }
 
-    /**
-     * What may be read in Portia: the GET addresses of its own API inventory (docs/openapi.json) whose
-     * address or name holds every word asked for. An address with {braces} wants an id found by another.
-     */
+    /** What may be read in Portia, as the Agents' door finds it (PortiaApi). */
     private function readable(string $query): array
     {
-        $words = array_filter(preg_split('/[^a-z0-9]+/', strtolower($query)) ?: []);
-        $found = [];
-        foreach (json_decode((string) @file_get_contents($this->rootDir . '/docs/openapi.json'), true)['paths'] ?? [] as $path => $operations) {
-            $summary = $operations['get']['summary'] ?? null;
-            $text = strtolower($path . ' ' . $summary);
-            if ($summary === null || str_starts_with($path, '/mcp') || array_filter($words, fn ($word) => !str_contains($text, $word)) !== []) {
-                continue;
-            }
-            $found[] = ['path' => '/api' . $path, 'what' => $summary];
-        }
-
-        return array_slice($found, 0, 40);
+        return array_map(static fn (array $found): array => ['path' => $found['path'], 'what' => $found['what']],
+            (new PortiaApi($this->container, $this->rootDir))->find($query));
     }
 
     /**
@@ -221,34 +209,17 @@ class StudioMcpRequestHandler extends Api implements RequestHandlerInterface
      */
     private function read(ServerRequestInterface $request, string $path, array $query): array
     {
-        if (preg_match('#^/api/[A-Za-z0-9/_.-]+$#D', $path) !== 1 || str_contains($path, '..') || str_starts_with($path, '/api/mcp')) {
+        if (!PortiaApi::allowed($path)) {
             return self::text(['message' => 'path must be an address under /api/, as find_data gives them.'], true);
         }
-
-        $query = array_filter($query, 'is_scalar');
-        try {
-            // A request of its own, carrying only who asks: what the middlewares left on this one (its
-            // language, its route, its body) belongs to the MCP call, and misled the next route.
-            $response = $this->container->get(ServerRequestHandler::class)->handle(new \Laminas\Diactoros\ServerRequest(
-                serverParams: $request->getServerParams(),
-                uri: $request->getUri()->withPath($path)->withQuery(http_build_query($query)),
-                method: 'GET',
-                headers: array_filter([
-                    'X-Api-Key' => $request->getHeaderLine('X-Api-Key'),
-                    'X-Workspace-Id' => $request->getHeaderLine('X-Workspace-Id'),
-                    'Accept' => 'application/json',
-                ]),
-                queryParams: $query,
-            ));
-        } catch (Throwable) {
-            return self::text(['message' => 'Nothing can be read at this address.'], true);
+        $answer = (new PortiaApi($this->container, $this->rootDir))->get($path, $query, [
+            'X-Api-Key' => $request->getHeaderLine('X-Api-Key'),
+            'X-Workspace-Id' => $request->getHeaderLine('X-Workspace-Id'),
+        ], $request->getServerParams(), $request->getUri());
+        if ($answer['body'] === null) {
+            return self::text(['message' => 'Nothing can be read at this address.', 'status' => $answer['status']], true);
         }
-
-        $body = (string) $response->getBody();
-        // A page, a redirect or nothing at all is not data to read.
-        if ($body === '' || $response->getStatusCode() >= 300 || !str_contains($response->getHeaderLine('Content-Type'), 'json')) {
-            return self::text(['message' => 'Nothing can be read at this address.', 'status' => $response->getStatusCode()], true);
-        }
+        $body = $answer['body'];
         // ponytail: a long answer is cut, not paged; add a cursor argument if lists outgrow it.
         $cut = strlen($body) > 60000;
 

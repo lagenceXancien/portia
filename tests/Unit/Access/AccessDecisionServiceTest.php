@@ -115,7 +115,7 @@ final class AccessDecisionServiceTest extends TestCase
         [$workspaceOwner, $workspace] = Fixtures::userAndWorkspace();
         $resourceOwner = $this->member('resource-owner@example.test', $workspace);
         $colleague = $this->member('inheritance@example.test', $workspace);
-        $client = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Hidden client', $resourceOwner);
+        $client = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Hidden client', $resourceOwner);
         $project = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Shared project', $resourceOwner))
             ->setParent($client);
         $document = Fixtures::document($workspace, $resourceOwner, 'Inherited document')

@@ -20,6 +20,7 @@ use User\Domain\Entities\UserEntity;
 #[Route('/agents', RequestMethod::POST)]
 #[Route('/agents/count', RequestMethod::GET)]
 #[Route('/agents/catalogue', RequestMethod::GET)]
+#[Route('/agents/connector-actions', RequestMethod::GET)]
 #[Route('/agents/import', RequestMethod::GET)]
 #[Route('/agents/[uuid:id]', RequestMethod::GET)]
 #[Route('/agents/[uuid:id]', RequestMethod::PATCH)]
@@ -35,6 +36,7 @@ final class AgentDefinitionsRequestHandler extends AdminApi implements RequestHa
         private ?\Composio\Application\ComposioToolkits $toolkits = null,
         private ?\Composio\Infrastructure\Http\ComposioToolkitDirectory $directory = null,
         private ?\Presentation\Services\AssistantAvatarService $avatars = null,
+        private ?\AgentWork\Application\AgentConnectors $agentConnectors = null,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -52,6 +54,14 @@ final class AgentDefinitionsRequestHandler extends AdminApi implements RequestHa
                     $query = $request->getQueryParams();
                     $provider = ($query['provider'] ?? '') === Provider::ANTHROPIC ? Provider::ANTHROPIC : Provider::OPENAI;
                     return new JsonResponse($this->missions->import($user, (string) ($query['id'] ?? ''), $provider), headers: ['Cache-Control' => 'private, no-store']);
+                }
+                // The actions of one connector, for its sheet to tick (14/11).
+                if (str_ends_with($path, '/connector-actions')) {
+                    $toolkit = strtolower(trim((string) ($request->getQueryParams()['toolkit'] ?? '')));
+                    if ($this->agentConnectors === null || !in_array($toolkit, $this->toolkits?->available() ?? [], true)) {
+                        return new JsonResponse(['data' => []], headers: ['Cache-Control' => 'private, no-store']);
+                    }
+                    return new JsonResponse(['data' => $this->agentConnectors->actionsOf($toolkit)], headers: ['Cache-Control' => 'private, no-store']);
                 }
                 if (str_ends_with($path, '/catalogue')) { return new JsonResponse($this->catalogue($user, ($request->getQueryParams()['refresh'] ?? null) === '1'), headers: ['Cache-Control' => 'private, no-store']); }
                 return new JsonResponse($id ? $this->withWorkspaceLabels($this->agents->read($user, $id)) : ['data' => $this->agents->all($user)], headers: ['Cache-Control' => 'private, no-store']);
@@ -149,6 +159,14 @@ final class AgentDefinitionsRequestHandler extends AdminApi implements RequestHa
                 || (($payload['verification']['status'] ?? null) !== 'available')) { continue; }
             $choices[$provider . ':' . $model] = ['id' => $model, 'label' => $payload['label'] ?? $model, 'provider' => $provider, 'actions' => $this->actions($model)];
         }
+        // Two models under one name could not be told apart (14/11: « Claude Sonnet 5 » twice, one of them 5.5).
+        $names = array_count_values(array_map(static fn (array $choice): string => (string) $choice['label'], $choices));
+        foreach ($choices as &$choice) {
+            if (($names[(string) $choice['label']] ?? 0) > 1 && $choice['label'] !== $choice['id']) {
+                $choice['label'] .= ' (' . $choice['id'] . ')';
+            }
+        }
+        unset($choice);
 
         return array_values($choices);
     }
@@ -182,7 +200,6 @@ final class AgentDefinitionsRequestHandler extends AdminApi implements RequestHa
             'folder_context' => __('Looks through the folder’s context and keeps its sources.'),
             'knowledge' => __('Searches the folder’s documents and quotes them.'),
             'composio' => __('Acts in a connected application.'),
-            'work_system' => __('Writes in the work folder.'),
             'render_template' => __('Fills a document template.'),
             'sharepoint_folder' => __('Reads a SharePoint folder.'),
             'sharepoint_upload' => __('Saves a file to SharePoint.'),
