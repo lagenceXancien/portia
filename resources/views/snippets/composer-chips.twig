@@ -38,7 +38,7 @@
 	{# The tool: what the next generation does, which narrows the models. #}
 	<template x-if="visibleWorkflowTabs().length > 1 && !isTemplateLocked()">
 		<div class="relative shrink-0" @click.outside="openParam === 'workflow' && (openParam = null)">
-			<div class="w-max menu menu-tl peer" :data-open="openParam === 'workflow'" @click="openParam = null">
+			<div class="w-max menu menu-tl peer" x-anchored :data-open="openParam === 'workflow'" @click="openParam = null">
 				<ul>
 					<template x-for="tab in visibleWorkflowTabs()" :key="tab.key">
 						<li>
@@ -77,7 +77,7 @@
 			<template x-for="f in quickParamsList" :key="(adapter?.model?.key || '') + ':' + f.key">
 				<div class="relative shrink-0" @click.outside="openParam === f.key && (openParam = null)">
 					{# Formats add up (a batch, studio-batch.js): their menu stays open. #}
-					<div class="overflow-y-auto w-max menu menu-tl peer max-w-64 max-h-64" :data-open="openParam === f.key" @click="isFormatField(f) || (openParam = null)">
+					<div class="overflow-y-auto w-max menu menu-tl peer max-w-64 max-h-64" x-anchored :data-open="openParam === f.key" @click="isFormatField(f) || (openParam = null)">
 						<ul>
 							<template x-if="isFormatField(f)">
 								<li class="px-3 pt-1 pb-2 text-xs text-content-dimmed">{{ __('One or more formats') }}</li>
@@ -112,7 +112,7 @@
 
 			{# How many times the prompt runs: each run is its own creation (studio-batch.js). #}
 			<div class="relative shrink-0" x-show="batchOffered" @click.outside="openParam === 'batch' && (openParam = null)">
-				<div class="w-max menu menu-tl peer" :data-open="openParam === 'batch'" @click="openParam = null">
+				<div class="w-max menu menu-tl peer" x-anchored :data-open="openParam === 'batch'" @click="openParam = null">
 					<ul>
 						<li class="px-3 pt-1 pb-2 text-xs text-content-dimmed">{{ __('Run this prompt') }}</li>
 						<template x-for="times in [1, 2, 4, 8]" :key="times">
@@ -137,7 +137,7 @@
 				{# A style: a rendering added to the prompt at send time. #}
 				<template x-if="stylesEnabled()">
 					<div class="relative shrink-0" x-init="fetchStyles()" @click.outside="openParam === 'style' && (openParam = null)">
-						<div class="overflow-y-auto min-w-64 menu menu-tl peer max-h-80" :data-open="openParam === 'style'" @click="openParam = null">
+						<div class="overflow-y-auto min-w-64 menu menu-tl peer max-h-80" x-anchored :data-open="openParam === 'style'" @click="openParam = null">
 							<ul>
 								<li>
 									<button type="button" class="menu-item" @click="clearStyle()">
