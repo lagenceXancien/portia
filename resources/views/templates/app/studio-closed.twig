@@ -17,7 +17,8 @@
 		<h1 class="text-[18px] leading-6 font-semibold">{{ __(':studio is not open on your workspace yet')|replace({':studio': shown.name}) }}</h1>
 		<p class="text-[13px] leading-[19px] text-content-dimmed">{{ shown.purpose }} {{ __('The owner of the workspace can open it with their plan.') }}</p>
 		<div class="flex flex-wrap gap-2 justify-center mt-4">
-			{% if workspace is defined and workspace and user is defined and workspace.owner is defined and workspace.owner.id|default(null) == user.id|default('') %}
+			{# The page's context gives the owner as `owner_id` (as the navigation's upgrade link reads it). #}
+			{% if workspace is defined and workspace and user is defined and user and workspace.owner_id == user.id %}
 				<a href="app/billing" class="button button-sm button-outline">{{ p__('button', 'See the plans') }}</a>
 			{% endif %}
 			<a href="app/chat" class="button button-sm"><i class="ti ti-message-circle"></i>{{ p__('button', 'Ask the Chat') }}</a>
