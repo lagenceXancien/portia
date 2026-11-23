@@ -420,8 +420,9 @@ ul.info {
 /* Design system V2, chantier 2: the entries of the side bar. A line icon in
    the secondary colour; the active entry on white, its icon in the text
    colour, a soft shadow under it. */
+/* Yves, 23/11 (after ElevenLabs): the icon in the text colour, as heavy as its semibold label. */
 .nav-item .nav-item-icon {
-  @apply text-[17px] text-content-dimmed;
+  @apply text-[18px] text-content;
 }
 
 .nav-item.is-active {

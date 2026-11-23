@@ -56,7 +56,7 @@
 {% set active_menu = active_menu ?? null %}
 {# Design system V2 (chantier 2): 34 px rows, 13 px text, a line icon; the
    active entry sits on white with a soft shadow (navigation.css). #}
-{% set cls = 'flex items-center gap-1.5 px-1.5 min-h-[34px] rounded-[9px] text-[13px] font-medium transition hover:bg-intermediate lg:hover:bg-main hover:text-intermediate-content lg:hover:text-content lg:dark:hover:bg-[#040505]' %}
+{% set cls = 'flex items-center gap-1.5 px-1.5 min-h-[34px] rounded-[9px] text-[13px] font-semibold text-content transition hover:bg-intermediate lg:hover:bg-main hover:text-intermediate-content lg:hover:text-content lg:dark:hover:bg-[#040505]' %}
 {% set active = 'bg-main no-underline text-content font-semibold dark:bg-[#040505]' %}
 {% set line_icons = {} %}
 {% set lock = '' %}
@@ -142,16 +142,17 @@
 		{# Projects first: the App opens on them, the project is where the work starts (Yves, 23/11). #}
 		{% set primary_urls = ['/app/work-folders', '/app/chat', '/app/library', '/app/tasks', '/app/routines'] %}
 		{% set tool_urls = ['/app/processes', '/app/assistants', '/app/sources', '/app/coach'] %}
+		{# Icons that say what the entry does, after ElevenLabs (Yves, 23/11). #}
 		{% set line_icons = {
-			'/app/chat': 'message-circle',
-			'/app/work-folders': 'folder',
-			'/app/library': 'library',
-			'/app/tasks': 'checkbox',
-			'/app/routines': 'clock-play',
-			'/app/processes': 'sitemap',
-			'/app/assistants': 'user-square-rounded',
-			'/app/sources': 'file-stack',
-			'/app/coach': 'brand-codesandbox',
+			'/app/chat': 'message-dots',
+			'/app/work-folders': 'folders',
+			'/app/library': 'photo-video',
+			'/app/tasks': 'circle-check',
+			'/app/routines': 'repeat',
+			'/app/processes': 'route',
+			'/app/assistants': 'user-circle',
+			'/app/sources': 'books',
+			'/app/coach': 'school',
 			'/app/models': 'cpu'
 		} %}
 		{% set by_url = {} %}
