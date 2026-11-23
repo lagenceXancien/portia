@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
+use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Entities\MemoryEntity;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
@@ -210,6 +211,17 @@ final class InMemoryLibraryItemRepository implements LibraryItemRepositoryInterf
         );
 
         return $clone;
+    }
+
+    public function onlyCreations(): static
+    {
+        $this->items = array_filter(
+            $this->items,
+            static fn(AbstractLibraryItemEntity $item): bool => !$item instanceof MemoryEntity
+                && !($item instanceof ConversationEntity && iterator_count($item->getMessages(0, 1)) === 0)
+        );
+
+        return $this;
     }
 
     public function excludeTemporary(): static

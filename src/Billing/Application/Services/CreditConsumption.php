@@ -66,6 +66,34 @@ final class CreditConsumption
             $entries[] = self::entry((string) $row['discr'], $row);
         }
 
+        // Web pages imported into a folder, at what they cost to read and index, on the day they were last read.
+        // ponytail: a page read again counts its whole cost on that day; per-read rows if that matters.
+        $rows = $this->db->fetchAllAssociative(
+            "SELECT d.id, d.title, d.user_id, MIN(l.folder_id) work_folder_id, NULL deleted_at, d.used_credit_count credits,
+                    COALESCE(d.updated_at, d.created_at) at
+             FROM data_unit d JOIN work_folder_link l ON l.resource_id = d.id AND l.type = 'source'
+             WHERE d.workspace_id = ? AND d.used_credit_count > 0
+               AND COALESCE(d.updated_at, d.created_at) >= ? AND COALESCE(d.updated_at, d.created_at) < ?
+             GROUP BY d.id, d.title, d.user_id, d.used_credit_count, d.updated_at, d.created_at",
+            [$ws, $fromSql, $toSql], [ParameterType::BINARY]
+        );
+        foreach ($rows as $row) {
+            $entries[] = self::entry('source', $row);
+        }
+
+        // A presentation's first draft, written by the AI from its project (22/11), on the day it was made.
+        $rows = $this->db->fetchAllAssociative(
+            'SELECT id, title, user_id, folder_id work_folder_id, deleted_at, metadata, created_at at
+             FROM client_presentation WHERE workspace_id = ? AND created_at >= ? AND created_at < ?',
+            [$ws, $fromSql, $toSql], [ParameterType::BINARY]
+        );
+        foreach ($rows as $row) {
+            $row['credits'] = (float) ((json_decode((string) $row['metadata'], true) ?: [])['draft_credits'] ?? 0);
+            if ($row['credits'] > 0) {
+                $entries[] = self::entry('presentation', $row);
+            }
+        }
+
         // Agent works (routines included), at what they billed, in the folder they were given or their conversation's.
         $missions = $this->db->fetchAllAssociative(
             "SELECT id, owner_id, payload, created_at FROM agent_work_record
@@ -95,7 +123,8 @@ final class CreditConsumption
     }
 
     /**
-     * The periods the screens offer: this month (by default), last month, the last three months, everything.
+     * The periods the screens offer: this month (by default), last month, the last three months, the last 30 days
+     * (a project's window, lot 6 of « Projets »), everything.
      *
      * @return array{0: ?DateTimeImmutable, 1: ?DateTimeImmutable}
      */
@@ -107,6 +136,7 @@ final class CreditConsumption
         return match ($name) {
             'last_month' => [$month->modify('-1 month'), $month],
             'quarter' => [$month->modify('-2 months'), null],
+            'days30' => [$now->modify('-30 days')->setTime(0, 0), null],
             'all' => [null, null],
             default => [$month, null],
         };
@@ -121,6 +151,7 @@ final class CreditConsumption
             'video' => 'app/video/' . $entry['id'],
             'composition' => 'app/composer/' . $entry['id'],
             'transcription' => 'app/transcriber/' . $entry['id'],
+            'presentation' => 'app/presentations/' . $entry['id'],
             'agent', 'routine' => isset($entry['conversation_id']) ? 'app/chat/' . $entry['conversation_id'] : null,
             default => null,
         };
@@ -159,23 +190,27 @@ final class CreditConsumption
     }
 
     /**
-     * Sums by kind, by member and the costliest entries, for a list of entries (a folder's, or the workspace's).
+     * Sums by kind, by member, by month (newest first, lot 6 of « Projets ») and the costliest entries, for a list of
+     * entries (a folder's, or the workspace's).
      *
      * @param list<array> $entries
-     * @return array{total: float, trashed: float, by_kind: array<string,float>, by_member: array<string,float>, top: list<array>}
+     * @return array{total: float, trashed: float, by_kind: array<string,float>, by_member: array<string,float>, by_month: array<string,float>, top: list<array>}
      */
     public static function summary(array $entries, int $top = 10): array
     {
-        $out = ['total' => 0.0, 'trashed' => 0.0, 'by_kind' => [], 'by_member' => [], 'top' => []];
+        $out = ['total' => 0.0, 'trashed' => 0.0, 'by_kind' => [], 'by_member' => [], 'by_month' => [], 'top' => []];
         foreach ($entries as $e) {
             $out['total'] += $e['credits'];
             if ($e['trashed']) { $out['trashed'] += $e['credits']; }
             $out['by_kind'][$e['kind']] = ($out['by_kind'][$e['kind']] ?? 0) + $e['credits'];
             $member = $e['user_id'] ?? '';
             $out['by_member'][$member] = ($out['by_member'][$member] ?? 0) + $e['credits'];
+            $month = date('Y-m', $e['at']);
+            $out['by_month'][$month] = ($out['by_month'][$month] ?? 0) + $e['credits'];
         }
         arsort($out['by_kind']);
         arsort($out['by_member']);
+        krsort($out['by_month']);
         usort($entries, fn ($a, $b) => $b['credits'] <=> $a['credits']);
         $out['top'] = array_slice($entries, 0, $top);
 

@@ -13,7 +13,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-/** « Processes » (trou n°13): the workspace's processes, drawn as blocks joined by arrows. */
+/** « Processes » (trou n°13): the workspace's processes, read as a list and changed in the Chat. */
 #[Route(path: '/processes', method: RequestMethod::GET)]
 class ProcessesView extends AppView implements RequestHandlerInterface
 {

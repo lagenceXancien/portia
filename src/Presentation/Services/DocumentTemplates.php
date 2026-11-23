@@ -95,7 +95,7 @@ final class DocumentTemplates
         ], $this->adminEditable());
     }
 
-    /** The three the editor started with, the brief now able to fill itself from the client folder. */
+    /** The three the editor started with, the brief now able to fill itself from the project. */
     private function platform(): array
     {
         $title = fn (string $hint): array => ['type' => 'header', 'data' => ['text' => '', 'level' => 1, 'hint' => $hint]];
@@ -115,7 +115,7 @@ final class DocumentTemplates
                 $part(__('Budget and timeline')), $line(__('The budget, the key dates and the deadline.')),
                 $part(__('Deliverables')), $line(__('What will be delivered, one per line.')),
             ],
-            'instruction' => __('Fill this project brief from what the client folder holds: its context, goals, audience, budget, timeline and deliverables. Cite the source of each piece of information (document, task or note of the folder). Leave a part empty when the folder says nothing about it.'),
+            'instruction' => __('Fill this project brief from what the project holds: its context, goals, audience, budget, timeline and deliverables. Cite the source of each piece of information (document, task or note of the folder). Leave a part empty when the folder says nothing about it.'),
         ], [
             'key' => 'meeting',
             'icon' => 'ti-users',

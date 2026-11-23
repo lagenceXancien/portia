@@ -34,6 +34,7 @@ import { useConfirmation } from './visual-studio/confirmation-dialog.jsx';
 import { projectLocation } from './visual-studio/project-location.js';
 import { contextDate } from './visual-studio/context-date.js';
 import { studioResultHref } from './visual-studio/studio-link.js';
+import { fileInProject } from './studio-project.js';
 import { updateRunProgress } from './visual-studio/run-progress.js';
 import FlowRunProgress from './visual-studio/run-progress.jsx';
 import { ACTION_BUTTON, ADD_TILE, ICON_BUTTON, MEDIA_TILE, MODAL_CLOSE, ROW_ICON_BUTTON, TILE_REMOVE } from './visual-studio/v5.js';
@@ -4947,13 +4948,10 @@ function VisualStudioApp({ config }) {
         }
 
         try {
-            await api.post(`/work-folders/${folderId}/links`, {
-                type: 'library_item',
-                resource_id: resource.id,
-                title,
-            }, { errorHandler: false });
+            // Filed, not just linked: its access and credits follow it into the project (« Projets », 19/11).
+            await fileInProject(resource.id, folderId);
 
-            addRunLog('success', VS_LOCALE === 'fr' ? 'Sortie liée au dossier projet.' : 'Output linked to project folder.', {
+            addRunLog('success', VS_LOCALE === 'fr' ? 'Sortie rangée dans le projet.' : 'Output filed in the project.', {
                 folderId,
                 folderName: projectMetadataRef.current.work_folder_name || null,
                 kind,
@@ -7145,7 +7143,7 @@ function VisualStudioWorkFolderPickerModal({ activeFolderId, linkedWorkFolder, o
             .map((folder) => ({
                 badge: folder.typeLabel || (VS_LOCALE === 'fr' ? 'Dossier projet' : 'Project folder'),
                 description: folder.summary || '',
-                icon: folder.type === 'client' ? 'ti-building' : 'ti-folder',
+                icon: 'ti-folder',
                 meta: folder.parentName || '',
                 title: folder.name || formatWorkFolderOption(folder),
                 value: folder.id,
@@ -7155,7 +7153,7 @@ function VisualStudioWorkFolderPickerModal({ activeFolderId, linkedWorkFolder, o
             mapped.unshift({
                 badge: linkedWorkFolder.typeLabel || (VS_LOCALE === 'fr' ? 'Dossier projet' : 'Project folder'),
                 description: linkedWorkFolder.summary || '',
-                icon: linkedWorkFolder.type === 'client' ? 'ti-building' : 'ti-folder',
+                icon: 'ti-folder',
                 meta: linkedWorkFolder.parentName || '',
                 title: linkedWorkFolder.name || formatWorkFolderOption(linkedWorkFolder),
                 value: linkedWorkFolder.id,

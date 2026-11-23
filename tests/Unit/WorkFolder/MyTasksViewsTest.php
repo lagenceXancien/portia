@@ -27,7 +27,7 @@ class MyTasksViewsTest extends TestCase
     {
         [$me, $workspace] = Fixtures::userAndWorkspace();
         [$colleague] = Fixtures::userAndWorkspace();
-        $client = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Café Aurore', $me);
+        $client = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Café Aurore', $me);
         $folder = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Lancement', $me))->setParent($client);
 
         $tasks = new InMemoryWorkFolderTaskRepository();
