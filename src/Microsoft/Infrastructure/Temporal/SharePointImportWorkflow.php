@@ -8,7 +8,7 @@ use Generator;
 use Temporal\Activity\ActivityOptions;
 use Temporal\Common\RetryOptions;
 use Temporal\Workflow;
-use Watch\Infrastructure\Temporal\TemporalWorkflowRuntime;
+use Shared\Infrastructure\Temporal\TemporalWorkflowRuntime;
 
 final class SharePointImportWorkflow implements SharePointImportWorkflowInterface
 {

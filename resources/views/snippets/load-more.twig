@@ -11,10 +11,10 @@
     loading  name of the boolean that is true while a page is in flight
 #}
 <template x-if="hasMore('{{ tab }}')">
-	<div class="flex justify-center py-4" :class="{{ loading }} ? 'animate-pulse' : null">
-		<button type="button" class="text-sm font-semibold hover:underline disabled:pointer-events-none disabled:opacity-50"
-			:disabled="{{ loading }}" @click="loadTab('{{ tab }}')">
-			{{ p__('button', 'Load more') }}
-		</button>
+	<div class="flex justify-center py-4">
+		<button type="button" class="px-4 rounded-full button button-sm button-outline" :processing="{{ loading }}" :disabled="{{ loading }}" @click="loadTab('{{ tab }}')">
+					{% include "/snippets/spinner.twig" %}
+					<i class="ti ti-chevron-down" aria-hidden="true"></i>{{ p__('button', 'Load more') }}
+				</button>
 	</div>
 </template>

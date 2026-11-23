@@ -28,7 +28,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {
+	{% include "/snippets/details.twig" with { type: __('Meeting'), type_icon: 'ti-microphone',
 		ref: 'preview',
 		insights: '/snippets/details/transcriber.twig',
 	} %}
@@ -481,7 +481,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 	<modal-element name="meeting-tasks-modal">
 		<template x-if="taskDraft?.rows">
 			<x-form>
-				<form class="flex flex-col gap-6 modal min-h-96 md:!w-[min(46rem,calc(100%_-_3rem))]" @submit.prevent="createMeetingTasks()" @click="taskMenu = null">
+				<form class="flex flex-col gap-6 modal min-h-96 modal-l" @submit.prevent="createMeetingTasks()" @click="taskMenu = null">
 					<div class="flex gap-3 items-center">
 						<x-avatar icon="list-check"></x-avatar>
 						<div class="min-w-0 grow">
@@ -526,7 +526,7 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 										</ul>
 									</div>
 								</div>
-								<div class="w-44 shrink-0 [&_.input]:h-8 [&_.input]:border-transparent [&_.input]:bg-transparent [&_.input]:text-sm [&_.input:hover]:bg-line-dimmed">
+								<div class="w-44 shrink-0 [&_.input]:h-8 [&_.input]:border-transparent [&_.input]:bg-transparent [&_.input]:shadow-none [&_.input]:text-sm [&_.input:hover]:bg-line-dimmed">
 									<x-datepicker placeholder="{{ __('Due date')|e('html_attr') }}" :data-value="row.due_at || null" @change="row.due_at = $el.getValue() ? String($el.getValue()) : ''"></x-datepicker>
 								</div>
 							</li>
@@ -578,74 +578,28 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 		details: __('All associated content and files will be permanently removed. This action cannot be reverted once confirmed.')
 	} %}
 
-	<modal-element name="link-work-folder-modal">
-		<template x-if="preview">
-			<x-form>
-				<form class="flex flex-col gap-6 modal" @submit.prevent="linkWorkFolder(preview)">
-					<div class="flex justify-between items-center">
-						<h2 class="text-xl">{{ p__("heading", "Link to a folder") }}</h2>
-
-						{% include "snippets/modal-close.twig" %}
-					</div>
-
-					<div class="grid gap-4">
-						<div>
-							<label for="transcript-work-folder-link-folder">{{ p__('label', 'Folder') }}</label>
-							<select id="transcript-work-folder-link-folder" class="mt-2 input" required x-model="workFolderLink.folder_id" :disabled="isLoadingWorkFolders || workFolders.length === 0">
-								<option value="">{{ p__('input-value', 'Choose a folder') }}</option>
-
-								<template x-for="folder in workFolders" :key="folder.id">
-									<option :value="folder.id" x-text="[...(folder.ancestors || []).map((ancestor) => ancestor.name), folder.name].join(' / ')"></option>
-								</template>
-							</select>
-						</div>
-
-						<div>
-							<label for="transcript-work-folder-link-title">{{ p__('label', 'Title') }}</label>
-							<input id="transcript-work-folder-link-title" type="text" class="mt-2 input" required x-model="workFolderLink.title" placeholder="{{ __('e.g. Client interview, June 14') }}">
-						</div>
-
-						<template x-if="!isLoadingWorkFolders && workFolders.length === 0">
-							<div class="text-sm text-content-dimmed">
-								{{ __("Create a folder before linking this transcription.") }}
-							</div>
-						</template>
-					</div>
-
-					<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-						<a href="/app/work-folders" class="button button-outline justify-center w-full sm:w-auto">
-							{{ p__('button', 'Folders') }}
-						</a>
-
-						<button type="submit" class="button justify-center w-full sm:w-auto" :processing="isLinkingWorkFolder" :disabled="isLoadingWorkFolders || workFolders.length === 0 || !workFolderLink.folder_id || !workFolderLink.title">
-							{% include "/snippets/spinner.twig" %}
-							<span>{{ p__('button', 'Link') }}</span>
-						</button>
-					</div>
-				</form>
-			</x-form>
-		</template>
-	</modal-element>
+	{# « Ranger dans un projet » (lot 2 of « Projets »): the Library's window. #}
+	{% include "/snippets/library/work-folder-link-modal.twig" %}
 
 	<modal-element name="save-work-folder-memory-modal">
 		<template x-if="preview">
 			<x-form>
 				<form class="flex flex-col gap-6 modal" @submit.prevent="saveWorkFolderMemory(preview)">
 					<div class="flex justify-between items-center">
-						<h2 class="text-xl">{{ p__("heading", "Summarize to memory") }}</h2>
+						<h2 class="text-xl">{{ p__("heading", "Summarize for the project") }}</h2>
 
 						{% include "snippets/modal-close.twig" %}
 					</div>
 
 					<p class="text-sm text-content-dimmed">
-						{{ __("Avatawork will turn the raw transcript into a clear summary before adding it to the folder’s memory.") }}
+						{{ __("The transcript becomes a clear summary, added to the project’s « Good to know ».") }}
 					</p>
 
 					<div class="grid gap-4">
 						<div>
-							<label for="transcript-work-folder-memory-folder">{{ p__('label', 'Folder') }}</label>
+							<label for="transcript-work-folder-memory-folder">{{ p__('label', 'Project') }}</label>
 							<select id="transcript-work-folder-memory-folder" class="mt-2 input" required x-model="workFolderMemory.folder_id" :disabled="isLoadingWorkFolders || workFolders.length === 0">
-								<option value="">{{ p__('input-value', 'Choose a folder') }}</option>
+								<option value="">{{ p__('input-value', 'Choose a project') }}</option>
 
 								<template x-for="folder in workFolders" :key="folder.id">
 									<option :value="folder.id" x-text="[...(folder.ancestors || []).map((ancestor) => ancestor.name), folder.name].join(' / ')"></option>
@@ -707,7 +661,8 @@ transcriber({{ (transcription ?? null )|json_encode()|raw }}, {{ max_bytes|defau
 			</template>
 
 			<div x-show="!showPlayer()">
-				{% include "/snippets/audio-capture.twig" with {kinds: true} %}
+				{% include "/snippets/audio-capture.twig" with {kinds: true, project: true} %}
+				{% include "/snippets/studio-project-modal.twig" %}
 			</div>
 
 			{% include "/sections/footer.twig" %}

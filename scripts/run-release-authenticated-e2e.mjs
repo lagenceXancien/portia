@@ -161,8 +161,6 @@ try {
     AVATAWORK_E2E_DETERMINISTIC_AGENTS: '1',
     ACCESS_POLICY_MODE: 'enforce',
     AVATAWORK_E2E_DETERMINISTIC_AI: '1',
-    AVATAWORK_E2E_DETERMINISTIC_WATCH: '1',
-    WATCH_ORCHESTRATOR: 'local',
     JWT_TOKEN: jwtToken,
     BYOK_KEK_KEYRING: JSON.stringify({ 1: encryptionKey }),
     BYOK_KEK_CURRENT_VERSION: '1',
@@ -350,12 +348,14 @@ function runPlaywright(playwrightCli, project, environment) {
     child.stdout.on('data', chunk => { testOutput.push(String(chunk)); process.stdout.write(chunk); });
     child.stderr.on('data', chunk => { testOutput.push(String(chunk)); process.stderr.write(chunk); });
     let error;
+    // Ten minutes for a release; a longer replay of one file (AVATAWORK_E2E_GREP) may ask for more.
+    const limitMinutes = Number(process.env.AVATAWORK_E2E_PROJECT_MINUTES) || 10;
     const timeout = setTimeout(() => {
       error = new Error(
-        `Playwright project "${project}" exceeded the 10 minute timeout.`,
+        `Playwright project "${project}" exceeded the ${limitMinutes} minute timeout.`,
       );
       child.kill();
-    }, 600_000);
+    }, limitMinutes * 60_000);
 
     child.once('error', (spawnError) => {
       error = spawnError;

@@ -61,6 +61,7 @@ list("/library/memories",
 
 		{# Filters #}
 		{% include "/snippets/filters.twig" with {
+	  search_placeholder: p__('placeholder', 'Search a memory'),
 	  total: __("Total :count saved memories"),
 	  sort: [
 	    {

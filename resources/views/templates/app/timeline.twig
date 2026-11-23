@@ -29,7 +29,7 @@
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {ref: 'data', insights: '/snippets/details/timeline.twig'} %}
+	{% include "/snippets/details.twig" with { type: __('Film'), type_icon: 'ti-movie',ref: 'data', insights: '/snippets/details/timeline.twig'} %}
 	{% include "/snippets/timeline/panel.twig" %}
 {% endblock %}
 

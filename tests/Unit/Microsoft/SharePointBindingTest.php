@@ -85,7 +85,7 @@ final class SharePointBindingTest extends TestCase
         );
         $otherFolder = new WorkFolderEntity(
             $other->createWorkspace(new Name('Other workspace')),
-            WorkFolderType::CLIENT,
+            WorkFolderType::PROJECT,
             'Other folder',
         );
         $this->expectException(DomainException::class);
@@ -394,7 +394,7 @@ final class SharePointBindingTest extends TestCase
             'https://tenant.sharepoint.com/sites/team/Documents',
             $urls,
         ) : null;
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Client folder');
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Client folder');
         return [$site, $drive, $folder];
     }
 }

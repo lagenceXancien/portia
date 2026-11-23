@@ -109,6 +109,9 @@
                     "404": {
                         "description": "Workspace not visible to the caller"
                     }
+                },
+                "x-avatawork-fields": {
+                    "enabled": "required|boolean"
                 }
             }
         },
@@ -159,6 +162,9 @@
                     "404": {
                         "description": "Workspace not visible to the caller"
                     }
+                },
+                "x-avatawork-fields": {
+                    "query": "required|string|min:1|max:4000"
                 }
             }
         },
@@ -255,6 +261,10 @@
                     "403": {
                         "description": "Workspace manager permission missing"
                     }
+                },
+                "x-avatawork-fields": {
+                    "tenant_id": "required|uuid",
+                    "channel": "required|string|in:assisted,self_service"
                 }
             }
         },
@@ -385,6 +395,9 @@
                     "404": {
                         "description": "Connection not visible"
                     }
+                },
+                "x-avatawork-fields": {
+                    "role": "required|string|in:viewer,editor,manager"
                 }
             },
             "delete": {
@@ -554,6 +567,12 @@
                     "404": {
                         "description": "Connection not visible"
                     }
+                },
+                "x-avatawork-fields": {
+                    "site_id": "required|string|max:255",
+                    "mode": "required|string|in:delegated,service",
+                    "role": "required|string|in:read,write",
+                    "confirmation": "sometimes|nullable|string|max:64"
                 }
             }
         },
@@ -653,6 +672,9 @@
                     "404": {
                         "description": "Connection not visible"
                     }
+                },
+                "x-avatawork-fields": {
+                    "site": "required|string|max:2048"
                 }
             }
         },
@@ -732,6 +754,10 @@
                     "200": {
                         "description": "Drive selected after ownership/type checks"
                     }
+                },
+                "x-avatawork-fields": {
+                    "drive_id": "required|string|max:255",
+                    "root_item_id": "string|max:255"
                 }
             }
         },
@@ -820,6 +846,12 @@
                     "404": {
                         "description": "Workspace resource not visible"
                     }
+                },
+                "x-avatawork-fields": {
+                    "work_folder_id": "required|uuid",
+                    "folder_item_id": "nullable|string|max:255",
+                    "display_path": "required|string|max:1024",
+                    "include_subfolders": "sometimes|boolean"
                 }
             }
         },
@@ -970,6 +1002,9 @@
                     "404": {
                         "description": "Site not visible"
                     }
+                },
+                "x-avatawork-fields": {
+                    "confirmation": "required|string|in:DISCONNECT"
                 }
             }
         },
@@ -1050,6 +1085,9 @@
                     "404": {
                         "description": "Binding not visible"
                     }
+                },
+                "x-avatawork-fields": {
+                    "confirmation": "required|string|in:UNBIND"
                 }
             }
         },
@@ -1090,6 +1128,9 @@
                     "200": {
                         "description": "Connection revoked"
                     }
+                },
+                "x-avatawork-fields": {
+                    "confirmation": "required|string|in:DISCONNECT"
                 }
             }
         },
@@ -1149,6 +1190,11 @@
                     "404": {
                         "description": "Target not visible"
                     }
+                },
+                "x-avatawork-fields": {
+                    "scope": "required|string|in:identity,connection,workspace,platform",
+                    "target_id": "sometimes|uuid",
+                    "reason": "required|string|min:8|max:160"
                 }
             }
         },
@@ -2737,6 +2783,13 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "name": "required|string",
+                    "locale": "required|string",
+                    "gender": "required|string",
+                    "file": "required|uploaded_file",
+                    "consent": "required|integer|in:1"
                 }
             }
         },
@@ -3636,6 +3689,16 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "name": "required|string|max:64",
+                    "expertise": "sometimes|nullable|string|max:128",
+                    "description": "sometimes|nullable|string|max:255",
+                    "instructions": "sometimes|nullable|string|max:32000",
+                    "avatar": "sometimes|nullable|string",
+                    "visibility": "integer|in:0,1,2",
+                    "model": "sometimes|nullable|string",
+                    "category_id": "sometimes|nullable|uuid"
                 }
             }
         },
@@ -7475,7 +7538,10 @@
                 ],
                 "x-apidog-folder": "Account",
                 "x-apidog-status": "released",
-                "x-run-in-apidog": "https://app.apidog.com/web/project/584488/apis/api-10320720-run"
+                "x-run-in-apidog": "https://app.apidog.com/web/project/584488/apis/api-10320720-run",
+                "x-avatawork-fields": {
+                    "id": "required|uuid"
+                }
             },
             "post": {
                 "summary": "Set Workspace",
@@ -7501,6 +7567,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "id": "required|uuid"
                 }
             }
         },
@@ -7981,7 +8050,10 @@
                 ],
                 "x-apidog-folder": "Workspaces",
                 "x-apidog-status": "released",
-                "x-run-in-apidog": "https://app.apidog.com/web/project/584488/apis/api-8307287-run"
+                "x-run-in-apidog": "https://app.apidog.com/web/project/584488/apis/api-8307287-run",
+                "x-avatawork-fields": {
+                    "name": "required|string|max:50"
+                }
             }
         },
         "/workspaces/{id}": {
@@ -8188,7 +8260,18 @@
                 ],
                 "x-apidog-folder": "Workspaces",
                 "x-apidog-status": "released",
-                "x-run-in-apidog": "https://app.apidog.com/web/project/584488/apis/api-8308586-run"
+                "x-run-in-apidog": "https://app.apidog.com/web/project/584488/apis/api-8308586-run",
+                "x-avatawork-fields": {
+                    "name": "string|max:50",
+                    "owner_id": "sometimes|uuid",
+                    "address": "sometimes|array",
+                    "team_label_singular": "sometimes|nullable|string|max:40",
+                    "team_label_plural": "sometimes|nullable|string|max:40",
+                    "openai_api_key_action": "sometimes|string|in:replace,delete",
+                    "openai_api_key": "sometimes|string|max:1024",
+                    "anthropic_api_key_action": "sometimes|string|in:replace,delete",
+                    "anthropic_api_key": "sometimes|string|max:1024"
+                }
             },
             "get": {
                 "summary": "Read Workspace",
@@ -8260,6 +8343,17 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "name": "string|max:50",
+                    "owner_id": "sometimes|uuid",
+                    "address": "sometimes|array",
+                    "team_label_singular": "sometimes|nullable|string|max:40",
+                    "team_label_plural": "sometimes|nullable|string|max:40",
+                    "openai_api_key_action": "sometimes|string|in:replace,delete",
+                    "openai_api_key": "sometimes|string|max:1024",
+                    "anthropic_api_key_action": "sometimes|string|in:replace,delete",
+                    "anthropic_api_key": "sometimes|string|max:1024"
                 }
             }
         },
@@ -8432,7 +8526,10 @@
                 ],
                 "x-apidog-folder": "Workspaces",
                 "x-apidog-status": "released",
-                "x-run-in-apidog": "https://app.apidog.com/web/project/584488/apis/api-8308608-run"
+                "x-run-in-apidog": "https://app.apidog.com/web/project/584488/apis/api-8308608-run",
+                "x-avatawork-fields": {
+                    "email": "required|email"
+                }
             }
         },
         "/workspaces/{wid}/invitations/{id}": {
@@ -8875,6 +8972,11 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "payout_method": "string|in:",
+                    "paypal_email": "string|email",
+                    "bank_requisites": "string"
                 }
             },
             "post": {
@@ -8901,6 +9003,11 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "payout_method": "string|in:",
+                    "paypal_email": "string|email",
+                    "bank_requisites": "string"
                 }
             }
         },
@@ -8929,6 +9036,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "email": "required|email",
+                    "password": "required|string|max:128"
                 }
             },
             "post": {
@@ -8955,6 +9066,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "email": "required|email",
+                    "password": "required|string|max:128"
                 }
             }
         },
@@ -8983,6 +9098,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "current_password": "required|string|max:128",
+                    "password": "required|string|min:8|max:128"
                 }
             },
             "post": {
@@ -9009,6 +9128,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "current_password": "required|string|max:128",
+                    "password": "required|string|min:8|max:128"
                 }
             }
         },
@@ -9283,6 +9406,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "input": "required|string"
                 }
             }
         },
@@ -9377,6 +9503,23 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "model": "required|string",
+                    "prompt": "string",
+                    "tags": "string",
+                    "instrumental": "boolean",
+                    "duration": "integer",
+                    "music_length_ms": "integer",
+                    "style": "string",
+                    "negative_prompt": "string",
+                    "seed": "integer",
+                    "output_format": "string",
+                    "force_instrumental": "boolean",
+                    "respect_sections_durations": "boolean",
+                    "duration_seconds": "numeric",
+                    "prompt_influence": "numeric",
+                    "loop": "boolean"
                 }
             }
         },
@@ -9433,6 +9576,13 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "mode": "required|string",
+                    "voice_id": "required|string",
+                    "file": "required|uploaded_file",
+                    "label": "sometimes|nullable|string|max:255",
+                    "consent": "required|integer|in:1"
                 }
             }
         },
@@ -9461,6 +9611,12 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "model": "required_without:preset|string",
+                    "preset": "nullable|uuid",
+                    "source_image_id": "sometimes|uuid",
+                    "source_image_file_id": "sometimes|uuid"
                 }
             }
         },
@@ -9499,6 +9655,21 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "model": "required|string",
+                    "content": "sometimes|string|max:100000",
+                    "quote": "sometimes|string|max:100000",
+                    "reasoning": "sometimes",
+                    "comments": "sometimes",
+                    "assistant_id": "sometimes|uuid",
+                    "parent_id": "sometimes|uuid",
+                    "work_folder_id": "sometimes|uuid",
+                    "authorization_mode": "sometimes|string|max:20",
+                    "answers": "sometimes",
+                    "files": "sometimes|array",
+                    "files.*": "uploaded_file",
+                    "recording": "sometimes|uploaded_file"
                 }
             }
         },
@@ -9527,6 +9698,12 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "prompt": "required|string",
+                    "voice_id": "required|string",
+                    "model": "sometimes|nullable|string",
+                    "visual_studio_node": "sometimes|nullable|string"
                 }
             }
         },
@@ -9555,6 +9732,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "file": "required|uploaded_file",
+                    "model": "sometimes|nullable|string"
                 }
             }
         },
@@ -9583,6 +9764,12 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "model": "required_without:preset|string",
+                    "preset": "nullable|uuid",
+                    "source_video_id": "sometimes|uuid",
+                    "source_audio_id": "sometimes|uuid"
                 }
             }
         },
@@ -9611,6 +9798,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "file": "required|uploaded_file"
                 }
             }
         },
@@ -9783,6 +9973,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "file": "sometimes|uploaded_file|mimes:pdf,csv,json,txt,xml,doc,docx,odt,yml,yaml",
+                    "url": "sometimes|url"
                 }
             }
         },
@@ -9857,6 +10051,17 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "name": "sometimes|required|string|max:64",
+                    "expertise": "sometimes|nullable|string|max:128",
+                    "description": "sometimes|nullable|string|max:255",
+                    "instructions": "sometimes|nullable|string|max:32000",
+                    "avatar": "sometimes|nullable|string",
+                    "visibility": "integer|in:0,1,2",
+                    "model": "sometimes|nullable|string",
+                    "confirm_public_sources": "sometimes|boolean",
+                    "category_id": "sometimes|nullable|uuid"
                 }
             },
             "post": {
@@ -9893,6 +10098,17 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "name": "sometimes|required|string|max:64",
+                    "expertise": "sometimes|nullable|string|max:128",
+                    "description": "sometimes|nullable|string|max:255",
+                    "instructions": "sometimes|nullable|string|max:32000",
+                    "avatar": "sometimes|nullable|string",
+                    "visibility": "integer|in:0,1,2",
+                    "model": "sometimes|nullable|string",
+                    "confirm_public_sources": "sometimes|boolean",
+                    "category_id": "sometimes|nullable|uuid"
                 }
             }
         },
@@ -9963,6 +10179,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "email": "required|email",
+                    "password": "required|string|max:128"
                 }
             }
         },
@@ -9987,6 +10207,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "email": "required|email"
                 }
             }
         },
@@ -10039,6 +10262,12 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "id": "required_without:amount|uuid|nullable",
+                    "amount": "required_without:id|integer|nullable",
+                    "gateway": "string",
+                    "coupon": "string|nullable"
                 }
             }
         },
@@ -10115,6 +10344,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "template": "required|string|max:80"
                 }
             }
         },
@@ -10265,6 +10497,13 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "expires_at": "sometimes|nullable|string",
+                    "password_enabled": "sometimes|boolean",
+                    "password": "sometimes|nullable|string|max:255",
+                    "branding_title": "sometimes|nullable|string|max:255",
+                    "branding_note": "sometimes|nullable|string|max:1000"
                 }
             }
         },
@@ -10339,6 +10578,13 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "sometimes|string|max:255",
+                    "content": "sometimes|array",
+                    "metadata": "sometimes|nullable|array",
+                    "review_status": "sometimes|string|in:open,requested,approved,changes_requested",
+                    "status": "sometimes|string|in:draft,published,disabled"
                 }
             }
         },
@@ -10415,6 +10661,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "name": "sometimes|nullable|string|max:255",
+                    "email": "sometimes|nullable|string|max:255"
                 }
             }
         },
@@ -10461,6 +10711,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "status": "sometimes|string|in:open,resolved",
+                    "message": "sometimes|string"
                 }
             },
             "delete": {
@@ -10543,6 +10797,13 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "expires_at": "sometimes|nullable|string",
+                    "password_enabled": "sometimes|boolean",
+                    "password": "sometimes|nullable|string|max:255",
+                    "branding_title": "sometimes|nullable|string|max:255",
+                    "branding_note": "sometimes|nullable|string|max:1000"
                 }
             }
         },
@@ -10609,6 +10870,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "message_id": "required|uuid",
+                    "title": "sometimes|nullable|string|max:255"
                 }
             }
         },
@@ -10637,6 +10902,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "transcription_id": "required|uuid"
                 }
             }
         },
@@ -10665,6 +10933,13 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "sometimes|nullable|string|max:255",
+                    "content": "sometimes|nullable|string",
+                    "editor_value": "sometimes|array",
+                    "model": "sometimes|nullable|string",
+                    "work_folder_id": "sometimes|nullable|uuid"
                 }
             }
         },
@@ -10703,6 +10978,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "target": "required|array",
+                    "text": "required|string"
                 }
             }
         },
@@ -10749,6 +11028,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "text": "required|string"
                 }
             }
         },
@@ -10833,6 +11115,14 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "action": "required|string|max:80",
+                    "selection": "sometimes|nullable|string|max:200000",
+                    "block_markdown": "sometimes|nullable|string|max:200000",
+                    "document_context": "sometimes|nullable|string",
+                    "instruction": "sometimes|nullable|string|max:4000",
+                    "model": "sometimes|nullable|string"
                 }
             }
         },
@@ -10983,6 +11273,14 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "sometimes|nullable|string|max:255",
+                    "content": "sometimes|nullable|string",
+                    "editor_value": "sometimes|array",
+                    "base_editor_value": "sometimes|array",
+                    "editor_version": "sometimes|integer",
+                    "tab_id": "sometimes|nullable|string|max:80"
                 }
             }
         },
@@ -11057,6 +11355,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "state": "required|array",
+                    "version": "sometimes|integer"
                 }
             }
         },
@@ -11149,6 +11451,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "enabled": "required|boolean"
                 }
             }
         },
@@ -11187,6 +11492,12 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "tab_id": "required|string|max:80",
+                    "mode": "sometimes|string|in:viewing,editing",
+                    "focused_block_id": "sometimes|nullable|string|max:120",
+                    "selection_excerpt": "sometimes|nullable|string|max:240"
                 }
             }
         },
@@ -11233,6 +11544,11 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "resolved": "sometimes|boolean",
+                    "target": "sometimes|array",
+                    "text": "sometimes|string"
                 }
             },
             "delete": {
@@ -11353,6 +11669,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "file": "required|uploaded_file|mimes:mp4,mov,webm,m4v,avi,mkv",
+                    "title": "nullable|string|max:255"
                 }
             },
             "get": {
@@ -11435,6 +11755,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "action": "required|string|in:",
+                    "into_page": "sometimes|boolean"
                 }
             }
         },
@@ -11481,6 +11805,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "work_folder_id": "required|uuid",
+                    "title": "sometimes|string"
                 }
             }
         },
@@ -11615,6 +11943,16 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "sometimes|nullable|string|max:255",
+                    "content": "sometimes|string",
+                    "visibility": "integer|in:0,1,2",
+                    "community": "sometimes|boolean",
+                    "meta": "sometimes|array",
+                    "temporary": "sometimes|boolean",
+                    "is_pinned": "sometimes|boolean",
+                    "read": "sometimes|boolean"
                 }
             },
             "post": {
@@ -11659,6 +11997,16 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "sometimes|nullable|string|max:255",
+                    "content": "sometimes|string",
+                    "visibility": "integer|in:0,1,2",
+                    "community": "sometimes|boolean",
+                    "meta": "sometimes|array",
+                    "temporary": "sometimes|boolean",
+                    "is_pinned": "sometimes|boolean",
+                    "read": "sometimes|boolean"
                 }
             }
         },
@@ -11759,6 +12107,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "output_template_id": "required|uuid"
                 }
             }
         },
@@ -11833,6 +12184,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "source_id": "nullable|uuid"
                 }
             },
             "post": {
@@ -11869,6 +12223,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "source_id": "nullable|uuid"
                 }
             }
         },
@@ -11897,6 +12254,14 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "source_type": "required|string|in:ai_conversation,task,note,project,message,document,work_folder",
+                    "source_text": "required|string",
+                    "source_id": "sometimes|nullable|string|max:64",
+                    "source_title": "sometimes|nullable|string|max:255",
+                    "sensitivity_level": "sometimes|string|in:normal,private,sensitive",
+                    "metadata": "sometimes|array"
                 }
             },
             "get": {
@@ -11961,6 +12326,12 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "rating": "required|string|in:useful,too_easy,too_difficult,not_relevant",
+                    "difficulty": "sometimes|nullable|string|max:32",
+                    "relevance": "sometimes|nullable|string|max:32",
+                    "comment": "sometimes|nullable|string"
                 }
             }
         },
@@ -11999,6 +12370,21 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "answer_text": "sometimes|nullable|string",
+                    "answer_json": "sometimes|nullable|array",
+                    "text": "sometimes|nullable|string",
+                    "explanation": "sometimes|nullable|string",
+                    "selected_option_ids": "sometimes|nullable|array",
+                    "ordered_item_ids": "sometimes|nullable|array",
+                    "matches": "sometimes|nullable|array",
+                    "matched_pairs": "sometimes|nullable|array",
+                    "matrix_scores": "sometimes|nullable|array",
+                    "audio_url": "sometimes|nullable|string",
+                    "audio_blob_id": "sometimes|nullable|string",
+                    "transcript": "sometimes|nullable|string",
+                    "conversation_turns": "sometimes|nullable|array"
                 }
             }
         },
@@ -12037,6 +12423,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "turns": "required|array"
                 }
             }
         },
@@ -12065,6 +12454,24 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "required|string|max:255",
+                    "goal_type": "required|string|in:professional_english,job_skills,communication,project_management,productivity,leadership,sales,customer_success,strategy",
+                    "job_title": "sometimes|nullable|string|max:255",
+                    "responsibilities": "sometimes|nullable|string",
+                    "current_level": "sometimes|nullable|string|max:120",
+                    "desired_outcome": "sometimes|nullable|string",
+                    "frequency": "sometimes|string|in:manual,daily,selected_days,weekly",
+                    "schedule_days": "sometimes|array",
+                    "schedule_days.*": "string|in:monday,tuesday,wednesday,thursday,friday,saturday,sunday",
+                    "intensity": "sometimes|string|in:light,standard,deep",
+                    "allowed_source_types": "sometimes|array",
+                    "allowed_source_types.*": "string|in:ai_conversation,task,note,project,message,document,work_folder",
+                    "excluded_project_ids": "sometimes|array",
+                    "excluded_project_ids.*": "string|max:36",
+                    "status": "sometimes|string|in:active,paused,archived",
+                    "notifications_enabled": "sometimes|boolean"
                 }
             }
         },
@@ -12177,6 +12584,24 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "sometimes|string|max:255",
+                    "goal_type": "sometimes|string|in:professional_english,job_skills,communication,project_management,productivity,leadership,sales,customer_success,strategy",
+                    "job_title": "sometimes|nullable|string|max:255",
+                    "responsibilities": "sometimes|nullable|string",
+                    "current_level": "sometimes|nullable|string|max:120",
+                    "desired_outcome": "sometimes|nullable|string",
+                    "frequency": "sometimes|string|in:manual,daily,selected_days,weekly",
+                    "schedule_days": "sometimes|array",
+                    "schedule_days.*": "string|in:monday,tuesday,wednesday,thursday,friday,saturday,sunday",
+                    "intensity": "sometimes|string|in:light,standard,deep",
+                    "allowed_source_types": "sometimes|array",
+                    "allowed_source_types.*": "string|in:ai_conversation,task,note,project,message,document,work_folder",
+                    "excluded_project_ids": "sometimes|array",
+                    "excluded_project_ids.*": "string|max:36",
+                    "status": "sometimes|string|in:active,paused,archived",
+                    "notifications_enabled": "sometimes|boolean"
                 }
             },
             "post": {
@@ -12213,6 +12638,24 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "sometimes|string|max:255",
+                    "goal_type": "sometimes|string|in:professional_english,job_skills,communication,project_management,productivity,leadership,sales,customer_success,strategy",
+                    "job_title": "sometimes|nullable|string|max:255",
+                    "responsibilities": "sometimes|nullable|string",
+                    "current_level": "sometimes|nullable|string|max:120",
+                    "desired_outcome": "sometimes|nullable|string",
+                    "frequency": "sometimes|string|in:manual,daily,selected_days,weekly",
+                    "schedule_days": "sometimes|array",
+                    "schedule_days.*": "string|in:monday,tuesday,wednesday,thursday,friday,saturday,sunday",
+                    "intensity": "sometimes|string|in:light,standard,deep",
+                    "allowed_source_types": "sometimes|array",
+                    "allowed_source_types.*": "string|in:ai_conversation,task,note,project,message,document,work_folder",
+                    "excluded_project_ids": "sometimes|array",
+                    "excluded_project_ids.*": "string|max:36",
+                    "status": "sometimes|string|in:active,paused,archived",
+                    "notifications_enabled": "sometimes|boolean"
                 }
             }
         },
@@ -12279,6 +12722,11 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "source_period_start": "sometimes|nullable|string",
+                    "source_period_end": "sometimes|nullable|string",
+                    "trigger": "sometimes|string|in:onboarding,manual,scheduled"
                 }
             }
         },
@@ -12991,6 +13439,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "reason": "sometimes|nullable|string|max:500"
                 }
             }
         },
@@ -13029,6 +13480,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "mastery_score": "required|integer|min:0|max:100"
                 }
             }
         },
@@ -13143,6 +13597,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "status": "sometimes|string|in:ready,started,completed,needs_review,ignored,archived"
                 }
             },
             "post": {
@@ -13179,6 +13636,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "status": "sometimes|string|in:ready,started,completed,needs_review,ignored,archived"
                 }
             }
         },
@@ -13207,6 +13667,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "idea": "required|string|min:5|max:20000",
+                    "guided_context": "nullable|array"
                 }
             }
         },
@@ -13245,6 +13709,11 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "file": "required|uploaded_file|mimes:docx,xlsx,html,pptx",
+                    "title": "nullable|string|max:255",
+                    "is_default": "nullable|boolean"
                 }
             },
             "get": {
@@ -13319,6 +13788,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "file": "required|uploaded_file|mimes:pdf,csv,json,txt,xml,doc,docx,odt,yml,yaml"
                 }
             }
         },
@@ -13357,6 +13829,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "url": "required|url"
                 }
             }
         },
@@ -13385,6 +13860,18 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "required|string|max:255",
+                    "description": "nullable|string",
+                    "template": "required|string",
+                    "status": "nullable|integer|in:0,1",
+                    "scope": "nullable|string|in:user,workspace",
+                    "category": "nullable|uuid",
+                    "color": "nullable|string",
+                    "image": "nullable|string",
+                    "settings": "nullable|array",
+                    "default_model": "nullable|string"
                 }
             },
             "get": {
@@ -13613,6 +14100,18 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "sometimes|string|max:255",
+                    "description": "nullable|string",
+                    "template": "sometimes|nullable|string",
+                    "status": "nullable|integer|in:0,1",
+                    "scope": "nullable|string|in:user,workspace",
+                    "category": "nullable|uuid",
+                    "color": "nullable|string",
+                    "image": "nullable|string",
+                    "settings": "nullable|array",
+                    "default_model": "nullable|string"
                 }
             },
             "post": {
@@ -13649,6 +14148,18 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "sometimes|string|max:255",
+                    "description": "nullable|string",
+                    "template": "sometimes|nullable|string",
+                    "status": "nullable|integer|in:0,1",
+                    "scope": "nullable|string|in:user,workspace",
+                    "category": "nullable|uuid",
+                    "color": "nullable|string",
+                    "image": "nullable|string",
+                    "settings": "nullable|array",
+                    "default_model": "nullable|string"
                 }
             }
         },
@@ -13773,6 +14284,18 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "name": "required|string|max:120",
+                    "email": "required|string|max:254",
+                    "message": "sometimes|nullable|string|max:4000",
+                    "annotations": "sometimes|nullable|array",
+                    "website": "sometimes|nullable|string|max:255",
+                    "recipient_token": "sometimes|nullable|string",
+                    "password": "sometimes|nullable|string|max:255",
+                    "block_id": "sometimes|nullable|string|max:128",
+                    "asset_type": "sometimes|nullable|string|max:64",
+                    "asset_id": "sometimes|nullable|string|max:128"
                 }
             }
         },
@@ -13807,6 +14330,11 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "password": "sometimes|nullable|string|max:255",
+                    "block_ids": "sometimes|array",
+                    "recipient_token": "sometimes|nullable|string|max:255"
                 }
             }
         },
@@ -13841,6 +14369,12 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "status": "required|string|in:approved,changes_requested",
+                    "review_token": "required|string|max:255",
+                    "message": "sometimes|nullable|string|max:4000",
+                    "password": "sometimes|nullable|string|max:255"
                 }
             }
         },
@@ -13875,6 +14409,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "password": "sometimes|nullable|string|max:255",
+                    "recipient_token": "sometimes|nullable|string"
                 }
             }
         },
@@ -13931,6 +14469,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "file": "sometimes|uploaded_file|mimes:pdf,csv,json,txt,xml,doc,docx,odt,yml,yaml",
+                    "url": "sometimes|url"
                 }
             },
             "get": {
@@ -14031,6 +14573,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "string",
+                    "visibility": "integer|in:0,1"
                 }
             },
             "post": {
@@ -14067,6 +14613,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "string",
+                    "visibility": "integer|in:0,1"
                 }
             }
         },
@@ -14133,6 +14683,12 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "sometimes|nullable|string|max:255",
+                    "flow": "sometimes|array",
+                    "metadata": "sometimes|nullable|array",
+                    "schema_version": "sometimes|integer"
                 }
             },
             "get": {
@@ -14261,6 +14817,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "model": "required|string"
                 }
             }
         },
@@ -14289,6 +14848,11 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "model": "required|string",
+                    "prompt": "required|string",
+                    "voice_id": "required|string"
                 }
             }
         },
@@ -14317,6 +14881,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "model": "required|string"
                 }
             }
         },
@@ -14345,6 +14912,15 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "required|string|max:255",
+                    "description": "sometimes|nullable|string|max:500",
+                    "category": "sometimes|nullable|string|max:80",
+                    "tags": "sometimes|array",
+                    "flow": "required|array",
+                    "visibility": "sometimes|nullable|string|in:private,published",
+                    "source_project_id": "sometimes|nullable|string|max:80"
                 }
             },
             "get": {
@@ -14481,6 +15057,14 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "sometimes|nullable|string|max:255",
+                    "flow": "sometimes|array",
+                    "metadata": "sometimes|nullable|array",
+                    "schema_version": "sometimes|integer",
+                    "status": "sometimes|string|in:active,archived",
+                    "expected_updated_at": "sometimes|nullable|integer"
                 }
             },
             "post": {
@@ -14517,6 +15101,14 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "sometimes|nullable|string|max:255",
+                    "flow": "sometimes|array",
+                    "metadata": "sometimes|nullable|array",
+                    "schema_version": "sometimes|integer",
+                    "status": "sometimes|string|in:active,archived",
+                    "expected_updated_at": "sometimes|nullable|integer"
                 }
             }
         },
@@ -14591,6 +15183,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "system": "sometimes",
+                    "visibility": "sometimes|nullable|string|in:private,published"
                 }
             }
         },
@@ -14665,6 +15261,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "name": "string",
+                    "visibility": "integer|in:0,1"
                 }
             },
             "post": {
@@ -14701,214 +15301,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
-                }
-            }
-        },
-        "/work-folders/{folder_id}/contacts": {
-            "post": {
-                "summary": "Create Work Folder Contact",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-dd51a06d7fde6e6e",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\Contacts\\CreateWorkFolderContactRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            },
-            "get": {
-                "summary": "List Work Folder Contacts",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-26564ac6bfded3eb",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\Contacts\\ListWorkFolderContactsRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/work-folders/{folder_id}/contacts/{contact_id}": {
-            "delete": {
-                "summary": "Delete Work Folder Contact",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-c2f19c46951bfffd",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\Contacts\\DeleteWorkFolderContactRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "name": "contact_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            },
-            "patch": {
-                "summary": "Update Work Folder Contact",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-c6a07a1e08ebc090",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\Contacts\\UpdateWorkFolderContactRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "name": "contact_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            },
-            "post": {
-                "summary": "Update Work Folder Contact",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-13b3466ecdf15d34",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\Contacts\\UpdateWorkFolderContactRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "name": "contact_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
+                },
+                "x-avatawork-fields": {
+                    "name": "string",
+                    "visibility": "integer|in:0,1"
                 }
             }
         },
@@ -14937,6 +15333,13 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "name": "required|string",
+                    "type": "required|string|in:project,team",
+                    "summary": "string",
+                    "status": "string|in:active,archived",
+                    "parent_id": "sometimes|nullable|uuid"
                 }
             },
             "get": {
@@ -15073,6 +15476,12 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "name": "string",
+                    "summary": "string",
+                    "status": "string|in:active,archived",
+                    "brand_kit": "sometimes|nullable|array"
                 }
             },
             "post": {
@@ -15109,6 +15518,12 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "name": "string",
+                    "summary": "string",
+                    "status": "string|in:active,archived",
+                    "brand_kit": "sometimes|nullable|array"
                 }
             }
         },
@@ -15147,6 +15562,14 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "type": "required|string|in:note,artifact",
+                    "title": "required|string",
+                    "body": "string",
+                    "is_done": "boolean",
+                    "due_at": "string",
+                    "metadata": "array"
                 }
             },
             "get": {
@@ -15273,6 +15696,14 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "type": "string|in:note,artifact",
+                    "title": "string",
+                    "body": "string",
+                    "is_done": "boolean",
+                    "due_at": "string",
+                    "metadata": "array"
                 }
             },
             "post": {
@@ -15317,6 +15748,14 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "type": "string|in:note,artifact",
+                    "title": "string",
+                    "body": "string",
+                    "is_done": "boolean",
+                    "due_at": "string",
+                    "metadata": "array"
                 }
             }
         },
@@ -15355,6 +15794,13 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "type": "required|string|in:library_item,conversation,source,assistant,file,",
+                    "resource_id": "required|uuid",
+                    "title": "string",
+                    "metadata": "array",
+                    "share_mode": "string|in:locked,viewer,folder_role"
                 }
             },
             "get": {
@@ -15481,6 +15927,13 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "type": "string|in:library_item,conversation,source,assistant,file,",
+                    "resource_id": "uuid",
+                    "title": "string",
+                    "metadata": "array",
+                    "share_mode": "string|in:locked,viewer,folder_role"
                 }
             },
             "post": {
@@ -15525,6 +15978,13 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "type": "string|in:library_item,conversation,source,assistant,file,",
+                    "resource_id": "uuid",
+                    "title": "string",
+                    "metadata": "array",
+                    "share_mode": "string|in:locked,viewer,folder_role"
                 }
             }
         },
@@ -15546,44 +16006,6 @@
                 "parameters": [
                     {
                         "name": "id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/work-folders/{folder_id}/presentations": {
-            "post": {
-                "summary": "Create Work Folder Presentation",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-ab36951d2cde1d87",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\Presentations\\CreateWorkFolderPresentationRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
                         "in": "path",
                         "required": true,
                         "schema": {
@@ -15677,6 +16099,13 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "type": "required|string|in:library_item,conversation,source,assistant,file,",
+                    "resource_id": "required|uuid",
+                    "title": "string",
+                    "metadata": "array",
+                    "share_mode": "string|in:locked,viewer,folder_role"
                 }
             },
             "get": {
@@ -15751,6 +16180,17 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "required|string|max:255",
+                    "description": "sometimes|nullable|string",
+                    "status": "sometimes|string|in:todo,in_progress,waiting,done,cancelled",
+                    "priority": "sometimes|string|in:low,normal,high,urgent",
+                    "due_at": "sometimes|nullable|string",
+                    "remind_at": "sometimes|nullable|string",
+                    "assignee_id": "sometimes|nullable|uuid",
+                    "sort_order": "sometimes|integer",
+                    "metadata": "sometimes|array"
                 }
             },
             "get": {
@@ -15897,6 +16337,17 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "sometimes|string|max:255",
+                    "description": "sometimes|nullable|string",
+                    "status": "sometimes|string|in:todo,in_progress,waiting,done,cancelled",
+                    "priority": "sometimes|string|in:low,normal,high,urgent",
+                    "due_at": "sometimes|nullable|string",
+                    "remind_at": "sometimes|nullable|string",
+                    "assignee_id": "sometimes|nullable|uuid",
+                    "sort_order": "sometimes|integer",
+                    "metadata": "sometimes|array"
                 }
             },
             "post": {
@@ -15933,322 +16384,17 @@
                     "5XX": {
                         "description": "Server failure"
                     }
-                }
-            }
-        },
-        "/work-folder-tasks/{id}/reorder": {
-            "patch": {
-                "summary": "Reorder Work Folder Task",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-1425f4405a71ed38",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\Tasks\\ReorderWorkFolderTaskRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            },
-            "post": {
-                "summary": "Reorder Work Folder Task",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-86f61fedbbdd7d18",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\Tasks\\ReorderWorkFolderTaskRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/work-folders/work-folders/{folder_id}/web-import/crawl": {
-            "post": {
-                "summary": "Crawl Work Folder Web Import",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-39b35d22d3fa7387",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\WebImport\\CrawlWorkFolderWebImportRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/work-folders/work-folders/{folder_id}/web-import/preview": {
-            "post": {
-                "summary": "Preview Work Folder Web Import",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-1fe53dbca23928d3",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\WebImport\\PreviewWorkFolderWebImportRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/work-folders/work-folders/{folder_id}/web-import/jobs/{job_id}": {
-            "get": {
-                "summary": "Read Work Folder Web Import Job",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-a3fc3ebaa5f5c1bd",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\WebImport\\ReadWorkFolderWebImportJobRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "name": "job_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/work-folders/work-folders/{folder_id}/web-monitors": {
-            "post": {
-                "summary": "Create Work Folder Web Monitor",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-9492ea30c5bdf508",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\WebMonitors\\CreateWorkFolderWebMonitorRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            },
-            "get": {
-                "summary": "List Work Folder Web Monitors",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-f1d5aeaaddff0282",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\WebMonitors\\ListWorkFolderWebMonitorsRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/work-folders/work-folders/{folder_id}/web-monitors/{monitor_id}": {
-            "patch": {
-                "summary": "Update Work Folder Web Monitor",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-8905bf507271c4c1",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\WebMonitors\\UpdateWorkFolderWebMonitorRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "name": "monitor_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
+                },
+                "x-avatawork-fields": {
+                    "title": "sometimes|string|max:255",
+                    "description": "sometimes|nullable|string",
+                    "status": "sometimes|string|in:todo,in_progress,waiting,done,cancelled",
+                    "priority": "sometimes|string|in:low,normal,high,urgent",
+                    "due_at": "sometimes|nullable|string",
+                    "remind_at": "sometimes|nullable|string",
+                    "assignee_id": "sometimes|nullable|uuid",
+                    "sort_order": "sometimes|integer",
+                    "metadata": "sometimes|array"
                 }
             }
         },
@@ -16359,62 +16505,6 @@
                         "schema": {
                             "type": "string"
                         }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/work-systems/drafts": {
-            "post": {
-                "summary": "Create Work System Draft",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-3ea2447011d79229",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkSystems\\CreateWorkSystemDraftRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/work-systems": {
-            "post": {
-                "summary": "Create Work System",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-c9e39a1994e593e9",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkSystems\\CreateWorkSystemRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
                     }
                 ],
                 "responses": {
@@ -17024,6 +17114,12 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "message": "required|string",
+                    "block_id": "sometimes|nullable|string",
+                    "asset_type": "sometimes|nullable|string",
+                    "asset_id": "sometimes|nullable|string"
                 }
             }
         },
@@ -17062,6 +17158,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "type": "required|string|in:library_item,conversation,source,assistant,file,",
+                    "resource_id": "required|uuid"
                 }
             }
         },
@@ -17177,697 +17277,6 @@
                 "parameters": [
                     {
                         "name": "id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/watch-alerts/{alert_id}/acknowledge": {
-            "post": {
-                "summary": "Acknowledge Watch Alert",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-6f1ec42dedc7b818",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Watch\\AcknowledgeWatchAlertRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "alert_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/watch-alerts/{alert_id}/feedback": {
-            "post": {
-                "summary": "Create Watch Alert Feedback",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-0072deb158efe190",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Watch\\CreateWatchAlertFeedbackRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "alert_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/watch-runs/{run_id}": {
-            "get": {
-                "summary": "Read Watch Run",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-e35e1b636c13009a",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Watch\\ReadWatchRunRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "run_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/watch-signals/{signal_id}/review": {
-            "post": {
-                "summary": "Review Watch Signal",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-0cb339c78ff80a43",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Watch\\ReviewWatchSignalRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "signal_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/watches": {
-            "get": {
-                "summary": "Lister l’aperçu des veilles",
-                "description": "Retourne une liste paginee des veilles accessibles et les indicateurs globaux actifs, a surveiller, en retard, archivees, alertes sur 24 heures et dossiers couverts. Un parametre repete, non numerique ou hors bornes est refuse avec un code 400.",
-                "operationId": "route-0d40793bebc2da9e",
-                "tags": [
-                    "Veille"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Watch\\ListWatchesRequestHandler",
-                "x-avatawork-generated": false,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "page",
-                        "in": "query",
-                        "schema": {
-                            "type": "integer",
-                            "minimum": 1,
-                            "default": 1
-                        }
-                    },
-                    {
-                        "name": "limit",
-                        "in": "query",
-                        "schema": {
-                            "type": "integer",
-                            "minimum": 1,
-                            "maximum": 100,
-                            "default": 50
-                        }
-                    },
-                    {
-                        "name": "query",
-                        "in": "query",
-                        "schema": {
-                            "type": "string",
-                            "maxLength": 160
-                        }
-                    },
-                    {
-                        "name": "state",
-                        "in": "query",
-                        "schema": {
-                            "type": "string",
-                            "enum": [
-                                "all",
-                                "active",
-                                "attention",
-                                "overdue",
-                                "paused",
-                                "degraded",
-                                "error",
-                                "archived"
-                            ],
-                            "default": "all"
-                        },
-                        "description": "Filtre operationnel. `archived` est le seul etat qui expose les veilles archivees."
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Liste et indicateurs de veille accessibles."
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    },
-                    "400": {
-                        "description": "Parametre de pagination, de recherche ou d'etat invalide."
-                    }
-                }
-            }
-        },
-        "/watches/{watch_id}/run": {
-            "post": {
-                "summary": "Run Watch",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-7f22a0f68bbc811c",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Watch\\RunWatchRequestHandler",
-                "x-avatawork-generated": false,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "watch_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "429": {
-                        "description": "The monthly provider-credit cap would be exceeded.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/WatchQuotaError"
-                                }
-                            }
-                        }
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/watches/{watch_id}/runs": {
-            "get": {
-                "summary": "Watch Collections",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-e2ba22cdcae46f5e",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Watch\\WatchCollectionsRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "watch_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/watches/{watch_id}/signals": {
-            "get": {
-                "summary": "Watch Collections",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-4377413bce2381e1",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Watch\\WatchCollectionsRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "watch_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/watches/{watch_id}/alerts": {
-            "get": {
-                "summary": "Watch Collections",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-4a2ff240c52cc11c",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Watch\\WatchCollectionsRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "watch_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/watches/{watch_id}/digests": {
-            "get": {
-                "summary": "Watch Collections",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-5a937d16c02dd64f",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Watch\\WatchCollectionsRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "watch_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/watches/{watch_id}": {
-            "get": {
-                "summary": "Watch Item",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-1803a06690643fbf",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Watch\\WatchItemRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "watch_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            },
-            "patch": {
-                "summary": "Watch Item",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-d95e686796d321ea",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Watch\\WatchItemRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "watch_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            },
-            "delete": {
-                "summary": "Watch Item",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-aa04814ff3671417",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Watch\\WatchItemRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "watch_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/work-folders/{folder_id}/watches": {
-            "get": {
-                "summary": "Work Folder Watches",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-94f6ce5da6f85f45",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Watch\\WorkFolderWatchesRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            },
-            "post": {
-                "summary": "Work Folder Watches",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-8ebb1972f001f569",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Watch\\WorkFolderWatchesRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/watches/{watch_id}/read": {
-            "post": {
-                "summary": "Mark Watch Read",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-8767825aff0803f8",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Watch\\MarkWatchReadRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "watch_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/watches/{watch_id}/documents": {
-            "get": {
-                "summary": "Watch Collections",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-db69264f6c3fcf56",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Watch\\WatchCollectionsRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "watch_id",
                         "in": "path",
                         "required": true,
                         "schema": {
@@ -18050,6 +17459,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "url": "required|url",
+                    "limit": "integer"
                 }
             }
         },
@@ -18148,6 +17561,11 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "url": "required|url",
+                    "search": "string",
+                    "limit": "integer"
                 }
             }
         },
@@ -18204,126 +17622,6 @@
                 }
             }
         },
-        "/work-folders/{folder_id}/web-monitors": {
-            "post": {
-                "summary": "Create Work Folder Web Monitor",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-2bf97c0404b05d86",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\WebMonitors\\CreateWorkFolderWebMonitorRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            },
-            "get": {
-                "summary": "List Work Folder Web Monitors",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-1d9edaa28037481c",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\WebMonitors\\ListWorkFolderWebMonitorsRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/work-folders/{folder_id}/web-monitors/{monitor_id}": {
-            "patch": {
-                "summary": "Update Work Folder Web Monitor",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-e25f364e07518228",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\WebMonitors\\UpdateWorkFolderWebMonitorRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "folder_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "name": "monitor_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
         "/library/memories": {
             "post": {
                 "summary": "Create Memory",
@@ -18349,6 +17647,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "content": "required|string|max:"
                 }
             }
         },
@@ -18531,6 +17832,11 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "confirmation": "required|string|in:IMPORT",
+                    "idempotency_key": "required|string|min:16|max:128",
+                    "etag": "string|max:255"
                 }
             }
         },
@@ -18761,6 +18067,12 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "parent_item_id": "required|string|max:255",
+                    "name": "required|string|max:255",
+                    "confirmation_token": "required|string|min:32|max:64",
+                    "idempotency_key": "required|string|min:16|max:128"
                 }
             }
         },
@@ -18807,6 +18119,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "parent_item_id": "required|string|max:255",
+                    "name": "required|string|max:255"
                 }
             }
         },
@@ -18853,6 +18169,12 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "source_unit_id": "required|uuid",
+                    "parent_item_id": "required|string|max:255",
+                    "name": "required|string|max:255",
+                    "mime": "required|string|max:127"
                 }
             }
         },
@@ -18945,6 +18267,14 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "source_unit_id": "required|uuid",
+                    "parent_item_id": "required|string|max:255",
+                    "name": "required|string|max:255",
+                    "mime": "required|string|max:127",
+                    "confirmation_token": "required|string|min:32|max:64",
+                    "idempotency_key": "required|string|min:16|max:128"
                 }
             }
         },
@@ -19083,6 +18413,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "confirmation": "required|string|in:RETIRE_MICROSOFT_TENANT"
                 }
             }
         },
@@ -19137,6 +18470,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "enabled": "required|bool"
                 }
             }
         },
@@ -19435,6 +18771,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "binding_id": "required|uuid",
+                    "name": "required|string|max:255"
                 }
             },
             "get": {
@@ -19598,6 +18938,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "name": "nullable|string|max:255",
+                    "action": "nullable|string|in:suspend,resume"
                 }
             }
         },
@@ -19728,6 +19072,12 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "required|string|max:40",
+                    "template": "required|string|max:2000",
+                    "scope": "nullable|string|in:user,workspace",
+                    "file": "required|uploaded_file|mimes:jpg,jpeg,png,webp"
                 }
             },
             "get": {
@@ -19828,6 +19178,11 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "title": "sometimes|string|max:40",
+                    "template": "sometimes|string|max:2000",
+                    "scope": "sometimes|string|in:user,workspace"
                 }
             }
         },
@@ -19856,6 +19211,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "events": "required|array"
                 }
             }
         },
@@ -19930,6 +19288,12 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "sentiment": "required|in:",
+                    "category": "required|in:",
+                    "surface": "required|in:",
+                    "comment": "nullable|string|max:"
                 }
             }
         },
@@ -21208,6 +20572,11 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "model": "required|string",
+                    "answers": "sometimes|array",
+                    "source_id": "nullable|uuid"
                 }
             }
         },
@@ -21236,6 +20605,11 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "mode": "required|in:enhance,generate",
+                    "tool": "required|in:image,video",
+                    "prompt": "string"
                 }
             }
         },
@@ -21366,6 +20740,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "version": "required|integer"
                 }
             }
         },
@@ -22214,6 +21591,11 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "file": "required|uploaded_file|mimes:docx,xlsx,html,pptx",
+                    "title": "nullable|string|max:255",
+                    "is_default": "nullable|boolean"
                 }
             }
         },
@@ -22830,6 +22212,11 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "name": "required|string|max:80",
+                    "trigger": "required|string|max:40",
+                    "files": "required|array"
                 }
             }
         },
@@ -22868,6 +22255,11 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "instruction": "required|string|max:4000",
+                    "block_markdown": "sometimes|nullable|string",
+                    "model": "sometimes|nullable|string"
                 }
             }
         },
@@ -23300,44 +22692,6 @@
                 "security": [
                     {
                         "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/editor/documents/{id}/present": {
-            "post": {
-                "summary": "Present Editor Document",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-c2827a73736f77ba",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Editor\\PresentEditorDocumentRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
                     }
                 ],
                 "responses": {
@@ -23880,6 +23234,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "headers": "nullable|array"
                 }
             }
         },
@@ -24154,6 +23511,10 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "status": "integer|in:0,1",
+                    "headers": "nullable|array"
                 }
             }
         },
@@ -24182,6 +23543,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "server_url": "required|string|max:2048"
                 }
             }
         },
@@ -24342,6 +23706,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "permission": "required|string|in:always,ask,never"
                 }
             }
         },
@@ -24388,6 +23755,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "permission": "required|string|in:always,ask,never"
                 }
             }
         },
@@ -25051,34 +24421,6 @@
                 }
             }
         },
-        "/processes/drafts": {
-            "post": {
-                "summary": "Draw Process",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-e5dc780bb7fc876b",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Processes\\DrawProcessRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
         "/library/transcriptions/{id}/tasks": {
             "get": {
                 "summary": "List Meeting Tasks",
@@ -25232,138 +24574,9 @@
                     "5XX": {
                         "description": "Server failure"
                     }
-                }
-            }
-        },
-        "/work-folders/stages": {
-            "get": {
-                "summary": "List Folder Stages",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-9643796db31f9847",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\ListFolderStagesRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/work-folders/{id}/stage": {
-            "post": {
-                "summary": "Set Folder Stage",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-0d7577b84afaf74c",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\SetFolderStageRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/processes/{id}/suggestions": {
-            "get": {
-                "summary": "Process Suggestions",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-f867f676119d3378",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Processes\\ProcessSuggestionsRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "parameters": [
-                    {
-                        "name": "id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                }
-            }
-        },
-        "/processes/draft": {
-            "post": {
-                "summary": "Save Process Draft",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-7c1f97b1f1aac25c",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Processes\\SaveProcessDraftRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
+                },
+                "x-avatawork-fields": {
+                    "name": "required|string"
                 }
             }
         },
@@ -25456,6 +24669,683 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                }
+            }
+        },
+        "/missions/owned-agents": {
+            "get": {
+                "summary": "Owned Agents",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-b729fee919c71bdc",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Missions\\OwnedAgentsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "post": {
+                "summary": "Owned Agents",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-492a368ada5d1aaa",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Missions\\OwnedAgentsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/missions/owned-agents/{agentId}": {
+            "post": {
+                "summary": "Owned Agents",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-8a95d50aaa450cbe",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Missions\\OwnedAgentsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "agentId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/missions/owned-agents/{agentId}/delete": {
+            "post": {
+                "summary": "Owned Agents",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-3d6224271601e7f3",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Missions\\OwnedAgentsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "agentId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/work-folder-tasks/{id}/decide": {
+            "post": {
+                "summary": "Decide Agent Task",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-915eba63ac4485ab",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\Tasks\\DecideAgentTaskRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                },
+                "x-avatawork-fields": {
+                    "approve": "required|boolean",
+                    "reason": "sometimes|nullable|string|max:1000"
+                }
+            }
+        },
+        "/missions/savoir-faire": {
+            "get": {
+                "summary": "Savoir Faire",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-4fb0206b5a3c3fdc",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Missions\\SavoirFaireRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "post": {
+                "summary": "Savoir Faire",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-d64ad1df6e2221d8",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Missions\\SavoirFaireRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/missions/process-sheet": {
+            "post": {
+                "summary": "Process Sheet",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-a269e8952bd3f30c",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Missions\\ProcessSheetRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/processes/{id}/dry-run": {
+            "post": {
+                "summary": "Dry Run Process",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-558b5928e28e878b",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Processes\\DryRunProcessRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/processes/dry-runs/{trialId}": {
+            "get": {
+                "summary": "Dry Run Process",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-38c01e6d2283f677",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Processes\\DryRunProcessRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "trialId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/missions/process-sheet/made": {
+            "post": {
+                "summary": "Process Sheet",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-758bb1a4b6f7e639",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Missions\\ProcessSheetRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/missions/process-sheet/offer": {
+            "get": {
+                "summary": "Process Sheet",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-3466aa5a3655fdd5",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Missions\\ProcessSheetRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/missions/process-sheet/offer/{missionId}": {
+            "post": {
+                "summary": "Process Sheet",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-5029db61e88df9a6",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Missions\\ProcessSheetRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "missionId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/access/{resource_type}/{resource_id}/invitations": {
+            "post": {
+                "summary": "Invite Resource Access",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-d698110a93db369f",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Access\\InviteResourceAccessRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "resource_type",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "resource_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/access/{resource_type}/{resource_id}/invitations/{invitation_id}": {
+            "delete": {
+                "summary": "Withdraw Resource Invitation",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-4a18cdb53ad462fd",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Access\\WithdrawResourceInvitationRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "resource_type",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "resource_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "invitation_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/access/{resource_type}/{resource_id}/restriction": {
+            "put": {
+                "summary": "Put Resource Restriction",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-9a46a5734d9a9d21",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Access\\PutResourceRestrictionRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "resource_type",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "resource_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/work-folders/{id}/preparation": {
+            "post": {
+                "summary": "Prepare Work Folder",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-ef468bac65c88fef",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\PrepareWorkFolderRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/processes/runs/mine": {
+            "get": {
+                "summary": "List My Runs",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-d1318da3adf85191",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Processes\\ListMyRunsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/work-folders/{folder_id}/presentations": {
+            "post": {
+                "summary": "Create Work Folder Presentation",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-ab36951d2cde1d87",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\Presentations\\CreateWorkFolderPresentationRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "folder_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                },
+                "x-avatawork-fields": {
+                    "goal": "required|string|in:update,showcase,proposal,blank"
                 }
             }
         }
@@ -25576,36 +25466,6 @@
                             "type": "object",
                             "additionalProperties": true
                         }
-                    }
-                }
-            },
-            "WatchQuotaError": {
-                "type": "object",
-                "required": [
-                    "code",
-                    "message",
-                    "required",
-                    "remaining",
-                    "resets_at"
-                ],
-                "properties": {
-                    "code": {
-                        "const": "monthly_provider_credit_cap"
-                    },
-                    "message": {
-                        "type": "string"
-                    },
-                    "required": {
-                        "type": "number",
-                        "minimum": 0
-                    },
-                    "remaining": {
-                        "type": "number",
-                        "minimum": 0
-                    },
-                    "resets_at": {
-                        "type": "string",
-                        "format": "date-time"
                     }
                 }
             },
@@ -27659,7 +27519,7 @@
             "ObjectKey": {
                 "type": "string",
                 "format": "regex",
-                "pattern": "^[a-z0-9\\-_\\/\\.]+$",
+                "pattern": "^[a-z0-9\\-_/\\.]+$",
                 "x-apidog-folder": "File"
             },
             "Size": {
@@ -30035,8 +29895,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 483,
-        "generated_operation_count": 444,
+        "operation_count": 465,
+        "generated_operation_count": 423,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }
