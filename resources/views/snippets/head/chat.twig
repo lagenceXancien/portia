@@ -1,11 +1,22 @@
-{# Les Agents de la conversation, comme la pile de l'espace de travail d'Atoms (25/09) :
-   celui qui travaille porte le point de statut V5 ; un clic ouvre leur suivi.
-   Le bouton « incognito » de la 5.0 a disparu avec la 5.1 : le mode privé le remplace. #}
-<template x-if="item && typeof agentStack !== 'undefined' && agentStack.length">
-	<button type="button" class="flex gap-1 items-center px-1.5 h-8 rounded-lg transition-colors hover:bg-intermediate"
-		@click="openPanel('follow')" x-tooltip.raw="{{ __('Follow the Agents') }}" aria-label="{{ __('Follow the Agents') }}">
-		<template x-for="agent in agentStack" :key="agent.id">
-			<x-avatar class="avatar-xs" :title="agent.name" :src="agent.avatar" :data-status="agent.working ? 'info' : null"></x-avatar>
+{# Chat V2 (mockup « Chat · V2 », 23/11): « Work » is always in the head bar of a conversation, with in lime the
+   number of things that wait for the person. Before, the panel opened only from the pile of Agents' avatars,
+   which showed only once an Agent had run. The avatars stay inside the button, the one at work with its dot
+   (Atoms' workspace, 25/09). The 5.0 « incognito » button went with 5.1: private mode replaces it. #}
+<template x-if="item">
+	<button type="button" class="flex gap-1.5 items-center px-2 h-8 text-sm font-semibold rounded-lg transition-colors bg-intermediate hover:bg-line-dimmed"
+		data-testid="chat-work-button"
+		:aria-expanded="panelOpen() ? 'true' : 'false'"
+		@click="panelOpen() ? closePanel() : openPanel('agents')">
+		<i class="text-base ti ti-layout-sidebar-right"></i>
+		<span>{{ __('Work') }}</span>
+		<template x-if="typeof agentStack !== 'undefined' && agentStack.length">
+			<span class="hidden gap-0.5 items-center sm:flex">
+				<template x-for="agent in agentStack" :key="agent.id">
+					<x-avatar class="avatar-xs" :title="agent.name" :src="agent.avatar" :data-status="agent.working ? 'info' : null"></x-avatar>
+				</template>
+			</span>
 		</template>
+		<span class="px-1 rounded-md min-w-[18px] text-center text-[10.5px] font-bold leading-[18px] bg-accent text-accent-content"
+			x-show="$store.waiting?.agents?.length > 0" x-text="$store.waiting?.agents?.length" x-cloak></span>
 	</button>
 </template>
