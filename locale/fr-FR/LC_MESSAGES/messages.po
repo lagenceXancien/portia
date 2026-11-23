@@ -52491,6 +52491,19 @@ msgstr "Voix"
 msgid "More options"
 msgstr "Plus d'options"
 
+msgctxt "button"
+msgid "See"
+msgstr "Voir"
+
+msgid "See the :count requests"
+msgstr "Voir les :count demandes"
+
+msgid "due :date"
+msgstr "pour le :date"
+
+msgid "Routines of this conversation"
+msgstr "Routines de cette conversation"
+
 msgid "What are we moving forward today?"
 msgstr "Sur quoi avance-t-on aujourd’hui ?"
 

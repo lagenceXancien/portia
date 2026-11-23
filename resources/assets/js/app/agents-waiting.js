@@ -51,17 +51,30 @@ export function agentsWaitingView() {
      */
     Alpine.data('agentsAtWork', () => ({
         rows: [],
+        // Chat V2 (23/11): « To do », the tasks given to me, beside the Agents; an Agent's own step is already a row above.
+        todo: [],
         loaded: false,
         showAll: false,
 
         async load() {
-            try {
-                const response = await api.get('/missions', { at_work: 1 }, { errorHandler: false });
-                this.rows = response.data?.data ?? [];
-            } catch {
-                this.rows = [];
-            }
+            const [rows, tasks] = await Promise.all([
+                api.get('/missions', { at_work: 1 }, { errorHandler: false }).then((r) => r.data?.data ?? []).catch(() => []),
+                api.get('/work-folder-tasks/mine', { view: 'todo' }, { errorHandler: false }).then((r) => r.data?.data ?? []).catch(() => []),
+            ]);
+            this.rows = rows;
+            this.todo = tasks.filter((task) => !task.metadata?.agent_mission);
             this.loaded = true;
+        },
+
+        taskHref(task) {
+            return `/app/work-folders/${task.folder_id}?tab=todo`;
+        },
+
+        /** « Projet · pour le 28 nov. » : where it lives and when it is due. */
+        taskMeta(task) {
+            const due = task.due_at ? __('due :date').replace(':date', new Date(task.due_at * 1000)
+                .toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'short' })) : '';
+            return [task.folder_name, due].filter(Boolean).join(' · ');
         },
 
         yours() { return this.rows.filter((row) => WAITING.includes(row.status)); },
