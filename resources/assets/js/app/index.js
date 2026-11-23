@@ -26,6 +26,7 @@ import { studioProjectStore } from './studio-project.js';
 import { sharePointSources, sharePointSourcePicker } from './sharepoint-sources.js';
 import {
     collectAlpineUsage,
+    componentNamesInMarkup,
     componentNamesRequiredBeforeStart,
     createComponentLoader,
     selectAlpineIslandRoots,
@@ -347,6 +348,11 @@ async function bootstrap() {
     montagePick();
     Alpine.start();
     window.Alpine = Alpine;
+    // Markup fetched later (the floating chat, 23/11): its on-demand components load first, then it goes in.
+    window.avataworkInsertMarkup = async (element, html) => {
+        await loadAlpineComponents(componentNamesInMarkup(html));
+        element.innerHTML = html;
+    };
 
     await Promise.all([
         loadLocaleCatalog(),

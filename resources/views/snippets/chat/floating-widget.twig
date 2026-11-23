@@ -150,8 +150,10 @@
 	<template x-if="conversation">
 		<div class="flex min-h-0 grow flex-col overflow-hidden"
 			x-data="{ panelFailed: false }"
+			{# avataworkInsertMarkup loads the on-demand components the markup names (chat…) before inserting it:
+			   their x-data left the page, so the start-up never loaded them (review of #565). #}
 			x-init="(window.brainstormPanelHtml ??= fetch(new URL('app/brainstorm-panel?module=' + {{ brainstorm_module|json_encode|e('html_attr') }}, document.baseURI), { credentials: 'same-origin' }).then(r => r.ok ? r.text() : Promise.reject(r.status)))
-				.then(html => { $el.innerHTML = html })
+				.then(html => window.avataworkInsertMarkup($el, html))
 				.catch(() => { window.brainstormPanelHtml = null; panelFailed = true })">
 			<div class="flex flex-col gap-3 justify-end px-4 pb-4 min-h-0 grow" aria-busy="true" x-show="!panelFailed">
 				<div class="w-3/4 h-4 loading"></div>
