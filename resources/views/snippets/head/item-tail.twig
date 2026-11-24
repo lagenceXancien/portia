@@ -1,0 +1,48 @@
+{# The end of an item's "…" menu: read state, and delete. head.twig puts it last; a page whose menu has sub-menus
+   (`menu_tail: false`) puts it in its own last section instead, so a sub-menu shows only its entries and the way
+   back (one menu per zone, 24/11). Needs `head_config` and the itemHead scope (`menu`). #}
+
+{# Read state only means something for a finished item, so the
+   entry is absent while one is generating or after it failed. #}
+<template x-if="canToggleRead(menu) && $itemState.unread(menu.state)">
+	<li>
+		<button type="button" class="menu-item" @click="markReadFromMenu(menu)">
+			<i class="ti ti-circle-check"></i>
+			{{ p__('button', 'Mark as read') }}
+			<kbd dir="ltr" x-text="shortcuts.hint('item_read')"></kbd>
+		</button>
+	</li>
+</template>
+
+<template x-if="canToggleRead(menu) && !$itemState.unread(menu.state)">
+	<li>
+		<button type="button" class="menu-item" @click="markUnread(menu)">
+			<i class="ti ti-circle-dot"></i>
+			{{ p__('button', 'Mark as unread') }}
+			<kbd dir="ltr" x-text="shortcuts.hint('item_read')"></kbd>
+		</button>
+	</li>
+</template>
+
+{% if with_new_tab|default(false) %}
+<li>
+	<button type="button" class="menu-item" @click="openInNewTab(menu)">
+		<i class="ti ti-arrow-up-right"></i>
+		{{ p__('button', 'Open in new tab') }}
+		<kbd dir="ltr" x-text="shortcuts.hint('item_new_tab')"></kbd>
+	</button>
+</li>
+{% endif %}
+
+{# Avatawork: a tool with nothing to delete sets delete_modal: false. #}
+{% if head_config.delete_modal and not embedded|default(false) %}
+<template x-if="canRemove(menu)">
+	<li>
+		<button type="button" class="menu-item text-failure" @click="confirmRemove(menu)">
+			<i class="ti ti-trash"></i>
+			{{ p__('button', 'Delete') }}
+			<kbd dir="ltr" x-text="shortcuts.hint('item_delete')"></kbd>
+		</button>
+	</li>
+</template>
+{% endif %}
