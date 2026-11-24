@@ -26,6 +26,7 @@ import { studioProjectStore } from './studio-project.js';
 import { sharePointSources, sharePointSourcePicker } from './sharepoint-sources.js';
 import {
     collectAlpineUsage,
+    componentNamesInMarkup,
     componentNamesRequiredBeforeStart,
     createComponentLoader,
     selectAlpineIslandRoots,
@@ -232,12 +233,16 @@ const alpineComponentLoaders = [
         load: () => import('./editor.js').then(({ editorView }) => editorView()),
     },
     {
-        names: ['projectsList', 'workFolderDetail', 'alertStop', 'folderProcesses', 'teamMembers', 'projectShare'],
+        names: ['projectsList', 'workFolderDetail', 'alertStop', 'folderProcesses', 'teamMembers', 'projectShare', 'presentationStart'],
         load: () => import('./work-folder.js').then(({ workFolderView }) => workFolderView()),
     },
     {
         names: ['myTasks'],
         load: () => import('./my-tasks.js').then(({ myTasksView }) => myTasksView()),
+    },
+    {
+        names: ['agentsWaiting', 'agentsAtWork'],
+        load: () => import('./agents-waiting.js').then(({ agentsWaitingView }) => agentsWaitingView()),
     },
     {
         names: ['taskPane'],
@@ -343,6 +348,16 @@ async function bootstrap() {
     montagePick();
     Alpine.start();
     window.Alpine = Alpine;
+    // Markup fetched later (the floating chat, 23/11): its on-demand components load first, then it goes in.
+    window.avataworkInsertMarkup = async (element, html) => {
+        const parsed = document.createElement('template');
+        parsed.innerHTML = html;
+        await Promise.all([
+            loadAlpineComponents(componentNamesInMarkup(html)),
+            window.avataworkDefineElements?.(parsed.content),
+        ]);
+        element.innerHTML = html;
+    };
 
     await Promise.all([
         loadLocaleCatalog(),

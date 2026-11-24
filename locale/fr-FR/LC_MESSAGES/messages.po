@@ -1961,7 +1961,7 @@ msgstr "Charger plus"
 #: /resources/views/templates/app/library/videos.twig:38
 msgctxt "heading"
 msgid "Empty result set"
-msgstr "Ensemble de résultats vide"
+msgstr "Aucun résultat"
 
 #: /resources/views/snippets/media-history.twig:101
 #: /resources/views/templates/app/library/images.twig:38
@@ -4172,7 +4172,7 @@ msgid "Contexte de travail"
 msgstr ""
 
 msgid "Work context"
-msgstr "Dossier"
+msgstr "Projet"
 
 #: /resources/views/snippets/chat/editor-composer.twig:148
 #: /resources/views/templates/app/chat.twig:1004
@@ -4330,7 +4330,7 @@ msgstr ""
 
 msgctxt "heading"
 msgid "Work context"
-msgstr "Dossier"
+msgstr "Projet"
 
 #: /resources/views/snippets/chat/editor-modals.twig:274
 #: /resources/views/snippets/library/work-folder-link-modal.twig:26
@@ -4349,7 +4349,7 @@ msgid "Aucun dossier"
 msgstr ""
 
 msgid "No folder"
-msgstr "Aucun dossier"
+msgstr "Aucun projet"
 
 #: /resources/views/snippets/chat/editor-modals.twig:283
 #: /resources/views/templates/app/chat.twig:722
@@ -13972,29 +13972,13 @@ msgstr "Actualiser"
 msgid "Refresh"
 msgstr "Actualiser"
 
-#: /resources/views/templates/app/client-presentation.twig:68
-msgid "Folder presented"
-msgstr "Dossier présenté"
-
 #: /resources/views/templates/app/client-presentation.twig:81
 msgid "Public link status"
 msgstr "État du lien public"
 
-#: /resources/views/templates/app/client-presentation.twig:86
-msgid "Client approval"
-msgstr "Validation client"
-
 #: /resources/views/templates/app/client-presentation.twig:105
 msgid "Add a block"
 msgstr "Ajouter un bloc"
-
-#: /resources/views/templates/app/client-presentation.twig:113
-msgid "Filter folder blocks"
-msgstr "Filtrer les blocs du dossier"
-
-#: /resources/views/templates/app/client-presentation.twig:117
-msgid "Folder assets"
-msgstr "Éléments du dossier"
 
 #: /resources/views/templates/app/client-presentation.twig:136
 msgid "Loading assets..."
@@ -14084,10 +14068,6 @@ msgctxt "button"
 msgid "Reopen"
 msgstr "Rouvrir"
 
-#: /resources/views/templates/app/client-presentation.twig:241
-msgid "No client feedback yet."
-msgstr "Aucun retour client pour le moment."
-
 #: /resources/views/templates/app/client-presentation.twig:265
 msgid "No published versions yet."
 msgstr "Aucune version publiée pour le moment."
@@ -14165,10 +14145,6 @@ msgstr "Laisser vide pour conserver le mot de passe actuel"
 msgid "Branding"
 msgstr ""
 
-#: /resources/views/templates/app/client-presentation.twig:377
-msgid "Client or project name"
-msgstr "Nom client ou projet"
-
 #: /resources/views/templates/app/client-presentation.twig:380
 msgid "Sharing note"
 msgstr "Note de partage"
@@ -14195,16 +14171,8 @@ msgstr ""
 msgid "Name"
 msgstr "Nom"
 
-#: /resources/views/templates/app/client-presentation.twig:403
-msgid "Name of the contact to send the presentation to"
-msgstr "Nom du contact à qui envoyer la présentation"
-
 #: /resources/views/templates/app/client-presentation.twig:406
 msgid "Email"
-msgstr ""
-
-#: /resources/views/templates/app/client-presentation.twig:407
-msgid "email@client.com"
 msgstr ""
 
 #: /resources/views/templates/app/client-presentation.twig:414
@@ -21939,10 +21907,6 @@ msgstr "Fichier"
 msgctxt "input-value"
 msgid "Voice"
 msgstr "Voix"
-
-msgctxt "input-value"
-msgid "Client presentation"
-msgstr "Présentation client"
 
 msgctxt "input-value"
 msgid "Terminé"
@@ -34482,9 +34446,6 @@ msgstr "Commenter"
 msgid "No comments yet."
 msgstr "Aucun commentaire pour le moment."
 
-msgid "Approved by the client"
-msgstr "Approuvée"
-
 msgid "Current status: :status"
 msgstr "Statut actuel : :status"
 
@@ -34584,18 +34545,6 @@ msgstr "%d nœuds · %d liens"
 msgid "Open asset"
 msgstr "Ouvrir asset"
 
-msgid "Client presentation"
-msgstr "Présentation client"
-
-msgid "Project presentation"
-msgstr "Présentation projet"
-
-msgid "A clear structure to present the context, goals, deliverables, and next steps."
-msgstr "Structure claire pour présenter le contexte, les objectifs, les livrables et les prochaines étapes."
-
-msgid "Present the folder’s context, the client’s goals, and what’s at stake."
-msgstr "Présentez le contexte du dossier, les objectifs du client et les enjeux principaux."
-
 msgid "Goals"
 msgstr "Objectifs"
 
@@ -34608,12 +34557,6 @@ msgstr "Livrables attendus"
 msgid "Success criteria"
 msgstr "Critères de réussite"
 
-msgid "Selected assets"
-msgstr "Assets sélectionnés"
-
-msgid "Drag the images, videos, documents, or deliverables to present here."
-msgstr "Glissez ici les images, vidéos, documents ou livrables à présenter."
-
 msgid "Next steps"
 msgstr "Prochaines étapes"
 
@@ -34622,39 +34565,6 @@ msgstr "Corrections éventuelles"
 
 msgid "Delivery date"
 msgstr "Date de livraison"
-
-msgid "Creative delivery"
-msgstr "Livraison créative"
-
-msgid "Built to present visuals, videos, creative variants, and production notes."
-msgstr "Pensé pour présenter des visuels, vidéos, variantes créatives et notes de production."
-
-msgid "Add a short statement of intent and the scope of the delivery."
-msgstr "Ajoutez une courte note d’intention et le périmètre de la livraison."
-
-msgid "Main selection"
-msgstr "Sélection principale"
-
-msgid "Drag the final assets into this section."
-msgstr "Glissez les assets finalisés dans cette section."
-
-msgid "Variants and options"
-msgstr "Variantes et options"
-
-msgid "Present useful alternatives or directions you didn’t pursue."
-msgstr "Présentez les alternatives utiles ou les pistes non retenues."
-
-msgid "Please comment directly on the relevant assets so all feedback stays in one place."
-msgstr "Merci de commenter directement les assets concernés pour centraliser les retours."
-
-msgid "Client proposal"
-msgstr "Proposition client"
-
-msgid "Proposal format with promise, scope, deliverables, timeline, and expected decision."
-msgstr "Format proposition avec promesse, périmètre, livrables, calendrier et décision attendue."
-
-msgid "Summarize the opportunity, the client’s need, and the proposed solution."
-msgstr "Résumez l’opportunité, le besoin client et la solution proposée."
 
 msgid "Proposed scope"
 msgstr "Périmètre proposé"
@@ -34677,18 +34587,6 @@ msgstr "Indiquez les jalons clés, dépendances et dates importantes."
 msgid "Expected decision"
 msgstr "Décision attendue"
 
-msgid "Explain clearly what the client needs to approve."
-msgstr "Expliquez clairement ce que le client doit valider."
-
-msgid "Progress report"
-msgstr "Rapport d’avancement"
-
-msgid "To show what’s done, what’s left, and the blocking decisions."
-msgstr "Pour montrer ce qui a été fait, ce qui reste à faire et les décisions bloquantes."
-
-msgid "A short summary of the period this report covers."
-msgstr "Synthèse courte de la période couverte par ce rapport."
-
 msgid "Done so far"
 msgstr "Fait"
 
@@ -34709,18 +34607,6 @@ msgstr "Points à surveiller"
 
 msgid "To approve"
 msgstr "À valider"
-
-msgid "List the decisions or approvals needed from the client."
-msgstr "Listez les arbitrages ou validations nécessaires côté client."
-
-msgid "Asset gallery"
-msgstr "Galerie d’assets"
-
-msgid "A simple presentation focused on images, videos, documents, and deliverables."
-msgstr "Une présentation simple centrée sur les images, vidéos, documents et livrables."
-
-msgid "Drag the folder’s assets into the order you want them read."
-msgstr "Glissez les assets du dossier dans l’ordre de lecture souhaité."
 
 msgid "Drop the visuals to review here."
 msgstr "Déposez ici les visuels à inspecter."
@@ -42129,15 +42015,6 @@ msgstr "Découper"
 msgid "Start from a template"
 msgstr "Partir d’un modèle"
 
-msgid "Or bring in what the folder holds"
-msgstr "Ou reprendre ce que contient le dossier"
-
-msgid "The main goal, the expected deliverables and the success criteria."
-msgstr "L’objectif principal, les livrables attendus et les critères de réussite."
-
-msgid "Client approval, possible revisions and the delivery date."
-msgstr "La validation du client, les retouches éventuelles et la date de livraison."
-
 msgid "The deliverables you propose, one per line."
 msgstr "Les livrables proposés, un par ligne."
 
@@ -42242,9 +42119,6 @@ msgstr "Que doit écrire l’IA ici ?"
 
 msgid "See it as the client will"
 msgstr "Voir comme le client"
-
-msgid "This is what your client will see. Nothing is published or sent."
-msgstr "Voici ce que verra votre client. Rien n’est publié ni envoyé."
 
 msgid "Back to editing"
 msgstr "Revenir à l’édition"
@@ -46714,7 +46588,6 @@ msgstr "Une tâche du dossier de la Routine ou d’un dossier en dessous. Son do
 msgid "A folder is created"
 msgstr "Un dossier est créé"
 
-
 msgid "To start it when an e-mail arrives, call this address from Power Automate."
 msgstr "Pour la lancer à l’arrivée d’un e-mail, appelez cette adresse depuis Power Automate."
 
@@ -49339,9 +49212,6 @@ msgctxt "tracking"
 msgid "Stage"
 msgstr "Statut"
 
-msgid "Process assistant"
-msgstr "Assistant des processus"
-
 msgid "This answer holds no process to draw."
 msgstr "Cette réponse ne contient pas de processus à dessiner."
 
@@ -49367,9 +49237,6 @@ msgstr "Annuler"
 
 msgid "Processes"
 msgstr "Processus"
-
-msgid "Describe the process, or the change you want. The assistant rewrites it; “Redraw” shows it on the drawing."
-msgstr "Décrivez le processus, ou le changement voulu. L’assistant le réécrit ; « Redessiner » l’affiche sur le dessin."
 
 msgctxt "label"
 msgid "Agents made by the workspace’s owner"
@@ -50498,9 +50365,6 @@ msgstr "Le modifier dans le Chat"
 msgid "Say the change in the Chat; its sheet follows. Once saved, the folders under way keep their version."
 msgstr "Dites le changement dans le Chat : sa fiche suit. Une fois enregistré, les dossiers en cours gardent leur version."
 
-msgid "The owner of the workspace changes it, in the Chat."
-msgstr "Le propriétaire de l’espace le modifie, dans le Chat."
-
 msgid "A process lays out who does what, in what order: tasks, Agents, approvals, the client’s answer. Describe it, launch it and follow it in the Chat."
 msgstr "Un processus dit qui fait quoi, et dans quel ordre : tâches, Agents, validations, réponse du client. Décrivez-le, lancez-le et suivez-le dans le Chat."
 
@@ -51308,7 +51172,6 @@ msgctxt "button"
 msgid "Invite"
 msgstr "Inviter"
 
-
 msgid "Everyone in your workspace already has access."
 msgstr "Tout le monde dans votre espace a déjà accès."
 
@@ -51920,29 +51783,9 @@ msgstr "Le projet est déjà à cet endroit."
 msgid "Web pages"
 msgstr "Pages web"
 
-msgctxt "label"
-msgid "Workflow actions"
-msgstr "Actions du workflow"
-
 msgctxt "process"
 msgid "Yours, now"
 msgstr "À vous, maintenant"
-
-msgid "This workflow can no longer be read here."
-msgstr "Ce workflow ne peut plus être lu ici."
-
-msgid "Looked at the workflows"
-msgstr "A consulté les workflows"
-
-msgid "Working on the workflow…"
-msgstr "Travail sur le workflow…"
-
-msgctxt "heading"
-msgid "Stop the workflow"
-msgstr "Arrêter le workflow"
-
-msgid "Stop this workflow? The tasks already given stay."
-msgstr "Arrêter ce workflow ? Les tâches déjà confiées restent."
 
 msgctxt "process"
 msgid "Yours"
@@ -51967,9 +51810,6 @@ msgctxt "button"
 msgid "Send the refusal"
 msgstr "Envoyer le refus"
 
-msgid "Workflow"
-msgstr "Workflow"
-
 msgctxt "button"
 msgid "Note the answer"
 msgstr "Noter la réponse"
@@ -51978,36 +51818,115 @@ msgctxt "process"
 msgid "waits for you"
 msgstr "vous attend"
 
-msgid "Launch the workflow « :name »."
-msgstr "Lance le workflow « :name »."
-
 msgid "Launch « :name »"
 msgstr "Lancer « :name »"
 
-msgid "I want to make a workflow: "
-msgstr "Je veux créer un workflow : "
-
-msgctxt "button"
-msgid "Make a workflow"
-msgstr "Créer un workflow"
-
 msgid "Agent work"
 msgstr "Travail d’Agent"
-
-msgid "The workflow :name advances in the Chat"
-msgstr "Le workflow :name avance dans le Chat"
 
 msgctxt "button"
 msgid "See the conversation"
 msgstr "Voir la conversation"
 
 msgctxt "button"
-msgid "Open the Chat"
-msgstr "Ouvrir le Chat"
-
-msgctxt "button"
 msgid "Answer in the Chat"
 msgstr "Répondre dans le Chat"
+
+msgctxt "placeholder"
+msgid "Search an account"
+msgstr "Rechercher un compte"
+
+msgctxt "placeholder"
+msgid "Search an Agent"
+msgstr "Rechercher un Agent"
+
+msgctxt "placeholder"
+msgid "Search an assistant"
+msgstr "Rechercher un assistant"
+
+msgctxt "placeholder"
+msgid "Search a category"
+msgstr "Rechercher une catégorie"
+
+msgctxt "placeholder"
+msgid "Search a connector"
+msgstr "Rechercher un connecteur"
+
+msgctxt "placeholder"
+msgid "Search a coupon"
+msgstr "Rechercher un coupon"
+
+msgctxt "placeholder"
+msgid "Search an order"
+msgstr "Rechercher une commande"
+
+msgctxt "placeholder"
+msgid "Search a plan"
+msgstr "Rechercher un forfait"
+
+msgctxt "placeholder"
+msgid "Search a plugin"
+msgstr "Rechercher un plugin"
+
+msgctxt "placeholder"
+msgid "Search a template"
+msgstr "Rechercher un modèle"
+
+msgctxt "placeholder"
+msgid "Search an entry"
+msgstr "Rechercher une entrée"
+
+msgctxt "placeholder"
+msgid "Search a theme"
+msgstr "Rechercher un thème"
+
+msgctxt "placeholder"
+msgid "Search a user"
+msgstr "Rechercher un utilisateur"
+
+msgctxt "placeholder"
+msgid "Search a voice"
+msgstr "Rechercher une voix"
+
+msgctxt "placeholder"
+msgid "Search a workspace"
+msgstr "Rechercher un espace de travail"
+
+msgctxt "placeholder"
+msgid "Search an artifact"
+msgstr "Rechercher un artefact"
+
+msgctxt "placeholder"
+msgid "Search a classification"
+msgstr "Rechercher une classification"
+
+msgctxt "placeholder"
+msgid "Search a conversation"
+msgstr "Rechercher une conversation"
+
+msgctxt "placeholder"
+msgid "Search a document"
+msgstr "Rechercher un document"
+
+msgctxt "placeholder"
+msgid "Search a voice-over"
+msgstr "Rechercher une voix off"
+
+msgctxt "placeholder"
+msgid "Search a meeting"
+msgstr "Rechercher une réunion"
+
+msgctxt "placeholder"
+msgid "Search a PromptKit template"
+msgstr "Rechercher un modèle PromptKit"
+
+msgctxt "placeholder"
+msgid "Search a memory"
+msgstr "Rechercher un souvenir"
+
+msgctxt "placeholder"
+msgid "Search a source"
+msgstr "Rechercher une source"
 
 msgid "Acts on the folder: makes its subfolders, puts it in a team."
 msgstr "Agit sur le dossier : crée ses sous-dossiers, le range dans une équipe."
@@ -52052,6 +51971,668 @@ msgstr "« :value » n’est pas une suite : la réponse est attendue."
 
 msgid "Awaited answer"
 msgstr "Réponse attendue"
+
+msgid "This process can no longer be read here."
+msgstr "Ce processus ne peut plus être lu ici."
+
+msgctxt "label"
+msgid "Process actions"
+msgstr "Actions du processus"
+
+msgid "Launch the process « :name »."
+msgstr "Lance le processus « :name »."
+
+msgid "I want to make a process: "
+msgstr "Je veux créer un processus : "
+
+msgctxt "button"
+msgid "Make a process"
+msgstr "Créer un processus"
+
+msgid "The process :name advances in the Chat"
+msgstr "Le processus :name avance dans le Chat"
+
+msgid "Looked at the processes"
+msgstr "A consulté les processus"
+
+msgid "Working on the process…"
+msgstr "Travail sur le processus…"
+
+msgid "Process"
+msgstr "Processus"
+
+msgid "The owner of the workspace, or whoever they allow, changes it in the Chat."
+msgstr "Le propriétaire de l’espace, ou qui il autorise, le modifie dans le Chat."
+
+msgid "You make and change the processes. Open it to whoever you want: they do it in the Chat."
+msgstr "Vous créez et modifiez les processus. Ouvrez ce droit à qui vous voulez : ils le font dans le Chat."
+
+msgid "You alone"
+msgstr "Vous seul"
+
+msgid "The Agent :name works on this project"
+msgstr "L’Agent :name travaille sur ce projet"
+
+msgid "Where does the Agent :name stand?"
+msgstr "Où en est l’Agent :name ?"
+
+msgid "The Agent :name works on this project for :person: :done of :total steps."
+msgstr "L’Agent :name travaille sur ce projet pour :person : :done étapes sur :total."
+
+msgid "The Agent :name works on this project for :person."
+msgstr "L’Agent :name travaille sur ce projet pour :person."
+
+msgid "The AI could not write this time: here is the template to fill."
+msgstr "L’IA n’a pas pu écrire cette fois : voici le modèle à remplir."
+
+msgid "From the project"
+msgstr "Du projet"
+
+msgid "Project summary"
+msgstr "Résumé du projet"
+
+msgid "New feedback on :title"
+msgstr "Nouveau retour sur :title"
+
+msgid "Project presented"
+msgstr "Projet présenté"
+
+msgid "Recipients"
+msgstr "Destinataires"
+
+msgid "Back to the project"
+msgstr "Retour au projet"
+
+msgid "Search the project"
+msgstr "Chercher dans le projet"
+
+msgid "In the project"
+msgstr "Dans le projet"
+
+msgid "See it as they will"
+msgstr "Voir comme la personne le verra"
+
+msgid "No feedback yet."
+msgstr "Aucun retour pour le moment."
+
+msgid "Or bring in what the project holds"
+msgstr "Ou reprenez ce que contient le projet"
+
+msgid "Name of the person you present to"
+msgstr "Nom de la personne à qui vous présentez"
+
+msgid "their@email.com"
+msgstr "son@email.com"
+
+msgctxt "button"
+msgid "Presentation"
+msgstr "Présentation"
+
+msgid "Present the project"
+msgstr "Présenter le projet"
+
+msgid "This is what the person you present to will see. Nothing is published or sent."
+msgstr "Voici ce que verra la personne à qui vous présentez. Rien n’est publié ni envoyé."
+
+msgid "Where we stand"
+msgstr "Faire le point"
+
+msgid "What is done, what is in progress, what waits for an answer."
+msgstr "Ce qui est fait, ce qui est en cours, ce qui attend une réponse."
+
+msgid "In two sentences, where the project is today."
+msgstr "En deux phrases, où en est le projet aujourd’hui."
+
+msgid "The decisions or approvals you expect from the reader."
+msgstr "Les décisions ou validations que vous attendez de la personne."
+
+msgid "Show our creations"
+msgstr "Montrer nos créations"
+
+msgid "The images, videos and documents of the project, each introduced."
+msgstr "Les images, vidéos et documents du projet, chacun présenté."
+
+msgid "A word on what you show, and how to read it."
+msgstr "Un mot sur ce que vous montrez, et comment le lire."
+
+msgid "Comment directly on a creation: all the feedback stays in one place."
+msgstr "Commentez directement une création : tous les retours restent au même endroit."
+
+msgid "Make a proposal"
+msgstr "Faire une proposition"
+
+msgid "The need, what we propose, the timeline and the decision expected."
+msgstr "Le besoin, ce que nous proposons, le calendrier et la décision attendue."
+
+msgid "The need you heard, and what you propose in one sentence."
+msgstr "Le besoin que vous avez entendu, et ce que vous proposez en une phrase."
+
+msgid "Say clearly what you expect the reader to approve."
+msgstr "Dites clairement ce que vous attendez que la personne valide."
+
+msgctxt "title"
+msgid "New presentation"
+msgstr "Nouvelle présentation"
+
+msgctxt "heading"
+msgid "New presentation"
+msgstr "Nouvelle présentation"
+
+msgid "Say what it is for: the AI writes a first draft from the project, its tasks and its creations. You reread it before sharing it."
+msgstr "Dites à quoi elle sert : l’IA écrit un premier jet à partir du projet, de ses tâches et de ses créations. Vous le relisez avant de le partager."
+
+msgid "Blank page"
+msgstr "Page blanche"
+
+msgid "You write it yourself, and bring in the project’s creations as you go."
+msgstr "Vous l’écrivez vous-même, en reprenant les créations du projet au fil de l’eau."
+
+msgid "The AI reads the project and writes your presentation… It takes a few seconds."
+msgstr "L’IA lit le projet et rédige votre présentation… Cela prend quelques secondes."
+
+msgid "Where we stand · :name"
+msgstr "Où on en est · :name"
+
+msgid "Our creations · :name"
+msgstr "Nos créations · :name"
+
+msgid "Our proposal · :name"
+msgstr "Notre proposition · :name"
+
+msgid "Presentation · :name"
+msgstr "Présentation · :name"
+msgctxt "heading"
+msgid "Information"
+msgstr "Informations"
+
+msgctxt "nav"
+msgid "Tools"
+msgstr "Outils"
+
+msgid "Ask, create: Portia takes care of the rest"
+msgstr "Demandez, créez : Portia s’occupe du reste"
+
+msgctxt "label"
+msgid "Navigation"
+msgstr "Navigation"
+
+msgctxt "button"
+msgid "Menu"
+msgstr "Menu"
+
+msgid "The Agent :name waits for an answer on this project"
+msgstr "L’Agent :name attend une réponse sur ce projet"
+
+msgid "Presentations"
+msgstr "Présentations"
+
+msgctxt "input-value"
+msgid "Presentation"
+msgstr "Présentation"
+
+msgid "Ask anything: Portia files what it makes in this project"
+msgstr "Demandez ce que vous voulez : Portia range ce qu’il crée dans ce projet"
+
+msgid "Your creations will show up here"
+msgstr "Vos créations apparaîtront ici"
+
+msgid "Describe what you want above: Portia files it in this project."
+msgstr "Décrivez ce que vous voulez au-dessus : Portia le range dans ce projet."
+
+msgctxt "heading"
+msgid "Add to the project"
+msgstr "Ajouter au projet"
+
+msgctxt "button"
+msgid "Files"
+msgstr "Des fichiers"
+
+msgctxt "heading"
+msgid "What Portia knows"
+msgstr "Ce que Portia sait"
+
+msgctxt "button"
+msgid "Complete in « Good to know »"
+msgstr "Compléter dans « À savoir »"
+
+msgctxt "label"
+msgid "Created on"
+msgstr "Créé le"
+
+msgctxt "label"
+msgid "Changed"
+msgstr "Modifié"
+
+msgctxt "label"
+msgid "Creations"
+msgstr "Créations"
+
+msgctxt "label"
+msgid "Credits used"
+msgstr "Crédits utilisés"
+
+msgid "Nothing yet."
+msgstr "Rien pour l'instant."
+
+msgid "Specialised AIs, with their instructions and their documents. Pick one to chat with."
+msgstr "Des IA spécialisées, avec leurs consignes et leurs documents. Choisissez-en un pour discuter."
+
+msgid "The files and web pages Portia reads to answer you. Add them once, use them everywhere."
+msgstr "Les fichiers et pages web que Portia lit pour vous répondre. Ajoutez-les une fois, utilisez-les partout."
+
+msgid "Everything you have to do, in all your projects."
+msgstr "Tout ce que vous avez à faire, dans tous vos projets."
+
+#. Sources list (chantier 4, lot 4.1): the kind of a link source.
+msgid "Web page"
+msgstr "Page web"
+
+msgid "Tasks Portia does on its own, at a set time: a summary in the morning, a watch every week."
+msgstr "Des tâches que Portia fait seule, à heure fixe : un résumé le matin, une veille chaque semaine."
+
+msgid "Thank you, it is approved"
+msgstr "Merci, c'est validé"
+
+msgid "1 chapter"
+msgstr "1 chapitre"
+
+msgid ":count chapters"
+msgstr ":count chapitres"
+
+msgid "Presented to :name"
+msgstr "Présenté à :name"
+
+msgid "1 comment"
+msgstr "1 commentaire"
+
+msgid ":count comments"
+msgstr ":count commentaires"
+
+msgid "Your decision"
+msgstr "Votre décision"
+
+msgid "Approve the presentation"
+msgstr "Valider la présentation"
+
+msgid "one click, the team is told"
+msgstr "un clic, l'équipe est prévenue"
+
+msgid "The team is told straight away. You can keep this page: it stays open."
+msgstr "L'équipe est prévenue tout de suite. Vous pouvez garder cette page : elle reste ouverte."
+
+msgid "Table of contents"
+msgstr "Sommaire"
+
+msgid "Call an Agent"
+msgstr "Appeler un Agent"
+
+msgid "↑ ↓ to choose · Enter to confirm"
+msgstr "↑ ↓ pour choisir · Entrée pour valider"
+
+msgctxt "heading"
+msgid "Add"
+msgstr "Ajouter"
+
+msgid "From the device"
+msgstr "Depuis l'appareil"
+
+msgid "Your creations"
+msgstr "Vos créations"
+
+msgctxt "heading"
+msgid "For this message"
+msgstr "Pour ce message"
+
+msgid "Tip: type :key to call an Agent"
+msgstr "Astuce : tapez :key pour appeler un Agent"
+
+msgctxt "placeholder"
+msgid "None"
+msgstr "Aucun"
+
+msgctxt "button"
+msgid "Create the routine"
+msgstr "Créer la Routine"
+
+msgctxt "heading"
+msgid "New assistant"
+msgstr "Nouvel assistant"
+
+msgctxt "label"
+msgid "Its role in one sentence"
+msgstr "Son rôle en une phrase"
+
+msgid "Seen by the people who use it."
+msgstr "Visible par les personnes qui l'utilisent."
+
+msgid "What it does, how it speaks, what it must avoid."
+msgstr "Ce qu'il fait, comment il parle, ce qu'il doit éviter."
+
+msgid "Created from this meeting"
+msgstr "Créée depuis cette réunion"
+
+msgid "Its step"
+msgstr "Son étape"
+
+msgid "Its :count steps"
+msgstr "Ses :count étapes"
+
+msgctxt "heading"
+msgid "No source yet"
+msgstr "Aucune source pour l'instant"
+
+msgid "Add a file or a web page: Portia reads it to answer you, in every conversation."
+msgstr "Ajoutez un fichier ou une page web : Portia le lit pour vous répondre, dans toutes vos conversations."
+
+msgctxt "heading"
+msgid "No assistant yet"
+msgstr "Aucun assistant pour l'instant"
+
+msgid "An assistant is an AI with its own instructions and documents. Create the first one."
+msgstr "Un assistant est une IA avec ses propres consignes et documents. Créez le premier."
+
+msgctxt "button"
+msgid "Create an assistant"
+msgstr "Créer un assistant"
+
+msgctxt "heading"
+msgid "No Routine yet"
+msgstr "Aucune Routine pour l'instant"
+
+msgid "A Routine is a task Portia does on its own, at a set time. Start from a template below, or create your own."
+msgstr "Une Routine est une tâche que Portia fait seule, à heure fixe. Partez d'un modèle ci-dessous, ou créez la vôtre."
+
+msgid "A process lays out who does what, in what order: tasks, Agents, approvals. Describe it, launch it and follow it in the Chat."
+msgstr "Un processus dit qui fait quoi, et dans quel ordre : tâches, Agents, validations. Décrivez-le, lancez-le et suivez-le dans le Chat."
+
+msgid "You already have <strong class='font-semibold text-content'>1 creation</strong>: it stays in « No project » until you file it"
+msgstr "Vous avez déjà <strong class='font-semibold text-content'>1 création</strong> : elle reste dans « Sans projet » jusqu’à ce que vous la rangiez"
+
+msgid "A Routine is a task Portia does on its own, at a set time: a summary in the morning, a watch every week."
+msgstr "Une Routine est une tâche que Portia fait seule, à heure fixe : un résumé le matin, une veille chaque semaine."
+
+msgctxt "heading"
+msgid "Create"
+msgstr "Créer"
+
+msgid "Create the first one: Portia runs it on its own, at the time you choose."
+msgstr "Créez la première : Portia la lance seule, à l'heure que vous choisissez."
+
+msgid "Your turn"
+msgstr "À vous"
+
+msgid "Portia is checking what was done before going on. Nothing to do on your side."
+msgstr "Portia vérifie ce qui a été fait avant de continuer. Rien à faire de votre côté."
+
+msgid "Step :n of :total: :label"
+msgstr "Étape :n sur :total : :label"
+
+msgid ":spent credits of :cap"
+msgstr ":spent crédits sur :cap"
+
+msgid "Waits for your approval to go on."
+msgstr "Attend votre accord pour continuer."
+
+msgid "Waits for your answer to go on."
+msgstr "Attend votre réponse pour continuer."
+
+msgid "Has used its whole budget: add credits for it to go on."
+msgstr "A utilisé tout son budget : ajoutez des crédits pour qu’il continue."
+
+msgid ":agent needs your approval"
+msgstr ":agent attend votre accord"
+
+msgid ":agent has reached its budget"
+msgstr ":agent a atteint son budget"
+
+msgctxt "task-group"
+msgid "Agents waiting for you"
+msgstr "Agents qui vous attendent"
+
+msgid "Agents at work"
+msgstr "Agents au travail"
+
+msgid "Ended · 7 days"
+msgstr "Terminés · 7 jours"
+
+msgid "See the :count others"
+msgstr "Voir les :count autres"
+
+msgid "When you hand work to an Agent, you follow it here, whatever the project."
+msgstr "Quand vous confiez un travail à un Agent, vous le suivez ici, quel que soit le projet."
+
+msgid "Portia is checking what was done"
+msgstr "Portia vérifie ce qui a été fait"
+
+msgctxt "heading"
+msgid "Image studio"
+msgstr "Studio Image"
+
+msgctxt "heading"
+msgid "Video studio"
+msgstr "Studio Vidéo"
+
+msgctxt "heading"
+msgid "Music studio"
+msgstr "Studio Musique"
+
+msgctxt "heading"
+msgid "Voice studio"
+msgstr "Studio Voix"
+
+msgid "It creates and edits images from what you describe."
+msgstr "Il crée et retouche des images à partir de ce que vous décrivez."
+
+msgid "It makes short videos from a text or your images."
+msgstr "Il fait de courtes vidéos à partir d'un texte ou de vos images."
+
+msgid "It composes music and sound effects."
+msgstr "Il compose de la musique et des effets sonores."
+
+msgid "It has a text read aloud by a voice."
+msgstr "Il fait lire un texte par une voix."
+
+msgid ":studio is not open on your workspace yet"
+msgstr "Le :studio n'est pas encore ouvert sur votre espace"
+
+msgid "The owner of the workspace can open it with their plan."
+msgstr "Le propriétaire de l'espace peut l'ouvrir avec son forfait."
+
+msgctxt "button"
+msgid "See the plans"
+msgstr "Voir les forfaits"
+
+msgctxt "button"
+msgid "Ask the Chat"
+msgstr "Demander au Chat"
+
+msgid "No model is ready for this studio yet. The owner of the workspace can choose one."
+msgstr "Aucun modèle n'est encore prêt pour ce studio. Le propriétaire de l'espace peut en choisir un."
+
+msgid "Waits for :name to answer."
+msgstr "Attend la réponse de :name."
+
+msgid "Waits for the person who launched it."
+msgstr "Attend la personne qui l’a lancé."
+
+msgid "Launched by :name: anyone on the project may answer."
+msgstr "Lancé par :name : tout membre du projet peut répondre."
+
+msgid "The Agent’s engine refused to start this work. Resume it to start again."
+msgstr "Le moteur de l’Agent a refusé de lancer ce travail. Reprenez-le pour le relancer."
+
+msgid "Write the text to say"
+msgstr "Écrivez le texte à dire"
+
+msgid "Choose the voice"
+msgstr "Choisir la voix"
+
+msgid "All voices"
+msgstr "Toutes les voix"
+
+msgid "Describe the image to create"
+msgstr "Décrivez l'image à créer"
+
+msgid "Describe the video to create"
+msgstr "Décrivez la vidéo à créer"
+
+msgid "Describe an image, a scene or a style, and the model creates it."
+msgstr "Décrivez une image, une scène ou un style : le modèle la crée."
+
+msgid "Describe a scene, a movement or a shot, and the model films it."
+msgstr "Décrivez une scène, un mouvement ou un plan : le modèle le filme."
+
+msgctxt "nav"
+msgid "Voice"
+msgstr "Voix"
+
+msgid "More options"
+msgstr "Plus d'options"
+
+msgctxt "button"
+msgid "See"
+msgstr "Voir"
+
+msgid "See the :count requests"
+msgstr "Voir les :count demandes"
+
+msgid "due :date"
+msgstr "pour le :date"
+
+msgid "Routines of this conversation"
+msgstr "Routines de cette conversation"
+
+msgid "What are we moving forward today?"
+msgstr "Sur quoi avance-t-on aujourd’hui ?"
+
+msgid "Write a message"
+msgstr "Écrire un message"
+
+msgid "Summarize a document"
+msgstr "Résumer un document"
+
+msgid "Organize my week"
+msgstr "Organiser ma semaine"
+
+msgid "Help me write a message: "
+msgstr "Aide-moi à écrire un message : "
+
+msgid "Summarize this document: "
+msgstr "Résume ce document : "
+
+msgid "Create an image of "
+msgstr "Crée une image de "
+
+msgid "Help me organize my week: "
+msgstr "Aide-moi à organiser ma semaine : "
+
+msgid "Pick up"
+msgstr "Reprendre"
+
+msgid "Untitled conversation"
+msgstr "Conversation sans titre"
+
+msgid "Connect your tools (:names…)"
+msgstr "Relier vos outils (:names…)"
+
+msgid "File in a project…"
+msgstr "Ranger dans un projet…"
+
+msgid "Write to :name…"
+msgstr "Écrivez à :name…"
+
+msgid "Without a project"
+msgstr "Sans projet"
+
+msgid "Waits for you"
+msgstr "Vous attend"
+
+msgid "See all in My tasks"
+msgstr "Tout voir dans Mes tâches"
+
+msgid ":count under way"
+msgstr ":count en cours"
+
+msgid "Before acting"
+msgstr "Avant d'agir"
+
+msgid "Change the Agent"
+msgstr "Changer d'Agent"
+
+msgid "Remove the Agent"
+msgstr "Retirer l'Agent"
+
+msgctxt "heading"
+msgid "Edit"
+msgstr "Modifier"
+
+msgctxt "heading"
+msgid "View"
+msgstr "Voir"
+
+msgctxt "heading"
+msgid "Share"
+msgstr "Partager"
+
+msgctxt "heading"
+msgid "Export"
+msgstr "Exporter"
+
+msgctxt "heading"
+msgid "This presentation"
+msgstr "Cette présentation"
+
+msgctxt "button"
+msgid "Edit the report"
+msgstr "Modifier le compte rendu"
+
+msgctxt "button"
+msgid "Show the transcript"
+msgstr "Afficher la transcription"
+
+msgctxt "button"
+msgid "Hide the transcript"
+msgstr "Masquer la transcription"
+
+msgctxt "heading"
+msgid "Download"
+msgstr "Télécharger"
+
+msgctxt "heading"
+msgid "This recording"
+msgstr "Cet enregistrement"
+
+msgctxt "heading"
+msgid "Deliver"
+msgstr "Livrer"
+
+msgctxt "heading"
+msgid "This edit"
+msgstr "Ce montage"
+
+msgctxt "heading"
+msgid "Versions"
+msgstr "Versions"
+
+msgid "This project"
+msgstr "Ce projet"
+
+msgid "Studio tools"
+msgstr "Outils du studio"
+
+msgctxt "heading"
+msgid "My projects"
+msgstr "Mes projets"
+
+msgctxt "heading"
+msgid "Teams"
+msgstr "Équipes"
+
+msgid "Shared by :name"
+msgstr "Partagé par :name"
+
+msgid "someone"
+msgstr "quelqu’un"
 msgid "No one else sees this team yet. Add its members."
 msgstr "Personne d’autre ne voit encore cette équipe. Ajoutez ses membres."
 

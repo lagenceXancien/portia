@@ -9,12 +9,4 @@
 	</li>
 </template>
 
-
-<template x-if="item.access?.capabilities?.edit !== false">
-	<li>
-		<button type="button" class="menu-item" @click="closeMenu(); openEditFolderProfile()">
-			<i class="ti ti-adjustments-horizontal"></i>
-			{{ p__('button', 'Edit context') }}
-		</button>
-	</li>
-</template>
+{# « Modifier le contexte » goes (vague 2, 22/11): it is the « À savoir » tab's own « Modifier ». #}

@@ -143,7 +143,7 @@
 									<span class="text-sm font-semibold truncate"><span x-text="nameOf(state.owner)"></span> <span class="font-normal text-content-dimmed" x-show="isMe(state.owner)">{{ __('(you)') }}</span></span>
 									<span class="text-xs truncate text-content-dimmed" x-text="ownerEmail()"></span>
 								</span>
-								<span class="text-xs text-content-dimmed shrink-0" x-text="kind === 'team' ? '{{ __('Created the team')|e('js') }}' : '{{ __('Created the project')|e('js') }}'"></span>
+								<span class="text-xs font-medium text-content-dimmed shrink-0" :title="kind === 'team' ? '{{ __('Created the team')|e('js') }}' : '{{ __('Created the project')|e('js') }}'">{{ p__('label', 'Owner') }}</span>
 							</div>
 						</template>
 						<template x-for="grant in grants()" :key="grant.user.id">
@@ -177,7 +177,7 @@
 								<span class="flex justify-center items-center rounded-full border border-dashed size-8 border-line text-content-dimmed shrink-0"><i class="ti ti-mail"></i></span>
 								<span class="flex flex-col min-w-0 grow">
 									<span class="text-sm font-semibold truncate" x-text="invitation.email"></span>
-									<span class="text-xs text-content-dimmed"><span x-text="`${invitedText(invitation)} · ${roleText(invitation.role).toLowerCase()}`"></span><template x-if="canShare()"><span> · <button type="button" class="font-semibold underline underline-offset-2 hover:text-content" @click="resend(invitation)" :disabled="saving">{{ p__('button', 'Send again') }}</button></span></template></span>
+									<span class="text-xs text-content-dimmed"><span x-text="`${invitedText(invitation)} · ${roleText(invitation.role).toLowerCase()}`"></span><template x-if="canShare()"><span> · <button type="button" class="link hover:text-content" @click="resend(invitation)" :disabled="saving">{{ p__('button', 'Send again') }}</button></span></template></span>
 								</span>
 								<button type="button" class="button button-xs button-ghost shrink-0" x-show="canShare()" @click="withdraw(invitation)" :disabled="saving">{{ p__('button', 'Cancel') }}</button>
 							</div>

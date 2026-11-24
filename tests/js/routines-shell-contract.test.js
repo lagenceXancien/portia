@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 const root = process.cwd();
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const template = read('resources/views/templates/app/routines.twig');
-const styles = read('resources/assets/css/routines.css');
+const variables = read('resources/views/snippets/css-variables.twig');
 const luminance = ([red, green, blue]) => [red, green, blue]
   .map((channel) => channel / 255)
   .map((channel) => channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
@@ -25,7 +25,7 @@ describe('Routines page shell', () => {
   });
 
   it('opens the Agent routine form straight from « New routine », without a menu', () => {
-    expect(template).toContain('@click="openRoutineForm()">{{ p__(\'button\', \'New routine\') }}</button>');
+    expect(template).toContain('@click="openRoutineForm()"><i class="ti ti-plus"></i>{{ p__(\'button\', \'New routine\') }}</button>');
     expect(template).not.toContain('x-ref="newRoutine"');
     expect(template).toContain('<template x-if="routineForm && !routineFormLeaving">');
   });
@@ -33,8 +33,8 @@ describe('Routines page shell', () => {
   it('lists routines as the V5 library does: skeletons, rows, empty state', () => {
     expect(template).toContain('class="group/list"');
     expect(template).toContain(':data-state="listState()"');
-    // Empty, it reads as Claude's: one line, a wavy rule, then the templates.
-    expect(template).toContain("{{ __('No routines yet.') }}");
+    // Empty, it is the design system's empty page, then the templates under a small-caps title.
+    expect(template).toContain("p__('heading', 'No Routine yet')");
     expect(template).toContain('{{ templates_grid }}');
     expect(template).toContain("{{ __('No routines match this search.') }}");
     expect(template).toContain('@click="resetFilters()"');
@@ -57,11 +57,10 @@ describe('Routines page shell', () => {
     expect(template.match(/<h1[\s>]/g)).toHaveLength(1);
   });
 
-  it('scopes accessible secondary text colors to the page', () => {
-    expect(template).toContain('class="watch-page');
-    expect(styles).toContain('--color-content-dimmed: rgb(96, 98, 101)');
-    expect(styles).toContain(':root[data-mode="dark"] .watch-page');
-    expect(contrast([96, 98, 101], [255, 255, 255])).toBeGreaterThanOrEqual(4.5);
+  it('reads secondary text at 4.5:1 or more, now app-wide (design system V2)', () => {
+    expect(variables).toContain('--color-content-dimmed: rgb(107, 110, 114)');
+    expect(contrast([107, 110, 114], [255, 255, 255])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast([107, 110, 114], [245, 246, 246])).toBeGreaterThanOrEqual(4.5);
     expect(contrast([172, 174, 175], [25, 26, 28])).toBeGreaterThanOrEqual(4.5);
   });
 });

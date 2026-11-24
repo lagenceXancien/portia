@@ -81,6 +81,19 @@ final class CreditConsumption
             $entries[] = self::entry('source', $row);
         }
 
+        // A presentation's first draft, written by the AI from its project (22/11), on the day it was made.
+        $rows = $this->db->fetchAllAssociative(
+            'SELECT id, title, user_id, folder_id work_folder_id, deleted_at, metadata, created_at at
+             FROM client_presentation WHERE workspace_id = ? AND created_at >= ? AND created_at < ?',
+            [$ws, $fromSql, $toSql], [ParameterType::BINARY]
+        );
+        foreach ($rows as $row) {
+            $row['credits'] = (float) ((json_decode((string) $row['metadata'], true) ?: [])['draft_credits'] ?? 0);
+            if ($row['credits'] > 0) {
+                $entries[] = self::entry('presentation', $row);
+            }
+        }
+
         // Agent works (routines included), at what they billed, in the folder they were given or their conversation's.
         $missions = $this->db->fetchAllAssociative(
             "SELECT id, owner_id, payload, created_at FROM agent_work_record
@@ -138,6 +151,7 @@ final class CreditConsumption
             'video' => 'app/video/' . $entry['id'],
             'composition' => 'app/composer/' . $entry['id'],
             'transcription' => 'app/transcriber/' . $entry['id'],
+            'presentation' => 'app/presentations/' . $entry['id'],
             'agent', 'routine' => isset($entry['conversation_id']) ? 'app/chat/' . $entry['conversation_id'] : null,
             default => null,
         };

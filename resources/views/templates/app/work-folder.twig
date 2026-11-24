@@ -7,6 +7,8 @@
 
 {# A folder is a V5 tool page: the head bar carries its title and actions,
    the Details pane its profile, the content column its sections as tabs. #}
+{# « Discuss » and « Details » left the head bar (Yves, 23/11, one menu per zone): Discuss is the first entry of
+   « Create », Details is in its « This project ». #}
 {% set head = {
 	item_url: 'app/work-folders',
 	access_type: 'work_folder',
@@ -16,14 +18,15 @@
 	actions: '/snippets/head/work-folder.twig',
 	share: false,
 	menu_button: false,
-	buttons: '/snippets/head/work-folder-buttons.twig',
 	uuid: false,
+	menu_details: false,
+	menu_new_tab: false,
 } %}
 
 {# « Créer » (lot 3 of « Projets »): the Chat, the Editor, then the Studios the platform and the plan open. #}
 {% set plan_config = workspace.subscription.plan.config|default({}) %}
 {% set project_create = [
-	{ icon: 'message-circle', label: p__('button', 'Discuss with the AI'), short: p__('button', 'Discuss'), href: '/app/chat?work_folder_id=', hotkey: 'D', palette: __('Discuss with the AI') },
+	{ icon: 'message-dots', label: p__('button', 'Discuss with the AI'), short: p__('button', 'Discuss'), href: '/app/chat?work_folder_id=', hotkey: 'D', palette: __('Discuss with the AI') },
 	{ icon: 'file-text', label: p__('button', 'Text'), href: '/app/editor?folder=', hotkey: 'T', palette: __('Write a text') },
 ] %}
 {# A key each, as the mockup's « Créer » menu (lot 7 of « Projets »): it works while the menu is open. #}
@@ -44,6 +47,10 @@
 {% set can_create = folder_rights.create_child ?? true %}
 {% set can_edit = folder_rights.edit ?? true %}
 {% set can_share = folder_rights.share ?? true %}
+{# « Présentation » (22/11): whoever may work in the project presents it; its own page asks what it is for. #}
+{% if can_edit %}
+	{% set project_create = project_create|merge([{ icon: 'presentation', label: p__('button', 'Presentation'), href: '/app/presentations/new?folder=', hotkey: 'P', palette: __('Present the project') }]) %}
+{% endif %}
 {% if not can_create %}
 	{% set project_create = [] %}
 {% endif %}
@@ -61,9 +68,9 @@
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {
+	{% include "/snippets/details.twig" with { type: __('Project'), type_icon: 'ti-folder',
 		ref: 'folder',
-		insights: '/snippets/details/work-folder.twig',
+		insights: '/snippets/details/work-folder.twig', info: '/snippets/details/work-folder-info.twig',
 		access_resource_type: 'work_folder',
 	} %}
 	{% include "/snippets/task-pane.twig" %}

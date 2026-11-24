@@ -316,7 +316,7 @@ class WorkFolderLinkResolver
             $target instanceof PresetEntity => 'PromptKit',
             $target instanceof VisualStudioProjectEntity => 'Canvas',
             $target instanceof VoiceEntity => 'Voice',
-            $target instanceof ClientPresentationEntity => 'Client presentation',
+            $target instanceof ClientPresentationEntity => 'Presentation',
             default => 'Resource',
         };
     }

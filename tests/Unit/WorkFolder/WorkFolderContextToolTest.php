@@ -225,10 +225,7 @@ final class WorkFolderContextToolTest extends TestCase
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
         $client = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'ADS', $user))
-            ->setSummary('Client context.')
-            ->setClientIndustry('Conseil')
-            ->setClientWebsite('https://ads.example')
-            ->setClientPrimaryNeed('Ship useful client work faster.');
+            ->setSummary('Client context.');
         $project = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Site web', $user))
             ->setParent($client)
             ->setSummary('Projet de refonte.');
@@ -301,10 +298,7 @@ final class WorkFolderContextToolTest extends TestCase
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
         $client = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'ADS', $user))
-            ->setSummary('Client knowledge context.')
-            ->setClientIndustry('Conseil')
-            ->setClientWebsite('https://ads.example')
-            ->setClientPrimaryNeed('Ship useful client work faster.');
+            ->setSummary('Client knowledge context.');
 
         $folders = new InMemoryWorkFolderRepository();
         $folders->add($client);
@@ -326,8 +320,8 @@ final class WorkFolderContextToolTest extends TestCase
         $context = $builder->build($client);
 
         self::assertSame('ADS', $context['client_context']['company']['name']);
-        self::assertSame('Conseil', $context['client_context']['company']['industry']);
-        self::assertSame('Ship useful client work faster.', $context['client_context']['company']['primary_need']);
+        self::assertSame('Client knowledge context.', $context['client_context']['company']['summary']);
+        self::assertArrayNotHasKey('industry', $context['client_context']['company']);
         self::assertArrayNotHasKey('contacts', $context['client_context']);
         self::assertArrayNotHasKey('health_score', $context['client_context']['company']);
         self::assertArrayNotHasKey('deals', $context['client_context']);

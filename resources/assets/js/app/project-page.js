@@ -3,9 +3,10 @@
 import api from './api';
 import { toast } from '../base/toast';
 import { confirmWindow } from '../base/confirm';
-import { __ } from '../base/translate';
+import { __, p__ } from '../base/translate';
 import { accessSummary } from './access-summary.js';
 import { isLate, waitsForAnswer } from './task-pane.js';
+import { runChatHref } from './process-runs.js';
 import { openProjectShare } from './project-share.js';
 import { folderTreeRows, openTowards, recentPlaces, rememberPlace } from './folder-tree.js';
 
@@ -64,13 +65,14 @@ const ICONS = {
   speech: 'microphone',
   composition: 'music',
   isolated_voice: 'wave-sine',
-  conversation: 'message-circle',
+  conversation: 'message-dots',
   canvas: 'layout-board',
   source: 'world',
   file: 'paperclip',
   assistant: 'robot',
   preset: 'template',
   voice: 'microphone-2',
+  client_presentation: 'presentation',
 };
 
 const PAGES = {
@@ -406,8 +408,27 @@ export const projectPage = () => ({
     return this.inSubfolder() ? (this.rootFolder?.name || this.rootProject().name) : this.folder.name;
   },
 
+  /** Vague 2 (22/11): what was made, without the conversations, which have their own compact row. */
+  creationCards() {
+    return this.visibleCards().filter((card) => card.object !== 'conversation');
+  },
+
+  conversationCards() {
+    return this.visibleCards().filter((card) => card.object === 'conversation');
+  },
+
+  /** The project changes when what it holds changes: the latest of its own date and its cards'. */
+  changedAt() {
+    const own = this.folder?.updated_at || this.folder?.created_at;
+    const ownSeconds = typeof own === 'object' && own
+      ? Number(own.timestamp ?? (Date.parse(own.date) / 1000)) || 0
+      : Number(own) || 0;
+
+    return Math.max(ownSeconds, ...this.projectCards().map((card) => Number(card.at) || 0));
+  },
+
   creationsText() {
-    const count = this.projectCards().length;
+    const count = this.projectCards().filter((card) => card.object !== 'conversation').length;
     if (count === 0) return __('No creation yet');
 
     return count === 1 ? __('1 creation') : __(':count creations').replace(':count', count);
@@ -466,7 +487,7 @@ export const projectPage = () => ({
       text: __('Text'),
       sound: __('Sound'),
     };
-    const label = card.object === 'conversation' ? __('Conversation') : (kinds[card.kind] || '');
+    const label = { conversation: __('Conversation'), client_presentation: p__('button', 'Presentation') }[card.object] || kinds[card.kind] || '';
 
     return [label, this.cardDay(card.at)].filter(Boolean).join(' · ');
   },
@@ -749,15 +770,13 @@ export const projectPage = () => ({
   async loadRunChats() {
     try {
       const data = (await api.get(`/work-folders/${this.folder.id}/processes`, {}, { errorHandler: false })).data;
-      this.runChats = Object.fromEntries((data.runs || [])
-        .filter((run) => run.conversation_id && run.launcher_id === data.me)
-        .map((run) => [run.id, run.conversation_id]));
+      this.runChats = Object.fromEntries((data.runs || []).map((run) => [run.id, runChatHref(run, data.me)]));
     } catch {
       this.runChats = {};
     }
   },
 
-  /** Where a workflow's step is answered: its conversation, when it is mine to open; else its card, here. */
+  /** Where a process's step is answered: the conversation it is followed in (mine, when I did not launch it). */
   taskChat(task) {
     return this.runChats[task.metadata?.process_run] || '';
   },
@@ -771,7 +790,7 @@ export const projectPage = () => ({
 
     return [
       // « Workflow Devis » (screen 21): the step says which workflow it belongs to.
-      task.metadata?.process_name ? `${__('Workflow')} ${task.metadata.process_name}` : null,
+      task.metadata?.process_name ? `${p__('label', 'Process')} ${task.metadata.process_name}` : null,
       task.assignee && !mine ? __('For :name').replace(':name', task.assignee.name) : null,
       ...this.taskAttachedLinks(task).map((link) => link.title || link.resolved_title).filter(Boolean),
     ].filter(Boolean).join(' · ');

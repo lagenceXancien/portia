@@ -15,9 +15,12 @@
 	<template x-if="!trash">
 		<div class="flex flex-col gap-7 min-w-0" data-testid="projects">
 			<div class="flex gap-4 justify-between items-center sm:items-end" x-show="!firstVisit()">
+				{# The page one lands on (23/11): it greets the person and says what waits, else it is « Projects » as before. #}
 				<div>
-					<h1>{{ p__('heading', 'Projects') }}</h1>
-					<p class="hidden mt-1 text-sm sm:block text-content-dimmed">{{ __('Everything you create for one aim, in one place.') }}</p>
+					<h1 x-text="$store.waiting.shown() ? {{ __('Hello :name')|replace({ ':name': user.first_name|default('') })|trim|json_encode|e('html_attr') }} : {{ p__('heading', 'Projects')|json_encode|e('html_attr') }}">{{ p__('heading', 'Projects') }}</h1>
+					<p class="mt-1 text-sm text-content-dimmed" x-show="$store.waiting.shown()" x-cloak
+						x-text="[$store.waiting.navCount() === 1 ? {{ __('1 thing waits for your answer.')|json_encode|e('html_attr') }} : ($store.waiting.navCount() > 1 ? {{ __(':count things wait for your answer.')|json_encode|e('html_attr') }}.replace(':count', $store.waiting.navCount()) : ''), $store.waiting.runs.length ? {{ __(':count under way')|json_encode|e('html_attr') }}.replace(':count', $store.waiting.runs.length) : ''].filter(Boolean).join(' · ')"></p>
+					<p class="hidden mt-1 text-sm sm:block text-content-dimmed" x-show="!$store.waiting.shown()">{{ __('Everything you create for one aim, in one place.') }}</p>
 				</div>
 				<button type="button" class="hidden sm:inline-flex button button-sm" @click="openNewProject()" data-testid="new-project">
 					<i class="ti ti-plus"></i>
@@ -29,15 +32,26 @@
 				</button>
 			</div>
 
-			<div class="flex flex-wrap gap-3 items-center" x-show="!firstVisit()">
-				<label class="flex gap-2 items-center px-3 w-full h-9 text-sm sm:w-72 box text-content-dimmed focus-within:border-line">
-					<i class="ti ti-search"></i>
-					<input type="search" class="p-0 font-normal bg-transparent border-0 shadow-none outline-none grow min-w-0 text-content placeholder:text-content-dimmed focus:outline-none focus-visible:outline-none focus:ring-0" placeholder="{{ p__('placeholder', 'Search a project') }}" x-model="query">
+			<template x-if="!firstVisit()">
+				{% include "/snippets/projects/at-a-glance.twig" %}
+			</template>
+
+			{# Design system V2: the same search as the list toolbar (snippets/filters.twig). #}
+			<div class="flex flex-wrap gap-2 items-center" x-show="!firstVisit()">
+				<label class="flex relative items-center w-full sm:w-72"
+					@keydown.window="if ($event.key === '/' && !$event.target.closest('input, textarea, select, [contenteditable]')) { $event.preventDefault(); $refs.query.focus() }">
+					<i class="absolute start-3 text-base pointer-events-none ti ti-search text-content-dimmed"></i>
+					<input type="search" x-ref="query" class="input ps-9 pe-9 peer [&::-webkit-search-cancel-button]:appearance-none" placeholder="{{ p__('placeholder', 'Search a project') }}" x-model="query" @keydown.escape="query = ''">
+					<kbd class="hidden absolute end-2.5 justify-center items-center px-1.5 h-5 text-[11px] font-medium rounded-md pointer-events-none sm:flex bg-intermediate text-content-dimmed peer-focus:hidden" x-show="!query">/</kbd>
+					<button type="button" class="flex absolute end-2 justify-center items-center rounded-md size-5 bg-intermediate text-content-dimmed hover:text-content" x-show="query" x-cloak @click="query = ''; $refs.query.focus()" aria-label="{{ p__('button', 'Reset') }}">
+						<i class="text-[13px] ti ti-x"></i>
+					</button>
 				</label>
 				<span class="grow"></span>
 				<div class="hidden relative sm:block" @click.outside="$refs.sortMenu.removeAttribute('data-open')">
 					<button type="button" class="button button-sm button-ghost" @click="$refs.sortMenu.toggleAttribute('data-open')">
-						<span x-text="sort === 'name' ? `{{ p__('button', 'By name')|e('js') }}` : `{{ p__('button', 'Recently changed')|e('js') }}`"></span>
+						<i class="ti ti-arrows-sort"></i>
+						<span class="text-content" x-text="sort === 'name' ? `{{ p__('button', 'By name')|e('js') }}` : `{{ p__('button', 'Recently changed')|e('js') }}`"></span>
 						<i class="ti ti-chevron-down"></i>
 					</button>
 					<div class="z-20 menu min-w-48" x-ref="sortMenu" @click="$el.removeAttribute('data-open')">
@@ -95,7 +109,9 @@
 							<i class="ti ti-list"></i>
 							{# The catalogue's words around the number, the number alone bound as text. #}
 							{% set unfiled_parts = __('You already have <strong class=\'font-semibold text-content\'>:count creations</strong>: they stay in « No project » until you file them')|split(':count', 2) %}
-							<span class="truncate grow text-start">{{ unfiled_parts[0]|raw }}<span x-text="unfiled"></span>{{ (unfiled_parts[1] ?? '')|raw }}</span>
+							{# One creation is singular (« 1 créations » was seen in review, 22/11). #}
+							<span class="truncate grow text-start" x-show="unfiled === 1">{{ __('You already have <strong class=\'font-semibold text-content\'>1 creation</strong>: it stays in « No project » until you file it')|raw }}</span>
+							<span class="truncate grow text-start" x-show="unfiled !== 1">{{ unfiled_parts[0]|raw }}<span x-text="unfiled"></span>{{ (unfiled_parts[1] ?? '')|raw }}</span>
 							<i class="ti ti-arrow-right"></i>
 						</a>
 					</template>
@@ -104,6 +120,9 @@
 
 			<template x-if="!loading && !firstVisit()">
 				<div class="flex flex-col gap-9">
+					{# Two groups (Yves 24/11, « je cherche la logique »): whose projects, then the teams'. #}
+					<div class="flex flex-col gap-6" data-testid="projects-group-mine">
+					<div class="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('heading', 'My projects') }}</div>
 					{# Mine #}
 					<section class="flex flex-col gap-3">
 						<h2 class="flex gap-2 items-baseline text-sm font-semibold">{{ p__('heading', 'Mine') }} <span class="text-xs font-normal text-content-dimmed" x-text="mineShown().length"></span></h2>
@@ -132,8 +151,11 @@
 							{% include "/snippets/projects/list.twig" with { items: 'sharedShown()' } only %}
 						</section>
 					</template>
+					</div>
 
 					{# One section per team #}
+					<div class="flex flex-col gap-6" x-show="teams.length > 0" data-testid="projects-group-teams">
+					<div class="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('heading', 'Teams') }}</div>
 					<template x-for="team in teams" :key="team.id">
 						<section class="flex flex-col gap-3 scroll-mt-20" :id="`team-${team.id}`" data-testid="team-section">
 							<div class="flex flex-wrap gap-2.5 items-center" x-data="teamMembers(team.id, team.name)">
@@ -144,15 +166,24 @@
 									</template>
 								</span>
 								<span class="text-xs text-content-dimmed" x-show="loaded" x-text="([owner, ...members].filter(Boolean).length === 1) ? `{{ __('1 person')|e('js') }}` : `{{ __(':count people')|e('js') }}`.replace(':count', [owner, ...members].filter(Boolean).length)"></span>
+								<span class="text-xs text-content-dimmed" x-show="(teamProjects[team.id] || []).length === 0">· {{ __('No project yet') }}</span>
 								<span class="grow"></span>
+								{# An empty team is one line: its « new project » sits by « Manage the team ». #}
+								<button type="button" class="button button-sm button-ghost" x-show="(teamProjects[team.id] || []).length === 0" @click="openNewProject(team.id)" data-testid="team-new-project">
+									<i class="ti ti-plus"></i>
+									{{ __('New project in the team') }}
+								</button>
 								<button type="button" class="button button-sm button-ghost" @click="manageTeam(team)" data-testid="manage-team">
 									<i class="ti ti-users"></i>
 									{{ p__('button', 'Manage the team') }}
 								</button>
 							</div>
-							{% include "/snippets/projects/list.twig" with { items: 'teamShown(team)', team: 'team' } only %}
+							<template x-if="(teamProjects[team.id] || []).length > 0">
+								<div>{% include "/snippets/projects/list.twig" with { items: 'teamShown(team)', team: 'team' } only %}</div>
+							</template>
 						</section>
 					</template>
+					</div>
 
 					<p class="py-6 text-sm text-center text-content-dimmed" x-show="nothingFound()">{{ __('No project matches this search.') }}</p>
 
@@ -390,7 +421,7 @@
 							<span class="flex justify-center items-center rounded-full border border-dashed size-8 border-line text-content-dimmed shrink-0"><i class="ti ti-mail"></i></span>
 							<span class="flex flex-col min-w-0 grow">
 								<span class="text-sm font-semibold truncate" x-text="invitation.email"></span>
-								<span class="text-xs text-content-dimmed"><span x-text="invitedText(invitation)"></span> · <button type="button" class="font-semibold underline underline-offset-2 hover:text-content" @click="resend(invitation)">{{ p__('button', 'Send again') }}</button></span>
+								<span class="text-xs text-content-dimmed"><span x-text="invitedText(invitation)"></span> · <button type="button" class="link hover:text-content" @click="resend(invitation)">{{ p__('button', 'Send again') }}</button></span>
 							</span>
 							<button type="button" class="button button-xs button-ghost shrink-0" x-show="canShare" @click="withdraw(invitation)">{{ p__('button', 'Cancel') }}</button>
 						</div>

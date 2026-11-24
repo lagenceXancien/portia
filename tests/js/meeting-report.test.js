@@ -33,6 +33,11 @@ describe('meeting report (29/10)', () => {
         expect(withTaskOrigin(origin.link, origin.text)).toBe(description);
         expect(withTaskOrigin(origin.link, '')).toBe('[Issue de la réunion « Budget » · 00:45](/app/transcriber/abc)');
 
+        // A task made from a meeting's action opens on a quote of it, the link after (seen 22/11).
+        const quoted = taskOrigin('> Le tournage est terminé,\n\n[Issue de la réunion « Point » · 00:07](/app/transcriber/xyz)');
+        expect(quoted.link).toEqual({ label: 'Issue de la réunion « Point » · 00:07', href: '/app/transcriber/xyz' });
+        expect(quoted.text).toBe('> Le tournage est terminé,');
+
         expect(taskOrigin('Un texte [avec](lien)')).toEqual({ link: null, text: 'Un texte [avec](lien)' });
         expect(taskOrigin(null)).toEqual({ link: null, text: '' });
     });

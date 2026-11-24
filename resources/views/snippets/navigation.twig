@@ -1,14 +1,18 @@
 {# `locked_urls` (Avatawork): entries the plan leaves out. They stay listed,
    greyed with V5's lock, the way V5 shows an entry that email verification
    holds back. #}
-{% macro section(section, cls, active, active_menu, lock, locked_urls) %}
+{% macro section(section, cls, active, active_menu, lock, locked_urls, line_icons) %}
 	<ul class="flex flex-col gap-0.5 overflow-hidden">
 		{% for item in section.items %}
 			{% set item_locked = item.url in locked_urls %}
+			{% set line_icon = (line_icons|default({}))[item.url] ?? null %}
 			<li>
-				<a href="{{ item.url }}" data-prefetch class="{{ cls }} {{ item.from or item.to ? 'p-1.5 gap-1.5' : '' }} {{ active_menu == item.url ? active : '' }} {{ item_locked and not lock ? 'opacity-50 hover:opacity-100 group grayscale hover:grayscale-0' : '' }}">
+				<a href="{{ item.url }}" data-prefetch class="nav-item {{ cls }} {{ (item.from or item.to) and not line_icon ? 'p-1.5 gap-1.5' : '' }} {{ active_menu == item.url ? active ~ ' is-active' : '' }} {{ item_locked and not lock ? 'opacity-50 hover:opacity-100 group grayscale hover:grayscale-0' : '' }}">
 					{% set iconcls = 'flex items-center justify-center size-6 rounded-[40%] ' %}
 
+					{% if line_icon %}
+					<div class="{{ iconcls }}"><i class="nav-item-icon ti ti-{{ line_icon }}"></i></div>
+					{% else %}
 					{% if item.from or item.to %}
 						{% set iconcls = iconcls ~ 'text-white bg-black from-black to-black bg-linear-to-br' %}
 					{% endif %}
@@ -24,13 +28,15 @@
 							{% include item.icon %}
 						{% endif %}
 					</div>
+					{% endif %}
 
 					{{ p__('nav', item.label) }}
-					{# What waits for me (lot 11.3 of « Projets »): counted on « Chat », where it is settled. #}
-					{% if item.url == '/app/chat' %}
+					{# What waits for me, counted on « Mes tâches » where it is settled (A.1.3, 22/11, mockup « Agents au
+					   travail »): the decisions and questions of tasks and processes, and the Chat's Agents waiting for me. #}
+					{% if item.url == '/app/tasks' %}
 						<span class="px-1.5 ms-auto text-xs font-semibold rounded-full bg-accent text-accent-content" x-cloak
 							x-data x-init="$store.waiting && !$store.waiting.loaded && setTimeout(() => $store.waiting.load(), 800)"
-							x-show="$store.waiting?.count() > 0" x-text="$store.waiting?.count()" data-testid="chat-waiting-count"></span>
+							x-show="$store.waiting?.navCount() > 0" x-text="$store.waiting?.navCount()" data-testid="tasks-waiting-count"></span>
 					{% endif %}
 					{% if item_locked and not lock %}
 						<i class="hidden ms-auto text-base ti ti-lock group-hover:block" x-tooltip.raw.placement.right="{{ item.url == '/app/routines' ? __('Available with Agents') : __('Not included in your plan') }}"></i>
@@ -48,8 +54,11 @@
 {% set nav_mode = nav_mode|default('primary') %}
 
 {% set active_menu = active_menu ?? null %}
-{% set cls = 'flex items-center gap-1 p-1 rounded-lg text-sm transition hover:bg-intermediate lg:hover:bg-main hover:text-intermediate-content lg:hover:text-content lg:dark:hover:bg-[#040505]' %}
-{% set active = 'bg-main no-underline text-content dark:bg-[#040505]' %}
+{# Design system V2 (chantier 2): 34 px rows, 13 px text, a line icon; the
+   active entry sits on white with a soft shadow (navigation.css). #}
+{% set cls = 'flex items-center gap-1.5 px-1.5 min-h-[34px] rounded-[9px] text-sm font-semibold text-content transition hover:bg-intermediate lg:hover:bg-main hover:text-intermediate-content lg:hover:text-content lg:dark:hover:bg-[#040505]' %}
+{% set active = 'bg-main no-underline text-content font-semibold dark:bg-[#040505]' %}
+{% set line_icons = {} %}
 {% set lock = '' %}
 {% set locked_urls = [] %}
 
@@ -122,11 +131,52 @@
 
 	{% if nav_mode != 'settings' and view_namespace == 'app' %}
 		{# ⌘K from the sidebar too, and on a phone, which has no keyboard shortcut (lot 7 of « Projets »). #}
-		<button type="button" class="flex gap-2 items-center px-2 w-full h-8 text-sm rounded-lg border border-line-dimmed bg-main text-content-dimmed hover:text-content shrink-0" @click="window.dispatchEvent(new CustomEvent('palette-open'))" data-testid="nav-search">
+		<button type="button" class="flex gap-2 items-center px-2.5 w-full h-8 text-[13px] rounded-[9px] bg-main shadow-field text-content-dimmed hover:text-content shrink-0" @click="window.dispatchEvent(new CustomEvent('palette-open'))" data-testid="nav-search">
 			<i class="text-base ti ti-search"></i>
 			<span class="truncate grow text-start">{{ p__('button', 'Search') }}</span>
 			{% include "/snippets/kbd.twig" with { id: 'search' } only %}
 		</button>
+	{% endif %}
+
+	{% if nav_mode != 'settings' and view_namespace == 'app' %}
+		{# Projects first: the App opens on them, the project is where the work starts (Yves, 23/11). #}
+		{% set primary_urls = ['/app/work-folders', '/app/chat', '/app/library', '/app/tasks', '/app/routines'] %}
+		{% set tool_urls = ['/app/processes', '/app/assistants', '/app/sources', '/app/coach'] %}
+		{# Icons that say what the entry does, after ElevenLabs (Yves, 23/11). #}
+		{% set line_icons = {
+			'/app/chat': 'message-dots',
+			'/app/work-folders': 'folders',
+			'/app/library': 'photo-video',
+			'/app/tasks': 'circle-check',
+			'/app/routines': 'repeat',
+			'/app/processes': 'route',
+			'/app/assistants': 'user-circle',
+			'/app/sources': 'books',
+			'/app/coach': 'school',
+			'/app/models': 'cpu'
+		} %}
+		{% set by_url = {} %}
+		{% for section in sections %}
+			{% for item in section.items|default([]) %}
+				{% set by_url = by_url|merge({(item.url): item}) %}
+			{% endfor %}
+		{% endfor %}
+		{% set picked = [] %}
+		{% for url in primary_urls %}{% if by_url[url] is defined %}{% set picked = picked|merge([by_url[url]]) %}{% endif %}{% endfor %}
+		{% set tools = [] %}
+		{% for url in tool_urls %}{% if by_url[url] is defined %}{% set tools = tools|merge([by_url[url]]) %}{% endif %}{% endfor %}
+		{# Navigation V2, lot 2.3: « Models » leaves the side bar. The page stays
+		   (the studios' model pickers lead to it); where the choice of a model
+		   lives for good is a decision still open in the backlog. #}
+		{% set moved = primary_urls|merge(tool_urls)|merge(['/app/models']) %}
+		{% set regrouped = {'v2_primary': {label: null, collapsible: false, items: picked}, 'v2_tools': {label: 'Tools', collapsible: true, items: tools}} %}
+		{% for key, section in sections|filter((section, key) => key != 'apps' or not (hide_apps|default(false))) %}
+			{% set rest = section.items|default([])|filter(item => item.url not in moved) %}
+			{% if rest|length > 0 %}
+				{% set regrouped = regrouped|merge({(key): {label: section.label, collapsible: section.collapsible, items: rest}}) %}
+			{% endif %}
+		{% endfor %}
+		{% set sections = regrouped %}
 	{% endif %}
 
 	{% for key, section in sections %}
@@ -146,9 +196,9 @@
 
 			<div class="group/nav-section" data-nav-section="{{ view_namespace }}.{{ state_key }}" x-data="navSection('{{ view_namespace }}', '{{ state_key }}')" :class="{ 'is-collapsed': !expanded }">
 				{% if section.label %}
-					<h4 class="p-1 text-xs font-medium text-intermediate-content-dimmed{{ section.collapsible ? ' flex' : '' }}">
+					<h4 class="px-1.5 pt-3 pb-1 text-[11px] font-semibold tracking-wide uppercase text-intermediate-content-dimmed{{ section.collapsible ? ' flex' : '' }}">
 						{% if section.collapsible %}
-							<button type="button" class="cursor-pointer" data-nav-section-toggle="{{ view_namespace }}.{{ state_key }}" @click="toggleSection()" :aria-expanded="expanded.toString()">
+							<button type="button" class="tracking-wide uppercase cursor-pointer" data-nav-section-toggle="{{ view_namespace }}.{{ state_key }}" @click="toggleSection()" :aria-expanded="expanded.toString()">
 								<span>{{ p__('nav', section.label) }}</span>
 								<i class="ti ti-chevron-right transition-transform inline-flex rotate-90 group-[.is-collapsed]/nav-section:rotate-0"></i>
 							</button>
@@ -160,10 +210,10 @@
 
 				{% if section.collapsible %}
 					<div class="grid min-h-0 grid-rows-[1fr] mt-1 group-[.is-collapsed]/nav-section:grid-rows-[0fr] group-[.is-collapsed]/nav-section:mt-0" x-show="expanded" :aria-hidden="(!expanded).toString()">
-						{{ _self.section(section, cls, active, active_menu, lock, locked_urls) }}
+						{{ _self.section(section, cls, active, active_menu, lock, locked_urls, line_icons) }}
 					</div>
 				{% else %}
-					{{ _self.section(section, cls, active, active_menu, lock, locked_urls) }}
+					{{ _self.section(section, cls, active, active_menu, lock, locked_urls, line_icons) }}
 				{% endif %}
 			</div>
 		{% endif %}
@@ -172,12 +222,12 @@
 	{% if nav_mode != 'settings' and view_namespace == 'app' %}
 		{# The projects one worked on last (lot 7 of « Projets »), « Personnel » apart. #}
 		<div x-data="navProjects()" x-show="projects.length > 0" x-cloak data-testid="nav-projects">
-			<h4 class="p-1 text-xs font-medium text-intermediate-content-dimmed">{{ p__('nav', 'Recent projects') }}</h4>
+			<h4 class="px-1.5 pt-3 pb-1 text-[11px] font-semibold tracking-wide uppercase text-intermediate-content-dimmed">{{ p__('nav', 'Recent projects') }}</h4>
 			<ul class="flex flex-col gap-0.5 overflow-hidden">
 				<template x-for="project in projects" :key="project.id">
 					<li>
 						<a :href="`app/work-folders/${project.id}`" class="flex gap-2 items-center p-1 text-sm rounded-lg hover:bg-intermediate lg:hover:bg-main hover:no-underline" :class="isCurrent(project) ? 'bg-main text-content' : ''">
-							<i class="text-lg ti ti-folder text-intermediate-content-dimmed"></i>
+							<i class="text-lg ti ti-folders text-intermediate-content-dimmed"></i>
 							<span class="truncate" x-text="project.name"></span>
 						</a>
 					</li>

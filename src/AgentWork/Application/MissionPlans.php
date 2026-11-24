@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AgentWork\Application;
 
+use AgentWork\Domain\MissionState;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 
@@ -82,5 +83,65 @@ final class MissionPlans
         return "\n\nTon plan, tel que tu l’as laissé :\n" . implode("\n", $lines)
             . ($log !== [] ? "\nTes derniers pas :\n" . implode("\n", $log) : '')
             . "\nMets-le à jour avec folder_plan à mesure que tu avances.";
+    }
+
+    /** The plan of one work, or null without one. @return array<string,mixed>|null */
+    public function of(string $missionId, string $workspaceId): ?array
+    {
+        return $this->store->byKey(self::KIND, $workspaceId, 'plan:' . $missionId)['payload'] ?? null;
+    }
+
+    /** The plan as the Chat says it to someone who follows: a mark, then the step. */
+    public static function lines(array $plan): string
+    {
+        $marks = ['done' => '✓', 'skipped' => '✓', 'doing' => '▸', 'waiting' => '⏸', 'todo' => '○'];
+
+        return implode("\n", array_map(static fn (array $step): string => ($marks[$step['status']] ?? '○') . ' ' . $step['label']
+            . ($step['note'] !== '' ? ' — ' . $step['note'] : ''), $plan['steps']));
+    }
+
+    /**
+     * The Agents at work on this folder (Yves, 22/11): one line each in « À faire », seen by whoever reads the folder;
+     * its plan stays in the Chat. Not those a process started: its own line already says where it stands.
+     *
+     * @return list<array{mission_id:string,agent:string,owner_id:string,done:int,total:int,waiting:bool}>
+     */
+    public function working(WorkFolderEntity $folder): array
+    {
+        $lines = [];
+        $workspaceId = (string) $folder->getWorkspace()->getId();
+        // ponytail: the space's last 200 works, newest first, read in PHP; a folder index if they grow.
+        foreach ($this->store->list('mission', $workspaceId, null, 200) as $mission) {
+            $agent = (string) ($mission['payload']['configuration']['agent_label'] ?? 'Agent');
+            // At work or waiting for someone; not one stuck on its provider's error (« reconciliation », seen 22/11).
+            $state = MissionState::tryFrom((string) $mission['status']);
+            if (isset($lines[$agent]) || ($mission['payload']['created_by_trigger'] ?? '') === 'process'
+                || $state === null || $state->terminal() || $state === MissionState::RECONCILIATION
+                || self::folderOf($mission) !== (string) $folder->getId()) {
+                continue;
+            }
+            // Its plan, when it wrote one: an Agent may work without (seen on the recette, 22/11).
+            $steps = $this->of((string) $mission['id'], $workspaceId)['steps'] ?? [];
+            $lines[$agent] = [
+                'mission_id' => (string) $mission['id'], 'agent' => $agent, 'owner_id' => (string) $mission['owner_id'],
+                'done' => count(array_filter($steps, static fn (array $step): bool => in_array($step['status'], ['done', 'skipped'], true))),
+                'total' => count($steps),
+                'waiting' => in_array($state, [MissionState::WAITING_USER, MissionState::WAITING_APPROVAL, MissionState::WAITING_BUDGET], true),
+            ];
+        }
+
+        return array_values($lines);
+    }
+
+    /** The project a work is on: the first folder among its sources, or ''. */
+    public static function folderOf(array $mission): string
+    {
+        foreach ((array) ($mission['payload']['sources'] ?? []) as $source) {
+            if (is_array($source) && ($source['type'] ?? '') === 'work_folder') {
+                return (string) ($source['id'] ?? '');
+            }
+        }
+
+        return '';
     }
 }

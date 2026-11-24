@@ -21,11 +21,19 @@
       ] %}
       {% set icon_button = 'flex justify-center items-center rounded-lg size-8 text-content-dimmed hover:text-content hover:bg-line-dimmed peer-data-open:bg-line-dimmed' %}
 
-      <h1 class="font-editor-heading">{{ p__('heading', 'Routines') }}</h1>
+      {# Chantier 4, lot 4.5 (mockup « Routines · liste »): the title in the app's face with a line saying what a
+         routine is, « Nouvelle routine » as the page's main button. #}
+      <div class="flex flex-col gap-4 justify-between md:flex-row md:items-end">
+        <div>
+          <h1>{{ p__('heading', 'Routines') }}</h1>
+          <p class="mt-1 max-w-xl text-sm text-content-dimmed">{{ __('Tasks Portia does on its own, at a set time: a summary in the morning, a watch every week.') }}</p>
+        </div>
+        <button type="button" class="self-start button button-sm shrink-0 md:self-auto" x-show="!(routinesTab === 'mine' && listState() === 'empty' && !isFiltered)" @click="openRoutineForm()"><i class="ti ti-plus"></i>{{ p__('button', 'New routine') }}</button>
+      </div>
 
       {# Claude's toolbar: the tabs on the left; search, filter, sort and
          « Nouvelle routine » on the right. #}
-      <div class="flex flex-wrap gap-3 justify-between items-center -mt-2 md:-mt-4">
+      <div class="flex flex-wrap gap-3 justify-between items-center -mt-2">
         <div class="flex gap-1 items-center" role="tablist" aria-label="{{ p__('heading', 'Routines') }}">
           <button type="button" role="tab" class="px-3 h-8 text-sm rounded-lg" :aria-selected="routinesTab === 'mine'" :class="routinesTab === 'mine' ? 'bg-line-dimmed text-content font-semibold' : 'text-content-dimmed hover:text-content'" @click="routinesTab = 'mine'">{{ p__('button', 'Yours') }}</button>
           <button type="button" role="tab" class="px-3 h-8 text-sm rounded-lg" :aria-selected="routinesTab === 'templates'" :class="routinesTab === 'templates' ? 'bg-line-dimmed text-content font-semibold' : 'text-content-dimmed hover:text-content'" @click="routinesTab = 'templates'">{{ p__('button', 'Templates') }}</button>
@@ -60,7 +68,6 @@
             <button type="button" class="{{ icon_button }}" @click="$refs.sortMenu.toggleAttribute('data-open')" x-tooltip.raw="{{ p__('label', 'Sort by') }}"><i class="text-xl ti ti-arrows-sort"></i></button>
           </div>
 
-          <button type="button" class="button button-sm shrink-0 ms-2" @click="openRoutineForm()">{{ p__('button', 'New routine') }}</button>
         </div>
       </div>
 
@@ -95,12 +102,9 @@
          wavy rule, then the templates. #}
       <div class="group/list" data-state="initial" :data-state="listState()">
         <div class="hidden flex-col gap-8 group-data-[state=empty]/list:flex">
-          <div class="flex flex-col gap-4 items-center py-8 text-center">
-            <svg class="text-content-dimmed" width="72" height="72" viewBox="0 0 72 72" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="36" cy="40" r="24"/><path d="M30 8h12M36 8v8M54 20l4-4M36 40V27M36 40l9 6"/><path d="M20 40h3M49 40h3M36 56v-3" opacity=".5"/>
-            </svg>
+          <div class="flex flex-col gap-4 items-center text-center">
             <template x-if="!isFiltered">
-              <p class="text-content-dimmed">{{ __('No routines yet.') }}</p>
+              <div>{% include "sections/empty.twig" with { title: p__('heading', 'No Routine yet'), message: __('Create the first one: Portia runs it on its own, at the time you choose.'), action: { click: 'openRoutineForm()', label: p__('button', 'New routine') } } %}</div>
             </template>
             <template x-if="isFiltered">
               <div class="flex flex-col gap-2 items-center">
@@ -111,22 +115,22 @@
           </div>
           <template x-if="!isFiltered">
             <div class="flex flex-col gap-6">
-              <svg class="w-full h-2 text-line" aria-hidden="true"><defs><pattern id="routines-wave" width="16" height="8" patternUnits="userSpaceOnUse"><path d="M0 4q4-4 8 0t8 0" fill="none" stroke="currentColor" stroke-width="1.5"/></pattern></defs><rect width="100%" height="8" fill="url(#routines-wave)"/></svg>
+              <h3 class="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed" x-show="routineTemplates?.length">{{ p__('heading', 'Templates') }}</h3>
               <div class="-mx-3">{{ templates_grid }}</div>
             </div>
           </template>
         </div>
 
-        <div class="hidden md:grid grid-cols-12 gap-3 items-center px-3 py-2 text-content-dimmed text-xs group-data-[state=empty]/list:hidden">
-          <div class="col-span-6">{{ p__('label', 'Routine') }}</div>
+        <div class="hidden md:grid grid-cols-12 gap-3 items-center px-3.5 pb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed group-data-[state=empty]/list:hidden">
+          <div class="col-span-6 ps-[50px]">{{ p__('label', 'Routine') }}</div>
           <div class="col-span-2">{{ p__('label', 'State') }}</div>
           <div class="col-span-3">{{ p__('label', 'Next run') }}</div>
           <div class="col-span-1"></div>
         </div>
 
-        <ul class="text-sm group-data-[state=empty]/list:hidden flex flex-col gap-1" aria-live="polite">
+        <ul class="text-sm group-data-[state=empty]/list:hidden flex flex-col gap-0.5" aria-live="polite">
           {% for i in range(1,4) %}
-            <li class="hidden md:grid-cols-12 justify-between gap-3 items-center p-3 box group-data-[state=initial]/list:flex md:group-data-[state=initial]/list:grid">
+            <li class="hidden md:grid-cols-12 justify-between gap-3 items-center px-3.5 py-3 rounded-xl group-data-[state=initial]/list:flex md:group-data-[state=initial]/list:grid">
               <div class="flex col-span-6 gap-3 items-center">
                 <div class="avatar loading"></div>
                 <div><div class="my-0.5 w-32 h-5 loading"></div><div class="my-0.5 w-20 h-5 loading md:hidden"></div></div>
@@ -138,13 +142,13 @@
           {# Agent routines: a row opens the routine, as on Claude's page. #}
           <template x-for="routine in sorted(visibleAgentRoutines(), (routine) => routineName(routine))" :key="routine.id">
             {# Its own scope: $refs.context is this row's menu. #}
-            <li class="flex relative gap-3 justify-between items-center p-3 md:grid md:grid-cols-12 box hover:border-line" x-data>
-              <button type="button" class="absolute top-0 left-0 w-full h-full rounded-2xl cursor-pointer" @click="openRoutineForm(routine)" :aria-label="'{{ __('Edit routine :name')|e('js') }}'.replace(':name', routineName(routine))"></button>
+            <li class="flex relative gap-3 justify-between items-center px-3.5 py-3 rounded-xl md:grid md:grid-cols-12 hover:bg-intermediate" x-data>
+              <button type="button" class="absolute top-0 left-0 w-full h-full rounded-xl cursor-pointer" @click="openRoutineForm(routine)" :aria-label="'{{ __('Edit routine :name')|e('js') }}'.replace(':name', routineName(routine))"></button>
 
               <div class="flex gap-3 items-center min-w-0 md:col-span-6">
-                <x-avatar :icon="routine.payload?.type === 'event' ? 'folder' : 'robot'"></x-avatar>
+                <span class="grid place-items-center rounded-[11px] size-[38px] shrink-0 bg-main shadow-[0_0_0_1px_var(--color-line-dimmed)] text-content-dimmed" aria-hidden="true"><i class="text-lg ti" :class="routine.payload?.type === 'event' ? 'ti-folder' : 'ti-repeat'"></i></span>
                 <div class="min-w-0">
-                  <div class="line-clamp-1" x-text="routineName(routine)"></div>
+                  <div class="font-semibold line-clamp-1" x-text="routineName(routine)"></div>
                   <div class="mt-1 text-xs text-content-dimmed truncate" x-text="[routine.payload?.agent, routineRhythm(routine)].filter(Boolean).join(' · ')"></div>
                   <div class="mt-1 text-xs text-failure" x-show="routineError(routine)" x-text="routineError(routine)"></div>
                   {# Phones hide the State column: the badge goes under the name, so a paused or blocked routine does not look active. #}
@@ -192,11 +196,19 @@
      the Comportement and Notifications tabs. Connecteurs arrive with Composio. #}
   <template x-if="routineForm && !routineFormLeaving">
     <form class="flex flex-col gap-8 w-full max-w-3xl" @submit.prevent="saveRoutineForm()" novalidate>
-      <nav class="flex gap-1 items-center text-sm" aria-label="{{ __('Breadcrumb') }}">
-        <a href="app/routines" class="font-semibold hover:underline" @click.prevent="closeRoutineForm()">{{ p__('heading', 'Routines') }}</a>
-        <span class="text-content-dimmed">/</span>
-        <span class="text-content-dimmed truncate" x-text="routineForm.id ? (routineForm.name || '{{ p__('heading', 'Routine')|e('js') }}') : '{{ p__('heading', 'New routine')|e('js') }}'"></span>
-      </nav>
+      {# Chantier 4, lot 4.5 (mockup « Routines · créer »): the way back, the title, and the two actions at hand. #}
+      <div class="flex flex-wrap gap-4 justify-between items-end">
+        <div class="min-w-0">
+          <nav class="flex gap-1 items-center text-xs" aria-label="{{ __('Breadcrumb') }}">
+            <a href="app/routines" class="font-semibold text-content-dimmed hover:text-content" @click.prevent="closeRoutineForm()">{{ p__('heading', 'Routines') }}</a>
+          </nav>
+          <h2 class="mt-1 text-2xl font-semibold tracking-tight truncate" x-text="routineForm.id ? (routineForm.name || '{{ p__('heading', 'Routine')|e('js') }}') : '{{ p__('heading', 'New routine')|e('js') }}'"></h2>
+        </div>
+        <div class="flex gap-2 items-center shrink-0">
+          <button type="button" class="button button-sm button-outline" @click="closeRoutineForm()">{{ p__('button', 'Cancel') }}</button>
+          <button type="submit" class="button button-sm" :processing="routineBusy" :disabled="!routineFormValid()">{% include "/snippets/spinner.twig" %}<span x-text="routineForm.id ? '{{ p__('button', 'Save')|e('js') }}' : '{{ p__('button', 'Create the routine')|e('js') }}'"></span></button>
+        </div>
+      </div>
 
       <div>
         <label for="routine-name">{{ p__('label', 'Name') }}</label>
@@ -214,9 +226,9 @@
           <p class="mt-2 text-xs text-content-dimmed" x-show="routineAgents && !routineAgents.length" x-cloak>{{ __('No Agent can run on its own. Your administrator can enable one on its page.') }}</p>
         </div>
         <div>
-          <label for="routine-folder">{{ p__('label', 'Folder') }}</label>
+          <label for="routine-folder">{{ p__('label', 'Project') }} <span class="font-normal text-content-dimmed">· {{ __('optional') }}</span></label>
           <select id="routine-folder" class="mt-2 input" x-model="routineForm.folder_id">
-            <option value="">{{ p__('placeholder', 'Folder') }}</option>
+            <option value="">{{ p__('placeholder', 'None') }}</option>
             <template x-for="folder in routineFolders" :key="folder.id"><option :value="folder.id" x-text="folder.name" :selected="folder.id === routineForm.folder_id"></option></template>
           </select>
         </div>
@@ -240,18 +252,18 @@
             </div>
           </div>
           <div class="grid gap-4 sm:grid-cols-3">
-            <div>
-              <label for="routine-every">{{ p__('label', 'Pace') }}</label>
-              <select id="routine-every" class="mt-2 input" x-model="routineForm.every">
-                <template x-if="hourlyAllowed()"><option value="hour" :selected="routineForm.every === 'hour'">{{ __('Hourly') }}</option></template>
-                <option value="day" :selected="routineForm.every === 'day'">{{ __('Every day') }}</option>
-                <option value="weekdays" :selected="routineForm.every === 'weekdays'">{{ __('Weekdays') }}</option>
-                <option value="week" :selected="routineForm.every === 'week'">{{ __('Every week') }}</option>
-                <option value="month" :selected="routineForm.every === 'month'">{{ __('Every month') }}</option>
-                <option value="quarter" :selected="routineForm.every === 'quarter'">{{ __('Every quarter') }}</option>
-                <option value="once" :selected="routineForm.every === 'once'">{{ __('Once') }}</option>
-                <option value="none" :selected="routineForm.every === 'none'">{{ __('No schedule') }}</option>
-              </select>
+            <div class="sm:col-span-3">
+              <span class="label" id="routine-every">{{ p__('label', 'Pace') }}</span>
+              <div class="flex flex-wrap gap-1.5 mt-2" role="radiogroup" aria-labelledby="routine-every">
+                <template x-if="hourlyAllowed()"><button type="button" role="radio" class="px-3 h-8 text-sm font-medium rounded-[9px] transition-colors" :aria-checked="routineForm.every === 'hour'" :class="routineForm.every === 'hour' ? 'bg-button text-button-content' : 'bg-intermediate text-content-dimmed hover:text-content'" @click="routineForm.every = 'hour'">{{ __('Hourly') }}</button></template>
+                <button type="button" role="radio" class="px-3 h-8 text-sm font-medium rounded-[9px] transition-colors" :aria-checked="routineForm.every === 'day'" :class="routineForm.every === 'day' ? 'bg-button text-button-content' : 'bg-intermediate text-content-dimmed hover:text-content'" @click="routineForm.every = 'day'">{{ __('Every day') }}</button>
+                <button type="button" role="radio" class="px-3 h-8 text-sm font-medium rounded-[9px] transition-colors" :aria-checked="routineForm.every === 'weekdays'" :class="routineForm.every === 'weekdays' ? 'bg-button text-button-content' : 'bg-intermediate text-content-dimmed hover:text-content'" @click="routineForm.every = 'weekdays'">{{ __('Weekdays') }}</button>
+                <button type="button" role="radio" class="px-3 h-8 text-sm font-medium rounded-[9px] transition-colors" :aria-checked="routineForm.every === 'week'" :class="routineForm.every === 'week' ? 'bg-button text-button-content' : 'bg-intermediate text-content-dimmed hover:text-content'" @click="routineForm.every = 'week'">{{ __('Every week') }}</button>
+                <button type="button" role="radio" class="px-3 h-8 text-sm font-medium rounded-[9px] transition-colors" :aria-checked="routineForm.every === 'month'" :class="routineForm.every === 'month' ? 'bg-button text-button-content' : 'bg-intermediate text-content-dimmed hover:text-content'" @click="routineForm.every = 'month'">{{ __('Every month') }}</button>
+                <button type="button" role="radio" class="px-3 h-8 text-sm font-medium rounded-[9px] transition-colors" :aria-checked="routineForm.every === 'quarter'" :class="routineForm.every === 'quarter' ? 'bg-button text-button-content' : 'bg-intermediate text-content-dimmed hover:text-content'" @click="routineForm.every = 'quarter'">{{ __('Every quarter') }}</button>
+                <button type="button" role="radio" class="px-3 h-8 text-sm font-medium rounded-[9px] transition-colors" :aria-checked="routineForm.every === 'once'" :class="routineForm.every === 'once' ? 'bg-button text-button-content' : 'bg-intermediate text-content-dimmed hover:text-content'" @click="routineForm.every = 'once'">{{ __('Once') }}</button>
+                <button type="button" role="radio" class="px-3 h-8 text-sm font-medium rounded-[9px] transition-colors" :aria-checked="routineForm.every === 'none'" :class="routineForm.every === 'none' ? 'bg-button text-button-content' : 'bg-intermediate text-content-dimmed hover:text-content'" @click="routineForm.every = 'none'">{{ __('No schedule') }}</button>
+              </div>
             </div>
             <div x-show="routineForm.every === 'week'">
               <label for="routine-weekday">{{ p__('label', 'Day') }}</label>
@@ -325,8 +337,8 @@
       </div>
 
       <div class="flex flex-col gap-4">
-        <div class="tabs self-start" role="tablist" aria-label="{{ __('Routine settings') }}">
-          <button type="button" role="tab" :aria-selected="routineFormTab === 'connectors'" :class="{ active: routineFormTab === 'connectors' }" @click="routineFormTab = 'connectors'">{{ p__('button', 'Connectors') }}<span class="ms-1 opacity-60" x-show="selectedConnectors().length" x-text="selectedConnectors().length"></span></button>
+        <div class="tabs-line" role="tablist" aria-label="{{ __('Routine settings') }}">
+          <button type="button" role="tab" :aria-selected="routineFormTab === 'connectors'" :class="{ active: routineFormTab === 'connectors' }" @click="routineFormTab = 'connectors'">{{ p__('button', 'Connectors') }}<span class="tab-count" x-show="selectedConnectors().length" x-text="selectedConnectors().length"></span></button>
           <button type="button" role="tab" :aria-selected="routineFormTab === 'behaviour'" :class="{ active: routineFormTab === 'behaviour' }" @click="routineFormTab = 'behaviour'">{{ p__('button', 'Behavior') }}</button>
           <button type="button" role="tab" :aria-selected="routineFormTab === 'notifications'" :class="{ active: routineFormTab === 'notifications' }" @click="routineFormTab = 'notifications'">{{ p__('button', 'Notifications') }}</button>
         </div>
@@ -350,7 +362,7 @@
           <p class="text-sm text-content-dimmed" x-show="routineConnectors && !connectorChoices().length">{{ __('This Agent has no connectors. Your administrator can allow some on its page.') }}</p>
           <p class="text-sm text-content-dimmed" x-show="unconnectedConnectors().length">
             <span>{{ __('Not connected yet:') }}</span> <span x-text="unconnectedConnectors().slice(0, 3).map((connector) => connector.label).join(', ') + (unconnectedConnectors().length > 3 ? ' {{ __('and :count more')|e('js') }}'.replace(':count', unconnectedConnectors().length - 3) : '')"></span> ·
-            <a href="app/settings/connections" class="underline hover:text-content" target="_blank" rel="noopener">{{ __('Connect a tool') }}</a>
+            <a href="app/settings/connections" class="link hover:text-content" target="_blank" rel="noopener">{{ __('Connect a tool') }}</a>
           </p>
         </div>
 
@@ -434,7 +446,7 @@
       <div class="flex flex-wrap gap-2 justify-end items-center">
         <p class="text-sm text-content-dimmed me-auto" x-show="routineFormMissing()" x-text="routineFormMissing()"></p>
         <button type="button" class="button button-outline" @click="closeRoutineForm()">{{ p__('button', 'Cancel') }}</button>
-        <button type="submit" class="button" :processing="routineBusy" :disabled="!routineFormValid()">{% include "/snippets/spinner.twig" %}<span x-text="routineForm.id ? '{{ p__('button', 'Save')|e('js') }}' : '{{ p__('button', 'Create')|e('js') }}'"></span></button>
+        <button type="submit" class="button" :processing="routineBusy" :disabled="!routineFormValid()">{% include "/snippets/spinner.twig" %}<span x-text="routineForm.id ? '{{ p__('button', 'Save')|e('js') }}' : '{{ p__('button', 'Create the routine')|e('js') }}'"></span></button>
       </div>
     </form>
   </template>

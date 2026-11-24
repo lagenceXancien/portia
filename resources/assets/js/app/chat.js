@@ -382,6 +382,19 @@ export function chat() {
             return agentModeLabel(this.agentModeId());
         },
 
+        /** L'Agent surligné dans le menu « @ » (chantier 5, lot 5.3) : ↑ ↓ le déplacent, Entrée le prend. */
+        mentionIndex: 0,
+
+        mentionStep(delta) {
+            const count = this.mentionMatches().length;
+            if (count) this.mentionIndex = (Math.min(this.mentionIndex, count - 1) + delta + count) % count;
+        },
+
+        mentionPicked() {
+            const matches = this.mentionMatches();
+            return matches[Math.min(this.mentionIndex, matches.length - 1)];
+        },
+
         /** « @Rap » en fin de saisie propose les Agents, comme chez Atoms (25/09). */
         mentionMatches() {
             if (!this.showsAgentControls()) return [];
@@ -394,6 +407,7 @@ export function chat() {
         /** La mention choisit l'Agent, comme le menu, et s'efface du texte. */
         pickMention(agent) {
             this.chooseAgent(agent.id);
+            this.mentionIndex = 0;
             this.prompt = (this.prompt || '').replace(/@[\p{L}\p{N}_-]*$/u, '');
             this.$nextTick(() => this.$refs.prompt?.focus());
         },
@@ -548,7 +562,7 @@ export function chat() {
 
         // Le panneau droit, à plusieurs usages comme dans Codex : l'onglet
         // ouvert reste en mémoire quand on ferme, pour rouvrir au même endroit.
-        panelTab: 'deliverables',
+        panelTab: 'work',
         panelDeliverables: [],
         /** Les travaux d'Agent de la conversation, pour l'onglet Tâches. */
         panelMissions: [],
@@ -2060,7 +2074,8 @@ export function chat() {
             if (this.contentElement && typeof MutationObserver === 'function' && !this.handoff) {
                 let queued = false;
                 this._followObserver = new MutationObserver(() => {
-                    if (queued || !this._followBottom) return;
+                    // The home page is no thread: its placeholder typing kept it at its foot on a phone (23/11).
+                    if (queued || !this._followBottom || !this.conversation) return;
                     queued = true;
                     requestAnimationFrame(() => {
                         queued = false;
@@ -3516,10 +3531,15 @@ ${edit.text}`;
                 && document.getElementById('sidebar')?.dataset.key === 'work';
         },
 
-        openPanel(tab) {
-            this.panelTab = tab;
+        /**
+         * Chat V2 (23/11): three tabs. The former « Agents at work », « Live », « Tasks » and
+         * « Routines » are all « In progress » now; the header's « Work » button calls openPanel('work').
+         */
+        openPanel(tab = 'work') {
+            const key = { agents: 'work', follow: 'work', tasks: 'work', automations: 'work' }[tab] || tab;
+            this.panelTab = key;
             window.sidebar?.open('work');
-            this.loadPanel(tab);
+            this.loadPanel(key);
         },
 
         closePanel() {
@@ -3533,7 +3553,8 @@ ${edit.text}`;
          * défaut et retenu dans ce navigateur ; un clic ailleurs dans le panneau
          * le suspend jusqu'à « Suivre les agents ».
          */
-        following: (() => { try { return localStorage.getItem('agent-follow') !== 'off'; } catch { return true; } })(),
+        // Chat V2 (23/11): following is the default, no longer a switch (the panel opens by itself on a wide screen only).
+        following: true,
         focusedStep: null,
         /** Une version ouverte depuis sa carte : le Suivi montre ce travail-là. */
         focusedThread: null,
@@ -3542,8 +3563,7 @@ ${edit.text}`;
             this.following = on;
             this.focusedStep = null;
             this.focusedThread = null;
-            try { localStorage.setItem('agent-follow', on ? 'on' : 'off'); } catch { /* préférence locale seulement */ }
-            if (on) this.openPanel('follow');
+            if (on) this.openPanel('work');
         },
 
         /** Les travaux d'Agent de la conversation, le plus récent d'abord. */
@@ -3692,18 +3712,16 @@ ${edit.text}`;
             this.focusedStep = step;
             this.focusedThread = null;
             this.following = false;
-            this.openPanel('follow');
+            this.openPanel('work');
             return true;
         },
 
         loadPanel(tab) {
-            if (tab === 'tasks') {
-                return this.fetchDeliverables(true);
-            }
             if (tab === 'deliverables') {
                 return this.fetchDeliverables();
             }
-            if (tab === 'automations') {
+            if (tab === 'work') {
+                // Its Routines line counts them; the list folds out on demand.
                 return this.fetchAutomations();
             }
             return Promise.resolve();
@@ -3826,7 +3844,7 @@ ${edit.text}`;
             // sur un écran assez large pour que le fil reste lisible à côté.
             if (running && this.following && !seen.followed && globalThis.window?.matchMedia?.('(min-width: 1024px)').matches) {
                 seen.followed = true;
-                this.openPanel('follow');
+                this.openPanel('work');
             }
             if (chargedCredits != null && seen.chargedCredits !== chargedCredits) {
                 seen.chargedCredits = chargedCredits;

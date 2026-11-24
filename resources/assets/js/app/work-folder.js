@@ -319,9 +319,30 @@ export async function inviteToTeam(teamId, text, workspaceMembers = [], canInvit
   return refused;
 }
 
+/**
+ * « Créer → Présentation » (22/11): the goal picked, the AI writes the first draft and the presentation opens.
+ * Without the AI, the goal's template opens, and the presentation says so.
+ */
+export const presentationStart = (folder = {}) => ({
+  busy: null,
+
+  async start(goal) {
+    if (this.busy !== null) return;
+    this.busy = goal;
+    try {
+      const made = (await api.post(`/work-folders/${folder.id}/presentations`, { goal }, { errorHandler: false })).data;
+      window.location.href = `/app/presentations/${made.id}${made.written === false ? '?draft=template' : ''}`;
+    } catch (error) {
+      this.busy = null;
+      toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+    }
+  },
+});
+
 export function workFolderView() {
   // The workflows under way, as « À faire » shows them (process-runs.js, shared with the Chat's workflow card).
   Alpine.data('folderProcesses', folderProcesses);
+  Alpine.data('presentationStart', presentationStart);
 
   /**
    * A team's members, on its page (26/10): the people its folder is shared with, as the
@@ -538,6 +559,10 @@ export function workFolderView() {
     },
 
     init() {
+      // Vague 2 (22/11): the Details pane does not open by itself on a project; the remembered choice stays for other pages.
+      if (window.sidebar?.isOpen?.('details')) {
+        delete document.documentElement.dataset.sidebar;
+      }
       this.listenToTaskCard();
       this.fetchDocuments();
       this.fetchFiledItems();
@@ -2246,7 +2271,7 @@ export function workFolderView() {
           id: 'conversations',
           label: __('Conversations'),
           description: __('Chat conversations linked to the folder.'),
-          icon: 'ti ti-message-circle',
+          icon: 'ti ti-message-dots',
           iconKey: 'chat',
           color: 'bg-linear-to-br from-[#00A6FB] to-[#006ABF]',
         },
@@ -2463,7 +2488,7 @@ export function workFolderView() {
         image: 'ti ti-photo',
         video: 'ti ti-player-play-filled',
         transcription: 'ti ti-headphones',
-        conversation: 'ti ti-message-circle',
+        conversation: 'ti ti-message-dots',
         link_unit: 'ti ti-link',
         file_unit: 'ti ti-file-text',
       }[object] || this.linkIcon(link?.type);
@@ -2549,7 +2574,7 @@ export function workFolderView() {
     itemIcon(type) {
       return {
         note: 'ti ti-note',
-        task: 'ti ti-checkbox',
+        task: 'ti ti-circle-check',
         artifact: 'ti ti-sparkles',
       }[type] || 'ti ti-notes';
     },
