@@ -1,0 +1,16 @@
+{
+  "name": "portia-companion",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Portia pour Windows : laisse Portia agir sur cet ordinateur, dans les dossiers choisis et avec votre accord.",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "mock": "node dev/mock-server.mjs",
+    "test": "cargo test --manifest-path src-tauri/Cargo.toml"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.6"
+  }
+}
