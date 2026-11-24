@@ -84,8 +84,9 @@
 				<div class="flex flex-col gap-2">
 					<h3>{{ p__('heading', 'People with access') }}</h3>
 
-					{# The owner first: who it belongs to. #}
-					<div class="flex gap-4 items-center box" x-show="state?.owner">
+					{# The owner first: who it belongs to. Drawn once the state is there, so the avatar gets its initials. #}
+					<template x-if="state?.owner">
+					<div class="flex gap-4 items-center box">
 						<x-avatar :title="state?.owner?.name || state?.owner?.email || ''" :src="state?.owner?.avatar"></x-avatar>
 						<div class="min-w-0 grow">
 							<div class="font-bold truncate" x-text="state?.owner?.name || state?.owner?.email || ''"></div>
@@ -93,6 +94,7 @@
 						</div>
 						<span class="text-xs text-content-dimmed shrink-0">{{ p__('role', 'Owner') }}</span>
 					</div>
+					</template>
 
 					<template x-for="grant in (state?.grants?.members || [])" :key="grant.user.id">
 						<div class="flex gap-4 items-center box">
