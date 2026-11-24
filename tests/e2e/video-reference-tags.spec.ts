@@ -12,8 +12,6 @@ import { expect, test } from '@playwright/test';
 const data = `Alpine.$data(document.querySelector('form [contenteditable]').closest('[x-data]'))`;
 
 test('Seedance 2.5: @video1 is a tag, the thumbnail reads @Video1, the request has both', async ({ page }) => {
-    test.skip(process.env.AVATAWORK_E2E_SHOWCASE !== '1', 'showcase bench only');
-
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
 
@@ -42,7 +40,7 @@ test('Seedance 2.5: @video1 is a tag, the thumbnail reads @Video1, the request h
         studio.selectModel(adapter.model.key);
         return true;
     })()`);
-    test.skip(!selected, 'Seedance 2.5 is not enabled on this bench.');
+    expect(selected, 'Seedance 2.5 must be enabled on the bench').toBe(true);
 
     await page.evaluate(`(() => {
         const studio = ${data};
