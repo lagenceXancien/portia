@@ -41,6 +41,58 @@ class TaskNotices
         ]));
     }
 
+    /**
+     * A process gives a task (trou n°13): the person is told even when they launched the process,
+     * since the process, not they, gives it at its turn, often days later (27/10).
+     */
+    public function fromProcess(WorkFolderTaskEntity $task, string $process): void
+    {
+        $assignee = $task->getAssignee();
+        if ($assignee === null) {
+            return;
+        }
+
+        $line = fn (): string => __('The process “:process” gives you the task “:title”', [
+            ':process' => $process,
+            ':title' => $task->getTitle(),
+        ]);
+        $this->tell($task, $assignee, 'task', $line);
+    }
+
+    /** An Agent gives a task in its work's folder (14/11): said as the Agent's, not a process's. */
+    public function fromAgent(WorkFolderTaskEntity $task, string $agent): void
+    {
+        $assignee = $task->getAssignee();
+        if ($assignee === null) {
+            return;
+        }
+
+        $line = fn (): string => __('The Agent “:agent” gives you the task “:title”', [
+            ':agent' => $agent,
+            ':title' => $task->getTitle(),
+        ]);
+        $this->tell($task, $assignee, 'task', $line);
+    }
+
+    /**
+     * An Agent asks its question in a task (17/11). The bell and the e-mail carry the question itself, already
+     * written in the person's language in the task's title: it can be understood without opening Portia.
+     */
+    public function question(WorkFolderTaskEntity $task, string $agent): void
+    {
+        $assignee = $task->getAssignee();
+        if ($assignee !== null) {
+            $title = $task->getTitle();
+            $this->tell($task, $assignee, 'task', static fn (): string => $title !== '' ? $title : __(':agent asks you a question', [':agent' => $agent]));
+        }
+    }
+
+    /** @param callable():string $line written in the person's language */
+    public function within(UserEntity $person, callable $line): string
+    {
+        return (string) $this->locales->within($person->getLanguage()->value, $line);
+    }
+
     public function remind(WorkFolderTaskEntity $task): void
     {
         $assignee = $task->getAssignee();
@@ -73,7 +125,8 @@ class TaskNotices
         ?string $due = null,
     ): void {
         $locale = $person->getLanguage()->value;
-        $path = '/app/work-folders/' . $folder->getId();
+        // A task's notice opens its project on « À faire » (lot 3 of « Projets »).
+        $path = '/app/work-folders/' . $folder->getId() . '?tab=todo';
         $text = $this->locales->within($locale, $line);
         $body = trim($folder->getName() . ($due !== null ? ' · ' . $due : ''));
 

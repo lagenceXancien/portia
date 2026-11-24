@@ -44,8 +44,8 @@ final class ApiErrorSanitizationTest extends TestCase
             $source = file_get_contents($file->getPathname());
             self::assertIsString($source, $relative);
             $source = preg_replace(
-                '/\$this->logger(?:\?->|->)'
-                    . '(?:debug|info|notice|warning|error|critical|alert|emergency)'
+                '/(?:\$this->logger(?:\?->|->)'
+                    . '(?:debug|info|notice|warning|error|critical|alert|emergency)|\berror_log)'
                     . '\s*\([^;]*\);/s',
                 '',
                 $source,

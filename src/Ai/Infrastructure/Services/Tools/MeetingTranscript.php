@@ -1,0 +1,99 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ai\Infrastructure\Services\Tools;
+
+use Ai\Application\Services\AiContextAccessService;
+use Ai\Application\Services\TranscriptionContentContextBuilder;
+use Ai\Domain\Entities\ConversationEntity;
+use Ai\Domain\Entities\TranscriptionEntity;
+use Ai\Domain\Embedding\VectorSearchContextInterface;
+use Ai\Domain\Exceptions\LibraryItemNotFoundException;
+use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
+use Billing\Domain\ValueObjects\CreditCount;
+use Override;
+use Shared\Domain\ValueObjects\Id;
+use User\Domain\Entities\UserEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * The whole transcript of a meeting, for the chat beside its report (01/11).
+ * On demand: a long meeting would not fit the context sent with each message.
+ */
+class MeetingTranscript extends AbstractTool implements ToolInterface
+{
+    public const LOOKUP_KEY = 'meeting_transcript';
+
+    /** On the report's conversation: the meeting it belongs to. */
+    public const META = 'meeting_id';
+
+    public function __construct(
+        private LibraryItemRepositoryInterface $libraryItems,
+        private AiContextAccessService $access,
+        private TranscriptionContentContextBuilder $context,
+    ) {
+    }
+
+    #[Override]
+    public function isEnabled(): bool
+    {
+        return true;
+    }
+
+    #[Override]
+    public function getDescription(): string
+    {
+        return 'Reads the whole transcript of the meeting, with times and speakers. The linked document is its '
+            . 'report: answer from it, and call this when the question needs what was said exactly, or a detail '
+            . 'the report leaves out. Give the times of the passages you rely on, as [12:34].';
+    }
+
+    #[Override]
+    public function getDefinitions(): array
+    {
+        return [
+            'type' => 'object',
+            'properties' => [
+                'from_minute' => [
+                    'type' => 'integer',
+                    'description' => 'Where to start. A long transcript comes back cut: call again from its last time.',
+                ],
+            ],
+        ];
+    }
+
+    #[Override]
+    public function call(
+        ConversationEntity $conversation,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        ?VectorSearchContextInterface $assistant = null,
+        ?array $params = null,
+    ): CallResponse {
+        unset($assistant);
+
+        $linked = $conversation->getMeta(self::META);
+
+        try {
+            $meeting = is_string($linked) ? $this->libraryItems->ofId(new Id($linked)) : null;
+        } catch (LibraryItemNotFoundException) {
+            $meeting = null;
+        }
+
+        if (
+            !$meeting instanceof TranscriptionEntity
+            || !$this->access->canReadLibraryItem($user, $workspace, $meeting)
+        ) {
+            return new CallResponse('{"error":"The meeting could not be found."}', new CreditCount(0));
+        }
+
+        // By tens of minutes: a result is clipped at 60 000 characters, about 45 minutes of talk.
+        $from = (int) floor(max(0, (int) ($params['from_minute'] ?? 0)) / 10);
+
+        return new CallResponse(
+            implode(PHP_EOL, array_slice($this->context->slices($meeting), $from)) ?: $meeting->getContent()->text,
+            new CreditCount(0)
+        );
+    }
+}

@@ -79,3 +79,5 @@ config/registry/registry.json
 # Documents dropped at the root or in docs/, not project sources
 /docs/developer.zip
 /rapport-fix-footer-chat-editeur.pdf
+
+stack.toml

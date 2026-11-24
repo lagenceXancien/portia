@@ -83,6 +83,19 @@ aside#sidebar[data-resizable] {
     display: flex;
     margin-inline-start: 0;
   }
+
+  /* An open panel takes the room from both: the document never falls below half of what is left. */
+  [data-sidebar] .avata-editor {
+    grid-template-columns: minmax(0, 1fr) min(var(--editor-chat-width, min(32rem, 40%)), 50%);
+  }
+
+  [data-sidebar] .avata-editor-document-frame {
+    padding-inline: 0.5rem;
+  }
+
+  [data-sidebar] .avata-editor-surface {
+    --avata-editor-comment-rail: 2rem;
+  }
 }
 
 .sidebar-resizer::after {

@@ -1,0 +1,279 @@
+{# « Partager » (lot 5 of « Projets », 18/11): one window for a project, a folder and a team (project-share.js).
+   As the mockup: one line invites (who, what they may do, « Inviter »), then the people with access, each with what
+   they may do; a project can be confided to a team and its link copied. Built from V5's modal, box, menu and avatar. #}
+<div x-data="projectShare()" @project-share-open.window="openFor($event.detail)">
+	<modal-element name="project-share">
+		<div class="flex flex-col gap-5 modal" data-testid="project-share">
+			<div class="flex gap-4 justify-between items-start">
+				{# A folder's window says it is a folder (mockup « Qui voit… »). #}
+				<span class="flex justify-center items-center rounded-xl size-9 bg-intermediate shrink-0" x-show="kind === 'folder'"><i class="text-lg ti ti-folder"></i></span>
+				<div class="min-w-0 grow">
+					<h2 class="text-xl break-words" x-text="title()"></h2>
+					<p class="mt-1 text-sm text-content-dimmed" x-text="subtitle()"></p>
+				</div>
+				{% include "snippets/modal-close.twig" %}
+			</div>
+
+			<template x-if="!state">
+				<div class="flex flex-col gap-2">
+					<div class="h-12 box loading"></div>
+					<div class="h-12 box loading"></div>
+				</div>
+			</template>
+
+			<template x-if="state">
+				<div class="flex flex-col gap-5">
+					{# A folder: like its project, or only certain people (decision 5 of « Projets », mockup « Qui voit… »). #}
+					<template x-if="kind === 'folder' && project">
+						<div class="flex flex-col gap-2" role="radiogroup" aria-label="{{ p__('label', 'Who sees this folder') }}">
+							<button type="button" role="radio" class="flex gap-3 items-center p-3 text-start box" :class="restrictedView() ? 'hover:border-line' : 'box-selected'"
+								:aria-checked="restrictedView() ? 'false' : 'true'" @click="openToProject()" :disabled="!canShare() || saving" data-testid="project-share-as-project">
+								<i class="text-lg ti shrink-0" :class="restrictedView() ? 'ti-circle text-content-dimmed' : 'ti-circle-dot-filled'"></i>
+								<span class="flex flex-col min-w-0 grow">
+									<span class="text-sm font-semibold">{{ __('With the project') }}</span>
+									<span class="text-xs truncate text-content-dimmed" x-text="projectPeopleText()"></span>
+								</span>
+								<span class="flex gap-1 shrink-0">
+									<template x-for="person in projectPeople().slice(0, 3)" :key="person.id">
+										<x-avatar class="size-6" :title="nameOf(person)"></x-avatar>
+									</template>
+								</span>
+							</button>
+							<div class="flex flex-col box" :class="restrictedView() ? 'box-selected' : ''">
+								<button type="button" role="radio" class="flex gap-3 items-center p-0 text-start" :aria-checked="restrictedView() ? 'true' : 'false'"
+									@click="chooseRestricted()" :disabled="!canShare() || saving" data-testid="project-share-restricted">
+									<i class="text-lg ti shrink-0" :class="restrictedView() ? 'ti-circle-dot-filled' : 'ti-circle text-content-dimmed'"></i>
+									<span class="flex flex-col min-w-0 grow">
+										<span class="text-sm font-semibold">{{ __('Only certain people') }} <i class="ti ti-lock text-content-dimmed"></i></span>
+										<span class="text-xs text-content-dimmed">{{ __('The others do not even see this folder.') }}</span>
+									</span>
+								</button>
+								<template x-if="restrictedView()">
+									<div class="flex flex-col pt-2 mt-3 border-t ps-8 border-line-dimmed">
+										<template x-for="person in projectPeopleWithRoles()" :key="person.id">
+											<label class="flex gap-3 items-center py-1.5 text-sm" :class="person.owner ? '' : 'cursor-pointer'">
+												<input type="checkbox" class="checkbox" :checked="keeps(person)" :disabled="person.owner || saving" @change="toggleKeep(person)">
+												<x-avatar class="size-6" :title="nameOf(person)"></x-avatar>
+												<span class="min-w-0 truncate grow"><span x-text="nameOf(person)"></span> <span class="text-content-dimmed" x-show="isMe(person)">{{ __('(you)') }}</span></span>
+											</label>
+										</template>
+										<p class="pt-1 text-xs text-content-dimmed" x-show="team" x-text="'{{ __('The team « :name » no longer sees it: tick or invite below who must.')|e('js') }}'.replace(':name', team?.name || '')"></p>
+									</div>
+								</template>
+							</div>
+						</div>
+					</template>
+
+					{# Who, what they may do, « Inviter », on one line. #}
+					<div class="flex flex-col gap-2" x-show="canShare()">
+						<span class="label" x-show="kind === 'folder'">{{ __('Invite to this folder only') }}</span>
+						<div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.stop="open = false">
+							<div class="flex gap-1 items-center h-12 ps-4 pe-1.5 box focus-within:border-line">
+								<i class="text-lg ti ti-user-plus text-content-dimmed"></i>
+								<input type="search" class="p-0 text-sm font-normal bg-transparent border-0 shadow-none outline-none grow min-w-0 placeholder:text-content-dimmed focus:outline-none focus-visible:outline-none focus:ring-0"
+									x-model="query" @focus="open = true" @input="open = true" @keydown.enter.prevent="matches().length === 1 && pick(matches()[0])"
+									placeholder="{{ p__('placeholder', 'Add by name or e-mail')|e('html_attr') }}"
+									aria-label="{{ p__('label', 'People to invite') }}" data-testid="project-share-search">
+								<template x-if="roleChoices().length">
+									<div class="relative shrink-0" x-data="{ roleMenu: false }" @click.outside="roleMenu = false">
+										<button type="button" class="flex gap-1 items-center px-2 h-8 text-sm rounded-xl text-content-dimmed hover:bg-line-dimmed hover:text-content" @click="open = false; roleMenu = !roleMenu" :aria-expanded="roleMenu">
+											<span x-text="roleText(role)"></span>
+											<i class="text-xs ti ti-chevron-down"></i>
+										</button>
+										<div class="menu w-44" :data-open="roleMenu" @click="roleMenu = false">
+											<ul>
+												<template x-for="choice in roleChoices()" :key="choice">
+													<li><button type="button" class="menu-item" @click="role = choice"><span x-text="roleText(choice)"></span><i class="ti ti-check ms-auto text-success" x-show="role === choice"></i></button></li>
+												</template>
+											</ul>
+										</div>
+									</div>
+								</template>
+								<button type="button" class="button button-sm shrink-0" @click="invite()" :disabled="!picked.length || saving" data-testid="project-share-invite">{{ p__('button', 'Invite') }}</button>
+							</div>
+
+							<div class="w-full menu !static !max-h-64 !shadow-none scrollbar-hairline" :data-open="open && (matches().length > 0 || outsider() || (query.trim() !== '' && available().length === 0))">
+								<ul>
+									<template x-for="member in matches()" :key="member.id">
+										<li>
+											<button type="button" class="menu-item" @click="pick(member); open = false">
+												<x-avatar class="size-6" :title="nameOf(member)"></x-avatar>
+												<span class="flex flex-col min-w-0 text-start">
+													<span class="truncate" x-text="nameOf(member)"></span>
+													<span class="text-xs truncate text-content-dimmed" x-show="member.name && member.email" x-text="member.email"></span>
+												</span>
+												<i class="ti ti-check ms-auto text-success" x-show="isPicked(member)"></i>
+											</button>
+										</li>
+									</template>
+								</ul>
+								<template x-if="outsider() && canInviteOutside()">
+									<button type="button" class="w-full menu-item" @click="inviteOutside(); open = false" data-testid="project-share-invite-outside">
+										<i class="ti ti-mail-plus"></i>
+										<span class="flex flex-col min-w-0 text-start">
+											<span class="truncate" x-text="'{{ __('Invite :email to the workspace')|e('js') }}'.replace(':email', query.trim())"></span>
+											<span class="text-xs text-content-dimmed">{{ __('They get access to this when they join.') }}</span>
+										</span>
+									</button>
+								</template>
+								<p class="p-3 text-xs text-content-dimmed" x-show="outsider() && !canInviteOutside()">{{ __('This person is not in your workspace: only its owner and managers can invite them to it.') }}</p>
+								<p class="p-3 text-xs text-content-dimmed" x-show="!outsider() && matches().length === 0">{{ __('Everyone in your workspace already has access.') }}</p>
+							</div>
+						</div>
+
+						<div class="flex flex-wrap gap-1" x-show="picked.length > 0">
+							<template x-for="person in pickedPeople()" :key="person.id">
+								<button type="button" class="badge" @click="pick(person)" :aria-label="`{{ p__('button', 'Remove')|e('js') }} ${nameOf(person)}`">
+									<span x-text="nameOf(person)"></span><i class="ti ti-x"></i>
+								</button>
+							</template>
+						</div>
+						<p class="text-xs text-content-dimmed" x-show="kind === 'folder'">{{ __('They will see this folder and its folders, not the rest of the project.') }}</p>
+						<p class="text-xs text-success" x-show="notice" x-text="notice"></p>
+						<p class="text-xs text-failure" x-show="failure" x-text="failure"></p>
+					</div>
+
+					{# The people with access: the one who created it, then each person invited. #}
+					<div class="flex flex-col">
+						<span class="pb-1 label" x-text="kind === 'folder' ? '{{ __('Invited to this folder')|e('js') }}' : '{{ __('People with access')|e('js') }}'"></span>
+						<template x-if="kind !== 'folder' && state.owner">
+							<div class="flex gap-3 items-center py-2.5">
+								<x-avatar class="size-8" :title="nameOf(state.owner)"></x-avatar>
+								<span class="flex flex-col min-w-0 grow">
+									<span class="text-sm font-semibold truncate"><span x-text="nameOf(state.owner)"></span> <span class="font-normal text-content-dimmed" x-show="isMe(state.owner)">{{ __('(you)') }}</span></span>
+									<span class="text-xs truncate text-content-dimmed" x-text="ownerEmail()"></span>
+								</span>
+								<span class="text-xs text-content-dimmed shrink-0" x-text="kind === 'team' ? '{{ __('Created the team')|e('js') }}' : '{{ __('Created the project')|e('js') }}'"></span>
+							</div>
+						</template>
+						<template x-for="grant in grants()" :key="grant.user.id">
+							<div class="flex gap-3 items-center py-2.5 border-t border-line-dimmed first:border-t-0">
+								<x-avatar class="size-8" :title="nameOf(grant.user)"></x-avatar>
+								<span class="flex flex-col min-w-0 grow">
+									<span class="text-sm font-semibold truncate"><span x-text="nameOf(grant.user)"></span> <span class="font-normal text-content-dimmed" x-show="isMe(grant.user)">{{ __('(you)') }}</span></span>
+									<span class="text-xs truncate text-content-dimmed" x-text="grant.user.email || ''"></span>
+								</span>
+								<div class="relative shrink-0" x-data="{ roleMenu: false }" @click.outside="roleMenu = false" x-show="canShare()">
+									<button type="button" class="flex gap-1 items-center px-2 h-8 text-sm rounded-xl text-content-dimmed hover:bg-line-dimmed hover:text-content" @click="roleMenu = !roleMenu" :aria-expanded="roleMenu" :disabled="saving">
+										<span x-text="kind === 'team' ? '{{ __('Member')|e('js') }}' : roleText(grant.role)"></span>
+										<i class="text-xs ti ti-chevron-down"></i>
+									</button>
+									<div class="menu w-48" :data-open="roleMenu" @click="roleMenu = false">
+										<ul>
+											<template x-for="choice in roleChoices()" :key="choice">
+												<li><button type="button" class="menu-item" @click="setRole(grant, choice)"><span x-text="roleText(choice)"></span><i class="ti ti-check ms-auto text-success" x-show="grant.role === choice"></i></button></li>
+											</template>
+											<li><button type="button" class="menu-item text-failure" @click="remove(grant)"><i class="ti ti-user-minus"></i>{{ p__('button', 'Remove the access') }}</button></li>
+										</ul>
+									</div>
+								</div>
+								<span class="text-xs text-content-dimmed shrink-0" x-show="!canShare()" x-text="roleText(grant.role)"></span>
+							</div>
+						</template>
+						{# Invited from outside the workspace, not joined yet. #}
+						<template x-for="invitation in pending()" :key="invitation.id">
+							{# The team window's row (mockup « Équipe »), with the access they get when they join. #}
+							<div class="flex gap-3 items-center py-2.5 border-t border-line-dimmed first:border-t-0" data-testid="project-share-pending">
+								<span class="flex justify-center items-center rounded-full border border-dashed size-8 border-line text-content-dimmed shrink-0"><i class="ti ti-mail"></i></span>
+								<span class="flex flex-col min-w-0 grow">
+									<span class="text-sm font-semibold truncate" x-text="invitation.email"></span>
+									<span class="text-xs text-content-dimmed"><span x-text="`${invitedText(invitation)} · ${roleText(invitation.role).toLowerCase()}`"></span><template x-if="canShare()"><span> · <button type="button" class="font-semibold underline underline-offset-2 hover:text-content" @click="resend(invitation)" :disabled="saving">{{ p__('button', 'Send again') }}</button></span></template></span>
+								</span>
+								<button type="button" class="button button-xs button-ghost shrink-0" x-show="canShare()" @click="withdraw(invitation)" :disabled="saving">{{ p__('button', 'Cancel') }}</button>
+							</div>
+						</template>
+						<template x-if="removed">
+							<div class="flex gap-3 items-center py-2.5 text-sm border-t border-line-dimmed text-content-dimmed" data-testid="project-share-removed">
+								<i class="text-lg ti ti-user-minus"></i>
+								<span class="min-w-0 grow" x-text="removedText()"></span>
+								<button type="button" class="button button-xs button-outline" @click="undoRemove()" :disabled="saving">{{ __('Undo') }}</button>
+							</div>
+						</template>
+						<template x-if="state.grants?.workspace">
+							<div class="flex gap-3 items-center py-2.5 border-t border-line-dimmed">
+								<x-avatar class="size-8" icon="building"></x-avatar>
+								<span class="text-sm font-semibold grow">{{ __('The whole workspace') }}</span>
+								<span class="text-xs text-content-dimmed" x-text="roleText(state.grants.workspace.role)"></span>
+								<button type="button" class="button button-xs button-ghost" x-show="canShare()" @click="removeWorkspace()" :disabled="saving">{{ p__('button', 'Remove access') }}</button>
+							</div>
+						</template>
+						<p class="py-2 text-sm text-content-dimmed" x-show="kind === 'folder' && grants().length === 0">{{ __('No one is invited to this folder alone.') }}</p>
+						<p class="py-2 text-sm text-content-dimmed" x-show="!canShare()">{{ __('Only the people who manage it can invite.') }}</p>
+					</div>
+
+					{# Handing it over (the owner only): set apart, at the end, irreversible. #}
+					<div class="flex flex-col gap-2" x-show="canTransfer()">
+						<button type="button" class="self-start button button-sm button-ghost text-content-dimmed" x-show="!transferOpen" @click="transferOpen = true" data-testid="project-share-transfer">
+							<i class="ti ti-switch-horizontal"></i>{{ p__('button', 'Transfer the ownership…') }}
+						</button>
+						<template x-if="transferOpen">
+							<div class="flex flex-col gap-2 p-3 box">
+								<p class="text-xs text-content-dimmed" x-text="kind === 'team' ? '{{ __('The new owner will be able to do anything with this team, including removing your access.')|e('js') }}' : '{{ __('The new owner will be able to do anything with this project, including removing your access.')|e('js') }}'"></p>
+								<div class="flex gap-2 items-center">
+									<select class="input input-sm grow" x-model="transferTo" aria-label="{{ p__('label', 'Transfer ownership') }}">
+										<option value="" data-placeholder>{{ p__('input-value', 'Select the new owner') }}</option>
+										<template x-for="member in transferCandidates()" :key="member.id">
+											<option :value="member.id" x-text="nameOf(member)" :data-description="member.name && member.email ? member.email : ''"></option>
+										</template>
+									</select>
+									<button type="button" class="button button-sm button-outline text-failure shrink-0" @click="transfer()" :disabled="!transferTo || saving"
+										x-text="transferArmed ? '{{ __('Confirm the transfer')|e('js') }}' : '{{ p__('button', 'Transfer')|e('js') }}'">{{ p__('button', 'Transfer') }}</button>
+								</div>
+							</div>
+						</template>
+					</div>
+
+					{# A project's team: the one it belongs to, or the one it can be confided to. #}
+					<template x-if="kind === 'project' && team">
+						<div class="flex gap-3 items-center p-3 box">
+							<x-avatar class="size-8" icon="users"></x-avatar>
+							<span class="flex flex-col min-w-0 grow">
+								<span class="text-sm font-semibold truncate" x-text="'{{ __('Team « :name »')|e('js') }}'.replace(':name', team.name)"></span>
+								<span class="text-xs text-content-dimmed">{{ __('All its members see it and can change it.') }}</span>
+							</span>
+						</div>
+					</template>
+					<template x-if="canEntrust() && teams.length > 0">
+						<div class="flex gap-3 items-center p-3 box">
+							<x-avatar class="size-8" icon="users"></x-avatar>
+							<span class="flex flex-col min-w-0 grow">
+								<span class="text-sm font-semibold">{{ __('Confide it to a team') }}</span>
+								<span class="text-xs text-content-dimmed">{{ __('All its members will see it and be able to change it.') }}</span>
+							</span>
+							<div class="relative shrink-0" x-data="{ teamMenu: false }" @click.outside="teamMenu = false">
+								<button type="button" class="button button-sm button-outline" @click="teamMenu = !teamMenu" :disabled="saving" :aria-expanded="teamMenu" data-testid="project-share-team">{{ p__('button', 'Choose…') }}</button>
+								<div class="menu w-56" :data-open="teamMenu" @click="teamMenu = false">
+									<ul>
+										<template x-for="choice in teams" :key="choice.id">
+											<li><button type="button" class="menu-item" @click="entrust(choice)"><i class="ti ti-users"></i><span class="truncate" x-text="choice.name"></span></button></li>
+										</template>
+									</ul>
+								</div>
+							</div>
+						</div>
+					</template>
+				</div>
+			</template>
+
+			{# A folder with its project: its choice saved or dropped (mockup « Qui voit… »). #}
+			<template x-if="kind === 'folder' && project && canShare()">
+				<div class="flex gap-3 justify-end items-center pt-4 border-t border-line-dimmed">
+					<button type="button" class="button button-sm button-outline" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
+					<button type="button" class="button button-sm" :processing="saving" @click="saveFolder()" data-testid="project-share-save">
+						{% include "/snippets/spinner.twig" %}
+						{{ p__('button', 'Save') }}
+					</button>
+				</div>
+			</template>
+
+			<div class="flex gap-3 justify-between items-center pt-4 border-t border-line-dimmed" x-show="!(kind === 'folder' && project && canShare())">
+				<button type="button" class="button button-sm button-ghost" x-show="kind !== 'team'" @click="copyLink()">
+					<i class="ti" :class="linkCopied ? 'ti-check' : 'ti-link'"></i>
+					<span x-text="linkCopied ? '{{ __('Link copied')|e('js') }}' : '{{ p__('button', 'Copy the link')|e('js') }}'"></span>
+				</button>
+				<span x-show="kind === 'team'"></span>
+				<button type="button" class="button button-sm" @click="modal.close()">{{ p__('button', 'All done') }}</button>
+			</div>
+		</div>
+	</modal-element>
+</div>

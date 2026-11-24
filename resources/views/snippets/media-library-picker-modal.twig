@@ -14,10 +14,15 @@
 	  - confirmReferenceLibrary()
 #}
 <modal-element name="{{ picker_name|default('reference-library') }}">
-	<form class="flex flex-col gap-8 modal" @submit.prevent="confirmReferenceLibrary()">
+	<form class="flex flex-col gap-6 modal" @submit.prevent="confirmReferenceLibrary()">
 		<div class="flex gap-4 justify-between items-start">
 			<div class="min-w-0">
-				<h2 class="text-xl">{{ picker_heading|default(p__('heading', 'Your generated images')) }}</h2>
+				{# The Video studio picks a video too, for an edit or an upscale (27/10). #}
+				{% if picker_heading is defined %}
+					<h2 class="text-xl">{{ picker_heading }}</h2>
+				{% else %}
+					<h2 class="text-xl" x-text="libraryPicker.kind === 'videos' ? '{{ p__('heading', 'Your generated videos')|e('js') }}' : '{{ p__('heading', 'Your generated images')|e('js') }}'"></h2>
+				{% endif %}
 
 				<p class="mt-1 text-sm text-content-dimmed">
 					<span x-text="libraryPicker.label"></span>
@@ -74,7 +79,11 @@
 
 			<template x-if="libraryPicker.items.length === 0 && !libraryPicker.loading">
 				<p class="py-10 text-center text-content-dimmed">
-					{{ picker_empty|default(__('No generated images yet. Create an image and it will appear here.')) }}
+					{% if picker_empty is defined %}
+						{{ picker_empty }}
+					{% else %}
+						<span x-text="libraryPicker.kind === 'videos' ? '{{ __('No generated videos yet. Create a video and it will appear here.')|e('js') }}' : '{{ __('No generated images yet. Create an image and it will appear here.')|e('js') }}'"></span>
+					{% endif %}
 				</p>
 			</template>
 
@@ -90,7 +99,11 @@
 
 		<div>
 			<button type="submit" class="w-full button" :disabled="libraryPicker.selected.length === 0">
-				{{ picker_submit|default(p__('button', 'Use this image')) }}
+				{% if picker_submit is defined %}
+					{{ picker_submit }}
+				{% else %}
+					<span x-text="libraryPicker.kind === 'videos' ? '{{ p__('button', 'Use this video')|e('js') }}' : '{{ p__('button', 'Use this image')|e('js') }}'"></span>
+				{% endif %}
 			</button>
 		</div>
 	</form>

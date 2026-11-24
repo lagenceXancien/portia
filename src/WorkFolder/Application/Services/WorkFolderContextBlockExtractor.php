@@ -11,12 +11,10 @@ use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\ValueObjects\Visibility;
 use DateTimeInterface;
-use WorkFolder\Domain\Entities\WorkFolderContactEntity;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\Entities\WorkFolderItemEntity;
 use WorkFolder\Domain\Entities\WorkFolderLinkEntity;
 use WorkFolder\Domain\Entities\WorkFolderTaskEntity;
-use WorkFolder\Domain\Repositories\WorkFolderContactRepositoryInterface;
 use WorkFolder\Domain\Repositories\WorkFolderItemRepositoryInterface;
 use WorkFolder\Domain\Repositories\WorkFolderLinkRepositoryInterface;
 use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
@@ -33,7 +31,6 @@ class WorkFolderContextBlockExtractor
         private WorkFolderRepositoryInterface $folders,
         private WorkFolderItemRepositoryInterface $items,
         private WorkFolderLinkRepositoryInterface $links,
-        private WorkFolderContactRepositoryInterface $contacts,
         private WorkFolderTaskRepositoryInterface $tasks,
         private LibraryItemRepositoryInterface $libraryItems
     ) {
@@ -99,12 +96,6 @@ class WorkFolderContextBlockExtractor
         }
 
         if ($clientFolder) {
-            foreach ($this->contacts->filterByFolder($clientFolder)->recentFirst() as $contact) {
-                if ($contact instanceof WorkFolderContactEntity) {
-                    $blocks[] = $this->contactBlock($folder, $clientFolder, $contact);
-                }
-            }
-
             if (!$clientFolder->getId()->equals($folder->getId())) {
                 foreach ($this->links->filterByFolder($clientFolder)->filterFolderLevel()->recentFirst() as $link) {
                     if ($link instanceof WorkFolderLinkEntity) {
@@ -122,7 +113,7 @@ class WorkFolderContextBlockExtractor
 
     private function clientFolderFor(WorkFolderEntity $folder): ?WorkFolderEntity
     {
-        return $folder->getRootClient();
+        return $folder->getRootProject();
     }
 
     private function folderBlock(
@@ -187,34 +178,6 @@ class WorkFolderContextBlockExtractor
             ],
             $importance,
             $item->getUpdatedAt() ?? $item->getCreatedAt()
-        );
-    }
-
-    private function contactBlock(
-        WorkFolderEntity $scope,
-        WorkFolderEntity $clientFolder,
-        WorkFolderContactEntity $contact
-    ): WorkFolderContextBlockData {
-        return new WorkFolderContextBlockData(
-            'client_contact',
-            (string) $contact->getId(),
-            $this->sourceKey($scope, 'client_contact', (string) $contact->getId()),
-            $contact->getName(),
-            implode("\n", array_filter([
-                'Contact client: ' . $contact->getName(),
-                $contact->getRole() ? 'Rôle: ' . $contact->getRole() : null,
-                $contact->getEmail() ? 'Email: ' . $contact->getEmail() : null,
-                $contact->getPhone() ? 'Téléphone: ' . $contact->getPhone() : null,
-                $contact->isPrimary() ? 'Contact principal: oui' : null,
-                $contact->getNotes() ? 'Notes: ' . $contact->getNotes() : null,
-            ])),
-            [
-                'contact_id' => (string) $contact->getId(),
-                'client_folder_id' => (string) $clientFolder->getId(),
-                'is_primary' => $contact->isPrimary(),
-            ],
-            $contact->isPrimary() ? 0.92 : 0.7,
-            $contact->getUpdatedAt() ?? $contact->getCreatedAt()
         );
     }
 

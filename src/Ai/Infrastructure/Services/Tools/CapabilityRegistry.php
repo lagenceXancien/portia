@@ -62,7 +62,11 @@ final class CapabilityRegistry
                 'label' => 'Editor document context',
                 'description' => 'Read the selected editor document context.',
                 'icon' => 'file-text',
-                'tool_keys' => [EditorDocumentContext::LOOKUP_KEY, EditorDocumentEdit::LOOKUP_KEY],
+                'tool_keys' => [
+                    EditorDocumentContext::LOOKUP_KEY,
+                    EditorDocumentEdit::LOOKUP_KEY,
+                    MeetingTranscript::LOOKUP_KEY,
+                ],
                 'requires_context' => true,
                 'plan_key' => null,
                 'feature_key' => null,

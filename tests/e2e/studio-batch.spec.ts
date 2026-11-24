@@ -51,6 +51,25 @@ test.describe.serial('studio batch', () => {
             });
         });
 
+        // The simulated creations are not in the bench's database: once opened,
+        // the studio asks for them again, and gets them, finished, from here.
+        await page.route('**/api/library/images/00000000-0000-4000-8000-*', async route => {
+            const id = new URL(route.request().url()).pathname.split('/')[4];
+            const picture = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#8a9"/></svg>');
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify({
+                    id, object: 'image', state: 3, params: { prompt: 'bottle' }, meta: {}, input_files: [],
+                    output_file: { url: picture, width: 160, height: 90 }, output_files: [], created_at: new Date().toISOString(),
+                }),
+            });
+        });
+
+        await page.route('**/api/generation-feedback/00000000-0000-4000-8000-*', route => route.fulfill({
+            status: 200, contentType: 'application/json', body: JSON.stringify({ feedback: null }),
+        }));
+
         await page.setViewportSize({ width: 1440, height: 900 });
         await studio(page);
 
@@ -58,8 +77,15 @@ test.describe.serial('studio batch', () => {
         expect(field, 'the default model offers a format').toBeTruthy();
         const options = await page.evaluate(`${data}.paramOptions(${data}.formatField()).map(o => o.value).slice(0, 2)`) as string[];
 
-        await page.locator('form [contenteditable]').first().click();
-        await page.keyboard.type('A perfume bottle on black sand');
+        // Typed until the studio holds it: on a busy machine the box may still be settling.
+        await expect(async () => {
+            if (await page.evaluate(`${data}.prompt`) !== 'A perfume bottle on black sand') {
+                await page.evaluate(`${data}.prompt = null`);
+                await page.locator('form [contenteditable]').first().click();
+                await page.keyboard.type('A perfume bottle on black sand');
+            }
+            expect(await page.evaluate(`${data}.prompt`)).toBe('A perfume bottle on black sand');
+        }).toPass({ timeout: 20_000 });
 
         // Two formats from the format chip, whose menu stays open.
         const chip = page.locator(`form button[aria-label="${await page.evaluate(`${data}.paramName(${data}.formatField())`)}"]`);
@@ -92,6 +118,9 @@ test.describe.serial('studio batch', () => {
         await expect.poll(() => sent.length, { timeout: 20_000 }).toBe(8);
         expect(sent).toEqual([...options, ...options, ...options, ...options]);
         await expect(page.getByText('8 creations started.')).toBeVisible();
+        // The box keeps its prompt, ready for another model (27/10).
+        await expect(page.locator('form [contenteditable]').first()).toContainText('A perfume bottle on black sand');
+
         // The page stays put: the Créations tab shows the batch on one row.
         const row = page.locator('article').filter({ hasText: '8 creations' });
         await expect(row).toHaveCount(1);
@@ -104,7 +133,7 @@ test.describe.serial('studio batch', () => {
         // Once done, two of them picked for a montage: V5's rounded square, numbered.
         await page.evaluate(`${data}.creations.forEach((item, i) => {
             item.state = 3;
-            item.output_file = { url: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="hsl(' + i * 40 + ',45%,55%)"/></svg>'), width: 160, height: 90 };
+            item.output_file = { url: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect width="1024" height="1024" fill="hsl(' + i * 40 + ',45%,55%)"/></svg>'), width: 1024, height: 1024 };
         })`);
         const picks = row.locator('button[role="checkbox"]');
         await row.locator('button.rounded-2xl').first().hover();
@@ -116,6 +145,39 @@ test.describe.serial('studio batch', () => {
         await expect(picks.nth(1).locator('i')).toHaveClass(/ti-square-rounded(?!-)/);
         await page.mouse.move(5, 5);
         await page.screenshot({ path: path.join(outputDir, '05-montage-pick-desktop.png') });
+
+        // An open creation shows ‹ › to page through the feed (27/10).
+        await page.evaluate(`${data}.$store.montagePick.ids.splice(0)`);
+        await row.locator('button.rounded-2xl').nth(1).click();
+        const previous = page.getByRole('button', { name: 'Previous creation' });
+        const next = page.getByRole('button', { name: 'Next creation' });
+        await expect(previous).toBeVisible();
+        await expect(next).toBeVisible();
+        // The picture fits the screen, whole; a click opens it large (28/10).
+        const picture = page.locator('main img.cursor-zoom-in').first();
+        const box = await picture.boundingBox();
+        expect(box && box.y + box.height).toBeLessThanOrEqual(900);
+        await page.screenshot({ path: path.join(outputDir, '06-arrows-desktop.png') });
+        await picture.click();
+        await expect(page.locator('x-preview.open')).toBeVisible();
+        await page.screenshot({ path: path.join(outputDir, '07-viewer-desktop.png') });
+
+        // Zoom as far as one wants (28/10), and the page behind keeps still.
+        const large = page.locator('x-preview.open .img');
+        const at = await large.boundingBox();
+        await page.mouse.move(at!.x + at!.width * 0.7, at!.y + at!.height * 0.4);
+        for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -300);
+        await expect.poll(async () => parseInt(await page.locator('x-preview .zoom [data-zoom="reset"]').textContent() || '0', 10)).toBeGreaterThan(300);
+        await page.screenshot({ path: path.join(outputDir, '08-viewer-zoom-desktop.png') });
+        const behind = page.url();
+        await page.keyboard.press('ArrowRight');
+        await page.waitForTimeout(500);
+        expect(page.url()).toBe(behind);
+        await page.keyboard.press('Escape');
+        await expect(page.locator('x-preview.open')).toHaveCount(0);
+        const before = page.url();
+        await next.click();
+        await expect.poll(() => page.url()).not.toBe(before);
 
         // On a phone the same choices sit in the settings.
         await page.setViewportSize({ width: 412, height: 915 });

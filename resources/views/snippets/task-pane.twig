@@ -1,0 +1,220 @@
+{#
+	The task card (lot 1 of the redesign, 09/11/2026): one card for a task
+	wherever it is opened — « My tasks », a folder's tasks, a process step —
+	in a pane of the right panel, so the list stays in view.
+
+	Opened by the window event `task-open` ({ id, task? }); says what it saved
+	with `task-changed` ({ task }). Logic in js/app/task-pane.js.
+#}
+{% import "/snippets/task-fields.twig" as taskFields %}
+<div class="hidden min-h-0 flex-col group-data-[key=task]/sidebar:flex grow" data-pane="task" data-testid="task-pane" x-data="taskPane">
+	<div class="flex gap-2 items-center px-4 h-head shrink-0 border-b border-line-dimmed">
+		<i class="text-lg ti ti-square-rounded-check text-content-dimmed"></i>
+		<h2 class="text-sm font-normal grow text-content-dimmed">{{ p__('heading', 'Task') }}</h2>
+
+		<template x-if="task?.document_href">
+			<a class="flex justify-center items-center rounded-lg transition-colors size-8 hover:bg-intermediate hover:text-intermediate-content"
+				:href="task.document_href"
+				aria-label="{{ p__('button', 'Open document')|e('html_attr') }}"
+				x-tooltip.raw="{{ p__('button', 'Open document')|e('html_attr') }}">
+				<i class="text-xl ti ti-file-text"></i>
+			</a>
+		</template>
+
+		<div class="relative" @click.outside="menuOpen = false">
+			<button type="button" class="flex justify-center items-center rounded-lg transition-colors size-8 hover:bg-intermediate hover:text-intermediate-content"
+				aria-label="{{ p__('label', 'More')|e('html_attr') }}"
+				@click="menuOpen = !menuOpen">
+				<i class="text-xl ti ti-dots"></i>
+			</button>
+			<div class="w-56 menu" :data-open="menuOpen">
+				<ul>
+					<li>
+						<a class="menu-item" :href="task ? `/app/work-folders/${task.folder_id}` : '#'">
+							<i class="ti ti-folder"></i>{{ p__('button', 'Open the folder') }}
+						</a>
+					</li>
+					<template x-if="task?.document_href">
+						<li>
+							<a class="menu-item" :href="task.document_href">
+								<i class="ti ti-file-text"></i>{{ p__('button', 'Open document') }}
+							</a>
+						</li>
+					</template>
+				</ul>
+			</div>
+		</div>
+
+		<button type="button" class="flex justify-center items-center rounded-lg transition-colors size-8 hover:bg-intermediate hover:text-intermediate-content"
+			aria-label="{{ p__('label', 'Close')|e('html_attr') }}"
+			@click="close()">
+			<i class="text-xl ti ti-x"></i>
+		</button>
+	</div>
+
+	<template x-if="!task">
+		<div class="flex flex-col gap-3 p-4">
+			<div class="h-7 rounded-lg loading"></div>
+			<div class="w-1/2 h-5 rounded-md loading"></div>
+			<div class="h-48 rounded-2xl loading"></div>
+		</div>
+	</template>
+
+	<template x-if="task">
+		<div class="flex overflow-y-auto flex-col gap-5 p-4 min-h-0 grow scrollbar-hairline" @click="taskMenu = null">
+			{# Ticked here, unless a process waits for an answer instead. #}
+			<div class="flex gap-3 items-start">
+				<button type="button" class="mt-px text-2xl shrink-0" x-show="!waitsForAnswer()"
+					:aria-label="model.status === 'done' ? `{{ p__('button', 'Reopen')|e('js') }}` : `{{ p__('button', 'Complete')|e('js') }}`"
+					@click.stop="toggleDone()">
+					<i class="ti ti-square-rounded text-content-dimmed hover:text-content" x-show="model.status !== 'done'"></i>
+					<i class="ti ti-square-rounded-check-filled text-success" x-show="model.status === 'done'"></i>
+				</button>
+				<div class="flex flex-col gap-1 min-w-0 grow">
+					<label class="sr-only" for="task-pane-title">{{ p__('label', 'Title') }}</label>
+					<textarea id="task-pane-title" rows="1" maxlength="255"
+						class="block p-0 w-full text-lg font-semibold bg-transparent border-0 outline-hidden resize-none [field-sizing:content] placeholder:text-content-super-dimmed"
+						:class="model.status === 'done' ? 'line-through text-content-dimmed' : ''"
+						x-model="model.title"
+						@keydown.enter.prevent="$el.blur()"
+						@blur="save()"></textarea>
+					<template x-if="origin">
+						<a class="text-xs truncate text-content-dimmed hover:text-content" :href="origin.href" x-text="origin.label"></a>
+					</template>
+				</div>
+			</div>
+
+			<template x-if="kind() || task.metadata?.agent_mission">
+				<button type="button" class="self-start max-w-full badge" data-testid="task-pane-process" @click.stop="showProcess()">
+					<i :class="task.metadata?.agent_mission ? 'ti ti-robot' : 'ti ti-sitemap'"></i>
+					<span class="truncate" x-text="processLabel()"></span>
+				</button>
+			</template>
+
+			{# A process waits for this answer (approval, choice, designation): given here. #}
+			<template x-if="decision() && task.status !== 'done'">
+				<div class="flex flex-col gap-3 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-answer">
+					<span class="text-xs font-semibold">{{ __('Waiting for your answer') }}</span>
+
+					<template x-if="kind() === 'approval'">
+						<div class="flex flex-col gap-2">
+							{# The mail an Agent step prepared (lot 2, 15/11): read, corrected, then sent from your Outlook with « Send ». #}
+							<template x-if="mail">
+								<div class="flex flex-col gap-2" data-testid="task-pane-mail">
+									<label class="text-xs text-content-dimmed" for="task-pane-mail-to">{{ p__('label', 'To') }}</label>
+									<input id="task-pane-mail-to" type="email" class="input input-sm bg-main" maxlength="254" x-model="mail.to">
+									<label class="text-xs text-content-dimmed" for="task-pane-mail-subject">{{ p__('label', 'Subject') }}</label>
+									<input id="task-pane-mail-subject" type="text" class="input input-sm bg-main" maxlength="200" x-model="mail.subject">
+									<label class="text-xs text-content-dimmed" for="task-pane-mail-body">{{ p__('label', 'Message') }}</label>
+									<textarea id="task-pane-mail-body" class="input bg-main min-h-48 py-2" maxlength="20000" x-model="mail.body"></textarea>
+									<p class="text-xs text-content-dimmed">{{ __('« Send » sends this text, as you leave it, from your Outlook. Nothing leaves before.') }}</p>
+								</div>
+							</template>
+							<label class="sr-only" for="task-pane-reason">{{ p__('label', 'Reason') }}</label>
+							<input id="task-pane-reason" type="text" class="input input-sm bg-main" maxlength="1000"
+								placeholder="{{ __('Reason (required to refuse)') }}" x-model="reason">
+							<div class="flex flex-wrap gap-2">
+								<button type="button" class="button button-sm" :disabled="busy" @click.stop="answer('approve')" data-testid="task-pane-approve">
+									<i class="ti" :class="mail ? 'ti-send' : 'ti-check'"></i><span x-text="mail ? '{{ p__('button', 'Send')|e('js') }}' : '{{ p__('button', 'Approve')|e('js') }}'"></span>
+								</button>
+								<button type="button" class="button button-sm button-outline" :disabled="busy" @click.stop="answer('refuse')" x-text="mail ? '{{ p__('button', 'Don’t send')|e('js') }}' : '{{ p__('button', 'Refuse')|e('js') }}'"></button>
+							</div>
+						</div>
+					</template>
+
+					<template x-if="kind() === 'choice'">
+						<div class="flex flex-wrap gap-2">
+							<template x-for="(option, index) in task.metadata.process_options || []" :key="index">
+								<button type="button" class="button button-sm button-outline bg-main" :disabled="busy" @click.stop="answer('choose', { option: index })" x-text="option"></button>
+							</template>
+						</div>
+					</template>
+
+					<template x-if="kind() === 'designate'">
+						<div class="flex flex-wrap gap-2">
+							<template x-for="person in task.metadata.process_candidates || []" :key="person.id">
+								<button type="button" class="button button-sm button-outline bg-main" :disabled="busy" @click.stop="answer('designate', { person: person.id })" x-text="person.name"></button>
+							</template>
+						</div>
+					</template>
+				</div>
+			</template>
+
+			{# An Agent asks (17/11): its question, its answers to choose from, and room to write one's own. #}
+			<template x-if="question()">
+				<div class="flex flex-col gap-3 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-question">
+					<span class="text-xs font-semibold">{{ __('The Agent waits for your answer') }}</span>
+					<template x-for="(row, index) in asked" :key="index">
+						<div class="flex flex-col gap-2">
+							<p class="text-sm" x-text="row.question"></p>
+							<div class="flex flex-wrap gap-2" x-show="row.options.length">
+								<template x-for="option in row.options" :key="option">
+									<button type="button" class="button button-sm" :class="row.picked.includes(option) ? '' : 'button-outline bg-main'"
+										:aria-pressed="row.picked.includes(option)" :disabled="busy" @click.stop="pick(row, option)" x-text="option"></button>
+								</template>
+							</div>
+							<label class="sr-only" :for="`task-pane-question-${index}`">{{ __('Your own answer') }}</label>
+							<textarea :id="`task-pane-question-${index}`" rows="2" class="input input-sm bg-main" maxlength="2000"
+								placeholder="{{ __('Or write your answer…') }}" x-model="row.text"></textarea>
+						</div>
+					</template>
+					<button type="button" class="self-start button button-sm" :disabled="busy" @click.stop="sendAnswer()" data-testid="task-pane-question-answer">
+						<i class="ti ti-send"></i>{{ p__('button', 'Answer') }}
+					</button>
+				</div>
+			</template>
+
+			{# A task an Agent gave (14/11): done with a few words it reads when it resumes (a name, a decision, a link). #}
+			<template x-if="task.metadata?.agent_mission && kind() !== 'approval' && task.status !== 'done' && task.status !== 'cancelled'">
+				<div class="flex flex-col gap-2 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-agent-reply">
+					<span class="text-xs font-semibold">{{ __('The Agent waits for this task') }}</span>
+					<label class="sr-only" for="task-pane-agent-reply">{{ __('Your answer for the Agent') }}</label>
+					<textarea id="task-pane-agent-reply" rows="2" class="input input-sm bg-main" maxlength="1000"
+						placeholder="{{ __('Your answer for the Agent (optional): a name, a decision, a link…') }}" x-model="reason"></textarea>
+					<button type="button" class="self-start button button-sm" :disabled="busy" @click.stop="replyAgent()">
+						<i class="ti ti-check"></i>{{ p__('button', 'Done, tell the Agent') }}
+					</button>
+				</div>
+			</template>
+
+			<div>
+				<label class="sr-only" for="task-pane-description">{{ p__('label', 'Description') }}</label>
+				<textarea id="task-pane-description" rows="2"
+					class="block p-0 w-full text-sm bg-transparent border-0 outline-hidden resize-none [field-sizing:content] min-h-10 placeholder:text-content-super-dimmed"
+					placeholder="{{ __('Add context, success criteria or blockers') }}"
+					x-model="model.description"
+					@blur="save()"></textarea>
+			</div>
+
+			<div class="rounded-2xl border divide-y border-line-dimmed divide-line-dimmed">
+				{{ taskFields.person('user', p__('label', 'Assignee'), 'model.assignee_id', 'assignees', 'assigneeName()', p__('input-value', 'Nobody yet')) }}
+				{# A task that waits for an answer only closes through it (17/11): its state is not picked by hand. #}
+				<p class="flex gap-2 items-center px-3 py-2.5 text-sm text-content-dimmed" x-show="waitsForAnswer()">
+					<i class="ti ti-circle-dashed"></i>{{ __('Answer above to finish this task.') }}
+				</p>
+				<div x-show="!waitsForAnswer()">
+				{{ taskFields.choice('status', 'circle-dashed', p__('label', 'State'), 'model.status', [
+					{value: 'todo', label: p__('input-value', 'To do')},
+					{value: 'in_progress', label: p__('input-value', 'In progress')},
+					{value: 'waiting', label: p__('input-value', 'Pending')},
+					{value: 'done', label: p__('input-value', 'Done')},
+					{value: 'cancelled', label: p__('input-value', 'Canceled')},
+				]) }}
+				</div>
+				{{ taskFields.priority('model.priority') }}
+				<div :class="late() ? '[&_.input]:text-failure' : ''">
+					{{ taskFields.date('task-pane-due', 'calendar', p__('label', 'Due date'), 'model.due_at', __('No date')) }}
+				</div>
+				{{ taskFields.date('task-pane-remind', 'bell', p__('label', 'Reminder'), 'model.remind_at', __('No reminder'), true) }}
+			</div>
+
+			<div class="flex flex-col gap-2 text-sm">
+				<a class="flex gap-2 items-center min-w-0 text-content-dimmed hover:text-content" :href="`/app/work-folders/${task.folder_id}`">
+					<i class="text-lg ti ti-folder"></i>
+					<span class="truncate" x-text="task.folder_name"></span>
+				</a>
+				<span class="text-xs text-content-dimmed" x-text="createdLine()"></span>
+			</div>
+		</div>
+	</template>
+</div>

@@ -54,7 +54,35 @@ final class WorkspaceRolesTest extends TestCase
         $this->roles()->set($this->workspace, $this->owner, (string) $this->member->getId(), 'admin');
     }
 
-    private function roles(): WorkspaceRoles
+    /** 27/10: a role stays Microsoft's only while its connection is active and still binds a group. */
+    public function testARoleFromMicrosoftIsReleasedOnceItsConnectionNoLongerBindsAGroup(): void
+    {
+        $connection = $this->createMock(\Microsoft\Domain\Entities\MicrosoftTenantConnectionEntity::class);
+        $connection->method('getWorkspace')->willReturn($this->workspace);
+        $connection->method('isActive')->willReturnOnConsecutiveCalls(true, true, false, false);
+        $this->stored = new WorkspaceMembershipEntity($this->workspace, $this->member, WorkspaceMembershipRole::MANAGER,
+            \Workspace\Domain\ValueObjects\WorkspaceMembershipOrigin::MICROSOFT, $connection);
+        $bindings = $this->createMock(\Microsoft\Domain\Repositories\MicrosoftGroupRoleBindingRepositoryInterface::class);
+        $bindings->method('forWorkspaceConnection')->willReturn([new \stdClass()]);
+        $roles = $this->roles($bindings);
+
+        // Active and bound: Microsoft's.
+        self::assertTrue($roles->roleOf($this->workspace, $this->member)['from_microsoft']);
+        try {
+            $roles->set($this->workspace, $this->owner, (string) $this->member->getId(), 'viewer');
+            self::fail('still Microsoft\'s');
+        } catch (MissionException $error) {
+            self::assertSame('role_managed_by_microsoft', $error->reason);
+        }
+
+        // Connection cut: the owner sets it again, and it is theirs from now on.
+        self::assertFalse($roles->roleOf($this->workspace, $this->member)['from_microsoft']);
+        $roles->set($this->workspace, $this->owner, (string) $this->member->getId(), 'viewer');
+        self::assertSame(WorkspaceMembershipRole::VIEWER, $this->stored->getRole());
+        self::assertSame(\Workspace\Domain\ValueObjects\WorkspaceMembershipOrigin::LOCAL, $this->stored->getOrigin());
+    }
+
+    private function roles(?\Microsoft\Domain\Repositories\MicrosoftGroupRoleBindingRepositoryInterface $bindings = null): WorkspaceRoles
     {
         $memberships = $this->createMock(WorkspaceMembershipRepositoryInterface::class);
         $memberships->method('findForWorkspaceAndUser')->willReturnCallback(fn () => $this->stored);
@@ -64,6 +92,6 @@ final class WorkspaceRolesTest extends TestCase
             return $memberships;
         });
 
-        return new WorkspaceRoles($memberships, $this->createMock(EntityManagerInterface::class));
+        return new WorkspaceRoles($memberships, $this->createMock(EntityManagerInterface::class), $bindings);
     }
 }

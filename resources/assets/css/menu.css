@@ -26,10 +26,13 @@
     text-sm
     /* min-w-32 */
 
-    p-1
-    
-    shadow-content/10
-    shadow-xl;
+    p-1;
+
+  /* Avatawork (10/11): the same hairline and soft shadow as the windows' card. */
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-line) 60%, transparent),
+    0 2px 6px -2px rgb(16 24 40 / 0.08),
+    0 16px 36px -14px rgb(16 24 40 / 0.24);
 
   &.menu-bl {
     @apply start-0 end-auto;

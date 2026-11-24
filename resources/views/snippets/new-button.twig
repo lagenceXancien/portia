@@ -52,7 +52,7 @@
 		{% endfor %}
 	{% endfor %}
 	{% set plan = workspace.subscription.plan.config|default({}) %}
-	{# « Routine » opens an Agent routine when the workspace can start Agents, else a watch (r06). #}
+	{# « Routine » opens the Agent routine form when the workspace can start Agents. #}
 	{% set offers = [
 		{ key: 'document', url: null, enabled: option.features.writer.is_enabled ?? true, label: p__('button', 'Document'), link: 'app/editor', icon: 'ti-file-text' },
 		{ key: 'image', url: '/app/imagine', enabled: plan.imagine.is_enabled ?? true, label: __('Image'), link: 'app/imagine' },
@@ -60,8 +60,8 @@
 		{ key: 'music', url: '/app/composer', enabled: plan.composer.is_enabled ?? true, label: __('Music'), link: 'app/composer' },
 		{ key: 'voiceover', url: '/app/voiceover', enabled: true, label: __('Voice-over'), link: 'app/voiceover' },
 		{ key: 'meeting', url: '/app/transcriber', enabled: plan.transcriber.is_enabled ?? true, label: __('Meeting'), link: 'app/transcriber' },
-		{ key: 'folder', url: '/app/work-folders', enabled: true, label: __('Folder'), link: 'app/work-folders?create=1', icon: 'ti-folder' },
-		{ key: 'routine', url: '/app/routines', enabled: (plan.watch.is_enabled ?? true) or agents_enabled(workspace.id ?? null), label: __('Routine'), link: agents_enabled(workspace.id ?? null) ? 'app/routines?new=agent' : 'app/routines?new', icon: 'ti-clock-play' },
+		{ key: 'folder', url: '/app/work-folders', enabled: true, label: __('Project'), link: 'app/work-folders?create=1', icon: 'ti-folder' },
+		{ key: 'routine', url: '/app/routines', enabled: agents_enabled(workspace.id ?? null), label: __('Routine'), link: 'app/routines?new', icon: 'ti-clock-play' },
 	]|filter(offer => offer.enabled and (offer.url is null or nav_items[offer.url] is defined)) %}
 	{# The page's own « new » (a chat, a track, a program…) first, when the menu does not hold it already. #}
 	{% if nb and nb.link not in offers|map(offer => offer.link) %}

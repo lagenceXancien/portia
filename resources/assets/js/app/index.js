@@ -16,7 +16,13 @@ import { __, loadLocaleCatalog } from '../base/translate.js';
 import { missionPrivacyReviews } from './mission-privacy-reviews.js';
 import { workspaceKnowledgeCard, workspaceKnowledgePresentation } from './workspace-knowledge.js';
 import { agentAccess, adminAccessLog } from './agent-access.js';
+import { agentBuilder, agentSheetCard, agentSheetPane, ownedAgents } from './owned-agents.js';
+import { savoirFaireCard, savoirFaireList, savoirFairePane } from './savoir-faire.js';
+import { processSheetCard, processSheetPane } from './process-sheet.js';
+import { workflowCard } from './process-runs.js';
+import { waitingStore } from './chat-home.js';
 import { montageFrom, montagePick } from './montage.js';
+import { studioProjectStore } from './studio-project.js';
 import { sharePointSources, sharePointSourcePicker } from './sharepoint-sources.js';
 import {
     collectAlpineUsage,
@@ -226,8 +232,16 @@ const alpineComponentLoaders = [
         load: () => import('./editor.js').then(({ editorView }) => editorView()),
     },
     {
-        names: ['workFolders', 'workFolderDetail', 'myTasks', 'alertStop', 'folderTracking', 'folderProcesses', 'teamMembers'],
+        names: ['projectsList', 'workFolderDetail', 'alertStop', 'folderProcesses', 'teamMembers', 'projectShare'],
         load: () => import('./work-folder.js').then(({ workFolderView }) => workFolderView()),
+    },
+    {
+        names: ['myTasks'],
+        load: () => import('./my-tasks.js').then(({ myTasksView }) => myTasksView()),
+    },
+    {
+        names: ['taskPane'],
+        load: () => import('./task-pane.js').then(({ taskPaneView }) => taskPaneView()),
     },
     {
         names: ['montageDrafts'],
@@ -238,8 +252,12 @@ const alpineComponentLoaders = [
         load: () => import('./consumption.js').then(({ consumptionView }) => consumptionView()),
     },
     {
-        names: ['watchApp'],
-        load: () => import('./veille.js').then(({ watchView }) => watchView()),
+        names: ['routinesApp'],
+        load: () => import('./routines.js').then(({ routinesView }) => routinesView()),
+    },
+    {
+        names: ['palette', 'navProjects'],
+        load: () => import('./palette.js').then(({ paletteView }) => paletteView()),
     },
     {
         names: ['resourceAccessPanel'],
@@ -307,6 +325,21 @@ async function bootstrap() {
     Alpine.store('agentThreads', { threads: {} });
     // Positions and who sees which Agent, read by the workspace page (trou n°3).
     Alpine.store('agentAccess', agentAccess());
+    Alpine.store('ownedAgents', ownedAgents());
+    Alpine.store('agentSheet', agentSheetPane());
+    Alpine.store('savoirFaire', savoirFairePane());
+    // What waits for me (lot 11.3 of « Projets »): the Chat's home and the sidebar's count read it.
+    Alpine.store('waiting', waitingStore());
+    Alpine.store('processSheet', processSheetPane());
+    // The project a Studio files its creations in (lot 2 of « Projets »).
+    Alpine.store('studioProject', studioProjectStore());
+    // The page where the owner makes or changes an Agent (14/11, after Claude Console).
+    Alpine.data('agentBuilder', agentBuilder);
+    Alpine.data('agentSheetCard', agentSheetCard);
+    Alpine.data('savoirFaireCard', savoirFaireCard);
+    Alpine.data('processSheetCard', processSheetCard);
+    Alpine.data('workflowCard', workflowCard);
+    Alpine.data('savoirFaireList', savoirFaireList);
     montagePick();
     Alpine.start();
     window.Alpine = Alpine;

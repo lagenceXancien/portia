@@ -1,0 +1,82 @@
+{# An empty project or folder (lot 3 of « Projets », mockup « Projet vide »): create right in it; for a project, two
+   first steps. Inside an x-if: one root. #}
+<div class="grid gap-4 items-start" :class="inSubfolder() ? '' : 'lg:grid-cols-[minmax(0,1fr)_20rem]'" data-testid="project-empty">
+	<div class="flex flex-col gap-5 items-center px-6 py-10 text-center rounded-2xl border border-dashed border-line" :class="dropping ? 'border-content bg-intermediate' : ''"
+		{% if can_create %}@dragover.prevent="dropping = true" @dragleave.self="dropping = false" @drop.prevent="dropping = false; importFiles($event.dataTransfer.files)"{% endif %}>
+		{# Who may only see it is told it is empty, not offered to create. #}
+		{% if not can_create %}
+		<div>
+			<h2 class="font-semibold">{{ __('Nothing here yet') }}</h2>
+			<p class="mt-1 text-sm text-content-dimmed">{{ __('What is added here will show up here.') }}</p>
+		</div>
+		{% else %}
+		<div>
+			<h2 class="font-semibold" x-text="inSubfolder() ? `{{ __('Create right in this folder')|e('js') }}` : `{{ __('Create right in this project')|e('js') }}`"></h2>
+			<p class="mt-1 text-sm text-content-dimmed">{{ __('Everything you create here stays filed in it.') }}</p>
+		</div>
+
+		<div class="grid grid-cols-3 gap-2 justify-center sm:flex sm:flex-nowrap">
+			{% for tool in project_create %}
+				<a :href="`{{ tool.href }}${folder.id}`" class="flex flex-col gap-2 items-center p-3 text-xs font-semibold sm:w-24 box hover:border-line hover:no-underline">
+					<span class="flex justify-center items-center rounded-xl size-9 bg-intermediate"><i class="text-lg ti ti-{{ tool.icon }}"></i></span>
+					{{ tool.short|default(tool.label) }}
+				</a>
+			{% endfor %}
+		</div>
+
+		<p class="text-sm text-content-dimmed">
+			<template x-if="!importing">
+				<span>{{ __('or drop files here') }} · <label class="font-semibold underline cursor-pointer underline-offset-2 text-content">{{ p__('button', 'Add a file') }}<input type="file" class="hidden" multiple accept="image/*,video/*,.pdf,.doc,.docx,.odt,.txt,.md,.html" @change="importFiles($event.target.files); $event.target.value = ''" data-testid="project-import-input"></label></span>
+			</template>
+			<template x-if="importing">
+				<span class="inline-flex gap-2 items-center"><i class="ti ti-loader-2 animate-spin"></i>{{ __('Adding…') }}</span>
+			</template>
+		</p>
+		<p class="text-xs text-failure" x-show="importFailure" x-text="importFailure"></p>
+
+		{# In a folder, « Nouveau » is in the bar above. #}
+		<template x-if="!inSubfolder()">
+			{% include "/snippets/project/add-menu.twig" %}
+		</template>
+		{% endif %}
+	</div>
+
+	{# Its first steps are its owner's: say what it is about, invite. #}
+	{% if can_share %}
+	<template x-if="!inSubfolder()">
+		<aside class="flex flex-col gap-1 p-4 box" aria-label="{{ p__('heading', 'To get started') }}">
+			<div class="flex gap-2 justify-between items-baseline">
+				<h3 class="text-sm font-semibold">{{ p__('heading', 'To get started') }}</h3>
+				<span class="text-xs text-content-dimmed" x-text="`{{ __(':done of :total')|e('js') }}`.replace(':done', startSteps().filter(Boolean).length).replace(':total', 3)"></span>
+			</div>
+			<div class="overflow-hidden mt-1 mb-2 h-1 rounded-full bg-line-dimmed">
+				<span class="block h-full rounded-full bg-content" :style="`width: ${Math.round(startSteps().filter(Boolean).length / 3 * 100)}%`"></span>
+			</div>
+
+			<button type="button" class="flex gap-3 items-start py-2 text-start" @click="openProjectTab('know')">
+				<i class="text-xl ti" :class="folder.summary ? 'ti-square-rounded-check-filled text-success' : 'ti-square-rounded text-content-dimmed'"></i>
+				<span>
+					<span class="block text-sm font-semibold">{{ __('Tell the AI what it is about') }}</span>
+					<span class="block text-xs text-content-dimmed">{{ __('It will remember it with every creation.') }}</span>
+				</span>
+			</button>
+
+			<button type="button" class="flex gap-3 items-start py-2 text-start" @click="openProjectTab('know'); $nextTick(() => openStyle())">
+				<i class="text-xl ti" :class="hasStyle() ? 'ti-square-rounded-check-filled text-success' : 'ti-square-rounded text-content-dimmed'"></i>
+				<span>
+					<span class="block text-sm font-semibold">{{ __('Add your logo and your colours') }}</span>
+					<span class="block text-xs text-content-dimmed">{{ __('For the creations that must look like you.') }}</span>
+				</span>
+			</button>
+
+			<button type="button" class="flex gap-3 items-start py-2 text-start" @click="shareProject()">
+				<i class="text-xl ti" :class="startSteps()[2] ? 'ti-square-rounded-check-filled text-success' : 'ti-square-rounded text-content-dimmed'"></i>
+				<span>
+					<span class="block text-sm font-semibold">{{ __('Invite someone') }}</span>
+					<span class="block text-xs text-content-dimmed">{{ __('Optional: otherwise the project stays yours alone.') }}</span>
+				</span>
+			</button>
+		</aside>
+	</template>
+	{% endif %}
+</div>

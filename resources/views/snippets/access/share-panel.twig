@@ -43,7 +43,7 @@
 
 <div x-data="resourceAccessPanel('', null)" @resource-access-open.window="openFor($event.detail?.type, $event.detail?.id)">
 	<modal-element :name="`resource-access-${resourceType}-${resourceId}`">
-		<div class="flex flex-col gap-8 modal">
+		<div class="flex flex-col gap-6 modal">
 			<div class="flex gap-4 justify-between items-start">
 				<div>
 					<h2 class="text-xl">{{ p__('heading', 'Who has access') }}</h2>
@@ -144,17 +144,41 @@
 						</div>
 					</template>
 
+					{# Several at once (27/10): tick the members, then one « Add » gives them all the same role. #}
 					<div class="flex gap-2 items-center" x-show="availableMembers().length > 0">
-						<select class="input input-sm grow" x-model="memberId" aria-label="{{ p__('label', 'Workspace member') }}">
-							<option value="" data-placeholder>{{ p__('input-value', 'Select a member') }}</option>
-							<template x-for="member in availableMembers()" :key="member.id">
-								<option :value="member.id" x-text="member.name || member.email || member.id" :data-avatar="member.avatar || ''" :data-description="member.name && member.email ? member.email : ''"></option>
-							</template>
-						</select>
+						{# Opens upward when the room below is short and there is more above, as the select it replaced did. #}
+						<div class="relative min-w-0 grow" x-data="{ picker: false }" @click.outside="picker = false" @keydown.escape.stop="picker = false">
+							<button type="button" class="flex gap-2 items-center w-full input input-sm" @click="pickerUp = opensUpward($el); picker = !picker; $nextTick(() => picker && $refs.memberSearch.focus())" :aria-expanded="picker" aria-label="{{ p__('label', 'Workspace member') }}">
+								<i class="ti ti-users text-content-dimmed"></i>
+								<span class="truncate grow text-start" :class="memberIds.length ? '' : 'text-content-dimmed'" x-text="memberIds.length ? pickedLabel() : '{{ p__('input-value', 'Select members')|e('js') }}'"></span>
+								<i class="text-xs ti ti-chevron-down text-content-dimmed"></i>
+							</button>
+
+							<div class="w-full menu" :class="pickerUp ? 'menu-tl' : ''" :data-open="picker">
+								<div class="p-2">
+									<input type="search" class="input input-sm" x-ref="memberSearch" x-model="memberQuery" placeholder="{{ p__('placeholder', 'Search')|e('html_attr') }}">
+								</div>
+								<ul class="overflow-y-auto max-h-64">
+									<template x-for="member in searchedMembers()" :key="member.id">
+										<li>
+											<label class="cursor-pointer menu-item">
+												<input type="checkbox" class="checkbox" :checked="memberIds.includes(String(member.id))" @change="toggleMember(member.id)">
+												<x-avatar :title="member.name || member.email" :src="member.avatar"></x-avatar>
+												<span class="flex flex-col min-w-0">
+													<span class="truncate" x-text="member.name || member.email || member.id"></span>
+													<span class="text-xs truncate text-content-dimmed" x-show="member.name && member.email" x-text="member.email"></span>
+												</span>
+											</label>
+										</li>
+									</template>
+								</ul>
+								<p class="p-3 text-xs text-content-dimmed" x-show="searchedMembers().length === 0">{{ __('No member matches.') }}</p>
+							</div>
+						</div>
 
 						{{ _self.role_menu('memberRole', 'member', 'memberRole = role') }}
 
-						<button type="button" class="button button-sm button-outline" @click="addMember()" :disabled="!memberId || saving">{{ p__('button', 'Add') }}</button>
+						<button type="button" class="button button-sm button-outline" @click="addMembers()" :disabled="!memberIds.length || saving">{{ p__('button', 'Add') }}</button>
 					</div>
 
 					<p class="text-xs text-content-dimmed" x-show="availableMembers().length === 0">{{ __('Every other workspace member already has direct access.') }}</p>

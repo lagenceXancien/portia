@@ -36,12 +36,13 @@ final class RoutineTemplates
 
     /**
      * Ceux qu'un espace peut utiliser : sans Agent imposé, ou avec un Agent
-     * ouvert à cet espace et automatisable.
+     * ouvert à cet espace et automatisable. With a person, only the Agents opened to them (27/10):
+     * a template showed an Agent its launch would refuse.
      */
-    public function availableFor(WorkspaceEntity $workspace): array
+    public function availableFor(WorkspaceEntity $workspace, ?UserEntity $user = null): array
     {
         $agents = [];
-        foreach ($this->agents?->availableFor($workspace) ?? [] as $agent) {
+        foreach ($this->agents?->availableFor($workspace, $user) ?? [] as $agent) {
             if (($agent['automation']['enabled'] ?? false) === true) { $agents[$agent['id']] = true; }
         }
         return array_values(array_filter($this->all(), static fn (array $t) => ($t['agent_id'] ?? null) === null || isset($agents[$t['agent_id']])));

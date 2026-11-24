@@ -211,17 +211,7 @@ clientPresentationView({{ presentation|json_encode|raw }})
             {{ p__('button', 'Save options') }}
           </button>
 
-          <div>
-            <label class="block text-sm font-medium">{{ __('Client contact') }}</label>
-            <select class="mt-2 input" x-ref="shareContactInput" x-model="share.contact_id">
-              <option value="">{{ __('Enter manually') }}</option>
-              <template x-for="contact in contactsWithEmail" :key="contact.id">
-                <option :value="contact.id" x-text="`${contact.name} — ${contact.email}`"></option>
-              </template>
-            </select>
-          </div>
-
-          <div class="grid gap-3 sm:grid-cols-2" x-show="!share.contact_id">
+          <div class="grid gap-3 sm:grid-cols-2">
             <div>
               <label class="block text-sm font-medium">{{ __('Name') }}</label>
               <input class="mt-2 input" x-ref="shareNameInput" x-model="share.name" placeholder="{{ __('Name of the contact to send the presentation to') }}">

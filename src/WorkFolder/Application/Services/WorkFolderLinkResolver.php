@@ -204,6 +204,11 @@ class WorkFolderLinkResolver
             return $this->unavailable('unavailable');
         }
 
+        // In the trash: gone from its project until restored (lot 9 of « Projets », 19/11).
+        if ($item->isTrashed()) {
+            return $this->unavailable('removed');
+        }
+
         if (!$this->canResolveLibraryItem($link, $item, $user)) {
             return $this->unavailable('unavailable');
         }
@@ -287,8 +292,7 @@ class WorkFolderLinkResolver
             $target instanceof PresetEntity => '/app/promptkit/' . $id,
             $target instanceof VisualStudioProjectEntity => '/app/visual-studio?project=' . rawurlencode($id),
             $target instanceof VoiceEntity => '/app/voiceover?voice=' . rawurlencode($id),
-            $target instanceof ClientPresentationEntity => '/app/work-folders/'
-                . $target->getFolder()->getId() . '/presentations/' . $id,
+            $target instanceof ClientPresentationEntity => '/app/presentations/' . $id,
             default => '/app',
         };
     }

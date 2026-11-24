@@ -33,7 +33,7 @@
 		{# Le plan rendu, comme la carte « Plan » d'Atoms (26/09), en V5 : Approuver lance
 		   aussitôt l'exécution par le même Agent, Refuser rend la main au composeur. #}
 		<template x-if="work.planReady()">
-			<div class="flex flex-col gap-3 max-w-2xl box" x-data="{ menuOpen: false, get planFile() { return ({{ ref }}.files || []).find(file => file.agent && ['md', 'txt'].includes(file.extension?.toLowerCase())) || null; }, get decided() { return (conversation?.messages || []).at(-1)?.id !== {{ ref }}.id; } }">
+			<div class="flex flex-col gap-3 max-w-2xl box" x-data="{ get planFile() { return ({{ ref }}.files || []).find(file => file.agent && ['md', 'txt'].includes(file.extension?.toLowerCase())) || null; }, get decided() { return (conversation?.messages || []).at(-1)?.id !== {{ ref }}.id; } }">
 				<div class="flex gap-3 items-center">
 					<i class="text-xl ti ti-list-check text-content-dimmed" aria-hidden="true"></i>
 					<div class="min-w-0 grow">
@@ -44,18 +44,14 @@
 						<button type="button" class="button button-xs button-outline shrink-0" @click="openAgentCanvas(planFile)">{{ __('Open') }}</button>
 					</template>
 				</div>
+				{# Deux boutons visibles (audit du 17/11) : le menu ne faisait que répéter Approuver et cachait Refuser. #}
 				<template x-if="work.canSteer() && !decided">
-					<div class="relative self-start" @click.outside="menuOpen = false">
-						<div class="flex gap-px items-center">
-							<button type="button" class="button button-sm" :disabled="hasActiveGeneration || agentWorking" @click="approvePlan(work)">{{ p__('button', 'Approve') }}</button>
-							<button type="button" class="button button-sm icon-only" @click="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()" aria-haspopup="menu" aria-label="{{ __('More choices') }}"><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+					<div class="flex flex-col gap-2">
+						<div class="flex flex-wrap gap-2 items-center">
+							<button type="button" class="button button-sm" :disabled="hasActiveGeneration || agentWorking" @click="approvePlan(work)">{{ p__('button', 'Allow') }}</button>
+							<button type="button" class="button button-sm button-outline" @click="declinePlan()">{{ __('Decline') }}</button>
 						</div>
-						<div class="w-48 menu menu-tl" :data-open="menuOpen ? '' : null" role="menu" @click="menuOpen = false">
-							<ul>
-								<li><button type="button" class="menu-item" role="menuitem" @click="approvePlan(work)"><i class="ti ti-check" aria-hidden="true"></i>{{ p__('button', 'Approve') }}</button></li>
-								<li><button type="button" class="menu-item" role="menuitem" @click="declinePlan()"><i class="ti ti-x" aria-hidden="true"></i>{{ __('Decline') }}</button></li>
-							</ul>
-						</div>
+						<p x-show="hasActiveGeneration || agentWorking" class="text-xs text-content-dimmed">{{ __('Wait for the current work to finish.') }}</p>
 					</div>
 				</template>
 			</div>

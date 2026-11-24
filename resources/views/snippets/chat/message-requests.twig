@@ -127,9 +127,13 @@
 
 				<template x-if="messageController({{ ref }}).canSteer() && !refusing && !editing">
 					<div class="relative self-start" @click.outside="menuOpen = false">
-						<div class="flex gap-px items-center">
-							<button type="button" class="button button-sm" :disabled="messageController({{ ref }}).busy" @click="respondToMessage({{ ref }}, request, { approve: true })">{{ p__('button', 'Allow') }}</button>
-							<button type="button" class="button button-sm icon-only" :disabled="messageController({{ ref }}).busy" @click="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()" aria-haspopup="menu" aria-label="{{ __('More choices') }}"><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+						<div class="flex gap-2 items-center">
+							<div class="flex gap-px items-center">
+								<button type="button" class="button button-sm" :disabled="messageController({{ ref }}).busy" @click="respondToMessage({{ ref }}, request, { approve: true })">{{ p__('button', 'Allow') }}</button>
+								<button type="button" class="button button-sm icon-only" :disabled="messageController({{ ref }}).busy" @click="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()" aria-haspopup="menu" aria-label="{{ __('More choices') }}"><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+							</div>
+							{# Refuser reste visible à côté d'Autoriser (audit du 17/11) : on a toujours le choix. #}
+							<button type="button" class="button button-sm button-outline" :disabled="messageController({{ ref }}).busy" @click="refusing = true">{{ __('Refuse') }}</button>
 						</div>
 						<div class="w-64 menu menu-tl" :data-open="menuOpen ? '' : null" role="menu" @click="menuOpen = false">
 							<ul>
@@ -140,7 +144,6 @@
 								<template x-if="messageController({{ ref }}).editableFields(request.operation).length">
 									<li><button type="button" class="menu-item" role="menuitem" @click="startEditing()"><i class="ti ti-pencil" aria-hidden="true"></i>{{ __('Edit before allowing') }}</button></li>
 								</template>
-								<li><button type="button" class="menu-item" role="menuitem" @click="refusing = true"><i class="ti ti-x" aria-hidden="true"></i>{{ __('Refuse') }}</button></li>
 							</ul>
 						</div>
 					</div>
@@ -161,5 +164,14 @@
 				</template>
 			</div>
 		</template>
+	</div>
+</template>
+
+{# « Allow all » (17/11), under the cards: read from top to bottom, then allow them all; each card still opens on its own. #}
+<template x-if="messageController({{ ref }})?.canSteer() && messageController({{ ref }}).pendingApprovals().length > 1">
+	<div class="flex flex-wrap gap-3 justify-between items-center p-3 max-w-2xl text-sm box" data-testid="allow-all-requests">
+		<span x-text="'{{ __(':count actions are waiting for your approval.')|e('js') }}'.replace(':count', messageController({{ ref }}).pendingApprovals().length)"></span>
+		<button type="button" class="button button-sm" :disabled="messageController({{ ref }}).busy" @click="allowAllRequests({{ ref }})"
+			x-text="'{{ p__('button', 'Allow the :count')|e('js') }}'.replace(':count', messageController({{ ref }}).pendingApprovals().length)"></button>
 	</div>
 </template>

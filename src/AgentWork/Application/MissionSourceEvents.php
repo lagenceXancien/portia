@@ -62,11 +62,17 @@ final class MissionSourceEvents
     {
         $parent = $folder->getParent();
         if ($parent === null) {
+            // A client created at the top has no routine to tell: a process may still start on it (07/11).
+            $this->processEvent(RoutineEvents::FOLDER_CREATED, $folder, (string) $folder->getId(), 'top');
+
             return;
         }
         $source = ['type' => 'work_folder', 'id' => (string) $folder->getId()];
         $context = ['title' => $folder->getName()];
-        $this->emit(RoutineEvents::FOLDER_CREATED, $parent, $source, (string) $folder->getId(), $context);
+        // A project made in a team is « a project is created » for the team's routines; a folder inside a project
+        // stays « a folder is created » (« Projets », 18/11).
+        $type = $folder->isProjet() ? RoutineEvents::PROJECT_CREATED : RoutineEvents::FOLDER_CREATED;
+        $this->emit($type, $parent, $source, (string) $folder->getId(), $context);
     }
 
     /**
@@ -82,10 +88,9 @@ final class MissionSourceEvents
         string $version,
         array $context = [],
     ): void {
+        // Kept even where Agents are off (27/10): a process's « Wait for an event » reads these too,
+        // and waited for ever there. With no routine in such a workspace, an event starts nothing.
         $workspace = (string) $folder->getWorkspace()->getId();
-        if (!$this->profile->enabled($workspace)) {
-            return;
-        }
         $folders = [(string) $folder->getId()];
         foreach ($folder->getAncestors() as $ancestor) {
             $folders[] = (string) $ancestor->getId();
@@ -102,7 +107,40 @@ final class MissionSourceEvents
             // Telling the routines must never fail what the person just did.
             error_log('routine event ' . $type . ': ' . $error->getMessage());
         }
+        // The processes that start alone (07/11) hear it on the folder it is about: the new one, when created.
+        // They tell a project from a folder themselves (`folder_type`), so a project is « folder.created » to them.
+        $created = in_array($type, [RoutineEvents::FOLDER_CREATED, RoutineEvents::PROJECT_CREATED], true);
+        $target = $created ? (string) $source['id'] : (string) $folder->getId();
+        $this->processEvent($created ? RoutineEvents::FOLDER_CREATED : $type, $folder, $target, $version);
     }
+
+    /** An event a process may start on (07/11), heard once by the processes of the workspace. */
+    private function processEvent(string $type, WorkFolderEntity $folder, string $target, string $version): void
+    {
+        $heard = [RoutineEvents::FOLDER_CREATED, RoutineEvents::FOLDER_DOCUMENT, RoutineEvents::MEETING];
+        if (!in_array($type, $heard, true)) {
+            return;
+        }
+        $workspace = $folder->getWorkspace();
+        try {
+            $this->store->create(
+                'process_event',
+                (string) $workspace->getId(),
+                (string) $workspace->getOwner()->getId(),
+                $type . ':' . $target . ':' . $version,
+                ['type' => $type, 'folder_id' => $target],
+            );
+        } catch (\Throwable $error) {
+            error_log('process event ' . $type . ': ' . $error->getMessage());
+        }
+    }
+
+    /** A folder as its binary id: passed as an entity it never matched, and nothing was caught up (27/10). */
+    private static function bytes(WorkFolderEntity $folder): array
+    {
+        return [$folder->getId()->getValue()->getBytes(), \Doctrine\DBAL\ParameterType::BINARY];
+    }
+
     /** Reconcile committed sources: recovers a crash between synchronization and delivery. */
     public function reconcile(): void
     {
@@ -119,11 +157,18 @@ final class MissionSourceEvents
                 if (!$folder || (string) $folder->getWorkspace()->getId() !== $ws) { continue; }
                 $since = (new \DateTimeImmutable())->setTimestamp($trigger['created_at']);
                 if ($added) {
-                    $query = $this->em->createQuery('SELECT l FROM ' . WorkFolderLinkEntity::class . ' l WHERE l.folder = :folder AND l.createdAt >= :since')->setParameter('folder', $folder)->setParameter('since', $since);
+                    $query = $this->em->createQuery(
+                        'SELECT l FROM ' . WorkFolderLinkEntity::class
+                        . ' l WHERE l.folder = :folder AND l.createdAt >= :since'
+                    )->setParameter('folder', ...self::bytes($folder))->setParameter('since', $since);
                     foreach ($query->toIterable() as $link) { $this->folderLink($link); }
                 }
                 if ($sharepoint) {
-                    $query = $this->em->createQuery('SELECT d FROM ' . RagRemoteDocumentEntity::class . ' d JOIN d.binding b WHERE b.workFolder = :folder AND d.updatedAt >= :since AND d.status = :ready')->setParameter('folder', $folder)->setParameter('since', $since)->setParameter('ready', \Rag\Domain\ValueObjects\RagDocumentStatus::READY->value);
+                    $query = $this->em->createQuery(
+                        'SELECT d FROM ' . RagRemoteDocumentEntity::class . ' d JOIN d.binding b'
+                        . ' WHERE b.workFolder = :folder AND d.updatedAt >= :since AND d.status = :ready'
+                    )->setParameter('folder', ...self::bytes($folder))->setParameter('since', $since)
+                        ->setParameter('ready', \Rag\Domain\ValueObjects\RagDocumentStatus::READY->value);
                     foreach ($query->toIterable() as $document) {
                         if ($this->missionWrite($document, $ws)) { continue; }
                         $source = ['type' => 'rag_document', 'id' => (string) $document->getId()];

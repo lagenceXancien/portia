@@ -82,11 +82,12 @@
 		insights: '/snippets/details/composer.twig',
 	} %}
 
-	{% include "/snippets/studio-settings-pane.twig" with {} %}
+	{% include "/snippets/studio-settings-pane.twig" with {project: true, plan: 'composer'} %}
 {% endblock %}
 
 {% block template %}
 	{# The Créations tab takes over the content column, as in Image and Vidéo. #}
+	{% include "/snippets/studio-project-line.twig" with {sentence: __('Each track is filed in')} %}
 	{% include "/snippets/tool-tab-panes.twig" with {item_url: 'app/composer'} %}
 
 	<div class="flex flex-col gap-4 grow" x-show="!activeTab">
@@ -123,11 +124,16 @@
 
 			<template x-if="preview && !isProcessing">
 				<div class="flex flex-col gap-4">
-					<template x-if="preview.cover_image">
-						<div class="overflow-hidden mx-auto w-full max-w-xs rounded-3xl border-2 border-line-dimmed">
-							<img :src="preview.cover_image.url" :alt="preview.title || ''" class="object-cover w-full aspect-square">
-						</div>
-					</template>
+					{# The cover between ‹ ›, or the arrows alone over an empty band. #}
+					<div class="relative group/creation" :class="preview.cover_image ? null : 'h-12'">
+						<template x-if="preview.cover_image">
+							<div class="overflow-hidden mx-auto w-full max-w-xs rounded-3xl border-2 border-line-dimmed">
+								<img :src="preview.cover_image.url" :alt="preview.title || ''" class="object-cover w-full aspect-square">
+							</div>
+						</template>
+
+						{% include "/snippets/creation-step-arrows.twig" %}
+					</div>
 
 					{% include "snippets/audio.twig" with {src: 'preview.output_file.url', download: true} %}
 
@@ -187,7 +193,11 @@
 				plan: 'composer',
 				submit: 'submit()',
 				placeholder: 'promptPlaceholder()',
+				project: true,
 			} %}
+
+			{% include "/snippets/studio-project-modal.twig" %}
+			{% include "/snippets/library/work-folder-link-modal.twig" %}
 
 			{% include "/sections/footer.twig" %}
 		</div>

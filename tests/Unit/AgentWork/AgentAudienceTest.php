@@ -113,6 +113,41 @@ final class AgentAudienceTest extends TestCase
 
         $team->trash($this->owner);
         self::assertFalse($this->audience->allows($this->workspace, $this->member, self::AGENT));
+
+        // 27/10: without the real folder rules, a team opens nothing (a bare control said « every member »).
+        $team->restore();
+        $bare = new AgentAudience(new MissionStore($db), $folders);
+        $bare->save($this->workspace, $this->owner, [
+            'positions' => [], 'members' => [], 'agents' => [self::AGENT => ['teams' => [(string) $team->getId()]]],
+        ], [self::AGENT]);
+        self::assertFalse($bare->allows($this->workspace, $this->member, self::AGENT));
+    }
+
+    /** 11/11: a person may hold several positions; an Agent opened to any of them reaches them. */
+    public function testAPersonMayHoldSeveralPositions(): void
+    {
+        $second = '1c8f3b5d-7d2a-4e8f-8b62-3a4d9e0f2b21';
+        $memberId = (string) $this->member->getId();
+        $ownerId = (string) $this->owner->getId();
+        $saved = $this->audience->save($this->workspace, $this->owner, [
+            'positions' => [
+                ['id' => self::POSITION, 'name' => 'Media buyer', 'description' => 'Achète les espaces.'],
+                ['id' => $second, 'name' => 'Direction', 'description' => 'Arbitre.'],
+            ],
+            'members' => [$memberId => [$second, self::POSITION], $ownerId => $second],
+            'agents' => [self::AGENT => ['positions' => [self::POSITION]]],
+        ], [self::AGENT]);
+
+        self::assertSame([$second, self::POSITION], $saved['members'][$memberId]);
+        self::assertSame($second, $saved['members'][$ownerId]);
+        self::assertSame([$second], AgentAudience::held($saved['members'], $ownerId));
+        self::assertTrue($this->audience->allows($this->workspace, $this->member, self::AGENT));
+        self::assertSame(
+            ['name' => 'Media buyer · Direction', 'description' => "Achète les espaces.
+Arbitre."],
+            $this->audience->positionOf($this->workspace, $this->member),
+        );
+        self::assertStringContainsString('« Direction » : Arbitre. — Bob Media, Alice Owner', $this->audience->directory($this->workspace));
     }
 
     public function testOnlyTheOwnerSetsPositions(): void

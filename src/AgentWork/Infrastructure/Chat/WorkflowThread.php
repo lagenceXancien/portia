@@ -1,0 +1,69 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AgentWork\Infrastructure\Chat;
+
+use Ai\Domain\Entities\{ConversationEntity, MessageEntity};
+use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
+use Ai\Domain\ValueObjects\Model;
+use Ai\Domain\ValueObjects\Parts\{PartCollection, TextPart, ToolPart};
+use Ai\Domain\ValueObjects\Title;
+use Billing\Domain\ValueObjects\CreditCount;
+use Doctrine\ORM\EntityManagerInterface;
+use Shared\Domain\ValueObjects\Id;
+use User\Domain\Entities\UserEntity;
+use WorkFolder\Domain\Entities\WorkFolderEntity;
+
+/**
+ * A workflow launched without a conversation (lot 11.4 of « Projets »: by a Routine, by an event of a project, by the
+ * workflow before it) is followed in the Chat all the same: it opens its own conversation in its project, in the name
+ * of whoever it runs for, with its card; one that follows another posts its card in that one's conversation.
+ */
+class WorkflowThread
+{
+    public function __construct(
+        private LibraryItemRepositoryInterface $items,
+        private EntityManagerInterface $em,
+    ) {
+    }
+
+    /** @return string the conversation, new, filed in the project */
+    public function open(string $runId, string $name, WorkFolderEntity $project, UserEntity $person): string
+    {
+        $conversation = new ConversationEntity($project->getWorkspace(), $person);
+        $conversation->setTitle(new Title(mb_substr('Workflow · ' . $name, 0, 120)));
+        $conversation->setWorkFolder($project);
+        $this->items->add($conversation);
+        $this->em->flush();
+        $this->post((string) $conversation->getId(), $runId, $name, $project);
+
+        return (string) $conversation->getId();
+    }
+
+    /** The card of a run, at the end of a conversation: a line saying it started, then the card the Chat reads. */
+    public function post(string $conversationId, string $runId, string $name, WorkFolderEntity $project): void
+    {
+        $conversation = $this->items->ofId(new Id($conversationId));
+        if (!$conversation instanceof ConversationEntity) {
+            return;
+        }
+        $last = $conversation->getLastMessage();
+        $model = $last?->getModel() ?? new Model('workflow');
+        $request = MessageEntity::userMessage(
+            $conversation,
+            new PartCollection([new TextPart('Workflow · ' . $name)]),
+            $conversation->getUser(),
+            $model,
+            new CreditCount(0),
+            $last,
+        );
+        MessageEntity::assistantMessage($conversation, new PartCollection([
+            new ToolPart('workflow-' . $runId, WorkflowTool::KEY, ['action' => 'launch'], 'result', (string) json_encode([
+                'status' => 'launched',
+                'run' => ['id' => $runId, 'name' => $name, 'folder_id' => (string) $project->getId(), 'project' => $project->getName()],
+            ], JSON_UNESCAPED_UNICODE)),
+        ]), $request, new CreditCount(0), $model);
+        $this->em->flush();
+    }
+}

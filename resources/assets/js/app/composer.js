@@ -3,6 +3,7 @@
 import { toolTemplates } from './templates.js';
 import { takeStudioPrompt } from './studio-handoff.js';
 import Alpine from 'alpinejs';
+import { studioProjectField } from './studio-project.js';
 import api from './api';
 import { toast } from '../base/toast';
 import { pins } from '../base/pin';
@@ -11,6 +12,7 @@ import { onBrainstormApply } from './brainstorm';
 import { lastUsed } from './last-used';
 import { modelParamBindings } from './model-params';
 import { studioBatchBindings } from './studio-batch';
+import { libraryWorkFolderLinkBindings } from './library-work-folder-link';
 import {
     activeModelConfig as workflowActiveModelConfig,
     adapterDisplayName as workflowAdapterDisplayName,
@@ -32,6 +34,8 @@ export function composerView() {
     Alpine.data('composer', (model, services = [], composition = null, { embedded = false } = {}) => ({
         ...modelParamBindings(),
         ...studioBatchBindings(),
+        // Its creations' menu offers « Ranger dans un projet », like Image and Video (it called a window missing here).
+        ...libraryWorkFolderLinkBindings(),
 
         // Avatawork: the tab strip and the Créations feed. Music has no
         // templates, so the members below keep saying "no template".
@@ -96,7 +100,7 @@ export function composerView() {
             this.workflow = this.defaultWorkflow();
             this.applyModel(this.findModel());
 
-            this.initTemplates({ itemType: 'compositions' });
+            this.initTemplates({ itemType: 'compositions', embedded });
 
             this.$watch('preview', (value) => {
                 if (value) {
@@ -315,7 +319,7 @@ export function composerView() {
             this.isProcessing = true;
             this.preview = null;
 
-            const data = { ...this.params, prompt: this.prompt, model: this.adapter.model.key };
+            const data = { ...this.params, prompt: this.prompt, model: this.adapter.model.key, ...studioProjectField(Alpine.store('studioProject')) };
             const configured = this.configuredParamKeys();
 
             if (configured.has('instrumental')) {
@@ -339,26 +343,9 @@ export function composerView() {
                 .then(batches => {
                     const compositions = batches.flat();
 
-                    // A batch stays on this page, on one row of Créations (studio-batch.js).
-                    if (batches.length > 1) {
-                        this.showBatch(compositions);
-                        this.prompt = null;
-                        return;
-                    }
-
-                    compositions.forEach(item => this.$store.recents?.add(item));
-
-                    // A page hosting the box (a document, e08) takes every take, in order.
-                    // From the Créations tab every take joins the feed, first
-                    // on top; anywhere else the first one opens (version 5).
-                    if (typeof this.onGenerated === 'function') {
-                        compositions.forEach(item => this.onGenerated(item));
-                    } else if (this.activeTab === 'creations') {
-                        [...compositions].reverse().forEach(item => this.showGenerated(item));
-                    } else {
-                        this.select(compositions[0]);
-                    }
-                    this.prompt = null;
+                    // Every take joins Créations and the box keeps its prompt, as
+                    // in Image and Video (27/10); a page hosting the box takes them.
+                    this.showBatch(compositions);
                 })
                 .catch(error => {
                     toast.error(this.compositionErrorMessage(error));

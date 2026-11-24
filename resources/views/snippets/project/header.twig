@@ -1,0 +1,83 @@
+{# A project's header (lot 3 of « Projets », mockup QTuRkuFQ…), with V5's pieces: its path, its name, who sees it,
+   what it holds and costs, then « Partager », « … » (the head bar's menu) and « Créer »; its tabs under it. #}
+<div class="flex flex-col gap-5 min-w-0" data-testid="project-header">
+	<nav class="flex flex-wrap items-center min-w-0 text-xs font-semibold text-content-dimmed" aria-label="{{ p__('label', 'Path') }}">
+		<a href="app/work-folders" class="hover:text-content">{{ p__('button', 'Projects') }}</a>
+		<template x-for="crumb in headerPath()" :key="crumb.id">
+			<span class="flex items-center min-w-0">
+				<i class="ti ti-chevron-right" aria-hidden="true"></i>
+				<template x-if="!crumb.current">
+					<a :href="crumb.type === 'team' ? `app/work-folders#team-${crumb.id}` : `app/work-folders/${crumb.id}`" class="truncate max-w-48 hover:text-content" x-text="crumb.name"></a>
+				</template>
+				<template x-if="crumb.current">
+					<span class="truncate max-w-64 text-content" x-text="crumb.name"></span>
+				</template>
+			</span>
+		</template>
+	</nav>
+
+	<div class="flex gap-3 justify-between items-start">
+		<div class="flex flex-col gap-1 min-w-0">
+			<h1 class="break-words" x-text="projectName()">{{ folder.name }}</h1>
+
+			<p class="flex flex-wrap gap-x-2 gap-y-1 items-center text-sm text-content-dimmed" data-testid="project-meta">
+				<template x-if="accessText()">
+					<span class="inline-flex gap-1.5 items-center"><i class="ti" :class="accessIcon()"></i><span x-text="accessText()"></span></span>
+				</template>
+				<template x-if="!loading.links && !inSubfolder()">
+					<span x-text="'· ' + creationsText()"></span>
+				</template>
+				<template x-if="projectCredits">
+					<span>· <button type="button" class="underline underline-offset-2 hover:text-content" @click="openConsumption()" x-text="creditsText()"></button></span>
+				</template>
+				<template x-if="folder.updated_at || folder.created_at">
+					<span class="hidden sm:inline" x-text="'· ' + changedLabel(folder.updated_at || folder.created_at)"></span>
+				</template>
+			</p>
+		</div>
+
+		<div class="flex gap-2 items-center shrink-0">
+			<button type="button" class="button button-sm button-outline" @click="shareProject()" data-testid="project-share">
+				<i class="ti ti-user-plus"></i>
+				<span class="hidden sm:inline">{{ p__('button', 'Share') }}</span>
+			</button>
+			<button type="button" class="button button-sm button-outline icon-only" aria-label="{{ p__('label', 'More actions') }}" @click.stop="$dispatch('open-item-menu', { anchor: $el })" data-testid="project-more">
+				<i class="ti ti-dots"></i>
+			</button>
+			{% if project_create %}
+				<div class="hidden sm:block">
+					{% include "/snippets/project/create-menu.twig" %}
+				</div>
+			{% endif %}
+		</div>
+	</div>
+
+	{% include "/snippets/project/tabs.twig" %}
+</div>
+
+{# On a phone, « Créer dans ce projet » stays at the foot of the screen, as the montage bar does. #}
+{% if project_create %}
+<div class="fixed inset-x-4 bottom-6 z-30 sm:hidden" x-show="activePanel === 'all'" @click.outside="$refs.createMobile.removeAttribute('data-open')">
+	<button type="button" class="justify-center w-full shadow-lg button" @click="$refs.createMobile.toggleAttribute('data-open')">
+		<i class="ti ti-plus"></i>
+		{{ __('Create in this project') }}
+	</button>
+	<div class="menu !top-auto bottom-full mb-2 w-full" x-ref="createMobile" role="menu" @click="$el.removeAttribute('data-open')">
+		<ul>
+			{% for tool in project_create %}
+				<li>
+					<a class="menu-item hover:no-underline" role="menuitem" :href="`{{ tool.href }}${folder.id}${withStyle ? '&project_style=1' : ''}`">
+						<i class="ti ti-{{ tool.icon }}"></i>
+						{{ tool.label }}
+					</a>
+				</li>
+			{% endfor %}
+		</ul>
+		<template x-if="hasStyle()">
+			<div class="pt-1 mt-1 border-t border-line-dimmed" @click.stop>
+				{% include "/snippets/project/style-switch.twig" with {model: 'withStyle'} %}
+			</div>
+		</template>
+	</div>
+</div>
+{% endif %}

@@ -61,10 +61,6 @@ class WorkFolderEntity
     #[ORM\Column(type: Types::TEXT, name: 'client_brand_kit', nullable: true)]
     private ?string $clientBrandKit = null;
 
-    /** Credits the folder may spend in a calendar month (t29); its owner is told at 80 % and 100 %. */
-    #[ORM\Column(type: Types::DECIMAL, precision: 23, scale: 2, name: 'monthly_credit_budget', nullable: true)]
-    private ?string $monthlyCreditBudget = null;
-
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE, name: 'created_at')]
     private DateTimeInterface $createdAt;
 
@@ -95,17 +91,9 @@ class WorkFolderEntity
     #[ORM\OneToMany(targetEntity: WorkFolderLinkEntity::class, mappedBy: 'folder', cascade: ['persist', 'remove'])]
     private Collection $links;
 
-    /** @var Collection<int,WorkFolderWorkEntity> */
-    #[ORM\OneToMany(targetEntity: WorkFolderWorkEntity::class, mappedBy: 'folder', cascade: ['persist', 'remove'])]
-    private Collection $works;
-
     /** @var Collection<int,WorkFolderTaskEntity> */
     #[ORM\OneToMany(targetEntity: WorkFolderTaskEntity::class, mappedBy: 'folder', cascade: ['persist', 'remove'])]
     private Collection $tasks;
-
-    /** @var Collection<int,WorkFolderContactEntity> */
-    #[ORM\OneToMany(targetEntity: WorkFolderContactEntity::class, mappedBy: 'folder', cascade: ['persist', 'remove'])]
-    private Collection $contacts;
 
     public function __construct(
         WorkspaceEntity $workspace,
@@ -123,9 +111,7 @@ class WorkFolderEntity
         $this->children = new ArrayCollection();
         $this->items = new ArrayCollection();
         $this->links = new ArrayCollection();
-        $this->works = new ArrayCollection();
         $this->tasks = new ArrayCollection();
-        $this->contacts = new ArrayCollection();
     }
 
     public function getId(): Id
@@ -152,6 +138,25 @@ class WorkFolderEntity
     public function getParent(): ?self
     {
         return $this->parent;
+    }
+
+    /**
+     * Reserved to certain people (« Projets », decision 5, 18/11): what is shared on the folders above stops here.
+     * Its own people, and the owners of the folders above, still see it; so do its folders.
+     */
+    #[ORM\Column(type: Types::BOOLEAN, name: 'restricted', options: ['default' => false])]
+    private bool $restricted = false;
+
+    public function isRestricted(): bool
+    {
+        return $this->restricted;
+    }
+
+    public function restrict(bool $restricted): self
+    {
+        $this->restricted = $restricted;
+
+        return $this;
     }
 
     public function setParent(?self $parent): self
@@ -183,19 +188,24 @@ class WorkFolderEntity
     }
 
     /**
-     * The client this folder belongs to: the folder itself when it is a client,
-     * else the client above it. A client may sit in a team (trou n°7),
-     * so it is not always at the top. Null for a branch with no client above.
+     * The Projet this folder belongs to (lot 1 of « Projets », 18/11): the topmost project above it or itself, at
+     * the top or in a team. Null for a team.
      */
-    public function getRootClient(): ?self
+    public function getRootProject(): ?self
     {
-        foreach ([$this, ...array_reverse($this->getAncestors())] as $folder) {
-            if ($folder->type === WorkFolderType::CLIENT) {
+        foreach ([...$this->getAncestors(), $this] as $folder) {
+            if ($folder->type === WorkFolderType::PROJECT) {
                 return $folder;
             }
         }
 
         return null;
+    }
+
+    /** A Projet itself, not a folder inside one: at the top or in a team. */
+    public function isProjet(): bool
+    {
+        return $this->type === WorkFolderType::PROJECT && $this->getRootProject() === $this;
     }
 
     public function getType(): WorkFolderType
@@ -283,17 +293,6 @@ class WorkFolderEntity
         return $this;
     }
 
-    public function getMonthlyCreditBudget(): ?float
-    {
-        return $this->monthlyCreditBudget === null ? null : (float) $this->monthlyCreditBudget;
-    }
-
-    public function setMonthlyCreditBudget(?float $credits): self
-    {
-        $this->monthlyCreditBudget = $credits === null || $credits <= 0 ? null : number_format($credits, 2, '.', '');
-        return $this;
-    }
-
     public function getCreatedAt(): DateTimeInterface
     {
         return $this->createdAt;
@@ -329,27 +328,11 @@ class WorkFolderEntity
     }
 
     /**
-     * @return Traversable<WorkFolderWorkEntity>
-     */
-    public function getWorks(): Traversable
-    {
-        return $this->works->getIterator();
-    }
-
-    /**
      * @return Traversable<WorkFolderTaskEntity>
      */
     public function getTasks(): Traversable
     {
         return $this->tasks->getIterator();
-    }
-
-    /**
-     * @return Traversable<WorkFolderContactEntity>
-     */
-    public function getContacts(): Traversable
-    {
-        return $this->contacts->getIterator();
     }
 
     #[ORM\PreUpdate]

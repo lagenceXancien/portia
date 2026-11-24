@@ -1,6 +1,7 @@
 'use strict';
 
 import Alpine from 'alpinejs';
+import { studioProjectField } from './studio-project.js';
 import api from './api';
 import { __ } from '../base/translate';
 import { toast } from '../base/toast';
@@ -136,6 +137,7 @@ export function voiceover() {
             let data = {
                 voice_id: this.voice.id,
                 prompt: this.prompt,
+                ...studioProjectField(Alpine.store('studioProject')),
             };
 
             api.post('/ai/speeches', data)

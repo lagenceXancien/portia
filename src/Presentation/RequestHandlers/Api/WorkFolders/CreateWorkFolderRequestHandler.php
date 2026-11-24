@@ -45,13 +45,10 @@ class CreateWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
     {
         $this->validator->validateRequest($request, [
             'name' => 'required|string',
-            'type' => 'required|string|in:client,project,team',
+            'type' => 'required|string|in:project,team',
             'summary' => 'string',
             'status' => 'string|in:active,archived',
             'parent_id' => 'sometimes|nullable|uuid',
-            'website' => 'sometimes|nullable|string',
-            'industry' => 'sometimes|nullable|string',
-            'primary_need' => 'sometimes|nullable|string',
         ]);
 
         /** @var WorkspaceEntity */
@@ -75,7 +72,7 @@ class CreateWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
             throw new HttpException(statusCode: StatusCode::FORBIDDEN);
         }
         $summary = property_exists($payload, 'summary') ? ($payload->summary ?: null) : null;
-        $parent = $this->parentFromPayload($payload, $workspace);
+        $parent = $this->parentFromPayload($payload, $workspace, $request);
 
         try {
             $folder = $this->service->create(
@@ -87,22 +84,6 @@ class CreateWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
                 $status,
                 $parent
             );
-
-            if ($type === WorkFolderType::CLIENT) {
-                if (property_exists($payload, 'website')) {
-                    $folder->setClientWebsite($payload->website ?: null);
-                }
-
-                if (property_exists($payload, 'industry')) {
-                    $folder->setClientIndustry($payload->industry ?: null);
-                }
-
-                if (property_exists($payload, 'primary_need')) {
-                    $folder->setClientPrimaryNeed($payload->primary_need ?: null);
-                }
-
-                $this->folders->flush();
-            }
         } catch (InvalidArgumentException $th) {
             throw new ValidationException(
                 'Invalid work folder configuration.',
@@ -120,6 +101,7 @@ class CreateWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
     private function parentFromPayload(
         object $payload,
         WorkspaceEntity $workspace,
+        ServerRequestInterface $request,
     ): ?WorkFolderEntity {
         if (!property_exists($payload, 'parent_id') || !$payload->parent_id) {
             return null;
@@ -134,6 +116,9 @@ class CreateWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
         if (!$parent->getWorkspace()->getId()->equals($workspace->getId())) {
             throw new ValidationException('Parent work folder was not found.', 'parent_id');
         }
+        // Only inside a folder one may change, as « Move » already checks: knowing a team's id
+        // did not let anyone file a client into it (27/10).
+        $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $parent);
 
         return $parent;
     }

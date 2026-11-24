@@ -29,6 +29,11 @@
             studio            Avatawork: 'image', 'video' or 'music' -- a
                               media studio, which gets the studio menu
                               (head/studio-switcher.twig) before the title.
+            share, menu_button
+                              Avatawork: false when the page draws its own
+                              « Partager » and « … » (a project, lot 3 of
+                              « Projets »). Its « … » opens this menu with the
+                              `open-item-menu` window event ({ anchor }).
 
   The actions come from itemActions(), shared with the Recents row menu.
 #}
@@ -53,7 +58,8 @@
 	x-modelable="item"
 	x-model="{{ ref }}"
 	@keydown.escape.window="closeMenu(); cancelRename()"
-	@keydown.window="menuKeydown($event)">
+	@keydown.window="menuKeydown($event)"
+	@open-item-menu.window="item && toggleMenu(item, { currentTarget: $event.detail.anchor }, 'end')">
 
 	<div class="sticky top-0 z-20 h-head shrink-0 bg-main has-[[data-open]]:z-50">
 		<div class="flex relative gap-2 items-center px-4 h-head">
@@ -82,13 +88,12 @@
 			{# Title. Reads as plain text until hovered, becomes a field on
 			   click — the rename is the same commitRename() the sidebar uses. #}
 			<div class="min-w-0 flex-1" data-head-title>
-				{% if not library_item %}
-				<template x-if="{{ shown_item }}">
+				{# Plain text, too, for an item its reader may not rename. #}
+				<template x-if="{{ library_item ? shown_item ~ ' && !canRename(item)' : shown_item }}">
 					<span class="block max-w-full truncate px-2 py-1 text-sm border border-transparent" x-text="{{ head_config.title|default('item.title') }}"></span>
 				</template>
-				{% endif %}
 
-				<template x-if="{{ library_item ? shown_item ~ ' && !isRenaming' : 'false' }}">
+				<template x-if="{{ library_item ? shown_item ~ ' && !isRenaming && canRename(item)' : 'false' }}">
 					<button type="button"
 						class="max-w-full truncate rounded-lg px-2 py-1 text-start text-sm transition-colors border border-transparent hover:border-line hover:bg-intermediate hover:text-intermediate-content"
 						:class="item.title ? '' : 'text-content-dimmed'"
@@ -153,7 +158,7 @@
 
 				{# A private item cannot be shared — it expires, and is reachable
 				   only from its own session — so Share gives way to Save. #}
-				<template x-if="{{ library_item ? shown_item ~ ' && !item.is_temporary' : 'false' }}">
+				<template x-if="{{ library_item and (head_config.share is not defined or head_config.share is not same as(false)) ? shown_item ~ ' && !item.is_temporary' : 'false' }}">
 					<button type="button"
 						class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
 						aria-label="{{ p__('label', 'Share') }}"
@@ -175,7 +180,7 @@
 					</button>
 				</template>
 
-				<template x-if="{{ shown_item }}">
+				<template x-if="{{ head_config.menu_button is not defined or head_config.menu_button is not same as(false) ? shown_item : 'false' }}">
 					<button type="button"
 						class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
 						:class="menuOpen ? 'bg-intermediate text-content' : ''"
@@ -208,13 +213,15 @@
 				{# Embedded in the chat's Canvas (02/10), the page is the Canvas document's own: its name is the
 				   document's, and it is not deleted from there. #}
 				{% if library_item and not embedded|default(false) %}
-				<li>
-					<button type="button" class="menu-item" @click="startRename(menu)">
-						<i class="ti ti-pencil"></i>
-						{{ p__('button', 'Rename') }}
-						<kbd dir="ltr" x-text="shortcuts.hint('item_rename')"></kbd>
-					</button>
-				</li>
+				<template x-if="canRename(menu)">
+					<li>
+						<button type="button" class="menu-item" @click="startRename(menu)">
+							<i class="ti ti-pencil"></i>
+							{{ p__('button', 'Rename') }}
+							<kbd dir="ltr" x-text="shortcuts.hint('item_rename')"></kbd>
+						</button>
+					</li>
+				</template>
 				{% endif %}
 
 				<template x-if="menu.is_temporary">
@@ -264,13 +271,15 @@
 
 				{# Avatawork: a tool with nothing to delete sets delete_modal: false. #}
 				{% if head_config.delete_modal and not embedded|default(false) %}
-				<li>
-					<button type="button" class="menu-item text-failure" @click="confirmRemove(menu)">
-						<i class="ti ti-trash"></i>
-						{{ p__('button', 'Delete') }}
-						<kbd dir="ltr" x-text="shortcuts.hint('item_delete')"></kbd>
-					</button>
-				</li>
+				<template x-if="canRemove(menu)">
+					<li>
+						<button type="button" class="menu-item text-failure" @click="confirmRemove(menu)">
+							<i class="ti ti-trash"></i>
+							{{ p__('button', 'Delete') }}
+							<kbd dir="ltr" x-text="shortcuts.hint('item_delete')"></kbd>
+						</button>
+					</li>
+				</template>
 				{% endif %}
 				{% endif %}
 			</ul>

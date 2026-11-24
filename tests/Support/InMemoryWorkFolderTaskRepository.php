@@ -95,10 +95,24 @@ final class InMemoryWorkFolderTaskRepository implements WorkFolderTaskRepository
         return $this->withFilter(fn(WorkFolderTaskEntity $task): bool => $task->getStatus() === $status);
     }
 
+    public function filterByMeeting(string $meetingId): static
+    {
+        return $this->withFilter(
+            fn(WorkFolderTaskEntity $task): bool => ($task->getMetadata()['meeting_id'] ?? null) === $meetingId
+        );
+    }
+
     public function filterByAssignee(Id $userId): static
     {
         return $this->withFilter(
             fn(WorkFolderTaskEntity $task): bool => $task->getAssignee()?->getId()->equals($userId) === true
+        );
+    }
+
+    public function filterByCreator(Id $userId): static
+    {
+        return $this->withFilter(
+            fn(WorkFolderTaskEntity $task): bool => $task->getUser()?->getId()->equals($userId) === true
         );
     }
 

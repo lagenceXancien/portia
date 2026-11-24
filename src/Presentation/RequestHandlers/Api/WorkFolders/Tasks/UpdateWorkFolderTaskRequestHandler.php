@@ -37,6 +37,7 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
         private ?TaskNotices $notices = null,
         private ?\AgentWork\Application\MissionSourceEvents $missionEvents = null,
         private ?\Presentation\Services\ProcessRuns $processes = null,
+        private ?\AgentWork\Application\MissionWaits $waits = null,
     ) {
     }
 
@@ -54,7 +55,7 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
             'metadata' => 'sometimes|array',
         ]);
 
-        $task = $this->findTask($request, $this->tasks, Permission::WORK_FOLDER_EDIT);
+        $task = $this->findTaskToUpdate($request, $this->tasks);
         $payload = (object) $request->getParsedBody();
 
         if (property_exists($payload, 'title') && $payload->title) {
@@ -77,6 +78,8 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
         if (property_exists($payload, 'description')) {
             $task->setDescription($payload->description ?: null);
         }
+
+        $this->guardAgentApproval($task, $payload);
 
         $wasDone = $task->getStatus() === WorkFolderTaskStatus::DONE;
         if (property_exists($payload, 'status') && $payload->status) {
@@ -105,7 +108,9 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
         }
 
         if (property_exists($payload, 'metadata')) {
-            $task->setMetadata($payload->metadata);
+            // The body comes as objects, the entity keeps arrays, as on creation (14/11: every update with
+            // metadata failed, an Agent's task answered from its card among them).
+            $task->setMetadata($payload->metadata === null ? null : json_decode((string) json_encode($payload->metadata), true));
         }
 
         $this->tasks->flush();
@@ -121,6 +126,8 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
         }
         // A process step's task done: its process moves on now, not at the next minute (trou n°13).
         $this->processes?->taskChanged($task);
+        // An Agent waiting for it is woken at the next minute (lot 2, 14/11).
+        $this->waits?->taskChanged($task);
 
         return new JsonResponse(new WorkFolderTaskResource($task, $user));
     }
@@ -143,6 +150,28 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
             return new DateTime((string) $value);
         } catch (Throwable $th) {
             throw new ValidationException('Invalid date.', $field, previous: $th);
+        }
+    }
+
+    /**
+     * An approval an Agent asked for (lot 4 of « Processus par consigne », 14/11) is answered by the person asked,
+     * with Approve or Refuse: no one closes it, gives it to someone else or rewrites its marks by hand.
+     */
+    private function guardAgentApproval(\WorkFolder\Domain\Entities\WorkFolderTaskEntity $task, object $payload): void
+    {
+        $metadata = $task->getMetadata() ?? [];
+        if (!is_string($metadata['agent_mission'] ?? null) || ($metadata['process_kind'] ?? '') !== 'approval'
+            || in_array($task->getStatus(), [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED], true)) {
+            return;
+        }
+        if (property_exists($payload, 'status') && in_array($payload->status, ['done', 'cancelled'], true)) {
+            throw new ValidationException(__('Answer this approval with Approve or Refuse.'), 'status');
+        }
+        if (property_exists($payload, 'assignee_id') && (string) $payload->assignee_id !== (string) $task->getAssignee()?->getId()) {
+            throw new ValidationException(__('Only the person asked answers this approval.'), 'assignee_id');
+        }
+        if (property_exists($payload, 'metadata')) {
+            throw new ValidationException(__('Only the person asked answers this approval.'), 'metadata');
         }
     }
 }

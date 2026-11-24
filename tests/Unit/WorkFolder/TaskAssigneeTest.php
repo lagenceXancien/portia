@@ -96,6 +96,20 @@ final class TaskAssigneeTest extends TestCase
         self::assertSame((string) $colleague->getId(), json_decode((string) $handler->handle($request->withParsedBody([]))->getBody(), true)['assignee']['id']);
     }
 
+    /** 27/10: someone who no longer sees the folder is not reminded of its task. */
+    public function testOnlySomeoneWhoStillSeesTheFolderIsReminded(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $task = $this->task($workspace, $user);
+        $access = $this->createMock(\Presentation\AccessControls\WorkFolderAccessControl::class);
+        $access->method('isGranted')->willReturnOnConsecutiveCalls(true, false);
+        $reminders = new SendTaskReminders($this->createMock(\Doctrine\ORM\EntityManagerInterface::class),
+            $this->createMock(TaskNotices::class), $access);
+
+        self::assertTrue($reminders->stillSees($task));
+        self::assertFalse($reminders->stillSees($task));
+    }
+
     public function testRemindersComeOnTimeOnceAndNeverForAPastBacklog(): void
     {
         if (!Type::getTypeRegistry()->has('uuid_binary')) {

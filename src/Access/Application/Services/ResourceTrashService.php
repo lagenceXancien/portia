@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Access\Application\Services;
 
+use DateTimeImmutable;
 use Access\Domain\Services\AccessDecisionService;
 use Access\Domain\Services\AccessResourceDescriptorFactory;
 use Access\Domain\ValueObjects\AccessCapability;
@@ -72,10 +73,48 @@ final class ResourceTrashService
 
         $descriptor = $this->descriptors->describe($resource);
         $this->em->getConnection()->transactional(function () use ($method, $resource, $actor, $descriptor): void {
-            $method === 'trash' ? $resource->trash($actor) : $resource->restore();
+            $this->change($resource, $method, $actor);
             $this->em->flush();
             $this->record('access.resource_' . $method, $actor, $descriptor);
         });
+    }
+
+    /** A folder goes with its tree (10/11); any other resource alone. */
+    private function change(object $resource, string $method, UserEntity $actor): void
+    {
+        if ($resource instanceof WorkFolderEntity) {
+            $method === 'trash' ? $this->trashFolderTree($resource, $actor) : $this->restoreFolderTree($resource);
+
+            return;
+        }
+        $method === 'trash' ? $resource->trash($actor) : $resource->restore();
+    }
+
+    /**
+     * A folder goes to the trash with what is under it (Yves, 10/11): a client's projects no longer stay in the
+     * list on their own. Those already in the trash keep their own date.
+     */
+    private function trashFolderTree(WorkFolderEntity $folder, UserEntity $actor, ?DateTimeImmutable $now = null): void
+    {
+        $now ??= new DateTimeImmutable();
+        $folder->trash($actor, $now);
+        foreach ($folder->getChildren() as $child) {
+            if (!$child->isTrashed()) {
+                $this->trashFolderTree($child, $actor, $now);
+            }
+        }
+    }
+
+    /** Restored, a folder brings back what went to the trash with it, not what was there before. */
+    private function restoreFolderTree(WorkFolderEntity $folder, ?string $trashedAt = null): void
+    {
+        $trashedAt ??= $folder->getDeletedAt()?->format('Y-m-d H:i:s');
+        $folder->restore();
+        foreach ($folder->getChildren() as $child) {
+            if ($trashedAt !== null && $child->getDeletedAt()?->format('Y-m-d H:i:s') === $trashedAt) {
+                $this->restoreFolderTree($child, $trashedAt);
+            }
+        }
     }
 
     private function removeFolderTree(WorkFolderEntity $folder): void
@@ -97,7 +136,8 @@ final class ResourceTrashService
                 ->select('resource')
                 ->from($class, 'resource')
                 ->where('resource.' . $field . ' = :folder')
-                ->setParameter('folder', $folder)
+                // As bytes: the entity never matched its binary id, and nothing inside was purged (27/10).
+                ->setParameter('folder', $folder->getId()->getValue()->getBytes(), \Doctrine\DBAL\ParameterType::BINARY)
                 ->getQuery()
                 ->getResult();
             foreach ($resources as $resource) {

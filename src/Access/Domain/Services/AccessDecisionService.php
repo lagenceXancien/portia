@@ -14,7 +14,12 @@ use Access\Domain\ValueObjects\AccessScope;
 use Access\Domain\ValueObjects\PrincipalType;
 use Access\Domain\ValueObjects\PublicationState;
 use Access\Domain\ValueObjects\ResourceType;
+use Ai\Application\Services\MeetingReportService;
+use Ai\Domain\Entities\DocumentEntity;
+use Ai\Domain\Entities\TranscriptionEntity;
+use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Psr\Log\LoggerInterface;
+use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Role as PlatformRole;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
@@ -34,7 +39,28 @@ final class AccessDecisionService
         private ?AdminOverrideAuditService $adminAudit = null,
         private ?LoggerInterface $logger = null,
         private ?WorkspaceMembershipRepositoryInterface $memberships = null,
+        private ?LibraryItemRepositoryInterface $items = null,
     ) {
+    }
+
+    /** A meeting's shared report is decided as its meeting is (29/10). */
+    private function governing(object $resource): object
+    {
+        $meetingId = $resource instanceof DocumentEntity ? $resource->getMeta(MeetingReportService::META) : null;
+        if (!is_string($meetingId) || $meetingId === '' || $this->items === null) {
+            return $resource;
+        }
+
+        try {
+            $meeting = $this->items->ofId(new Id($meetingId));
+        } catch (\Throwable) {
+            return $resource;
+        }
+
+        return $meeting instanceof TranscriptionEntity
+            && $meeting->getWorkspace()->getId()->equals($resource->getWorkspace()->getId())
+            ? $meeting
+            : $resource;
     }
 
     public function beginRequest(): void
@@ -61,6 +87,7 @@ final class AccessDecisionService
         ?ResourceType $type = null,
         ?AccessCapability $requestedCapability = null,
     ): AccessDecision {
+        $resource = $this->governing($resource);
         $descriptor = $this->descriptors->describe($resource, $type);
 
         $isAdmin = $user->getRole() === PlatformRole::ADMIN;
@@ -81,6 +108,8 @@ final class AccessDecisionService
         $folder = $descriptor->folder;
         $seen = [];
         $blockedByTrashedAncestor = false;
+        // A folder reserved to certain people (decision 5 of « Projets »): above it, only the owners still reach it.
+        $cut = $resource instanceof WorkFolderEntity && $resource->isRestricted();
         while ($folder instanceof WorkFolderEntity) {
             $folderId = (string) $folder->getId();
             if (isset($seen[$folderId])) {
@@ -93,6 +122,15 @@ final class AccessDecisionService
                 $blockedByTrashedAncestor = true;
             }
             $folderState = $this->stateFor($user, $folderDescriptor, $member, true);
+            if ($cut) {
+                $folderState = [
+                    'role' => $folderState['owned'],
+                    'workspaceRole' => null,
+                    'owned' => $folderState['owned'],
+                    'hasUserGrant' => false,
+                    'hasWorkspaceGrant' => false,
+                ];
+            }
             if ($folderState['role'] !== null) {
                 $state['role'] = AccessRole::highest($state['role'], $folderState['role']);
                 $inherited[] = [
@@ -109,6 +147,7 @@ final class AccessDecisionService
             $state['owned'] = $this->higher($state['owned'], $folderState['owned']);
             $state['hasUserGrant'] = $state['hasUserGrant'] || $folderState['hasUserGrant'];
             $state['hasWorkspaceGrant'] = $state['hasWorkspaceGrant'] || $folderState['hasWorkspaceGrant'];
+            $cut = $cut || $folder->isRestricted();
             $folder = $folder->getParent();
         }
 

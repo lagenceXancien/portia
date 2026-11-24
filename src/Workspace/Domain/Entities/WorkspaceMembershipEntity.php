@@ -136,6 +136,16 @@ final class WorkspaceMembershipEntity
         $this->bumpAuthorization();
     }
 
+    /** Microsoft no longer sets this role (connection cut or unbound): the owner sets it again (27/10). */
+    public function releaseFromMicrosoft(): void
+    {
+        if ($this->origin === WorkspaceMembershipOrigin::MICROSOFT) {
+            $this->origin = WorkspaceMembershipOrigin::LOCAL;
+            $this->tenantConnection = null;
+            $this->bumpAuthorization();
+        }
+    }
+
     public function suspend(): void
     {
         if ($this->status === WorkspaceMembershipStatus::ACTIVE) {

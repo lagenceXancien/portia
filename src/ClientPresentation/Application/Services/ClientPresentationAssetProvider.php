@@ -24,7 +24,6 @@ use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\Entities\WorkFolderItemEntity;
 use WorkFolder\Domain\Entities\WorkFolderLinkEntity;
 use WorkFolder\Domain\Entities\WorkFolderTaskEntity;
-use WorkFolder\Domain\Repositories\WorkFolderContactRepositoryInterface;
 use WorkFolder\Domain\Repositories\WorkFolderItemRepositoryInterface;
 use WorkFolder\Domain\Repositories\WorkFolderLinkRepositoryInterface;
 use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
@@ -39,7 +38,6 @@ final class ClientPresentationAssetProvider
         private WorkFolderItemRepositoryInterface $items,
         private WorkFolderLinkRepositoryInterface $links,
         private WorkFolderTaskRepositoryInterface $tasks,
-        private WorkFolderContactRepositoryInterface $contacts,
         private LibraryItemRepositoryInterface $libraryItems,
         private WorkFolderLinkResolver $resolver,
         private ?DataUnitRepositoryInterface $dataUnits = null,
@@ -114,30 +112,6 @@ final class ClientPresentationAssetProvider
                     $assets[] = $this->visualStudioAsset($project);
                 }
             }
-        }
-
-        $contactFolder = $folder->getRootClient() ?? ($folder->getParent() ?: $folder);
-        foreach ($this->contacts->filterByFolder($contactFolder) as $contact) {
-            $email = trim((string) $contact->getEmail());
-            $assets[] = [
-                'id' => 'contact:' . (string) $contact->getId(),
-                'type' => 'contact',
-                'title' => $contact->getName(),
-                'description' => trim(implode(' · ', array_filter([
-                    $contact->getRole(),
-                    $email,
-                ]))),
-                'thumbnail_url' => null,
-                'preview_url' => null,
-                'source' => 'client_contact',
-                'presentation_mode' => 'attachment',
-                'metadata' => [
-                    'contact_id' => (string) $contact->getId(),
-                    'email' => $email,
-                    'role' => $contact->getRole(),
-                    'is_primary' => $contact->isPrimary(),
-                ],
-            ];
         }
 
         return array_values($assets);

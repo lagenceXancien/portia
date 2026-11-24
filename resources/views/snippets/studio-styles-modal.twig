@@ -6,7 +6,7 @@
 	Expects Alpine scope: studioStylesBindings() (app/studio-styles.js).
 #}
 <modal-element name="{{ studio_modal_prefix|default('') }}styles">
-	<form @submit.prevent="styleForm.open ? submitStyle() : modal.close()" class="flex flex-col gap-8 modal">
+	<form @submit.prevent="styleForm.open ? submitStyle() : modal.close()" class="flex flex-col gap-6 modal">
 		<div class="flex justify-between items-center">
 			<h2 class="text-xl" x-text="styleForm.open ? '{{ p__('heading', 'New style')|e('js') }}' : '{{ p__('heading', 'Styles')|e('js') }}'"></h2>
 
@@ -56,7 +56,7 @@
 					</select>
 				</div>
 
-				<div class="flex gap-2 items-center">
+				<div class="flex flex-wrap-reverse gap-2 items-center">
 					<button type="button" class="grow button button-outline" @click="closeStyleForm()">{{ p__('button', 'Cancel') }}</button>
 
 					<button type="submit" class="grow button" :disabled="styleForm.busy || !styleForm.file || !styleForm.title.trim() || !styleForm.template.trim()" :processing="styleForm.busy">

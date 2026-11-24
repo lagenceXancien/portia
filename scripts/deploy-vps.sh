@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # Met à jour un VPS préparé par provision-vps.sh depuis ce poste, sans GitHub :
-# le commit courant (git archive), les assets déjà construits (npm run build),
+# le commit courant (git archive), les assets déjà construits (npm run build ; seuls
+# ceux que la release précédente n'a pas partent, le reste est recopié sur le serveur),
 # les dépendances (reprises de la release précédente si composer.lock n'a pas
 # changé), puis deploy-remote.sh et le redémarrage des workers des Agents.
 #
@@ -34,7 +35,21 @@ send() {
 echo "== Envoi de $SHA ($BRANCH)"
 "${SSH[@]}" "install -d -o avatawork -g avatawork $RELEASES/$SHA $PACKAGE"
 send code git archive --format=tar HEAD
-send assets tar -cf - public/.vite public/assets
+# Les assets pèsent 500 Mo (3 000 fichiers) et la liaison tombait en plein envoi, trois essais de suite (09/11).
+# Ceux de la release précédente sont recopiés sur le serveur ; ne partent que les nouveaux, ou ceux dont la taille
+# a changé (les noms Vite portent un hash, la taille couvre les autres). Sans release précédente, tout part.
+PREVIOUS="$("${SSH[@]}" "ls -1dt $RELEASES/*/package 2>/dev/null | grep -v '/$SHA/' | head -1" || true)"
+LISTS="$(mktemp -d)"
+trap 'rm -rf "$LISTS"' EXIT
+if [[ -n "$PREVIOUS" ]] && "${SSH[@]}" "test -d $PREVIOUS/public/assets && mkdir -p $PACKAGE/public && rm -rf $PACKAGE/public/assets && cp -a $PREVIOUS/public/assets $PACKAGE/public/assets"; then
+    "${SSH[@]}" "cd $PACKAGE/public/assets && find . -type f -printf '%P\t%s\n'" | LC_ALL=C sort > "$LISTS/server"
+    (cd public/assets && find . -type f -printf '%P\t%s\n') | LC_ALL=C sort > "$LISTS/here"
+    LC_ALL=C comm -23 "$LISTS/here" "$LISTS/server" | cut -f1 | sed 's#^#public/assets/#' > "$LISTS/new"
+    echo "== Assets : $(wc -l < "$LISTS/new") nouveaux sur $(wc -l < "$LISTS/here"), les autres repris de $(basename "$(dirname "$PREVIOUS")")"
+    send assets tar -cf - public/.vite -T "$LISTS/new"
+else
+    send assets tar -cf - public/.vite public/assets
+fi
 
 ssh "$HOST" bash -s -- "$SHA" "$BRANCH" "$SITE" <<'REMOTE'
 set -Eeuo pipefail

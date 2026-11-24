@@ -218,7 +218,13 @@ class KlingVoiceService
         }
         $cloned = (int) $this->em->createQueryBuilder()->select('COUNT(v.id)')->from(FalKlingVoiceEntity::class, 'v')
             ->where('v.workspace = :workspace')->andWhere('v.sourceType IN (:types)')
-            ->setParameter('workspace', $workspace)->setParameter('types', [self::SOURCE_UPLOAD, self::SOURCE_RECORDING])
+            // As bytes: the entity never matched its binary id, so the cap counted no cloned voice (27/10).
+            ->setParameter(
+                'workspace',
+                $workspace->getId()->getValue()->getBytes(),
+                \Doctrine\DBAL\ParameterType::BINARY,
+            )
+            ->setParameter('types', [self::SOURCE_UPLOAD, self::SOURCE_RECORDING])
             ->getQuery()->getSingleScalarResult();
         if ($workspace->getVoiceCount() + $cloned >= $cap) {
             throw new DomainException('Votre forfait a atteint son nombre de voix clonées.');

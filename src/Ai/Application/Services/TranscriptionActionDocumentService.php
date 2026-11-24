@@ -21,7 +21,22 @@ final class TranscriptionActionDocumentService
         private TranscriptionActionPromptBuilder $prompts,
         private TranscriptionActionDocumentFactory $factory,
         private TranscriptionActionDocumentWriter $writer,
+        private ?MeetingReportService $reports = null,
     ) {
+    }
+
+    /** A meeting's follow-up email starts from its report, when it has one (30/10). */
+    private function prompt(TranscriptionEntity $transcription, TranscriptionWorkspaceAction $action): string
+    {
+        $report = $action === TranscriptionWorkspaceAction::FOLLOW_UP_EMAIL
+            ? $this->reports?->find($transcription)
+            : null;
+
+        return $this->prompts->build(
+            $transcription,
+            $action,
+            $report === null ? null : $this->reports?->markdown($report),
+        );
     }
 
     /**
@@ -47,7 +62,7 @@ final class TranscriptionActionDocumentService
 
         $generation = $this->generator->generate(
             $workspace,
-            $this->prompts->build($transcription, $action),
+            $this->prompt($transcription, $action),
             0.3,
             'The AI provider returned an empty transcription action document.',
         );
@@ -83,7 +98,7 @@ final class TranscriptionActionDocumentService
 
         $generation = $this->generator->generate(
             $workspace,
-            $this->prompts->build($transcription, $action),
+            $this->prompt($transcription, $action),
             0.3,
             'The AI provider returned an empty transcription action document.',
         );

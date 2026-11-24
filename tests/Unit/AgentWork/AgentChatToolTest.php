@@ -257,7 +257,8 @@ final class AgentChatToolTest extends TestCase
         $this->definitions()->save($this->owner, ['status' => false, 'revision' => $this->store->get($this->agentId, 'platform')['revision']]
             + $this->store->get($this->agentId, 'platform')['payload'], 'off', $this->agentId);
 
-        self::assertSame([], iterator_to_array($this->provider()->getToolsForMessage($this->message('Bonjour'))));
+        // No Agent to call; a savoir-faire can still be written for the Agents to come (lot 7, 15/11).
+        self::assertSame([\AgentWork\Infrastructure\Chat\SavoirFaireSheetTool::KEY], array_keys(iterator_to_array($this->provider()->getToolsForMessage($this->message('Bonjour')))));
     }
 
     public function testMemoryWorkOnlyGoesToAClaudeAgentThatAllowsIt(): void
@@ -653,6 +654,21 @@ Résumé : le café gagne 4 % à Londres."]] as [$mission, $answer]) {
         self::assertSame('folder-1', MissionTriggers::folderOf($listening));
     }
 
+    /** 27/10: an event about something its owner cannot read is skipped, the routine goes on. */
+    public function testAnEventTheOwnerCannotReadIsSkippedNotBlocking(): void
+    {
+        $triggers = new MissionTriggers($this->store, $this->missions(), $this->access(), $this->thread());
+        $unreadable = new \ReflectionMethod($triggers, 'unreadable');
+        $ws = (string) $this->workspace->getId(); $owner = (string) $this->owner->getId();
+        $event = static fn (string $id): array => ['payload' => ['source' => ['type' => 'library_item', 'id' => $id]]];
+        $readable = $this->store->create('event_delivery', $ws, $owner, 'd-readable', ['event_id' => 'e1']);
+        $hidden = $this->store->create('event_delivery', $ws, $owner, 'd-hidden', ['event_id' => 'e2']);
+
+        self::assertFalse($unreadable->invoke($triggers, $readable, $event((string) $this->conversation->getId()), $this->workspace, $this->owner));
+        self::assertTrue($unreadable->invoke($triggers, $hidden, $event('01a00000-0000-7000-8000-000000000000'), $this->workspace, $this->owner));
+        self::assertSame(['skipped', 'source_not_readable'], [$this->store->get($hidden['id'])['status'], $this->store->get($hidden['id'])['payload']['error']]);
+    }
+
     public function testTheAdminDecidesWhetherAnAgentRunsAloneHowOftenAndUpToWhatAmount(): void
     {
         $missions = $this->missions();
@@ -736,6 +752,10 @@ Résumé : le café gagne 4 % à Londres."]] as [$mission, $answer]) {
         $row = $this->store->get($this->agentId, 'platform');
         $this->definitions()->save($this->owner, ['automation' => ['enabled' => true], 'revision' => $row['revision']] + $row['payload'], 'open', $this->agentId);
         self::assertSame(['Briefing du matin'], array_column($templates->availableFor($this->workspace), 'name'));
+        // 27/10: a member the Agent is not opened to does not see its template.
+        $this->workspace->addUser($member);
+        self::assertSame([], $templates->availableFor($this->workspace, $member));
+        self::assertSame(['Briefing du matin'], array_column($templates->availableFor($this->workspace, $this->owner), 'name'));
 
         $templates->archive($this->owner, $saved['id']);
         self::assertSame([], $templates->availableFor($this->workspace));
@@ -825,6 +845,8 @@ Résumé : le café gagne 4 % à Londres."]] as [$mission, $answer]) {
 
         $mission = $this->missions()->create($this->workspace, $member, $input, 'allowed');
         self::assertStringContainsString('« Media buyer »: Achète les espaces.', $mission['payload']['configuration']['instructions']);
+        // 27/10: and the workspace's positions with who holds them.
+        self::assertStringContainsString("- « Media buyer » : Achète les espaces. — Bob Media", $mission['payload']['configuration']['instructions']);
     }
 
     public function testAJobKnowsWhetherSomeoneIsWatchingIt(): void

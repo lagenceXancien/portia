@@ -1,0 +1,88 @@
+# Local development only: live code reload for the application container.
+# Never loaded automatically, so the recette (first-start.sh) and production
+# keep running the built image. Start it with "make dev", or:
+#
+#   docker compose --profile dev -f docker-compose.yml \
+#     -f docker-compose.override.yml -f docker-compose.dev.yml up -d --build
+#   docker compose --profile dev -f ... -f docker-compose.dev.yml watch --no-up
+#
+# Then run "npm run dev" on the host so Vite serves the front-end with HMR.
+# The "dev" profile also starts phpMyAdmin on 127.0.0.1:8080 (PHPMYADMIN_PORT).
+#
+# The code is synced into the container ("watch"), not bind-mounted: on
+# Docker Desktop for Windows a mount of C:\ goes through 9p, where reading
+# src/ took 47 s against 0.06 s on the container disk, and a page minutes.
+
+services:
+  app:
+    environment:
+      # Non-production mode: Twig recompiles changed templates.
+      ENVIRONMENT: "dev"
+      # Cache on: without it the router parses all of src/ for its route
+      # attributes on every request (3 s per page). The sync below empties
+      # var/cache after each change instead, so the next request rebuilds it.
+      CACHE: "true"
+      # Taken from .env (the base file forces false). DEBUG=true bypasses the
+      # route cache (3 s per page again) and turns on Twig strict variables:
+      # an undefined template variable throws.
+      DEBUG: "${DEBUG:-false}"
+      # DEV_HMR=0 serves the bundles built into the image.
+      HMR: "${DEV_HMR:-1}"
+      ASSETS_SERVER: "${ASSETS_SERVER:-http://127.0.0.1:5173}"
+    volumes:
+      # OPcache checks file timestamps on every request.
+      - type: bind
+        source: ./docker/php-dev.ini
+        target: /usr/local/etc/php/conf.d/zz-dev.ini
+        read_only: true
+    develop:
+      watch:
+        # Dependencies and the image need a rebuild.
+        - action: rebuild
+          path: composer.lock
+        - action: rebuild
+          path: composer.json
+        - action: rebuild
+          path: package-lock.json
+        - action: rebuild
+          path: Dockerfile
+        - action: rebuild
+          path: docker/
+        # Themes and plugins run from the copy Composer makes of packages/*/*
+        # in extra/extensions/*/* (same layout): edits go straight there. Their
+        # public files (public/e, extra.public) are copied at build time only:
+        # "make dev-rebuild" after changing those.
+        - action: sync+exec
+          path: packages/
+          target: /var/www/html/extra/extensions
+          initial_sync: true
+          ignore:
+            # The Composer plugin is installed in vendor/, not as an extension.
+            - avatawork/composer/
+          exec:
+            user: www-data
+            command: ["find", "/var/www/html/var/cache", "-mindepth", "1", "-delete"]
+        # Everything else is copied on save. .dockerignore applies too
+        # (vendor, node_modules, var, .env, tests...).
+        - action: sync+exec
+          path: .
+          target: /var/www/html
+          initial_sync: true
+          ignore:
+            - .claude/
+            - .github/
+            - .vscode/
+            - docs/
+            - documentation-site/
+            - extra/
+            - packages/
+            - public/
+            - docker/
+            - composer.json
+            - composer.lock
+            - package.json
+            - package-lock.json
+            - Dockerfile
+          exec:
+            user: www-data
+            command: ["find", "/var/www/html/var/cache", "-mindepth", "1", "-delete"]

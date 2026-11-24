@@ -143,3 +143,192 @@ ul.info {
     }
   }
 }
+
+/* A creation without a picture, drawn as a soft grey illustration (Yves, 18/11, after his reference: gradient
+   glyphs on a light ground): two chat bubbles for a conversation, a folded sheet for a text, a wave for a sound.
+   snippets/creation-cover.twig. Mixed from the theme's colours, so the dark theme draws them too. */
+.cover-art-tile {
+  @apply flex justify-center items-center w-full h-full;
+  background: color-mix(in srgb, var(--color-content) 3%, var(--color-main));
+  --art-light: color-mix(in srgb, var(--color-content) 7%, var(--color-main));
+  --art-mid: color-mix(in srgb, var(--color-content) 16%, var(--color-main));
+  --art-dark: color-mix(in srgb, var(--color-content) 30%, var(--color-main));
+}
+
+.cover-art {
+  @apply relative block;
+  width: min(46%, 5.5rem);
+  aspect-ratio: 1;
+
+  /* Placed, not laid out: each piece says how it lays out its own lines. */
+  & > span {
+    @apply absolute;
+  }
+
+  & span,
+  & i {
+    transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+/* Two bubbles, the front one darker and lifted, each with its tail and its lines. */
+.cover-art-bubble {
+  @apply flex flex-col justify-center gap-[12%] px-[13%];
+  border-radius: 22% / 26%;
+
+  & i {
+    @apply block h-[10%] rounded-full;
+  }
+
+  & i:first-child {
+    width: 72%;
+  }
+
+  & i:last-child {
+    width: 46%;
+  }
+
+  &::after {
+    content: '';
+    @apply absolute;
+    bottom: -15%;
+    width: 18%;
+    height: 18%;
+  }
+}
+
+.cover-art-back {
+  left: 0;
+  top: 8%;
+  width: 64%;
+  height: 46%;
+  background: linear-gradient(160deg, var(--art-light), var(--art-mid));
+
+  & i {
+    background: var(--art-dark);
+    opacity: 0.45;
+  }
+
+  &::after {
+    left: 14%;
+    background: var(--art-mid);
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+  }
+}
+
+.cover-art-front {
+  right: 0;
+  top: 38%;
+  width: 68%;
+  height: 48%;
+  background: linear-gradient(160deg, var(--art-mid), var(--art-dark));
+  box-shadow: 0 8px 18px -10px rgb(16 24 40 / 0.35);
+
+  & i {
+    background: color-mix(in srgb, var(--color-main) 75%, transparent);
+  }
+
+  &::after {
+    right: 14%;
+    background: var(--art-dark);
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+  }
+}
+
+/* A sheet with its corner folded, and its lines. */
+.cover-art-sheet {
+  @apply flex flex-col justify-center gap-[9%] px-[17%];
+  left: 15%;
+  top: 5%;
+  width: 70%;
+  height: 90%;
+  border-radius: 12%;
+  background: linear-gradient(160deg, var(--art-light), var(--art-mid));
+  box-shadow: 0 8px 18px -12px rgb(16 24 40 / 0.3);
+
+  & i {
+    @apply block h-[6%] rounded-full;
+    background: var(--art-dark);
+    opacity: 0.55;
+  }
+
+  & i:nth-child(1) {
+    width: 48%;
+    opacity: 0.9;
+  }
+
+  & i:nth-child(2) {
+    width: 86%;
+  }
+
+  & i:nth-child(3) {
+    width: 72%;
+  }
+
+  & i:nth-child(4) {
+    width: 80%;
+  }
+
+  &::after {
+    content: '';
+    @apply absolute;
+    top: 0;
+    right: 0;
+    width: 26%;
+    height: 22%;
+    border-bottom-left-radius: 22%;
+    background: linear-gradient(225deg, transparent 50%, var(--art-dark) 50%);
+  }
+}
+
+/* A wave of rounded bars. */
+.cover-art-wave {
+  @apply flex gap-[9%] justify-center items-center inset-0;
+
+  & i {
+    @apply block w-[11%] rounded-full;
+    background: linear-gradient(180deg, var(--art-mid), var(--art-dark));
+    transform-origin: center;
+  }
+}
+
+/* Pointed at, the illustration comes alive a little: the front bubble rises, the sheet lifts, the wave plays. */
+.group:hover {
+  & .cover-art-front {
+    transform: translate(-4%, -5%);
+  }
+
+  & .cover-art-back {
+    transform: translate(3%, 2%);
+  }
+
+  & .cover-art-sheet {
+    transform: translateY(-4%) rotate(-2deg);
+  }
+
+  & .cover-art-wave i {
+    animation: cover-wave 0.9s ease-in-out infinite alternate;
+  }
+
+  & .cover-art-wave i:nth-child(2n) {
+    animation-delay: -0.45s;
+  }
+}
+
+@keyframes cover-wave {
+  from {
+    transform: scaleY(0.5);
+  }
+
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cover-art span,
+  .cover-art i {
+    transition: none;
+    animation: none !important;
+  }
+}

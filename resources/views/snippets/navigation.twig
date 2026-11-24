@@ -26,8 +26,14 @@
 					</div>
 
 					{{ p__('nav', item.label) }}
+					{# What waits for me (lot 11.3 of « Projets »): counted on « Chat », where it is settled. #}
+					{% if item.url == '/app/chat' %}
+						<span class="px-1.5 ms-auto text-xs font-semibold rounded-full bg-accent text-accent-content" x-cloak
+							x-data x-init="$store.waiting && !$store.waiting.loaded && setTimeout(() => $store.waiting.load(), 800)"
+							x-show="$store.waiting?.count() > 0" x-text="$store.waiting?.count()" data-testid="chat-waiting-count"></span>
+					{% endif %}
 					{% if item_locked and not lock %}
-						<i class="hidden ms-auto text-base ti ti-lock group-hover:block" x-tooltip.raw.placement.right="{{ __('Not included in your plan') }}"></i>
+						<i class="hidden ms-auto text-base ti ti-lock group-hover:block" x-tooltip.raw.placement.right="{{ item.url == '/app/routines' ? __('Available with Agents') : __('Not included in your plan') }}"></i>
 					{% endif %}
 					{{ lock }}
 				</a>
@@ -81,9 +87,8 @@
 	{% set coach_global_enabled = option.features.coach.is_enabled is defined ? option.features.coach.is_enabled : true %}
 	{% set coach_plan_enabled = workspace.subscription.plan.config.coach.is_enabled is defined ? workspace.subscription.plan.config.coach.is_enabled : true %}
 	{% set coach_enabled = coach_global_enabled and coach_plan_enabled %}
-	{% set watch_plan_enabled = workspace.subscription.plan.config.watch.is_enabled is defined ? workspace.subscription.plan.config.watch.is_enabled : true %}
-	{# Routines hold the Agent routines too: open when the watch or the Agents are (r06). #}
-	{% set routines_enabled = watch_plan_enabled or agents_enabled(workspace.id ?? null) %}
+	{# Routines are the Agent routines: open when the workspace can start Agents. #}
+	{% set routines_enabled = agents_enabled(workspace.id ?? null) %}
 	{% set visual_studio_global_enabled = option.features.visual_studio.is_enabled is defined ? option.features.visual_studio.is_enabled : true %}
 	{% set visual_studio_plan_enabled = workspace.subscription.plan.config.visual_studio.is_enabled is defined ? workspace.subscription.plan.config.visual_studio.is_enabled : true %}
 	{% set locked_urls = {
@@ -94,6 +99,10 @@
 		'/app/composer': workspace.subscription.plan.config.composer.is_enabled is defined ? workspace.subscription.plan.config.composer.is_enabled : true,
 		'/app/voice-isolator': workspace.subscription.plan.config.voice_isolator.is_enabled is defined ? workspace.subscription.plan.config.voice_isolator.is_enabled : true
 	}|filter(enabled => not enabled)|keys %}
+	{# Without Agents, Routines stay listed with the lock instead of vanishing (lot 4). #}
+	{% if not routines_enabled %}
+		{% set locked_urls = locked_urls|merge(['/app/routines']) %}
+	{% endif %}
 {% endif %}
 
 <nav class="flex overflow-y-auto overflow-x-hidden flex-col gap-4 px-2 min-h-0 lg:flex-1 group-data-collapsed/html:overflow-visible scrollbar scrollbar-hairline">
@@ -111,11 +120,20 @@
 		</div>
 	{% endif %}
 
+	{% if nav_mode != 'settings' and view_namespace == 'app' %}
+		{# ⌘K from the sidebar too, and on a phone, which has no keyboard shortcut (lot 7 of « Projets »). #}
+		<button type="button" class="flex gap-2 items-center px-2 w-full h-8 text-sm rounded-lg border border-line-dimmed bg-main text-content-dimmed hover:text-content shrink-0" @click="window.dispatchEvent(new CustomEvent('palette-open'))" data-testid="nav-search">
+			<i class="text-base ti ti-search"></i>
+			<span class="truncate grow text-start">{{ p__('button', 'Search') }}</span>
+			{% include "/snippets/kbd.twig" with { id: 'search' } only %}
+		</button>
+	{% endif %}
+
 	{% for key, section in sections %}
 		{% set items = section.items|default([])|filter(item => item.url not in hidden_urls) %}
 
 		{% if nav_mode != 'settings' and view_namespace == 'app' %}
-			{% set items = items|filter(item => (item.url != '/app/coach' or coach_enabled) and (item.url != '/app/visual-studio' or visual_studio_global_enabled) and (item.url != '/app/routines' or routines_enabled)) %}
+			{% set items = items|filter(item => (item.url != '/app/coach' or coach_enabled) and (item.url != '/app/visual-studio' or visual_studio_global_enabled)) %}
 		{% endif %}
 
 		{% if items|length > 0 %}
@@ -150,6 +168,23 @@
 			</div>
 		{% endif %}
 	{% endfor %}
+
+	{% if nav_mode != 'settings' and view_namespace == 'app' %}
+		{# The projects one worked on last (lot 7 of « Projets »), « Personnel » apart. #}
+		<div x-data="navProjects()" x-show="projects.length > 0" x-cloak data-testid="nav-projects">
+			<h4 class="p-1 text-xs font-medium text-intermediate-content-dimmed">{{ p__('nav', 'Recent projects') }}</h4>
+			<ul class="flex flex-col gap-0.5 overflow-hidden">
+				<template x-for="project in projects" :key="project.id">
+					<li>
+						<a :href="`app/work-folders/${project.id}`" class="flex gap-2 items-center p-1 text-sm rounded-lg hover:bg-intermediate lg:hover:bg-main hover:no-underline" :class="isCurrent(project) ? 'bg-main text-content' : ''">
+							<i class="text-lg ti ti-folder text-intermediate-content-dimmed"></i>
+							<span class="truncate" x-text="project.name"></span>
+						</a>
+					</li>
+				</template>
+			</ul>
+		</div>
+	{% endif %}
 
 	{% if recents is defined and view_namespace == 'app' and nav_mode != 'settings' %}
 		{% include "/snippets/recents.twig" %}

@@ -125,12 +125,35 @@ export class WaveElement extends HTMLElement {
         return date.toISOString().substring(14, 19)
     }
 
+    /** By time, not by share of the length: a recording has no length until it is decoded. */
     seekTo(duration = 0) {
-        const total = this.wave.getDuration();
-        if (!total || !isFinite(duration) || !isFinite(total)) {
+        if (isFinite(duration)) {
+            this.wave.setTime(duration);
+        }
+    }
+
+    /** Plays from a moment. Asked before the audio can be read, the moment waits for it (02/11). */
+    playAt(seconds = 0) {
+        const media = this.wave.getMediaElement();
+        if (!media.readyState) {
+            this.pendingMoment = seconds;
+            media.addEventListener('loadedmetadata', () => this.playPending(), { once: true });
             return;
         }
-        this.wave.seekTo(duration / total);
+
+        this.seekTo(seconds);
+        this.wave.play();
+    }
+
+    /** The last moment asked for: a second click while loading replaces the first. */
+    playPending() {
+        if (this.pendingMoment === undefined) {
+            return;
+        }
+
+        const seconds = this.pendingMoment;
+        this.pendingMoment = undefined;
+        this.playAt(seconds);
     }
 
     render() {
@@ -195,6 +218,7 @@ export class WaveElement extends HTMLElement {
 
         this.wave.on('pause', () => {
             this.setAttribute('state', "paused");
+            this.dispatchEvent(new CustomEvent('paused'));
 
             if (!WaveElement.nowPlaying && WaveElement.audioContext) {
                 WaveElement.audioContext.suspend().catch(() => { });

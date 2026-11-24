@@ -11,6 +11,7 @@ use Presentation\AccessControls\Permission;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\RequestHandlers\Api\WorkFolders\AuthorizesWorkFolderAccess;
 use Presentation\Resources\Api\WorkFolderResource;
+use Presentation\Response\RedirectResponse;
 use Presentation\Response\ViewResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -18,8 +19,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Domain\ValueObjects\Id;
 use WorkFolder\Domain\Exceptions\WorkFolderNotFoundException;
 use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
+use WorkFolder\Domain\ValueObjects\WorkFolderType;
 use User\Domain\Entities\UserEntity;
-use Watch\Application\Services\WatchFeatureGate;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 #[Route(path: '/work-folders/[uuid:id]', method: RequestMethod::GET)]
@@ -29,11 +30,8 @@ class WorkFolderView extends AppView implements RequestHandlerInterface
 
     public function __construct(
         private WorkFolderRepositoryInterface $folders,
-        private WatchFeatureGate $watch,
         #[Inject('option.features.visual_studio.is_enabled')]
         private bool $isVisualStudioEnabled = true,
-        #[Inject('performance.work_folder_overview_enabled')]
-        private bool $isOverviewEnabled = true,
     ) {
     }
 
@@ -59,11 +57,15 @@ class WorkFolderView extends AppView implements RequestHandlerInterface
 
         $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_READ, $request, $folder);
 
+        // A team has no page of its own since lot 10 of « Projets »: its projects are a section of « Projets », where
+        // « Gérer l'équipe » opens; its former address (breadcrumbs, search, Routine alerts, e-mails) leads there.
+        if ($folder->getType() === WorkFolderType::TEAM) {
+            return new RedirectResponse('/app/work-folders#team-' . $folder->getId());
+        }
+
         return new ViewResponse('/templates/app/work-folder.twig', [
             'folder' => new WorkFolderResource($folder),
             'visual_studio_enabled' => $this->isVisualStudioAllowed($workspace),
-            'work_folder_overview_enabled' => $this->isOverviewEnabled,
-            'watch_enabled' => $this->watch->isEnabledFor($workspace),
         ]);
     }
 
