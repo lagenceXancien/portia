@@ -52834,3 +52834,19 @@ msgstr "Autoriser cette écriture sur votre ordinateur ?"
 
 msgid "Allow this command on your computer?"
 msgstr "Autoriser cette commande sur votre ordinateur ?"
+
+msgid "Let Portia work in this folder?"
+msgstr "Laisser Portia travailler dans ce dossier ?"
+
+msgid "Your computer"
+msgstr "Votre ordinateur"
+
+msgid "No folder inside."
+msgstr "Aucun dossier à l’intérieur."
+
+msgid "Asking your computer..."
+msgstr "Demande à votre ordinateur…"
+
+msgctxt "button"
+msgid "Authorize this folder"
+msgstr "Autoriser ce dossier"

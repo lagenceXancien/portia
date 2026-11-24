@@ -71,7 +71,7 @@ pub fn display(path: &Path) -> String {
     dunce::simplified(path).to_string_lossy().into_owned()
 }
 
-fn lexical_check(raw: &str) -> Option<PathBuf> {
+pub(crate) fn lexical_check(raw: &str) -> Option<PathBuf> {
     if raw.is_empty() || raw.contains('\0') || raw.len() > 32_000 {
         return None;
     }
@@ -148,7 +148,7 @@ fn canonical_with_tail(path: &Path) -> Option<PathBuf> {
     }
 }
 
-fn is_within(path: &Path, root: &Path) -> bool {
+pub(crate) fn is_within(path: &Path, root: &Path) -> bool {
     let p = path.to_string_lossy().to_lowercase();
     let r = root.to_string_lossy().to_lowercase();
     let r = r.trim_end_matches('\\');

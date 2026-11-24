@@ -157,9 +157,9 @@ final class CompanionStore
      * @param list<array{path:string,label:string}> $folders
      * @param list<array{path:string,label:string}> $rules
      */
-    public function hello(array $device, string $name, string $version, array $folders, array $rules = []): void
+    public function hello(array $device, string $name, string $version, array $folders, array $rules = [], array $places = []): void
     {
-        $stored = json_encode(['folders' => $folders, 'rules' => $rules], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $stored = json_encode(['folders' => $folders, 'rules' => $rules, 'places' => $places], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $this->db->executeStatement(
             'UPDATE companion_device SET name = ?, version = ?, folders = ? WHERE id = ?',
             [self::clip($name, 80, (string) $device['name']), self::clip($version, 32, (string) $device['version']), $stored, $device['id']],
@@ -320,10 +320,15 @@ final class CompanionStore
     {
         $rows = $this->db->fetchAllAssociative(
             "SELECT id, device_id, kind, params, conversation_id, created_at FROM companion_action WHERE user_id = ? AND status = 'claimed'"
-            . " AND decision IS NULL AND kind IN ('write_file','run_command') AND created_at > ? ORDER BY created_at ASC",
+            . " AND decision IS NULL AND kind IN ('write_file','run_command','add_folder') AND created_at > ? ORDER BY created_at ASC",
             [self::bytes($user), self::now(-300)],
             [ParameterType::BINARY]
         );
+        // A folder the person clicked on « My computers » was approved by that click: no card for it.
+        $rows = array_values(array_filter(
+            $rows,
+            fn (array $row): bool => (json_decode((string) $row['params'], true)['confirmed'] ?? false) !== true
+        ));
 
         return array_map(function (array $row): array {
             $params = json_decode((string) $row['params'], true) ?: [];
@@ -378,8 +383,9 @@ final class CompanionStore
     }
 
     /**
-     * Portia asks the computer for something that needs no approval: open its folder picker, drop a folder or a
-     * rule, undo a write, show a file. Adding a folder is only ever the person's pick on the computer.
+     * Portia asks the computer for something the person just did on « My computers »: browse its folders, add the
+     * folder they clicked, drop a folder or a rule, undo a write, show a file. The computer refuses system folders
+     * on its own, whatever is asked (Yves, 24/11: folders are chosen in Portia, not in a Windows window).
      *
      * @param array<string,mixed> $params
      */
@@ -388,11 +394,15 @@ final class CompanionStore
         if (!in_array($kind, self::REQUESTS, true)) {
             return null;
         }
+        if ($kind === 'add_folder') {
+            // Clicked by the person on the page: that click is the approval.
+            $params = ['path' => (string) ($params['path'] ?? ''), 'confirmed' => true];
+        }
 
         return $this->enqueue($device, $workspace, $user, 'Portia', $kind, $params);
     }
 
-    public const REQUESTS = ['pick_folder', 'remove_folder', 'remove_rule', 'undo', 'reveal'];
+    public const REQUESTS = ['pick_folder', 'browse', 'add_folder', 'remove_folder', 'remove_rule', 'undo', 'reveal'];
 
     /** What came back from an action this person asked for; null when it is not theirs. */
     public function outcomeFor(UserEntity $user, string $actionId): ?array
@@ -418,7 +428,7 @@ final class CompanionStore
     {
         $rows = $this->db->fetchAllAssociative(
             "SELECT id, kind, params, status, result, created_at FROM companion_action WHERE device_id = ?"
-            . " AND kind IN ('list_folder','read_file','write_file','run_command') ORDER BY created_at DESC LIMIT " . max(1, $limit),
+            . " AND kind IN ('list_folder','read_file','write_file','run_command','add_folder') ORDER BY created_at DESC LIMIT " . max(1, $limit),
             [$device['id']],
             [ParameterType::BINARY]
         );
@@ -491,10 +501,27 @@ final class CompanionStore
      */
     public static function rules(array $device): array
     {
-        $stored = is_string($device['folders'] ?? null) ? json_decode($device['folders'], true) : [];
-        $rules = is_array($stored) && isset($stored['rules']) && is_array($stored['rules']) ? $stored['rules'] : [];
+        return self::stored($device, 'rules');
+    }
 
-        return array_values(array_filter($rules, fn ($r): bool => is_array($r) && is_string($r['path'] ?? null)));
+    /**
+     * The person's known folders on the computer (Desktop, Documents, Downloads…), so the Chat can name a folder the
+     * person speaks of, and the page can start its explorer there.
+     *
+     * @return list<array{path:string,label:string}>
+     */
+    public static function places(array $device): array
+    {
+        return self::stored($device, 'places');
+    }
+
+    /** @return list<array{path:string,label:string}> */
+    private static function stored(array $device, string $key): array
+    {
+        $stored = is_string($device['folders'] ?? null) ? json_decode($device['folders'], true) : [];
+        $list = is_array($stored) && isset($stored[$key]) && is_array($stored[$key]) ? $stored[$key] : [];
+
+        return array_values(array_filter($list, fn ($r): bool => is_array($r) && is_string($r['path'] ?? null)));
     }
 
     public static function present(array $row): array
@@ -506,6 +533,7 @@ final class CompanionStore
             'version' => (string) $row['version'],
             'folders' => self::folders($row),
             'rules' => self::rules($row),
+            'places' => self::places($row),
             'created_at' => (string) $row['created_at'],
             'last_seen_at' => $row['last_seen_at'] !== null ? (string) $row['last_seen_at'] : null,
             'online' => $row['last_seen_at'] !== null && $row['last_seen_at'] > self::now(-self::ONLINE_SECONDS),

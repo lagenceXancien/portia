@@ -50,25 +50,42 @@ test('a computer is linked by its code, seen on the page, then unlinked', async 
   await expect(device.getByTestId('companion-folder')).toContainText('Clients');
   await expect(device.getByTestId('companion-rule')).toContainText('Clients');
 
-  // « Add a folder » only opens the picker on the computer; the folder comes from the person's pick there.
-  await device.getByTestId('companion-add-folder').click();
-  await expect(device.getByTestId('companion-picking')).toBeVisible();
-  const next = await page.request.get('/api/companion/actions/next', { headers: auth });
-  expect(next.status()).toBe(200);
-  const pick = await next.json();
-  expect(pick.kind).toBe('pick_folder');
+  // « Add a folder » opens an explorer in Portia, served by the computer (simulated here): its places, then a
+  // folder's subfolders, then « Authorize this folder », which reaches the computer as a confirmed add_folder.
+  // The bench serves one request at a time: the computer's long poll only goes once the page's request is in.
+  const asked = () => page.waitForResponse(r => /\/api\/companion\/devices\/[^/]+\/requests$/.test(r.url()) && r.request().method() === 'POST');
+  const computer = async (kind: string, output: object, trigger: () => Promise<unknown>) => {
+    const request = asked();
+    await trigger();
+    await request;
+    const next = await page.request.get('/api/companion/actions/next', { headers: auth });
+    expect(next.status()).toBe(200);
+    const action = await next.json();
+    expect(action.kind).toBe(kind);
+    const done = await page.request.post(`/api/companion/actions/${action.id}/result`, { headers: auth, data: { status: 'done', output } });
+    expect(done.status()).toBe(200);
+    return action;
+  };
+  const explorer = device.getByTestId('companion-explorer');
+  await computer('browse', { path: null, parent: null, entries: [{ label: 'Documents', path: 'C:\\Users\\test\\Documents', kind: 'folder' }] },
+    () => device.getByTestId('companion-add-folder').click());
+  await expect(explorer).toBeVisible();
+  const into = await computer('browse', { path: 'C:\\Users\\test\\Documents', parent: null, entries: [{ name: 'Devis', path: 'C:\\Users\\test\\Documents\\Devis', kind: 'folder' }] },
+    () => explorer.getByTestId('companion-explorer-entry').filter({ hasText: 'Documents' }).click());
+  expect(into.params.path).toBe('C:\\Users\\test\\Documents');
+  await computer('browse', { path: 'C:\\Users\\test\\Documents\\Devis', parent: 'C:\\Users\\test\\Documents', entries: [] },
+    () => explorer.getByTestId('companion-explorer-entry').filter({ hasText: 'Devis' }).click());
   await page.request.post('/api/companion/hello', {
     headers: auth,
-    data: { name: 'PC de test', version: '0.3.0', folders: [
+    data: { name: 'PC de test', version: '0.4.0', folders: [
       { path: 'C:\\Users\\test\\Clients', label: 'Clients' },
-      { path: 'C:\\Users\\test\\Devis', label: 'Devis' },
+      { path: 'C:\\Users\\test\\Documents\\Devis', label: 'Devis' },
     ], rules: [{ path: 'C:\\Users\\test\\Clients', label: 'Clients' }] },
   });
-  const picked = await page.request.post(`/api/companion/actions/${pick.id}/result`, {
-    headers: auth, data: { status: 'done', output: { path: 'C:\\Users\\test\\Devis', label: 'Devis' } },
-  });
-  expect(picked.status()).toBe(200);
-  await expect(device.getByTestId('companion-picking')).toBeHidden({ timeout: 30_000 });
+  const added = await computer('add_folder', { path: 'C:\\Users\\test\\Documents\\Devis', label: 'Devis' },
+    () => explorer.getByTestId('companion-explorer-add').click());
+  expect(added.params).toEqual({ path: 'C:\\Users\\test\\Documents\\Devis', confirmed: true });
+  await expect(explorer).toBeHidden({ timeout: 30_000 });
   await expect(device.getByTestId('companion-folder').filter({ hasText: 'Devis' })).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: 'test-results/companion/ordinateur-relie.png', fullPage: true });
 
