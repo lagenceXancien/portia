@@ -78,7 +78,7 @@
 		</template>
 		<template x-if="!menu.is_temporary">
 			<li>
-				<button type="button" class="menu-item" @click="closeMenu(); share(menu)">
+				<button type="button" class="menu-item" @click="share(menu)">
 					<i class="ti ti-user-plus"></i>
 					{{ __('Share with the team') }}
 				</button>
