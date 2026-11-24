@@ -419,7 +419,24 @@ export function videoView() {
                 }
             }
 
+            // A media zone that names a tag (@video1) follows the same rule as the
+            // server: it only rewrites these tags in the image_urls family.
+            if (mode === 'image_urls' || frames.reference_tag === 'Image' || also) {
+                for (const name of this.mediaTagNames()) {
+                    if (!names.includes(name)) {
+                        names.push(name);
+                    }
+                }
+            }
+
             return names;
+        },
+
+        /** Lower-cased tag names of the active media zones that carry a `reference_tag`. */
+        mediaTagNames() {
+            return this.activeMediaInputs()
+                .map(input => String(input.reference_tag || '').toLowerCase())
+                .filter((name, index, all) => name && all.indexOf(name) === index);
         },
 
         /** The `@image1` tag pattern as a regex source for <x-composer-input>. */
@@ -690,7 +707,7 @@ export function videoView() {
                     // media leave as media_<key>[], with no id-based route.
                     supportsLibrary: this.takesLibraryVideo(input) && !this.sourceVideo && items.length < limit,
                     orderable: false,
-                    referenceTag: null,
+                    referenceTag: input.reference_tag || null,
                     items,
                 });
             }
@@ -1146,6 +1163,10 @@ export function videoView() {
 
             if (!frames?.reference_tag) {
                 return __('Describe the video to create');
+            }
+
+            if (this.mediaTagNames().length) {
+                return __('Use @image1 and @video1 to refer to the added files');
             }
 
             if (frames.elements_also) {

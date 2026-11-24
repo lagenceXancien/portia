@@ -82,7 +82,7 @@
 							</div>
 						</template>
 
-						<span class="absolute bottom-2 px-1.5 py-0.5 text-xs font-semibold rounded start-2 bg-main/90 text-content" x-text="item.positionLabel || (slot.orderable ? (slot.referenceTag ? `@${slot.referenceTag}${index + 1}` : `${index + 1}`) : slot.shortLabel)"></span>
+						<span class="absolute bottom-2 px-1.5 py-0.5 text-xs font-semibold rounded start-2 bg-main/90 text-content" x-text="item.positionLabel || (slot.referenceTag ? `@${slot.referenceTag}${index + 1}` : (slot.orderable ? `${index + 1}` : slot.shortLabel))"></span>
 
 						<template x-if="slot.orderable && slot.items.length > 1">
 							<div class="hidden absolute top-2 gap-1 start-2 group-hover:flex">
