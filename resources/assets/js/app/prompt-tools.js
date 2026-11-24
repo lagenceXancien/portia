@@ -64,16 +64,59 @@ export const promptTools = {
         const input = this.$refs.prompt;
 
         if (typeof input?.undo === 'function' && input.undo()) {
+            input.focus?.();
             return;
         }
 
         this.writePrompt(state.previous);
+        input?.focus?.();
     },
+
+    /** Counts every drop of the state, so a request can tell one happened while it ran. */
+    promptUndoEpoch: 0,
 
     forgetPromptUndo() {
         clearTimeout(this.promptUndoTimer);
         this.promptUndoTimer = 0;
         this.promptUndoState = null;
+        this.promptUndoEpoch += 1;
+    },
+
+    /** Offer "Undo" for the delay. */
+    offerPromptUndo(state) {
+        clearTimeout(this.promptUndoTimer);
+        this.promptUndoState = state;
+        this.promptUndoTimer = setTimeout(() => this.forgetPromptUndo(), this.promptUndoDelay);
+    },
+
+    /**
+     * Drop "Undo" for good: on submit, when a template is applied, on a real
+     * keystroke in the field. Given a keydown, a bare modifier does not count:
+     * Shift or Ctrl alone writes nothing.
+     */
+    clearPromptUndo(event = null) {
+        if (event && ['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) {
+            return;
+        }
+
+        this.forgetPromptUndo();
+    },
+
+    /**
+     * The state goes as soon as the prompt is not what the replacement wrote,
+     * so restoring the same text later cannot bring "Undo" back to overwrite
+     * what came in between.
+     */
+    syncPromptUndo(value) {
+        if (this.promptUndoState && value !== this.promptUndoState.next) {
+            this.forgetPromptUndo();
+        }
+    },
+
+    /** Called once by the tools row (media-composer.twig): watch the prompt and the template. */
+    watchPromptUndo() {
+        this.$watch('prompt', (value) => this.syncPromptUndo(value));
+        this.$watch('selectedTemplate', () => this.clearPromptUndo());
     },
 
     /**
@@ -111,6 +154,12 @@ export const promptTools = {
 
         this.promptMode = mode;
 
+        // "Undo" cannot be clicked under a running request. The earlier one is
+        // put back below only if the request fails and nothing else dropped it.
+        const earlier = this.promptUndoState;
+        this.forgetPromptUndo();
+        const epoch = this.promptUndoEpoch;
+
         try {
             const response = await api.post('/ai/prompts', {
                 mode,
@@ -130,10 +179,12 @@ export const promptTools = {
 
             this.writePrompt(next);
 
-            this.forgetPromptUndo();
-            this.promptUndoState = { previous, next };
-            this.promptUndoTimer = setTimeout(() => this.forgetPromptUndo(), this.promptUndoDelay);
+            this.offerPromptUndo({ previous, next });
         } catch (e) {
+            if (earlier && epoch === this.promptUndoEpoch && this.prompt === earlier.next) {
+                this.offerPromptUndo(earlier);
+            }
+
             // The api client toasts the server's own message when there is
             // one. When there is not -- a bare 404 because an admin switched
             // the feature off mid-session, or a malformed response -- it
