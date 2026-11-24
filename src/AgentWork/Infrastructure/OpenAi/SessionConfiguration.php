@@ -145,7 +145,8 @@ final class SessionConfiguration implements \AgentWork\Application\MissionGatewa
         $full = in_array($mode, [\AgentWork\Domain\AuthorizationMode::BYPASS, \AgentWork\Domain\AuthorizationMode::ACCEPT_EDITS], true);
         return array_values(array_map('strval', array_keys(array_filter($policies, fn ($policy, $tool) => $policy !== 'block'
             && ($mode !== \AgentWork\Domain\AuthorizationMode::PLAN || in_array((string) $tool, $readOnly, true))
-            && ($policy === 'allow' || $full), ARRAY_FILTER_USE_BOTH))));
+            // « confirm » (a routine's « ask ») is never offered: OpenAI cannot stop to ask.
+            && ($policy === 'allow' || ($policy === 'ask' && $full)), ARRAY_FILTER_USE_BOTH))));
     }
 
     public function input(array $mission, string $text): array

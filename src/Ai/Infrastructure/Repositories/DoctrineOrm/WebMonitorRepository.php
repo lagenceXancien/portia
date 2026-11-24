@@ -14,7 +14,6 @@ use Iterator;
 use Override;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\Repositories\DoctrineOrm\AbstractRepository;
-use WorkFolder\Domain\Entities\WorkFolderEntity;
 
 final class WebMonitorRepository extends AbstractRepository implements WebMonitorRepositoryInterface
 {
@@ -51,15 +50,6 @@ final class WebMonitorRepository extends AbstractRepository implements WebMonito
         }
 
         throw new WebMonitorNotFoundException($id);
-    }
-
-    #[Override]
-    public function filterByFolder(WorkFolderEntity $folder): static
-    {
-        return $this->filter(static function ($qb) use ($folder) {
-            $qb->andWhere(self::ALIAS . '.folder = :folder')
-                ->setParameter(':folder', $folder->getId()->getValue()->getBytes(), Types::STRING);
-        });
     }
 
     #[Override]

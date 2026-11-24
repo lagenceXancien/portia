@@ -41,9 +41,10 @@ final class ConversationMediaCatalogue
      *
      * Matched by extension rather than by mime, because attachments arrive
      * with whatever type the browser guessed and many arrive as
-     * application/octet-stream.
+     * application/octet-stream. The chat's upload policy accepts these and
+     * no other recording (UploadPolicy).
      */
-    private const AUDIBLE = [
+    public const AUDIBLE = [
         'mp3', 'mp4', 'mpeg', 'mpga', 'm4a', 'wav', 'webm',
     ];
 

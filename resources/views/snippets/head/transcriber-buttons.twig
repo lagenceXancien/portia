@@ -1,0 +1,23 @@
+{# The meeting's one main button in the head bar (one menu per zone, Yves 24/11): edit its report, or have it
+   written; a dictated note opens in the editor. The transcript panel, sharing and the rest are in the "…" menu
+   (head/transcriber.twig). #}
+<template x-if="preview && kind() === 'meeting' && report">
+	<a :href="`/app/editor/${report.id}`" class="button button-sm h-8" data-testid="transcriber-main">
+		<i class="ti ti-pencil"></i>
+		<span class="hidden sm:inline">{{ p__('button', 'Edit the report') }}</span>
+	</a>
+</template>
+
+<template x-if="preview && kind() === 'meeting' && !report && reportState === 'none' && writingReport !== preview.id">
+	<button type="button" class="button button-sm h-8" data-testid="transcriber-main" @click="writeReport()">
+		<i class="ti ti-sparkles"></i>
+		<span class="hidden sm:inline">{{ p__('button', 'Write the report') }}</span>
+	</button>
+</template>
+
+<template x-if="preview && kind() !== 'meeting'">
+	<button type="button" class="button button-sm h-8" data-testid="transcriber-main" @click="openInEditor(preview)" :disabled="isOpeningEditor">
+		<i class="ti ti-file-text-spark"></i>
+		<span class="hidden sm:inline">{{ p__('button', 'Open in the editor') }}</span>
+	</button>
+</template>

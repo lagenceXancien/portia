@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace ClientPresentation\Infrastructure\Repositories\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use ClientPresentation\Domain\Entities\ClientPresentationEntity;
 use ClientPresentation\Domain\Entities\ClientPresentationRecipientEntity;
 use ClientPresentation\Domain\Exceptions\ClientPresentationRecipientNotFoundException;
@@ -93,7 +94,7 @@ class ClientPresentationRecipientRepository extends AbstractRepository implement
     {
         return $this->filter(static function (QueryBuilder $qb) use ($presentation) {
             $qb->andWhere(self::ALIAS . '.presentation = :presentation')
-                ->setParameter(':presentation', $presentation->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':presentation', $presentation->getId()->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 }

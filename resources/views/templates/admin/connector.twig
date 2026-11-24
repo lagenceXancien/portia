@@ -199,7 +199,7 @@
 								<ul class="info mt-2">
 									<li>
 										{{ __('Groups the connector on the members\' Discover page.') }}
-										<a href="admin/categories/new" class="underline">{{ p__('button', 'New category') }}</a>
+										<a href="admin/categories/new" class="link">{{ p__('button', 'New category') }}</a>
 									</li>
 								</ul>
 							</div>
@@ -477,6 +477,12 @@
 										<i class="text-2xl block ti ti-circle-x group-hover:hidden"></i>
 									</button>
 								</div>
+
+								{# Trou n°16, here too (27/10): one key for everyone means one account for everyone. Same text as the workspace's form. #}
+								<p class="flex gap-1.5 items-start mt-2 text-xs text-alert" x-show="sharedValues[header.name]" x-cloak>
+									<i class="mt-px ti ti-alert-triangle"></i>
+									<span>{{ __('Everyone will act with this account: each person’s own rights in the tool no longer apply, and the tool sees one user. If each person can have their own key, leave this blank: everyone enters theirs when connecting.') }}</span>
+								</p>
 
 								{# A shared value is sent for everyone, so members never enter it. #}
 								<template x-if="!sharedValues[header.name]">

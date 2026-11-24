@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Progression\Infrastructure\Repositories\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
@@ -60,7 +61,7 @@ class LearningGoalRepository extends AbstractRepository implements LearningGoalR
     {
         return $this->filter(static function (QueryBuilder $qb) use ($workspace) {
             $qb->andWhere(self::ALIAS . '.workspace = :workspace')
-                ->setParameter(':workspace', $workspace->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':workspace', $workspace->getId()->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 
@@ -69,7 +70,7 @@ class LearningGoalRepository extends AbstractRepository implements LearningGoalR
     {
         return $this->filter(static function (QueryBuilder $qb) use ($user) {
             $qb->andWhere(self::ALIAS . '.user = :user')
-                ->setParameter(':user', $user->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':user', $user->getId()->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 

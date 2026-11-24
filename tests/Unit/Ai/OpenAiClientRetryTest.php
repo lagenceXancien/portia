@@ -122,6 +122,35 @@ final class OpenAiClientRetryTest extends TestCase
         self::assertSame([[120, 600], [300, 600]], $seen);
     }
 
+    /** 27/10 : les morceaux d'une longue réunion partent ensemble ; un refusé repart seul. */
+    public function testPartsAreSentAtOnceAndAFailedOneAlone(): void
+    {
+        $sent = [];
+        $parallel = new \Symfony\Component\HttpClient\MockHttpClient(
+            function (string $method, string $url, array $options) use (&$sent) {
+                $sent[] = $options['body'];
+
+                return count($sent) === 2
+                    ? new \Symfony\Component\HttpClient\Response\MockResponse('{}', ['http_code' => 500])
+                    : new \Symfony\Component\HttpClient\Response\MockResponse('{"text":"part ' . count($sent) . '"}');
+            }
+        );
+        $http = $this->createMock(ClientInterface::class);
+        $http->expects(self::once())->method('sendRequest')
+            ->willReturn((new Response('php://memory', 200))->withBody((new StreamFactory())->createStream('{"text":"again"}')));
+        $client = new Client($http, new RequestFactory(), new StreamFactory(), new AuthenticatedProviderRequestPolicy(),
+            apiKey: 'test-key', http: $parallel);
+
+        $answers = $client->sendConcurrently('/v1/audio/transcriptions', [
+            ['file' => ['resource' => 'one', 'filename' => 'a.webm'], 'model' => 'm'],
+            ['file' => ['resource' => 'two', 'filename' => 'b.webm'], 'model' => 'm'],
+            ['file' => ['resource' => 'three', 'filename' => 'c.webm'], 'model' => 'm'],
+        ], 900);
+
+        self::assertSame(['{"text":"part 1"}', '{"text":"again"}', '{"text":"part 3"}'], $answers);
+        self::assertStringContainsString('filename="b.webm"', (string) $sent[1]);
+    }
+
     private function client(ClientInterface $http): Client
     {
         return new Client(

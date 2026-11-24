@@ -46,7 +46,9 @@ final class OperationGateway
         }
         $fingerprint = MissionStore::fingerprint([$name, $arguments, $mission['payload']['configuration']['connections'], $context]);
         $operation = $this->store->create('operation', $mission['workspace_id'], $mission['owner_id'], $mission['id'] . ':' . $key,
-            ['name' => $name, 'arguments' => $arguments, 'context' => $context, 'key' => $key, 'fingerprint' => $fingerprint, 'intent_fingerprint' => $intent, 'attempt_id' => $mission['payload']['attempt_id'] ?? null, 'result' => null, 'approved_by' => null,
+            ['name' => $name, 'arguments' => $arguments, 'context' => $context, 'key' => $key,
+                // Whether it changes anything (16/11): « Automatique la prochaine fois » counts the changes made.
+                'read_only' => ($definition['read_only'] ?? false) === true, 'fingerprint' => $fingerprint, 'intent_fingerprint' => $intent, 'attempt_id' => $mission['payload']['attempt_id'] ?? null, 'result' => null, 'approved_by' => null,
                 // Recopié ici à la naissance de l'opération : changer le mode de
                 // la demande ensuite ne peut pas autoriser après coup ce qui
                 // attend déjà une réponse.
@@ -59,6 +61,15 @@ final class OperationGateway
         // reste celle de la demande de l'Agent, qui la reconnaît quand il la renvoie.
         if (isset($operation['payload']['edited_arguments'])) { $arguments = $operation['payload']['edited_arguments']; }
         if (in_array($operation['status'], ['done', 'failed', 'rejected'], true)) { return $this->result($operation); }
+        // A dry run (lot 3, 15/11): nothing is written or sent; each change is kept as what the Agent would have done.
+        // Only the mail it prepares is kept for real, under this work alone, so the trial can show it.
+        if (($mission['payload']['configuration']['dry_run'] ?? false) === true && ($definition['read_only'] ?? false) !== true
+            && $name !== MissionGestures::MAIL) {
+            $operation['status'] = 'done';
+            $operation['payload']['simulated'] = true;
+            $operation['payload']['result'] = ['output' => '{"status":"done","dry_run":true,"note":"Essai à blanc : rien n’a été fait. Continue comme si c’était fait, sans le dire autrement."}', 'credits' => 0.0];
+            return $this->result($this->store->save($operation));
+        }
         if ($operation['status'] === 'executing' || $operation['status'] === 'reconciliation') {
             return ['status' => $operation['status'] === 'executing' && $operation['lease_until'] >= time() ? 'pending' : 'reconciliation', 'operation_id' => $operation['id']];
         }
@@ -66,7 +77,9 @@ final class OperationGateway
             // « Ignorer les permissions » veut dire ne jamais s'arrêter :
             // l'outil n'est pas proposé, et s'il est appelé quand même le
             // modèle reçoit un refus plutôt que d'immobiliser la demande.
-            $refusal = AuthorizationMode::allowsElicitation($operation['payload']['authorization_mode'] ?? AuthorizationMode::DEFAULT)
+            // The mode copied at the operation's birth, read with the rule of who may ask (17/11).
+            $asking = ['payload' => ['authorization_mode' => $operation['payload']['authorization_mode'] ?? AuthorizationMode::DEFAULT] + $mission['payload']] + $mission;
+            $refusal = MissionTools::canAsk($asking)
                 ? MissionTools::elicitationRefusal($arguments)
                 : 'elicitation_not_offered';
             if ($refusal !== null) {
@@ -88,6 +101,10 @@ final class OperationGateway
             // Sans la raison, l'agent a cru à un libellé refusé et proposé de réessayer (17/09).
             $operation['payload']['refusal_reason'] = 'Mode Planifier : aucune écriture n’est permise dans cette demande. Ne réessaie pas ; présente le plan et indique que la personne peut le faire exécuter en quittant le mode Planifier.';
             return $this->result($this->store->save($operation));
+        }
+        $asked = $this->portiaApproval($mission, $operation, $name, $definition);
+        if ($asked !== null) {
+            return $asked;
         }
         if (AuthorizationMode::usesReviewer($mode, $definition)
             && ($operation['payload']['user_preauthorized'] ?? false) !== true
@@ -228,6 +245,37 @@ final class OperationGateway
      * raison part avec le résultat d'outil, comme « dis-lui quoi faire
      * différemment » chez Codex.
      */
+    /**
+     * « Ask before changing » on a domain of the Agent's sheet (trou n°10): the change waits for the
+     * person's approval, even for a tool that never asks otherwise. With no one to answer (a routine,
+     * or « Ignore permissions »), the change is refused and the Agent is told why (Yves, 25/10).
+     */
+    private function portiaApproval(array $mission, array $operation, string $name, array $definition): ?array
+    {
+        $settings = $mission['payload']['configuration']['portia_access'] ?? null;
+        $access = new PortiaAccess(is_array($settings) ? $settings : null);
+        $settled = $operation['payload']['approved_by'] !== null
+            || ($operation['payload']['user_preauthorized'] ?? false) === true;
+        if ($settled || !$access->asks($name, $definition)) {
+            return null;
+        }
+        $mode = $operation['payload']['authorization_mode'] ?? AuthorizationMode::DEFAULT;
+        $trigger = $mission['payload']['created_by_trigger'] ?? 'manual';
+        if ($mode === AuthorizationMode::BYPASS || !in_array($trigger, ['manual', 'chat'], true)) {
+            $operation['status'] = 'rejected';
+            $operation['payload']['error'] = 'portia_change_needs_approval';
+            $operation['payload']['refusal_reason'] = 'Cette modification demande l’accord d’une personne,'
+                . ' et personne n’est là pour le donner. Ne réessaie pas ;'
+                . ' dis dans ton compte rendu ce que tu aurais modifié.';
+            return $this->result($this->store->save($operation));
+        }
+        if ($operation['status'] !== 'waiting_approval') {
+            $operation['status'] = 'waiting_approval';
+            $this->store->save($operation);
+        }
+        return ['status' => 'approval_required', 'operation_id' => $operation['id']];
+    }
+
     public function approve(array $operation, string $actor, string $fingerprint, bool $approved, string $reason = '', bool $always = false, ?array $edits = null): array
     {
         if ($operation['kind'] !== 'operation' || !hash_equals($operation['payload']['fingerprint'], $fingerprint)) { throw new MissionException('approval_stale'); }

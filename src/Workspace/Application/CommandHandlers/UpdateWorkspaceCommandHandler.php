@@ -10,6 +10,7 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 use User\Domain\Exceptions\OwnedWorkspaceCapException;
 use User\Domain\Repositories\UserRepositoryInterface;
 use Workspace\Application\Commands\UpdateWorkspaceCommand;
+use Workspace\Application\SharedWorkspaceAllowance;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\Events\WorkspaceUpdatedEvent;
 use Workspace\Domain\Exceptions\WorkspaceNotFoundException;
@@ -48,20 +49,7 @@ class UpdateWorkspaceCommandHandler
         if ($cmd->ownerId) {
             $user = $this->userRepo->ofId($cmd->ownerId);
 
-            $cap = $user->getWorkspaceCap()->value;
-
-            if ($cap === 0) {
-                $cap = $this->workspaceCap;
-
-                if (is_string($cap) && $cap == '') {
-                    $cap = null;
-                }
-            }
-
-            if (
-                $cap !== null
-                && iterator_count($user->getOwnedWorkspaces()) >= $cap
-            ) {
+            if ($ws->isShared() && SharedWorkspaceAllowance::left($user, $this->workspaceCap) === 0) {
                 throw new OwnedWorkspaceCapException();
             }
 
@@ -70,6 +58,10 @@ class UpdateWorkspaceCommandHandler
 
         if ($cmd->address) {
             $ws->setAddress($cmd->address);
+        }
+
+        if ($cmd->teamLabels !== null) {
+            $ws->setTeamLabels($cmd->teamLabels['singular'], $cmd->teamLabels['plural']);
         }
 
         if ($cmd->openaiApiKeyChange) {

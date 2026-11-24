@@ -12,6 +12,7 @@ use Ai\Domain\Entities\ArtifactEntity;
 use Ai\Domain\Entities\CompositionEntity;
 use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Entities\DocumentEntity;
+use Ai\Domain\ValueObjects\SpeakerNames;
 use Ai\Infrastructure\Services\LegacyContentMigrator;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderMetadataPolicy;
 use Ai\Domain\Entities\ImageEntity;
@@ -120,6 +121,11 @@ class UpdateItemRequestHandler extends LibraryApi implements
 
         if (property_exists($payload, 'meta')) {
             foreach ($payload->meta as $key => $value) {
+                if ($key === 'speakers' || $key === 'speaker_members') {
+                    $cmd->addMeta($key, (new SpeakerNames($value))->names);
+                    continue;
+                }
+
                 if (!is_string($key) || !is_string($value)) {
                     continue;
                 }

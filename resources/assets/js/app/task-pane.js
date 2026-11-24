@@ -1,0 +1,474 @@
+'use strict';
+
+/**
+ * The task card (lot 1 of the redesign, 09/11/2026).
+ *
+ * One card for a task wherever it is opened — « My tasks », a folder's tasks,
+ * a process step — in a pane of the V5 right panel, so the list stays in view.
+ *
+ *   open:    window event `task-open`    { id, task? }  (task: shown at once, then read again)
+ *   changed: window event `task-changed` { task }       (lists replace or reload it)
+ *
+ * Properties are saved as soon as they change; the title and the text when
+ * they lose the focus. A process's step (approval, choice, designation) is
+ * answered here, with the same calls as « My tasks ».
+ */
+
+import Alpine from 'alpinejs';
+import api from './api';
+import { toast } from '../base/toast';
+import { __ } from '../base/translate';
+import { taskOrigin, withTaskOrigin } from './meeting-report.js';
+import { blockTitle } from './process-blocks.js';
+
+/** The kinds of process step a person answers rather than ticks. */
+export const DECISIONS = ['approval', 'choice', 'designate'];
+
+/** The process step a task stands for, or '' when it is a plain task. An Agent's approval reads as one (14/11). */
+export function processKind(task) {
+    const metadata = task?.metadata;
+
+    return metadata?.process_run || metadata?.agent_mission ? String(metadata.process_kind || '') : '';
+}
+
+export function isDecision(task) {
+    return DECISIONS.includes(processKind(task));
+}
+
+/** An Agent's question still open: it waits for an answer, written in the task's card (17/11). */
+export function isQuestion(task) {
+    return Boolean(task?.metadata?.agent_question) && !['done', 'cancelled'].includes(task?.status);
+}
+
+/**
+ * A task that only closes with an answer (17/11): a decision, an Agent's question, a task an Agent gave.
+ * Ticked or set to done, the process stopped, an approval passed without a reason, or the Agent waited
+ * forever; so its box opens the card instead, everywhere.
+ */
+export function waitsForAnswer(task) {
+    // A decision never reopens by hand, even done: its process has already gone on.
+    return isDecision(task) || isQuestion(task) || (Boolean(task?.metadata?.agent_mission) && !['done', 'cancelled'].includes(task?.status));
+}
+
+/** A timestamp (seconds) as the date pickers hold it: a string of seconds, or ''. */
+export function pickerValue(value) {
+    return value ? String(Math.trunc(Number(value))) : '';
+}
+
+/** The fields the card edits, read from a task. */
+export function modelOf(task) {
+    const origin = taskOrigin(task?.description);
+
+    return {
+        title: task?.title || '',
+        description: origin.text,
+        status: task?.status || 'todo',
+        priority: task?.priority || 'normal',
+        due_at: pickerValue(task?.due_at),
+        remind_at: pickerValue(task?.remind_at),
+        assignee_id: task?.assignee?.id || '',
+    };
+}
+
+/** What is sent to save the card: the same body the folder's task window sent. */
+export function payloadOf(model, origin) {
+    return {
+        title: String(model.title || '').trim(),
+        description: withTaskOrigin(origin, model.description),
+        status: model.status || 'todo',
+        priority: model.priority || 'normal',
+        due_at: model.due_at || '',
+        remind_at: model.remind_at || '',
+        assignee_id: model.assignee_id || null,
+    };
+}
+
+export function isLate(task, now = new Date()) {
+    return Boolean(task?.due_at) && task.status !== 'done' && task.due_at * 1000 < new Date(now).setHours(0, 0, 0, 0);
+}
+
+/**
+ * Opens a task in the card. The card is loaded on demand: a request made
+ * before it is ready waits here, and the card takes it when it starts.
+ */
+let pending = null;
+
+export function openTaskCard(detail) {
+    pending = detail;
+    window.dispatchEvent(new CustomEvent('task-open', { detail }));
+}
+
+const FAILED = () => __('The request didn’t go through. Your input has been kept: you can try again.');
+
+/**
+ * Answers a process step from its task: `approve` / `refuse` (with a reason),
+ * `choose` (option index) or `designate` (person id). Resolves true once the
+ * process has the answer; shows why it did not otherwise.
+ */
+export async function answerStep(task, action, extra = {}) {
+    if (action === 'refuse' && !String(extra.reason || '').trim()) {
+        toast.error(__('Say why you refuse: the person who redoes the step will read it.'));
+        return false;
+    }
+
+    try {
+        // An approval an Agent asked for is answered on the task itself (14/11).
+        await (task.metadata.agent_mission
+            ? api.post(`/work-folder-tasks/${task.id}/decide`, { approve: action === 'approve', reason: extra.reason || '' }, { errorHandler: false })
+            : api.post(
+                `/processes/runs/${task.metadata.process_run}/${action}`,
+                { node: task.metadata.process_node, ...extra },
+                { errorHandler: false },
+            ));
+    } catch (error) {
+        toast.error(error?.response?.data?.message || FAILED());
+        return false;
+    }
+
+    toast.success({
+        approve: extra.mail ? __('Mail sent. The process goes on.') : __('Approved.'),
+        refuse: task.metadata.agent_mission ? __('Refused. The reason goes with it.') : __('Refused. The process follows the refusal arrow.'),
+        choose: __('Answered. The process follows this answer.'),
+        designate: __('Done. The blocks of this role go to the person you chose.'),
+    }[action] || __('Done'));
+
+    return true;
+}
+
+/**
+ * The questions an Agent asks in a task (17/11): the first, then its others, each with its offered
+ * answers and room to write one's own. Empty for any other task.
+ */
+export function questionRows(task) {
+    const asked = task?.metadata?.agent_question;
+    if (!asked) {
+        return [];
+    }
+
+    return [asked, ...(asked.more_questions || [])].map((row) => ({
+        question: String(row.question || ''),
+        options: (row.options || []).filter((option) => typeof option === 'string' && option.trim()),
+        multiple: row.multiple === true,
+        picked: [],
+        text: '',
+    }));
+}
+
+/** What the answer route takes, from the rows filled in; null while the first question has no answer. */
+export function questionAnswer(task, rows) {
+    const [first, ...more] = rows;
+    if (!first || (!first.picked.length && !first.text.trim())) {
+        return null;
+    }
+    const answer = (row) => ({ selected: row.picked, text: row.text.trim() });
+
+    return { fingerprint: task.metadata.agent_question.fingerprint, ...answer(first), more: more.map(answer) };
+}
+
+/**
+ * Answers an Agent's question from its task, on the route the chat uses. Resolves 'answered', 'closed'
+ * (already answered or dropped: the task closes) or null when it did not go through.
+ */
+export async function answerQuestion(task, rows) {
+    const body = questionAnswer(task, rows);
+    if (!body) {
+        toast.error(__('Choose an answer or write your own.'));
+        return null;
+    }
+    const { mission_id: mission, operation_id: operation } = task.metadata.agent_question;
+    const key = globalThis.crypto?.randomUUID ? crypto.randomUUID() : `answer-${Date.now()}`;
+    try {
+        const response = await api.post(`/missions/${mission}/operations/${operation}/answer`, body, {
+            errorHandler: false,
+            headers: { 'Idempotency-Key': key },
+        });
+        const status = response.data?.status === 'closed' ? 'closed' : 'answered';
+        if (status === 'closed') {
+            toast.error(__('This question was already answered or is no longer asked.'));
+        } else {
+            toast.success(__('Answer sent. The Agent goes on with its work.'));
+        }
+
+        return status;
+    } catch (error) {
+        toast.error(error?.response?.data?.message || FAILED());
+        return null;
+    }
+}
+
+export function taskPaneView() {
+    Alpine.data('taskPane', () => ({
+        task: null,
+        model: modelOf(null),
+        origin: null,
+        askedTask: null,
+        assignees: [],
+        assigneesFolder: null,
+        loading: false,
+        busy: false,
+        reason: '',
+        // The mail a process approval shows (lot 2, 15/11): corrected here, sent with « Send ».
+        mail: null,
+        // An Agent's questions (17/11): what the person picks and writes, per question.
+        asked: [],
+        taskMenu: null,
+        menuOpen: false,
+        saved: '',
+        request: 0,
+
+        init() {
+            window.addEventListener('task-open', (event) => this.open(event.detail || {}));
+            if (pending) {
+                this.open(pending);
+            } else if (window.sidebar?.isOpen('task')) {
+                // A pane remembered from another visit has no task to show here.
+                window.sidebar.close();
+            }
+            ['status', 'priority', 'due_at', 'remind_at', 'assignee_id'].forEach((field) => {
+                this.$watch(`model.${field}`, () => this.save());
+            });
+        },
+
+        async open({ id, task }) {
+            const taskId = id || task?.id;
+            if (!taskId) {
+                return;
+            }
+
+            pending = null;
+            const request = ++this.request;
+            this.taskMenu = null;
+            this.menuOpen = false;
+            this.reason = '';
+            if (task) {
+                this.fill(task);
+            } else if (this.task?.id !== taskId) {
+                this.task = null;
+            }
+            window.sidebar?.open('task');
+
+            this.loading = true;
+            try {
+                const response = await api.get(`/work-folder-tasks/${taskId}`, {}, { errorHandler: false });
+                if (request === this.request) {
+                    this.fill(response.data);
+                }
+            } catch {
+                if (request === this.request && !this.task) {
+                    toast.error(__('This task could not be opened. It may have been deleted.'));
+                    this.close();
+                }
+            } finally {
+                if (request === this.request) {
+                    this.loading = false;
+                }
+            }
+        },
+
+        fill(task) {
+            const model = modelOf(task);
+            const origin = taskOrigin(task.description).link;
+            // Known as saved before the fields change, so their watchers find nothing to send.
+            this.saved = JSON.stringify(payloadOf(model, origin));
+            this.task = task;
+            this.origin = origin;
+            this.model = model;
+            const mail = task.metadata?.process_mail;
+            this.mail = mail && this.mail?.taskId !== task.id ? { taskId: task.id, to: mail.to, subject: mail.subject, body: mail.body } : (mail ? this.mail : null);
+            if (this.askedTask !== task.id) {
+                this.askedTask = task.id;
+                this.asked = questionRows(task);
+            }
+            this.loadAssignees(task.folder_id);
+        },
+
+        close() {
+            window.sidebar?.close();
+        },
+
+        // Who the task can go to: the members who see its folder, read once per folder.
+        loadAssignees(folderId) {
+            if (!folderId || this.assigneesFolder === folderId) {
+                return;
+            }
+            this.assigneesFolder = folderId;
+            api.get(`/work-folders/${folderId}/tasks/assignees`, {}, { errorHandler: false })
+                .then((response) => {
+                    this.assignees = response.data.data || [];
+                })
+                .catch(() => {
+                    this.assigneesFolder = null;
+                });
+        },
+
+        assigneeName() {
+            const person = this.assignees.find((candidate) => candidate.id === this.model.assignee_id)
+                || (this.task?.assignee?.id === this.model.assignee_id ? this.task.assignee : null);
+
+            return person ? person.name || person.email || '' : '';
+        },
+
+        async save() {
+            if (!this.task) {
+                return;
+            }
+            const payload = payloadOf(this.model, this.origin);
+            if (!payload.title) {
+                toast.error(__('The task title is required.'));
+                this.model.title = this.task.title;
+                return;
+            }
+            const body = JSON.stringify(payload);
+            if (body === this.saved) {
+                return;
+            }
+            this.saved = body;
+
+            try {
+                const response = await api.patch(`/work-folder-tasks/${this.task.id}`, payload);
+                if (response.data?.id === this.task?.id) {
+                    this.task = response.data;
+                }
+                this.changed(response.data);
+            } catch {
+                this.saved = '';
+            }
+        },
+
+        toggleDone() {
+            this.model.status = this.model.status === 'done' ? 'todo' : 'done';
+        },
+
+        changed(task) {
+            window.dispatchEvent(new CustomEvent('task-changed', { detail: { task } }));
+        },
+
+        kind() {
+            return processKind(this.task);
+        },
+
+        decision() {
+            return isDecision(this.task);
+        },
+
+        processLabel() {
+            const kind = this.kind();
+            const { process_name: name, process_step: step, process_steps: steps } = this.task?.metadata || {};
+            // Where the task stands in its process (10/11); the tasks given before only know their kind.
+            const where = step ? __('Step :current of :total', { ':current': step, ':total': steps }) : (kind ? blockTitle(kind) : '');
+
+            return [name, where].filter(Boolean).join(' · ');
+        },
+
+        // The workflow behind the task (lot 11.4 of « Projets »): its conversation when I launched it, else the Chat.
+        async showProcess() {
+            // An Agent's task has no workflow to show (14/11): its work is in its conversation.
+            if (!this.task?.folder_id || this.task?.metadata?.agent_mission) {
+                return;
+            }
+            let href = '/app/chat';
+            try {
+                const data = (await api.get('/processes/runs/mine', {}, { errorHandler: false })).data;
+                const run = (data.runs || []).find((one) => one.id === this.task.metadata?.process_run);
+                if (run?.conversation_id && run.launcher_id === data.me) href = `/app/chat/${run.conversation_id}`;
+            } catch {
+                // The Chat's home lists it all the same.
+            }
+            window.location.href = href;
+        },
+
+        async answer(action, extra = {}) {
+            if (this.busy || !this.task) {
+                return;
+            }
+            this.busy = true;
+            const task = this.task;
+            const mail = action === 'approve' && this.mail ? { mail: { to: this.mail.to, subject: this.mail.subject, body: this.mail.body } } : {};
+            const done = await answerStep(task, action, action === 'approve' || action === 'refuse'
+                ? { reason: this.reason.trim(), ...mail }
+                : extra);
+            this.busy = false;
+            if (!done) {
+                return;
+            }
+            this.reason = '';
+            this.changed({ ...task, status: 'done' });
+            this.open({ id: task.id });
+        },
+
+        // A task an Agent gave, done with what the Agent reads when it resumes (14/11).
+        async replyAgent() {
+            if (this.busy || !this.task) {
+                return;
+            }
+            this.busy = true;
+            const task = this.task;
+            const user = Alpine.store('user') || {};
+            const by = `${user.first_name || ''} ${user.last_name || ''}`.trim();
+            try {
+                const response = await api.patch(`/work-folder-tasks/${task.id}`, {
+                    status: 'done',
+                    metadata: { ...(task.metadata || {}), process_reason: this.reason.trim(), ...(by ? { process_by: by } : {}) },
+                });
+                this.reason = '';
+                toast.success(__('Done. The Agent will read your answer.'));
+                this.changed(response.data);
+                this.open({ id: task.id, task: response.data });
+            } catch (error) {
+                toast.error(error?.response?.data?.message || FAILED());
+            } finally {
+                this.busy = false;
+            }
+        },
+
+        /** An Agent's question still waiting for this person's answer. */
+        question() {
+            return isQuestion(this.task);
+        },
+
+        waitsForAnswer() {
+            return waitsForAnswer(this.task);
+        },
+
+        pick(row, option) {
+            if (!row.multiple) {
+                row.picked = row.picked[0] === option ? [] : [option];
+                return;
+            }
+            row.picked = row.picked.includes(option) ? row.picked.filter((one) => one !== option) : [...row.picked, option];
+        },
+
+        async sendAnswer() {
+            if (this.busy || !this.task) {
+                return;
+            }
+            this.busy = true;
+            const task = this.task;
+            const status = await answerQuestion(task, this.asked);
+            this.busy = false;
+            if (!status) {
+                return;
+            }
+            this.askedTask = null;
+            this.changed({ ...task, status: status === 'answered' ? 'done' : task.status });
+            this.open({ id: task.id });
+        },
+
+        late() {
+            return isLate(this.task);
+        },
+
+        createdLine() {
+            if (!this.task?.created_at) {
+                return '';
+            }
+            const date = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: 'medium' })
+                .format(new Date(this.task.created_at * 1000));
+            const by = this.task.user?.name || '';
+
+            return by
+                ? __('Created on :date by :name').replace(':date', date).replace(':name', by)
+                : __('Created on :date').replace(':date', date);
+        },
+    }));
+}

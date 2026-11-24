@@ -22,6 +22,22 @@
 	</button>
 </template>
 
+{# How many times the prompt runs, each run its own creation (studio-batch.js). #}
+<div class="flex flex-col gap-2" x-show="batchOffered">
+	<label>
+		<i class="text-xl ti ti-stack-2"></i>
+		<span>{{ __('Number of times') }}</span>
+	</label>
+
+	<div class="flex flex-wrap gap-1 items-center">
+		<template x-for="times in [1, 2, 4, 8]" :key="times">
+			<button type="button" class="flex gap-2 items-center px-3 py-1 text-base rounded-lg disabled:opacity-50" @click="batchTimes = times" :disabled="!batchTimesAllowed(times)" :class="batchTimes === times ? 'bg-button text-button-content' : 'bg-transparent hover:bg-intermediate border border-line'">
+				<span x-text="times + '×'"></span>
+			</button>
+		</template>
+	</div>
+</div>
+
 {# Keyed by model too: a field kept across a change of model kept its old labels (02/10). #}
 <template x-for="f in paramsList" :key="(adapter?.model?.key || '') + ':' + f.key">
 	{% include "snippets/model-param-field.twig" %}
@@ -51,8 +67,12 @@
 			<div class="flex flex-wrap gap-1" :required="slot.required">
 				<template x-for="(item, index) in slot.items" :key="item.key">
 					<div class="overflow-hidden relative w-28 h-36 rounded-lg border group border-line bg-line-dimmed" :title="item.positionTitle || item.name || slot.label">
-						<template x-if="referenceItemUrl(item)">
+						<template x-if="referenceItemUrl(item) && !referenceItemIsVideo(item)">
 							<img :src="referenceItemUrl(item)" :alt="item.name || slot.label" class="object-cover w-full h-full rounded-lg transition-all duration-1000 group-hover:scale-105">
+						</template>
+
+						<template x-if="referenceItemUrl(item) && referenceItemIsVideo(item)">
+							<video :src="referenceItemUrl(item)" muted playsinline preload="metadata" class="object-cover w-full h-full rounded-lg transition-all duration-1000 group-hover:scale-105"></video>
 						</template>
 
 						<template x-if="!referenceItemUrl(item)">

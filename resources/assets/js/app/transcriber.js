@@ -1,16 +1,25 @@
 'use strict';
 
 import Alpine from 'alpinejs';
+import { studioProjectField } from './studio-project.js';
 import api from './api';
 import { buildTranscriptionExport, speakerName } from './transcription-export';
-import { saveChunk, clearBackup, readBackup } from './recording-backup.js';
+import { matchingPeople, memberNamed, talkShares } from './meeting-speakers.js';
+import { actionGroups, linkTimes, matchingSegments, selectionTitle, openTab, otherTasks, recordingKind, reportNotes, secondsOf, segmentAt, taskForAction } from './meeting-report.js';
+import sidebar from '../base/sidebar.js';
+import { resizablePanel } from '../base/panel-resize.js';
+import { saveChunk, clearBackup, readBackup, newRecordingId } from './recording-backup.js';
 import { toast } from '../base/toast';
+import { libraryWorkFolderLinkBindings } from './library-work-folder-link';
 import { __ } from '../base/translate';
 
 export function transcriberView() {
     // `embedded` (t24): the capture box hosted by another page (the edit editor's sound). It keeps out of
     // the backup of an interrupted meeting, which it would otherwise offer, overwrite or clear.
-    Alpine.data('transcriber', (transcription = null, maxBytes = 25 * 1024 * 1024, creditsPerMinute = null, { embedded = false } = {}) => ({
+    Alpine.data('transcriber', (transcription = null, maxBytes = 25 * 1024 * 1024, creditsPerMinute = null, { embedded = false, people = [] } = {}) => ({
+        /** The members of the space a voice can be linked to (29/10). */
+        people,
+        speakerMenu: null,
         maxBytes,
         creditsPerMinute,
         /** Length of the chosen file, read from its metadata, for the estimate shown before sending (t05). */
@@ -42,12 +51,491 @@ export function transcriberView() {
             const name = speakerName(this.preview, speaker);
             return name === speaker ? __('Speaker :name').replace(':name', speaker) : name;
         },
-        async renameSpeaker(speaker, name) {
+        /** The member a voice was linked to, if any (29/10). */
+        speakerMember(speaker) {
+            const id = this.preview?.meta?.speaker_members?.[speaker];
+            return id ? this.people.find((person) => person.id === id) || null : null;
+        },
+        talkShare(speaker) {
+            return Math.round((talkShares(this.preview?.content?.segments)[speaker] || 0) * 100);
+        },
+        /** The list opens downwards, over the capture box, as tall as the screen leaves room for. */
+        openSpeakerMenu(speaker, input) {
+            const room = window.innerHeight - input.getBoundingClientRect().bottom - 16;
+            this.speakerMenu = { speaker, query: input.value, room: Math.min(256, Math.max(120, room)) };
+        },
+        speakerChoices() {
+            return this.speakerMenu ? matchingPeople(this.people, this.speakerMenu.query) : [];
+        },
+        /** « C'est moi », once: the person recording is one voice at most. */
+        canSayItsMe(speaker) {
+            const me = this.people.find((person) => person.me);
+            const members = this.preview?.meta?.speaker_members || {};
+            return Boolean(me) && !Object.entries(members).some(([voice, id]) => id === me.id && voice !== speaker)
+                && members[speaker] !== me?.id;
+        },
+        itsMe(speaker) {
+            const me = this.people.find((person) => person.me);
+            if (me) this.renameSpeaker(speaker, me.name, me);
+        },
+        pickSpeakerPerson(speaker, person) {
+            this.speakerMenu = null;
+            this.renameSpeaker(speaker, person.name, person);
+        },
+        /** A name typed exactly as a member's links the voice to them; two voices given one name are one person. */
+        async renameSpeaker(speaker, name, member = undefined) {
             if (!this.preview?.id) return;
-            const speakers = { ...(this.preview.meta?.speakers || {}), [speaker]: String(name || '').trim() };
-            this.preview.meta = { ...(this.preview.meta || {}), speakers };
-            try { await api.post(`/library/transcriptions/${this.preview.id}`, { meta: { speakers } }); }
-            catch { toast.error(__('The name could not be saved.')); }
+            const clean = String(name || '').trim();
+            const person = member === undefined ? memberNamed(this.people, clean) : member;
+            const speakers = { ...(this.preview.meta?.speakers || {}), [speaker]: clean };
+            const speaker_members = { ...(this.preview.meta?.speaker_members || {}), [speaker]: person?.id || '' };
+            this.preview.meta = { ...(this.preview.meta || {}), speakers, speaker_members };
+            try { await api.post(`/library/transcriptions/${this.preview.id}`, { meta: { speakers, speaker_members } }); }
+            catch { toast.error(__('The name could not be saved.')); return; }
+            // The report takes the new name without being written again.
+            if (this.report) this.loadReport();
+        },
+        /** A first name Portia heard for a voice nobody named yet, to confirm (29/10). */
+        speakerSuggestion(speaker) {
+            return this.preview?.meta?.speakers?.[speaker] ? null : this.preview?.meta?.speaker_suggestions?.[speaker] || null;
+        },
+
+        /** The meeting's shared report (29/10): null, or {id, markdown, cost}. */
+        report: null,
+        reportState: 'idle', // 'idle' | 'loading' | 'none'
+        /** The meeting whose report is being written, so that it is paid once. */
+        writingReport: null,
+        /** The kind the microphone records, remembered for next time. */
+        micKind: (() => { try { return localStorage.getItem('meetings.micKind') || 'meeting'; } catch { return 'meeting'; } })(),
+        setMicKind(kind) {
+            this.micKind = kind;
+            try { localStorage.setItem('meetings.micKind', kind); } catch { /* private window */ }
+        },
+        kind() {
+            return recordingKind(this.preview);
+        },
+        setKind(kind) {
+            if (!this.preview?.id) return;
+            this.preview.meta = { ...(this.preview.meta || {}), kind };
+            api.post(`/library/transcriptions/${this.preview.id}`, { meta: { kind } });
+            if (kind === 'meeting' && !this.report) this.loadReport();
+        },
+        /** The tab picked on the page, while it still applies; a meeting opens on its report. */
+        tab: null,
+        hasNotes() {
+            return this.transcriptionMarkers(this.preview).length > 0 || this.transcriptionNotes(this.preview).trim() !== '';
+        },
+        currentTab() {
+            return openTab(this.tab, {
+                report: this.kind() === 'meeting',
+                transcript: this.kind() !== 'meeting',
+                speakers: this.kind() !== 'meeting' && this.speakers().length > 0,
+                notes: this.hasNotes(),
+            });
+        },
+        /** The tasks made from this meeting (lot 3), and who sees it. */
+        meetingTasks: [],
+        meetingSeeing: [],
+        taskDraft: null,
+        taskAssignees: [],
+        taskMenu: null,
+        isCreatingTask: false,
+        async loadMeetingTasks() {
+            const id = this.preview?.id;
+            if (!id) return;
+            try {
+                const response = await api.get(`/library/transcriptions/${id}/tasks`, {}, { errorHandler: false });
+                if (this.preview?.id !== id) return;
+                this.meetingTasks = response.data.data || [];
+                this.meetingSeeing = response.data.seeing || [];
+            } catch { /* the actions stay usable */ }
+        },
+        actionTask(action) {
+            return taskForAction(this.meetingTasks, action);
+        },
+        tasksWithoutAction() {
+            return otherTasks(this.meetingTasks, this.report?.actions);
+        },
+        taskStatus(status) {
+            return { todo: __('To do'), in_progress: __('In progress'), waiting: __('Waiting'), done: __('Done'), cancelled: __('Cancelled') }[status] || status;
+        },
+        reportActionGroups() {
+            return actionGroups(this.report?.actions, (voice) => this.speakerLabel(voice), __('Unassigned'));
+        },
+        actionDue(action) {
+            return action.due ? new Date(`${action.due}T12:00:00`).toLocaleDateString() : '';
+        },
+        projects() {
+            return this.workFolders.filter((folder) => folder.type === 'project');
+        },
+        /** The projects to choose from, « My tasks » having its own line at the top. */
+        // One's own folder has its line at the top, under its names old and new (« Personal » since 09/11).
+        otherProjects(mine) {
+            const names = [].concat(mine);
+
+            return this.projects().filter((folder) => !names.includes(folder.name));
+        },
+        /** A task to write, from an action of the report, with who the meeting says it falls to. */
+        actionDraft(action) {
+            return {
+                action: action.key,
+                at: action.at,
+                title: action.title,
+                // The date picker holds a timestamp.
+                due_at: action.due ? String(Date.parse(`${action.due}T00:00:00Z`) / 1000) : '',
+                priority: 'normal',
+                assignee_id: '',
+                wanted: (action.voice && this.speakerMember(action.voice)) || null,
+            };
+        },
+        openTaskWindow(draft, name) {
+            this.taskDraft = { folder_id: '', ...draft };
+            this.taskAssignees = [];
+            this.taskMenu = null;
+            this.fetchWorkFolders();
+            window.modal.open(name);
+        },
+        openMeetingTask(action) {
+            this.openTaskWindow(this.actionDraft(action), 'meeting-task-modal');
+        },
+        /** The actions without a task, to read over before they are made. */
+        missingActions() {
+            return (this.report?.actions || []).filter((action) => !this.actionTask(action));
+        },
+        openMeetingTasks() {
+            const rows = this.missingActions().map((action) => ({ ...this.actionDraft(action), checked: true }));
+            this.openTaskWindow({ rows }, 'meeting-tasks-modal');
+        },
+        /** Only the people who see the project can be given the task. */
+        async pickTaskFolder(id) {
+            const draft = this.taskDraft;
+            const tasks = draft.rows || [draft];
+            draft.folder_id = id;
+            tasks.forEach((task) => { task.assignee_id = ''; });
+            this.taskAssignees = [];
+            const response = await api.get(`/work-folders/${draft.folder_id}/tasks/assignees`);
+            this.taskAssignees = response.data.data || [];
+            tasks.forEach((task) => {
+                if (this.taskAssignees.some((person) => person.id === task.wanted?.id)) task.assignee_id = task.wanted.id;
+            });
+        },
+        /** The person's own project, made the first time (decision 2). */
+        // Found under a former name (« My tasks » until 09/11), the folder is kept and renamed.
+        async pickMyTasks(name, former = []) {
+            const draft = this.taskDraft;
+            const response = await api.post('/work-folders/my-tasks', { name, former });
+            const folder = response.data;
+            if (!this.workFolders.some((known) => known.id === folder.id)) this.workFolders = [...this.workFolders, folder];
+            await this.pickTaskFolder(folder.id);
+            const me = this.people.find((person) => person.me);
+            (draft.rows || [draft]).forEach((task) => {
+                if (me && !task.assignee_id) task.assignee_id = me.id;
+            });
+        },
+        /** A passage selected in the report or the transcript offers to make a task of it. */
+        selectionTask: null,
+        offerSelectionTask() {
+            const selection = window.getSelection();
+            const text = selection?.toString().trim();
+            if (!text || !selection.rangeCount) {
+                this.selectionTask = null;
+                return;
+            }
+            const box = selection.getRangeAt(0).getBoundingClientRect();
+            const place = selection.anchorNode?.parentElement;
+            const row = place?.closest('[data-start]');
+            this.selectionTask = {
+                text,
+                at: row ? this.getReadableDuration(Number(row.dataset.start)) : place?.closest('li, p')?.querySelector('a[href^="#t="]')?.textContent || '',
+                top: Math.max(8, box.top - 44),
+                left: box.left + box.width / 2,
+            };
+        },
+        openSelectionTask() {
+            const { text, at } = this.selectionTask;
+            this.selectionTask = null;
+            this.openTaskWindow({
+                excerpt: text,
+                at,
+                title: selectionTitle(text),
+                due_at: '',
+                priority: 'normal',
+                assignee_id: '',
+                wanted: null,
+            }, 'meeting-task-modal');
+        },
+        taskProjectName() {
+            return this.workFolders.find((folder) => folder.id === this.taskDraft?.folder_id)?.name || '';
+        },
+        taskAssigneeName() {
+            const person = this.taskAssignees.find((candidate) => candidate.id === this.taskDraft?.assignee_id);
+
+            return person ? person.name || person.email : '';
+        },
+        /** The linked member cannot see the project: the page says so rather than dropping them. */
+        taskWantedHidden() {
+            const draft = this.taskDraft;
+
+            return Boolean(draft?.folder_id && draft.wanted && this.taskAssignees.length
+                && !this.taskAssignees.some((person) => person.id === draft.wanted.id));
+        },
+        /** Decision 5: the task keeps its text, the link to the meeting stays closed to them. */
+        taskMeetingClosed() {
+            const id = this.taskDraft?.assignee_id;
+
+            return Boolean(id && !this.meetingSeeing.includes(id));
+        },
+        taskPersonName(id) {
+            const person = this.taskAssignees.find((candidate) => candidate.id === id);
+
+            return person ? person.name || person.email : '';
+        },
+        chosenRows() {
+            return (this.taskDraft?.rows || []).filter((row) => row.checked && row.title.trim());
+        },
+        /** Decision 5, said once for the whole list. */
+        rowsMeetingClosed() {
+            return this.chosenRows().some((row) => row.assignee_id && !this.meetingSeeing.includes(row.assignee_id));
+        },
+        postMeetingTask(folderId, task) {
+            const source = __('From the meeting “:title”').replace(':title', this.preview.title || '');
+            const link = `[${source}${task.at ? ` · ${task.at}` : ''}](/app/transcriber/${this.preview.id})`;
+
+            return api.post(`/work-folders/${folderId}/tasks`, {
+                title: task.title.trim(),
+                description: task.excerpt ? `> ${task.excerpt.replace(/\s*\n\s*/g, ' ')}\n\n${link}` : link,
+                priority: task.priority,
+                due_at: task.due_at || null,
+                assignee_id: task.assignee_id || null,
+                metadata: { meeting_id: this.preview.id, meeting_action: task.action, meeting_at: task.at },
+            });
+        },
+        /** One by one: a row made is unchecked, so trying again never makes it twice. */
+        async createMeetingTasks() {
+            const draft = this.taskDraft;
+            const rows = this.chosenRows();
+            if (!draft?.folder_id || !rows.length || this.isCreatingTask) return;
+            this.isCreatingTask = true;
+            try {
+                for (const row of rows) {
+                    await this.postMeetingTask(draft.folder_id, row);
+                    row.checked = false;
+                }
+                window.modal.close();
+                toast.success(rows.length === 1 ? __('Task created.') : __(':count tasks created.').replace(':count', rows.length));
+                this.taskDraft = null;
+            } finally {
+                this.isCreatingTask = false;
+                this.loadMeetingTasks();
+            }
+        },
+        async createMeetingTask() {
+            const draft = this.taskDraft;
+            if (!draft?.folder_id || !draft.title.trim() || this.isCreatingTask) return;
+            this.isCreatingTask = true;
+            try {
+                await this.postMeetingTask(draft.folder_id, draft);
+                window.modal.close();
+                toast.success(__('Task created.'));
+                this.taskDraft = null;
+                this.loadMeetingTasks();
+            } finally {
+                this.isCreatingTask = false;
+            }
+        },
+        reportHtml() {
+            return linkTimes(reportNotes(this.report?.markdown, this.report?.heading));
+        },
+        /** The time in the report that is playing, and what it reads at rest. */
+        playingTime: null,
+        /** A time in the report plays its moment; clicked again, it stops. */
+        playReportTime(event) {
+            const link = event.target.closest('a[href^="#t="]');
+            if (!link) return;
+            event.preventDefault();
+            const wave = this.$refs.previewWave;
+            if (this.playingTime?.link === link) {
+                wave?.wave?.pause();
+                return;
+            }
+            this.stopReportTime();
+            this.playingTime = { link, label: link.textContent };
+            link.toggleAttribute('data-playing', true);
+            const seconds = Number(link.getAttribute('href').slice(3));
+            wave?.playAt(seconds);
+            this.revealMoment(seconds);
+        },
+        /** The meeting's panel (31/10): the transcript beside the report, opened on a meeting. */
+        panelTab: 'transcript',
+        transcriptSearch: '',
+        meetingPanelOpen: false,
+        audioSpeed: 1,
+        /** The panel's chat (01/11): the report's own conversation, with what it is to send once it is there. */
+        meetingChat: null,
+        chatRequest: null,
+        async openMeetingChat(request = null) {
+            if (!this.report) return;
+            this.panelTab = 'portia';
+            sidebar.open('meeting');
+            if (request) this.chatRequest = request;
+            if (this.meetingChat) {
+                this.sendChatRequest();
+                return;
+            }
+            const report = this.report.id;
+            const response = await api.post(`/editor/documents/${report}/conversation`, {});
+            if (this.report?.id === report) this.meetingChat = response.data;
+        },
+        sendChatRequest() {
+            if (!this.chatRequest) return;
+            window.dispatchEvent(new CustomEvent('editor-ask-chat', { detail: { prompt: this.chatRequest, send: true } }));
+            this.chatRequest = null;
+        },
+        portiaActions() {
+            return (this.report?.actions || []).filter((action) => action.portia !== false);
+        },
+        /** Fireflies' Create: the action, written out for the assistant, the meeting in its context. */
+        handToPortia(action) {
+            const person = action.who ? __('For: :who').replace(':who', action.who) : '';
+            const due = action.due ? __('Due: :date').replace(':date', this.actionDue(action)) : '';
+            this.openMeetingChat([
+                __('Do this action from the meeting “:title”: :action').replace(':title', this.preview?.title || '').replace(':action', action.title),
+                ...(action.details || []),
+                [person, due].filter(Boolean).join(' · '),
+                __('Work from the report and the transcript. Put what you make in a new document, not in the report. Invent no address, price or name: leave a mark to fill in. If part of it takes a person or a tool you do not have, say so and prepare the rest.'),
+            ].filter(Boolean).join('\n\n'));
+        },
+        shownSegments() {
+            return matchingSegments(this.preview?.content?.segments, this.transcriptSearch);
+        },
+        showPlayer() {
+            return Boolean(this.preview) && !this.isProcessing && !this.isRecording && !this.file;
+        },
+        wideScreen() {
+            return window.matchMedia('(min-width: 64rem)').matches;
+        },
+        toggleMeetingPanel() {
+            sidebar.toggle('meeting');
+        },
+        closeMeetingPanel() {
+            sidebar.close();
+        },
+        /** Opens the panel on a meeting, unless the person closed it. */
+        followMeeting() {
+            let closed = false;
+            try { closed = localStorage.getItem('meetings.panel') === 'closed'; } catch { /* no storage */ }
+            if (this.preview && this.kind() === 'meeting') {
+                if (!closed && this.wideScreen()) sidebar.open('meeting');
+            } else if (sidebar.isOpen('meeting')) {
+                sidebar.close();
+            }
+        },
+        /** The transcript comes to the moment asked for. */
+        revealMoment(seconds) {
+            this.panelTab = 'transcript';
+            this.transcriptSearch = '';
+            this.viewSegments = true;
+            if (this.wideScreen()) sidebar.open('meeting');
+            this.$nextTick(() => {
+                const list = this.$refs.transcriptList;
+                const rows = [...(list?.querySelectorAll('[data-start]') || [])];
+                const start = segmentAt(rows.map((row) => Number(row.dataset.start)), seconds);
+                rows.find((row) => Number(row.dataset.start) === start)?.scrollIntoView({ block: 'center' });
+            });
+        },
+        skipAudio(seconds) {
+            this.$refs.previewWave?.wave?.skip(seconds);
+        },
+        cycleSpeed() {
+            const speeds = [1, 1.25, 1.5, 2];
+            this.audioSpeed = speeds[(speeds.indexOf(this.audioSpeed) + 1) % speeds.length];
+            this.$refs.previewWave?.wave?.setPlaybackRate(this.audioSpeed);
+        },
+        stopReportTime() {
+            if (!this.playingTime) return;
+            this.playingTime.link.toggleAttribute('data-playing', false);
+            this.playingTime.link.textContent = this.playingTime.label;
+            this.playingTime = null;
+        },
+        playAt(seconds) {
+            this.stopReportTime();
+            this.$refs.previewWave?.playAt(seconds);
+        },
+        toSeconds(time) {
+            return secondsOf(time);
+        },
+        /** Wrong report? Written again, over the edits: the page has asked first. */
+        async rewriteReport() {
+            const id = this.preview?.id;
+            if (!id || this.writingReport === id) return;
+            window.modal.close();
+            const before = this.report?.markdown;
+            this.report = null;
+            this.writingReport = id;
+            try {
+                const response = await api.post(`/library/transcriptions/${id}/report`, { rewrite: true }, { errorHandler: false });
+                if (this.preview?.id === id) this.showReport(response.data);
+            } catch (error) {
+                if (await this.reportArrives(id, error, before)) return;
+                toast.error(__('The report could not be written.'));
+                if (this.preview?.id === id) this.loadReport();
+            } finally {
+                this.writingReport = null;
+            }
+        },
+        /**
+         * A long meeting takes longer than the web server waits, which then
+         * answers 504 while the report goes on being written: wait for it.
+         */
+        async reportArrives(id, error, before) {
+            if (![502, 504].includes(error?.response?.status)) return false;
+            for (let attempt = 0; attempt < 48; attempt += 1) {
+                await new Promise((resolve) => { setTimeout(resolve, 5000); });
+                if (this.preview?.id !== id) return true;
+                try {
+                    const response = await api.get(`/library/transcriptions/${id}/report`, {}, { errorHandler: false });
+                    if (response.data?.markdown !== before) {
+                        this.showReport(response.data);
+                        return true;
+                    }
+                } catch { /* not written yet */ }
+            }
+
+            return false;
+        },
+        async loadReport() {
+            const id = this.preview?.id;
+            if (!id || this.kind() !== 'meeting' || this.writingReport === id) return;
+            if (!this.report) this.reportState = 'loading';
+            try {
+                const response = await api.get(`/library/transcriptions/${id}/report`, {}, { errorHandler: false });
+                if (this.preview?.id === id) this.showReport(response.data);
+            } catch {
+                if (this.preview?.id === id) { this.report = null; this.reportState = 'none'; }
+            }
+        },
+        /** Written once for everyone who sees the meeting; its cost shows once written. */
+        async writeReport() {
+            const id = this.preview?.id;
+            if (!id || this.writingReport === id) return;
+            this.writingReport = id;
+            try {
+                const response = await api.post(`/library/transcriptions/${id}/report`, {}, { errorHandler: false });
+                if (this.preview?.id === id) this.showReport(response.data);
+            } catch (error) {
+                if (await this.reportArrives(id, error, undefined)) return;
+                if (this.preview?.id === id) this.reportState = 'none';
+                toast.error(__('The report could not be written.'));
+            } finally {
+                this.writingReport = null;
+            }
+        },
+        showReport(data) {
+            this.report = data?.id ? { id: data.id, markdown: data.markdown, cost: data.cost, actions: data.actions, heading: data.actions_heading } : null;
+            if (this.report) this.loadMeetingTasks();
+            this.reportState = this.report ? 'idle' : 'none';
+            // The meeting as the server has it now: the first names heard come with the report.
+            if (data?.meta) this.preview.meta = { ...(this.preview.meta || {}), ...data.meta };
         },
         guardLeaving() {
             // Hosted, the page around it guards leaving, for its own work and this recording alike (t24).
@@ -60,10 +548,11 @@ export function transcriberView() {
         isDeleting: false,
         isOpeningEditor: false,
         activeTranscriptionAction: null,
+        // « Ranger dans un projet » (lot 2 of « Projets »), the Library's window.
+        ...libraryWorkFolderLinkBindings(),
         workFolders: [],
         workFoldersLoaded: false,
         isLoadingWorkFolders: false,
-        isLinkingWorkFolder: false,
         isSavingWorkFolderMemory: false,
 
         preview: transcription,
@@ -94,10 +583,6 @@ export function transcriberView() {
         analyser: null,
         recordingTimer: null,
         animationFrame: null,
-        workFolderLink: {
-            folder_id: '',
-            title: '',
-        },
         workFolderMemory: {
             folder_id: '',
             title: '',
@@ -105,26 +590,89 @@ export function transcriberView() {
 
         /** A recording interrupted by a crash or a closed tab, found in this browser (t05). */
         recovered: null,
+        /**
+         * The copy of the recording on hand, forgotten once the server has it (27/10).
+         * undefined: none; null: a copy kept before copies had names.
+         */
+        backupId: undefined,
         async recover() {
             if (!this.recovered) return;
+            this.backupId = this.recovered.id;
             this.audioChunks = [this.recovered.blob];
             this.recordingMimeType = this.recovered.mimeType;
             this.recovered = null;
             this.finalizeRecording();
         },
         async discardRecovered() {
+            const id = this.recovered?.id ?? null;
             this.recovered = null;
-            await clearBackup();
+            await clearBackup(id);
         },
 
         init() {
             if (!transcription && !embedded) { readBackup().then((backup) => { this.recovered = backup; }); }
+            let shown = this.preview?.id;
             this.$watch('preview', (value) => {
                 // Update the item in the history list
                 if (value) {
                     this.$store.recents.upsert(value);
                 }
+                if (value?.id !== shown) {
+                    shown = value?.id;
+                    this.tab = null;
+                    this.report = null;
+                    this.meetingChat = null;
+                    if (this.panelTab === 'portia') this.panelTab = 'transcript';
+                    this.meetingTasks = [];
+                    this.reportState = 'idle';
+                    this.transcriptSearch = '';
+                    if (!embedded) {
+                        this.loadReport();
+                        this.followMeeting();
+                    }
+                }
             });
+            if (!embedded) {
+                this.loadReport();
+                this.meetingPanelOpen = sidebar.isOpen('meeting');
+                window.addEventListener('editor-document-agent-edit', (event) => {
+                    if (event.detail?.success && String(event.detail.document_id) === String(this.report?.id)) this.loadReport();
+                });
+                // A document or the details take the panel's place; closed, they give it back (01/11).
+                let shownPane = sidebar.isOpen() ? sidebar.key : null;
+                let goesBack = false;
+                window.addEventListener('sidebar-change', (event) => {
+                    const left = shownPane;
+                    shownPane = event.detail.open ? event.detail.key : null;
+                    this.meetingPanelOpen = shownPane === 'meeting';
+                    if (left === 'meeting' && shownPane && shownPane !== 'meeting') goesBack = true;
+                    if (left && left !== 'meeting' && !shownPane) {
+                        if (goesBack) sidebar.open('meeting');
+                        goesBack = false;
+                        return;
+                    }
+                    if (this.meetingPanelOpen) {
+                        goesBack = false;
+                        window.dispatchEvent(new Event('resize'));
+                    }
+                    try {
+                        if (this.meetingPanelOpen) localStorage.removeItem('meetings.panel');
+                        else if (!shownPane && this.preview && this.kind() === 'meeting') localStorage.setItem('meetings.panel', 'closed');
+                    } catch { /* no storage */ }
+                });
+                if (sidebar.hasPane('meeting')) {
+                    resizablePanel({
+                        handle: document.getElementById('sidebar-resizer'),
+                        property: '--sidebar-width',
+                        key: 'avatawork:meetings:panel-width',
+                        min: 360,
+                        free: 640,
+                        initial: 460,
+                        active: () => sidebar.isOpen('meeting'),
+                    });
+                }
+                this.followMeeting();
+            }
         },
 
         /** @param {File} file */
@@ -309,11 +857,13 @@ export function transcriberView() {
 
             this.recordingMimeType = mimeType;
 
-            if (!embedded) clearBackup();
+            // Its own copy: one recording no longer wipes another's, in this tab or another (27/10).
+            const backupId = embedded ? undefined : newRecordingId();
+            this.backupId = backupId;
             this.mediaRecorder.ondataavailable = (event) => {
                 if (event.data && event.data.size > 0) {
                     this.audioChunks.push(event.data);
-                    if (!embedded) saveChunk(mimeType, event.data);
+                    if (backupId) saveChunk(backupId, mimeType, event.data);
                 }
             };
 
@@ -708,15 +1258,22 @@ export function transcriberView() {
             try {
                 const formData = new FormData();
                 formData.append('file', this.file, this.file.name || 'capture.webm');
+                // The project chosen on the page (lot 2 of « Projets »).
+                Object.entries(studioProjectField(Alpine.store('studioProject'))).forEach(([key, value]) => formData.append(key, value));
 
                 const response = await api.post('/ai/transcriptions', formData);
                 let transcription = await response.json();
                 // Received by the server: the copy kept in this browser is no longer needed.
-                clearBackup();
+                if (this.backupId !== undefined) clearBackup(this.backupId);
+                this.backupId = undefined;
                 let captureMetaSaved = true;
+                // An online meeting is a meeting; the microphone records what was chosen; an import is guessed (29/10).
+                const kind = this.captureMode === 'online' ? 'meeting'
+                    : (this.captureMode === 'mic' ? this.micKind : recordingKind(transcription));
 
-                if (this.captureMarkers.length || this.captureNotes.trim()) {
+                if (this.captureMarkers.length || this.captureNotes.trim() || typeof this.onGenerated !== 'function') {
                     const meta = {
+                        kind,
                         notes: this.captureNotes,
                         markers: JSON.stringify(this.captureMarkers),
                     };
@@ -748,6 +1305,8 @@ export function transcriberView() {
                 } else {
                     this.$store.recents.add(transcription);
                     this.select(transcription);
+                    // A meeting's report is written as soon as it is transcribed (decision 1, 29/10).
+                    if (kind === 'meeting' && !transcription.is_temporary) this.writeReport();
                 }
 
                 if (el?.reset) {
@@ -826,19 +1385,6 @@ export function transcriberView() {
                 });
         },
 
-        openWorkFolderLink(transcription) {
-            if (!transcription?.id) {
-                return;
-            }
-
-            this.workFolderLink = {
-                folder_id: '',
-                title: transcription.title || __('Untitled resource'),
-            };
-            this.fetchWorkFolders();
-            window.modal.open('link-work-folder-modal');
-        },
-
         openWorkFolderMemoryModal(transcription) {
             if (!transcription?.id) {
                 return;
@@ -869,32 +1415,6 @@ export function transcriberView() {
                 });
         },
 
-        linkWorkFolder(transcription) {
-            if (
-                this.isLinkingWorkFolder
-                || !transcription?.id
-                || !this.workFolderLink.folder_id
-                || !this.workFolderLink.title
-            ) {
-                return;
-            }
-
-            this.isLinkingWorkFolder = true;
-
-            api.post(`/work-folders/${this.workFolderLink.folder_id}/links`, {
-                type: 'library_item',
-                resource_id: transcription.id,
-                title: this.workFolderLink.title,
-            })
-                .then(() => {
-                    window.modal.close();
-                    toast.success(__('Item linked to the folder.'));
-                })
-                .finally(() => {
-                    this.isLinkingWorkFolder = false;
-                });
-        },
-
         saveWorkFolderMemory(transcription) {
             if (
                 this.isSavingWorkFolderMemory
@@ -913,10 +1433,10 @@ export function transcriberView() {
             }, { errorHandler: false })
                 .then(() => {
                     window.modal.close();
-                    toast.success(__('Summary saved to the folder’s memory.'));
+                    toast.success(__('Summary added to « Good to know ».'));
                 })
                 .catch(() => {
-                    toast.error(__('Couldn’t save the summary to the folder’s memory.'));
+                    toast.error(__('Couldn’t add the summary to « Good to know ».'));
                 })
                 .finally(() => {
                     this.isSavingWorkFolderMemory = false;

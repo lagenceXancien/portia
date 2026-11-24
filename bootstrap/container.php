@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Access\Domain\ValueObjects\AccessPolicyMode;
 use Dotenv\Dotenv;
 use Easy\Container\Container;
 use Shared\Infrastructure\Config\Config;
@@ -10,6 +11,7 @@ use Shared\Infrastructure\Config\EnvironmentBoolean;
 use Shared\Infrastructure\Config\ModelRegistryStorageGuard;
 use Shared\Infrastructure\Config\ProviderWebhookConfigurationGuard;
 use Shared\Infrastructure\Config\ProviderRemoteAssetConfigurationGuard;
+use Shared\Infrastructure\Config\ProductionAccessPolicyGuard;
 use Shared\Infrastructure\Config\ProductionConfigurationGuard;
 use Shared\Infrastructure\Config\ProductionDatabaseGuard;
 use Shared\Infrastructure\Performance\PerformanceRecorder;
@@ -89,6 +91,14 @@ if ($sqliteException !== null) {
     $databaseGuard->trace($sqliteException, $rootDir . '/var/log', $today);
 }
 
+// Sharing ignored in production (shadow) is allowed for a rollback, but
+// reported once a day.
+$accessGuard = new ProductionAccessPolicyGuard();
+$accessWarning = $accessGuard->warning($environment, AccessPolicyMode::current());
+if ($accessWarning !== null) {
+    $accessGuard->trace($accessWarning, $rootDir . '/var/log', $today);
+}
+
 // Load configuration.
 $config = new Config();
 
@@ -111,7 +121,6 @@ $config->set('dirs', [
     'webroot' => $webroot,
     'cache' => $runtimeDir . '/cache',
     'log' => $runtimeDir . '/log/',
-    'watch_workflows' => $runtimeDir . '/watch-workflows',
     'src' => $rootDir . '/src',
     'views' => $rootDir . '/resources/views',
     'uploads' => $authenticatedHarness ? $runtimeDir . '/uploads' : $webroot . '/uploads',
@@ -136,10 +145,6 @@ $config->set('performance', [
         1.0,
         $rumSampleRate === false ? ($environment === 'prod' ? 0.10 : 1.0) : (float) $rumSampleRate,
     )),
-    'work_folder_overview_enabled' => EnvironmentBoolean::read(
-        'WORK_FOLDER_OVERVIEW_ENABLED',
-        true,
-    ),
 ]);
 $config->set('security', [
     // Critical integration surfaces remain fail-closed until their dedicated

@@ -66,7 +66,8 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
         private \AgentWork\Application\MissionDeliverableSharing $deliverables,
         private ?AgentDefinitions $agentDefinitions = null, private ?\AgentWork\Application\AgentSchedules $schedules = null,
         private ?\AgentWork\Application\AgentConnectors $connectors = null, private ?\AgentWork\Application\RoutineTemplates $templates = null,
-        private ?\AgentWork\Application\MissionMedia $media = null, private ?\AgentWork\Application\McpForAgents $mcp = null) {}
+        private ?\AgentWork\Application\MissionMedia $media = null, private ?\AgentWork\Application\McpForAgents $mcp = null,
+        private ?\WorkFolder\Domain\Repositories\WorkFolderTaskRepositoryInterface $tasks = null) {}
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         try {
@@ -115,7 +116,9 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
             if (str_ends_with($path, '/mandates')) { return $this->json($post ? (new \AgentWork\Application\MissionMandates($this->store))->create($ws, (string) $user->getId(), $input, $key) : ['data' => array_values(array_filter(iterator_to_array($this->store->all('mandate', $ws), false), fn ($r) => $r['owner_id'] === (string) $user->getId()))]); }
             // Les connecteurs qu'une routine peut proposer, et ceux que la personne a déjà connectés.
             // Les modèles de routine préparés par l'admin, que cet espace peut utiliser.
-            if (str_ends_with($path, '/routine-templates')) { return $this->json(['data' => $this->templates?->availableFor($workspace) ?? []]); }
+            if (str_ends_with($path, '/routine-templates')) {
+                return $this->json(['data' => $this->templates?->availableFor($workspace, $user) ?? []]);
+            }
             // Les dossiers qu'une routine peut recevoir, avec la règle de l'enregistrement.
             if (str_ends_with($path, '/missions/folders')) { return $this->json(['data' => $this->access->usableFolders($workspace, $user)]); }
             if (str_ends_with($path, '/connectors')) { return $this->json(['data' => $this->connectors?->offered($workspace, $user) ?? []]); }
@@ -152,7 +155,8 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                     $caughtUp = $previousStatus === 'catchup_pending';
                     $next = $caughtUp ? time() : (int) $trigger['next_at'];
                     while (!$caughtUp && $next <= time()) {
-                        $next = \AgentWork\Application\MissionSchedule::next($next, (int) $trigger['payload']['interval_seconds'], $trigger['payload']['timezone'] ?? 'UTC', $trigger['payload']['wall_time'] ?? null, $trigger['payload']['days'] ?? null);
+                        // With its monthly or quarterly rhythm: without it, « Resume » set it to the next day (27/10).
+                        $next = \AgentWork\Application\MissionSchedule::following($trigger['payload'], $next);
                     }
                     $trigger['next_at'] = $next;
                 } elseif ($trigger['status'] === 'active') { $trigger['next_at'] = PHP_INT_MAX; }
@@ -177,7 +181,7 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                         // « Utilise : … » là où l'on choisit un Agent (28/09, t22) : ses connexions MCP pour cette personne.
                         fn ($agent) => $agent + ['mcp_connections' => ($agent['mcp']['accepts'] ?? false) === true && $this->mcp
                             ? $this->mcp->namesForAgent($ws, (string) $user->getId(), $agent['id']) : []],
-                        $this->agentDefinitions?->availableFor($workspace) ?? []) : [],
+                        $this->agentDefinitions?->availableFor($workspace, $user) ?? []) : [],
                     'can_publish_platform' => $user->getRole() === \User\Domain\ValueObjects\Role::ADMIN,
                     'can_review_privacy' => $workspace->getOwner()->getId()->equals($user->getId()),
                 ]);
@@ -196,7 +200,17 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                 $offset = max(0, (int) ($request->getQueryParams()['offset'] ?? 0));
                 $conversation = trim((string) ($request->getQueryParams()['conversation'] ?? '')) ?: null;
                 $rows = $this->service->visible($workspace, $user, $offset, mb_substr((string) ($request->getQueryParams()['q'] ?? ''), 0, 200), 51,
-                    (string) ($request->getQueryParams()['without_chat'] ?? '') === '1', $conversation);
+                    (string) ($request->getQueryParams()['without_chat'] ?? '') === '1', $conversation,
+                    (string) ($request->getQueryParams()['waiting'] ?? '') === '1', (string) ($request->getQueryParams()['at_work'] ?? '') === '1');
+                // « Agents at work » (A.1.3) names each work's project.
+                if ((string) ($request->getQueryParams()['at_work'] ?? '') === '1') {
+                    $folders = array_column($this->access->usableFolders($workspace, $user), 'name', 'id');
+                    foreach ($rows as &$row) {
+                        $row['folder'] = null;
+                        foreach ($row['sources'] as $source) { if (($source['type'] ?? '') === 'work_folder' && isset($folders[$source['id'] ?? ''])) { $row['folder'] = $folders[$source['id']]; break; } }
+                    }
+                    unset($row);
+                }
                 // Le panneau « Livrables » d'une conversation lit ses documents
                 // sans ouvrir chaque demande une à une.
                 if ($conversation !== null) {
@@ -206,6 +220,9 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                 return $this->json(['data' => array_slice($rows, 0, 50), 'next_offset' => count($rows) > 50 ? $offset + 50 : null]);
             }
             $mission = $this->store->get($missionId, $ws);
+            if ($request->getAttribute('operationAction') === 'answer') {
+                return $this->answer($mission, (string) $request->getAttribute('operationId'), $workspace, $user, $input);
+            }
             $stopping = in_array($request->getAttribute('action'), ['cancel', 'delete', 'resume'], true);
             $this->access->assert($mission, $workspace, $user, $stopping, !$stopping);
             if (str_ends_with($path, '/commands')) {
@@ -253,15 +270,9 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                 });
             }
             if ($operationId = $request->getAttribute('operationId')) {
-                $this->access->assert($mission, $workspace, $user, true);
+                $this->access->assertResponder($mission, $workspace, $user);
                 $operation = $this->store->get($operationId, $ws);
                 if ($operation['parent_id'] !== $missionId) { throw new MissionException('operation_not_found', 404); }
-                if ($request->getAttribute('operationAction') === 'answer') {
-                    $this->operations->answer($operation, (string) $user->getId(), (string) ($input['fingerprint'] ?? ''),
-                        is_array($input['selected'] ?? null) ? $input['selected'] : [], (string) ($input['text'] ?? ''),
-                        is_array($input['more'] ?? null) ? $input['more'] : []);
-                    return $this->json(['status' => 'answered']);
-                }
                 // Le coût de la version modifiée, avant de l'autoriser (27/09).
                 if ($request->getAttribute('operationAction') === 'estimate') {
                     $tools = $mission['payload']['configuration']['profile']['tools'] ?? [];
@@ -269,7 +280,9 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                     return $this->json(['estimated_credits' => $this->estimated($mission, $tools[$operation['payload']['name']]['handler'] ?? '', $edited)]);
                 }
                 $this->operations->approve($operation, (string) $user->getId(), (string) ($input['fingerprint'] ?? ''),
-                    ($input['approve'] ?? false) === true, (string) ($input['reason'] ?? ''), ($input['always'] ?? false) === true,
+                    ($input['approve'] ?? false) === true, (string) ($input['reason'] ?? ''),
+                    // « Always » is a standing rule on someone's Agent: its owner's call, not the team's (A.1.4).
+                    ($input['always'] ?? false) === true && $mission['owner_id'] === (string) $user->getId(),
                     is_array($input['arguments'] ?? null) ? $input['arguments'] : null);
                 return $this->json(['status' => 'accepted']);
             }
@@ -279,12 +292,18 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
             // accepté, et il rend l'autorisation lisible sans identifiant technique.
             $tools = $mission['payload']['configuration']['profile']['tools'] ?? [];
             $operations = array_map(fn ($o) => ['id' => $o['id'], 'status' => $o['status'], 'name' => $o['payload']['name'],
-                'label' => $o['payload']['label'] ?? $tools[$o['payload']['name']]['label'] ?? null, 'native_provider' => $o['payload']['native_provider'] ?? null,
+                // A change through the door reads as the Agent described it (« Ajouter une note au projet… »), not « write in portia » (lot 4, 15/11).
+                'label' => $o['payload']['label'] ?? (in_array($o['payload']['name'], [\AgentWork\Application\MissionTools::WRITE, \AgentWork\Application\MissionTools::CONFIRM], true)
+                    && trim((string) ($o['payload']['arguments']['what'] ?? '')) !== '' ? mb_substr(trim((string) $o['payload']['arguments']['what']), 0, 140) : null)
+                    ?? $tools[$o['payload']['name']]['label'] ?? \AgentWork\Application\MissionTools::DOOR_LABELS[$o['payload']['name']] ?? null, 'native_provider' => $o['payload']['native_provider'] ?? null,
                 'arguments' => $this->presentable($o['payload']['edited_arguments'] ?? $o['payload']['arguments'] ?? []),
                 'raw_arguments' => $o['status'] === 'waiting_approval' ? ($o['payload']['arguments'] ?? []) : null, 'edited' => isset($o['payload']['edited_arguments']), 'context' => $o['payload']['context'] ?? [], 'fingerprint' => $o['payload']['fingerprint'], 'result' => $o['payload']['result'],
                 // Ce que l'accord va coûter : « Autoriser » sur un plan vidéo ne disait pas ses ~460 crédits (recette 26/09).
                 'estimated_credits' => $o['status'] === 'waiting_approval' ? $this->estimated($mission, $tools[$o['payload']['name']]['handler'] ?? '', $o['payload']['arguments'] ?? []) : null], $this->store->list('operation', $ws, $missionId));
             return $this->json(MissionService::publicView($mission, (string) $user->getId()) + ['waiting_for' => $this->waitingFor($mission, $user),
+                // A.1.4 (22/11): the team answers too, and the card says whose turn it is.
+                'can_answer' => $mission['owner_id'] === (string) $user->getId() || $this->access->projectEditor($mission, $user),
+                'owner_name' => $this->access->ownerName($mission),
                 'events' => $this->store->events($missionId, (int) ($request->getQueryParams()['after'] ?? 0)),
                 'items' => array_column($this->store->list('item', $ws, $missionId), 'payload'), 'operations' => $operations,
                 // Une coupure se signale le temps du rattrapage, pas pour toujours : chaque reprise du flux en note une (30/09).
@@ -293,9 +312,45 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                 'attempts' => array_map(fn ($a) => ['id' => $a['id'], 'number' => $a['payload']['number'], 'status' => $a['status'], 'created_at' => $a['created_at']], $this->store->list('attempt', $ws, $missionId)),
                 'artifacts' => array_map(fn ($artifact) => $this->deliverables->view($artifact, $user), $this->store->list('artifact', $ws, $missionId)),
                 // Tout ce que l'Agent a créé en chemin, montré dans le chat (26/09).
-                'creations' => $this->media?->creations($mission) ?? []]);
+                'creations' => $this->media?->creations($mission) ?? [],
+                // Its plan, ticked as it goes, at the head of its card (A.1.1, 22/11): empty when it keeps none.
+                'plan' => array_map(static fn (array $step): array => ['label' => $step['label'], 'status' => $step['status'], 'note' => $step['note']],
+                    (new \AgentWork\Application\MissionPlans($this->store))->of($missionId, $ws)['steps'] ?? [])]);
         } catch (MissionException $error) { return new JsonResponse(['code' => $error->reason, 'message' => $error->reason], StatusCode::from($error->httpStatus)); }
     }
+    /**
+     * An Agent's question answered: by the work's owner, or (17/11) by the person a process step's question
+     * was given to as a task, for this answer alone. The task closes with it; a question already closed says so.
+     */
+    private function answer(array $mission, string $operationId, WorkspaceEntity $workspace, UserEntity $user, array $input): ResponseInterface
+    {
+        $question = $this->store->byKey(\Presentation\Services\ProcessSteps::AGENT_QUESTION, (string) $workspace->getId(), $operationId);
+        $question = $question !== null && $question['parent_id'] === $mission['id'] && $this->tasks !== null ? $question : null;
+        $assignee = false;
+        if ($question !== null) {
+            try {
+                $task = $this->tasks->ofId(new \Shared\Domain\ValueObjects\Id((string) ($question['payload']['task_id'] ?? '')));
+                $assignee = $task->getAssignee()?->getId()->equals($user->getId()) === true;
+            } catch (\Throwable) {
+                $assignee = false;
+            }
+        }
+        if (!$assignee) { $this->access->assertResponder($mission, $workspace, $user); }
+        $operation = $this->store->get($operationId, (string) $workspace->getId());
+        if ($operation['parent_id'] !== $mission['id']) { throw new MissionException('operation_not_found', 404); }
+        if ($assignee && ($operation['status'] !== 'waiting_answer' || $question['status'] === 'done')) {
+            if ($question['status'] !== 'done') { \Presentation\Services\ProcessSteps::closeQuestion($this->tasks, $this->store, $question, $operation['status'] === 'done'); }
+            return $this->json(['status' => 'closed']);
+        }
+        $this->operations->answer($operation, (string) $user->getId(), (string) ($input['fingerprint'] ?? ''),
+            is_array($input['selected'] ?? null) ? $input['selected'] : [], (string) ($input['text'] ?? ''),
+            is_array($input['more'] ?? null) ? $input['more'] : []);
+        if ($question !== null && $question['status'] !== 'done') {
+            \Presentation\Services\ProcessSteps::closeQuestion($this->tasks, $this->store, $this->store->get($question['id']), true);
+        }
+        return $this->json(['status' => 'answered']);
+    }
+
     /**
      * Le travail qui occupe la place quand celui-ci attend son tour : « attend son tour »
      * ne disait pas qui, et un travail en pause depuis 6 h bloquait sans qu'on le sache (25/09).
@@ -314,6 +369,11 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
      */
     private function presentable(array $arguments): array
     {
+        // A change through the door shows what it writes, not its method and address: its sentence is the card's title.
+        if (isset($arguments['what'], $arguments['method'], $arguments['path'])) {
+            return $this->named(is_array($arguments['body'] ?? null) ? $arguments['body'] : []);
+        }
+        $arguments = $this->named($arguments);
         if (is_string($arguments['model'] ?? null)) {
             $arguments['model'] = $this->media?->modelName($arguments['model']) ?? preg_replace('#^[a-z0-9-]+-ai/#', '', $arguments['model']);
         }
@@ -330,6 +390,27 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
         }
         return $arguments;
     }
+    /**
+     * Ids read as names on the card (15/11 bench: « assignee id 019f… », « parent id », « company id »): one Portia
+     * names (a person, a folder, a document) shows by its name; one it cannot name is left out of the card.
+     */
+    private function named(array $arguments): array
+    {
+        $named = [];
+        foreach ($arguments as $key => $value) {
+            $isId = is_string($key) && preg_match('/(^|_)ids?$/', $key) === 1;
+            if (!$isId || !is_string($value) || preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $value) !== 1) {
+                $named[$key] = $value;
+                continue;
+            }
+            $name = $this->access->nameOf($value);
+            if ($name !== null && $name !== '') {
+                $named[preg_replace('/_?ids?$/', '', $key) ?: $key] = $name;
+            }
+        }
+        return $named;
+    }
+
     /** Le nom d'un outil natif et ce qui se dit de ses arguments ; le contenu d'un fichier écrit ne voyage pas. */
     private static function toolSummary(array $item): ?array
     {

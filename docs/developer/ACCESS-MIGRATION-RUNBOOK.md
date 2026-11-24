@@ -2,6 +2,8 @@
 
 Ce runbook accompagne `Version44500` pour MySQL et SQLite. La migration est additive : elle crée les grants, la fermeture des dossiers, le rapport d’anomalies, les relations de contenance formelles et les colonnes de corbeille. Ne supprimer aucun ancien champ de visibilité pendant ce déploiement.
 
+> Depuis le 21/10/2026, `enforce` est la valeur par défaut : un serveur sans `ACCESS_POLICY_MODE`, ou avec une valeur vide ou mal écrite, applique les partages. `shadow` ne s’obtient qu’en l’écrivant explicitement, le temps d’une migration ou d’un retour arrière. En `shadow`, chaque membre d’un espace lit et modifie tous les dossiers de cet espace.
+
 ## 1. Préparation
 
 1. Sauvegarder la base et vérifier une restauration sur un environnement isolé.

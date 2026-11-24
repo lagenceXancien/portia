@@ -91,12 +91,31 @@ final class AccessDecisionServiceTest extends TestCase
         self::assertSame(AccessRole::MANAGER, $decision->role);
     }
 
+    public function testAReaderOnlyReadsWhatIsSharedButKeepsWhatTheyCreated(): void
+    {
+        // Trou n°5 : le rôle limite ce qu'on reçoit par partage, pas ce qu'on a créé.
+        [$owner, $workspace] = Fixtures::userAndWorkspace();
+        $reader = $this->member('reader@example.test', $workspace);
+        $shared = Fixtures::document($workspace, $owner, 'Shared');
+        $own = Fixtures::document($workspace, $reader, 'Own');
+        $memberships = $this->createMock(\Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface::class);
+        $memberships->method('findForWorkspaceAndUser')->willReturn(new \Workspace\Domain\Entities\WorkspaceMembershipEntity(
+            $workspace, $reader, \Workspace\Domain\ValueObjects\WorkspaceMembershipRole::VIEWER,
+        ));
+        $service = $this->service([
+            $this->grant($workspace, ResourceType::LIBRARY_ITEM, $shared, PrincipalType::USER, $reader, AccessRole::MANAGER, $owner),
+        ], $memberships);
+
+        self::assertSame(AccessRole::VIEWER, $service->decide($reader, $shared)->role);
+        self::assertSame(AccessRole::OWNER, $service->decide($reader, $own)->role);
+    }
+
     public function testRecursiveFolderInheritanceAndWorkspaceOwnerManagerRole(): void
     {
         [$workspaceOwner, $workspace] = Fixtures::userAndWorkspace();
         $resourceOwner = $this->member('resource-owner@example.test', $workspace);
         $colleague = $this->member('inheritance@example.test', $workspace);
-        $client = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Hidden client', $resourceOwner);
+        $client = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Hidden client', $resourceOwner);
         $project = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Shared project', $resourceOwner))
             ->setParent($client);
         $document = Fixtures::document($workspace, $resourceOwner, 'Inherited document')
@@ -204,7 +223,7 @@ final class AccessDecisionServiceTest extends TestCase
     }
 
     /** @param list<ResourceAccessGrantEntity> $grants */
-    private function service(array $grants): AccessDecisionService
+    private function service(array $grants, ?\Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface $memberships = null): AccessDecisionService
     {
         $repository = $this->createMock(ResourceAccessGrantRepositoryInterface::class);
         $repository->method('ofResource')->willReturnCallback(
@@ -217,7 +236,7 @@ final class AccessDecisionServiceTest extends TestCase
             },
         );
 
-        return new AccessDecisionService($repository, new AccessResourceDescriptorFactory());
+        return new AccessDecisionService($repository, new AccessResourceDescriptorFactory(), memberships: $memberships);
     }
 
     private function grant(

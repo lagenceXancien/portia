@@ -36,12 +36,13 @@ final class RoutineTemplates
 
     /**
      * Ceux qu'un espace peut utiliser : sans Agent imposé, ou avec un Agent
-     * ouvert à cet espace et automatisable.
+     * ouvert à cet espace et automatisable. With a person, only the Agents opened to them (27/10):
+     * a template showed an Agent its launch would refuse.
      */
-    public function availableFor(WorkspaceEntity $workspace): array
+    public function availableFor(WorkspaceEntity $workspace, ?UserEntity $user = null): array
     {
         $agents = [];
-        foreach ($this->agents?->availableFor($workspace) ?? [] as $agent) {
+        foreach ($this->agents?->availableFor($workspace, $user) ?? [] as $agent) {
             if (($agent['automation']['enabled'] ?? false) === true) { $agents[$agent['id']] = true; }
         }
         return array_values(array_filter($this->all(), static fn (array $t) => ($t['agent_id'] ?? null) === null || isset($agents[$t['agent_id']])));
@@ -101,9 +102,13 @@ final class RoutineTemplates
             throw new MissionException('invalid_routine_template', 422);
         }
         $weekday = max(1, min(7, (int) ($schedule['weekday'] ?? 1)));
+        // Trou n°11: a monthly or quarterly template keeps its day, 1 to 28 or 0 for the month's last.
+        $monthDay = max(0, min(28, (int) ($schedule['month_day'] ?? 1)));
+        $monthly = in_array($every, ['month', 'quarter'], true);
 
         return ['name' => $name, 'description' => $description, 'task' => $task, 'agent_id' => $agent !== '' ? $agent : null, 'icon' => $icon,
-            'schedule' => ['every' => $every, 'time' => $time] + ($every === 'week' ? ['weekday' => $weekday] : []),
+            'schedule' => ['every' => $every, 'time' => $time] + ($every === 'week' ? ['weekday' => $weekday] : [])
+                + ($monthly ? ['month_day' => $monthDay] : []),
             'connectors' => array_values(array_unique($connectors)), 'notify_only_when' => ($input['notify_only_when'] ?? false) === true];
     }
 }

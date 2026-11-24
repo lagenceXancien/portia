@@ -35,6 +35,24 @@ final class NotificationRequestsTest extends TestCase
         $mission['payload']['context_revoked'] = true;
         self::assertSame([], MissionNotificationRequests::current($mission, [$b]));
     }
+    public function testARoutineWaitingForAnApprovalAlwaysWritesToItsOwner(): void
+    {
+        // A routine run has no e-mail by default (its end is told by the routine notice),
+        // but only its owner can unblock an approval: that one is always sent (n°2, 21/10).
+        $routine = ['id' => 'run', 'status' => 'waiting_approval', 'payload' => ['notify_email' => false, 'attempt_id' => 'attempt', 'configuration' => ['unattended' => true]]];
+        $op = ['id' => 'op', 'status' => 'waiting_approval', 'payload' => ['fingerprint' => 'v1']];
+        self::assertCount(1, MissionNotificationRequests::current($routine, [$op]));
+
+        $routine['status'] = 'succeeded';
+        self::assertSame([], MissionNotificationRequests::current($routine, [$op]), 'la fin reste dite par l’avis de la routine');
+        $chat = ['id' => 'chat', 'status' => 'waiting_approval', 'payload' => ['notify_email' => false, 'attempt_id' => 'attempt', 'configuration' => ['unattended' => false]]];
+        // 22/11 « À vous »: one watched from the Chat is told too, its e-mail held 30 minutes.
+        self::assertSame([MissionNotificationRequests::MAIL_AFTER], array_column(MissionNotificationRequests::current($chat, [$op]), 'mail_after'));
+        self::assertSame([0], array_column(MissionNotificationRequests::current(['status' => 'waiting_approval'] + $routine, [$op]), 'mail_after'), 'a routine mails at once');
+        $chat['status'] = 'succeeded';
+        self::assertSame([], MissionNotificationRequests::current($chat, [$op]), 'its end is seen on screen');
+    }
+
     public function testOldActionAndOldAttemptBecomeObsolete(): void
     {
         $mission = ['id' => 'mission', 'status' => 'waiting_budget', 'payload' => ['notify_email' => true, 'credit_cap' => 20]];

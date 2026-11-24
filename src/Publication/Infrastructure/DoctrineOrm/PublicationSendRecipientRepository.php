@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Publication\Infrastructure\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Publication\Domain\Entities\PublicationSendEntity;
@@ -35,7 +36,7 @@ class PublicationSendRecipientRepository extends AbstractRepository implements P
 
         return $this->filter(static function ($qb) use ($id) {
             $qb->andWhere(self::ALIAS . '.send = :sendId')
-                ->setParameter('sendId', $id->getValue()->getBytes(), Types::STRING);
+                ->setParameter('sendId', $id->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 
@@ -55,7 +56,7 @@ class PublicationSendRecipientRepository extends AbstractRepository implements P
             ->select('COUNT(' . self::ALIAS . '.id.value)')
             ->where(self::ALIAS . '.send = :sendId')
             ->andWhere(self::ALIAS . '.status = :status')
-            ->setParameter('sendId', $id->getValue()->getBytes(), Types::STRING)
+            ->setParameter('sendId', $id->getValue()->getBytes(), ParameterType::BINARY)
             ->setParameter('status', $status->value, Types::STRING)
             ->getQuery()
             ->getSingleScalarResult();

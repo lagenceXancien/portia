@@ -1,0 +1,128 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Presentation\RequestHandlers\Api\Processes;
+
+use Easy\Http\Message\RequestMethod;
+use Easy\Router\Attributes\Route;
+use Presentation\AccessControls\Permission;
+use Presentation\Response\JsonResponse;
+use Presentation\Services\ProcessRuns;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Shared\Domain\ValueObjects\Id;
+use User\Domain\Entities\UserEntity;
+use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * A run's step answered (trou n°13): « approve » or « refuse » with its reason on an approval,
+ * « choose » an answer of a choice, « designate » a person (05/11), or « cancel » for the whole run,
+ * by whoever launched it or a manager.
+ */
+#[Route(path: '/runs/[uuid:id]/[approve|refuse|choose|designate|share|client|skip|ask|unask|add|fill|cancel:action]', method: RequestMethod::POST)]
+final class AnswerProcessStepRequestHandler extends ProcessesApi implements RequestHandlerInterface
+{
+    public function __construct(
+        private ProcessRuns $runs,
+        private WorkFolderRepositoryInterface $folders,
+        private ?\Presentation\Services\ProcessMailSender $mails = null,
+    ) {
+    }
+
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        /** @var WorkspaceEntity $workspace */
+        $workspace = $request->getAttribute(WorkspaceEntity::class);
+        /** @var UserEntity $user */
+        $user = $request->getAttribute(UserEntity::class);
+        $run = $this->runs->get((string) $request->getAttribute('id'), (string) $workspace->getId());
+        $folder = $this->folders->ofId(new Id($run['payload']['folder_id']));
+        $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_READ, $request, $folder);
+        $body = (array) $request->getParsedBody();
+        $action = (string) $request->getAttribute('action');
+        if ($action === 'cancel') {
+            $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $folder);
+
+            return new JsonResponse($this->runs->view($this->runs->cancel($run)));
+        }
+        $nodeId = (string) ($body['node'] ?? '');
+        if ($action === 'fill') {
+            // The answers of an « Ask » step (08/11), by whoever may work in the folder.
+            $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $folder);
+            $run = $this->runs->fill($run, $nodeId, $user, (array) ($body['answers'] ?? []));
+
+            return new JsonResponse($this->runs->view($run));
+        }
+        if ($action === 'add') {
+            // A step added to this folder's run only (08/11), by whoever may work in the folder.
+            $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $folder);
+            $run = $this->runs->addStep(
+                $run,
+                $nodeId,
+                $user,
+                (string) ($body['label'] ?? ''),
+                ($body['who'] ?? '') === 'me',
+                (int) ($body['due_days'] ?? 0),
+            );
+
+            return new JsonResponse($this->runs->view($run));
+        }
+        if (in_array($action, ['skip', 'ask', 'unask'], true)) {
+            // Optional and on-demand steps (08/11): by whoever may work in the folder.
+            $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $folder);
+            $run = $action === 'skip'
+                ? $this->runs->skip($run, $nodeId, $user)
+                : $this->runs->ask($run, $nodeId, $action === 'ask');
+
+            return new JsonResponse($this->runs->view($run));
+        }
+        if ($action === 'client') {
+            // The client's answer received outside Portia (08/11): by whoever may work in the folder.
+            $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $folder);
+            $answer = is_string($body['answer'] ?? null) ? $body['answer'] : '';
+            $run = $this->runs->clientAnswered($run, $nodeId, $user, $answer, (string) ($body['note'] ?? ''));
+
+            return new JsonResponse($this->runs->view($run));
+        }
+        if ($action === 'choose') {
+            $option = (int) ($body['option'] ?? -1);
+            $run = $this->runs->choose($run, $nodeId, $user, $option, (string) ($body['reason'] ?? ''));
+
+            return new JsonResponse($this->runs->view($run));
+        }
+        if ($action === 'share') {
+            // « Share out » (11/11): the tasks handed to people chosen on the way.
+            $rows = json_decode((string) json_encode($body['tasks'] ?? []), true);
+            $rows = array_values(array_filter(is_array($rows) ? $rows : [], 'is_array'));
+            $run = $this->runs->share($run, $nodeId, $user, $rows);
+
+            return new JsonResponse($this->runs->view($run));
+        }
+        if ($action === 'designate') {
+            $person = (string) ($body['person'] ?? '');
+            $run = $this->runs->designate($run, $nodeId, $user, $person, (string) ($body['reason'] ?? ''));
+
+            return new JsonResponse($this->runs->view($run));
+        }
+        // An approval that shows a mail (lot 2, 15/11): « Send » sends it first, as corrected, from the approver's
+        // Outlook; the step is approved only once it is sent.
+        $prepared = $action === 'approve' ? $this->runs->approvalMail($run, $nodeId, $user) : null;
+        if ($prepared !== null && $this->mails !== null) {
+            // Never sent unseen: only the screen that showed the mail sends it back with « Send ».
+            if (!isset($body['mail'])) {
+                throw new \Presentation\Validation\ValidationException(__('Open the task to read the mail before sending it.'), 'mail');
+            }
+            $mail = \Presentation\Services\ProcessMailSender::edited(json_decode((string) json_encode($body['mail'] ?? null), true), $prepared);
+            $this->mails->send($user, $workspace, $mail);
+            $run = $this->runs->decide($run, $nodeId, $user, true, (string) ($body['reason'] ?? ''), $mail);
+
+            return new JsonResponse($this->runs->view($run));
+        }
+        $run = $this->runs->decide($run, $nodeId, $user, $action === 'approve', (string) ($body['reason'] ?? ''));
+
+        return new JsonResponse($this->runs->view($run));
+    }
+}

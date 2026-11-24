@@ -5,6 +5,11 @@ use AgentWork\Domain\MissionException;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
+/**
+ * What starts routines: their rhythm, their events and their API.
+ *
+ * @SuppressWarnings(PHPMD.TooManyMethods) one small rule per way a run starts or is held back
+ */
 final class MissionTriggers
 {
     /** Ce qui précède, dans la consigne d'une exécution, le texte reçu par l'API ; la conversation l'affiche. */
@@ -13,7 +18,8 @@ final class MissionTriggers
 
     public function __construct(private MissionStore $store, private MissionService $missions, private MissionAccess $access,
         private ?\AgentWork\Infrastructure\Chat\AutomationThread $thread = null, private ?RoutineAlerts $alerts = null,
-        private ?AgentConnectors $connectors = null) {}
+        private ?AgentConnectors $connectors = null,
+        private ?RoutineEvents $events = null) {}
 
     /**
      * A routine whose connector is unplugged waits for it (t07, 06/10): the run is skipped, not paid for, and the
@@ -60,6 +66,28 @@ final class MissionTriggers
     public static function planLimits(WorkspaceEntity $workspace): ?\Billing\Domain\ValueObjects\PlanConfig\RoutineConfig
     {
         return $workspace->getSubscription()?->getPlan()->getConfig()->routines;
+    }
+
+    /**
+     * An event about something the routine's owner cannot read (a colleague's document, in one of the
+     * client's projects) is skipped. It used to block the whole routine, which then lost every later event (27/10).
+     */
+    private function unreadable(array $delivery, array $event, WorkspaceEntity $workspace, UserEntity $user): bool
+    {
+        $source = $event['payload']['source'] ?? null;
+        try {
+            if (is_array($source)) {
+                $this->access->sources([$source], $workspace, $user);
+            }
+        } catch (MissionException) {
+            $delivery['status'] = 'skipped';
+            $delivery['payload']['error'] = 'source_not_readable';
+            $this->store->save($delivery);
+
+            return true;
+        }
+
+        return false;
     }
 
     /** Les exécutions de routine lancées dans l'espace ces dernières 24 heures sont-elles sous le plafond du forfait ? */
@@ -195,13 +223,25 @@ final class MissionTriggers
         return '';
     }
 
-    /** L'exécution lancée par un document reçoit ce document, et sait pourquoi elle part. */
-    private static function withEvent(array $input, array $event): array
+    private function routineEvents(): RoutineEvents
     {
-        if (!isset($event['payload']['source'])) { return $input; }
-        $input['sources'] = array_slice([$event['payload']['source'], ...array_filter($input['sources'] ?? [], fn ($s) => $s !== $event['payload']['source'])], 0, 10);
-        $input['prompt'] = ($input['prompt'] ?? '') . "\n\nCette exécution a été lancée par l'arrivée d'un document dans le dossier : c'est le premier document joint.";
-        return $input;
+        return $this->events ?? new RoutineEvents();
+    }
+
+    /**
+     * The run an event starts: what started it first among its sources, and a line saying so (trou n°12).
+     * An event reaches the routines of its folder and of every folder above it (RoutineEvents::reaches).
+     */
+    private function eventMission(
+        array $trigger,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        array $event,
+        string $key,
+    ): array {
+        $input = $this->routineEvents()->intoRun($this->runInput($trigger, $workspace), $event, $user);
+
+        return $this->missions->create($workspace, $user, $input, $key, $trigger['id']);
     }
 
     /**
@@ -435,7 +475,14 @@ final class MissionTriggers
             try {
                 $trigger = $this->store->get($trigger['id']);
                 $trigger['payload']['wall_time'] ??= (new \DateTimeImmutable('@' . $trigger['next_at']))->setTimezone(new \DateTimeZone($trigger['payload']['timezone'] ?? 'UTC'))->format('H:i:s');
-                $next = MissionSchedule::next($trigger['next_at'], $trigger['payload']['interval_seconds'], $trigger['payload']['timezone'] ?? 'UTC', $trigger['payload']['wall_time'], $trigger['payload']['days'] ?? null);
+                $next = MissionSchedule::next(
+                    $trigger['next_at'],
+                    $trigger['payload']['interval_seconds'],
+                    $trigger['payload']['timezone'] ?? 'UTC',
+                    $trigger['payload']['wall_time'],
+                    $trigger['payload']['days'] ?? null,
+                    $trigger['payload']['month'] ?? null,
+                );
                 if (time() >= $next) {
                     $trigger['status'] = 'catchup_pending'; $this->store->save($trigger); continue;
                 }
@@ -467,7 +514,7 @@ final class MissionTriggers
               foreach ($this->store->all('trigger', $event['workspace_id']) as $trigger) {
                 if (!in_array($trigger['status'], ['active', 'blocked'], true) || !self::listensTo($trigger, (string) $event['payload']['type'])) { continue; }
                 if (($event['payload']['triggered'] ?? false) === true) { continue; }
-                if (isset($event['payload']['folder_id']) && self::folderOf($trigger) !== $event['payload']['folder_id']) { continue; }
+                if (!$this->routineEvents()->reaches(self::folderOf($trigger), $event)) { continue; }
                 $this->store->create('event_delivery', $event['workspace_id'], $trigger['owner_id'], $trigger['id'] . ':' . $event['id'], ['event_id' => $event['id']], $trigger['id']);
               }
               $event['status'] = 'done'; $this->store->save($event);
@@ -482,7 +529,7 @@ final class MissionTriggers
                 if ($trigger['status'] !== 'active') { $delivery['status'] = 'blocked'; $this->store->save($delivery); continue; }
                 try {
                     [$workspace, $user] = $this->access->identities($trigger);
-                    if (isset($event['payload']['source'])) { $this->access->sources([$event['payload']['source']], $workspace, $user); }
+                    if ($this->unreadable($delivery, $event, $workspace, $user)) { continue; }
                     if (!$this->underDailyLimit($workspace, $trigger['workspace_id'])) {
                         $this->alerts?->stopped($trigger, 'routine_daily_limit');
                         $delivery['status'] = 'skipped'; $delivery['payload']['error'] = 'routine_daily_limit'; $this->store->save($delivery); continue;
@@ -497,7 +544,7 @@ final class MissionTriggers
                     $existingMission = $this->store->byKey('mission', $trigger['workspace_id'], $trigger['owner_id'] . ':' . $key);
                     if ($existingMission) { $this->access->assert($existingMission, $workspace, $user, true); }
                     $mission = $existingMission ?? (new MissionMandates($this->store))->admit($trigger['payload']['mandate_id'], $trigger['workspace_id'], $trigger['owner_id'], $trigger['payload']['mission'], $key,
-                        fn () => $this->missions->create($workspace, $user, self::withEvent($this->runInput($trigger, $workspace), $event), $key, $trigger['id']));
+                        fn () => $this->eventMission($trigger, $workspace, $user, $event, $key));
                     $delivery['status'] = 'done'; $delivery['payload']['mission_id'] = $mission['id']; $this->store->save($delivery);
                     $this->started($trigger, $mission, $workspace, $user, $key);
                 } catch (\Throwable $error) {

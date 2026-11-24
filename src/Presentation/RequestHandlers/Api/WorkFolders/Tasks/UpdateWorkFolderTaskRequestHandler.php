@@ -13,6 +13,7 @@ use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\Resources\Api\WorkFolderTaskResource;
+use Presentation\Services\TaskNotices;
 use Presentation\Response\JsonResponse;
 use Presentation\Validation\ValidationException;
 use Presentation\Validation\Validator;
@@ -31,7 +32,12 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
 {
     public function __construct(
         private Validator $validator,
-        private WorkFolderTaskRepositoryInterface $tasks
+        private WorkFolderTaskRepositoryInterface $tasks,
+        private ?TaskAssignee $assignees = null,
+        private ?TaskNotices $notices = null,
+        private ?\AgentWork\Application\MissionSourceEvents $missionEvents = null,
+        private ?\Presentation\Services\ProcessRuns $processes = null,
+        private ?\AgentWork\Application\MissionWaits $waits = null,
     ) {
     }
 
@@ -44,11 +50,12 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
             'priority' => 'sometimes|string|in:low,normal,high,urgent',
             'due_at' => 'sometimes|nullable|string',
             'remind_at' => 'sometimes|nullable|string',
+            'assignee_id' => 'sometimes|nullable|uuid',
             'sort_order' => 'sometimes|integer',
             'metadata' => 'sometimes|array',
         ]);
 
-        $task = $this->findTask($request, $this->tasks, Permission::WORK_FOLDER_EDIT);
+        $task = $this->findTaskToUpdate($request, $this->tasks);
         $payload = (object) $request->getParsedBody();
 
         if (property_exists($payload, 'title') && $payload->title) {
@@ -72,6 +79,9 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
             $task->setDescription($payload->description ?: null);
         }
 
+        $this->guardAgentApproval($task, $payload);
+
+        $wasDone = $task->getStatus() === WorkFolderTaskStatus::DONE;
         if (property_exists($payload, 'status') && $payload->status) {
             $task->setStatus(WorkFolderTaskStatus::from($payload->status));
         }
@@ -88,18 +98,36 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
             $task->setRemindAt($this->date($payload->remind_at, 'remind_at'));
         }
 
+        $before = (string) $task->getAssignee()?->getId();
+        if ($this->assignees !== null && property_exists($payload, 'assignee_id')) {
+            $task->setAssignee($this->assignees->resolve($payload->assignee_id, $task->getFolder()));
+        }
+
         if (property_exists($payload, 'sort_order')) {
             $task->setSortOrder((int) $payload->sort_order);
         }
 
         if (property_exists($payload, 'metadata')) {
-            $task->setMetadata($payload->metadata);
+            // The body comes as objects, the entity keeps arrays, as on creation (14/11: every update with
+            // metadata failed, an Agent's task answered from its card among them).
+            $task->setMetadata($payload->metadata === null ? null : json_decode((string) json_encode($payload->metadata), true));
         }
 
         $this->tasks->flush();
 
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
+        // A task just done starts the folder's routines that listen to it (trou n°12).
+        if (!$wasDone && $task->getStatus() === WorkFolderTaskStatus::DONE) {
+            $this->missionEvents?->taskCompleted($task);
+        }
+        if ((string) $task->getAssignee()?->getId() !== $before) {
+            $this->notices?->assigned($task, $user);
+        }
+        // A process step's task done: its process moves on now, not at the next minute (trou n°13).
+        $this->processes?->taskChanged($task);
+        // An Agent waiting for it is woken at the next minute (lot 2, 14/11).
+        $this->waits?->taskChanged($task);
 
         return new JsonResponse(new WorkFolderTaskResource($task, $user));
     }
@@ -122,6 +150,28 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
             return new DateTime((string) $value);
         } catch (Throwable $th) {
             throw new ValidationException('Invalid date.', $field, previous: $th);
+        }
+    }
+
+    /**
+     * An approval an Agent asked for (lot 4 of « Processus par consigne », 14/11) is answered by the person asked,
+     * with Approve or Refuse: no one closes it, gives it to someone else or rewrites its marks by hand.
+     */
+    private function guardAgentApproval(\WorkFolder\Domain\Entities\WorkFolderTaskEntity $task, object $payload): void
+    {
+        $metadata = $task->getMetadata() ?? [];
+        if (!is_string($metadata['agent_mission'] ?? null) || ($metadata['process_kind'] ?? '') !== 'approval'
+            || in_array($task->getStatus(), [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED], true)) {
+            return;
+        }
+        if (property_exists($payload, 'status') && in_array($payload->status, ['done', 'cancelled'], true)) {
+            throw new ValidationException(__('Answer this approval with Approve or Refuse.'), 'status');
+        }
+        if (property_exists($payload, 'assignee_id') && (string) $payload->assignee_id !== (string) $task->getAssignee()?->getId()) {
+            throw new ValidationException(__('Only the person asked answers this approval.'), 'assignee_id');
+        }
+        if (property_exists($payload, 'metadata')) {
+            throw new ValidationException(__('Only the person asked answers this approval.'), 'metadata');
         }
     }
 }

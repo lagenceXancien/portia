@@ -53,3 +53,13 @@ describe('avec le catalogue français', () => {
         }
     });
 });
+
+describe('les références vidéo', () => {
+    it('se dessinent en vidéo, pas en image cassée', async () => {
+        const { modelParamBindings } = await import('../../resources/assets/js/app/model-params.js');
+        const isVideo = modelParamBindings().referenceItemIsVideo;
+        expect(isVideo({ file: new File([''], 'clip.mp4', { type: 'video/mp4' }) })).toBe(true);
+        expect(isVideo({ url: 'https://x/uploads/a/b.webm?v=1' })).toBe(true);
+        expect(isVideo({ file: new File([''], 'photo.png', { type: 'image/png' }) })).toBe(false);
+    });
+});

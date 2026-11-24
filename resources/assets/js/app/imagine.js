@@ -3,8 +3,10 @@
 import { copyGeneratedImage } from './copy-generated-image';
 import { applyStudioAnnotations, takeStudioAnnotations, takeStudioPrompt } from './studio-handoff.js';
 import Alpine from 'alpinejs';
+import { studioProjectField } from './studio-project.js';
 import api from './api';
 import { toast } from '../base/toast';
+import { studioBatchBindings } from './studio-batch';
 import { __ } from '../base/translate';
 import { pins } from '../base/pin';
 import { onBrainstormApply } from './brainstorm';
@@ -95,6 +97,7 @@ export function imagineView() {
         ...toolTemplates,
         ...promptTools,
         ...modelParamBindings(),
+        ...studioBatchBindings(),
         ...generationFeedbackBindings('imagine'),
         ...studioStylesBindings(),
         ...libraryWorkFolderLinkBindings(),
@@ -105,7 +108,7 @@ export function imagineView() {
         workflow: null,
 
         /** The params surfaced as composer chips, in display order (V5). */
-        quickKeys: ['num_images', 'num_results', 'num_samples', 'size', 'resolution', 'aspect_ratio', 'background', 'quality', 'style_preset'],
+        quickKeys: ['num_images', 'num_results', 'num_samples', 'size', 'aspect_ratio', 'background', 'quality', 'style_preset'],
         // Getters: labels are translated when shown, once the catalogue has loaded.
         workflowTabs: [
             { key: 'image.create', get label() { return __('Create'); }, icon: 'ti-photo-spark', get description() { return __('Create an image from a prompt.'); } },
@@ -198,6 +201,7 @@ export function imagineView() {
                 communityAvailable: templates.community_available || false,
                 communityEnabled: templates.community_enabled || false,
                 labels: templates.labels || {},
+                embedded: !!templates.embedded,
             });
 
             services.forEach(service => {
@@ -1018,7 +1022,7 @@ export function imagineView() {
 
             return this.sourceImage
                 ? __('Describe the change to make to this image')
-                : __('Type a prompt here...');
+                : __('Describe the image to create');
         },
 
         async submit() {
@@ -1037,6 +1041,8 @@ export function imagineView() {
                 prompt: this.styledPrompt(this.prompt),
                 negative_prompt: this.negativePrompt,
                 model: this.adapter.model.key || null,
+                // The project chosen on the page (lot 2 of « Projets »).
+                ...studioProjectField(Alpine.store('studioProject')),
             };
 
             if (this.sourceImage?.id) {
@@ -1076,6 +1082,13 @@ export function imagineView() {
                 }
             }
 
+            // « Style du projet » (lot 8 of « Projets »): its logo as one more reference.
+            const logo = this.projectStyleLogo();
+            if (logo) {
+                body.append('source_image_ids[]', logo);
+                body.append('source_image_targets[]', 'images');
+            }
+
             for (let image of this.images) {
                 body.append('images[]', image);
             }
@@ -1103,14 +1116,13 @@ export function imagineView() {
                 'imagine',
             );
 
-            api.post(`/ai/images`, body)
-                .then(response => response.json())
-                .then(image => {
+            this.postBatch(`/ai/images`, body)
+                .then(([image, ...extras]) => {
                     this.closeTargetEdit();
                     this.resetTargetEditMask();
-                    this.$store.recents?.add(image);
-                    this.showGenerated(image);
-                    this.prompt = null;
+                    // The page stays put and the box keeps its prompt and
+                    // references, ready for another model or a tweak (27/10).
+                    this.showBatch([image, ...extras]);
                 })
                 .catch(error => {
                     trackProductEvent(PRODUCT_EVENTS.GENERATION_FAILED, 'unknown', 'imagine');
@@ -1261,6 +1273,18 @@ export function imagineView() {
                 origin: 'generated',
                 target,
             };
+        },
+
+        /** The project's logo when « Style du projet » is on and the model takes one more reference image. */
+        projectStyleLogo() {
+            const store = Alpine.store('studioProject');
+            const logo = store?.withStyle ? store.style?.logo : null;
+            const images = (this.activeModelConfig() || {}).images;
+            if (!logo || !images || (this.libraryReferences.images || []).some((reference) => reference.id === logo)) {
+                return null;
+            }
+
+            return (images.limit || 1) > this.imageInputCount() ? logo : null;
         },
 
         libraryReferenceItems(target) {
@@ -1577,6 +1601,7 @@ export function imagineView() {
 
             this.prompt = this.preview.params?.prompt || null;
             this.negativePrompt = this.preview.params?.negative_prompt || null;
+            this.clearAttachments();
             this.sourceImage = null;
             this.resetTargetEditMask();
             this.closeTargetEdit();
@@ -1586,6 +1611,8 @@ export function imagineView() {
             delete params.prompt;
             delete params.negative_prompt;
             delete params.images;
+            // A remix is a new creation, not one more of the old batch.
+            delete params.batch;
             Object.keys(params)
                 .filter(key => key.startsWith('media_'))
                 .forEach(key => delete params[key]);
@@ -1621,26 +1648,15 @@ export function imagineView() {
          * switch above has reset the attachments, and never past the limit.
          */
         restoreReferenceImages(resource) {
-            const files = (resource?.input_files || []).filter(file => file?.url);
+            this.restoreInputFiles(resource).then(images => {
+                const config = this.activeImagesConfig();
+                if (!config || !images.length) {
+                    return;
+                }
 
-            if (!files.length) {
-                return;
-            }
-
-            Promise.all(files.map(file => fetch(file.url)
-                .then(response => response.blob())
-                .then(blob => new File([blob], file.meta?.name || 'reference.png', { type: blob.type }))
-                .catch(() => null)))
-                .then(restored => {
-                    const config = this.activeImagesConfig();
-                    if (!config) {
-                        return;
-                    }
-
-                    const images = restored.filter(file => file && this.isImageFile(file));
-                    const remaining = Math.max(0, (config.limit || 1) - this.imageInputCount());
-                    this.images = [...this.images, ...images.slice(0, remaining)];
-                });
+                const remaining = Math.max(0, (config.limit || 1) - this.imageInputCount());
+                this.images = [...this.images, ...images.slice(0, remaining)];
+            });
         },
 
         canEditWithPrompt() {

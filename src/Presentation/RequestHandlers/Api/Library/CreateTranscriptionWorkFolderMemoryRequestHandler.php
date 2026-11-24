@@ -39,7 +39,8 @@ class CreateTranscriptionWorkFolderMemoryRequestHandler extends LibraryApi imple
         private Dispatcher $dispatcher,
         private Validator $validator,
         private WorkFolderRepositoryInterface $folders,
-        private TranscriptionWorkFolderMemoryService $service
+        private TranscriptionWorkFolderMemoryService $service,
+        private ?\AgentWork\Application\MissionSourceEvents $missionEvents = null,
     ) {
     }
 
@@ -85,6 +86,9 @@ class CreateTranscriptionWorkFolderMemoryRequestHandler extends LibraryApi imple
         } catch (LibraryItemNotFoundException) {
             throw new NotFoundException(param: 'id');
         }
+
+        // A meeting transcript kept in a folder starts that folder's routines (trou n°12).
+        $this->missionEvents?->meetingFiled($folder, $transcription, (string) $item->getId());
 
         return new JsonResponse(new WorkFolderItemResource($item), StatusCode::CREATED);
     }

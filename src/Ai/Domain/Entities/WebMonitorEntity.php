@@ -11,13 +11,11 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
-use WorkFolder\Domain\Entities\WorkFolderEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'web_monitor')]
 #[ORM\Index(columns: ['workspace_id'], name: 'IDX_WEB_MONITOR_WORKSPACE')]
-#[ORM\Index(columns: ['folder_id'], name: 'IDX_WEB_MONITOR_FOLDER')]
 #[ORM\Index(columns: ['user_id'], name: 'IDX_WEB_MONITOR_USER')]
 #[ORM\Index(columns: ['status', 'next_check_at'], name: 'IDX_WEB_MONITOR_DUE')]
 class WebMonitorEntity
@@ -36,10 +34,6 @@ class WebMonitorEntity
     #[ORM\ManyToOne(targetEntity: UserEntity::class)]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private UserEntity $user;
-
-    #[ORM\ManyToOne(targetEntity: WorkFolderEntity::class)]
-    #[ORM\JoinColumn(name: 'folder_id', referencedColumnName: 'id', nullable: true, onDelete: 'CASCADE')]
-    private ?WorkFolderEntity $folder = null;
 
     #[ORM\Column(type: Types::STRING, length: 2048, name: 'url')]
     private string $url;
@@ -81,7 +75,6 @@ class WebMonitorEntity
         ?string $title = null,
         int $frequencyMinutes = 1440,
         ?array $metadata = null,
-        ?WorkFolderEntity $folder = null,
     ) {
         $now = new DateTimeImmutable();
 
@@ -92,7 +85,6 @@ class WebMonitorEntity
         $this->title = $title ? mb_substr(trim($title), 0, 255) : null;
         $this->frequencyMinutes = max(15, $frequencyMinutes);
         $this->metadata = $metadata;
-        $this->folder = $folder;
         $this->createdAt = $now;
         $this->updatedAt = $now;
         $this->nextCheckAt = $now;
@@ -111,18 +103,6 @@ class WebMonitorEntity
     public function getUser(): UserEntity
     {
         return $this->user;
-    }
-
-    public function getFolder(): ?WorkFolderEntity
-    {
-        return $this->folder;
-    }
-
-    public function setFolder(?WorkFolderEntity $folder): self
-    {
-        $this->folder = $folder;
-
-        return $this;
     }
 
     public function getUrl(): string

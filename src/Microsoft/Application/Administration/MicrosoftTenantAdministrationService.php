@@ -67,6 +67,25 @@ final readonly class MicrosoftTenantAdministrationService
         return $binding;
     }
 
+    /** A group no longer gives a role (27/10): there was no way to take a binding back. */
+    public function removeGroupBinding(
+        WorkspaceEntity $workspace,
+        UserEntity $operator,
+        Id $connectionId,
+        MicrosoftObjectId $groupId,
+    ): bool {
+        $this->policy->assertOperator($workspace, $operator);
+        $connection = $this->connection($workspace, $connectionId);
+        $binding = $this->bindings->findForWorkspaceConnectionAndGroup($workspace->getId(), $connection, $groupId);
+        if ($binding === null) {
+            return false;
+        }
+        $this->bindings->remove($binding);
+        $this->audit('microsoft.group_binding_removed', $workspace, $operator, $connection, []);
+
+        return true;
+    }
+
     public function suspend(
         WorkspaceEntity $workspace,
         UserEntity $operator,

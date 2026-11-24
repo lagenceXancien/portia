@@ -823,6 +823,25 @@ final class FalAiPayloadBuilderTest extends TestCase
         self::assertArrayNotHasKey('prompt', $payload);
     }
 
+    public function testSeedance25TakesReferenceVideosWithItsPicturesAsReferences(): void
+    {
+        $card = $this->falAiCard('bytedance/seedance-2.5');
+
+        // One picture alone would be a start frame; with a reference video both
+        // go to the reference endpoint, the picture as @Image1 (27/10).
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'The woman of @image1 dances like in @video1',
+            'frame_urls' => ['https://cdn.test/woman.png'],
+            'reference_videos' => ['https://cdn.test/dance.mp4'],
+        ]);
+
+        self::assertSame('/bytedance/seedance-2.5/reference-to-video', $endpoint);
+        self::assertSame(['https://cdn.test/woman.png'], $payload['image_urls']);
+        self::assertSame(['https://cdn.test/dance.mp4'], $payload['video_urls']);
+        self::assertArrayNotHasKey('image_url', $payload);
+        self::assertSame('The woman of @Image1 dances like in @Video1', $payload['prompt']);
+    }
+
     public function testAMusicInSectionsIsSentAsItsPlanAndPricedByItsLength(): void
     {
         // t17, 30/09: the music written to the cut goes as ElevenLabs' composition plan, priced on the sum of its sections.
@@ -858,6 +877,18 @@ final class FalAiPayloadBuilderTest extends TestCase
         self::assertSame('/bria/video/background-removal/v3', $endpoint);
         self::assertSame('https://cdn.test/source.mp4', $payload['video_url']);
         self::assertSame(['Green', 'mp4_h264', true], [$payload['background_color'], $payload['output_container_and_codec'], $payload['preserve_audio']]);
+    }
+
+    public function testFluxVideoUpscaleIsFaithfulUnlessCreativeIsChosen(): void
+    {
+        // 23/10: fal applies Creative, dearer, when creativity is not sent; Yves wants Faithful by default.
+        $card = $this->falAiCard('blackforestlabs/flux-video-upscale');
+
+        [, $payload] = $this->buildVideoPayload($card, ['video' => 'https://cdn.test/source.mp4']);
+        self::assertSame(0, $payload['creativity']);
+
+        [, $payload] = $this->buildVideoPayload($card, ['video' => 'https://cdn.test/source.mp4', 'creativity' => '1']);
+        self::assertSame(1, $payload['creativity']);
     }
 
     public function testBuildsTopazVideoUpscalePayloadFromSourceVideo(): void
@@ -1895,7 +1926,9 @@ final class FalAiPayloadBuilderTest extends TestCase
      */
     private function assertFalAiPayloadContainsFrameFields(string $modelKey, array $frames, array $payload, int $count): void
     {
-        if (($frames['mode'] ?? null) === 'reference') {
+        // A reference video in the call makes the pictures references too (27/10).
+        $referenceCall = isset($payload['video_urls'], $payload['image_urls']);
+        if (($frames['mode'] ?? null) === 'reference' || $referenceCall) {
             $field = (string) ($frames['reference_field'] ?? 'image_urls');
             self::assertArrayHasKey($field, $payload, sprintf('%s should map reference frames into %s.', $modelKey, $field));
             return;

@@ -46,6 +46,7 @@ class VoiceIsolationApi extends AiServicesApi implements
         private ?LibraryItemAccessControl $access = null,
         private ?FileService $files = null,
         private ?\Presentation\Services\StudioFeatureGate $features = null,
+        private ?\Presentation\Services\ProjectFiling $filing = null,
     ) {
     }
 
@@ -58,6 +59,9 @@ class VoiceIsolationApi extends AiServicesApi implements
         $ws = $request->getAttribute(WorkspaceEntity::class);
         // Closed by the plan, closed here too, not only on its page (r01).
         $this->features?->assert($ws, 'voice_isolator');
+
+        // The project chosen on the Studio's page, checked before anything is generated (lot 2 of « Projets »).
+        $folder = $this->filing?->folder($request);
 
         // A sound or a video of the Library (a document's media, e10), or a file sent.
         $itemId = (string) (((array) $request->getParsedBody())['library_item_id'] ?? '');
@@ -85,6 +89,8 @@ class VoiceIsolationApi extends AiServicesApi implements
         } catch (ClientExceptionInterface $th) {
             throw new AiProviderUnreachableException($th);
         }
+
+        $this->filing?->file($folder, $voice, $user);
 
         return new JsonResponse(
             new IsolatedVoiceResource($voice)

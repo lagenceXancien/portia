@@ -1,0 +1,1153 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Presentation\Services;
+
+use AgentWork\Application\AgentAudience;
+use AgentWork\Application\AgentDefinitions;
+use AgentWork\Application\MissionService;
+use AgentWork\Application\MissionTools;
+use AgentWork\Domain\AuthorizationMode;
+use AgentWork\Infrastructure\Persistence\MissionStore;
+use Ai\Application\Services\EditorDocumentFormatter;
+use Ai\Domain\Entities\DocumentEntity;
+use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
+use Ai\Domain\ValueObjects\Content;
+use Ai\Domain\ValueObjects\ExternalId;
+use Ai\Domain\ValueObjects\Model;
+use Ai\Domain\ValueObjects\Title;
+use Ai\Domain\ValueObjects\Visibility;
+use ClientPresentation\Domain\Entities\ClientPresentationEntity;
+use DateTime;
+use Doctrine\ORM\EntityManagerInterface;
+use Presentation\RequestHandlers\Api\WorkFolders\Tasks\TaskAssignee;
+use RuntimeException;
+use Shared\Domain\ValueObjects\Id;
+use Throwable;
+use User\Domain\Entities\UserEntity;
+use WorkFolder\Domain\Entities\WorkFolderEntity;
+use WorkFolder\Domain\Entities\WorkFolderTaskEntity;
+use WorkFolder\Domain\Repositories\WorkFolderTaskRepositoryInterface;
+use WorkFolder\Domain\ValueObjects\WorkFolderTaskStatus;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * What each block of a process does when its turn comes, and how its end is seen (trou n°13).
+ * start() returns what the step keeps (its task, its mission, its time); outcome() reads it back:
+ * null while it waits, the arrow to follow (next, yes, no), or « !reason » when the run must stop.
+ *
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects)
+ * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
+ * @SuppressWarnings(PHPMD.StaticAccess)
+ * @SuppressWarnings(PHPMD.TooManyMethods)
+ * @SuppressWarnings(PHPMD.TooManyPublicMethods)
+ */
+class ProcessSteps
+{
+    /** How « If » reads a yes / no value (07/11). */
+    private const YES_NO_WORDS = [
+        'oui' => 'yes', 'vrai' => 'yes', 'true' => 'yes', 'non' => 'no', 'faux' => 'no', 'false' => 'no',
+    ];
+
+    /** The port a chain approval answers while people are still to come: not an arrow, the next task. */
+    public const PASS_ON = '~pass_on';
+    /** The client's answer never came in time (08/11): the step goes on by the port that follows. */
+    public const SILENT = '~silent:';
+    /** The event an « opens when » step waited for came (08/11): its work starts now. */
+    public const OPEN = '~open';
+    /** A meeting came (08/11): the port says which, for the tasks decided in it. */
+    public const HELD_PORT = '~held:';
+    /** The record that ties an Agent's question to the task it became (17/11), keyed by the operation. */
+    public const AGENT_QUESTION = 'agent_question';
+
+    /** @SuppressWarnings(PHPMD.ExcessiveParameterList) */
+    public function __construct(
+        private WorkFolderTaskRepositoryInterface $tasks,
+        private LibraryItemRepositoryInterface $documents,
+        private TaskAssignee $assignees,
+        private TaskNotices $notices,
+        private MissionStore $store,
+        private EntityManagerInterface $entityManager,
+        private ?MissionService $missions = null,
+        private ?AgentDefinitions $agents = null,
+        private ?ProcessFolders $folderWork = null,
+        private ?DocumentTemplates $documentTemplates = null,
+    ) {
+    }
+
+    /** Before a launch: every Agent of the process exists and may work alone. */
+    public function assertAgents(array $nodes, WorkFolderEntity $folder, UserEntity $launcher): void
+    {
+        foreach ($nodes as $node) {
+            if ($node['type'] !== 'agent') {
+                continue;
+            }
+            if ($this->agents === null) {
+                throw new RuntimeException('agent_unavailable');
+            }
+            $agent = $this->agents->resolveForMission($node['config']['agent_id'], $folder->getWorkspace(), $launcher);
+            AgentDefinitions::authorizationMode($agent['definition'], null, true);
+        }
+    }
+
+    /** @return array<string, mixed> what the step keeps; a RuntimeException names why it cannot start */
+    public function start(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        $node = self::filled($node, (array) ($run['payload']['answers'] ?? []));
+        $started = $this->begin($run, $node, $folder, $launcher);
+        // « Forbidden » (06/11): kept on the step, so that no one answers in their place either.
+        $forbidden = $this->forbidden($run, $node, $folder, $launcher);
+
+        return $forbidden === [] ? $started : $started + ['forbidden' => self::ids($forbidden)];
+    }
+
+    private function begin(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        return match ($node['type']) {
+            'approval' => ($node['config']['mode'] ?? 'one') === 'one'
+                ? $this->task($run, $node, $folder, $launcher)
+                : $this->approvals($run, $node, $folder, $launcher),
+            'document' => isset($node['config']['template'])
+                ? $this->task($run, $node, $folder, $launcher) + $this->drafted($node, $folder, $launcher)
+                : $this->task($run, $node, $folder, $launcher),
+            'meeting' => $this->task($run, $node, $folder, $launcher)
+                + (isset($node['config']['meet']) ? ['meet_at' => self::meetAt($node['config']['meet'])] : []),
+            'task', 'choice', 'designate', 'present', 'ask', 'share' => $this->task($run, $node, $folder, $launcher),
+            'agent' => ['mission_id' => $this->mission($run, $node, $folder, $launcher)],
+            'notify' => $this->notify($run, $node, $folder, $launcher),
+            'folder' => $this->folderWork?->apply($node['config'], $folder, $launcher)
+                ?? throw new RuntimeException('folder_forbidden'),
+            'if' => ['result' => self::decided($node['config'], (array) ($run['payload']['answers'] ?? []))],
+            'wait' => isset($node['config']['event'])
+                ? []
+                : ['until' => time() + 86400 * $node['config']['days'] + 3600 * $node['config']['hours']],
+            default => [],
+        };
+    }
+
+    /**
+     * The block with its {information} filled (07/11): each « {question} » of its name, message or instruction
+     * becomes the answer given at launch. One not asked stays as written.
+     */
+    public static function filled(array $node, array $answers): array
+    {
+        // An « If » shows its condition as written: « {digital} = oui » stays legible.
+        if ($node['type'] === 'if') {
+            return $node;
+        }
+        $values = [];
+        foreach ($answers as $answer) {
+            $value = (string) $answer['value'];
+            if ($answer['type'] === 'yesno') {
+                $value = $value === 'yes' ? __('Yes') : ($value === 'no' ? __('No') : '');
+            }
+            // A date (11/11) reads day first, as people write it.
+            if ($answer['type'] === 'date' && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $value, $day)) {
+                $value = $day[3] . '/' . $day[2] . '/' . $day[1];
+            }
+            $values[ProcessTags::plain((string) $answer['label'])] = $value;
+        }
+        if ($values === []) {
+            return $node;
+        }
+        $fill = static fn (string $text): string => (string) preg_replace_callback(
+            '/\{([^{}\n]{1,60})\}/u',
+            static fn (array $match): string => $values[ProcessTags::plain(trim($match[1]))] ?? $match[0],
+            $text,
+        );
+        $node['label'] = $fill((string) $node['label']);
+        // « ranger dans : {Équipe} » (11/11): the team is an answer, chosen while the process runs.
+        foreach (['message', 'prompt', 'team'] as $key) {
+            if (is_string($node['config'][$key] ?? null)) {
+                $node['config'][$key] = $fill($node['config'][$key]);
+            }
+        }
+
+        return $node;
+    }
+
+    /**
+     * « If » (07/11): yes when the answer given at launch meets the condition. Numbers are compared as
+     * numbers (« 5 000 000 », « 6 mois »); words, accents and case aside; a yes / no answer by oui, non,
+     * yes or no. An answer not given is empty.
+     *
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+     */
+    public static function decided(array $config, array $answers): string
+    {
+        $given = '';
+        foreach ($answers as $answer) {
+            if (ProcessTags::plain((string) $answer['label']) === ProcessTags::plain((string) $config['question'])) {
+                $given = (string) $answer['value'];
+            }
+        }
+        $wanted = ProcessTags::plain((string) $config['value']);
+        $wanted = self::YES_NO_WORDS[$wanted] ?? $wanted;
+        $left = self::number($given);
+        $right = self::number((string) $config['value']);
+        $numbers = $left !== null && $right !== null;
+        $same = $numbers ? $left === $right : ProcessTags::plain($given) === $wanted;
+        $met = match ($config['op']) {
+            '=' => $same,
+            '!=' => !$same,
+            '>' => $numbers && $left > $right,
+            '>=' => $numbers && $left >= $right,
+            '<' => $numbers && $left < $right,
+            '<=' => $numbers && $left <= $right,
+            'has' => $wanted !== '' && str_contains(ProcessTags::plain($given), $wanted),
+            default => false,
+        };
+
+        return $met ? 'yes' : 'no';
+    }
+
+    /** « 5 000 000 », « 6 mois », « 12,5 »: the number written first, if any. */
+    private static function number(string $text): ?float
+    {
+        $text = (string) preg_replace('/(?<=\d)[\s\x{00A0}\x{202F}](?=\d)/u', '', $text);
+
+        return preg_match('/-?\d+(?:[.,]\d+)?/', $text, $match) ? (float) str_replace(',', '.', $match[0]) : null;
+    }
+
+    /**
+     * $folders: the run's folder, then the one its tasks go in when they differ.
+     *
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+     */
+    public function outcome(array $node, array $step, array $folders, bool $working = false): ?string
+    {
+        // Skipped by hand, or on demand and never asked for (08/11).
+        if (isset($step['skipped']) || !empty($step['not_asked'])) {
+            return 'next';
+        }
+        $folder = $folders[0];
+        if (isset($node['config']['when']) && !isset($step['opened'])) {
+            return $this->eventOutcome($node['config']['when'], $folders, (int) $step['started_at']) === 'next'
+                ? self::OPEN
+                : null;
+        }
+        return match ($node['type']) {
+            'approval' => isset($step['task_ids'])
+                ? $this->approvalOutcome((string) $node['config']['mode'], $step)
+                : $this->taskOutcome('approval', (string) ($step['task_id'] ?? '')),
+            'task', 'choice', 'designate' => isset($step['task_ids'])
+                ? $this->eachOutcome($node['type'], $step['task_ids'])
+                : $this->taskOutcome($node['type'], (string) ($step['task_id'] ?? '')),
+            'agent' => $this->missionOutcome($folder, (string) ($step['mission_id'] ?? '')),
+            // Answered in the folder (08/11); its task closed without the answers stops it.
+            'ask' => isset($step['filled']) ? 'next' : (
+                $this->eachOutcome('task', (array) ($step['task_ids'] ?? [$step['task_id'] ?? ''])) === 'next'
+                    ? '!no_answer'
+                    : null
+            ),
+            'meeting', 'document', 'present' => $this->heldOutcome($node['type'], $step, $folders),
+            // An answer received outside Portia (08/11) counts as the client's own.
+            'client' => $step['answer']['port']
+                ?? $this->clientOutcome($folders, (int) $step['started_at'])
+                ?? self::silence($node['config'], $step, $working),
+            'wait' => isset($node['config']['event'])
+                ? $this->eventOutcome($node['config']['event'], $folders, (int) $step['started_at'])
+                : (time() >= (int) ($step['until'] ?? 0) ? 'next' : null),
+            'if' => $step['result'] ?? 'no',
+            // « Share out » (11/11): over once its tasks are handed out; its own task closed without that stops it.
+            'share' => isset($step['shared']) ? 'next' : (
+                $this->eachOutcome('task', (array) ($step['task_ids'] ?? [$step['task_id'] ?? ''])) === 'next'
+                    ? '!no_share'
+                    : null
+            ),
+            'end' => 'end',
+            default => 'next',
+        };
+    }
+
+    /** @param callable():string $line */
+    public function tell(UserEntity $person, WorkFolderEntity $folder, callable $line): void
+    {
+        $this->notices->notice($person, $folder, 'process', $line);
+    }
+
+    /**
+     * The person behind « who »: the launcher, a named member, whoever holds the position, or the person
+     * a Designate step of the run chose for the role ($roles: role => user id).
+     */
+    public function person(array $who, WorkFolderEntity $folder, UserEntity $launcher, array $roles = []): UserEntity
+    {
+        return $this->people([$who], $folder, $launcher, $roles)[0] ?? throw new RuntimeException('no_one');
+    }
+
+    /**
+     * Everyone behind these « who », each once: every holder of a position, not only the first.
+     *
+     * @return list<UserEntity>
+     */
+    public function people(array $whos, WorkFolderEntity $folder, UserEntity $launcher, array $roles = []): array
+    {
+        $members = $this->agents?->audience()->settings($folder->getWorkspace())['members'] ?? [];
+        $found = [];
+        foreach ($whos as $who) {
+            if ($who['type'] === 'launcher') {
+                $found[(string) $launcher->getId()] = $launcher;
+                continue;
+            }
+            $wanted = $who['type'] === 'role' ? ($roles[mb_strtolower((string) $who['id'])] ?? null) : $who['id'];
+            foreach ($this->assignees->candidates($folder) as $candidate) {
+                $candidateId = (string) $candidate->getId();
+                $match = $who['type'] === 'position'
+                    ? in_array($wanted, AgentAudience::held($members, $candidateId), true)
+                    : $candidateId === $wanted;
+                if ($match) {
+                    $found[$candidateId] = $candidate;
+                }
+            }
+        }
+
+        return array_values($found);
+    }
+
+    /**
+     * Whether the person is among these launchers before any project is chosen (the Chat's home):
+     * named, holding a named position, or « whoever launches ». A role is only known in a project.
+     */
+    public function names(array $whos, WorkspaceEntity $workspace, UserEntity $person): bool
+    {
+        $id = (string) $person->getId();
+        $members = null;
+        foreach ($whos as $who) {
+            if ($who['type'] === 'launcher' || ($who['type'] === 'user' && (string) $who['id'] === $id)) {
+                return true;
+            }
+            if ($who['type'] === 'position') {
+                $members ??= $this->agents?->audience()->settings($workspace)['members'] ?? [];
+                if (in_array($who['id'], AgentAudience::held($members, $id), true)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /** @return array{task_id: string, assignee: string, assignee_name: string} */
+    /** @return null|array{to:string,subject:string,body:string} the last mail the Agent steps of this run prepared */
+    private function preparedMail(array $run): ?array
+    {
+        $latest = null;
+        foreach ((array) ($run['payload']['steps'] ?? []) as $step) {
+            $missionId = (string) ($step['mission_id'] ?? '');
+            if ($missionId === '') {
+                continue;
+            }
+            $mail = $this->store->list(\AgentWork\Application\MissionGestures::MAIL, (string) $run['workspace_id'], $missionId, 1)[0] ?? null;
+            if ($mail !== null && ($latest === null || $mail['created_at'] >= $latest['created_at'])) {
+                $latest = $mail;
+            }
+        }
+
+        return $latest === null ? null : [
+            'to' => (string) $latest['payload']['to'], 'subject' => (string) $latest['payload']['subject'], 'body' => (string) $latest['payload']['body'],
+        ];
+    }
+
+    private function task(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        $roles = (array) ($run['payload']['roles'] ?? []);
+        // An approval for one person keeps its « who » alone; its others are for the other modes.
+        $others = $node['type'] === 'approval' ? [] : (array) ($node['config']['others'] ?? []);
+        $whos = [$node['config']['who'], ...$others];
+        $people = count($whos) > 1 ? $this->everyone($run, $node, $whos, $folder, $launcher) : [];
+        $assignee = $people[0] ?? $this->allowed($run, $node, $whos, $folder, $launcher)[0];
+        $kind = [];
+        if ($node['type'] === 'choice') {
+            $kind = ['process_options' => $node['config']['options']];
+        }
+        if ($node['type'] === 'designate') {
+            $people = $this->people($node['config']['among'], $folder, $launcher, $roles);
+            if ($people === []) {
+                throw new RuntimeException('no_one');
+            }
+            $kind = ['process_candidates' => array_map(
+                static fn (UserEntity $person): array => [
+                    'id' => (string) $person->getId(), 'name' => self::name($person),
+                ],
+                $people,
+            )];
+        }
+        // « Share out » (11/11): the people a task may be handed to, « among » or anyone who works on the folder.
+        if ($node['type'] === 'share') {
+            $among = (array) ($node['config']['among'] ?? []);
+            $offered = $among === []
+                ? $this->assignees->candidates($folder)
+                : $this->people($among, $folder, $launcher, $roles);
+            if ($offered === []) {
+                throw new RuntimeException('no_one');
+            }
+            $kind = ['process_candidates' => array_map(
+                static fn (UserEntity $person): array => [
+                    'id' => (string) $person->getId(), 'name' => self::name($person),
+                ],
+                $offered,
+            )];
+        }
+        // The mail an Agent step of this run prepared (lot 2, 15/11): shown in the approval, corrected and sent from it.
+        if ($node['type'] === 'approval' && ($mail = $this->preparedMail($run)) !== null) {
+            $kind = ['process_mail' => $mail];
+        }
+        $candidates = isset($kind['process_candidates']) ? ['candidates' => $kind['process_candidates']] : [];
+        // Several people named (07/11): a task for each. A task waits for all of them; a choice or a
+        // designation takes the first answer and closes the others.
+        if ($people !== []) {
+            $taskIds = array_map(
+                fn (UserEntity $person): string => (string) $this
+                    ->giveTask($run, $node, $folder, $launcher, $person, $kind)
+                    ->getId(),
+                $people,
+            );
+
+            return [
+                'task_id' => $taskIds[0], 'task_ids' => $taskIds,
+                'assignee' => (string) $people[0]->getId(), 'assignees' => self::ids($people),
+                'assignee_name' => implode(', ', array_map(self::name(...), $people)),
+            ] + $candidates;
+        }
+        $task = $this->giveTask($run, $node, $folder, $launcher, $assignee, $kind);
+        $name = self::name($assignee);
+
+        return [
+            'task_id' => (string) $task->getId(), 'assignee' => (string) $assignee->getId(), 'assignee_name' => $name,
+        ] + $candidates;
+    }
+
+    /**
+     * Everyone behind several « who »: each name must reach someone, so that a person who cannot see the
+     * folder blocks the step rather than drops silently.
+     *
+     * @return non-empty-list<UserEntity>
+     */
+    private function everyone(
+        array $run,
+        array $node,
+        array $whos,
+        WorkFolderEntity $folder,
+        UserEntity $launcher,
+    ): array {
+        $roles = (array) ($run['payload']['roles'] ?? []);
+        foreach ($whos as $who) {
+            if ($this->people([$who], $folder, $launcher, $roles) === []) {
+                throw new RuntimeException('no_one');
+            }
+        }
+
+        return $this->allowed($run, $node, $whos, $folder, $launcher);
+    }
+
+    /**
+     * An approval by several people (06/11): a task for each at once, or for the first of a chain.
+     * The step keeps every task given and, for a chain, the people still to come.
+     */
+    private function approvals(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        $whos = [$node['config']['who'], ...$node['config']['others']];
+        $people = $this->everyone($run, $node, $whos, $folder, $launcher);
+        $given = $node['config']['mode'] === 'chain' ? [$people[0]] : $people;
+        $taskIds = [];
+        foreach ($given as $person) {
+            $taskIds[] = (string) $this->giveTask($run, $node, $folder, $launcher, $person)->getId();
+        }
+
+        return [
+            'task_id' => $taskIds[0], 'task_ids' => $taskIds,
+            'assignee' => (string) $given[0]->getId(), 'assignees' => self::ids($given),
+            'assignee_name' => implode(', ', array_map(self::name(...), $given)),
+            'queue' => self::ids(array_slice($people, count($given))),
+        ];
+    }
+
+    /** The next person of a chain approval, once the one before said yes. */
+    public function passOn(array $run, array $node, array $step, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        $queue = $step['queue'];
+        $person = $this->person(['type' => 'user', 'id' => array_shift($queue)], $folder, $launcher);
+        $taskId = (string) $this->giveTask($run, $node, $folder, $launcher, $person)->getId();
+
+        return [
+            'task_id' => $taskId, 'task_ids' => [...$step['task_ids'], $taskId], 'queue' => $queue,
+            'assignee' => (string) $person->getId(), 'assignees' => [(string) $person->getId()],
+            'assignee_name' => self::name($person),
+        ];
+    }
+
+    /**
+     * The people behind these « who » that the block does not forbid (06/11). Someone must be left:
+     * « forbidden » when all of them are, « no_one » when nobody holds the position or sees the folder.
+     *
+     * @return non-empty-list<UserEntity>
+     */
+    private function allowed(
+        array $run,
+        array $node,
+        array $whos,
+        WorkFolderEntity $folder,
+        UserEntity $launcher,
+    ): array {
+        $people = $this->people($whos, $folder, $launcher, (array) ($run['payload']['roles'] ?? []));
+        if ($people === []) {
+            throw new RuntimeException('no_one');
+        }
+        $banned = self::ids($this->forbidden($run, $node, $folder, $launcher));
+        $people = array_values(array_filter(
+            $people,
+            static fn (UserEntity $person): bool => !in_array((string) $person->getId(), $banned, true),
+        ));
+
+        return $people !== [] ? $people : throw new RuntimeException('forbidden');
+    }
+
+    /** @return list<UserEntity> */
+    private function forbidden(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        $whos = (array) ($node['config']['forbidden'] ?? []);
+
+        return $whos === [] ? [] : $this->people($whos, $folder, $launcher, (array) ($run['payload']['roles'] ?? []));
+    }
+
+    /**
+     * While a step waits (06/11): a reminder every « remind_days » to the people it waits for (or to
+     * « remind_who »), and « late_who » told once its due date has passed. Returns what the step keeps.
+     */
+    public function followUp(
+        array $run,
+        array $node,
+        array $step,
+        WorkFolderEntity $folder,
+        UserEntity $launcher,
+    ): array {
+        $config = $node['config'];
+        $now = time();
+        $started = (int) ($step['started_at'] ?? $now);
+        $process = (string) $run['payload']['name'];
+        $label = $node['label'] !== '' ? $node['label'] : $process;
+        $kept = [];
+        $sent = (int) ($step['reminders'] ?? 0);
+        $next = self::nextReminder($run, $node, $step + ['started_at' => $started]);
+        if ($next !== null && $now >= $next) {
+            $this->tellAll($run, self::reminded($config, $step), $folder, $launcher, static fn (): string => __(
+                'Reminder: “:step” of the process “:name” is still waiting.',
+                [':step' => $label, ':name' => $process],
+            ));
+            $kept['reminded_at'] = $now;
+            $kept['reminders'] = $sent + 1;
+        }
+        $due = (int) ($config['due_days'] ?? 0);
+        $falls = self::dueAt($started, $due, self::countsWorkingDays($run));
+        if (isset($config['late_who']) && $due > 0 && !isset($step['late_told']) && $now >= $falls) {
+            $this->tellAll($run, [$config['late_who']], $folder, $launcher, static fn (): string => __(
+                '“:step” of the process “:name” is late.',
+                [':step' => $label, ':name' => $process],
+            ));
+            $kept['late_told'] = $now;
+        }
+
+        return $kept;
+    }
+
+    /**
+     * « Document » from an Editor model (08/11): the document made in the folder from the model, for the task
+     * to open. A model no longer there leaves the task alone.
+     */
+    private function drafted(array $node, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        $wanted = mb_strtolower(trim((string) $node['config']['template']));
+        foreach ($this->documentTemplates?->all() ?? [] as $template) {
+            if ($wanted !== mb_strtolower($template['key']) && $wanted !== mb_strtolower($template['title'])) {
+                continue;
+            }
+            $formatter = new EditorDocumentFormatter();
+            $value = $formatter->normalizeEditorValue(['blocks' => $template['blocks']]);
+            $title = $node['label'] !== '' ? $node['label'] : $template['title'];
+            $document = new DocumentEntity($folder->getWorkspace(), $launcher, new Model(null), new Title($title));
+            $document->setContent(new Content($formatter->editorValueToMarkdown($value)));
+            $document->setEditorValue($value);
+            $document->setWorkFolder($folder)->addMeta('work_folder_name', $folder->getName());
+            $this->documents->add($document);
+            $this->entityManager->flush();
+
+            return ['document_id' => (string) $document->getId()];
+        }
+
+        return [];
+    }
+
+    /** When a meeting is planned (08/11): so many days from today, at its hour. */
+    public static function meetAt(array $meet): int
+    {
+        return (int) strtotime('today +' . (int) $meet['days'] . ' days ' . (int) $meet['hour'] . ':00');
+    }
+
+    /** A phase late (08/11): its « late_who » told, once. */
+    public function phaseLate(array $run, array $phase, WorkFolderEntity $folder, UserEntity $launcher): void
+    {
+        $this->tellAll($run, [$phase['late_who']], $folder, $launcher, static fn (): string => __(
+            'The phase “:phase” of the process “:name” is late.',
+            [':phase' => $phase['name'], ':name' => (string) $run['payload']['name']],
+        ));
+    }
+
+    /** Who a reminder goes to: « remind_who », else the people the step waits for, else whoever launched. */
+    private static function reminded(array $config, array $step): array
+    {
+        if (isset($config['remind_who'])) {
+            return [$config['remind_who']];
+        }
+        $waiting = (array) ($step['assignees'] ?? array_filter([$step['assignee'] ?? null]));
+
+        return $waiting === [] ? [['type' => 'launcher']] : array_map(
+            static fn (string $userId): array => ['type' => 'user', 'id' => $userId],
+            $waiting,
+        );
+    }
+
+    /** @param callable():string $line */
+    private function tellAll(
+        array $run,
+        array $whos,
+        WorkFolderEntity $folder,
+        UserEntity $launcher,
+        callable $line,
+    ): void {
+        foreach ($this->people($whos, $folder, $launcher, (array) ($run['payload']['roles'] ?? [])) as $person) {
+            $this->tell($person, $folder, $line);
+        }
+    }
+
+    /** @param list<UserEntity> $people */
+    private static function ids(array $people): array
+    {
+        return array_map(static fn (UserEntity $person): string => (string) $person->getId(), $people);
+    }
+
+    private function giveTask(
+        array $run,
+        array $node,
+        WorkFolderEntity $folder,
+        UserEntity $launcher,
+        UserEntity $assignee,
+        array $kind = [],
+    ): WorkFolderTaskEntity {
+        $title = $node['label'] !== '' ? $node['label'] : $run['payload']['name'];
+        $document = new DocumentEntity($folder->getWorkspace(), $launcher, new Model(null), new Title($title));
+        $document->setContent(new Content(''));
+        $document->setVisibility(Visibility::WORKSPACE);
+        $document->setWorkFolder($folder);
+        $task = new WorkFolderTaskEntity($folder, $title, $document, $launcher);
+        // The message to send (11/11) is the task's note: read, copied, changed in its card.
+        if ($node['type'] === 'task' && ($node['config']['message'] ?? '') !== '') {
+            $task->setDescription((string) $node['config']['message']);
+        }
+        $task->setAssignee($assignee)->setMetadata([
+            'process_run' => $run['id'], 'process_node' => $node['id'], 'process_kind' => $node['type'],
+            'process_name' => $run['payload']['name'],
+        ] + FolderProgress::position($run, (string) $node['id']) + $kind);
+        if (isset($node['config']['meet'])) {
+            // The meeting's date is the task's (08/11).
+            $task->setDueAt((new DateTime())->setTimestamp(self::meetAt($node['config']['meet'])));
+        } elseif ($node['config']['due_days'] > 0) {
+            $falls = self::dueAt(time(), (int) $node['config']['due_days'], self::countsWorkingDays($run));
+            $task->setDueAt((new DateTime())->setTimestamp($falls));
+        }
+        $document->setExternalId(new ExternalId('work-folder-task:' . (string) $task->getId() . ':document'));
+        $document->addMeta('work_folder_id', (string) $folder->getId())
+            ->addMeta('work_folder_name', $folder->getName())
+            ->addMeta('work_folder_task_id', (string) $task->getId());
+        $this->documents->add($document);
+        $this->tasks->add($task)->flush();
+        // Told even when it is the launcher's own task: the process gives it, at its turn (27/10).
+        $this->notices->fromProcess($task, (string) $run['payload']['name']);
+
+        return $task;
+    }
+
+    /**
+     * An Agent step that lacks something asks (17/11, like Claude Code): each question becomes one task for
+     * whoever launched the run, answered in the task's card. A question answered or dropped elsewhere closes it.
+     */
+    public function agentQuestions(array $run, WorkFolderEntity $taskFolder, UserEntity $launcher): void
+    {
+        $workspaceId = (string) $run['workspace_id'];
+        foreach ((array) ($run['payload']['steps'] ?? []) as $step) {
+            $missionId = (string) ($step['mission_id'] ?? '');
+            if ($missionId === '') {
+                continue;
+            }
+            try {
+                $mission = $this->store->get($missionId, $workspaceId);
+            } catch (Throwable) {
+                continue;
+            }
+            foreach ($this->store->all('operation', $workspaceId, $missionId) as $operation) {
+                if (($operation['payload']['name'] ?? '') === MissionTools::ELICITATION) {
+                    $this->question($mission, $operation, $taskFolder, $launcher);
+                }
+            }
+        }
+    }
+
+    /** One task per question, whatever the number of passes: the record says which, and a lease keeps two passes apart. */
+    private function question(array $mission, array $operation, WorkFolderEntity $folder, UserEntity $launcher): void
+    {
+        $workspaceId = (string) $mission['workspace_id'];
+        $open = $operation['status'] === 'waiting_answer';
+        $record = $this->store->byKey(self::AGENT_QUESTION, $workspaceId, (string) $operation['id']);
+        if ($record === null && !$open) {
+            return;
+        }
+        $record ??= $this->store->create(self::AGENT_QUESTION, $workspaceId, (string) $mission['owner_id'], (string) $operation['id'], [], (string) $mission['id']);
+        if ($record['status'] === 'pending' && $open) {
+            $token = $this->store->claim($record['id']);
+            if ($token === null) {
+                return;
+            }
+            try {
+                $record = $this->store->get($record['id']);
+                if ($record['status'] === 'pending') {
+                    $record['payload']['task_id'] = (string) $this->questionTask($mission, $operation, $folder, $launcher)->getId();
+                    $record['status'] = 'active';
+                    $this->store->save($record);
+                }
+            } finally {
+                $this->store->release($record['id'], $token);
+            }
+
+            return;
+        }
+        if ($record['status'] === 'active' && !$open) {
+            self::closeQuestion($this->tasks, $this->store, $record, $operation['status'] === 'done');
+        }
+    }
+
+    /** The question's task closes: done once answered, cancelled when the work dropped it. */
+    public static function closeQuestion(WorkFolderTaskRepositoryInterface $tasks, MissionStore $store, array $record, bool $answered): void
+    {
+        try {
+            $task = $tasks->ofId(new Id((string) ($record['payload']['task_id'] ?? '')));
+            if (!in_array($task->getStatus(), [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED], true)) {
+                $task->setStatus($answered ? WorkFolderTaskStatus::DONE : WorkFolderTaskStatus::CANCELLED);
+                $tasks->add($task)->flush();
+            }
+        } catch (Throwable $error) {
+            error_log('agent question task: ' . $error->getMessage());
+        }
+        $record['status'] = 'done';
+        $store->save($record);
+    }
+
+    private function questionTask(array $mission, array $operation, WorkFolderEntity $folder, UserEntity $launcher): WorkFolderTaskEntity
+    {
+        // The launcher, unless they no longer see the folder: then whoever the Agent works for.
+        $person = $launcher;
+        if (!$this->assignees->canBeAssigned($launcher, $folder)) {
+            $person = $this->entityManager->find(UserEntity::class, new Id((string) $mission['owner_id'])) ?? $launcher;
+        }
+        $agent = trim((string) ($mission['payload']['configuration']['agent_label'] ?? '')) ?: 'Agent';
+        $arguments = (array) ($operation['payload']['arguments'] ?? []);
+        $asked = static fn (array $one): array => [
+            'question' => (string) ($one['question'] ?? ''),
+            'options' => array_values(array_filter((array) ($one['options'] ?? []), 'is_string')),
+            'multiple' => ($one['multiple'] ?? false) === true,
+        ];
+        $title = mb_substr($this->notices->within($person, static fn (): string => __(':agent asks you: :question', [
+            ':agent' => $agent, ':question' => (string) ($arguments['question'] ?? ''),
+        ])), 0, 255);
+        $document = new DocumentEntity($folder->getWorkspace(), $person, new Model(null), new Title($title));
+        $document->setContent(new Content(''));
+        $document->setVisibility(Visibility::WORKSPACE);
+        $document->setWorkFolder($folder);
+        $task = new WorkFolderTaskEntity($folder, $title, $document, $person);
+        $task->setAssignee($person)->setMetadata([
+            'agent_question' => [
+                'mission_id' => (string) $mission['id'], 'operation_id' => (string) $operation['id'],
+                'fingerprint' => (string) ($operation['payload']['fingerprint'] ?? ''),
+            ] + $asked($arguments) + ['more_questions' => array_map($asked, array_values(array_filter((array) ($arguments['more_questions'] ?? []), 'is_array')))],
+            'process_name' => $agent,
+        ]);
+        $document->setExternalId(new ExternalId('work-folder-task:' . (string) $task->getId() . ':document'));
+        $document->addMeta('work_folder_id', (string) $folder->getId())
+            ->addMeta('work_folder_name', $folder->getName())
+            ->addMeta('work_folder_task_id', (string) $task->getId());
+        $this->documents->add($document);
+        $this->tasks->add($task)->flush();
+        $this->notices->question($task, $agent);
+
+        return $task;
+    }
+
+    private function mission(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): string
+    {
+        if ($this->missions === null) {
+            throw new RuntimeException('agent_unavailable');
+        }
+        $config = $node['config'];
+        $input = [
+            'agent_id' => $config['agent_id'],
+            'prompt' => $config['prompt'],
+            'sources' => [['type' => 'work_folder', 'id' => $run['payload']['folder_id']]],
+            'notify_email' => false,
+            'authorization_mode' => AuthorizationMode::UNATTENDED_DEFAULT,
+        ];
+        // Without a cap the system sizes the budget, as for a request made in the chat.
+        if ($config['credit_cap'] !== null) {
+            $input += ['credit_cap' => $config['credit_cap'], 'accept_credit_cap' => true];
+        }
+        $count = (int) ($run['payload']['steps'][$node['id']]['count'] ?? 1);
+        $key = 'process:' . $run['id'] . ':' . $node['id'] . ':' . $count;
+        // A process started alone (16/11): its Agents work for whoever wrote it, as checked at its launch.
+        $agentsAs = isset($run['payload']['agents_as'])
+            ? $this->entityManager->find(UserEntity::class, new Id((string) $run['payload']['agents_as']))
+            : null;
+        try {
+            $mission = $this->missions->create($folder->getWorkspace(), $agentsAs ?? $launcher, $input, $key, 'process');
+        } catch (Throwable $error) {
+            error_log('process agent: ' . $error->getMessage());
+            throw new RuntimeException('agent_failed', 0, $error);
+        }
+
+        return (string) $mission['id'];
+    }
+
+    private function notify(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        $roles = (array) ($run['payload']['roles'] ?? []);
+        // Several people (06/11): each is told once.
+        $whos = [$node['config']['who'], ...($node['config']['others'] ?? [])];
+        $people = $this->people($whos, $folder, $launcher, $roles);
+        if ($people === []) {
+            throw new RuntimeException('no_one');
+        }
+        $message = $node['config']['message'] !== '' ? $node['config']['message'] : $node['label'];
+        foreach ($people as $person) {
+            $this->tell($person, $folder, static fn (): string => $message);
+        }
+
+        return ['assignee_name' => implode(', ', array_map(self::name(...), $people))];
+    }
+
+    private static function name(UserEntity $person): string
+    {
+        return trim($person->getFirstName()->value . ' ' . $person->getLastName()->value);
+    }
+
+    private function taskOutcome(string $type, string $taskId): ?string
+    {
+        try {
+            $task = $this->tasks->ofId(new Id($taskId));
+        } catch (Throwable) {
+            return '!task_missing';
+        }
+        $status = $task->getStatus();
+        if ($status !== WorkFolderTaskStatus::DONE && $status !== WorkFolderTaskStatus::CANCELLED) {
+            return null;
+        }
+        $done = $status === WorkFolderTaskStatus::DONE;
+        $metadata = $task->getMetadata();
+
+        // A choice is answered by one of its buttons, a designation names a person (05/11):
+        // a task closed by hand chose no one.
+        return match ($type) {
+            'task' => 'next',
+            'choice' => $done && is_int($metadata['process_choice'] ?? null)
+                ? 'option-' . $metadata['process_choice']
+                : '!no_choice',
+            'designate' => $done && is_string($metadata['process_designated'] ?? null) ? 'next' : '!no_choice',
+            default => $done ? 'yes' : 'no',
+        };
+    }
+
+    /**
+     * A block given to several people (07/11): a task is done once all of theirs are closed; a choice or a
+     * designation follows the first answer given, and the tasks still open then close.
+     */
+    private function eachOutcome(string $type, array $taskIds): ?string
+    {
+        $answers = [];
+        foreach ($taskIds as $taskId) {
+            $answers[(string) $taskId] = $this->taskOutcome($type, (string) $taskId);
+        }
+        $given = array_values(array_filter(
+            $answers,
+            static fn (?string $answer): bool => $answer === '!task_missing'
+                || ($type !== 'task' && $answer !== null && $answer !== '!no_choice'),
+        ));
+        if ($given === []) {
+            return in_array(null, $answers, true) ? null : ($type === 'task' ? 'next' : '!no_choice');
+        }
+        foreach (array_keys($answers, null, true) as $taskId) {
+            $this->tasks->ofId(new Id((string) $taskId))->setStatus(WorkFolderTaskStatus::CANCELLED);
+        }
+        $this->tasks->flush();
+
+        return $given[0];
+    }
+
+    /**
+     * The answer of an approval given to several people: « chain » and « all » say no at the first refusal,
+     * yes when everyone said yes; « first » takes the first answer. The tasks still open then close.
+     * ponytail: « first » reads the tasks in the order given, not by time; the run moves on at each answer,
+     * so two answers are seen together only if they come within the same minute by another path.
+     */
+    private function approvalOutcome(string $mode, array $step): ?string
+    {
+        try {
+            [$closed, $open] = $this->taskStates($step['task_ids']);
+        } catch (Throwable) {
+            return '!task_missing';
+        }
+        $port = self::approvalPort($mode, $closed, $open !== [], ($step['queue'] ?? []) === []);
+        if ($port === 'yes' || $port === 'no') {
+            foreach ($open as $task) {
+                $task->setStatus(WorkFolderTaskStatus::CANCELLED);
+            }
+            $this->tasks->flush();
+        }
+
+        return $port;
+    }
+
+    /** @param list<WorkFolderTaskStatus> $closed */
+    private static function approvalPort(string $mode, array $closed, bool $waiting, bool $last): ?string
+    {
+        $refused = in_array(WorkFolderTaskStatus::CANCELLED, $closed, true);
+
+        return match ($mode) {
+            'chain' => self::chainPort($refused, $waiting, $last),
+            'all' => $refused ? 'no' : ($waiting ? null : 'yes'),
+            default => $closed === [] ? null : ($closed[0] === WorkFolderTaskStatus::DONE ? 'yes' : 'no'),
+        };
+    }
+
+    private static function chainPort(bool $refused, bool $waiting, bool $last): ?string
+    {
+        if ($waiting) {
+            return null;
+        }
+        if ($refused) {
+            return 'no';
+        }
+
+        return $last ? 'yes' : self::PASS_ON;
+    }
+
+    /** @return array{0: list<WorkFolderTaskStatus>, 1: list<WorkFolderTaskEntity>} answers given, tasks open */
+    private function taskStates(array $taskIds): array
+    {
+        $closed = [];
+        $open = [];
+        foreach ($taskIds as $taskId) {
+            $task = $this->tasks->ofId(new Id($taskId));
+            $status = $task->getStatus();
+            if ($status === WorkFolderTaskStatus::DONE || $status === WorkFolderTaskStatus::CANCELLED) {
+                $closed[] = $status;
+                continue;
+            }
+            $open[] = $task;
+        }
+
+        return [$closed, $open];
+    }
+
+    private function missionOutcome(WorkFolderEntity $folder, string $missionId): ?string
+    {
+        try {
+            $mission = $this->store->get($missionId, (string) $folder->getWorkspace()->getId());
+        } catch (Throwable) {
+            return '!agent_failed';
+        }
+
+        if ($mission['status'] === 'succeeded') {
+            // An Agent that waits (lot 5 of « Processus par consigne », 14/11) ended its turn, not its work:
+            // the step holds until it is woken and ends; a wake-up that failed (its cap reached) stops it.
+            $wait = $this->store->list(\AgentWork\Application\MissionWaits::KIND, (string) $folder->getWorkspace()->getId(), $missionId, 1)[0] ?? null;
+            if ($wait !== null && in_array($wait['status'], ['active', 'blocked'], true)) {
+                return null;
+            }
+            if ($wait !== null && $wait['status'] === 'failed') {
+                return '!agent_failed';
+            }
+        }
+
+        return match ($mission['status']) {
+            'succeeded' => 'next',
+            'failed', 'cancelled' => '!agent_failed',
+            default => null,
+        };
+    }
+
+    /** The client's answer on a presentation of the folder, given after the step began. */
+    /**
+     * Whether the event a « Wait » block waits for came from the run's folders, or below them, since the step began.
+     * Read from the events the routines hear (trou n°12).
+     * ponytail: the workspace's 200 latest events each minute; a busier workspace needs a query by type.
+     *
+     * @param list<WorkFolderEntity> $folders
+     */
+    private function eventOutcome(string $type, array $folders, int $since): ?string
+    {
+        return $this->eventFound($type, $folders, $since) === null ? null : 'next';
+    }
+
+    /** The source of the event of this type come to the folder since then (a meeting, a document…). */
+    private function eventFound(string $type, array $folders, int $since): ?string
+    {
+        $ids = array_map(static fn (WorkFolderEntity $folder): string => (string) $folder->getId(), $folders);
+        $workspace = (string) $folders[0]->getWorkspace()->getId();
+        foreach ($this->store->list('trigger_event', $workspace, null, 200) as $event) {
+            if ($event['created_at'] < $since) {
+                return null;
+            }
+            $payload = $event['payload'];
+            // The project a run makes for its tasks is no folder « created inside » for it (08/11).
+            if (in_array((string) ($payload['source']['id'] ?? ''), $ids, true)) {
+                continue;
+            }
+            if (($payload['type'] ?? '') === $type && array_intersect($ids, $payload['folders'] ?? []) !== []) {
+                return (string) ($payload['source']['id'] ?? '');
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * « Meeting » or « Document » (08/11): over once the folder gets a meeting transcribed, or a document,
+     * since the step began; its tasks then close as done. Tasks closed by hand: a meeting was held elsewhere
+     * and the process goes on; a document never came and the process stops.
+     *
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+     * @SuppressWarnings(PHPMD.NPathComplexity)
+     */
+    private function heldOutcome(string $type, array $step, array $folders): ?string
+    {
+        $taskIds = (array) ($step['task_ids'] ?? [$step['task_id'] ?? '']);
+        // Made from a model (08/11): the document is there from the start; the task, done, ends the block.
+        if (isset($step['document_id'])) {
+            return $this->eachOutcome('task', $taskIds);
+        }
+        // « Client presentation » (08/11): over once a presentation of the folder is sent for the client's review.
+        $found = $type === 'present'
+            ? ($this->presentationSent($folders, (int) $step['started_at']) ? '' : null)
+            : $this->eventFound(ProcessTemplates::HELD[$type], $folders, (int) $step['started_at']);
+        if ($found !== null) {
+            foreach ($taskIds as $taskId) {
+                try {
+                    $task = $this->tasks->ofId(new Id((string) $taskId));
+                } catch (Throwable) {
+                    continue;
+                }
+                if (!in_array($task->getStatus(), [WorkFolderTaskStatus::DONE, WorkFolderTaskStatus::CANCELLED], true)) {
+                    $task->setStatus(WorkFolderTaskStatus::DONE);
+                }
+            }
+            $this->tasks->flush();
+
+            // The meeting that came (08/11): kept, for the tasks decided in it.
+            return $type === 'meeting' && $found !== '' ? self::HELD_PORT . $found : 'next';
+        }
+        $closed = $this->eachOutcome('task', $taskIds);
+        if ($closed === 'next' && $type !== 'meeting') {
+            return $type === 'document' ? '!no_document' : '!no_presentation';
+        }
+
+        return $closed;
+    }
+
+    /** No answer from the client by the due date (08/11): the way written for it, if any. */
+    private static function silence(array $config, array $step, bool $working = false): ?string
+    {
+        $due = (int) ($config['due_days'] ?? 0);
+        $silent = (string) ($config['silent'] ?? '');
+        $falls = self::dueAt((int) $step['started_at'], $due, $working);
+
+        return $due > 0 && $silent !== '' && time() >= $falls ? self::SILENT . $silent : null;
+    }
+
+    /** Whether the run counts its deadlines in working days (11/11). */
+    /** When the step next reminds the people it waits for (lot 4, 16/11), or null when it reminds no more. */
+    public static function nextReminder(array $run, array $node, array $step): ?int
+    {
+        $config = (array) ($node['config'] ?? []);
+        // A rhythm (11/11): one reminder after each of its delays, then no more; else every so many days.
+        $plan = array_values(array_filter(array_map('intval', (array) ($config['remind_plan'] ?? []))));
+        $sent = (int) ($step['reminders'] ?? 0);
+        $days = $plan !== [] ? ($plan[$sent] ?? 0) : (int) ($config['remind_days'] ?? 0);
+        if ($days <= 0 || !isset($step['started_at'])) {
+            return null;
+        }
+
+        return self::dueAt((int) ($step['reminded_at'] ?? $step['started_at']), $days, self::countsWorkingDays($run));
+    }
+
+    public static function countsWorkingDays(array $run): bool
+    {
+        return ($run['payload']['working_days'] ?? false) === true;
+    }
+
+    /**
+     * The moment a deadline falls (11/11): so many days after its start; in working days, Saturdays and
+     * Sundays are skipped. Public holidays are not known: a deadline may fall on one.
+     */
+    public static function dueAt(int $from, int $days, bool $working = false): int
+    {
+        if (!$working) {
+            return $from + 86400 * $days;
+        }
+        $date = (new DateTime())->setTimestamp($from);
+        while ($days > 0) {
+            $date->modify('+1 day');
+            if ((int) $date->format('N') < 6) {
+                --$days;
+            }
+        }
+
+        return $date->getTimestamp();
+    }
+
+    /** A presentation of the folder sent for the client's review since then (08/11), whatever came of it. */
+    private function presentationSent(array $folders, int $since): bool
+    {
+        $sent = [
+            ClientPresentationEntity::REVIEW_REQUESTED, ClientPresentationEntity::REVIEW_APPROVED,
+            ClientPresentationEntity::REVIEW_CHANGES_REQUESTED,
+        ];
+        foreach ($folders as $folder) {
+            $found = $this->entityManager->getRepository(ClientPresentationEntity::class)
+                ->findBy(['folder' => $folder, 'reviewStatus' => $sent], null, 50);
+            foreach ($found as $presentation) {
+                $changedAt = strtotime((string) ($presentation->getMetadata()['review']['changed_at'] ?? '')) ?: 0;
+                if ($changedAt >= $since) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private function clientOutcome(array $folders, int $since): ?string
+    {
+        $answered = [ClientPresentationEntity::REVIEW_APPROVED, ClientPresentationEntity::REVIEW_CHANGES_REQUESTED];
+        // Folder by folder: a list of folders in one IN () never matched their binary ids (seen on the recette, 26/10).
+        $presentations = [];
+        foreach ($folders as $folder) {
+            $found = $this->entityManager->getRepository(ClientPresentationEntity::class)
+                ->findBy(['folder' => $folder, 'reviewStatus' => $answered], null, 50);
+            array_push($presentations, ...$found);
+        }
+        foreach ($presentations as $presentation) {
+            $changedAt = strtotime((string) ($presentation->getMetadata()['review']['changed_at'] ?? '')) ?: 0;
+            if ($changedAt >= $since) {
+                return $presentation->getReviewStatus() === ClientPresentationEntity::REVIEW_APPROVED ? 'yes' : 'no';
+            }
+        }
+
+        return null;
+    }
+}

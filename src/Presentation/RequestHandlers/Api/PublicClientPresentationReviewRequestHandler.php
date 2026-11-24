@@ -135,6 +135,8 @@ class PublicClientPresentationReviewRequestHandler extends AbstractRequestHandle
             // must be emitted by the losing request.
             return $this->invalidReviewToken();
         }
+        // The client's answer starts the folder's routines that listen to it (trou n°12).
+        $this->reviewAudit->answered($presentation, $status, $message);
         $this->notifyOwner($request, $presentation, $status, $name, $email, $message);
         $this->notifyClient($request, $presentation, $status, $name, $email, $message);
 

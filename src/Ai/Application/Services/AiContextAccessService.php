@@ -30,8 +30,9 @@ final class AiContextAccessService
         private ?AccessDecisionService $access = null,
         ?bool $enforceAccess = null,
     ) {
+        // Same rule as AccessPolicyMode::current(): only an explicit « shadow » ignores sharing.
         $this->enforceAccess = $enforceAccess
-            ?? strtolower(trim((string) env('ACCESS_POLICY_MODE', 'shadow'))) === 'enforce';
+            ?? strtolower(trim((string) env('ACCESS_POLICY_MODE', 'enforce'))) !== 'shadow';
     }
 
     public function canReadConversation(

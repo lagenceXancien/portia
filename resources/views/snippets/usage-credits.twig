@@ -9,7 +9,7 @@ usageCredits({
 {% endset %}
 
 <modal-element name="usage-credits" x-data="{{ xdata }}">
-	<form class="flex flex-col gap-8 modal" method="GET" action="/app/billing/checkout/custom" @submit="isProcessing = true">
+	<form class="flex flex-col gap-6 modal" method="GET" action="/app/billing/checkout/custom" @submit="isProcessing = true">
 		<div class="flex justify-between items-center">
 			<div>
 				<h2 class="text-xl">{{ p__('heading', 'Need more usage?') }}</h2>

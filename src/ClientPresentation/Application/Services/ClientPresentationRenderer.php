@@ -236,8 +236,14 @@ final class ClientPresentationRenderer
                 '<$1>',
                 '<br>',
             ],
-            $this->escape($value)
-        ) ?? $this->escape($value);
+            $this->escapeText($value)
+        ) ?? $this->escapeText($value);
+    }
+
+    /** Stored text is HTML: an entity already written (« l&#039;offre ») stays one, not « &amp;#039; » (22/11). */
+    private function escapeText(string $value): string
+    {
+        return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false);
     }
 
     private function escape(string $value): string

@@ -69,7 +69,8 @@ class VideoService implements VideoServiceInterface
 
         // Un lipsync, des bruitages, un agrandissement se paient selon la vidéo fournie.
         $inputSeconds = $this->inputSeconds($params);
-        $estimate = $this->calc->estimate($model, params: $params + ($inputSeconds !== null ? ['input_seconds' => $inputSeconds] : []));
+        $seconds = $inputSeconds !== null ? ['input_seconds' => $inputSeconds] : [];
+        $estimate = $this->calc->estimate($model, params: $params + $seconds);
         if ($this->billing !== null) {
             $this->billing->reserve($workspace, $estimate, $model);
         } else {
@@ -175,11 +176,14 @@ class VideoService implements VideoServiceInterface
                 continue;
             }
 
-            if (!array_key_exists($p['key'], $params)) {
+            // 23/10: a card may send its default when nothing is chosen, where the provider's own
+            // differs and costs more (FLUX Video Upscale: Faithful, fal applies Creative).
+            $sendsDefault = ($p['send_default'] ?? false) && array_key_exists('default', $p);
+            if (!array_key_exists($p['key'], $params) && !$sendsDefault) {
                 continue;
             }
 
-            $val = $this->normalizeParamValue($params[$p['key']], $p);
+            $val = $this->normalizeParamValue($params[$p['key']] ?? $p['default'], $p);
             if ($val === null) {
                 continue;
             }
@@ -216,6 +220,11 @@ class VideoService implements VideoServiceInterface
         }
 
         $frameType = $framesConfig['mode'] ?? $this->resolveFrameType($params, $framesConfig);
+        // A reference video or sound sends the call to the reference endpoint:
+        // the pictures go with it as references, not as a start frame (27/10).
+        if (!isset($framesConfig['mode']) && $this->hasReferenceMedia($params, $card, $framesConfig)) {
+            $frameType = 'reference';
+        }
         $frameUrls = $this->normalizeFrameUrls($params['frame_urls'] ?? []);
         $count = null;
         $urls = [];
@@ -373,6 +382,26 @@ class VideoService implements VideoServiceInterface
         return $frameType === '' ? 'auto' : $frameType;
     }
 
+    private function hasReferenceMedia(array $params, array $card, array $framesConfig): bool
+    {
+        $endpoint = $framesConfig['endpoint_reference'] ?? null;
+        foreach ($card['config']['media_inputs'] ?? [] as $input) {
+            $mimes = (array) ($input['mime'] ?? []);
+            $untimed = array_filter($mimes, fn ($mime) => !preg_match('#^(video|audio)/#', (string) $mime));
+            $timed = $mimes !== [] && !$untimed;
+            if (
+                $timed
+                && $endpoint !== null
+                && ($input['endpoint'] ?? null) === $endpoint
+                && (!empty($params['media_' . ($input['key'] ?? '')]) || !empty($params[$input['key'] ?? '']))
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function countFrames(array $params): int
     {
         $urls = $this->normalizeFrameUrls($params['frame_urls'] ?? []);
@@ -385,7 +414,7 @@ class VideoService implements VideoServiceInterface
 
     private function promptHasReferenceTags(string $prompt, array $framesConfig): bool
     {
-        if (preg_match('/[@#](?i)(image|element)\d+/', $prompt)) {
+        if (preg_match('/[@#](?i)(image|element|video|audio)\d+/', $prompt)) {
             return true;
         }
 
@@ -400,6 +429,11 @@ class VideoService implements VideoServiceInterface
 
         if ($referenceMode === 'image_urls' || $referenceTag === 'Image' || $elementsAlso) {
             $prompt = preg_replace('/[@#]image(\d+)/i', '@Image$1', $prompt) ?? $prompt;
+            $prompt = preg_replace_callback(
+                '/[@#](video|audio)(\d+)/i',
+                fn (array $match): string => '@' . ucfirst(strtolower($match[1])) . $match[2],
+                $prompt
+            ) ?? $prompt;
         }
 
         if ($referenceMode === 'elements' || $referenceTag === 'Element' || $elementsAlso) {

@@ -373,7 +373,7 @@ describe('one dropdown behaviour, not two', () => {
 
     it('treats Auto as "no value sent"', () => {
         // An unset key is what makes the provider apply its own default.
-        expect(snippet()).toContain('@click="delete params[f.key]"');
+        expect(snippet()).toContain('@click="delete params[f.key]; openParam = null"');
     });
 });
 
@@ -398,7 +398,7 @@ describe('the studios explain themselves', () => {
                 .toContain("return this.canSubmit() ? '' : (this.submitBlockers()[0] || '');");
         }
 
-        expect(read('resources/views/snippets/media-composer.twig')).toContain('x-tooltip="submitHint()"');
+        expect(read('resources/views/snippets/media-composer.twig')).toContain('x-tooltip="{{ shortfall }} || submitHint()"');
     });
 });
 
@@ -416,7 +416,7 @@ describe('the open generation', () => {
         }
     });
 
-    it('offers "Lier à un dossier" from the head bar, with the library modal', () => {
+    it('offers « Ranger dans un projet » from the head bar, with the library modal', () => {
         expect(read('resources/views/snippets/head/work-folder-link.twig')).toContain('openWorkFolderLinkModal(item)');
 
         for (const studio of ['imagine', 'video']) {
@@ -425,6 +425,12 @@ describe('the open generation', () => {
             expect(read(`resources/views/templates/app/${studio}.twig`), studio)
                 .toContain('snippets/library/work-folder-link-modal.twig');
             expect(read(`resources/assets/js/app/${studio}.js`), studio).toContain('libraryWorkFolderLinkBindings()');
+        }
+
+        // Music offers it from its creations' menu, the Meetings from their head bar: the same window (lot 2).
+        for (const [script, page] of [['composer', 'composer'], ['transcriber', 'transcriber']]) {
+            expect(read(`resources/assets/js/app/${script}.js`), script).toContain('...libraryWorkFolderLinkBindings(),');
+            expect(read(`resources/views/templates/app/${page}.twig`), page).toContain('snippets/library/work-folder-link-modal.twig');
         }
     });
 

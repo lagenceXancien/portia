@@ -84,7 +84,5 @@ return [
     'app:security:verify-audit-log' => Commands\VerifySecurityAuditCommand::class,
     'app:update' => Commands\UpdateCommand::class,
     'app:work-folder:index-context' => Commands\IndexWorkFolderContextCommand::class,
-    'app:watch:refresh-excerpts' => Commands\RefreshWatchExcerptsCommand::class,
-    'app:watch:schedule' => Commands\ScheduleWatchesCommand::class,
     'app:generate-key' => Commands\GenerateKeyCommand::class,
 ];

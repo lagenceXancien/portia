@@ -2,8 +2,57 @@
    la tâche et montre la consigne, l'Agent répond « OK » puis parle sous sa
    propre ligne, le chat clôt la tâche. Le rendu, lui, n'emploie que les
    primitives V5 (26/09) : en-tête de message, ligne d'activité (`ti-point` et
-   filet `w-px bg-line`), `.badge`, `.composer-tag`, `.box`, `.menu`. #}
-<div x-data="agentCall(group.part, {{ ref }}, conversation?.id)" x-init="profile = () => (agents || []).find(agent => agent.id === group.part.params?.agent_id)" class="flex flex-col gap-2 max-w-2xl text-sm">
+   filet `w-px bg-line`), `.badge`, `.composer-tag`, `.box`, `.menu`.
+   Chat V2 (23/11, maquette « carte d'un Agent, 6 états ») : une carte calme, qui · sur quoi, une ligne
+   d'état et le geste qu'il attend ; le détail (consigne, plan, étapes, demandes) se déplie avec « Voir ». #}
+<div x-data="agentCall(group.part, {{ ref }}, conversation?.id)" x-init="profile = () => (agents || []).find(agent => agent.id === group.part.params?.agent_id)" class="flex flex-col gap-2 max-w-2xl text-sm"
+	:class="missionId && 'p-3.5 rounded-2xl border bg-main border-line'" data-testid="agent-card">
+	<template x-if="missionId">
+		<div class="flex flex-col gap-2" data-testid="agent-card-head">
+			<div class="flex flex-wrap gap-x-3 gap-y-2 items-center">
+				<x-avatar class="avatar-sm shrink-0" :title="agentName" :src="profile()?.avatar"></x-avatar>
+				<div class="min-w-0 grow basis-48">
+					<p class="font-semibold truncate" x-text="[agentName, title()].filter(Boolean).join(' · ')"></p>
+					<p class="flex gap-1.5 items-center min-w-0 text-xs text-content-dimmed">
+						<span class="rounded-full size-[7px] shrink-0 bg-accent" x-show="yourTurn()" x-cloak></span>
+						<span class="truncate" :class="phase() === 'running' && 'shimmer'" x-text="cardLine()" data-testid="agent-card-line"></span>
+					</p>
+				</div>
+				<div class="flex flex-wrap gap-2 items-center ms-auto shrink-0">
+					<button type="button" class="button button-sm button-ghost" @click="toggleDetails()" :aria-expanded="detailsOpen().toString()"
+						x-text="detailsOpen() ? {{ __('Hide')|json_encode|e('html_attr') }} : {{ p__('button', 'See')|json_encode|e('html_attr') }}"></button>
+					<template x-if="cardAction() === 'approve' && messageController({{ ref }})?.pendingApprovals().length === 1">
+						<div class="flex gap-2">
+							<button type="button" class="button button-sm" :disabled="messageController({{ ref }}).busy"
+								@click="respondToMessage({{ ref }}, messageRequests({{ ref }}).find(request => request.type === 'approval'), { approve: true })">{{ p__('button', 'Allow') }}</button>
+							<button type="button" class="button button-sm button-outline" @click="details = true">{{ __('Refuse') }}</button>
+						</div>
+					</template>
+					<template x-if="cardAction() === 'approve' && messageController({{ ref }})?.pendingApprovals().length > 1">
+						<button type="button" class="button button-sm" @click="details = true"
+							x-text="{{ __('See the :count requests')|json_encode|e('html_attr') }}.replace(':count', messageController({{ ref }}).pendingApprovals().length)"></button>
+					</template>
+					<template x-if="cardAction() === 'answer'">
+						<button type="button" class="button button-sm" @click="details = true; $nextTick(() => $root.querySelector('[data-agent-details] input, [data-agent-details] textarea')?.focus())">{{ p__('button', 'Answer') }}</button>
+					</template>
+					<template x-if="cardAction() === 'credits'">
+						<button type="button" class="button button-sm" :disabled="thread()?.busy" @click="addCredits() === 'raise' && (budgetBannerDismissed[missionId] = true)">{{ __('Add credits') }}</button>
+					</template>
+					<template x-if="cardAction() === 'resume'">
+						<button type="button" class="button button-sm" :disabled="thread()?.busy" @click="thread().resume()">{{ __('Resume') }}</button>
+					</template>
+				</div>
+			</div>
+			<template x-if="budgetLine()">
+				<div class="flex gap-2.5 items-center text-xs text-content-dimmed" data-testid="agent-budget">
+					<span class="shrink-0 tabular-nums" x-text="budgetLine().text"></span>
+					<span class="overflow-hidden h-1.5 rounded-full grow bg-line-dimmed"><span class="block h-full rounded-full bg-content" :style="`width:${budgetLine().percent}%`"></span></span>
+				</div>
+			</template>
+		</div>
+	</template>
+
+	<div class="flex flex-col gap-2" x-show="detailsOpen()" data-agent-details>
 	{# La passation, dans la voix du chat : une ligne d'outil V5, puis la consigne. #}
 	<div class="flex flex-col gap-2" x-data="{ briefOpen: false }">
 		<button type="button" class="flex gap-4 text-start" @click="briefOpen = !briefOpen" :aria-expanded="briefOpen.toString()">
@@ -49,18 +98,20 @@
 			<span class="self-start badge ms-8" x-text="{{ __(':name is on it')|json_encode|e('html_attr') }}.replace(':name', agentName)"></span>
 		</template>
 	</div>
-
-	{# L'Agent, sous son propre en-tête de message V5. #}
-	<div class="flex gap-2 items-center mt-2 min-w-0" x-show="missionId">
-		<x-avatar length="1" class="avatar-sm shrink-0" :title="agentName" :src="profile()?.avatar"></x-avatar>
-		<span class="font-bold truncate" x-text="agentName"></span>
-		<span class="truncate text-content-dimmed" x-text="[profile()?.role || {{ __('Agent')|json_encode|e('html_attr') }}, clock()].filter(Boolean).join(' · ')"></span>
-		<span class="text-xs tabular-nums ms-auto shrink-0 text-content-dimmed" x-show="meta()" x-text="meta()"></span>
-	</div>
 	<div class="text-xs text-content-dimmed truncate" x-show="missionId && profile()?.mcp_connections?.length"
 		x-text="`{{ __('Uses: :names')|e('js') }}`.replace(':names', (profile()?.mcp_connections || []).join(', '))"></div>
-
-	<div class="flex flex-col gap-2 min-w-0 ps-8" x-show="missionId || unavailableReason() || error || ['dismissed', 'expired'].includes(phase())">
+	<div class="flex flex-col gap-2 min-w-0 ps-8" x-show="missionId || unavailableReason() || error || ['dismissed', 'expired', 'load_failed'].includes(phase())">
+		<template x-if="missionId && plan().length > 0 && !['succeeded', 'failed', 'cancelled', 'gone'].includes(phase())">
+			<ul class="flex flex-col gap-0.5 m-0 p-0 list-none" data-testid="agent-plan">
+				<template x-for="(step, index) in plan()" :key="index">
+					<li class="flex gap-2.5 items-center px-2 min-h-7 text-sm rounded-lg"
+						:class="{ 'bg-intermediate font-semibold': step.status === 'doing', 'font-semibold': step.status === 'waiting', 'text-content-dimmed': ['done', 'skipped', 'todo'].includes(step.status) }">
+						<i class="w-4 text-center ti shrink-0" :class="planIcon(step)" aria-hidden="true"></i>
+						<span class="min-w-0 truncate" x-text="step.label" :title="step.note || step.label"></span>
+					</li>
+				</template>
+			</ul>
+		</template>
 		{# Son déroulé : la ligne d'activité V5, repliable, vivante pendant le travail. #}
 		<template x-if="group.steps.length > 0 || phase() === 'running' || phase() === 'loading'">
 			<div>
@@ -216,12 +267,35 @@
 		{# Ce qu'il attend de vous. #}
 		{% include 'snippets/chat/message-requests.twig' with { ref: ref } %}
 
-		<template x-if="waiting() || ['failed', 'cancelled', 'dismissed', 'expired', 'unavailable', 'gone'].includes(phase())">
+		<template x-if="waiting() || ['failed', 'cancelled', 'dismissed', 'expired', 'load_failed', 'unavailable', 'gone'].includes(phase())">
 			<p class="flex gap-2 items-center" :class="phase() === 'failed' ? 'text-failure' : 'text-content-dimmed'">
 				<i class="text-base ti" :class="icon()" aria-hidden="true"></i>
 				<span x-text="agentName + ' ' + headline()"></span>
 			</p>
 		</template>
+		{# An expired proposal (17/11): its request goes back to the message bar, ready to send again. #}
+		<template x-if="phase() === 'expired' && group.part.params?.task">
+			<button type="button" class="self-start button button-xs button-outline" @click="prompt = group.part.params.task; $nextTick(() => $refs.prompt?.focus())"><i class="ti ti-refresh" aria-hidden="true"></i>{{ p__('button', 'Ask again') }}</button>
+		</template>
+		<template x-if="phase() === 'load_failed'">
+			<button type="button" class="self-start button button-xs button-outline" @click="loadFailed = false; resolve()">{{ p__('button', 'Retry') }}</button>
+		</template>
+
+		{# Les suites de son travail : partage, budget, reprise. #}
+		{% include 'snippets/chat/message-work-actions.twig' with { ref: ref, share_in_menu: true } %}
+
+		<template x-if="unavailableReason()">
+			<p class="text-xs text-content-dimmed" x-text="unavailableReason()"></p>
+		</template>
+
+		<template x-if="error">
+			<p class="text-xs text-failure" role="alert" x-text="error"></p>
+		</template>
+	</div>
+	</div>
+
+	{# Ce qu'il a rendu reste sous les yeux, carte repliée ou non : sa réponse, ses livrables. #}
+	<div class="flex flex-col gap-2 min-w-0" x-show="missionId">
 
 		{# Sa réponse, en texte normal ; les livrables et le dossier qu'elle nomme s'ouvrent d'un clic. #}
 		<template x-for="part in group.answer" :key="part.id">
@@ -288,29 +362,19 @@
 				</div>
 			</div>
 		</template>
-
-		{# Les suites de son travail : partage, budget, reprise. #}
-		{% include 'snippets/chat/message-work-actions.twig' with { ref: ref, share_in_menu: true } %}
-
-		<template x-if="unavailableReason()">
-			<p class="text-xs text-content-dimmed" x-text="unavailableReason()"></p>
-		</template>
-
-		<template x-if="error">
-			<p class="text-xs text-failure" role="alert" x-text="error"></p>
-		</template>
 	</div>
 
 	{# Le chat reprend la parole quand l'Agent a livré (26/09) : une phrase chaleureuse,
-	   sans carte ni ligne d'outil de plus ; le livrable est la carte juste au-dessus. #}
-	<template x-if="phase() === 'succeeded'">
+	   sans carte ni ligne d'outil de plus ; le livrable est la carte juste au-dessus. Pas quand l'Agent a déjà
+	   rendu compte avec ses mots (14/11 : « C'est fait » sous chacun de ses messages dans le chat d'un dossier). #}
+	<template x-if="phase() === 'succeeded' && (thread()?.planReady() || !(group.answer || []).some(part => (part.text || '').trim()))">
 		<div class="flex flex-col gap-2 mt-2">
 			<div class="flex gap-2 items-center min-w-0">
 				<template x-if="{{ ref }}.assistant">
-					<x-avatar length="1" class="avatar-sm shrink-0" :src="{{ ref }}.assistant?.avatar" :title="{{ ref }}.assistant?.name" icon="box"></x-avatar>
+					<x-avatar class="avatar-sm shrink-0" :src="{{ ref }}.assistant?.avatar" :title="{{ ref }}.assistant?.name" icon="box"></x-avatar>
 				</template>
 				<template x-if="!{{ ref }}.assistant">
-					<x-avatar length="1" class="avatar-sm shrink-0" icon="sparkles" :src="{{ (option.features.chat.avatar|default(null))|json_encode|e('html_attr') }}"></x-avatar>
+					<x-avatar class="avatar-sm shrink-0" icon="sparkles" :src="{{ (option.features.chat.avatar|default(null))|json_encode|e('html_attr') }}"></x-avatar>
 				</template>
 				<span class="font-bold truncate" x-text="{{ ref }}.assistant?.name || {{ (option.features.chat.name ?? 'AI')|json_encode|e('html_attr') }}"></span>
 			</div>

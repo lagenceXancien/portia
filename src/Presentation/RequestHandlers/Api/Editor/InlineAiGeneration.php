@@ -19,8 +19,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * The inline AI of the editors (documents, client presentations): the model,
  * the prompt, the billed completion, streamed as server-sent events.
  *
- * The class declares $factory, $streamer, $em, $events, $modelAccess and
- * $negativeBalance.
+ * The class declares $factory, $streamer, $em, $events, $modelAccess, $billing
+ * and $negativeBalance.
  */
 trait InlineAiGeneration
 {
@@ -59,9 +59,22 @@ trait InlineAiGeneration
     }
 
     /**
+     * The balance is checked before the stream opens: an empty one is then a
+     * plain refusal the editor shows, not an error event it would print raw.
+     *
      * @return Generator<int,Chunk>
      */
     private function generate(Model $model, array $context, WorkspaceEntity $workspace): Generator
+    {
+        $this->billing?->assertCanConsume($workspace, $model);
+
+        return $this->completion($model, $context, $workspace);
+    }
+
+    /**
+     * @return Generator<int,Chunk>
+     */
+    private function completion(Model $model, array $context, WorkspaceEntity $workspace): Generator
     {
         $prompt = $this->buildPrompt($context);
         $service = $this->factory->create(CompletionServiceInterface::class, $model);

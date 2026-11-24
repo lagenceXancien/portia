@@ -124,6 +124,11 @@ final class AuthorizationMode
 
     public static function requiresApproval(string $mode, array $definition): bool
     {
+        // « Requires approval » chosen by the person on a connected app's action: theirs to give,
+        // even for a read and whatever the mode (27/10).
+        if (($definition['asks'] ?? false) === true) {
+            return true;
+        }
         if (($definition['read_only'] ?? false) === true || ($definition['preauthorized'] ?? false) === true) {
             return false;
         }
@@ -142,6 +147,7 @@ final class AuthorizationMode
      */
     public static function usesReviewer(string $mode, array $definition): bool
     {
-        return $mode === self::AUTO && self::requiresApproval($mode, $definition);
+        return $mode === self::AUTO && ($definition['asks'] ?? false) !== true
+            && self::requiresApproval($mode, $definition);
     }
 }

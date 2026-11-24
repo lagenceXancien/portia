@@ -41,7 +41,7 @@ final class NotificationsTest extends TestCase
         $notifications->notify($yves, $agency, 'mention', 'Mia vous a mentionné dans « Brief »', '/app/editor/x#comment-1', 'Tu valides ?');
         $notifications->notify($yves, $agency, 'routine', 'Votre routine « Veille » : livrée.', '/app/routines');
         $notifications->notify($mia, $agency, 'mention', 'Pour Mia', '/app/editor/x');
-        $notifications->notify($yves, $other, 'watch', 'Autre espace', '/app/routines');
+        $notifications->notify($yves, $other, 'routine', 'Autre espace', '/app/routines');
 
         self::assertSame(2, $notifications->unread($yves, $agency));
         $lines = $notifications->latest($yves, $agency);

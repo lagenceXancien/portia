@@ -34,6 +34,7 @@ use Presentation\RequestHandlers\Api\WorkFolders\Links\CreateWorkFolderLinkReque
 use Presentation\RequestHandlers\Api\WorkFolders\Links\ListWorkFolderLinksRequestHandler;
 use Presentation\RequestHandlers\Api\WorkFolders\Links\UpdateWorkFolderLinkRequestHandler;
 use Presentation\RequestHandlers\Api\WorkFolders\ListWorkFolderChildrenRequestHandler;
+use Presentation\RequestHandlers\Api\WorkFolders\OpenMyTasksFolderRequestHandler;
 use Presentation\RequestHandlers\Api\WorkFolders\UpdateWorkFolderRequestHandler;
 use Presentation\RequestHandlers\Api\WorkFolders\Tasks\CreateWorkFolderTaskLinkRequestHandler;
 use Presentation\RequestHandlers\Api\WorkFolders\Tasks\CreateWorkFolderTaskRequestHandler;
@@ -41,12 +42,7 @@ use Presentation\RequestHandlers\Api\WorkFolders\Tasks\DeleteWorkFolderTaskReque
 use Presentation\RequestHandlers\Api\WorkFolders\Tasks\ListWorkFolderTasksRequestHandler;
 use Presentation\RequestHandlers\Api\WorkFolders\Tasks\ListWorkFolderTaskLinksRequestHandler;
 use Presentation\RequestHandlers\Api\WorkFolders\Tasks\ReadWorkFolderTaskRequestHandler;
-use Presentation\RequestHandlers\Api\WorkFolders\Tasks\ReorderWorkFolderTaskRequestHandler;
 use Presentation\RequestHandlers\Api\WorkFolders\Tasks\UpdateWorkFolderTaskRequestHandler;
-use Presentation\RequestHandlers\Api\WorkFolders\Works\CreateWorkFolderWorkRequestHandler;
-use Presentation\RequestHandlers\Api\WorkFolders\Works\DeleteWorkFolderWorkRequestHandler;
-use Presentation\RequestHandlers\Api\WorkFolders\Works\ListWorkFolderWorksRequestHandler;
-use Presentation\RequestHandlers\Api\WorkFolders\Works\UpdateWorkFolderWorkRequestHandler;
 use Presentation\RequestHandlers\App\EditorView;
 use Presentation\Response\ViewResponse;
 use Presentation\Validation\ValidationException;
@@ -79,38 +75,6 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 
 final class WorkFolderApiTest extends TestCase
 {
-    public function testCreateClientFolderStoresNativeClientProfile(): void
-    {
-        [$user, $workspace] = Fixtures::userAndWorkspace();
-        $folders = new InMemoryWorkFolderRepository();
-
-        $response = (new CreateWorkFolderRequestHandler(
-            $this->validator(),
-            $folders,
-            new WorkFolderService($folders)
-        ))->handle(
-            $this->request($workspace, $user)->withParsedBody([
-                'type' => 'client',
-                'name' => 'Acme',
-                'summary' => 'Client stable context.',
-                'industry' => 'Consulting',
-                'website' => 'https://acme.example',
-                'primary_need' => 'Produce client-ready strategy briefs faster.',
-            ])
-        );
-        $payload = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
-        $folder = $folders->ofId(new Id($payload['id']));
-
-        self::assertSame(201, $response->getStatusCode());
-        self::assertSame('client', $payload['type']);
-        self::assertSame('Acme', $payload['name']);
-        self::assertSame('Consulting', $payload['client_profile']['industry']);
-        self::assertSame('https://acme.example', $payload['client_profile']['website']);
-        self::assertSame('Produce client-ready strategy briefs faster.', $payload['client_profile']['primary_need']);
-        self::assertSame('Consulting', $folder->getClientIndustry());
-        self::assertSame('https://acme.example', $folder->getClientWebsite());
-        self::assertSame('Produce client-ready strategy briefs faster.', $folder->getClientPrimaryNeed());
-    }
 
     public function testCreateRootProjectFolder(): void
     {
@@ -170,7 +134,7 @@ final class WorkFolderApiTest extends TestCase
     public function testCreateProjectUnderClientFolder(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $clientFolder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Acme', $user);
+        $clientFolder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Acme', $user);
 
         $folders = $this->createMock(WorkFolderRepositoryInterface::class);
         $folders
@@ -206,13 +170,11 @@ final class WorkFolderApiTest extends TestCase
         self::assertSame(201, $response->getStatusCode());
     }
 
-    public function testUpdateClientFolderProfileUpdatesNativeProfile(): void
+    public function testUpdateProjectNameAndSummary(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $folder = (new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'ADS', $user))
-            ->setSummary('Old client context.')
-            ->setClientIndustry('Old activity')
-            ->setClientWebsite('https://old.example');
+        $folder = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'ADS', $user))
+            ->setSummary('Old client context.');
 
         $folders = $this->createMock(WorkFolderRepositoryInterface::class);
         $folders
@@ -231,9 +193,6 @@ final class WorkFolderApiTest extends TestCase
                 ->withParsedBody([
                     'name' => 'ADS Conseil',
                     'summary' => 'Client stratégique avec contexte stable.',
-                    'industry' => 'Conseil',
-                    'website' => 'https://ads.example',
-                    'primary_need' => 'Clarifier les besoins avant chaque production IA.',
                     'status' => 'active',
                 ])
         );
@@ -241,13 +200,7 @@ final class WorkFolderApiTest extends TestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('ADS Conseil', $folder->getName());
-        self::assertSame('Conseil', $folder->getClientIndustry());
-        self::assertSame('https://ads.example', $folder->getClientWebsite());
-        self::assertSame('Clarifier les besoins avant chaque production IA.', $folder->getClientPrimaryNeed());
         self::assertSame('Client stratégique avec contexte stable.', $folder->getSummary());
-        self::assertSame('Conseil', $payload['client_profile']['industry']);
-        self::assertSame('https://ads.example', $payload['client_profile']['website']);
-        self::assertSame('Clarifier les besoins avant chaque production IA.', $payload['client_profile']['primary_need']);
     }
 
     public function testUpdateProjectFolderContext(): void
@@ -284,14 +237,14 @@ final class WorkFolderApiTest extends TestCase
         self::assertSame('project', $payload['type']);
         self::assertSame('Site web public', $payload['name']);
         self::assertSame('Refondre le site avec une page d’accueil claire.', $payload['summary']);
-        self::assertNull($payload['client_profile']);
+        self::assertSame('Site web public', $payload['client_profile']['name']);
     }
 
     public function testCreateProjectRejectsParentFromAnotherWorkspace(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
         [, $otherWorkspace] = Fixtures::userAndWorkspace();
-        $externalParent = new WorkFolderEntity($otherWorkspace, WorkFolderType::CLIENT, 'External', $user);
+        $externalParent = new WorkFolderEntity($otherWorkspace, WorkFolderType::PROJECT, 'External', $user);
 
         $folders = $this->createMock(WorkFolderRepositoryInterface::class);
         $folders->method('ofId')->willReturn($externalParent);
@@ -315,7 +268,7 @@ final class WorkFolderApiTest extends TestCase
     public function testListChildrenReturnsProjectsForClientFolder(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $clientFolder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Acme', $user);
+        $clientFolder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Acme', $user);
         $project = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Website rebuild', $user);
         $project->setParent($clientFolder);
 
@@ -395,10 +348,10 @@ Questions ouvertes
 TEXT, $item->getBody());
     }
 
-    public function testCreateWorkFolderItemRejectsClientFolder(): void
+    public function testCreateWorkFolderItemRejectsTeamFolder(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'ADS', $user);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::TEAM, 'ADS', $user);
 
         $items = $this->createMock(WorkFolderItemRepositoryInterface::class);
         $items->expects(self::never())->method('add');
@@ -447,10 +400,10 @@ TEXT, $item->getBody());
         self::assertSame('Brief projet', $rows[0]->getTitle());
     }
 
-    public function testUpdateWorkFolderItemRejectsClientFolder(): void
+    public function testUpdateWorkFolderItemRejectsTeamFolder(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'ADS', $user);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::TEAM, 'ADS', $user);
 
         $items = $this->createMock(WorkFolderItemRepositoryInterface::class);
         $items->expects(self::never())->method('ofId');
@@ -541,6 +494,23 @@ TEXT, $item->getBody());
 
         self::assertSame('/app/editor/' . (string) $document->getId(), $resolved['href']);
         self::assertSame('document', $resolved['object']);
+    }
+
+    public function testACreationInTheTrashLeavesItsProjectUntilRestored(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Website rebuild', $user);
+        $document = Fixtures::document($workspace, $user, 'Brand brief');
+        $link = new WorkFolderLinkEntity($folder, WorkFolderLinkType::LIBRARY_ITEM, $document->getId(), $user);
+        $libraryItems = $this->createStub(LibraryItemRepositoryInterface::class);
+        $libraryItems->method('ofId')->willReturn($document);
+        $resolver = new WorkFolderLinkResolver($libraryItems, $this->dataUnits(), $this->assistants());
+
+        $document->trash($user);
+        self::assertSame(['is_available' => false, 'unavailable_reason' => 'removed'], array_intersect_key($resolver->resolve($link, $user), ['is_available' => 1, 'unavailable_reason' => 1]));
+
+        $document->restore();
+        self::assertTrue($resolver->resolve($link, $user)['is_available']);
     }
 
     public function testCreateFolderLibraryLinkValidatesWorkspaceResource(): void
@@ -1018,20 +988,6 @@ TEXT, $item->getBody());
         );
     }
 
-    public function testLegacyWorksApiIsNotRouted(): void
-    {
-        $legacyHandlers = [
-            CreateWorkFolderWorkRequestHandler::class,
-            DeleteWorkFolderWorkRequestHandler::class,
-            ListWorkFolderWorksRequestHandler::class,
-            UpdateWorkFolderWorkRequestHandler::class,
-        ];
-
-        foreach ($legacyHandlers as $handler) {
-            self::assertSame([], (new \ReflectionClass($handler))->getAttributes(Route::class), $handler);
-        }
-    }
-
     public function testProjectTaskDocumentJourneyUsesCanonicalTasks(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
@@ -1040,7 +996,7 @@ TEXT, $item->getBody());
         $service = new WorkFolderService($folders);
         $client = $service->create(
             $workspace,
-            WorkFolderType::CLIENT,
+            WorkFolderType::PROJECT,
             'ADS',
             $user,
             'Client profile context.',
@@ -1304,10 +1260,10 @@ TEXT, $item->getBody());
         self::assertSame('/app/editor/' . (string) $createdDocument->getId(), $payload['document_href']);
     }
 
-    public function testCreateTaskRejectsClientFolder(): void
+    public function testCreateTaskRejectsTeamFolder(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Acme', $user);
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::TEAM, 'Acme', $user);
 
         $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
         $tasks->expects(self::never())->method('add');
@@ -1604,32 +1560,10 @@ TEXT, $item->getBody());
         self::assertStringContainsString((string) $task->getId(), (string) $response->getBody());
     }
 
-    public function testReorderTaskUpdatesSortOrder(): void
-    {
-        [$user, $workspace] = Fixtures::userAndWorkspace();
-        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Website rebuild', $user);
-        $document = Fixtures::document($workspace, $user, 'Prepare homepage copy');
-        $task = new WorkFolderTaskEntity($folder, 'Prepare homepage copy', $document, $user);
-
-        $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
-        $tasks->expects(self::once())->method('ofId')->willReturn($task);
-        $tasks->expects(self::once())->method('flush');
-
-        $response = (new ReorderWorkFolderTaskRequestHandler($this->validator(), $tasks))->handle(
-            $this->request($workspace, $user)
-                ->withAttribute('id', (string) $task->getId())
-                ->withParsedBody(['sort_order' => 12])
-        );
-
-        self::assertSame(200, $response->getStatusCode());
-        self::assertSame(12, $task->getSortOrder());
-        self::assertStringContainsString('"sort_order":12', (string) $response->getBody());
-    }
-
     public function testDeleteRejectsFolderWithChildren(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $clientFolder = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Acme', $user);
+        $clientFolder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Acme', $user);
 
         $children = $this->createMock(WorkFolderRepositoryInterface::class);
         $children->expects(self::once())->method('count')->willReturn(1);
@@ -1647,6 +1581,26 @@ TEXT, $item->getBody());
         ))->handle(
             $this->request($workspace, $user)->withAttribute('id', (string) $clientFolder->getId())
         );
+    }
+
+    public function testMyTasksIsMadeOnceForEachPerson(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $folders = new InMemoryWorkFolderRepository();
+        $service = new WorkFolderService($folders);
+        $service->create($workspace, WorkFolderType::PROJECT, 'Mes tâches', null);
+        $open = function () use ($folders, $service, $workspace, $user): string {
+            $response = (new OpenMyTasksFolderRequestHandler($this->validator(), $service))->handle(
+                $this->request($workspace, $user)->withParsedBody(['name' => 'Mes tâches'])
+            );
+
+            return json_decode((string) $response->getBody(), true)['id'];
+        };
+
+        $id = $open();
+
+        self::assertSame($id, $open());
+        self::assertTrue($folders->ofId(new Id($id))->getOwner()?->getId()->equals($user->getId()));
     }
 
     private function request(WorkspaceEntity $workspace, UserEntity $user): ServerRequest

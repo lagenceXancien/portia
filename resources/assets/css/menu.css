@@ -9,10 +9,8 @@
     
     hidden
     
-    border 
-    border-line-dimmed 
-    rounded-2xl 
-    
+    rounded-tile
+
     bg-main 
     text-content
     
@@ -26,10 +24,10 @@
     text-sm
     /* min-w-32 */
 
-    p-1
-    
-    shadow-content/10
-    shadow-xl;
+    p-1;
+
+  /* Design system V2 (lot 7): every floating thing wears the same shadow. */
+  box-shadow: var(--shadow-float);
 
   &.menu-bl {
     @apply start-0 end-auto;
@@ -48,11 +46,30 @@
   }
 
   & li {
-    @apply rounded-xl overflow-hidden;
+    @apply rounded-lg overflow-hidden;
   }
 
+  /* 32 px rows, 13 px text, a 15 px icon in the secondary colour. */
   .menu-item {
-    @apply flex gap-2 items-center px-4 py-2 hover:bg-intermediate rounded-xl overflow-hidden text-start w-full;
+    @apply flex gap-2 items-center px-2.5 min-h-8 py-1.5 text-[13px] hover:bg-intermediate rounded-lg overflow-hidden text-start w-full;
+
+    & > i:first-child {
+      @apply text-[15px] text-content-dimmed;
+    }
+
+    &.text-failure > i:first-child {
+      @apply text-failure;
+    }
+  }
+
+  /* A destructive action (red) stands apart: a hairline above the first one.
+     « ~ » and not « + »: Alpine leaves <template> tags between the items. */
+  & li:not(:has(> .text-failure)) ~ li:has(> .text-failure):not(li:has(> .text-failure) ~ li) {
+    @apply mt-1 pt-1 border-t border-line-dimmed rounded-none;
+
+    & > .menu-item {
+      @apply rounded-lg;
+    }
   }
 
   /*
@@ -64,4 +81,19 @@
     @apply text-base;
   }
   */
+}
+
+/* Navigation V2, lot 2.2: the « Créer » menu, wider, opening to the right
+   of its button. */
+.menu.create-menu {
+  @apply start-0 end-auto p-2 w-[380px] rounded-zone;
+  /* Never taller than the screen (Yves, 23/11): it scrolls within. */
+  max-height: calc(100dvh - 5rem);
+  overflow-y: auto;
+}
+
+/* Navigation V2, lot 2.4: from the phone's bar the menu opens upward,
+   centred on the button. */
+.menu.create-menu.create-menu-up {
+  @apply top-auto bottom-full mt-0 mb-2 start-1/2 -translate-x-1/2 w-[min(380px,calc(100vw-1rem))];
 }

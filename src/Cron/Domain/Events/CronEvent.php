@@ -6,9 +6,9 @@ namespace Cron\Domain\Events;
 
 use Ai\Infrastructure\Listeners\BackfillMessageParts;
 use Ai\Infrastructure\Listeners\PurgeExpiredLibraryItems;
+use Cron\Infrastructure\Listeners\AdvanceProcesses;
 use Cron\Infrastructure\Listeners\CalculateMRR;
 use Cron\Infrastructure\Listeners\CheckProviderBalances;
-use Cron\Infrastructure\Listeners\CheckFolderBudgets;
 use Cron\Infrastructure\Listeners\EndCancelledSubscriptions;
 use Cron\Infrastructure\Listeners\EndFailedGenerations;
 use Cron\Infrastructure\Listeners\PruneCache;
@@ -17,10 +17,9 @@ use Cron\Infrastructure\Listeners\ProcessPrivacyErasureRequests;
 use Cron\Infrastructure\Listeners\RenewSubscriptions;
 use Cron\Infrastructure\Listeners\ReleaseExpiredCreditReservations;
 use Cron\Infrastructure\Listeners\SaveLastRun;
+use Cron\Infrastructure\Listeners\SendTaskReminders;
 use Cron\Infrastructure\Listeners\SweepLumaTemporaryInputs;
-use Watch\Infrastructure\Listeners\ScheduleWatches;
-use Watch\Infrastructure\Listeners\ProcessWatchNotifications;
-use Watch\Infrastructure\Listeners\PurgeExpiredWatchEvidence;
+use Cron\Infrastructure\Listeners\WakeWaitingAgents;
 use Easy\EventDispatcher\Attributes\Listener;
 use Easy\EventDispatcher\Priority;
 use Mcp\Infrastructure\Listeners\PruneOAuthStates;
@@ -38,10 +37,9 @@ use Mcp\Infrastructure\Listeners\RefreshConnectorTools;
 #[Listener(ReleaseExpiredCreditReservations::class)]
 #[Listener(SweepLumaTemporaryInputs::class)]
 #[Listener(CheckProviderBalances::class)]
-#[Listener(CheckFolderBudgets::class)]
-#[Listener(ScheduleWatches::class)]
-#[Listener(ProcessWatchNotifications::class)]
-#[Listener(PurgeExpiredWatchEvidence::class)]
+#[Listener(SendTaskReminders::class)]
+#[Listener(AdvanceProcesses::class)]
+#[Listener(WakeWaitingAgents::class)]
 #[Listener(RefreshConnectorTools::class)]
 #[Listener(PruneOAuthStates::class)]
 // Record the heartbeat before any worker evaluates scheduler health. A worker

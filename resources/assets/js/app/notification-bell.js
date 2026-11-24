@@ -13,7 +13,8 @@ const ICONS = {
     client_comment: 'ti-message-circle',
     routine: 'ti-repeat',
     watch: 'ti-radar',
-    budget: 'ti-wallet',
+    task: 'ti-list-check',
+    task_reminder: 'ti-alarm',
 };
 
 export function notificationBellView() {

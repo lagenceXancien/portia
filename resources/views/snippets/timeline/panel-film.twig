@@ -111,7 +111,7 @@
 	{% set hosted = {submit: 'launchStudio()', enter: 'studioEnter($event)', ready: 'studioReady()', busy: 'studio.busy', cost: 'studioCost()', cost_shown: 'studioCost() > 0', placeholder: 'promptPlaceholder()', attachments: true} %}
 	{% set pricing = "schedulePrice([$data.prompt, $data.adapter?.model?.key, JSON.stringify($data.params || {}), $data.style?.title, JSON.stringify($data.cinema || null), studio.frames.join(), ($data.referenceItems?.() || []).map((r) => r.key).join()].join('|'))" %}
 	<template x-if="studio.kind === 'video' && studio.services.video">
-		<div class="tl-composer" data-studio-island x-data="video(null, studio.services.video, null, { embedded: true })" x-init="$nextTick(() => prepareIsland($el))" x-effect="{{ pricing }}">
+		<div class="tl-composer" data-studio-island x-data="video(null, studio.services.video, null, { embedded: true })" x-init="batchOffered = false; $nextTick(() => prepareIsland($el))" x-effect="{{ pricing }}">
 			{% include "/snippets/media-composer.twig" with hosted|merge({plan: 'video', pattern: 'tagPattern()', styles: true, cinema: true}) %}
 			{% include "/snippets/studio-models-modal.twig" %}
 			{% include "/snippets/studio-options-modal.twig" with {references: false, cinema: true} %}
@@ -120,7 +120,7 @@
 		</div>
 	</template>
 	<template x-if="studio.kind === 'image' && studio.services.image">
-		<div class="tl-composer" data-studio-island x-data="imagine(null, studio.services.image, null, { embedded: true })" x-init="$nextTick(() => prepareIsland($el))" x-effect="{{ pricing }}">
+		<div class="tl-composer" data-studio-island x-data="imagine(null, studio.services.image, null, { embedded: true })" x-init="batchOffered = false; $nextTick(() => prepareIsland($el))" x-effect="{{ pricing }}">
 			{% include "/snippets/media-composer.twig" with hosted|merge({plan: 'imagine', styles: true}) %}
 			{% include "/snippets/studio-models-modal.twig" %}
 			{% include "/snippets/studio-options-modal.twig" with {references: false, cinema: false} %}
@@ -129,7 +129,7 @@
 		</div>
 	</template>
 	<template x-if="studio.kind === 'music' && studio.services.music">
-		<div class="tl-composer" data-studio-island x-data="composer(null, studio.services.music, null, { embedded: true })" x-init="$nextTick(() => prepareIsland($el))" x-effect="{{ pricing }}">
+		<div class="tl-composer" data-studio-island x-data="composer(null, studio.services.music, null, { embedded: true })" x-init="batchOffered = false; $nextTick(() => prepareIsland($el))" x-effect="{{ pricing }}">
 			{% include "/snippets/media-composer.twig" with hosted|merge({plan: 'composer', attachments: false}) %}
 			{% include "/snippets/studio-models-modal.twig" %}
 			{% include "/snippets/studio-options-modal.twig" %}

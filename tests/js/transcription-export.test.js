@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import {
     buildTranscriptionExport,
     transcriptionToSrt,
+    transcriptionToText,
     transcriptionToVtt,
 } from '../../resources/assets/js/app/transcription-export.js';
 
@@ -81,5 +82,13 @@ describe('transcription exports', () => {
         const srt = transcriptionToSrt(transcription);
         expect(srt).toContain('Awa: Bonjour.');
         expect(srt).toContain('B: Merci.');
+    });
+    it('writes a meeting as text with the time and who speaks', () => {
+        const meeting = { meta: { speakers: { A: 'Awa' } }, content: { text: 'Bonjour. Merci.', segments: [
+            { text: ' Bonjour. ', start: 5, end: 6, speaker: 'A' },
+            { text: 'Merci.', start: 3725, end: 3726, speaker: 'B' },
+        ] } };
+        expect(transcriptionToText(meeting)).toBe('[00:05] Awa: Bonjour.\n[01:02:05] B: Merci.\n');
+        expect(buildTranscriptionExport(meeting, 'text').content).toBe(transcriptionToText(meeting));
     });
 });

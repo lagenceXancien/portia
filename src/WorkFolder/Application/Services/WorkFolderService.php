@@ -10,6 +10,7 @@ use User\Domain\Entities\UserEntity;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
 use WorkFolder\Domain\ValueObjects\WorkFolderStatus;
+use WorkFolder\Domain\ValueObjects\WorkFolderPlacement;
 use WorkFolder\Domain\ValueObjects\WorkFolderType;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -55,6 +56,40 @@ class WorkFolderService
         return $folder;
     }
 
+    /** A person's own project, found by its owner and name: renamed, a new one is made. */
+    /**
+     * The person's own project, made the first time. Found under a former name
+     * (« My tasks », renamed « Personal » on 09/11), it takes the new one.
+     *
+     * @param list<string> $formerNames
+     */
+    public function ownProject(WorkspaceEntity $workspace, UserEntity $owner, string $name, array $formerNames = []): WorkFolderEntity
+    {
+        foreach ([$name, ...$formerNames] as $known) {
+            $found = $this->folders
+                ->filterByWorkspace($workspace)
+                ->filterByType(WorkFolderType::PROJECT)
+                ->filterByStatus(WorkFolderStatus::ACTIVE)
+                ->filterNotTrashed()
+                ->filterRoot()
+                ->search($known);
+
+            foreach ($found as $folder) {
+                if ($folder->getName() !== $known || !$folder->getOwner()?->getId()->equals($owner->getId())) {
+                    continue;
+                }
+                if ($known !== $name) {
+                    $folder->setName($name);
+                    $this->folders->flush();
+                }
+
+                return $folder;
+            }
+        }
+
+        return $this->create($workspace, WorkFolderType::PROJECT, $name, $owner);
+    }
+
     public function assertCanDelete(WorkFolderEntity $folder): void
     {
         if ($this->folders->filterByParent($folder)->count() > 0) {
@@ -83,11 +118,8 @@ class WorkFolderService
             throw new InvalidArgumentException('The parent work folder is not in this workspace.');
         }
 
-        if ($type === WorkFolderType::CLIENT && $parent !== null) {
-            throw new InvalidArgumentException('A client folder cannot have a parent.');
+        if (!(new WorkFolderPlacement())->allows($type, $parent?->getType())) {
+            throw new InvalidArgumentException('A team stays at the top of the workspace.');
         }
-
-        // A project sits under a client or under another project, at any
-        // depth; a project under a project is shown as a subfolder.
     }
 }

@@ -1,12 +1,14 @@
 {% extends "@emails/layout.twig" %}
 
-{% block subject %}{{ __('“:name” — :summary')|replace({':name': name, ':summary': summary}) }}{% endblock %}
+{% block subject %}{{ summary ? __('“:name” — :summary')|replace({':name': name, ':summary': summary}) : line }}{% endblock %}
 
-{# The common e-mail layout (r07): the subject was repeated at the top of a bare body. #}
+{# The common layout's blocks (lot 4): the sentence as title, the Agent's one line, a button. #}
+{% block title %}{{ line }}{% endblock %}
+
 {% block content %}
-<div>
-<p>{{ summary }}</p>
-<p>{{ __('Your routine “:name”: :outcome.')|replace({':name': name, ':outcome': outcome}) }}</p>
-<p><a href="{{ run_url }}">{{ __('Open the run') }}</a> {{ __('to read the details and continue the conversation. Sign-in required.') }}</p>
-</div>
+{% if summary %}<p>{{ summary }}</p>{% endif %}
 {% endblock %}
+
+{% block action %}<a class="button" href="{{ run_url }}">{{ shared|default(false) ? __('Open the folder') : __('Open the run') }}</a>{% endblock %}
+
+{% block note %}{{ __('Sign-in required.') }}{% if stop_url|default(null) %} {{ __('You receive this alert because its creator added you.') }} <a href="{{ stop_url }}">{{ __('Stop receiving these alerts') }}</a>{% endif %}{% endblock %}

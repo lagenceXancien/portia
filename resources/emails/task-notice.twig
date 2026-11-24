@@ -1,0 +1,14 @@
+{% extends "@emails/layout.twig" %}
+
+{% block subject %}{{ line }}{% endblock %}
+
+{# In the common dress (11/11): the line was printed twice at the top of a bare body. #}
+{% block title %}{{ line }}{% endblock %}
+
+{% block content %}
+<p class="meta">{{ folder }}{% if due %} · {{ due }}{% endif %}</p>
+{% endblock %}
+
+{% block action %}<a class="button" href="{{ url }}">{{ __('Open the folder') }}</a>{% endblock %}
+
+{% block note %}{{ __('Sign-in required.') }}{% endblock %}

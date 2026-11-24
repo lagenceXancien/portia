@@ -8,8 +8,10 @@ use Ai\Application\Commands\ReadLibraryItemCommand;
 use Ai\Application\Services\EditorDocumentFormatter;
 use Ai\Application\Services\EditorDocumentMergeService;
 use Ai\Application\Services\EditorDocumentRevisionService;
+use Ai\Domain\Exceptions\InsufficientCreditsException;
 use Ai\Domain\Services\LibraryItemReadPolicy;
 use Ai\Domain\ValueObjects\Content;
+use Billing\Domain\Services\BillingService;
 use Doctrine\ORM\EntityRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query;
@@ -84,7 +86,7 @@ final class EditorDocumentsApiTest extends TestCase
     public function testADocumentCreatedFromItsFolderLivesInItAndNeverInAnotherWorkspacesFolder(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $client = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'ADS', $user);
+        $client = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'ADS', $user);
         $folder = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Site web', $user))->setParent($client);
         [$stranger, $otherWorkspace] = Fixtures::userAndWorkspace();
         $foreign = new WorkFolderEntity($otherWorkspace, WorkFolderType::PROJECT, 'Ailleurs', $stranger);
@@ -776,6 +778,42 @@ final class EditorDocumentsApiTest extends TestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('text/event-stream', $response->getHeaderLine('Content-Type'));
+    }
+
+    /** 28/10: the editor's AI ran on an empty balance and was only billed afterwards. */
+    public function testInlineAiRefusesAnEmptyBalanceBeforeTheStreamOpens(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $document = Fixtures::document($workspace, $user, 'Document title');
+
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->method('dispatch')->willReturn($document);
+        $modelAccess = $this->createMock(WorkspaceModelAccessService::class);
+        $modelAccess->method('isAccessible')->willReturn(true);
+        $billing = $this->createMock(BillingService::class);
+        $billing->expects(self::once())->method('assertCanConsume')
+            ->willThrowException(new InsufficientCreditsException());
+        $factory = $this->createMock(AiServiceFactoryInterface::class);
+        $factory->expects(self::never())->method('create');
+
+        $handler = new GenerateEditorInlineAiRequestHandler(
+            new LibraryItemAccessControl($dispatcher),
+            $dispatcher,
+            $this->createMock(Validator::class),
+            $factory,
+            new Streamer(),
+            $this->createMock(EntityManagerInterface::class),
+            $this->createMock(EventDispatcherInterface::class),
+            $modelAccess,
+            $billing,
+        );
+
+        $this->expectException(InsufficientCreditsException::class);
+        $handler->handle(
+            $this->request($workspace, $user)
+                ->withAttribute('id', (string) $document->getId())
+                ->withParsedBody(['action' => 'improve', 'selection' => 'Hello'])
+        );
     }
 
     private function accessControl(): LibraryItemAccessControl

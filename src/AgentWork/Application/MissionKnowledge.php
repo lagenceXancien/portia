@@ -21,7 +21,9 @@ final class MissionKnowledge
             throw new MissionException('knowledge_model_not_approved', 403);
         }
         [$workspace, $user] = $this->access->identities($mission);
-        $result = $this->knowledge->search($user, $workspace, $query, 12, $folder);
+        $settings = $mission['payload']['configuration']['portia_access'] ?? null;
+        $workspaceWide = (new PortiaAccess(is_array($settings) ? $settings : null))->searchesWorkspace();
+        $result = $this->knowledge->search($user, $workspace, $query, 12, $folder, workspaceFallback: $workspaceWide);
         $fresh = $this->store->get($mission['id']);
         $sources = [];
         foreach ($fresh['payload']['sources'] as $source) { $sources[MissionStore::fingerprint($source)] = $source; }

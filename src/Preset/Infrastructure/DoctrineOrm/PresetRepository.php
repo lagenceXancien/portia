@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Preset\Infrastructure\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use Category\Domain\Entities\CategoryEntity;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
@@ -155,7 +156,7 @@ class PresetRepository extends AbstractRepository implements
 
         return $this->filter(static function (QueryBuilder $qb) use ($id) {
             $qb->andWhere(self::ALIAS . '.workspace = :workspaceId')
-                ->setParameter(':workspaceId', $id->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':workspaceId', $id->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 
@@ -165,7 +166,7 @@ class PresetRepository extends AbstractRepository implements
         $id = $user instanceof UserEntity ? $user->getId() : $user;
         return $this->filter(static function (QueryBuilder $qb) use ($id): void {
             $qb->andWhere(self::ALIAS . '.user IS NULL OR ' . self::ALIAS . '.user != :excludedUser')
-                ->setParameter('excludedUser', $id->getValue()->getBytes(), Types::STRING);
+                ->setParameter('excludedUser', $id->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 
@@ -176,7 +177,7 @@ class PresetRepository extends AbstractRepository implements
 
         return $this->filter(static function (QueryBuilder $qb) use ($id) {
             $qb->andWhere(self::ALIAS . '.user = :userId')
-                ->setParameter(':userId', $id->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':userId', $id->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 
@@ -189,7 +190,7 @@ class PresetRepository extends AbstractRepository implements
             $qb->andWhere(self::ALIAS . '.scope = :scope')
                 ->andWhere(self::ALIAS . '.workspace = :workspaceId')
                 ->setParameter(':scope', Scope::WORKSPACE->value, Types::STRING)
-                ->setParameter(':workspaceId', $id->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':workspaceId', $id->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 

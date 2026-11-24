@@ -3,6 +3,7 @@
 import '../../css/studio-cinema.css';
 import { takeStudioPrompt } from './studio-handoff.js';
 import Alpine from 'alpinejs';
+import { studioProjectField } from './studio-project.js';
 import api from './api';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
@@ -19,6 +20,7 @@ import { isInFlight, isSuccess } from './item-state';
 import { toolTemplates } from './templates';
 import { promptTools } from './prompt-tools';
 import { modelParamBindings, releaseReferencePreviewUrl } from './model-params';
+import { studioBatchBindings } from './studio-batch';
 import {
     activeModelConfig as workflowActiveModelConfig,
     applyAliasGrants,
@@ -49,6 +51,7 @@ export function videoView() {
         promptTool: 'video',
 
         ...modelParamBindings(),
+        ...studioBatchBindings(),
         ...generationFeedbackBindings('video'),
         ...studioStylesBindings(),
         ...cinemaBindings(api, templates.color_palettes || []),
@@ -60,7 +63,7 @@ export function videoView() {
         workflow: null,
 
         /** The params surfaced as composer chips, in display order (V5). */
-        quickKeys: ['resolution', 'aspect_ratio', 'duration'],
+        quickKeys: ['aspect_ratio', 'duration'],
 
         // Getters: labels are translated when shown, once the catalogue has loaded.
         workflowTabs: [
@@ -102,6 +105,8 @@ export function videoView() {
         sourceAudio: null,
 
         libraryPicker: {
+            // 'images' (frames) or 'videos' (the video an edit or upscale works on).
+            kind: 'images',
             slotKey: null,
             label: '',
             multiple: true,
@@ -155,6 +160,7 @@ export function videoView() {
                 communityAvailable: templates.community_available || false,
                 communityEnabled: templates.community_enabled || false,
                 labels: templates.labels || {},
+                embedded: !!templates.embedded,
             });
 
             services.forEach(service => {
@@ -678,10 +684,11 @@ export function videoView() {
                     accept: this.mediaAccept(input),
                     multiple: limit > 1,
                     required: !!input.required,
-                    canAdd: items.length < limit,
-                    // Only frames have a library path; a media input still leaves
-                    // as media_<key>[] and there is no id-based route for it.
-                    supportsLibrary: false,
+                    canAdd: items.length + (this.sourceVideoMatchesInput(input) ? 1 : 0) < limit,
+                    // The video an edit or an upscale works on can come from the
+                    // Library: it leaves by id as the source video (27/10). Other
+                    // media leave as media_<key>[], with no id-based route.
+                    supportsLibrary: this.takesLibraryVideo(input) && !this.sourceVideo && items.length < limit,
                     orderable: false,
                     referenceTag: null,
                     items,
@@ -827,7 +834,20 @@ export function videoView() {
             this.frameItems = next;
         },
 
+        /** A video input fed by a Library video: the source of an edit, an upscale... */
+        takesLibraryVideo(input) {
+            const workflows = ['video.edit', 'video.upscale', 'video.lipsync', 'video.swap', 'video.sound-effects'];
+            return this.isSourceVideoInput(input) && workflows.includes(this.workflow);
+        },
+
         openReferenceLibrary(slot) {
+            const kind = slot.key === 'frames' ? 'images' : 'videos';
+            if (this.libraryPicker.kind !== kind) {
+                this.libraryPicker.kind = kind;
+                this.libraryPicker.items = [];
+                this.libraryPicker.loaded = false;
+            }
+
             this.libraryPicker.slotKey = slot.key;
             this.libraryPicker.label = slot.label;
             this.libraryPicker.multiple = slot.limit > 1;
@@ -859,7 +879,7 @@ export function videoView() {
 
             this.libraryPicker.loading = true;
 
-            api.get('/library/images', params)
+            api.get(`/library/${this.libraryPicker.kind || 'images'}`, params)
                 .then(response => response.json())
                 .then(list => {
                     const data = list.data || [];
@@ -915,6 +935,13 @@ export function videoView() {
         confirmReferenceLibrary() {
             const selected = this.libraryPicker.selected;
             if (selected.length === 0) {
+                return;
+            }
+
+            if (this.libraryPicker.kind === 'videos') {
+                this.sourceVideo = { ...this.createSourceVideo(selected[0]), origin: 'library' };
+                this.libraryPicker.selected = [];
+                window.modal.close();
                 return;
             }
 
@@ -1118,7 +1145,7 @@ export function videoView() {
             const frames = this.activeFramesConfig();
 
             if (!frames?.reference_tag) {
-                return __('Type a prompt here...');
+                return __('Describe the video to create');
             }
 
             if (frames.elements_also) {
@@ -1163,6 +1190,8 @@ export function videoView() {
                 prompt: this.cinemaPrompt(this.styledPrompt(this.prompt)),
                 negative_prompt: this.negativePrompt,
                 model: this.adapter.model.key || null,
+                // The project chosen on the page (lot 2 of « Projets »).
+                ...studioProjectField(Alpine.store('studioProject')),
             };
 
             if (this.sourceVideo?.id) {
@@ -1240,12 +1269,11 @@ export function videoView() {
                 'video',
             );
 
-            api.post(`/ai/videos`, body)
-                .then(response => response.json())
-                .then(video => {
-                    this.$store.recents?.add(video);
-                    this.showGenerated(video);
-                    this.prompt = null;
+            this.postBatch(`/ai/videos`, body)
+                .then(([video, ...extras]) => {
+                    // The page stays put and the box keeps its prompt and
+                    // references, ready for another model or a tweak (27/10).
+                    this.showBatch([video, ...extras]);
                     this.isProcessing = false;
                 })
                 .catch(error => {
@@ -1613,9 +1641,17 @@ export function videoView() {
             // V5: input_files carries the original frames with their names;
             // older records only stored bare URLs under params.frames. Only
             // images come back as frames -- a source video or voice is not one.
+            const preview = this.preview;
             const sources = (this.preview.input_files || []).length
-                ? this.preview.input_files
+                ? []
                 : (this.preview.params.frames || []).map(url => ({ url }));
+
+            // Each picture back in its zone: the model's own ones, then frames (27/10).
+            if ((preview.input_files || []).length) {
+                this.$nextTick(() => this.restoreInputFiles(preview).then(frames => {
+                    this.frameItems = frames.map(file => ({ source: 'file', file }));
+                }));
+            }
 
             let framePromises = sources.map((frame, index) => {
                 return new Promise((resolve) => {
@@ -1637,6 +1673,8 @@ export function videoView() {
             delete params.prompt;
             delete params.negative_prompt;
             delete params.frames;
+            // A remix is a new creation, not one more of the old batch.
+            delete params.batch;
             Object.keys(params)
                 .filter(key => key.startsWith('media_'))
                 .forEach(key => delete params[key]);

@@ -1,13 +1,12 @@
 {# Avatawork's work pane, laid out like V5's Details: a 48px header, then
-   its tabs. Suivi and Tâches (25/09) follow the Agents like Atoms'
-   workspace: what the Agent is doing right now, and the jobs of this
-   conversation; then Livrables, Sources and Routines. #}
+   its tabs. Chat V2 (23/11): three tabs instead of six. « In progress » holds
+   what the Agent is doing right now (was « Live »), then what waits for me,
+   my tasks, my Agents at work and what ended (was « Agents at work » and
+   « Tasks »), and this conversation's Routines as a link at the bottom. #}
 {% set tabs = {
-	follow: p__('panel', 'Live'),
-	tasks: __('Tasks'),
+	work: __('In progress'),
 	deliverables: __('Deliverables'),
 	sources: __('Sources'),
-	automations: __('Routines'),
 } %}
 <div class="flex flex-col gap-4 px-4 min-h-0 grow">
 <div class="flex h-head shrink-0 items-center justify-between gap-2 border-b border-line-dimmed">
@@ -16,16 +15,11 @@
 		<template x-if="agentStack.length">
 			<div class="flex gap-1 items-center">
 				<template x-for="agent in agentStack" :key="agent.id">
-					<x-avatar length="1" class="avatar-xs" :title="agent.name" :src="agent.avatar" :data-status="agent.working ? 'info' : null"
+					<x-avatar class="avatar-xs" :title="agent.name" :src="agent.avatar" :data-status="agent.working ? 'info' : null"
 						x-tooltip="agent.role ? agent.name + ' · ' + agent.role : agent.name"></x-avatar>
 				</template>
 			</div>
 		</template>
-		<label class="flex gap-2 items-center text-xs cursor-pointer">
-			<input type="checkbox" class="hidden peer" :checked="following" @change="setFollowing($event.target.checked)">
-			<span class="block relative w-9 h-5 rounded-3xl transition-colors shrink-0 bg-line peer-checked:bg-success after:size-4 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
-			<span>{{ __('Follow the Agents') }}</span>
-		</label>
 	</div>
 	<button type="button"
 		class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
@@ -35,20 +29,87 @@
 	</button>
 </div>
 
-<div class="tabs tabs-sm self-start">
+<div class="tabs tabs-sm shrink-0 [&>button]:flex-1">
 	{% for key, label in tabs %}
-		<button type="button" :class="panelTab === '{{ key }}' ? 'active' : ''" @click="openPanel('{{ key }}'){% if key != 'follow' %}; following = false{% endif %}">{{ label }}</button>
+		<button type="button" :class="panelTab === '{{ key }}' ? 'active' : ''" @click="openPanel('{{ key }}')">{{ label }}{% if key == 'work' %}<span class="inline-block px-1 rounded-md ms-1 min-w-[18px] text-center text-[10.5px] font-bold leading-[18px] bg-accent text-accent-content" x-show="$store.waiting?.agents?.length > 0" x-text="$store.waiting?.agents?.length" x-cloak></span>{% endif %}</button>
 	{% endfor %}
 </div>
 
 {# La barre de défilement va au bord du panneau, pas contre l'aperçu (27/09). #}
-<div class="min-h-0 grow overflow-y-auto scrollbar-hairline -me-4 pe-4">
-{# Suivi : ce que l'Agent fait maintenant, comme l'espace qui suit l'agent chez Atoms. #}
-<div class="flex flex-col gap-3 pb-4" x-show="panelTab === 'follow'" x-cloak>
+<div class="flex flex-col min-h-0 grow overflow-y-auto scrollbar-hairline -me-4 pe-4">
+{# Agents au travail (A.1.3, 22/11, maquette « agents-au-travail ») : mes Agents de tous les projets,
+   ceux qui m'attendent d'abord. Une ligne ouvre la conversation où se lit la carte. Logique : js/app/agents-waiting.js. #}
+{% macro agentRow(kind) %}
+	<a :href="href(row)" class="flex gap-2.5 items-center py-2 px-2.5 rounded-xl hover:bg-intermediate"
+		{% if kind == 'yours' %}style="box-shadow: inset 3px 0 0 var(--color-accent); background: color-mix(in srgb, var(--color-accent) 10%, var(--color-main))"{% endif %}>
+		<span class="grid place-items-center rounded-lg size-[30px] shrink-0 bg-intermediate text-[11.5px] font-semibold" x-text="initials(row)"></span>
+		<span class="min-w-0 grow">
+			<span class="block text-sm font-semibold truncate" x-text="title(row)"></span>
+			<span class="block text-xs truncate text-content-dimmed">
+				<span x-show="row.folder" x-text="row.folder + ' · '"></span>{% if kind == 'yours' %}<span class="inline-block rounded-full size-[7px] bg-accent me-1 align-[1px]"></span>{% endif %}<span x-text="state(row)"></span>{% if kind == 'ended' %}<span x-text="' · ' + when(row)"></span>{% endif %}
+			</span>
+		</span>
+		<span class="text-end shrink-0 tabular-nums">
+			<span class="block text-[11.5px] font-semibold" x-text="cap(row) ? credits(row) + ' / ' + cap(row) : credits(row)"></span>
+			<span class="block text-[11.5px] text-content-dimmed" x-show="!cap(row) || {{ kind == 'busy' ? 'false' : 'true' }}">{{ __('credits') }}</span>
+			{% if kind == 'busy' %}
+				<span class="block overflow-hidden mt-1 rounded w-14 h-1 bg-line-dimmed ms-auto" x-show="cap(row)"><span class="block h-full bg-content" :style="`width: ${share(row)}%`"></span></span>
+			{% endif %}
+		</span>
+	</a>
+{% endmacro %}
+{% import _self as agentsUi %}
+<div class="flex flex-col gap-4 pb-4" x-show="panelTab === 'work'" x-cloak
+	x-data="agentsAtWork" x-effect="panelTab === 'work' && load()" data-testid="agents-at-work">
+	<template x-if="yours().length">
+		<section>
+			<h3 class="px-2.5 mb-1 text-[11px] font-semibold tracking-wider leading-[22px] uppercase text-content-dimmed">{{ __('Your turn') }} · <span x-text="yours().length"></span></h3>
+			<template x-for="row in yours()" :key="row.id">{{ agentsUi.agentRow('yours') }}</template>
+		</section>
+	</template>
+	{# À faire (Chat V2) : les tâches confiées à une personne, distinctes des Agents par leur icône. #}
+	<template x-if="todo.length">
+		<section data-testid="work-todo">
+			<h3 class="px-2.5 mb-1 text-[11px] font-semibold tracking-wider leading-[22px] uppercase text-content-dimmed">{{ __('To do') }} · <span x-text="todo.length"></span></h3>
+			<template x-for="task in todo.slice(0, 5)" :key="task.id">
+				<a :href="taskHref(task)" class="flex gap-2.5 items-center py-2 px-2.5 rounded-xl hover:bg-intermediate">
+					<span class="grid place-items-center rounded-lg border size-[30px] shrink-0 border-line"><i class="ti ti-user text-content-dimmed" aria-hidden="true"></i></span>
+					<span class="min-w-0 grow">
+						<span class="block text-sm font-semibold truncate" x-text="task.title"></span>
+						<span class="block text-xs truncate text-content-dimmed" x-text="taskMeta(task)"></span>
+					</span>
+				</a>
+			</template>
+			<a href="app/tasks" class="px-2.5 text-xs text-content-dimmed hover:text-content" x-show="todo.length > 5"
+				x-text="{{ __('See the :count others')|json_encode|e('html_attr') }}.replace(':count', todo.length - 5)"></a>
+		</section>
+	</template>
+	<template x-if="busy().length">
+		<section>
+			<h3 class="px-2.5 mb-1 text-[11px] font-semibold tracking-wider leading-[22px] uppercase text-content-dimmed">{{ __('In progress') }} · <span x-text="busy().length"></span></h3>
+			<template x-for="row in busy()" :key="row.id">{{ agentsUi.agentRow('busy') }}</template>
+		</section>
+	</template>
+	<template x-if="ended().length">
+		<section>
+			<h3 class="px-2.5 mb-1 text-[11px] font-semibold tracking-wider leading-[22px] uppercase text-content-dimmed">{{ __('Ended · 7 days') }}</h3>
+			<template x-for="row in (showAll ? ended() : ended().slice(0, 5))" :key="row.id">{{ agentsUi.agentRow('ended') }}</template>
+			<button type="button" class="px-2.5 text-xs text-content-dimmed hover:text-content" x-show="!showAll && ended().length > 5" @click="showAll = true"
+				x-text="{{ __('See the :count others')|json_encode|e('html_attr') }}.replace(':count', ended().length - 5)"></button>
+		</section>
+	</template>
+	<template x-if="loaded && !rows.length && !todo.length">
+		<p class="text-sm text-content-dimmed">{{ __('When you hand work to an Agent, you follow it here, whatever the project.') }}</p>
+	</template>
+</div>
+
+{# Maintenant (Chat V2, was « Suivi ») : ce que l'Agent fait en ce moment, en tête de « En cours », comme l'espace
+   qui suit l'agent chez Atoms ; seulement pendant qu'il travaille, ou sur l'étape qu'on a cliquée dans le fil. #}
+<div class="flex flex-col order-first gap-3 pb-4" x-show="panelTab === 'work' && (focusedStep || focusedThread || (followView()?.thread?.isRunning() && !['waiting_user', 'waiting_approval', 'waiting_budget'].includes(followView().thread.executionStatus())))" x-cloak data-testid="work-live">
 	<template x-if="followView()">
 		<div class="flex flex-col gap-3">
-			<div class="flex gap-2 items-center text-sm text-content-dimmed">
-				<x-avatar length="1" class="avatar-xs" :title="agentOf(followView().thread)?.name || ''" :src="agentOf(followView().thread)?.avatar"></x-avatar>
+			<div class="flex gap-2 items-center text-sm text-content-dimmed" x-show="agentOf(followView().thread) || focusedStep || focusedThread">
+				<x-avatar class="avatar-xs" :title="agentOf(followView().thread)?.name || ''" :src="agentOf(followView().thread)?.avatar"></x-avatar>
 				<span class="truncate" x-text="agentOf(followView().thread)?.name"></span>
 				<template x-if="focusedStep || focusedThread">
 					<button type="button" class="text-xs ms-auto hover:text-content" @click="setFollowing(true)">{{ __('Back to live') }}</button>
@@ -85,41 +146,6 @@
 				</a>
 			</template>
 		</div>
-	</template>
-	<template x-if="!followView()">
-		<p class="text-sm text-content-dimmed">{{ __('When an Agent works in this conversation, you see here what it is doing.') }}</p>
-	</template>
-</div>
-
-{# Tâches : les travaux de la conversation, comme le Planner d'Atoms. #}
-<div class="flex flex-col gap-4 pb-4" x-show="panelTab === 'tasks'" x-cloak>
-	<template x-if="panelMissions.length">
-		<p class="flex gap-2 items-center text-sm">
-			<span class="badge"
-				:class="panelMissions.some(m => ['queued', 'running', 'waiting_user', 'waiting_approval', 'waiting_budget'].includes(m.status)) ? 'badge-info' : 'badge-success'"
-				x-text="panelMissions.some(m => ['queued', 'running', 'waiting_user', 'waiting_approval', 'waiting_budget'].includes(m.status)) ? {{ __('In progress')|json_encode|e('html_attr') }} : {{ __('Completed')|json_encode|e('html_attr') }}"></span>
-			<span class="text-content-dimmed" x-text="(panelMissions.length === 1 ? {{ __(':count task')|json_encode|e('html_attr') }} : {{ __(':count tasks')|json_encode|e('html_attr') }}).replace(':count', panelMissions.length)"></span>
-		</p>
-	</template>
-	<template x-for="mission in panelMissions" :key="mission.id">
-		<article class="flex gap-3 items-start" x-data="{ get agent() { return agents.find(a => a.id === mission.agent_id) || null; }, get live() { return ['queued', 'running', 'waiting_user', 'waiting_approval', 'waiting_budget'].includes(mission.status); } }">
-			<i class="mt-0.5 text-base ti" :class="live ? 'ti-loader-2 animate-spin text-content-dimmed' : (mission.status === 'succeeded' ? 'ti-square-rounded-check text-success' : 'ti-square-rounded-x text-content-dimmed')" aria-hidden="true"></i>
-			<div class="min-w-0 grow">
-				<p class="text-sm line-clamp-3" x-text="mission.prompt"></p>
-				<div class="flex flex-wrap gap-x-3 gap-y-1 items-center mt-1.5 text-xs text-content-dimmed">
-					<span class="inline-flex gap-1 items-center tabular-nums"><i class="ti ti-clock" aria-hidden="true"></i><span x-text="mission.finished_at ? String(Math.floor((mission.finished_at - mission.created_at) / 60)).padStart(2, '0') + ':' + String((mission.finished_at - mission.created_at) % 60).padStart(2, '0') : '-:-'"></span></span>
-					<template x-if="agent">
-						<span class="inline-flex gap-1.5 items-center min-w-0">
-							<x-avatar length="1" class="avatar-xs" :title="agent.name" :src="agent.avatar"></x-avatar>
-							<span class="truncate" x-text="agent.name + (agent.role ? ' · ' + agent.role : '')"></span>
-						</span>
-					</template>
-				</div>
-			</div>
-		</article>
-	</template>
-	<template x-if="!panelMissions.length">
-		<p class="text-sm text-content-dimmed">{{ __('The work handed to Agents in this conversation shows here.') }}</p>
 	</template>
 </div>
 
@@ -193,8 +219,14 @@
 	</article>
 </div>
 
-{# Automatismes #}
-<div class="flex flex-col gap-2 pb-4" x-show="panelTab === 'automations'" x-cloak>
+{# Routines (Chat V2) : un lien en bas de « En cours », qui déplie celles de cette conversation. #}
+<details class="pb-4 group/routines" x-show="panelTab === 'work'" x-cloak data-testid="work-routines" @toggle="$el.open && fetchAutomations()">
+	<summary class="flex gap-2 items-center py-2 px-2.5 text-xs list-none rounded-xl cursor-pointer text-content-dimmed hover:bg-intermediate hover:text-content [&::-webkit-details-marker]:hidden">
+		<i class="ti ti-history" aria-hidden="true"></i>
+		<span class="grow">{{ __('Routines of this conversation') }}<span x-show="panelAutomationsLoaded" x-text="' · ' + panelAutomations.length"></span></span>
+		<i class="transition-transform ti ti-chevron-right group-open/routines:rotate-90" aria-hidden="true"></i>
+	</summary>
+	<div class="flex flex-col gap-2 pt-2">
 	<template x-for="trigger in panelAutomations" :key="trigger.id">
 		<article class="grid gap-2 box">
 			<p class="text-sm" x-text="trigger.payload?.label || trigger.payload?.mission?.prompt"></p>
@@ -204,14 +236,12 @@
 			<button type="button" class="button button-xs button-outline self-start" :disabled="panelBusy" @click="automationAction(trigger, trigger.status === 'active' ? 'pause' : 'resume')" x-text="trigger.status === 'active' ? '{{ __('Pause')|e('js') }}' : '{{ __('Resume')|e('js') }}'"></button>
 		</article>
 	</template>
-	<div class="flex flex-col gap-3 items-center py-10 text-center" x-show="!panelAutomations.length">
-		<i class="ti ti-history text-3xl text-content-dimmed self-center" aria-hidden="true"></i>
-		<p class="text-sm text-content-dimmed">{{ __('No routines in this conversation. Try asking: “redo this report every Monday”.') }}</p>
-	</div>
-	<a href="app/routines" class="button button-xs button-outline self-start">
+	<p class="px-2.5 text-sm text-content-dimmed" x-show="panelAutomationsLoaded && !panelAutomations.length">{{ __('No routines in this conversation. Try asking: “redo this report every Monday”.') }}</p>
+	<a href="app/routines" class="self-start button button-xs button-outline">
 		<i class="ti ti-adjustments-horizontal" aria-hidden="true"></i>
 		{{ __('Manage routines') }}
 	</a>
-</div>
+	</div>
+</details>
 </div>
 </div>

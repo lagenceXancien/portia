@@ -61,7 +61,7 @@ class WorkFolderItemRepository extends AbstractRepository implements WorkFolderI
     {
         return $this->filter(static function (QueryBuilder $qb) use ($folder) {
             $qb->andWhere(self::ALIAS . '.folder = :folder')
-                ->setParameter(':folder', $folder->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':folder', $folder->getId()->getValue()->getBytes(), Types::BINARY);
         });
     }
 
@@ -71,7 +71,7 @@ class WorkFolderItemRepository extends AbstractRepository implements WorkFolderI
         return $this->filter(static function (QueryBuilder $qb) use ($workspace) {
             $qb->join(self::ALIAS . '.folder', 'folder')
                 ->andWhere('folder.workspace = :workspace')
-                ->setParameter(':workspace', $workspace->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':workspace', $workspace->getId()->getValue()->getBytes(), Types::BINARY);
         });
     }
 

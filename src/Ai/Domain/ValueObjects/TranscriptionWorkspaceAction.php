@@ -10,6 +10,10 @@ enum TranscriptionWorkspaceAction: string
     case ACTION_ITEMS = 'action_items';
     case MEETING_NOTES = 'meeting_notes';
     case FOLLOW_UP_EMAIL = 'follow_up_email';
+    /** The meeting's one shared report (29/10), written once for everyone who sees the meeting. */
+    case MEETING_REPORT = 'meeting_report';
+    /** A dictated note as clean text: punctuation, paragraphs, no hesitations (29/10). */
+    case CLEAN_TEXT = 'clean_text';
 
     /**
      * @return array<int,string>
@@ -29,6 +33,8 @@ enum TranscriptionWorkspaceAction: string
             self::ACTION_ITEMS => 'Action items',
             self::MEETING_NOTES => 'Meeting notes',
             self::FOLLOW_UP_EMAIL => 'Follow-up email',
+            self::MEETING_REPORT => 'Meeting report',
+            self::CLEAN_TEXT => 'Clean text',
         };
 
         return function_exists('__') ? __($label) : $label;
@@ -89,6 +95,45 @@ enum TranscriptionWorkspaceAction: string
                 '## Corps',
                 'Si le destinataire, l’expéditeur ou la relation exacte ne sont pas clairs, garde une formulation générique.',
                 'N’invente aucun nom, délai, offre ou engagement.',
+            ]),
+
+            self::MEETING_REPORT => implode("\n", [
+                'Write the notes of this meeting in the language spoken in the transcription.',
+                'Read the whole transcription, from its first line to its last, and cover every subject, '
+                    . 'even one discussed briefly near the end or between two others.',
+                'Group the notes by theme, with no introduction: one ## heading per theme actually discussed, '
+                    . 'four to eight for a long meeting, the last one for the decisions and next steps.',
+                'Under each theme, one bullet per point: a short factual phrase ending with the time it starts, '
+                    . 'in square brackets, exactly as written in the transcription, e.g. [12:34] or [01:02:03].',
+                'Under each point, two to four indented sub-bullets with the concrete facts: who, what, '
+                    . 'figures, reasons, what was decided or left open. No filler, no general remark.',
+                'Refer to a voice exactly as the transcription names it (« Speaker A » stays « Speaker A »); '
+                    . 'never guess a name in the notes.',
+                'Do not list the actions in the notes: they go in the comment below.',
+                'After the notes, on a line of its own, add an HTML comment with the first names that clearly '
+                    . 'belong to an unnamed voice because someone addresses it by that name or it introduces itself: '
+                    . '<!-- speakers: {"A": {"name": "Awa", "at": "32:10"}} -->. '
+                    . 'Write <!-- speakers: {} --> when none is certain.',
+                'On one more line, add an HTML comment with every task, commitment or follow-up that someone '
+                    . 'takes on or is asked to do, the small ones too; a long meeting usually has ten or more: '
+                    . '<!-- actions: {"heading": "Action items", "unassigned": "Unassigned", "items": [{"title": '
+                    . '"Send the quote", "who": "Speaker B", "due": "2026-11-07", "at": "00:32", "details": [], '
+                    . '"portia": true}]} -->.',
+                '"heading" and "unassigned" are in the language of the meeting. "title" is short and starts with '
+                    . 'a verb, in that language. "who" is the person who must do it, written exactly as the '
+                    . 'transcription names them, or their name if they are only mentioned, or null. "due" is the '
+                    . 'date if one is said, worked out from the date of the meeting, or null. "details" holds up '
+                    . 'to four short sentences only when the action needs explaining, else stays empty. '
+                    . '"portia" is true when an assistant could do the work from what was said, by writing, '
+                    . 'summarising or researching (a draft, an email, a plan, a comparison), and false when it '
+                    . 'takes a person: calling someone, deciding, attending, or a tool it has no access to.',
+            ]),
+
+            self::CLEAN_TEXT => implode("\n", [
+                'Rewrite this dictated note as clean text, in the language it was dictated in.',
+                'Add punctuation and paragraphs, remove hesitations, repetitions and filler words.',
+                'Keep every idea and the speaker’s wording; add nothing, summarise nothing.',
+                'No timestamps, no headings unless the speaker dictated them.',
             ]),
         };
     }

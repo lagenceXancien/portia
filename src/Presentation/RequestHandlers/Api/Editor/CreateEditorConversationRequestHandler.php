@@ -60,6 +60,10 @@ class CreateEditorConversationRequestHandler extends EditorApi implements Reques
                     $existing->setWorkFolder($folder);
                     $this->em->flush();
                 }
+                // A meeting's report: the chat beside it can read the transcript too (01/11).
+                if ($this->linkMeeting($existing, $document)) {
+                    $this->em->flush();
+                }
 
                 return new JsonResponse(new ConversationResource($existing, ['messages']));
             }
@@ -74,6 +78,7 @@ class CreateEditorConversationRequestHandler extends EditorApi implements Reques
         $conversation->addMeta('editor_document_id', (string) $document->getId());
         $conversation->addMeta('editor_document_context_enabled', true);
         $conversation->setWorkFolder($this->folderOf($document));
+        $this->linkMeeting($conversation, $document);
 
         foreach (['work_folder_id', 'work_folder_parent_id', 'work_folder_task_id'] as $key) {
             $value = $document->getMeta($key);
@@ -89,6 +94,18 @@ class CreateEditorConversationRequestHandler extends EditorApi implements Reques
             new ConversationResource($conversation, ['messages']),
             StatusCode::CREATED
         );
+    }
+
+    private function linkMeeting(ConversationEntity $conversation, \Ai\Domain\Entities\DocumentEntity $document): bool
+    {
+        $key = \Ai\Infrastructure\Services\Tools\MeetingTranscript::META;
+        $meeting = $document->getMeta(\Ai\Application\Services\MeetingReportService::META);
+        if (!is_string($meeting) || $conversation->getMeta($key) === $meeting) {
+            return false;
+        }
+        $conversation->addMeta($key, $meeting);
+
+        return true;
     }
 
     /** The document's folder: its column, or the folder it was written from, in the same workspace. */

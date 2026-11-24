@@ -27,6 +27,8 @@ Object.assign(errors, {
     routine_name_required: 'Give the routine a name.',
     routine_trigger_required: 'Choose a schedule, or add another trigger.',
     event_folder_must_be_selected: 'Choose a folder: the event happens in the routine’s folder.',
+    alert_recipients_need_folder: 'Choose a folder to tell other people: only those who can see it are told.',
+    invalid_alert_recipients: 'Some of the people to tell could not be read. Remove them and add them again.',
     invalid_routine_event: 'This trigger isn’t available.',
     connector_not_allowed: 'A chosen connector is no longer allowed for this Agent. Remove it and save again.',
     routine_completed: 'This routine has done its only run. Edit it to schedule it again.',
@@ -37,6 +39,7 @@ Object.assign(errors, {
     anthropic_http_401: 'The Anthropic account refuses authentication. Contact your admin.',
     anthropic_http_403: 'This feature isn’t available to the configured Anthropic account.',
     agent_not_available: 'This agent is no longer active. Choose another agent or ask for it to be reactivated.',
+    agent_not_open_to_you: 'This Agent isn’t open to you. Ask the workspace owner for access.',
     agent_republication_required: 'This agent’s published configuration must be republished before it can start.',
     agent_configuration_required: 'This agent can’t be started with a different configuration.',
     anthropic_http_409: 'The memory has changed. Reload its content before trying again.',
@@ -77,6 +80,8 @@ export function friendlyError(error) {
     if (code === 'agent_model_not_available' || code === 'model_not_in_plan') return __('This agent’s model isn’t available in this workspace. Choose another agent or ask for an update.');
     if (errors[code]) return __(errors[code]);
     // Une panne du fournisseur n'est ni un manque de crédits ni une erreur de la personne.
+    // A.1.5 (22/11): the engine refused the work as it started, or its setup changed meanwhile; resuming starts it again.
+    if (code === 'provider_resource_configuration_changed' || (typeof code === 'string' && /^(agents|anthropic)_http_(400|422)$/.test(code))) return __('The Agent’s engine refused to start this work. Resume it to start again.');
     if (typeof code === 'string' && /^(agents|anthropic)_http_(401|403)$/.test(code)) return __('This Agent’s engine refuses the connection. Your admin needs to check its key.');
     if (typeof code === 'string' && /^(agents|anthropic)_http_(429|5\d\d)$|_unavailable$|_timeout$/.test(code)) return __('The Agent’s service isn’t responding right now. Try again in a few minutes: nothing was charged for this failure.');
     return __('The request didn’t go through. Your input has been kept: you can try again.');

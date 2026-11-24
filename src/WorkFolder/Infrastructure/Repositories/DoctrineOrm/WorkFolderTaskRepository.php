@@ -61,7 +61,7 @@ class WorkFolderTaskRepository extends AbstractRepository implements WorkFolderT
     {
         return $this->filter(static function (QueryBuilder $qb) use ($folder) {
             $qb->andWhere(self::ALIAS . '.folder = :folder')
-                ->setParameter(':folder', $folder->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':folder', $folder->getId()->getValue()->getBytes(), Types::BINARY);
         });
     }
 
@@ -92,7 +92,7 @@ class WorkFolderTaskRepository extends AbstractRepository implements WorkFolderT
         return $this->filter(static function (QueryBuilder $qb) use ($workspace) {
             $qb->join(self::ALIAS . '.folder', 'folder')
                 ->andWhere('folder.workspace = :workspace')
-                ->setParameter(':workspace', $workspace->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':workspace', $workspace->getId()->getValue()->getBytes(), Types::BINARY);
         });
     }
 
@@ -102,6 +102,34 @@ class WorkFolderTaskRepository extends AbstractRepository implements WorkFolderT
         return $this->filter(static function (QueryBuilder $qb) use ($status) {
             $qb->andWhere(self::ALIAS . '.status = :status')
                 ->setParameter(':status', $status->value, Types::STRING);
+        });
+    }
+
+    #[Override]
+    public function filterByAssignee(Id $userId): static
+    {
+        return $this->filter(static function (QueryBuilder $qb) use ($userId) {
+            $qb->andWhere(self::ALIAS . '.assignee = :assignee')
+                ->setParameter(':assignee', $userId->getValue()->getBytes(), Types::BINARY);
+        });
+    }
+
+    #[Override]
+    public function filterByCreator(Id $userId): static
+    {
+        return $this->filter(static function (QueryBuilder $qb) use ($userId) {
+            $qb->andWhere(self::ALIAS . '.user = :creator')
+                ->setParameter(':creator', $userId->getValue()->getBytes(), Types::BINARY);
+        });
+    }
+
+    /** ponytail: a scan within the workspace's tasks; an indexed column if they ever number in the tens of thousands. */
+    #[Override]
+    public function filterByMeeting(string $meetingId): static
+    {
+        return $this->filter(static function (QueryBuilder $qb) use ($meetingId) {
+            $qb->andWhere(self::ALIAS . '.metadata LIKE :meeting')
+                ->setParameter(':meeting', '%' . $meetingId . '%');
         });
     }
 

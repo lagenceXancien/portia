@@ -126,6 +126,8 @@ $showcaseFeatures = $showcase ? [
     'voiceover' => ['is_enabled' => true],
     'writer' => ['is_enabled' => true],
     'community' => ['is_enabled' => true],
+    // The REST API and its personal keys: what an MCP client signs with (studio-mcp).
+    'api' => ['is_enabled' => true],
 ] : [];
 $saveOption('features', $showcaseFeatures + [
     'chat' => [
@@ -165,13 +167,17 @@ if ($showcase) {
         'hubspot' => $toolkit('HubSpot', 'hubspot', 'CRM, marketing and sales.'),
     ]]);
 }
+if ($showcase) {
+    // The Image studio's model (run-release-authenticated-e2e.mjs): a dummy key, never sent anywhere.
+    $saveOption('falai', ['api_key' => 'showcase-no-provider']);
+}
 $saveOption('billing', [
     'charge_for_data_units' => true,
 ]);
 $saveOption('credit_rate', [
     'web_research' => 1,
     'text-embedding-3-small-input' => 1,
-]);
+] + ($showcase ? ['fal-ai/nano-banana-pro' => 55] : []));
 $saveOption('web_research', [
     'provider' => 'firecrawl',
     'firecrawl' => [
@@ -195,12 +201,6 @@ $plan->setConfig(new PlanConfig([
     'chat' => [
         'is_enabled' => true,
         'temporary_chat' => false,
-    ],
-    'watch' => [
-        'is_enabled' => true,
-        'active_watch_cap' => 10,
-        'monthly_provider_credit_cap' => 5,
-        'max_sources_per_run' => 10,
     ],
     'memory' => [
         'is_enabled' => true,

@@ -4,6 +4,11 @@
 
 		/* Generations no media card already draws (history written before the
 		   card existed, or a pruned tool part), so none is shown twice. */
+		/** What the message made that is filed in the conversation's project (mockup « Chat », lot 2 of « Projets »). */
+		get filedMedia() {
+			return ({{ ref }}.items || []).filter(i => i?.id && ['image', 'video', 'composition', 'speech'].includes(i.object));
+		},
+
 		get unclaimedItems() {
 			const claimed = new Set(
 				({{ ref }}.parts || [])
@@ -39,19 +44,19 @@
 	}" :data-editing="editing ? true : null">
 		<div class="sticky top-2 group" :processing="{{ ref }}.isProcessing ? true : null">
 			<template x-if="{{ ref }}.role == 'user' && {{ ref }}.user">
-				<x-avatar length="1" class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" :title="`${ {{ ref }}.user.first_name} ${ {{ ref }}.user.last_name}`" :src="{{ ref }}.user.avatar"></x-avatar>
+				<x-avatar class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" :title="`${ {{ ref }}.user.first_name} ${ {{ ref }}.user.last_name}`" :src="{{ ref }}.user.avatar"></x-avatar>
 			</template>
 
 			<template x-if="{{ ref }}.role == 'user' && !{{ ref }}.user">
-				<x-avatar length="1" class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" icon="question-mark"></x-avatar>
+				<x-avatar class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" icon="question-mark"></x-avatar>
 			</template>
 
 			<template x-if="{{ ref }}.role == 'assistant' && {{ ref }}.assistant">
-				<x-avatar length="1" class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" :src="{{ ref }}.assistant?.avatar" :title="{{ ref }}.assistant?.name" icon="box"></x-avatar>
+				<x-avatar class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" :src="{{ ref }}.assistant?.avatar" :title="{{ ref }}.assistant?.name" icon="box"></x-avatar>
 			</template>
 
 			<template x-if="{{ ref }}.role == 'assistant' && !{{ ref }}.assistant">
-				<x-avatar length="1" class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" icon="sparkles" :src="{{ (option.features.chat.avatar|default(null))|json_encode|e('html_attr') }}"></x-avatar>
+				<x-avatar class="avatar-sm transition-all duration-300 group-[[processing]]:scale-65 group-[[processing]]:animate-pulse" icon="sparkles" :src="{{ (option.features.chat.avatar|default(null))|json_encode|e('html_attr') }}"></x-avatar>
 			</template>
 
 			<span class="absolute top-0 left-0 w-full h-full hidden group-[[processing]]:block text-content-dimmed">
@@ -112,7 +117,7 @@
 			</template>
 
 			<template x-if="!editing && {{ ref }}.quote && !{{ ref }}.comments?.length">
-				<div class="flex gap-1 items-start text-sm text-content-dimmed">
+				<div class="flex gap-1 items-start text-sm text-content-dimmed avata-message-quote">
 					<i class="text-sm ti ti-corner-down-right"></i>
 
 					<div class="grow" x-text="{{ ref }}.quote"></div>
@@ -568,6 +573,22 @@
 							} else if (type === 'tool' && part.name === 'schedule_agent' && part.result) {
 								flush();
 								result.push({ type: 'agent_schedule', part });
+							} else if (type === 'tool' && part.name === 'savoir_faire_sheet' && String(part.result || '').startsWith('{')) {
+								// The sheet of a savoir-faire the chat wrote (lot 7, 15/11): its own card and the right pane.
+								flush();
+								result.push({ type: 'savoir_faire_sheet', part });
+							} else if (type === 'tool' && part.name === 'process_sheet' && String(part.result || '').startsWith('{')) {
+								// The sheet of a process the chat wrote (lot 1, 15/11): its own card and the right pane.
+								flush();
+								result.push({ type: 'process_sheet', part });
+							} else if (type === 'tool' && part.name === 'workflow' && /^\{.status.:.launched/.test(String(part.result || ''))) {
+								// A workflow launched from the Chat (lot 11.1 of « Projets »): its card, read live.
+								flush();
+								result.push({ type: 'workflow', part });
+							} else if (type === 'tool' && part.name === 'agent_sheet' && String(part.result || '').startsWith('{')) {
+								// The sheet of an Agent the chat wrote (14/11): its own card, opened on the Agent's page.
+								flush();
+								result.push({ type: 'agent_sheet', part });
 							} else if (type === 'tool' && part.name === 'call_agent' && part.result) {
 								// L'Agent mobilisé par le chat : sa propre carte, avec l'accord
 								// à donner puis le suivi du travail.
@@ -926,6 +947,22 @@
 								{% include "/snippets/chat/agent-schedule.twig" %}
 							</template>
 
+							<template x-if="group.type === 'agent_sheet' && {{ ref }}.role == 'assistant'">
+								{% include "/snippets/chat/agent-sheet.twig" %}
+							</template>
+
+							<template x-if="group.type === 'process_sheet' && {{ ref }}.role == 'assistant'">
+								{% include "/snippets/chat/process-sheet.twig" %}
+							</template>
+
+							<template x-if="group.type === 'workflow' && {{ ref }}.role == 'assistant'">
+								{% include "/snippets/chat/workflow-card.twig" %}
+							</template>
+
+							<template x-if="group.type === 'savoir_faire_sheet' && {{ ref }}.role == 'assistant'">
+								{% include "/snippets/chat/savoir-faire-sheet.twig" %}
+							</template>
+
 
 							<template x-if="group.type === 'views'">
 								<div class="flex flex-col gap-3">
@@ -1082,6 +1119,22 @@
 				</div>
 			</template>
 
+			{# « Rangées dans Promo de Noël · 12 crédits · Ranger ailleurs » (mockup « Chat », lot 2 of « Projets »). #}
+			<template x-if="!editing && !{{ ref }}.isProcessing && filedMedia.length > 0 && $data.selectedWorkFolderId && $data.workFolder?.name && typeof $data.openWorkFolderLinkModal === 'function'">
+				<p class="flex flex-wrap gap-x-2 gap-y-1 items-center text-xs text-content-dimmed" data-testid="message-filed">
+					<i class="ti ti-folder"></i>
+					<span>
+						<span x-text="filedMedia.length > 1 ? `{{ p__('several', 'Filed in')|e('js') }}` : `{{ __('Filed in')|e('js') }}`"></span>
+						<a :href="`/app/work-folders/${$data.selectedWorkFolderId}`" class="font-semibold text-content hover:underline" x-text="$data.workFolder.name"></a>
+					</span>
+					<template x-if="Number({{ ref }}.cost) > 0">
+						<span x-text="'· ' + `{{ __(':count credits')|e('js') }}`.replace(':count', Math.round(Number({{ ref }}.cost)).toLocaleString())"></span>
+					</template>
+					<span>·</span>
+					<button type="button" class="link hover:text-content" @click="openWorkFolderLinkModal(filedMedia[0], filedMedia)">{{ __('File elsewhere') }}</button>
+				</p>
+			</template>
+
 			{# Mobilisé par le chat, l'Agent porte ses demandes et ses suites dans son bloc. #}
 			<template x-if="!({{ ref }}.parts || []).some(p => p.name === 'call_agent' && p.result)">
 				<div class="contents">
@@ -1105,12 +1158,13 @@
 
 					<template x-if="!{{ ref }}.silent">
 						<div class="flex flex-wrap gap-2 items-center">
-							<button type="button" @click="copy({{ ref }})" class="transition-all hover:text-content" aria-label="{{ __('Copy') }}" x-tooltip.raw="{{ __('Copy') }}">
+							{# Icons only, with their tooltip, on every screen (Yves, 23/11: room on a phone). #}
+							<button type="button" @click="copy({{ ref }})" class="flex gap-1 items-center transition-all hover:text-content" aria-label="{{ __('Copy') }}" x-tooltip.raw="{{ __('Copy') }}">
 								<i class="text-xl ti ti-copy"></i>
 							</button>
 
 							<template x-if="{{ ref }}.role == 'assistant' && !({{ ref }}.parts || []).some(part => String(part.id || '').startsWith('automation-'))">
-								<button type="button" @click="regenerate({{ ref }})" :disabled="hasActiveGeneration" class="transition-all hover:text-content disabled:opacity-50" aria-label="{{ __('Regenerate') }}" x-tooltip.raw="{{ __('Regenerate') }}">
+								<button type="button" @click="regenerate({{ ref }})" :disabled="hasActiveGeneration" class="flex gap-1 items-center transition-all hover:text-content disabled:opacity-50" aria-label="{{ __('Regenerate') }}" x-tooltip.raw="{{ __('Regenerate') }}">
 									<i class="text-xl ti ti-refresh"></i>
 								</button>
 							</template>
@@ -1135,8 +1189,15 @@
 									</button>
 
 									<template x-if="selectedWorkFolderId">
-										<button type="button" @click="openMemorySaveModal({{ ref }})" class="transition-all hover:text-content" x-tooltip.raw="{{ __('Save to folder memory') }}">
+										<button type="button" @click="openMemorySaveModal({{ ref }})" class="flex gap-1 items-center transition-all hover:text-content" aria-label="{{ __('Keep for the project') }}" x-tooltip.raw="{{ __('Keep for the project') }}">
 											<i class="text-xl ti ti-database-plus"></i>
+										</button>
+									</template>
+
+									{# Without a project yet: file the conversation in one (Chat V2, 23/11). #}
+									<template x-if="!selectedWorkFolderId && !embedded && typeof openWorkFolderPicker === 'function' && !$store.privateMode?.active">
+										<button type="button" @click="openWorkFolderPicker()" class="flex gap-1 items-center transition-all hover:text-content" data-testid="message-file-in-project" aria-label="{{ __('File in a project…') }}" x-tooltip.raw="{{ __('File in a project…') }}">
+											<i class="text-xl ti ti-folder-plus"></i>
 										</button>
 									</template>
 
@@ -1144,8 +1205,9 @@
 									   (`apply` comes from brainstormWidget); the editor side
 									   chat inserts into, or replaces, the document selection. #}
 									<template x-if="brainstorm">
-										<button type="button" @click="apply(messagePlainText({{ ref }}))" class="transition-all hover:text-content" x-tooltip.raw="{{ __('Use this text') }}">
-											<i class="text-xl ti ti-arrow-bar-to-down"></i>
+										<button type="button" @click="apply(messagePlainText({{ ref }}))" class="flex gap-1 items-center transition-all hover:text-content" :class="applyText ? 'button button-xs button-outline' : ''" data-testid="brainstorm-apply" :aria-label="applyText || '{{ __('Use this text')|e('js') }}'" x-tooltip="applyText ? '' : '{{ __('Use this text')|e('js') }}'">
+											<i class="ti" :class="applyText ? 'ti-refresh' : 'text-xl ti-arrow-bar-to-down'"></i>
+											<span x-show="applyText" x-text="applyText"></span>
 										</button>
 									</template>
 
@@ -1166,7 +1228,7 @@
 					</template>
 
 					<template x-if="!{{ ref }}.silent">
-						<div class="avata-message-meta flex gap-2 items-center px-2 py-px rounded-lg border opacity-0 transition-all border-line-dimmed group-hover/message:opacity-100 group-hover/message:delay-200">
+						<div class="avata-message-meta hidden md:flex gap-2 items-center px-2 py-px rounded-lg border opacity-0 transition-all border-line-dimmed group-hover/message:opacity-100 group-hover/message:delay-200">
 							<template x-if="{{ ref }}.role == 'assistant' && {{ ref }}.model">
 								<span class="flex gap-1 items-center">
 									<i class="text-base ti ti-cpu"></i>

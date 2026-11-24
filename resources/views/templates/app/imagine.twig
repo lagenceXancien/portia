@@ -45,35 +45,33 @@
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {
+	{% include "/snippets/details.twig" with { type: __('Image'), type_icon: 'ti-photo',
 		ref: 'preview',
 		insights: '/snippets/details/imagine.twig',
 	} %}
 
-	{% include "/snippets/studio-settings-pane.twig" with {references: true, styles: true} %}
+	{% include "/snippets/studio-settings-pane.twig" with {references: true, styles: true, project: true, plan: 'imagine'} %}
 {% endblock %}
 
 {% block template %}
 	{# A tab takes over the content column: its pane stands in for the
 				   splash, the in-flight state and the finished generation alike. #}
+	{% include "/snippets/studio-project-line.twig" with {sentence: __('Each image is filed in')} %}
 	{% include "/snippets/tool-tab-panes.twig" with {item_url: 'app/imagine'} %}
 
 	<div class="flex flex-col gap-4 grow" x-show="!activeTab && !(targetEditOpen && editSource())">
 		<div :class="preview || isProcessing ? '' : 'flex justify-center my-auto'">
 			<template x-if="!preview && !isProcessing">
 				<div class="my-10 text-center md:my-0">
-					<div class="mx-auto w-16 h-16 bg-linear-to-br from-[#E6C0FE] to-[#984CF8] tool-icon">
-						<div class="bg-linear-to-br from-[#E6C0FE] to-[#984CF8]"></div>
+					{# Vague 3 (22/11): a line icon on a neutral tile — no gradient (Avatawork's DNA). #}
+					<span class="grid place-items-center mx-auto rounded-[16px] size-14 bg-intermediate text-content-dimmed"><i class="text-3xl ti ti-photo"></i></span>
 
-						{% include "snippets/icons/imagine.twig" %}
-					</div>
-
-					<h1 class="mt-6">{{ p__('heading', 'Image') }}</h1>
+					<h1 class="mt-6">{{ p__('heading', 'Image studio') }}</h1>
 					<p class="mt-1 text-lg font-light text-content-dimmed">
-						{{ __('Use your imagination to create awesome images.') }}</p>
+						{{ __('Describe an image, a scene or a style, and the model creates it.') }}</p>
 
 					<template x-if="!adapter?.model">
-						<a href="app/models" class="mt-6 button button-outline button-sm">{{ __('Configure models') }}</a>
+						<p class="mt-4 text-sm text-content-dimmed">{{ __('No model is ready for this studio yet. The owner of the workspace can choose one.') }}</p>
 					</template>
 
 					{% include "/snippets/private-note.twig" %}
@@ -158,20 +156,26 @@
 						</div>
 					</template>
 
-					<template x-if="preview.output_file">
-						<div class="overflow-hidden rounded-3xl border-2 group border-line-dimmed">
-							<div class="relative bg-line-dimmed">
+					{# Keyed by creation: ← → draw a new picture at once (its blur, then
+					   the picture fading in), never the last one left on screen while
+					   the next downloads. #}
+					<template x-for="file in (preview.output_file ? [preview.output_file] : [])" :key="preview.id + ':' + file.url">
+						{# Whole on the screen, centred; a click opens it large (28/10). #}
+						<div class="overflow-hidden mx-auto max-w-full rounded-3xl border-2 w-fit group border-line-dimmed">
+							<div class="relative bg-line-dimmed group/creation">
 								<template x-if="preview.output_file.blur_hash">
 									<canvas is="x-blurhash" class="absolute top-0 left-0 w-full h-full loading" :width="16" :height="9" :hash="preview.output_file.blur_hash"></canvas>
 								</template>
 
-								<img :src="preview.output_file.url" :alt="preview.params.prompt || ''" class="relative object-cover w-full" :width="preview.output_file.width" :height="preview.output_file.height">
+								<img :src="preview.output_file.url" :alt="preview.params.prompt || ''" class="block relative w-auto h-auto max-w-full opacity-0 transition-opacity duration-300 cursor-zoom-in max-h-[calc(100dvh-11rem)]" :width="preview.output_file.width" :height="preview.output_file.height" @load="$el.classList.remove('opacity-0')" x-init="$el.complete && $el.naturalWidth && $el.classList.remove('opacity-0')" @click="viewCreation()">
 
-								<div class="absolute top-0 left-0 w-full h-full via-transparent to-transparent opacity-0 transition-all bg-linear-to-bl from-main group-hover:opacity-50"></div>
+								<div class="absolute top-0 left-0 w-full h-full via-transparent to-transparent opacity-0 transition-all pointer-events-none bg-linear-to-bl from-main group-hover:opacity-50"></div>
 
-								<a :href="preview.output_file.url" target="_blank" x-tooltip.raw="{{ __('Open in full size') }}" class="absolute top-0 right-0 opacity-0 transition-all scale-90 text-content group-hover:opacity-100 group-hover:scale-100 group-hover:top-2 group-hover:right-2">
+								<button type="button" x-tooltip.raw="{{ __('Open in full size') }}" aria-label="{{ __('Open in full size') }}" class="absolute top-0 right-0 opacity-0 transition-all scale-90 text-content group-hover:opacity-100 group-hover:scale-100 group-hover:top-2 group-hover:right-2" @click="viewCreation()">
 									<i class="text-4xl ti ti-arrow-up-right"></i>
-								</a>
+								</button>
+
+								{% include "/snippets/creation-step-arrows.twig" %}
 							</div>
 						</div>
 					</template>
@@ -278,7 +282,10 @@
 			attachments: true,
 			brush: true,
 			styles: true,
+			project: true,
 		} %}
+
+		{% include "/snippets/studio-project-modal.twig" %}
 
 		{% include "/sections/footer.twig" %}
 	</div>

@@ -12,7 +12,9 @@
 	  formats     the formats said under the import button
 	  mic_hint    what the microphone button says it records
 	  send_label  the send button's label (default: none, an arrow)
+	  kinds       the microphone asks « Meeting » or « Dictated note » (default: false; Meetings, 29/10)
 #}
+{% set kinds = kinds ?? false %}
 {% set enabled = enabled ?? (workspace.subscription.plan.config.transcriber.is_enabled is defined and workspace.subscription.plan.config.transcriber.is_enabled) %}
 {% set submit = submit ?? 'submit($el)' %}
 {% set online = online ?? true %}
@@ -73,17 +75,30 @@
 								</template>
 
 								<template x-if="!file && !isRecording && captureMode === 'mic'">
-										<button type="button" class="flex gap-4 ps-2 items-center w-full text-start ring-0 outline-hidden" @click="startRecording()">
+									<div class="flex flex-wrap gap-3 items-center">
+										<button type="button" class="flex gap-4 ps-2 items-center text-start ring-0 outline-hidden grow" @click="startRecording()">
 											<i class="text-2xl ti ti-microphone"></i>
 
 											<div>
 												<div>{{ __("Begin recording") }}</div>
 												<div class="text-xs text-content-dimmed">
-													{{ mic_hint }}
+													{% if kinds %}
+														<span x-text="micKind === 'dictation' ? `{{ __('A note you dictate alone')|e('js') }}` : `{{ mic_hint|e('js') }}`"></span>
+													{% else %}
+														{{ mic_hint }}
+													{% endif %}
 												</div>
 											</div>
 										</button>
-									</template>
+										{% if kinds %}
+											{# What is recorded decides what its page shows first; remembered for next time (29/10). #}
+											<div class="tabs tabs-sm" role="radiogroup" aria-label="{{ __('What you record')|e('html_attr') }}">
+												<button type="button" role="radio" :aria-checked="micKind === 'meeting'" :class="{ 'active': micKind === 'meeting' }" @click="setMicKind('meeting')">{{ p__('button', 'Meeting') }}</button>
+												<button type="button" role="radio" :aria-checked="micKind === 'dictation'" :class="{ 'active': micKind === 'dictation' }" @click="setMicKind('dictation')">{{ p__('button', 'Dictated note') }}</button>
+											</div>
+										{% endif %}
+									</div>
+								</template>
 
 									{% if online %}
 									<template x-if="!file && !isRecording && captureMode === 'online'">
@@ -155,6 +170,9 @@
 								</template>
 							</div>
 
+							{% if project|default(false) %}
+								<div class="shrink-0" x-show="file">{% include "/snippets/studio-project-chip.twig" %}</div>
+							{% endif %}
 							{% if estimate %}
 							<div class="text-xs tabular-nums text-content-dimmed shrink-0 ms-auto" x-show="estimatedCredits !== null && (file || isRecording)"
 								x-text="`{{ __('About :credits credits')|e('js') }}`.replace(':credits', estimatedCredits)"></div>

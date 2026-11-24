@@ -58,7 +58,7 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 
 		<div class="flex flex-col gap-2 group" :data-tab="tab">
 			<div class="hidden md:flex">
-				<div class="tabs">
+				<div class="tabs-line">
 					<button type="button" @click="tab = 'overview'" :class="tab == 'overview' ? 'active' : null">
 						{{ p__('button', 'Overview') }}
 					</button>
@@ -1167,7 +1167,7 @@ plansnapshot({{ plan_snapshot|json_encode|raw }})
 	</div>
 
 	<modal-element name="confirm-modal">
-		<form class="flex flex-col gap-8 modal" @submit.prevent="resync">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="resync">
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl">{{ p__('heading', 'Confirmation') }}</h2>
 

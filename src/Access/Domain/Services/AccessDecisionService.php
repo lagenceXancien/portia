@@ -14,7 +14,12 @@ use Access\Domain\ValueObjects\AccessScope;
 use Access\Domain\ValueObjects\PrincipalType;
 use Access\Domain\ValueObjects\PublicationState;
 use Access\Domain\ValueObjects\ResourceType;
+use Ai\Application\Services\MeetingReportService;
+use Ai\Domain\Entities\DocumentEntity;
+use Ai\Domain\Entities\TranscriptionEntity;
+use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Psr\Log\LoggerInterface;
+use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Role as PlatformRole;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
@@ -34,7 +39,28 @@ final class AccessDecisionService
         private ?AdminOverrideAuditService $adminAudit = null,
         private ?LoggerInterface $logger = null,
         private ?WorkspaceMembershipRepositoryInterface $memberships = null,
+        private ?LibraryItemRepositoryInterface $items = null,
     ) {
+    }
+
+    /** A meeting's shared report is decided as its meeting is (29/10). */
+    private function governing(object $resource): object
+    {
+        $meetingId = $resource instanceof DocumentEntity ? $resource->getMeta(MeetingReportService::META) : null;
+        if (!is_string($meetingId) || $meetingId === '' || $this->items === null) {
+            return $resource;
+        }
+
+        try {
+            $meeting = $this->items->ofId(new Id($meetingId));
+        } catch (\Throwable) {
+            return $resource;
+        }
+
+        return $meeting instanceof TranscriptionEntity
+            && $meeting->getWorkspace()->getId()->equals($resource->getWorkspace()->getId())
+            ? $meeting
+            : $resource;
     }
 
     public function beginRequest(): void
@@ -61,6 +87,7 @@ final class AccessDecisionService
         ?ResourceType $type = null,
         ?AccessCapability $requestedCapability = null,
     ): AccessDecision {
+        $resource = $this->governing($resource);
         $descriptor = $this->descriptors->describe($resource, $type);
 
         $isAdmin = $user->getRole() === PlatformRole::ADMIN;
@@ -81,6 +108,8 @@ final class AccessDecisionService
         $folder = $descriptor->folder;
         $seen = [];
         $blockedByTrashedAncestor = false;
+        // A folder reserved to certain people (decision 5 of « Projets »): above it, only the owners still reach it.
+        $cut = $resource instanceof WorkFolderEntity && $resource->isRestricted();
         while ($folder instanceof WorkFolderEntity) {
             $folderId = (string) $folder->getId();
             if (isset($seen[$folderId])) {
@@ -93,6 +122,15 @@ final class AccessDecisionService
                 $blockedByTrashedAncestor = true;
             }
             $folderState = $this->stateFor($user, $folderDescriptor, $member, true);
+            if ($cut) {
+                $folderState = [
+                    'role' => $folderState['owned'],
+                    'workspaceRole' => null,
+                    'owned' => $folderState['owned'],
+                    'hasUserGrant' => false,
+                    'hasWorkspaceGrant' => false,
+                ];
+            }
             if ($folderState['role'] !== null) {
                 $state['role'] = AccessRole::highest($state['role'], $folderState['role']);
                 $inherited[] = [
@@ -106,8 +144,10 @@ final class AccessDecisionService
                 $state['workspaceRole'],
                 $folderState['workspaceRole'],
             );
+            $state['owned'] = $this->higher($state['owned'], $folderState['owned']);
             $state['hasUserGrant'] = $state['hasUserGrant'] || $folderState['hasUserGrant'];
             $state['hasWorkspaceGrant'] = $state['hasWorkspaceGrant'] || $folderState['hasWorkspaceGrant'];
+            $cut = $cut || $folder->isRestricted();
             $folder = $folder->getParent();
         }
 
@@ -119,10 +159,13 @@ final class AccessDecisionService
         // bypasses under hundreds of entries.
         $naturalRole = $this->normalizeRole($state['role'], $descriptor);
         if (method_exists($resource, 'hasMeta') && $resource->hasMeta('agent_privacy_review')) { $naturalRole = null; }
-        if ($membership !== null && $membership->isActive()) {
-            $naturalRole = $this->capByMembership(
-                $naturalRole,
-                $membership->getRole(),
+        // The workspace role caps only what others shared: what a member created
+        // stays theirs in full. A member without a role counts as an editor (trou n°5).
+        $isWorkspaceOwner = $descriptor->workspace?->getOwner()->getId()->equals($user->getId()) ?? false;
+        if ($member && !$isWorkspaceOwner) {
+            $naturalRole = $this->higher(
+                $this->capByMembership($naturalRole, $membership?->getRole() ?? WorkspaceMembershipRole::EDITOR),
+                $this->normalizeRole($state['owned'], $descriptor),
             );
         }
         if (
@@ -216,6 +259,7 @@ final class AccessDecisionService
      * @return array{
      *   role:?AccessRole,
      *   workspaceRole:?AccessRole,
+     *   owned:?AccessRole,
      *   hasUserGrant:bool,
      *   hasWorkspaceGrant:bool
      * }
@@ -234,6 +278,7 @@ final class AccessDecisionService
         if ($member && $descriptor->owner?->getId()->equals($user->getId())) {
             $role = $inherited ? AccessRole::MANAGER : AccessRole::OWNER;
         }
+        $owned = $role;
 
         // External publication is deliberately independent from internal
         // access. Only SYSTEM resources retain their product-wide read role;
@@ -285,7 +330,7 @@ final class AccessDecisionService
             $role = AccessRole::MANAGER;
         }
 
-        return compact('role', 'workspaceRole', 'hasUserGrant', 'hasWorkspaceGrant');
+        return compact('role', 'workspaceRole', 'owned', 'hasUserGrant', 'hasWorkspaceGrant');
     }
 
     /** @return list<ResourceAccessGrantEntity> */
@@ -320,6 +365,15 @@ final class AccessDecisionService
         return $role;
     }
 
+    private function higher(?AccessRole $first, ?AccessRole $second): ?AccessRole
+    {
+        if ($first === null || $second === null) {
+            return $first ?? $second;
+        }
+
+        return $first->level() >= $second->level() ? $first : $second;
+    }
+
     private function capByMembership(
         ?AccessRole $role,
         WorkspaceMembershipRole $membershipRole,
@@ -328,10 +382,11 @@ final class AccessDecisionService
             return null;
         }
 
+        // A reader reads what is shared with them. An editor keeps a « manager »
+        // share chosen for them on one resource; the manager role adds the workspace settings.
         $cap = match ($membershipRole) {
             WorkspaceMembershipRole::VIEWER => AccessRole::VIEWER,
-            WorkspaceMembershipRole::EDITOR => AccessRole::EDITOR,
-            WorkspaceMembershipRole::MANAGER => AccessRole::MANAGER,
+            WorkspaceMembershipRole::EDITOR, WorkspaceMembershipRole::MANAGER => AccessRole::MANAGER,
         };
 
         return $role->level() > $cap->level() ? $cap : $role;

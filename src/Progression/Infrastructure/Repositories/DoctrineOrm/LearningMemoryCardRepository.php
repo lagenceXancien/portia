@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Progression\Infrastructure\Repositories\DoctrineOrm;
 
+use Doctrine\DBAL\ParameterType;
 use DateTime;
 use DateTimeInterface;
 use Doctrine\DBAL\Types\Types;
@@ -59,7 +60,7 @@ class LearningMemoryCardRepository extends AbstractRepository implements Learnin
     {
         return $this->filter(static function (QueryBuilder $qb) use ($goal) {
             $qb->andWhere(self::ALIAS . '.goal = :goal')
-                ->setParameter(':goal', $goal->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':goal', $goal->getId()->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 
@@ -68,7 +69,7 @@ class LearningMemoryCardRepository extends AbstractRepository implements Learnin
     {
         return $this->filter(static function (QueryBuilder $qb) use ($session) {
             $qb->andWhere(self::ALIAS . '.sourceSession = :session')
-                ->setParameter(':session', $session->getId()->getValue()->getBytes(), Types::STRING);
+                ->setParameter(':session', $session->getId()->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 

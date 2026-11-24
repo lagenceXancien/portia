@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AgentWork\Infrastructure\Chat;
 
 use AgentWork\Application\{AgentDefinitions, AgentSchedules, MissionPreparations, MissionService, MissionUploads};
+use AgentWork\Application\PortiaAccess;
 use File\Domain\Entities\AbstractFileEntity;
 use File\Infrastructure\FileService;
 use Laminas\Diactoros\{Stream, UploadedFile};
@@ -49,8 +50,8 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
         if (!$this->folders) { return null; }
         try { $folder = $this->folders->ofId(new \Shared\Domain\ValueObjects\Id($folderId)); } catch (\Throwable) { return null; }
         $sameWorkspace = $folder !== null && (string) $folder->getWorkspace()->getId() === (string) $workspace->getId();
-        // A project or subfolder works under its client's brand.
-        $folder = $sameWorkspace ? $folder->getRootClient() : null;
+        // A folder works under its Projet's brand.
+        $folder = $sameWorkspace ? $folder->getRootProject() : null;
         if ($folder === null) {
             return null;
         }
@@ -65,6 +66,19 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
             'sources' => array_map(fn ($file) => ['type' => 'library_item', 'id' => $file['id']], $kit['files'])];
     }
 
+    /** Whether the Agent's sheet sets « Library: no access »; an Agent that cannot be resolved counts as closed. */
+    private function libraryClosed(string $agentId, WorkspaceEntity $workspace, UserEntity $user): bool
+    {
+        try {
+            $agent = $this->agents->resolveForMission($agentId, $workspace, $user);
+        } catch (\Throwable) {
+            return true;
+        }
+        $settings = $agent['definition']['portia_access'] ?? null;
+
+        return (new PortiaAccess(is_array($settings) ? $settings : null))->closes('library');
+    }
+
     public function __construct(
         private RuntimeProfile $profile,
         private AgentDefinitions $agents,
@@ -77,10 +91,18 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
         private ?\AgentWork\Application\MissionAccess $access = null,
         private ?\AgentWork\Application\McpForAgents $mcp = null,
         private ?\WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface $folders = null,
+        private ?\AgentWork\Application\AgentConnectors $connectors = null,
+        private ?\AgentWork\Application\ProcessSheet $processSheets = null,
     ) {}
 
     public function getToolsForMessage(MessageEntity $message): iterable
     {
+        // The owner of a shared workspace makes its Agents by talking (14/11): the chat writes the sheet.
+        if ($this->makesAgents($message)) { yield AgentSheetTool::KEY => new AgentSheetTool($this->agents, $this->connectors); }
+        // Any member writes a savoir-faire by talking (lot 7, 15/11), where Agents run.
+        if ($this->makesSavoirFaire($message)) { yield SavoirFaireSheetTool::KEY => new SavoirFaireSheetTool(); }
+        // The owner sets up a whole process by talking (lot 1, 15/11): one sheet, its Agents and method made with it.
+        if ($this->processSheets && $this->makesProcesses($message)) { yield ProcessSheetTool::KEY => new ProcessSheetTool($this->processSheets); }
         $context = $this->context($message);
         if ($context === null) { return; }
 
@@ -96,7 +118,7 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
 
     public function owns(string $key): bool
     {
-        return in_array($key, [CallAgentTool::KEY, ScheduleAgentTool::KEY], true);
+        return in_array($key, [CallAgentTool::KEY, ScheduleAgentTool::KEY, AgentSheetTool::KEY, SavoirFaireSheetTool::KEY, ProcessSheetTool::KEY], true);
     }
 
     public function instructionsFor(MessageEntity $message): ?string
@@ -206,18 +228,39 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
         // Le dossier choisi dans le composeur fait partie de la demande.
         $sources = is_string($folder) && $folder !== '' ? [['type' => 'work_folder', 'id' => $folder]] : [];
         // A client folder's brand kit (t13): its text joins the task, its files the sources.
-        if (is_string($folder) && $folder !== '' && ($kit = $this->brandKit($folder, $workspace)) !== null) {
+        // Not for an Agent whose sheet closes the library (27/10): the kit is library files.
+        // Only when « Style du projet » is on for the message (lot 8 of « Projets »).
+        $kit = is_string($folder) && $folder !== '' && $message->getMeta('project_style') === true
+            && !$this->libraryClosed($agentId, $workspace, $user)
+            ? $this->brandKit($folder, $workspace) : null;
+        if ($kit !== null) {
             $task .= "
 
 " . $kit['text'];
             $sources = [...$sources, ...$kit['sources']];
         }
-        // Les pièces jointes au message aussi : l'Agent les lit comme des documents.
+        // Les pièces jointes au message aussi : l'Agent les lit comme des documents. Sa consigne les nomme
+        // (14/11 : un devis joint était bien parmi ses documents, mais il répondait « je ne le vois pas encore ») ;
+        // celles qu'il ne peut pas lire sont nommées aussi, pour qu'il le dise au lieu de les ignorer.
         $index = 0;
+        $joined = [];
+        $missed = [];
         foreach ($message->getFiles() as $file) {
             if (++$index > 10) { break; }
-            try { $sources[] = $this->attachment($workspace, $user, $file, $index); }
-            catch (MissionException) { /* un format que l'Agent ne lit pas reste dans le chat */ }
+            $label = is_string($file->getMeta('name')) && $file->getMeta('name') !== '' ? $file->getMeta('name') : 'pièce jointe ' . $index;
+            try {
+                $sources[] = $this->attachment($workspace, $user, $file, $index);
+                $joined[] = $label;
+            } catch (MissionException $e) {
+                $missed[] = $label;
+                error_log('agent attachment not passed: ' . $e->getMessage() . ' (' . $file->getId() . ')');
+            }
+        }
+        if ($joined !== []) {
+            $task .= "\n\nJoint à ce message, parmi tes documents de travail : " . implode(', ', $joined) . (count($joined) > 1 ? '. Lis-les' : '. Lis-le') . ' avant de répondre.';
+        }
+        if ($missed !== []) {
+            $task .= "\n\nJoint à ce message mais pas transmis (format non lu) : " . implode(', ', $missed) . '. Dis-le à la personne.';
         }
         // Les vidéos et sons de la Bibliothèque joints au message : par identifiant, sans copie
         // (l'accès se revérifie à la préparation et à chaque usage).
@@ -457,6 +500,35 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
     }
 
     /** @return null|array{0:UserEntity,1:WorkspaceEntity,2:list<array<string,mixed>>} */
+    private function makesSavoirFaire(MessageEntity $message): bool
+    {
+        $conversation = $message->getConversation();
+        $user = $message->getUser() ?? $conversation->getUser();
+
+        return !$conversation->isTemporary() && $user instanceof UserEntity && $this->profile->enabled((string) $conversation->getWorkspace()->getId());
+    }
+
+    private function makesAgents(MessageEntity $message): bool
+    {
+        $conversation = $message->getConversation();
+        $workspace = $conversation->getWorkspace();
+        $user = $message->getUser() ?? $conversation->getUser();
+
+        return !$conversation->isTemporary() && $user instanceof UserEntity && $workspace->isShared()
+            && $workspace->getOwner()->getId()->equals($user->getId()) && $this->profile->enabled((string) $workspace->getId());
+    }
+
+    /** The process sheet (20/11): the owner of a shared workspace, and whoever the owner allowed. */
+    private function makesProcesses(MessageEntity $message): bool
+    {
+        $conversation = $message->getConversation();
+        $workspace = $conversation->getWorkspace();
+        $user = $message->getUser() ?? $conversation->getUser();
+
+        return !$conversation->isTemporary() && $user instanceof UserEntity && $workspace->isShared()
+            && $this->agents->audience()->makesProcesses($workspace, $user) && $this->profile->enabled((string) $workspace->getId());
+    }
+
     private function context(MessageEntity $message): ?array
     {
         $id = spl_object_id($message);
@@ -477,7 +549,7 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
         $user = $message->getUser() ?? $conversation->getUser();
         if (!$user instanceof UserEntity || !$this->profile->enabled((string) $workspace->getId())) { return null; }
 
-        $agents = $this->agents->availableFor($workspace);
+        $agents = $this->agents->availableFor($workspace, $user);
 
         return $agents === [] ? null : [$user, $workspace, $agents];
     }

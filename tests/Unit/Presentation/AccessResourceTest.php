@@ -66,6 +66,8 @@ final class AccessResourceTest extends TestCase
 
         self::assertSame('Alice Martin', $payload['grants']['members'][0]['user']['name']);
         self::assertSame('alice@example.test', $payload['grants']['members'][0]['user']['email']);
+        // No picture is known: the panel draws initials, which a blank Gravatar hid (23/10).
+        self::assertNull($payload['grants']['members'][0]['user']['avatar']);
         self::assertCount(2, $payload['workspace_members']);
         self::assertSame(
             ['alice@example.test', 'preset-tests@example.test'],
@@ -92,7 +94,7 @@ final class AccessResourceTest extends TestCase
             $root . '/resources/assets/js/app/access.js',
         );
 
-        self::assertStringContainsString('member in availableMembers()', $panel);
+        self::assertStringContainsString('member in searchedMembers()', $panel);
         self::assertStringContainsString('inheritedLabel(source)', $panel);
         self::assertStringNotContainsString('ID du membre du workspace', $panel);
         self::assertStringNotContainsString('ID du nouveau propriétaire', $panel);

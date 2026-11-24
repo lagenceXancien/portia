@@ -183,16 +183,13 @@ final readonly class SharePointSourceSynchronizationService
                             ];
                         }
                         if ($bucket === 'failed') {
-                            $this->logger?->warning('sharepoint_source_reservation_failed', [
-                                'source_ref' => substr(hash('sha256', (string) $source->getId()), 0, 16),
-                                'reason' => match ($error->getMessage()) {
-                                    'SharePoint file is outside the import policy.' => 'FILE_SIZE_OR_EMPTY',
-                                    'SharePoint file MIME type does not match its extension.' => 'FILE_MIME_MISMATCH',
-                                    'SharePoint source changed before import reservation.' => 'SOURCE_CHANGED',
-                                    'SharePoint import cannot be requeued after service recovery.' => 'RETRIES_EXHAUSTED',
-                                    default => 'RESERVATION_REJECTED',
-                                },
-                            ]);
+                            $cursor['reported'] = $this->reportRefusal(
+                                $source,
+                                $error,
+                                $item->id,
+                                $item->etag,
+                                $cursor['reported'],
+                            );
                         }
                     }
                     $current['offset'] = $index + 1;
@@ -221,14 +218,20 @@ final readonly class SharePointSourceSynchronizationService
             if ($current !== null) {
                 array_unshift($cursor['pending'], $current);
             }
+            $code = $error instanceof GraphClientException ? $error->publicCode : 'SOURCE_SYNC_INTERRUPTED';
+            // Said once per cause (trou n°18): a source still interrupted for the same reason stays quiet.
+            $repeat = $source->getState() === SharePointSourceState::INTERRUPTED
+                && $source->getErrorCode() === $code;
             $source->markPreparing($this->encodeCursor($cursor));
-            // Keep diagnostics free of document names, URLs and service credentials.
-            $this->logger?->warning('sharepoint_source_sync_interrupted', [
-                'source_ref' => substr(hash('sha256', (string) $source->getId()), 0, 16),
-                'exception' => $error::class,
-                'code' => $error instanceof GraphClientException ? $error->publicCode : 'SOURCE_SYNC_INTERRUPTED',
-            ]);
-            $source->markInterrupted($error instanceof GraphClientException ? $error->publicCode : 'SOURCE_SYNC_INTERRUPTED');
+            if (!$repeat) {
+                // Keep diagnostics free of document names, URLs and service credentials.
+                $this->logger?->warning('sharepoint_source_sync_interrupted', [
+                    'source_ref' => substr(hash('sha256', (string) $source->getId()), 0, 16),
+                    'exception' => $error::class,
+                    'code' => $code,
+                ]);
+            }
+            $source->markInterrupted($code);
         }
         $this->em->flush();
     }
@@ -246,21 +249,29 @@ final readonly class SharePointSourceSynchronizationService
                 'last_completed_at' => null,
                 'issues' => [],
                 'last_issues' => [],
+                'reported' => [],
             ];
         }
 
         return [
             'pending' => is_array($decoded['pending'] ?? null) ? array_values($decoded['pending']) : [],
-            'seen' => is_array($decoded['seen'] ?? null) ? $decoded['seen'] : [],
+            'seen' => self::listOf($decoded, 'seen'),
             'progress' => array_replace(
                 ['discovered' => 0, 'skipped' => 0, 'failed' => 0, 'deleted' => 0, 'deferred' => 0],
                 is_array($decoded['progress'] ?? null) ? $decoded['progress'] : [],
             ),
             'discovery_complete' => (bool) ($decoded['discovery_complete'] ?? false),
             'last_completed_at' => is_string($decoded['last_completed_at'] ?? null) ? $decoded['last_completed_at'] : null,
-            'issues' => is_array($decoded['issues'] ?? null) ? $decoded['issues'] : [],
-            'last_issues' => is_array($decoded['last_issues'] ?? null) ? $decoded['last_issues'] : [],
+            'issues' => self::listOf($decoded, 'issues'),
+            'last_issues' => self::listOf($decoded, 'last_issues'),
+            'reported' => self::listOf($decoded, 'reported'),
         ];
+    }
+
+    /** @return array<mixed> the cursor's entry, or nothing when missing or damaged */
+    private static function listOf(array $decoded, string $key): array
+    {
+        return is_array($decoded[$key] ?? null) ? $decoded[$key] : [];
     }
 
     /**
@@ -313,6 +324,41 @@ final readonly class SharePointSourceSynchronizationService
         $seconds = max(60, min(3600, (int) (env('SHAREPOINT_SYNC_REFRESH_SECONDS') ?: 300)));
 
         return $last <= (new \DateTimeImmutable())->modify(sprintf('-%d seconds', $seconds));
+    }
+
+    /**
+     * A file refused by the import policy is written to the log once per version (trou n°18):
+     * every pass met the same oversized or empty files again, about 560 lines a day for one source.
+     * The owner still sees them, by name, among the files left out.
+     *
+     * @param array<string,string> $reported the version last reported, by item id
+     * @return array<string,string>
+     */
+    private function reportRefusal(
+        SharePointSourceScopeEntity $source,
+        DomainException $error,
+        string $itemId,
+        ?string $etag,
+        array $reported,
+    ): array {
+        $version = $etag ?? '';
+        if (($reported[$itemId] ?? null) === $version) {
+            return $reported;
+        }
+        $this->logger?->warning('sharepoint_source_reservation_failed', [
+            'source_ref' => substr(hash('sha256', (string) $source->getId()), 0, 16),
+            'reason' => match ($error->getMessage()) {
+                'SharePoint file is outside the import policy.' => 'FILE_SIZE_OR_EMPTY',
+                'SharePoint file MIME type does not match its extension.' => 'FILE_MIME_MISMATCH',
+                'SharePoint source changed before import reservation.' => 'SOURCE_CHANGED',
+                'SharePoint import cannot be requeued after service recovery.' => 'RETRIES_EXHAUSTED',
+                default => 'RESERVATION_REJECTED',
+            },
+        ]);
+        $reported[$itemId] = $version;
+
+        // ponytail: the 1 000 latest refusals are remembered; an older one would be logged once more.
+        return array_slice($reported, -1000, null, true);
     }
 
     private function encodeCursor(array $cursor): string

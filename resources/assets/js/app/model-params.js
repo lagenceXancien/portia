@@ -1,7 +1,7 @@
 'use strict';
 
 import api from './api';
-import { imageOutputCount } from './image-outputs';
+import { IMAGE_COUNT_KEYS, imageOutputCount } from './image-outputs';
 
 /**
  * The price of the length (and quality) chosen, from the table the server sends for a video model
@@ -480,6 +480,9 @@ const REGISTRY_LABELS = new Set([
     'Photographic',
     'Isometric',
     'Enhance',
+    // 23/10, FLUX Video Upscale's creativity.
+    'Faithful',
+    'Creative',
 ]);
 
 // "None" is already a catalogue entry read « Aucune »; the registry's option reads « Aucun ».
@@ -1112,8 +1115,48 @@ export function modelParamBindings() {
             animationFrame: null,
         },
 
+        /** The whole batch (studio-batch.js): each run priced in its own format. */
         generationEstimate() {
-            return Number(chosenPrice(this.adapter?.model, this.params) ?? this.adapter?.model?.estimation ?? 0) * imageOutputCount(this.modelConfig(), this.params);
+            const runs = typeof this.batchRuns === 'function' ? this.batchRuns() : [{}];
+
+            return runs.reduce((sum, run) => sum + this.runEstimate({ ...this.params, ...run }), 0);
+        },
+
+        /** One run. The model's own image count is not offered: a batch is the count (studio-batch.js). */
+        runEstimate(params) {
+            return Number(chosenPrice(this.adapter?.model, params) ?? this.adapter?.model?.estimation ?? 0) * imageOutputCount(this.modelConfig());
+        },
+
+        /**
+         * Remix: each picture a generation was made from goes back to the zone
+         * it came in (input_files[].meta.slot, 27/10). The model's own zones are
+         * filled here; the rest (main references, frames) is the studio's.
+         */
+        async restoreInputFiles(resource) {
+            const files = (resource?.input_files || []).filter(file => file?.url);
+            const restored = await Promise.all(files.map(file => fetch(file.url)
+                .then(response => response.blob())
+                .then(blob => ({
+                    slot: file.meta?.slot || '',
+                    file: new File([blob], file.meta?.name || 'reference.png', { type: blob.type }),
+                }))
+                .catch(() => null)));
+            const zones = new Set((this.activeMediaInputs?.() || []).map(input => input.key));
+            const rest = [];
+
+            for (const entry of restored) {
+                if (!entry?.file.type.startsWith('image/')) continue;
+
+                const key = entry.slot.startsWith('media_') ? entry.slot.slice(6) : null;
+                if (key && zones.has(key)) {
+                    this.media = { ...this.media, [key]: [...(this.media[key] || []), entry.file] };
+                    continue;
+                }
+
+                rest.push(entry.file);
+            }
+
+            return rest;
         },
 
         modelConfig() {
@@ -1166,6 +1209,10 @@ export function modelParamBindings() {
          * unset means the provider decides (V5).
          */
         paramLabel(field) {
+            if (this.isFormatField?.(field) && this.chosenFormats().length > 1) {
+                return this.formatsLabel(field);
+            }
+
             const value = this.params?.[field.key];
 
             if (value === undefined || value === null || value === '') {
@@ -1258,7 +1305,7 @@ export function modelParamBindings() {
             window.preview?.open(entry.item.file || {
                 src: this.referenceItemUrl(entry.item),
                 title: entry.item.name || entry.slot.label,
-                type: 'image',
+                type: this.referenceItemIsVideo(entry.item) ? 'video' : 'image',
             });
         },
 
@@ -1311,9 +1358,21 @@ export function modelParamBindings() {
             return referencePreviewUrl(item?.file);
         },
 
+        /** 23/10: a video reference drawn in an <img> showed a broken image. */
+        referenceItemIsVideo(item) {
+            return String(item?.file?.type || '').startsWith('video/')
+                || item?.kind === 'video'
+                || /\.(mp4|mov|webm|m4v)(\?|$)/i.test(String(item?.url || ''));
+        },
+
         shouldShowModelParam(field) {
             const meta = describeModelParam(field);
             if (meta.hidden) {
+                return false;
+            }
+
+            // The studio's « Number of times » replaces it (studio-batch.js).
+            if (this.batchOffered && IMAGE_COUNT_KEYS.includes(field.key)) {
                 return false;
             }
 
@@ -1359,7 +1418,33 @@ export function modelParamBindings() {
             return getVoiceModeLabel(option);
         },
 
+        /** A chip or option button is lit: one of the formats chosen, or the value held. */
+        isParamOptionActive(field, value) {
+            if (this.isFormatField?.(field)) {
+                return this.chosenFormats().some(item => item == value);
+            }
+
+            // A default the server sends anyway (send_default) is the one in force until another is chosen.
+            const current = this.params[field.key] ?? (field.send_default ? field.default : undefined);
+            return current !== undefined && current == value;
+        },
+
+        /** A chip's menu entry: formats add up, any other setting is replaced. */
+        pickParamOption(field, value) {
+            if (this.isFormatField?.(field)) {
+                this.toggleFormat(field, value);
+                return;
+            }
+
+            this.params[field.key] = value;
+        },
+
         toggleEnumParam(field, value) {
+            if (this.isFormatField?.(field)) {
+                this.toggleFormat(field, value);
+                return;
+            }
+
             if (this.params[field.key] == value) {
                 delete this.params[field.key];
             } else {

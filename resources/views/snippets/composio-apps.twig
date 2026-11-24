@@ -161,29 +161,28 @@
 				<p class="text-sm text-failure">{{ __('The app’s actions are unavailable right now. Try again in a moment.') }}</p>
 			</template>
 
+			{# Trou n°17: the AI receives at most 20 actions per app; the person's own choices go first. #}
+			<template x-if="actions !== null && actions.length > 0">
+				<div class="flex flex-col gap-1 text-sm">
+					<span class="font-medium" x-text="`{{ __(':count actions offered to the AI out of :total')|e('js') }}`.replace(':count', offeredCount()).replace(':total', actions.length)"></span>
+					<span class="text-xs text-content-dimmed">{{ __('The AI receives at most 20 actions per app: beyond that it gets lost. Those you set to Always or Needs approval go first; set one to Never to free its place.') }}</span>
+				</div>
+			</template>
+
 			<template x-if="actions !== null">
 				<ul class="flex overflow-y-auto flex-col max-h-[60vh]">
 					<template x-for="action in actions" :key="action.slug">
-						<li class="flex gap-4 items-center py-2">
+						<li class="flex gap-4 items-center py-2" :class="action.offered || action.permission == 'never' ? '' : 'opacity-60'">
 							<div class="min-w-0 grow" x-data="{ more: false }">
 								<div class="flex gap-1 items-center text-sm font-medium">
 									<span class="truncate" x-text="action.slug.toLowerCase().replaceAll('_', ' ')"></span>
 									<i class="text-xs ti text-content-dimmed" :class="action.read_only ? 'ti-eye' : 'ti-pencil'"></i>
 								</div>
 								<p class="text-xs cursor-pointer text-content-dimmed" :class="more ? '' : 'line-clamp-1'" @click="more = !more" x-text="action.description"></p>
+								<p class="text-xs text-content-dimmed" x-show="!action.offered && action.permission != 'never'">{{ __('Not offered to the AI: the limit of 20 is reached.') }}</p>
 							</div>
 
-							<div class="flex gap-0.5 p-0.5 rounded-lg shrink-0 bg-intermediate">
-								<button type="button" class="flex justify-center items-center w-8 h-7 rounded-md" :class="action.permission == 'always' ? 'bg-main text-success shadow-sm' : 'text-content-dimmed hover:text-content'" @click="setPermission(action, 'always')" x-tooltip.raw="{{ __('Always allow') }}">
-									<i class="text-lg ti ti-circle-check"></i>
-								</button>
-								<button type="button" class="flex justify-center items-center w-8 h-7 rounded-md" :class="action.permission == 'ask' ? 'bg-main text-content shadow-sm' : 'text-content-dimmed hover:text-content'" @click="setPermission(action, 'ask')" x-tooltip.raw="{{ __('Needs approval') }}">
-									<i class="text-lg ti ti-hand-stop"></i>
-								</button>
-								<button type="button" class="flex justify-center items-center w-8 h-7 rounded-md" :class="action.permission == 'never' ? 'bg-main text-failure shadow-sm' : 'text-content-dimmed hover:text-content'" @click="setPermission(action, 'never')" x-tooltip.raw="{{ __('Never allow') }}">
-									<i class="text-lg ti ti-ban"></i>
-								</button>
-							</div>
+							{% include 'snippets/permission-choice.twig' with {value: 'action.permission', set: "setPermission(action, '%s')"} %}
 						</li>
 					</template>
 				</ul>

@@ -15,10 +15,18 @@ import { initPerformanceMonitoring } from './performance.js';
 import { __, loadLocaleCatalog } from '../base/translate.js';
 import { missionPrivacyReviews } from './mission-privacy-reviews.js';
 import { workspaceKnowledgeCard, workspaceKnowledgePresentation } from './workspace-knowledge.js';
+import { agentAccess, adminAccessLog } from './agent-access.js';
+import { agentBuilder, agentSheetCard, agentSheetPane, ownedAgents } from './owned-agents.js';
+import { savoirFaireCard, savoirFaireList, savoirFairePane } from './savoir-faire.js';
+import { processSheetCard, processSheetPane } from './process-sheet.js';
+import { workflowCard } from './process-runs.js';
+import { waitingStore } from './chat-home.js';
 import { montageFrom, montagePick } from './montage.js';
+import { studioProjectStore } from './studio-project.js';
 import { sharePointSources, sharePointSourcePicker } from './sharepoint-sources.js';
 import {
     collectAlpineUsage,
+    componentNamesInMarkup,
     componentNamesRequiredBeforeStart,
     createComponentLoader,
     selectAlpineIslandRoots,
@@ -37,6 +45,7 @@ window.writerUrl = function writerUrl(path = '/app/writer') {
 
 window.missionPrivacyReviews = missionPrivacyReviews;
 window.workspaceKnowledgeCard = workspaceKnowledgeCard;
+window.adminAccessLog = adminAccessLog;
 window.montageFrom = montageFrom;
 window.workspaceKnowledgePresentation = workspaceKnowledgePresentation;
 window.sharePointSources = sharePointSources;
@@ -188,6 +197,10 @@ const alpineComponentLoaders = [
         load: () => import('./video.js').then(({ videoView }) => videoView()),
     },
     {
+        names: ['processes'],
+        load: () => import('./processes.jsx').then(({ processesView }) => processesView()),
+    },
+    {
         names: ['visualStudio'],
         load: () => import('./visual-studio.jsx').then(({ visualStudioView }) => visualStudioView()),
     },
@@ -220,8 +233,20 @@ const alpineComponentLoaders = [
         load: () => import('./editor.js').then(({ editorView }) => editorView()),
     },
     {
-        names: ['workFolders', 'workFolderDetail'],
+        names: ['projectsList', 'workFolderDetail', 'alertStop', 'folderProcesses', 'teamMembers', 'projectShare', 'presentationStart'],
         load: () => import('./work-folder.js').then(({ workFolderView }) => workFolderView()),
+    },
+    {
+        names: ['myTasks'],
+        load: () => import('./my-tasks.js').then(({ myTasksView }) => myTasksView()),
+    },
+    {
+        names: ['agentsWaiting', 'agentsAtWork'],
+        load: () => import('./agents-waiting.js').then(({ agentsWaitingView }) => agentsWaitingView()),
+    },
+    {
+        names: ['taskPane'],
+        load: () => import('./task-pane.js').then(({ taskPaneView }) => taskPaneView()),
     },
     {
         names: ['montageDrafts'],
@@ -232,8 +257,12 @@ const alpineComponentLoaders = [
         load: () => import('./consumption.js').then(({ consumptionView }) => consumptionView()),
     },
     {
-        names: ['watchApp'],
-        load: () => import('./veille.js').then(({ watchView }) => watchView()),
+        names: ['routinesApp'],
+        load: () => import('./routines.js').then(({ routinesView }) => routinesView()),
+    },
+    {
+        names: ['palette', 'navProjects'],
+        load: () => import('./palette.js').then(({ paletteView }) => paletteView()),
     },
     {
         names: ['resourceAccessPanel'],
@@ -299,9 +328,36 @@ async function bootstrap() {
     Alpine.magic('__', () => (value) => __(value || ''));
     // Le fil d'agent courant, lu par le panneau « Activité » du chat.
     Alpine.store('agentThreads', { threads: {} });
+    // Positions and who sees which Agent, read by the workspace page (trou n°3).
+    Alpine.store('agentAccess', agentAccess());
+    Alpine.store('ownedAgents', ownedAgents());
+    Alpine.store('agentSheet', agentSheetPane());
+    Alpine.store('savoirFaire', savoirFairePane());
+    // What waits for me (lot 11.3 of « Projets »): the Chat's home and the sidebar's count read it.
+    Alpine.store('waiting', waitingStore());
+    Alpine.store('processSheet', processSheetPane());
+    // The project a Studio files its creations in (lot 2 of « Projets »).
+    Alpine.store('studioProject', studioProjectStore());
+    // The page where the owner makes or changes an Agent (14/11, after Claude Console).
+    Alpine.data('agentBuilder', agentBuilder);
+    Alpine.data('agentSheetCard', agentSheetCard);
+    Alpine.data('savoirFaireCard', savoirFaireCard);
+    Alpine.data('processSheetCard', processSheetCard);
+    Alpine.data('workflowCard', workflowCard);
+    Alpine.data('savoirFaireList', savoirFaireList);
     montagePick();
     Alpine.start();
     window.Alpine = Alpine;
+    // Markup fetched later (the floating chat, 23/11): its on-demand components load first, then it goes in.
+    window.avataworkInsertMarkup = async (element, html) => {
+        const parsed = document.createElement('template');
+        parsed.innerHTML = html;
+        await Promise.all([
+            loadAlpineComponents(componentNamesInMarkup(html)),
+            window.avataworkDefineElements?.(parsed.content),
+        ]);
+        element.innerHTML = html;
+    };
 
     await Promise.all([
         loadLocaleCatalog(),

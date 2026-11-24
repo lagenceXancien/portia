@@ -100,6 +100,48 @@
 			</template>
 		</section>
 
+		{# 14/11: the workspaces make their own Agents; the platform only gives them an engine to run on. #}
+		<section class="flex flex-col gap-3" data-testid="agents-client-base">
+			<div>
+				<h2>{{ __('Base of the workspaces’ Agents') }}</h2>
+				<p class="text-sm text-content-dimmed">{{ __('The workspaces make their own Agents and choose everything about them, within their plan. What they never see is set here once, per engine: where their Agents run and the tools every one of them gets.') }}</p>
+			</div>
+			<form class="flex flex-col gap-4 p-4 box" @submit.prevent="saveBase()">
+				<template x-for="engine in [{id:'anthropic_managed_agents',name:'Claude'},{id:'openai_agents',name:'OpenAI'}]" :key="engine.id">
+					<div class="flex flex-col gap-2" x-show="clientBase[engine.id]">
+						<label class="text-sm font-medium" :for="'base-env-' + engine.id" x-text="engine.name"></label>
+						<select class="input" :id="'base-env-' + engine.id" x-model="clientBase[engine.id].environment" :disabled="!baseLoaded">
+							<option value="">{{ __('Not offered: no Agent made from scratch on this engine') }}</option>
+							<template x-for="environment in baseChoices(engine.id, 'environment')" :key="environment.id">
+								<option :value="environment.id" x-text="environment.label" :selected="clientBase[engine.id].environment === environment.id"></option>
+							</template>
+						</select>
+						<div class="flex flex-col gap-2 mt-2" x-show="clientBase[engine.id].environment">
+							<div class="label" x-text="`{{ __('Tools every Agent gets: :count')|e('js') }}`.replace(':count', clientBase[engine.id].resources.length)"></div>
+							<div class="grid overflow-y-auto gap-3 max-h-64 scrollbar">
+								<template x-for="resource in baseChoices(engine.id, 'tools')" :key="resource.id">
+									<label class="flex gap-2 items-start cursor-pointer">
+										<input type="checkbox" class="sr-only peer" :checked="clientBase[engine.id].resources.includes(resource.id)" @change="toggleBaseResource(engine.id, resource.id, $event.target.checked)">
+										<i class="text-2xl ti ti-square-rounded text-content-dimmed peer-checked:hidden"></i><i class="hidden text-2xl ti ti-square-rounded-check-filled text-success peer-checked:block"></i>
+										<span class="grid min-w-0">
+											<span class="font-normal" x-text="resource.label"></span>
+											<span class="text-xs font-normal text-content-dimmed line-clamp-1" x-text="resource.kind + (resource.description ? ' · ' + resource.description : '')"></span>
+										</span>
+									</label>
+								</template>
+							</div>
+						</div>
+					</div>
+				</template>
+				<div class="flex justify-end">
+					<button type="submit" class="button button-sm" :disabled="savingBase || !baseLoaded" :processing="savingBase">
+						{% include "/snippets/spinner.twig" %}
+						{{ p__('button', 'Save') }}
+					</button>
+				</div>
+			</form>
+		</section>
+
 		<section class="flex flex-col gap-3">
 			<div>
 				<h2>{{ __('Parallel jobs') }}</h2>

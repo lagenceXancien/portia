@@ -17,20 +17,45 @@ x-preview {
       text-main hover:text-content-dimmed transition-colors;
   }
 
+  /* As large as the screen allows (28/10); the picture then zooms as far as
+     one wants (preview-zoom.js), clipped by the backdrop. */
+  .backdrop {
+    @apply overflow-hidden;
+  }
+
   .content {
-    @apply flex flex-col items-center gap-4 max-w-[min(720px,90vw)];
+    @apply flex flex-col items-center gap-4 max-w-[94vw];
   }
 
   .media {
-    @apply flex items-center justify-center max-w-[min(720px,90vw)]
-      max-h-[min(80dvh,calc(100dvh-12rem))];
+    @apply flex items-center justify-center max-w-[94vw]
+      max-h-[calc(100dvh-10rem)];
   }
 
   .img,
   .video {
-    @apply max-w-full max-h-[min(80dvh,calc(100dvh-12rem))]
+    @apply max-w-full max-h-[calc(100dvh-10rem)]
       w-auto h-auto object-contain rounded-2xl
       shadow-xs;
+  }
+
+  .img {
+    @apply relative z-[1] select-none will-change-transform;
+  }
+
+  /* − 100 % + : a frosted pill at the foot, above the zoomed picture. */
+  .zoom {
+    @apply fixed bottom-[max(1rem,env(safe-area-inset-bottom))] start-1/2 -translate-x-1/2 z-10
+      flex items-center gap-1 p-1 rounded-full bg-main/70 backdrop-blur-md ring-1 ring-line-dimmed shadow-sm;
+  }
+
+  .zoom[hidden] {
+    @apply hidden;
+  }
+
+  .zoom button {
+    @apply flex items-center justify-center h-8 min-w-8 px-2 rounded-full text-sm text-content tabular-nums
+      hover:bg-line-dimmed transition-colors;
   }
 
   .audio {

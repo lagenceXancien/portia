@@ -18,6 +18,7 @@ use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
 use Presentation\RequestHandlers\Api\CollectionCursorPagination;
 use Presentation\Resources\Api\WorkFolderResource;
+use Presentation\Services\FolderProgress;
 use Presentation\Resources\ListResource;
 use Presentation\Response\JsonResponse;
 use Presentation\Validation\ValidationException;
@@ -44,6 +45,7 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
         private WorkFolderRepositoryInterface $folders,
         EntityManagerInterface $em,
         private ?AccessQueryScope $accessScope = null,
+        private ?FolderProgress $progress = null,
     ) {
         $this->connection = $em->getConnection();
     }
@@ -80,8 +82,10 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
             );
         }
 
-        if (property_exists($params, 'type') && $params->type) {
-            $folders = $folders->filterByType(WorkFolderType::from($params->type));
+        // An old « ?type=client » (lot 1 of « Projets », 18/11) is no type any more: the list is not narrowed.
+        $type = property_exists($params, 'type') ? WorkFolderType::tryFrom((string) $params->type) : null;
+        if ($type !== null) {
+            $folders = $folders->filterByType($type);
         }
 
         if (property_exists($params, 'status') && $params->status) {
@@ -102,8 +106,9 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
             $folders = $folders->filterByParent($parent);
         }
 
+        // The top of what one sees (lot 5 of « Projets »): a folder shared alone shows with the projects.
         if (property_exists($params, 'root') && $params->root) {
-            $folders = $folders->filterRoot();
+            $folders = $accessIds === null ? $folders->filterRoot() : $folders->filterVisibleRoots($accessIds);
         }
 
         if (property_exists($params, 'query') && $params->query) {
@@ -154,6 +159,14 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
         $stats = $this->includeStats($params)
             ? $this->statsFor($page)
             : [];
+        // Lot 4 (09/11): the stage, the process under way, the late tasks and the people, for the list's columns.
+        if ($this->includeStats($params) && $this->progress !== null) {
+            foreach ($this->progress->forFolders(array_values($page), (string) $workspace->getId()) as $id => $figures) {
+                if (isset($stats[$id])) {
+                    $stats[$id] += $figures;
+                }
+            }
+        }
 
         $res = new ListResource(meta: $meta);
 
@@ -174,8 +187,7 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
     ): WorkFolderRepositoryInterface {
         return match ($view) {
             'actionable' => $folders->filterActionable(),
-            'clients', 'systems' => $folders->filterByType(WorkFolderType::CLIENT),
-            'projects' => $folders->filterByType(WorkFolderType::PROJECT),
+            'projects', 'clients', 'systems' => $folders->filterByType(WorkFolderType::PROJECT),
             'unfiled' => $folders->filterUnfiled(),
             'shared_with_me' => $user ? $folders->excludeOwnedBy($user) : $folders->filterById([]),
             'trash' => $folders,
@@ -253,7 +265,6 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
                 'open_tasks_count' => 0,
                 'memory_count' => 0,
                 'links_count' => 0,
-                'contacts_count' => 0,
                 'last_activity_at' => $folder->getUpdatedAt() ?: $folder->getCreatedAt(),
             ];
         }
@@ -262,7 +273,6 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
         $this->mergeCount($stats, $this->openTaskCounts($ids), 'open_tasks_count');
         $this->mergeCount($stats, $this->memoryCounts($ids), 'memory_count');
         $this->mergeCount($stats, $this->linkCounts($ids), 'links_count');
-        $this->mergeCount($stats, $this->contactCounts($ids), 'contacts_count');
         $this->mergeLastActivity($stats, $this->childFolderActivity($ids));
 
         foreach (self::ACTIVITY_TABLES as $table) {
@@ -280,7 +290,6 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
         'work_folder_task',
         'work_folder_item',
         'work_folder_link',
-        'work_folder_contact',
     ];
 
     /**
@@ -297,8 +306,6 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
                 . ' FROM work_folder_item WHERE folder_id IN (:ids) GROUP BY folder_id',
             'work_folder_link' => 'SELECT folder_id, MAX(COALESCE(updated_at, created_at)) AS last_activity_at'
                 . ' FROM work_folder_link WHERE folder_id IN (:ids) GROUP BY folder_id',
-            'work_folder_contact' => 'SELECT folder_id, MAX(COALESCE(updated_at, created_at)) AS last_activity_at'
-                . ' FROM work_folder_contact WHERE folder_id IN (:ids) GROUP BY folder_id',
             default => throw new InvalidArgumentException('Unknown work folder activity table.'),
         };
     }
@@ -381,17 +388,6 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
         return $this->connection->executeQuery(
             'SELECT folder_id, COUNT(*) AS total FROM work_folder_link'
             . ' WHERE folder_id IN (:ids) AND task_id IS NULL GROUP BY folder_id',
-            ['ids' => $ids],
-            ['ids' => ArrayParameterType::BINARY],
-        )->fetchAllAssociative();
-    }
-
-    /** @param array<string> $ids @return array<int,array<string,mixed>> */
-    private function contactCounts(array $ids): array
-    {
-        return $this->connection->executeQuery(
-            'SELECT folder_id, COUNT(*) AS total FROM work_folder_contact'
-            . ' WHERE folder_id IN (:ids) GROUP BY folder_id',
             ['ids' => $ids],
             ['ids' => ArrayParameterType::BINARY],
         )->fetchAllAssociative();

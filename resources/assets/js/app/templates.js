@@ -51,6 +51,8 @@ export const toolTemplates = {
     creationsLoaded: false,
     creationsKind: null,
     creationsQuery: '',
+    // « Plus tôt dans ce projet » (mockup « Studio », lot 2 of « Projets »): the chosen project's creations first.
+    creationsInProject: true,
     _creationsTimer: null,
 
     // Avatawork: the workshop mode -- Créations open and the Réglages pane
@@ -108,6 +110,7 @@ export const toolTemplates = {
         communityAvailable = false,
         communityEnabled = false,
         labels = {},
+        embedded = false,
     }) {
         this.labels = labels;
         this.shelf = shelf;
@@ -126,6 +129,22 @@ export const toolTemplates = {
 
         this.watchTabScroll();
         this.$watch('activeTab', tab => tab === 'creations' ? this.followCreations() : this.stopFollowingCreations());
+        // Another project chosen: the feed shows its creations.
+        this.$watch('$store.studioProject.id', () => {
+            if (this.creationsLoaded || this.creationsLoading) this.resetCreations();
+        });
+
+        // ← → page through the creations while one is open (27/10). Not in a
+        // page hosting the box: the page's own keys stay its own.
+        if (!embedded) {
+            window.addEventListener('keydown', event => this.stepCreationByKey(event));
+            // The arrows over an open creation need the feed to know its ends.
+            this.$watch('preview', preview => {
+                if (preview && !this.creationsLoaded) this.loadTab('creations')?.then(() => this.prefetchNeighbours());
+                this.prefetchNeighbours();
+            });
+            this.$nextTick(() => this.preview && !this.creationsLoaded && this.loadTab('creations'));
+        }
 
         // Avatawork: `?tab=community` opens on that tab -- where the old
         // Explorer page (/app/explore) now leads. Consumed once.
@@ -200,6 +219,20 @@ export const toolTemplates = {
         this.loadTab('creations');
     },
 
+    /** The project whose creations the feed lists, when one is chosen and « Plus tôt dans ce projet » is on. */
+    creationsProject() {
+        const id = window.Alpine?.store('studioProject')?.id;
+
+        return this.creationsInProject && id ? id : null;
+    },
+
+    setCreationsInProject(on) {
+        if (this.creationsInProject !== on) {
+            this.creationsInProject = on;
+            this.resetCreations();
+        }
+    },
+
     setCreationsKind(kind) {
         if (this.creationsKind !== kind) {
             this.creationsKind = kind;
@@ -227,6 +260,102 @@ export const toolTemplates = {
             .join(' ')
             .replace(/[-_]+/g, ' ')
             .replace(/\b\w/g, letter => letter.toUpperCase());
+    },
+
+    /**
+     * The open creation, large, in V5's viewer (download, copy, share), paging
+     * through the feed's creations of its kind (28/10). The page itself shows
+     * it whole, fitted to the screen.
+     */
+    viewCreation(item = this.preview) {
+        if (!item?.output_file?.url) {
+            return;
+        }
+
+        const type = item.object === 'video' ? 'video' : 'image';
+        const feed = this.creations.filter(c => c.object === item.object && c.output_file?.url);
+        const list = feed.some(c => c.id === item.id) ? feed : [item];
+
+        window.preview?.open({
+            items: list.map(c => ({
+                src: (c.id === item.id ? item : c).output_file.url,
+                title: c.title || c.params?.prompt || '',
+                type,
+            })),
+            index: Math.max(0, list.findIndex(c => c.id === item.id)),
+        });
+    },
+
+    /**
+     * The pictures on either side of the open one, fetched ahead so ← → show
+     * them at once. Videos stream on their own and are left alone.
+     */
+    prefetchNeighbours() {
+        const index = this.creations.findIndex(item => item.id === this.preview?.id);
+        if (index < 0) return;
+
+        for (const step of [1, -1, 2]) {
+            const url = this.creations[index + step]?.object === 'image' && this.creations[index + step].output_file?.url;
+            if (url) new Image().src = url;
+        }
+    },
+
+    /** Whether ‹ (-1) or › (1) leads anywhere; unknown until the feed is in. */
+    creationStepAvailable(step) {
+        if (!this.creationsLoaded) {
+            return true;
+        }
+
+        const index = this.creations.findIndex(item => item.id === this.preview?.id);
+        if (index < 0) {
+            return true;
+        }
+
+        return !!this.creations[index + step] || (step > 0 && this.hasMore('creations'));
+    },
+
+    stepCreationByKey(event) {
+        if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || !this.preview || this.form) {
+            return;
+        }
+
+        if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+            return;
+        }
+
+        // Typing, a menu or a modal keeps its arrows.
+        // The viewer pages with the same keys: the page behind keeps still.
+        const typing = event.target?.closest?.('input, textarea, select, [contenteditable]');
+        if (typing || document.querySelector('modal-element.open, x-preview.open')) {
+            return;
+        }
+
+        event.preventDefault();
+        this.stepCreation(event.key === 'ArrowRight' ? 1 : -1);
+    },
+
+    /**
+     * The next (1) or previous (-1) creation of the feed, newest first: → goes
+     * back in time, ← forward. The feed loads, or loads more, on the way.
+     */
+    async stepCreation(step) {
+        if (!this.creationsLoaded || !this.creations.some(item => item.id === this.preview?.id)) {
+            await this.loadTab('creations');
+        }
+
+        const index = this.creations.findIndex(item => item.id === this.preview?.id);
+        if (index < 0) {
+            return;
+        }
+
+        if (step > 0 && index + step >= this.creations.length && this.hasMore('creations')) {
+            await this.loadTab('creations');
+        }
+
+        const next = this.creations[index + step];
+        if (next) {
+            this.openCreation(next);
+        }
     },
 
     /** Opens a generation of the tool's own kind, as a Recents click does. */
@@ -259,6 +388,74 @@ export const toolTemplates = {
 
         this.upsertCreation(item);
         this.followCreations();
+    },
+
+    /**
+     * The feed's rows: one per creation, and one per batch (studio-batch.js),
+     * whose creations sit side by side in launch order.
+     */
+    creationRows() {
+        const rows = [];
+
+        for (const item of this.creations) {
+            const mark = item.params?.batch;
+            const last = rows[rows.length - 1];
+
+            if (mark && last?.mark === mark) {
+                last.items.push(item);
+                continue;
+            }
+
+            rows.push({ key: mark || item.id, mark, items: [item] });
+        }
+
+        for (const row of rows) {
+            row.items.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.id).localeCompare(String(b.id)));
+            row.head = row.items[0];
+            row.ratios = [...new Set(row.items.map(item => item.params?.aspect_ratio).filter(Boolean))].join(', ');
+            this.layoutCreationRow(row);
+        }
+
+        return rows;
+    },
+
+    /**
+     * A batch of pictures reads as justified lines of four, all one height:
+     * each takes the width its format asks for. A short line keeps the size of
+     * a full one (the spacer stands for the missing pictures). A single
+     * creation, or music, keeps the feed's own layout.
+     */
+    layoutCreationRow(row, perLine = 4) {
+        row.justify = row.items.length > 1 && row.head.object !== 'composition';
+
+        if (!row.justify) {
+            row.lines = [{ key: 0, items: row.items, spacer: 0 }];
+            return;
+        }
+
+        const ratios = row.items.map(item => this.creationRatio(item));
+        const average = ratios.reduce((sum, ratio) => sum + ratio, 0) / ratios.length;
+
+        row.lines = [];
+        for (let start = 0; start < row.items.length; start += perLine) {
+            const items = row.items.slice(start, start + perLine);
+            row.lines.push({ key: start, items, spacer: (perLine - items.length) * average });
+        }
+    },
+
+    /** Width over height: the file's own, else the format asked for. */
+    creationRatio(item) {
+        const file = item.output_file;
+        if (file?.width && file?.height) {
+            return file.width / file.height;
+        }
+
+        const format = String(item.params?.aspect_ratio || '').match(/^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/);
+        if (format && Number(format[2]) > 0) {
+            return Number(format[1]) / Number(format[2]);
+        }
+
+        return item.object === 'video' ? 16 / 9 : 1;
     },
 
     upsertCreation(item) {
@@ -358,7 +555,9 @@ export const toolTemplates = {
         if (name === 'creations') {
             const query = this.creationsQuery.trim();
 
-            return [`/library/${this.creationsKind}`, query ? { query } : {}];
+            const project = this.creationsProject();
+
+            return [`/library/${this.creationsKind}`, { ...(query ? { query } : {}), ...(project ? { work_folder: project } : {}) }];
         }
 
         return [`/community/${this._itemType}`, {}];
@@ -389,7 +588,7 @@ export const toolTemplates = {
 
         this[`${name}Loading`] = true;
 
-        api.get(path, params)
+        return api.get(path, params)
             .then(response => response.json())
             .then(list => {
                 // Started over meanwhile (Créations: another type or search).
@@ -399,7 +598,9 @@ export const toolTemplates = {
 
                 const rows = list.data || [];
 
-                this[name] = this[name].concat(rows);
+                // A batch upserted while this page was on its way is already there.
+                const known = new Set(this[name].map(row => row.id));
+                this[name] = this[name].concat(rows.filter(row => !known.has(row.id)));
                 this[`${name}Loaded`] = true;
 
                 // A short page is the end of the set. A full one only means

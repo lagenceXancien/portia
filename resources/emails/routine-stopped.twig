@@ -2,14 +2,11 @@
 
 {% block subject %}{{ ((skipped ?? false) ? __('Avatawork — the routine “:name” skipped a run') : __('Avatawork — the routine “:name” has stopped'))|replace({':name': name}) }}{% endblock %}
 
-{% block content %}
-<div>
-{% if skipped|default(false) %}
-<p>{{ __('Your routine “:name” skipped a run: :reason.')|replace({':name': name, ':reason': reason}) }}</p>
-<p><a href="{{ routines_url }}">{{ __('Open your routines') }}</a> {{ __('to check it. Sign-in required.') }}</p>
-{% else %}
-<p>{{ __('Your routine “:name” no longer runs: :reason.')|replace({':name': name, ':reason': reason}) }}</p>
-<p><a href="{{ routines_url }}">{{ __('Open your routines') }}</a> {{ __('to resume or edit it. Sign-in required.') }}</p>
-{% endif %}
-</div>
-{% endblock %}
+{# The common layout's blocks (lot 4): the sentence as title, a button to the routine or its folder. #}
+{% block title %}{{ line }}{% endblock %}
+
+{% block content %}{% endblock %}
+
+{% block action %}<a class="button" href="{{ routines_url }}">{{ shared|default(false) ? __('Open the folder') : __('Open your routines') }}</a>{% endblock %}
+
+{% block note %}{{ shared|default(false) ? __('Only its creator can resume or edit it. Sign-in required.') : __('Sign-in required.') }}{% if stop_url|default(null) %} {{ __('You receive this alert because its creator added you.') }} <a href="{{ stop_url }}">{{ __('Stop receiving these alerts') }}</a>{% endif %}{% endblock %}

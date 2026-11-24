@@ -161,7 +161,7 @@ class DataUnitRepository extends AbstractRepository implements
         $id = $user instanceof UserEntity ? $user->getId() : $user;
         return $this->filter(static function (QueryBuilder $qb) use ($id): void {
             $qb->andWhere(self::ALIAS . '.user IS NULL OR ' . self::ALIAS . '.user != :excludedUser')
-                ->setParameter('excludedUser', $id->getValue()->getBytes(), Types::STRING);
+                ->setParameter('excludedUser', $id->getValue()->getBytes(), ParameterType::BINARY);
         });
     }
 
