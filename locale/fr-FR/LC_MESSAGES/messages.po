@@ -52563,3 +52563,55 @@ msgstr "Changer d'Agent"
 
 msgid "Remove the Agent"
 msgstr "Retirer l'Agent"
+
+msgctxt "heading"
+msgid "Edit"
+msgstr "Modifier"
+
+msgctxt "heading"
+msgid "View"
+msgstr "Voir"
+
+msgctxt "heading"
+msgid "Share"
+msgstr "Partager"
+
+msgctxt "heading"
+msgid "Export"
+msgstr "Exporter"
+
+msgctxt "heading"
+msgid "This presentation"
+msgstr "Cette présentation"
+
+msgctxt "button"
+msgid "Edit the report"
+msgstr "Modifier le compte rendu"
+
+msgctxt "button"
+msgid "Show the transcript"
+msgstr "Afficher la transcription"
+
+msgctxt "button"
+msgid "Hide the transcript"
+msgstr "Masquer la transcription"
+
+msgctxt "heading"
+msgid "Download"
+msgstr "Télécharger"
+
+msgctxt "heading"
+msgid "This recording"
+msgstr "Cet enregistrement"
+
+msgctxt "heading"
+msgid "Deliver"
+msgstr "Livrer"
+
+msgctxt "heading"
+msgid "This edit"
+msgstr "Ce montage"
+
+msgctxt "heading"
+msgid "Versions"
+msgstr "Versions"
