@@ -120,6 +120,9 @@
 
 			<template x-if="!loading && !firstVisit()">
 				<div class="flex flex-col gap-9">
+					{# Two groups (Yves 24/11, « je cherche la logique »): whose projects, then the teams'. #}
+					<div class="flex flex-col gap-6" data-testid="projects-group-mine">
+					<div class="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('heading', 'My projects') }}</div>
 					{# Mine #}
 					<section class="flex flex-col gap-3">
 						<h2 class="flex gap-2 items-baseline text-sm font-semibold">{{ p__('heading', 'Mine') }} <span class="text-xs font-normal text-content-dimmed" x-text="mineShown().length"></span></h2>
@@ -148,8 +151,11 @@
 							{% include "/snippets/projects/list.twig" with { items: 'sharedShown()' } only %}
 						</section>
 					</template>
+					</div>
 
 					{# One section per team #}
+					<div class="flex flex-col gap-6" x-show="teams.length > 0" data-testid="projects-group-teams">
+					<div class="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('heading', 'Teams') }}</div>
 					<template x-for="team in teams" :key="team.id">
 						<section class="flex flex-col gap-3 scroll-mt-20" :id="`team-${team.id}`" data-testid="team-section">
 							<div class="flex flex-wrap gap-2.5 items-center" x-data="teamMembers(team.id, team.name)">
@@ -160,15 +166,24 @@
 									</template>
 								</span>
 								<span class="text-xs text-content-dimmed" x-show="loaded" x-text="([owner, ...members].filter(Boolean).length === 1) ? `{{ __('1 person')|e('js') }}` : `{{ __(':count people')|e('js') }}`.replace(':count', [owner, ...members].filter(Boolean).length)"></span>
+								<span class="text-xs text-content-dimmed" x-show="(teamProjects[team.id] || []).length === 0">· {{ __('No project yet') }}</span>
 								<span class="grow"></span>
+								{# An empty team is one line: its « new project » sits by « Manage the team ». #}
+								<button type="button" class="button button-sm button-ghost" x-show="(teamProjects[team.id] || []).length === 0" @click="openNewProject(team.id)" data-testid="team-new-project">
+									<i class="ti ti-plus"></i>
+									{{ __('New project in the team') }}
+								</button>
 								<button type="button" class="button button-sm button-ghost" @click="manageTeam(team)" data-testid="manage-team">
 									<i class="ti ti-users"></i>
 									{{ p__('button', 'Manage the team') }}
 								</button>
 							</div>
-							{% include "/snippets/projects/list.twig" with { items: 'teamShown(team)', team: 'team' } only %}
+							<template x-if="(teamProjects[team.id] || []).length > 0">
+								<div>{% include "/snippets/projects/list.twig" with { items: 'teamShown(team)', team: 'team' } only %}</div>
+							</template>
 						</section>
 					</template>
+					</div>
 
 					<p class="py-6 text-sm text-center text-content-dimmed" x-show="nothingFound()">{{ __('No project matches this search.') }}</p>
 
