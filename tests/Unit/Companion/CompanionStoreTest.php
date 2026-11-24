@@ -224,6 +224,29 @@ final class CompanionStoreTest extends TestCase
         $this->assertSame(['undone', false], [$this->store->activity($device)[0]['status'], $this->store->activity($device)[0]['undoable']]);
     }
 
+    public function testAFolderIsAddedFromThePageAsClickedOrFromTheChatOnceApproved(): void
+    {
+        $device = $this->link();
+        $page = $this->store->request($device, $this->workspace, $this->yves, 'add_folder', ['path' => 'C:\\Devis', 'confirmed' => false, 'extra' => 1]);
+        $this->assertSame(['path' => 'C:\\Devis', 'confirmed' => true], json_decode((string) $this->store->claimNext($device)['params'], true),
+            'the click on the page is the approval, and nothing else rides along');
+        $this->assertSame([], $this->store->awaitingApproval($this->yves), 'a page request needs no card');
+        $this->assertNotNull($page);
+
+        $chat = $this->store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'add_folder', ['path' => 'C:\\Factures', 'summary' => 'Travailler dans Factures']);
+        $this->store->claimNext($device);
+        $this->assertSame([['approved', 'refused']], array_column($this->store->awaitingApproval($this->yves), 'choices'));
+        $this->assertFalse($this->store->decide($this->yves, $chat, 'always_folder'));
+        $this->assertTrue($this->store->decide($this->yves, $chat, 'approved'));
+    }
+
+    public function testTheComputerTellsItsUsualFolders(): void
+    {
+        $device = $this->link();
+        $this->store->hello($device, 'PC', '0.4.0', [], [], [['path' => 'C:\\Users\\yves\\Documents', 'label' => 'Documents']]);
+        $this->assertSame('Documents', CompanionStore::places($this->store->onlineDeviceOf($this->yves))[0]['label']);
+    }
+
     public function testRulesTravelWithTheFoldersAndAnOldListStillReads(): void
     {
         $device = $this->link();

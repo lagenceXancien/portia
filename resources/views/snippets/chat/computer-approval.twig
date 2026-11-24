@@ -17,7 +17,11 @@
 				</span>
 
 				<div class="min-w-0 grow">
-					<div class="text-sm font-bold" x-text="item.kind === 'write_file' ? '{{ __('Allow this write on your computer?')|e('js') }}' : '{{ __('Allow this command on your computer?')|e('js') }}'"></div>
+					<div class="text-sm font-bold" x-text="{
+						write_file: '{{ __('Allow this write on your computer?')|e('js') }}',
+						run_command: '{{ __('Allow this command on your computer?')|e('js') }}',
+						add_folder: '{{ __('Let Portia work in this folder?')|e('js') }}',
+					}[item.kind]"></div>
 					<div class="text-sm" x-text="item.summary"></div>
 					<div class="text-xs text-content-dimmed truncate font-mono" x-text="item.path"></div>
 				</div>
