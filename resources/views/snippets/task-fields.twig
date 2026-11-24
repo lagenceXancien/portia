@@ -70,7 +70,7 @@
 	<div class="flex relative gap-4 justify-between items-center px-4 min-h-12">
 		{# font-normal: a <label> is semibold by default, and this row reads as its neighbours (09/11). #}
 		<label class="flex gap-2.5 items-center text-sm font-normal shrink-0 text-content-dimmed" for="{{ id }}"><i class="text-lg ti ti-{{ icon }}"></i>{{ label }}</label>
-		<div class="w-60 max-w-full [&_.input]:h-8 [&_.input]:border-transparent [&_.input]:bg-transparent [&_.input]:shadow-none [&_.input]:text-sm [&_.input]:text-end [&_.input:hover]:bg-line-dimmed">
+		<div class="min-w-0 grow max-w-80 [&_.input]:h-8 [&_.input]:border-transparent [&_.input]:bg-transparent [&_.input]:shadow-none [&_.input]:text-sm [&_.input]:text-end [&_.input:hover]:bg-line-dimmed">
 			<x-datepicker id="{{ id }}" placeholder="{{ placeholder }}"{% if with_time %} with-time time-label="{{ __('Time') }}" confirm-label="{{ __('Confirm') }}"{% endif %} :data-value="{{ model }} || null" @change="{{ model }} = $el.getValue() ? String($el.getValue()) : ''"></x-datepicker>
 		</div>
 	</div>
