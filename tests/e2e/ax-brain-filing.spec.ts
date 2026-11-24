@@ -1,9 +1,10 @@
 import { expect, test, type APIRequestContext, type Browser } from '@playwright/test';
 
 // « Ranger dans SharePoint » (24/11). Sur le banc, aucune bibliothèque
-// SharePoint n'est connectée : la liste est vide et lisible, le parcours,
-// l'envoi et le dossier par défaut d'un projet refusent proprement, jamais
-// par une erreur serveur.
+// SharePoint n'est connectée, et la plateforme peut même ne pas ouvrir la
+// connaissance de l'espace (422) : la liste, le parcours, l'envoi et le
+// dossier par défaut d'un projet répondent proprement, jamais par une
+// erreur serveur.
 const email = process.env.AVATAWORK_E2E_EMAIL ?? '';
 const password = process.env.AVATAWORK_E2E_PASSWORD ?? '';
 const origin = process.env.AVATAWORK_E2E_BASE_URL ?? '';
@@ -42,13 +43,16 @@ test('Filing into SharePoint answers cleanly when no library is connected', asyn
 
   // The libraries: none yet, and no default for the project.
   const filing = await owner.request.get(`${base}/filing?work_folder_id=${projectId}`, { headers });
-  expect(filing.status()).toBe(200);
-  const destinations = await filing.json();
-  expect(destinations.libraries).toEqual([]);
-  expect(destinations.default).toBeNull();
+  expect([200, 422]).toContain(filing.status());
+  const open = filing.status() === 200;
+  if (open) {
+    const destinations = await filing.json();
+    expect(destinations.libraries).toEqual([]);
+    expect(destinations.default).toBeNull();
+  }
 
   // Browsing an unknown library is not found.
-  expect((await owner.request.get(`${base}/filing/drives/${unknown}/folders`, { headers })).status()).toBe(404);
+  expect((await owner.request.get(`${base}/filing/drives/${unknown}/folders`, { headers })).status()).toBe(open ? 404 : 422);
 
   // A default folder in an unknown library is refused; forgetting one that is not set is fine.
   const setDefault = await owner.request.put(`${base}/work-folders/${projectId}/filing-default`, {
@@ -56,7 +60,7 @@ test('Filing into SharePoint answers cleanly when no library is connected', asyn
     data: { drive_id: unknown, folder_item_id: 'item', display_path: 'CREA / Orange' },
   });
   expect(setDefault.status()).toBe(422);
-  expect((await owner.request.delete(`${base}/work-folders/${projectId}/filing-default`, { headers })).status()).toBeLessThan(300);
+  expect((await owner.request.delete(`${base}/work-folders/${projectId}/filing-default`, { headers })).status()).toBe(open ? 204 : 422);
 
   // Filing an unknown item is not found, never a server error.
   const send = await owner.request.post(`${base}/library/${unknown}/file`, {
