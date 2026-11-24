@@ -54,9 +54,6 @@ export class AvatarElement extends HTMLElement {
         let title = this.normalizeOptionalValue(this.getAttribute('title') || this.dataset.title);
         let icon = this.normalizeOptionalValue(this.getAttribute('icon') || this.dataset.icon);
         let src = this.normalizeOptionalValue(this.getAttribute('src') || this.dataset.src);
-        // Gravatar's « d=blank » is a transparent image for anyone without one: ask for a 404 instead, so the
-        // error below falls back to the initials (a blank owner's avatar in « Who has access », 24/11).
-        if (src && src.includes('gravatar.com/avatar/')) src = src.replace(/([?&]d=)blank/, '$1404');
         let mask = this.normalizeOptionalValue(this.getAttribute('mask') || this.dataset.mask);
         let hash = this.getAttribute('hash') || this.dataset.hash;
         let initials = title ? avatarInitials(title, this.initialsLength()) : null;
