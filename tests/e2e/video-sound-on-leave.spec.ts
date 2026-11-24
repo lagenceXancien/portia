@@ -18,6 +18,12 @@ const playing = (page: Page, selector: string) => page.evaluate(
 );
 const playingVideos = (page: Page) => page.evaluate(() => [...document.querySelectorAll('video')].filter(v => !v.paused).map(v => v.outerHTML.slice(0, 160) + ' muted=' + v.muted + ' in=' + (v.closest('x-preview') ? 'viewer' : v.parentElement?.className.slice(0, 40))));
 
+/** The strip's real buttons, found by what they run, whatever the language. */
+const tabButton = (page: Page, name: string) => page.locator(`button[\\@click="selectTab('${name}')"]`);
+
+/** The "Open in full size" button, which follows the result player. */
+const fullSize = 'video[data-creation-player] ~ button[\\@click="viewCreation()"]';
+
 async function startPlaying(page: Page, selector: string) {
     await page.locator(selector).waitFor({ state: 'visible' });
     await page.evaluate(async s => {
@@ -44,12 +50,12 @@ async function openResult(page: Page) {
 }
 
 test.describe('video studio: no sound left behind', () => {
-    test.skip(process.env.AVATAWORK_E2E_SHOWCASE !== '1', 'showcase bench only');
-
     for (const exit of ['cross', 'Escape', 'background'] as const) {
         test(`the viewer closed with ${exit}`, async ({ page }) => {
+            const errors: string[] = [];
+            page.on('pageerror', error => errors.push(error.message));
             await openResult(page);
-            await page.getByRole('button', { name: 'Open in full size' }).click();
+            await page.locator(fullSize).click();
             await expect(page.locator('x-preview.open')).toBeVisible();
             // The page player is silent behind the viewer; play the viewer's own.
             expect(await playing(page, 'video[data-creation-player]')).toBe(false);
@@ -65,15 +71,26 @@ test.describe('video studio: no sound left behind', () => {
 
             await expect(page.locator('x-preview.open')).toHaveCount(0);
             expect(await playingVideos(page)).toEqual([]);
+            expect(errors).toEqual([]);
         });
     }
 
-    for (const tab of ['Creations', 'Templates', 'Community']) {
-        test(`the ${tab} tab`, async ({ page }) => {
+    for (const tab of ['creations', 'templates', 'community']) {
+        test(`the ${tab} tab pauses the result, and closing it does not restart it`, async ({ page }) => {
+            const errors: string[] = [];
+            page.on('pageerror', error => errors.push(error.message));
             await openResult(page);
-            await page.getByRole('button', { name: tab, exact: true }).first().click();
+            await expect(tabButton(page, tab)).toBeVisible();
+            await tabButton(page, tab).click();
 
             expect(await playingVideos(page)).toEqual([]);
+
+            // The same button again closes the tab: the result is back, still paused.
+            await tabButton(page, tab).click();
+            await expect(page.locator('video[data-creation-player]')).toBeVisible();
+            await page.waitForTimeout(500);
+            expect(await playingVideos(page)).toEqual([]);
+            expect(errors).toEqual([]);
         });
     }
 });
