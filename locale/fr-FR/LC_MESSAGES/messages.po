@@ -52619,3 +52619,17 @@ msgstr "Ce projet"
 
 msgid "Studio tools"
 msgstr "Outils du studio"
+
+msgctxt "heading"
+msgid "My projects"
+msgstr "Mes projets"
+
+msgctxt "heading"
+msgid "Teams"
+msgstr "Équipes"
+
+msgid "Shared by :name"
+msgstr "Partagé par :name"
+
+msgid "someone"
+msgstr "quelqu’un"
