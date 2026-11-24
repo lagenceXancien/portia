@@ -29,8 +29,8 @@
 	<template x-if="queue.length">
 		<div class="mx-6 text-sm rounded-t-3xl border border-b-0 border-line bg-line-dimmed" data-testid="{{ composer_testid }}-queue">
 			<div class="flex gap-3 items-center py-2 ps-4 pe-2">
-				<span class="font-medium">{{ __('Queue') }} <span class="font-normal text-content-dimmed" x-text="'(' + queue.length + ')'"></span></span>
-				<span class="text-xs text-content-dimmed" x-show="queuePaused">{{ __('paused') }}</span>
+				<span class="font-medium whitespace-nowrap">{{ __('Queue') }} <span class="font-normal text-content-dimmed" x-text="'(' + queue.length + ')'"></span></span>
+				<span class="text-xs text-content-dimmed max-sm:hidden" x-show="queuePaused">{{ __('paused') }}</span>
 				<div class="flex gap-0.5 items-center ms-auto">
 					{% include "snippets/chat/composer-route.twig" %}
 					<button type="button" class="{{ composer_icon_button }}" @click="clearQueue()" x-tooltip.raw="{{ __('Clear the queue') }}" aria-label="{{ __('Clear the queue') }}"><i class="ti ti-circle-x"></i></button>
@@ -52,7 +52,7 @@
 						<span class="min-w-0 truncate grow" x-text="item.text" x-tooltip="item.text"></span>
 						<span class="badge badge-alert shrink-0" x-show="item.commandKey">{{ __('Agent · sending to check') }}</span>
 						<span class="badge badge-alert shrink-0" x-show="item.chatKey">{{ __('Chat · sending to check') }}</span>
-						<span class="text-xs text-content-dimmed shrink-0" x-show="!item.commandKey && !item.chatKey">{{ __('Chat after the work') }}</span>
+						<span class="text-xs text-content-dimmed shrink-0 max-sm:hidden" x-show="!item.commandKey && !item.chatKey">{{ __('Chat after the work') }}</span>
 						<div class="flex gap-0.5 items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
 							<button type="button" class="{{ composer_icon_button }}" @click="sendQueuedNow(item)" :aria-label="item.commandKey || item.chatKey ? '{{ __('Check the sending')|e('js') }}' : '{{ __('Send now')|e('js') }}'" x-tooltip="item.commandKey || item.chatKey ? '{{ __('Check the sending')|e('js') }}' : '{{ __('Send now')|e('js') }}'"><i class="ti ti-corner-down-left"></i></button>
 							<button type="button" class="{{ composer_icon_button }}" x-show="!item.commandKey && !item.chatKey" @click="editQueued(item)" x-tooltip.raw="{{ __('Edit') }}" aria-label="{{ __('Edit') }}"><i class="ti ti-pencil"></i></button>
@@ -216,7 +216,7 @@
 				@click.outside="panel = null"
 				@keydown.escape="panel && ($event.stopPropagation(), panel = null)">
 				<div class="relative">
-					<div data-testid="{{ composer_testid }}-plus-menu" class="w-80 max-w-[calc(100vw-2rem)] menu menu-tl max-h-[70vh] overflow-y-auto whitespace-normal" :data-open="['root', 'agent', 'studio'].includes(panel) ? '' : null">
+					<div data-testid="{{ composer_testid }}-plus-menu" class="w-80 max-w-[calc(100vw-2rem)] menu menu-tl max-h-[min(70vh,calc(100dvh-12rem))] overflow-y-auto whitespace-normal" :data-open="['root', 'agent', 'studio'].includes(panel) ? '' : null">
 						{# Chantier 5, lot 5.2 (maquette « Projet vide · menu + ouvert ») : ce qu'on ajoute, puis le cadre du
 						   message (projet, Agent, Studio, assistant), puis l'astuce « @ ». #}
 						<template x-if="panel === 'root'">
