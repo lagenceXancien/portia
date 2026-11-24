@@ -539,13 +539,23 @@ test.describe('Remix from every place it is offered (A3, #229)', () => {
         await expectVideoSentAgain(page, '', sent, recipe, frames);
     });
 
+    /**
+     * The creations feed, through « Workshop mode »: the way in on every stack,
+     * since the tab strip hides when the Studio has no template and no
+     * community (27a506bd).
+     */
+    async function openFeed(page) {
+        await page.locator('button[\\@click^="toggleAtelier"]').click();
+        await page.waitForFunction(`${page$}?.activeTab === 'creations'`, null, { timeout: 20_000 });
+    }
+
     test('creations feed, Image: the image opened from the feed remixes like its result page', async ({ page }) => {
         const recipe = await imageRecipe(page);
         const item = imageItem(recipe);
         const sent = await stubbed(page, { images: [item] });
 
         await openStudio(page, '/app/imagine');
-        await page.locator('button[\\@click="selectTab(\'creations\')"]').click();
+        await openFeed(page);
         const row = page.locator('article').filter({ hasText: IMAGE_PROMPT });
         await expect(row, 'the generation is in the feed').toHaveCount(1);
         // The row's title: its thumbnail is a button of the same name.
@@ -567,7 +577,7 @@ test.describe('Remix from every place it is offered (A3, #229)', () => {
         await resultPage(page, 'video', item);
 
         await openStudio(page, '/app/imagine');
-        await page.locator('button[\\@click="selectTab(\'creations\')"]').click();
+        await openFeed(page);
         const row = page.locator('article').filter({ hasText: VIDEO_PROMPT });
         await expect(row, 'the video is in the feed').toHaveCount(1);
         await row.getByRole('button', { name: VIDEO_PROMPT }).first().click();
