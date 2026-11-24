@@ -1,7 +1,7 @@
 {
   "name": "portia-companion",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Portia pour Windows : laisse Portia agir sur cet ordinateur, dans les dossiers choisis et avec votre accord.",
   "scripts": {
     "tauri": "tauri",

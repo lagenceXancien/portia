@@ -96,7 +96,7 @@ function renderLinked(s) {
   const list = $("folders");
   list.replaceChildren();
   for (const f of s.folders) {
-    const remove = el("button", { class: "remove", text: "Retirer", title: `Retirer ${f.label}` });
+    const remove = el("button", { class: "remove", text: "Retirer", "aria-label": `Retirer le dossier ${f.label}` });
     remove.addEventListener("click", () => invoke("remove_folder", { path: f.path }));
     const path = el("div", { class: "folder-path", title: f.path }, el("bdi", { text: f.path }));
     list.append(
@@ -108,21 +108,79 @@ function renderLinked(s) {
     : "Portia ne peut agir que dans les dossiers que vous ajoutez ici. Pour l’instant, aucun n’est autorisé.";
   $("folder-count").textContent = s.folders.length ? String(s.folders.length) : "";
 
+  const rules = $("rules");
+  rules.replaceChildren();
+  $("rules-empty").hidden = s.rules.length > 0;
+  $("rule-count").textContent = s.rules.length ? String(s.rules.length) : "";
+  for (const r of s.rules) {
+    const remove = el("button", { class: "remove", text: "Retirer", "aria-label": `Retirer l’autorisation : ${r.label}` });
+    remove.addEventListener("click", () => invoke("remove_rule", { kind: r.kind, key: r.key }));
+    const detail = el("div", { class: "folder-path", title: r.detail, "data-expires": r.expires_at_ms || "" });
+    detail.textContent = ruleDetail(r);
+    rules.append(
+      el("li", {}, el("div", { class: "folder-text" }, el("div", { class: "folder-label", text: r.label }), detail), remove)
+    );
+  }
+
   const act = $("activity");
   act.replaceChildren();
   $("activity-empty").hidden = s.activity.length > 0;
-  for (const a of s.activity) {
-    const li = el(
-      "li",
-      {},
-      el("span", { class: "a-time", text: hhmm(a.time) }),
-      el("span", { class: "a-kind", text: KIND_LABEL[a.kind] || "Action inconnue" }),
-      el("span", { class: `chip ${a.status}`, text: STATUS_LABEL[a.status] || a.status }),
-      el("span", { class: "a-target", text: a.target, title: a.target })
-    );
-    if (a.status !== "done" && a.detail) li.append(el("span", { class: "a-detail", text: a.detail }));
-    act.append(li);
+  for (const a of s.activity) act.append(activityRow(a));
+}
+
+function ruleDetail(r) {
+  if (!r.expires_at_ms) return r.detail;
+  const min = Math.max(1, Math.ceil((r.expires_at_ms - Date.now()) / 60000));
+  return `Encore ${min} min · ${r.detail}`;
+}
+
+// Inline errors under a row, kept across re-renders for a few seconds.
+const rowErrors = new Map();
+
+function activityRow(a) {
+  const status = a.undone ? "undone" : a.status;
+  const li = el(
+    "li",
+    {},
+    el("span", { class: "a-time", text: hhmm(a.time) }),
+    el("span", { class: "a-kind", text: KIND_LABEL[a.kind] || "Action inconnue" }),
+    el("span", { class: `chip ${status}`, text: a.undone ? "Annulé" : STATUS_LABEL[a.status] || a.status })
+  );
+  // The summary reads better than the raw command; the raw text stays in the tooltip.
+  li.append(
+    a.summary
+      ? el("span", { class: "a-target a-summary", text: a.summary, title: a.target })
+      : el("span", { class: "a-target", text: a.target, title: a.target })
+  );
+  if (a.status === "done" && a.note) li.append(el("span", { class: "a-note", text: a.note }));
+  if (a.status !== "done" && a.detail) li.append(el("span", { class: "a-detail", text: a.detail }));
+
+  if (a.status === "done" && a.path && a.action_id) {
+    const tools = el("div", { class: "a-tools" });
+    const tool = (label, fn, aria) => {
+      const b = el("button", { text: label, "aria-label": aria });
+      b.addEventListener("click", async () => {
+        b.disabled = true;
+        rowErrors.delete(a.action_id);
+        try {
+          await fn();
+        } catch (e) {
+          rowErrors.set(a.action_id, { text: String(e), until: Date.now() + 8000 });
+          if (state) render(state);
+        }
+        b.disabled = false;
+      });
+      tools.append(b);
+    };
+    const name = a.path.split("\\").pop();
+    if (!a.is_folder) tool("Ouvrir", () => invoke("open_item", { actionId: a.action_id, reveal: false }), `Ouvrir ${name}`);
+    tool("Afficher", () => invoke("open_item", { actionId: a.action_id, reveal: true }), `Afficher ${name}`);
+    if (a.undo && !a.undone) tool("Annuler", () => invoke("undo_action", { actionId: a.action_id }), `Annuler l’écriture de ${name}`);
+    li.append(tools);
   }
+  const err = rowErrors.get(a.action_id);
+  if (err && err.until > Date.now()) li.append(el("span", { class: "a-error", text: err.text }));
+  return li;
 }
 
 function renderApproval(s) {
@@ -137,6 +195,12 @@ function renderApproval(s) {
   layer.dataset.id = a.id;
   layer.hidden = false;
   $("ap-title").textContent = a.title;
+  $("ap-summary").hidden = !a.summary;
+  $("ap-summary").textContent = a.summary || "";
+  const always = $("ap-always");
+  always.hidden = !a.third;
+  always.textContent = a.third || "";
+  always.title = a.third_hint ? `${a.third} : ${a.third_hint}` : "";
   $("ap-conv-row").hidden = !a.conversation;
   $("ap-conv").textContent = a.conversation || "";
   $("ap-path-row").hidden = !a.path;
@@ -145,31 +209,34 @@ function renderApproval(s) {
   $("ap-cwd").textContent = a.cwd || "";
   $("ap-replaces").hidden = !a.replaces;
   if (a.kind === "write_file") {
-    $("ap-pre-label").textContent = a.preview_truncated ? "Début du contenu (4 premiers Ko)" : "Contenu du fichier";
+    $("ap-raw-label").textContent = "Voir le contenu";
+    $("ap-pre-label").textContent = a.preview_truncated ? "Début du contenu (4 premiers Ko)" : "";
     $("ap-pre").textContent = a.preview || "(fichier vide)";
   } else {
+    $("ap-raw-label").textContent = "Voir la commande";
     $("ap-pre-label").textContent = "Commande PowerShell";
     $("ap-pre").textContent = a.command || "";
   }
+  $("ap-pre-label").hidden = !$("ap-pre-label").textContent;
   if (fresh) {
+    // Readable sentence first; the raw text is one click away, or shown when there is no sentence.
+    $("ap-raw").open = !a.summary;
     // The window jumps to the front while the person may be typing elsewhere:
     // no button holds the focus, and both wake up after a short pause so a
     // stray Space or Enter cannot answer for them.
     $("ap-pre").scrollTop = 0;
     if (document.activeElement) document.activeElement.blur();
-    $("ap-allow").disabled = true;
-    $("ap-refuse").disabled = true;
+    setChoices(true);
     clearTimeout(renderApproval.arm);
-    renderApproval.arm = setTimeout(() => {
-      $("ap-allow").disabled = false;
-      $("ap-refuse").disabled = false;
-    }, 1200);
+    renderApproval.arm = setTimeout(() => setChoices(false), 1200);
   }
 }
 
 function updateTimers() {
   if (!state) return;
   const now = Date.now();
+  // A conversation grant ran out: fetch the state again so it leaves the list.
+  if (state.rules.some((r) => r.expires_at_ms && r.expires_at_ms < now)) invoke("get_state").then(render);
   if (state.screen === "pairing") {
     $("pair-sub").textContent = state.pairing
       ? `Ce code expire dans ${clock(state.pairing.expires_at_ms - now)}.`
@@ -182,12 +249,15 @@ function updateTimers() {
 
 // ----------------------------------------------------------------- actions
 
-function answer(approved) {
+function setChoices(disabled) {
+  for (const id of ["ap-allow", "ap-refuse", "ap-always"]) $(id).disabled = disabled;
+}
+
+function answer(choice) {
   const a = state && state.approval;
   if (!a) return;
-  $("ap-allow").disabled = true;
-  $("ap-refuse").disabled = true;
-  invoke("answer_approval", { id: a.id, approved });
+  setChoices(true);
+  invoke("answer_approval", { id: a.id, choice });
 }
 
 function wire() {
@@ -244,8 +314,9 @@ function wire() {
     $("confirm-unlink").hidden = true;
   });
 
-  $("ap-allow").addEventListener("click", () => answer(true));
-  $("ap-refuse").addEventListener("click", () => answer(false));
+  $("ap-allow").addEventListener("click", () => answer("allow"));
+  $("ap-refuse").addEventListener("click", () => answer("refuse"));
+  $("ap-always").addEventListener("click", () => answer("always"));
 
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape" && !$("confirm-unlink").hidden) $("confirm-unlink").hidden = true;

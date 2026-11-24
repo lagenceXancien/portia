@@ -53,7 +53,10 @@ final class OnMyComputer extends AbstractTool implements ToolInterface
             . 'Only these folders, which the user authorized in the app, can be reached:' . "\n"
             . ($folders === [] ? '(none yet: tell the user to add a folder in the Portia app on their computer)' : implode("\n", $folders)) . "\n"
             . 'Use absolute Windows paths inside them. Reading and listing happen at once; every write and every command asks the user '
-            . 'to approve on their computer, so say briefly what you are about to do before calling. Prefer reading and listing to commands. '
+            . 'to approve, so give it a summary: one short sentence in the user\'s language that a non-technical person can judge '
+            . '(what is read or changed, and where, e.g. « Lire le texte des 3 PDF de Devis, sans rien modifier »). '
+            . 'The user approves on that sentence, so it must be true and complete: never hide a change in the command. '
+            . 'Prefer reading and listing to commands. '
             . 'Never use this tool for files that were attached to the conversation: those are already on Portia.';
     }
 
@@ -73,6 +76,10 @@ final class OnMyComputer extends AbstractTool implements ToolInterface
                 'overwrite' => ['type' => 'boolean', 'description' => 'Replace the file if it exists (write_file). Defaults to false.'],
                 'command' => ['type' => 'string', 'description' => 'PowerShell command to run (run_command).'],
                 'cwd' => ['type' => 'string', 'description' => 'Authorized folder the command runs in (run_command).'],
+                'summary' => [
+                    'type' => 'string',
+                    'description' => 'For write_file and run_command: one plain sentence, in the user\'s language, saying what will be read or changed and where.',
+                ],
             ],
             'required' => ['action'],
         ];
@@ -107,7 +114,20 @@ final class OnMyComputer extends AbstractTool implements ToolInterface
             return self::say('The content is too long to write in one call (1 MB at most).');
         }
 
-        $id = $this->store->enqueue($this->device, $workspace, $user, (string) $conversation->getTitle()->value, $kind, $args);
+        $summary = trim((string) ($params['summary'] ?? ''));
+        if ($summary !== '' && in_array($kind, ['write_file', 'run_command'], true)) {
+            $args['summary'] = mb_substr($summary, 0, 300);
+        }
+
+        $id = $this->store->enqueue(
+            $this->device,
+            $workspace,
+            $user,
+            (string) $conversation->getTitle()->value,
+            $kind,
+            $args,
+            $conversation->getId()->getValue()->toString(),
+        );
 
         set_time_limit(self::WAIT_SECONDS + 30);
         $until = microtime(true) + self::WAIT_SECONDS;

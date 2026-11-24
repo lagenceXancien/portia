@@ -1,0 +1,35 @@
+{# Portia waits for the person's computer (on_my_computer, lot 1 bis, 24/11). The card says, in one sentence, what is
+   asked. A write can be approved here; a command only on the computer, which keeps the last word. #}
+<div x-data="companionApproval" class="box flex flex-col gap-3 text-sm max-w-2xl" data-density="compact" data-testid="computer-approval">
+	<div class="flex gap-3 items-center min-w-0">
+		<span class="grid place-items-center size-7 rounded-lg shrink-0 bg-line-dimmed text-content-dimmed" aria-hidden="true">
+			<i class="ti ti-device-laptop text-base"></i>
+		</span>
+		<p class="font-semibold min-w-0 grow shimmer" x-show="items.length === 0">{{ __('Waiting for your computer...') }}</p>
+		<p class="font-semibold min-w-0 grow" x-show="items.length > 0">{{ __('Your approval is needed') }}</p>
+	</div>
+
+	<template x-for="item in items" :key="item.id">
+		<div class="flex flex-col gap-2" data-testid="computer-approval-item">
+			<p x-text="item.summary || (item.kind === 'write_file' ? '{{ __('Write a file')|e('js') }}' : '{{ __('Run a command')|e('js') }}')"></p>
+			<p class="text-xs truncate text-content-dimmed font-mono" x-text="item.path"></p>
+
+			<div x-data="{ open: false }" x-show="item.preview || item.command">
+				<button type="button" class="text-xs text-content-dimmed hover:text-content" @click="open = !open"
+					x-text="open ? '{{ __('Hide the detail')|e('js') }}' : (item.kind === 'write_file' ? '{{ __('See the content')|e('js') }}' : '{{ __('See the command')|e('js') }}')"></button>
+				<pre x-show="open" class="overflow-auto p-2 mt-1 max-h-48 text-xs whitespace-pre-wrap rounded-lg bg-intermediate" x-text="item.preview || item.command"></pre>
+			</div>
+
+			<template x-if="item.approvable">
+				<div class="flex flex-wrap gap-2 items-center">
+					<button type="button" class="button button-outline button-sm" @click="decide(item, false)" :disabled="busy">{{ p__('button', 'Refuse') }}</button>
+					<button type="button" class="button button-sm" @click="decide(item, true)" :disabled="busy" data-testid="computer-approve">{{ p__('button', 'Allow') }}</button>
+					<span class="text-xs text-content-dimmed">{{ __('Or answer on your computer.') }}</span>
+				</div>
+			</template>
+			<template x-if="!item.approvable">
+				<p class="text-xs text-content-dimmed">{{ __('A command is approved on your computer only: the Portia app is asking you there.') }}</p>
+			</template>
+		</div>
+	</template>
+</div>

@@ -109,6 +109,7 @@ class SchemeApi extends InstallationApi implements
             'Migrations\\Sqlite\\Version46697',
             // Portia on the computer: its tables are written in plain SQL, with no entity.
             'Migrations\\Sqlite\\Version46950',
+            'Migrations\\Sqlite\\Version46970',
         ];
 
         foreach ($df->getMigrationRepository()->getMigrations()->getItems() as $migration) {

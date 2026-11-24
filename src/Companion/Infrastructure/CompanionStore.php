@@ -217,14 +217,22 @@ final class CompanionStore
     }
 
     /** @param array<string,mixed> $params */
-    public function enqueue(array $device, WorkspaceEntity $workspace, UserEntity $user, string $title, string $kind, array $params): string
-    {
+    public function enqueue(
+        array $device,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        string $title,
+        string $kind,
+        array $params,
+        ?string $conversationId = null,
+    ): string {
         $id = Uuid::uuid4();
         $this->db->insert('companion_action', [
             'id' => $id->getBytes(),
             'device_id' => $device['id'],
             'workspace_id' => $workspace->getId()->getValue()->getBytes(),
             'user_id' => self::bytes($user),
+            'conversation_id' => $conversationId,
             'conversation_title' => self::clip($title, 255, 'Chat'),
             'kind' => $kind,
             'params' => json_encode($params, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
@@ -290,6 +298,67 @@ final class CompanionStore
             'output' => is_array($result['output'] ?? null) ? $result['output'] : null,
             'error' => is_string($result['error'] ?? null) ? $result['error'] : null,
         ];
+    }
+
+    /**
+     * What waits for this person's approval right now, for the card in the Chat: actions the computer took but
+     * has not finished that need an approval, at most five minutes old.
+     *
+     * @return list<array{id:string,kind:string,summary:string,path:string,preview:string,command:string,approvable:bool}>
+     */
+    public function awaitingApproval(UserEntity $user): array
+    {
+        $rows = $this->db->fetchAllAssociative(
+            "SELECT id, kind, params FROM companion_action WHERE user_id = ? AND status = 'claimed' AND decision IS NULL"
+            . " AND kind IN ('write_file','run_command') AND created_at > ? ORDER BY created_at ASC",
+            [self::bytes($user), self::now(-300)],
+            [ParameterType::BINARY]
+        );
+
+        return array_map(function (array $row): array {
+            $params = json_decode((string) $row['params'], true) ?: [];
+
+            return [
+                'id' => Uuid::fromBytes($row['id'])->toString(),
+                'kind' => (string) $row['kind'],
+                'summary' => (string) ($params['summary'] ?? ''),
+                'path' => (string) ($params['path'] ?? $params['cwd'] ?? ''),
+                'preview' => mb_substr((string) ($params['content'] ?? ''), 0, 2000),
+                'command' => (string) ($params['command'] ?? ''),
+                // Commands are approved on the computer only: the server never speaks for them.
+                'approvable' => $row['kind'] === 'write_file',
+            ];
+        }, $rows);
+    }
+
+    /** The person approves or refuses a write from the Chat; the computer reads it. False when not possible. */
+    public function decide(UserEntity $user, string $actionId, bool $approve): bool
+    {
+        if (!Uuid::isValid($actionId)) {
+            return false;
+        }
+
+        return $this->db->executeStatement(
+            "UPDATE companion_action SET decision = ? WHERE id = ? AND user_id = ? AND kind = 'write_file'"
+            . " AND status = 'claimed' AND decision IS NULL",
+            [$approve ? 'approved' : 'refused', Uuid::fromString($actionId)->getBytes(), self::bytes($user)],
+            [ParameterType::STRING, ParameterType::BINARY, ParameterType::BINARY]
+        ) === 1;
+    }
+
+    /** The decision given from the Chat on this computer's write, if any. */
+    public function decisionFor(array $device, string $actionId): ?string
+    {
+        if (!Uuid::isValid($actionId)) {
+            return null;
+        }
+        $decision = $this->db->fetchOne(
+            "SELECT decision FROM companion_action WHERE id = ? AND device_id = ? AND kind = 'write_file'",
+            [Uuid::fromString($actionId)->getBytes(), $device['id']],
+            [ParameterType::BINARY, ParameterType::BINARY]
+        );
+
+        return is_string($decision) ? $decision : null;
     }
 
     /** The Chat stopped waiting: whatever the computer had not started is dropped. */

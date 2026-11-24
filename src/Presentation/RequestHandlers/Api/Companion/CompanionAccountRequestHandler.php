@@ -25,6 +25,8 @@ use User\Domain\Entities\UserEntity;
 #[Route(path: '/pairings/decide', method: RequestMethod::POST)]
 #[Route(path: '/devices', method: RequestMethod::GET)]
 #[Route(path: '/devices/[uuid:id]', method: RequestMethod::DELETE)]
+#[Route(path: '/pending', method: RequestMethod::GET)]
+#[Route(path: '/actions/[uuid:id]/decide', method: RequestMethod::POST)]
 final class CompanionAccountRequestHandler extends Api implements RequestHandlerInterface
 {
     public function __construct(private CompanionStore $store)
@@ -36,7 +38,22 @@ final class CompanionAccountRequestHandler extends Api implements RequestHandler
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
 
-        if ($request->getMethod() === 'GET' && str_ends_with($request->getUri()->getPath(), '/lookup')) {
+        $path = $request->getUri()->getPath();
+
+        // The Chat's card: what waits for this person's approval on their computer.
+        if (str_ends_with($path, '/pending')) {
+            return new JsonResponse(['data' => $this->store->awaitingApproval($user)], StatusCode::OK, ['Cache-Control' => 'no-store']);
+        }
+
+        if (str_ends_with($path, '/decide') && str_contains($path, '/actions/')) {
+            $decided = $this->store->decide($user, (string) $request->getAttribute('id'), ($this->payload($request)['approve'] ?? false) === true);
+
+            return $decided
+                ? new JsonResponse(['ok' => true], StatusCode::OK, ['Cache-Control' => 'no-store'])
+                : new JsonResponse(['message' => __('This request is no longer waiting for an answer.')], StatusCode::CONFLICT);
+        }
+
+        if ($request->getMethod() === 'GET' && str_ends_with($path, '/lookup')) {
             $pairing = $this->store->pendingPairing((string) ($request->getQueryParams()['code'] ?? ''));
 
             return $pairing === null

@@ -47,6 +47,25 @@ impl Guard {
     }
 }
 
+/// True when a standing write rule covers `raw`. A rule is an authorized
+/// folder (whole subtree), matched with the same canonicalization as the
+/// guard; a rule whose folder is no longer authorized covers nothing.
+pub fn rule_covers(rules: &[String], folders: &[String], raw: &str) -> bool {
+    let live: Vec<&String> = rules
+        .iter()
+        .filter(|r| folders.iter().any(|f| f.to_lowercase() == r.to_lowercase()))
+        .collect();
+    Guard::new(&live).resolve(raw).is_ok()
+}
+
+/// The authorized folder holding `raw`: the deepest one when folders nest.
+pub fn folder_of<'a>(folders: &'a [String], raw: &str) -> Option<&'a String> {
+    folders
+        .iter()
+        .filter(|f| Guard::new(&[f.as_str()]).resolve(raw).is_ok())
+        .max_by_key(|f| f.len())
+}
+
 /// Plain `C:\...` form for display and for the working folder of a command.
 pub fn display(path: &Path) -> String {
     dunce::simplified(path).to_string_lossy().into_owned()
@@ -261,6 +280,38 @@ mod tests {
         // The junction target itself, if authorized, is fine.
         let g2 = Guard::new(&[root, outside]);
         assert!(g2.resolve(&format!("{link}\\key.txt")).is_ok());
+    }
+
+    #[test]
+    fn rules_cover_the_whole_subtree_and_nothing_else() {
+        let (t, root, outside) = setup();
+        let other = t.path().join("Devis");
+        fs::create_dir_all(&other).unwrap();
+        let other = other.to_string_lossy().into_owned();
+        let folders = vec![root.clone(), other.clone(), outside.clone()];
+        let rules = vec![root.to_uppercase()]; // case differs from the folder
+        assert!(rule_covers(&rules, &folders, &format!("{root}\\Sub\\note.txt")));
+        assert!(rule_covers(&rules, &folders, &format!("{root}\\Neuf\\Plus\\a.md")));
+        assert!(!rule_covers(&rules, &folders, &format!("{other}\\a.md")));
+        assert!(!rule_covers(&rules, &folders, &format!("{root}\\..\\Devis\\a.md")));
+        // A folder no longer authorized: its rule is dead.
+        assert!(!rule_covers(&rules, &[other.clone()], &format!("{root}\\a.md")));
+        // A junction from the rule folder to another authorized folder is not covered.
+        let link = format!("{root}\\VersSecret");
+        let ok = Command::new("cmd").args(["/C", "mklink", "/J", &link, &outside]).output().map(|o| o.status.success()).unwrap_or(false);
+        assert!(ok);
+        assert!(!rule_covers(&rules, &folders, &format!("{link}\\key.txt")));
+        assert!(!rule_covers(&[], &folders, &format!("{root}\\a.md")));
+    }
+
+    #[test]
+    fn folder_of_picks_the_deepest() {
+        let (_t, root, _o) = setup();
+        let sub = format!("{root}\\Sub");
+        let folders = vec![root.clone(), sub.clone()];
+        assert_eq!(folder_of(&folders, &format!("{sub}\\note.txt")), Some(&sub));
+        assert_eq!(folder_of(&folders, &format!("{root}\\x.txt")), Some(&root));
+        assert_eq!(folder_of(&folders, "C:\\Windows\\win.ini"), None);
     }
 
     #[test]

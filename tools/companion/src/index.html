@@ -74,6 +74,15 @@
 
       <div class="block">
         <div class="block-head">
+          <h2>Autorisations permanentes</h2>
+          <span class="count" id="rule-count"></span>
+        </div>
+        <p class="block-help" id="rules-empty">Aucune pour l’instant. Portia vous demande votre accord avant chaque écriture et chaque commande.</p>
+        <ul class="folders rules" id="rules"></ul>
+      </div>
+
+      <div class="block">
+        <div class="block-head">
           <h2>Activité</h2>
         </div>
         <p class="block-help" id="activity-empty">Aucune action pour l’instant.</p>
@@ -104,18 +113,23 @@
     <div class="approval" role="alertdialog" aria-modal="true" aria-labelledby="ap-title">
       <p class="eyebrow">Demande d’accord</p>
       <h2 id="ap-title"></h2>
+      <p class="summary" id="ap-summary"></p>
       <dl class="facts">
         <div id="ap-conv-row"><dt>Conversation</dt><dd id="ap-conv"></dd></div>
         <div id="ap-path-row"><dt>Fichier</dt><dd class="mono" id="ap-path"></dd></div>
         <div id="ap-cwd-row"><dt>Dossier</dt><dd class="mono" id="ap-cwd"></dd></div>
       </dl>
-      <p class="warn" id="ap-replaces" hidden>Ce fichier existe déjà : son contenu sera remplacé.</p>
-      <p class="pre-label" id="ap-pre-label"></p>
-      <pre class="pre" id="ap-pre"></pre>
+      <p class="warn" id="ap-replaces" hidden>Ce fichier existe déjà : son contenu sera remplacé. Vous pourrez annuler.</p>
+      <details class="raw" id="ap-raw">
+        <summary id="ap-raw-label"></summary>
+        <p class="pre-label" id="ap-pre-label"></p>
+        <pre class="pre" id="ap-pre"></pre>
+      </details>
       <p class="countdown" id="ap-countdown"></p>
       <div class="approval-actions">
         <button class="btn secondary" id="ap-refuse">Refuser</button>
         <button class="btn primary" id="ap-allow">Autoriser</button>
+        <button class="btn secondary third" id="ap-always" hidden></button>
       </div>
     </div>
   </div>
