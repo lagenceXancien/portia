@@ -842,6 +842,22 @@ final class FalAiPayloadBuilderTest extends TestCase
         self::assertSame('The woman of @Image1 dances like in @Video1', $payload['prompt']);
     }
 
+    public function testTwoReferenceVideosKeepTheirTagsAndTheirUploadOrder(): void
+    {
+        // #442: the bar tags the videos @Video1, @Video2 in upload order; the server must keep that order.
+        foreach (['bytedance/seedance-2.5', 'kling/v4'] as $model) {
+            $card = $this->falAiCard($model);
+
+            [, $payload] = $this->buildVideoPayload($card, [
+                'prompt' => 'Take the pose of @video2 and the pace of #video1',
+                'reference_videos' => ['https://cdn.test/first.mp4', 'https://cdn.test/second.mp4'],
+            ]);
+
+            self::assertSame(['https://cdn.test/first.mp4', 'https://cdn.test/second.mp4'], $payload['video_urls'], $model);
+            self::assertSame('Take the pose of @Video2 and the pace of @Video1', $payload['prompt'], $model);
+        }
+    }
+
     public function testAMusicInSectionsIsSentAsItsPlanAndPricedByItsLength(): void
     {
         // t17, 30/09: the music written to the cut goes as ElevenLabs' composition plan, priced on the sum of its sections.
