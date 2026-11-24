@@ -49,6 +49,8 @@ pub struct Action {
 #[derive(Deserialize, Clone)]
 pub struct Conversation {
     #[serde(default)]
+    pub id: Option<String>,
+    #[serde(default)]
     pub title: Option<String>,
 }
 
@@ -134,6 +136,30 @@ pub async fn next_action(http: &reqwest::Client, base: &str, token: &str) -> Res
         204 => Ok(None),
         401 => Err(ApiError::Unauthorized),
         200 => res.json::<Action>().await.map(Some).map_err(net),
+        s => Err(ApiError::Retry(format!("HTTP {s}"))),
+    }
+}
+
+/// A decision given from the Chat in the browser (write_file only):
+/// Some(true) approved, Some(false) refused, None not yet.
+pub async fn web_decision(http: &reqwest::Client, base: &str, token: &str, id: &str) -> Result<Option<bool>, ApiError> {
+    let res = http
+        .get(format!("{base}/api/companion/actions/{id}"))
+        .bearer_auth(token)
+        .timeout(Duration::from_secs(10))
+        .send()
+        .await
+        .map_err(net)?;
+    match res.status().as_u16() {
+        401 => Err(ApiError::Unauthorized),
+        200 => {
+            let v: Value = res.json().await.map_err(net)?;
+            Ok(match v.get("decision").and_then(Value::as_str) {
+                Some("approved") => Some(true),
+                Some("refused") => Some(false),
+                _ => None,
+            })
+        }
         s => Err(ApiError::Retry(format!("HTTP {s}"))),
     }
 }

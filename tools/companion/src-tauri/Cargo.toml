@@ -1,6 +1,6 @@
 [package]
 name = "portia-companion"
-version = "0.1.0"
+version = "0.2.0"
 description = "Portia pour Windows"
 authors = ["Avatawork"]
 edition = "2021"
@@ -23,6 +23,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "proce
 keyring = { version = "3", features = ["windows-native"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 dunce = "1"
+sha2 = "0.10"
 
 [dev-dependencies]
 tempfile = "3"

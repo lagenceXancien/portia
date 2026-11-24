@@ -6,7 +6,7 @@ use crate::guard::{display, Guard};
 use serde_json::{json, Value};
 use std::fs;
 use std::io::Read;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 use tokio::io::AsyncReadExt;
 
@@ -143,7 +143,9 @@ pub fn prepare_write(guard: &Guard, params: &Value) -> Result<PreparedWrite, Str
     Ok(PreparedWrite { path, raw_path, content, exists })
 }
 
-pub fn write_file(guard: &Guard, prep: &PreparedWrite) -> Result<Value, String> {
+/// Writes the file. When it already exists, its previous content is first
+/// copied to `backup` (if given) so the write can be undone.
+pub fn write_file(guard: &Guard, prep: &PreparedWrite, backup: Option<&Path>) -> Result<Value, String> {
     if let Some(parent) = prep.path.parent() {
         fs::create_dir_all(parent).map_err(|_| "Impossible de créer le dossier de ce fichier.".to_string())?;
     }
@@ -153,8 +155,49 @@ pub fn write_file(guard: &Guard, prep: &PreparedWrite) -> Result<Value, String> 
         return Err(crate::guard::NOT_ALLOWED.into());
     }
     let existed = path.exists();
+    if let (true, Some(backup)) = (existed, backup) {
+        if let Some(dir) = backup.parent() {
+            let _ = fs::create_dir_all(dir);
+        }
+        fs::copy(&path, backup).map_err(|_| "Impossible de garder une copie de l'ancien fichier : rien n'a été écrit.".to_string())?;
+    }
     fs::write(&path, prep.content.as_bytes()).map_err(|_| "Impossible d'écrire ce fichier.".to_string())?;
     Ok(json!({ "path": display(&path), "size": prep.content.len(), "created": !existed }))
+}
+
+pub fn sha256(bytes: &[u8]) -> String {
+    use sha2::Digest;
+    sha2::Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Puts a file back as it was before Portia wrote it: previous content from
+/// `backup`, or no file at all when the write created it. Refused when the
+/// file changed since the write (its hash no longer matches).
+pub fn undo_write(guard: &Guard, raw_path: &str, created: bool, hash: &str, backup: &Path) -> Result<(), String> {
+    let path = guard.resolve(raw_path)?;
+    let current = fs::read(&path).map_err(|_| "Ce fichier n'existe plus : il n'y a rien à annuler.".to_string())?;
+    if sha256(&current) != hash {
+        return Err("Ce fichier a été modifié depuis l'écriture de Portia : il n'a pas été rétabli.".into());
+    }
+    if created {
+        fs::remove_file(&path).map_err(|_| "Impossible de supprimer ce fichier.".to_string())
+    } else {
+        let previous = fs::read(backup).map_err(|_| "La copie de l'ancien fichier n'existe plus : impossible d'annuler.".to_string())?;
+        fs::write(&path, previous).map_err(|_| "Impossible de rétablir ce fichier.".to_string())
+    }
+}
+
+/// Keeps the `keep` most recent backups in `dir`.
+pub fn prune_backups(dir: &Path, keep: usize) {
+    let Ok(read) = fs::read_dir(dir) else { return };
+    let mut files: Vec<(SystemTime, PathBuf)> = read
+        .flatten()
+        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+        .collect();
+    files.sort_by(|a, b| b.0.cmp(&a.0));
+    for (_, p) in files.into_iter().skip(keep) {
+        let _ = fs::remove_file(p);
+    }
 }
 
 // ---------------------------------------------------------------- run_command
@@ -310,13 +353,52 @@ mod tests {
     }
 
     #[test]
+    fn undo_restores_deletes_or_refuses() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("r");
+        fs::create_dir_all(&root).unwrap();
+        let root_s = root.to_string_lossy().into_owned();
+        let g = Guard::new(&[root_s.clone()]);
+        let backups = tmp.path().join("backups");
+        let file = format!("{root_s}\\a.txt");
+        fs::write(&file, "avant").unwrap();
+        let w = |content: &str, id: &str| {
+            let prep = prepare_write(&g, &json!({"path": file, "content": content, "overwrite": true})).unwrap();
+            write_file(&g, &prep, Some(&backups.join(id))).unwrap()
+        };
+        // Restore previous content.
+        let out = w("après", "1");
+        assert_eq!(out["created"], false);
+        undo_write(&g, &file, false, &sha256("après".as_bytes()), &backups.join("1")).unwrap();
+        assert_eq!(fs::read_to_string(&file).unwrap(), "avant");
+        // Refused after a change.
+        w("v2", "2");
+        fs::write(&file, "changé à la main").unwrap();
+        assert!(undo_write(&g, &file, false, &sha256(b"v2"), &backups.join("2")).is_err());
+        assert_eq!(fs::read_to_string(&file).unwrap(), "changé à la main");
+        // Delete a created file.
+        let neuf = format!("{root_s}\\neuf.txt");
+        let prep = prepare_write(&g, &json!({"path": neuf, "content": "x", "overwrite": false})).unwrap();
+        write_file(&g, &prep, Some(&backups.join("3"))).unwrap();
+        assert!(!backups.join("3").exists());
+        undo_write(&g, &neuf, true, &sha256(b"x"), &backups.join("3")).unwrap();
+        assert!(!Path::new(&neuf).exists());
+        // Pruning keeps the newest.
+        for i in 0..5 {
+            fs::write(backups.join(format!("p{i}")), "x").unwrap();
+        }
+        prune_backups(&backups, 3);
+        assert_eq!(fs::read_dir(&backups).unwrap().count(), 3);
+    }
+
+    #[test]
     fn read_and_write_inside_root() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().to_string_lossy().into_owned();
         let g = Guard::new(&[root.clone()]);
         let p = json!({"path": format!("{root}\\a\\b.txt"), "content": "Bonjour é", "overwrite": false});
         let prep = prepare_write(&g, &p).unwrap();
-        let out = write_file(&g, &prep).unwrap();
+        let out = write_file(&g, &prep, None).unwrap();
         assert_eq!(out["created"], true);
         assert!(prepare_write(&g, &p).is_err(), "no overwrite without the flag");
         let r = read_file(&g, &json!({"path": format!("{root}\\a\\b.txt")})).unwrap();

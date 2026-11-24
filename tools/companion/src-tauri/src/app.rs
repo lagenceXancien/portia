@@ -55,6 +55,40 @@ struct ApprovalView {
     command: Option<String>,
     cwd: Option<String>,
     deadline_ms: i64,
+    /// One plain sentence from the AI saying what this is for.
+    summary: Option<String>,
+    /// Third button: « Toujours pour ce dossier » / « Pour cette conversation (1 h) ».
+    third: Option<String>,
+    /// What the third button applies to (folder name or conversation title).
+    third_hint: Option<String>,
+}
+
+/// What the person (or the Chat) answered.
+enum Choice {
+    Allow,
+    Always,
+    Refuse,
+    Chat(bool),
+}
+
+/// Commands allowed for one conversation, in memory only.
+#[derive(Clone)]
+struct Grant {
+    conversation_id: String,
+    title: String,
+    expires_at_ms: i64,
+}
+
+const GRANT_MS: i64 = 60 * 60 * 1000;
+
+#[derive(Clone, Serialize)]
+struct RuleView {
+    /// "write" (key = folder path) or "command" (key = conversation id).
+    kind: &'static str,
+    key: String,
+    label: String,
+    detail: String,
+    expires_at_ms: Option<i64>,
 }
 
 struct Inner {
@@ -68,10 +102,51 @@ struct Inner {
     activity: Vec<Activity>,
     approval: Option<ApprovalView>,
     hello_needed: bool,
+    grants: Vec<Grant>,
+}
+
+impl Inner {
+    fn live_grant(&mut self, conversation_id: &str) -> bool {
+        let now = now_ms();
+        self.grants.retain(|g| g.expires_at_ms > now);
+        self.grants.iter().any(|g| g.conversation_id == conversation_id)
+    }
+
+    fn folder_paths(&self) -> Vec<String> {
+        self.config.folders.iter().map(|f| f.path.clone()).collect()
+    }
+
+    fn rules(&self) -> Vec<RuleView> {
+        let now = now_ms();
+        let mut out: Vec<RuleView> = self
+            .config
+            .write_rules
+            .iter()
+            .map(|path| RuleView {
+                kind: "write",
+                key: path.clone(),
+                label: format!(
+                    "Écrire dans « {} »",
+                    self.config.folders.iter().find(|f| f.path.eq_ignore_ascii_case(path)).map(|f| f.label.as_str()).unwrap_or(path)
+                ),
+                detail: path.clone(),
+                expires_at_ms: None,
+            })
+            .collect();
+        out.extend(self.grants.iter().filter(|g| g.expires_at_ms > now).map(|g| RuleView {
+            kind: "command",
+            key: g.conversation_id.clone(),
+            label: "Lancer des commandes".into(),
+            detail: format!("Conversation « {} »", g.title),
+            expires_at_ms: Some(g.expires_at_ms),
+        }));
+        out
+    }
 }
 
 #[derive(Clone, Serialize)]
 struct Snapshot {
+    rules: Vec<RuleView>,
     screen: Screen,
     server_url: String,
     default_server: &'static str,
@@ -90,7 +165,7 @@ pub struct Core {
     inner: Mutex<Inner>,
     http: reqwest::Client,
     generation: AtomicU64,
-    pending: Mutex<Option<(String, oneshot::Sender<bool>)>>,
+    pending: Mutex<Option<(String, oneshot::Sender<Choice>)>>,
     paths: Paths,
 }
 
@@ -124,6 +199,7 @@ fn log(msg: &str) {
 fn snapshot(core: &Core) -> Snapshot {
     let i = core.inner.lock().unwrap();
     Snapshot {
+        rules: i.rules(),
         screen: i.screen,
         server_url: i.config.server_url.clone(),
         default_server: store::DEFAULT_SERVER,
@@ -199,6 +275,7 @@ fn local_unlink(app: &AppHandle, message: Option<&str>) {
         i.approval = None;
         i.message = message.map(str::to_string);
         i.config.account_name = None;
+        i.grants.clear();
         store::save_config(&c.paths, &i.config);
     }
     emit(app);
@@ -486,84 +563,55 @@ fn preview(content: &str) -> (String, bool) {
     (content[..cut].to_string(), true)
 }
 
+/// Action ids name backup files: only plain uuid-like ids qualify.
+fn safe_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
+const NOTE_RULE: &str = "Autorisé (règle)";
+const NOTE_CHAT: &str = "Autorisé depuis le Chat";
+
+/// Everything a finished action leaves in the activity list.
+struct Record {
+    outcome: Outcome,
+    note: Option<&'static str>,
+    undo: Option<store::Undo>,
+}
+
+impl From<Outcome> for Record {
+    fn from(outcome: Outcome) -> Self {
+        Record { outcome, note: None, undo: None }
+    }
+}
+
 async fn handle_action(app: &AppHandle, generation: u64, action: api::Action) {
     let c = core(app);
-    let folders: Vec<String> = c.inner.lock().unwrap().config.folders.iter().map(|f| f.path.clone()).collect();
+    let folders = c.inner.lock().unwrap().folder_paths();
     let guard = Guard::new(&folders);
-    let conversation = action.conversation.as_ref().and_then(|c| c.title.clone()).filter(|t| !t.is_empty());
+    let conv_title = action.conversation.as_ref().and_then(|c| c.title.clone()).filter(|t| !t.is_empty());
+    let conv_id = action.conversation.as_ref().and_then(|c| c.id.clone()).filter(|t| !t.is_empty());
     let params = action.params.clone();
     let param = |k: &str| params.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+    let summary = Some(param("summary")).filter(|s| !s.trim().is_empty());
     log(&format!("action {} ({})", action.id, action.kind));
 
-    let (target, outcome) = match action.kind.as_str() {
+    let (target, record): (String, Record) = match action.kind.as_str() {
         "list_folder" => {
             let (g, p) = (guard.clone(), params.clone());
-            (param("path"), blocking(move || actions::list_folder(&g, &p)).await)
+            (param("path"), blocking(move || actions::list_folder(&g, &p)).await.into())
         }
         "read_file" => {
             let (g, p) = (guard.clone(), params.clone());
-            (param("path"), blocking(move || actions::read_file(&g, &p)).await)
+            (param("path"), blocking(move || actions::read_file(&g, &p)).await.into())
         }
-        "write_file" => {
-            let outcome = match actions::prepare_write(&guard, &params) {
-                Err(e) => Outcome::Failed(e),
-                Ok(prep) => {
-                    let (text, cut) = preview(&prep.content);
-                    let view = ApprovalView {
-                        id: action.id.clone(),
-                        kind: action.kind.clone(),
-                        title: "Portia veut écrire un fichier".into(),
-                        conversation: conversation.clone(),
-                        path: Some(display(&prep.path)),
-                        replaces: prep.exists,
-                        preview: Some(text),
-                        preview_truncated: cut,
-                        command: None,
-                        cwd: None,
-                        deadline_ms: 0,
-                    };
-                    match ask_approval(app, view).await {
-                        Err(refusal) => Outcome::Refused(refusal),
-                        Ok(()) => {
-                            let g = guard.clone();
-                            blocking(move || actions::write_file(&g, &prep)).await
-                        }
-                    }
-                }
-            };
-            (param("path"), outcome)
-        }
-        "run_command" => {
-            let outcome = match actions::prepare_command(&guard, &params) {
-                Err(e) => Outcome::Failed(e),
-                Ok(prep) => {
-                    let view = ApprovalView {
-                        id: action.id.clone(),
-                        kind: action.kind.clone(),
-                        title: "Portia veut lancer une commande".into(),
-                        conversation: conversation.clone(),
-                        path: None,
-                        replaces: false,
-                        preview: None,
-                        preview_truncated: false,
-                        command: Some(prep.command.clone()),
-                        cwd: Some(display(&prep.cwd)),
-                        deadline_ms: 0,
-                    };
-                    match ask_approval(app, view).await {
-                        Err(refusal) => Outcome::Refused(refusal),
-                        Ok(()) => from_result(actions::run_command(&prep).await),
-                    }
-                }
-            };
-            (param("command"), outcome)
-        }
-        _ => (action.kind.clone(), Outcome::Failed(MSG_UNKNOWN.into())),
+        "write_file" => (param("path"), run_write(app, &action, &guard, &folders, conv_title, summary.clone()).await),
+        "run_command" => (param("command"), run_command(app, &action, &guard, conv_id, conv_title, summary.clone()).await),
+        _ => (action.kind.clone(), Outcome::Failed(MSG_UNKNOWN.into()).into()),
     };
 
-    record_activity(app, &action.kind, &target, &outcome);
+    record_activity(app, &action, &target, summary, &record);
 
-    let mut body = match &outcome {
+    let mut body = match &record.outcome {
         Outcome::Done(v) => json!({ "status": "done", "output": v }),
         Outcome::Refused(e) => json!({ "status": "refused", "error": e }),
         Outcome::Failed(e) => json!({ "status": "failed", "error": e }),
@@ -572,6 +620,139 @@ async fn handle_action(app: &AppHandle, generation: u64, action: api::Action) {
         body = json!({ "status": "failed", "error": "Le résultat est trop volumineux pour être envoyé." });
     }
     deliver(app, generation, &action.id, &body).await;
+}
+
+async fn run_write(
+    app: &AppHandle,
+    action: &api::Action,
+    guard: &Guard,
+    folders: &[String],
+    conversation: Option<String>,
+    summary: Option<String>,
+) -> Record {
+    let prep = match actions::prepare_write(guard, &action.params) {
+        Ok(p) => p,
+        Err(e) => return Outcome::Failed(e).into(),
+    };
+    let c = core(app);
+    let rules = c.inner.lock().unwrap().config.write_rules.clone();
+    let note = if crate::guard::rule_covers(&rules, folders, &prep.raw_path) {
+        log(&format!("écriture couverte par une règle : {}", action.id));
+        Some(NOTE_RULE)
+    } else {
+        let folder = crate::guard::folder_of(folders, &prep.raw_path).cloned();
+        let label = folder.as_ref().and_then(|f| {
+            c.inner.lock().unwrap().config.folders.iter().find(|x| &x.path == f).map(|x| x.label.clone())
+        });
+        let (text, cut) = preview(&prep.content);
+        let view = ApprovalView {
+            id: action.id.clone(),
+            kind: action.kind.clone(),
+            title: "Portia veut écrire un fichier".into(),
+            conversation,
+            path: Some(display(&prep.path)),
+            replaces: prep.exists,
+            preview: Some(text),
+            preview_truncated: cut,
+            command: None,
+            cwd: None,
+            deadline_ms: 0,
+            summary,
+            third: folder.as_ref().map(|_| "Toujours pour ce dossier".to_string()),
+            third_hint: label,
+        };
+        match ask_approval(app, view, true).await {
+            Err(refusal) => return Outcome::Refused(refusal).into(),
+            Ok(Choice::Always) => {
+                if let Some(folder) = folder {
+                    let mut i = c.inner.lock().unwrap();
+                    if !i.config.write_rules.iter().any(|r| r.eq_ignore_ascii_case(&folder)) {
+                        i.config.write_rules.push(folder);
+                        store::save_config(&c.paths, &i.config);
+                    }
+                }
+                emit(app);
+                None
+            }
+            Ok(Choice::Chat(_)) => Some(NOTE_CHAT),
+            Ok(_) => None,
+        }
+    };
+
+    let backup = safe_id(&action.id).then(|| c.paths.backups.join(&action.id));
+    let hash = actions::sha256(prep.content.as_bytes());
+    let g = guard.clone();
+    let b = backup.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || actions::write_file(&g, &prep, b.as_deref()))
+        .await
+        .unwrap_or_else(|_| Err("Une erreur inattendue est survenue sur l'ordinateur.".into()));
+    let backups_dir = c.paths.backups.clone();
+    tauri::async_runtime::spawn_blocking(move || actions::prune_backups(&backups_dir, store::MAX_ACTIVITY));
+    match result {
+        Ok(v) => {
+            let undo = backup.map(|_| store::Undo { created: v["created"].as_bool().unwrap_or(false), hash });
+            Record { outcome: Outcome::Done(v), note, undo }
+        }
+        Err(e) => Record { outcome: Outcome::Failed(e), note, undo: None },
+    }
+}
+
+async fn run_command(
+    app: &AppHandle,
+    action: &api::Action,
+    guard: &Guard,
+    conversation_id: Option<String>,
+    conversation: Option<String>,
+    summary: Option<String>,
+) -> Record {
+    let prep = match actions::prepare_command(guard, &action.params) {
+        Ok(p) => p,
+        Err(e) => return Outcome::Failed(e).into(),
+    };
+    let c = core(app);
+    let granted = conversation_id.as_deref().map(|id| c.inner.lock().unwrap().live_grant(id)).unwrap_or(false);
+    let note = if granted {
+        log(&format!("commande couverte par l'accord de la conversation : {}", action.id));
+        Some(NOTE_RULE)
+    } else {
+        let view = ApprovalView {
+            id: action.id.clone(),
+            kind: action.kind.clone(),
+            title: "Portia veut lancer une commande".into(),
+            conversation: conversation.clone(),
+            path: None,
+            replaces: false,
+            preview: None,
+            preview_truncated: false,
+            command: Some(prep.command.clone()),
+            cwd: Some(display(&prep.cwd)),
+            deadline_ms: 0,
+            summary,
+            third: conversation_id.as_ref().map(|_| "Pour cette conversation (1 h)".to_string()),
+            third_hint: conversation.clone(),
+        };
+        // Commands are approved on this computer only: never ask the web.
+        match ask_approval(app, view, false).await {
+            Err(refusal) => return Outcome::Refused(refusal).into(),
+            Ok(Choice::Always) => {
+                if let Some(id) = conversation_id {
+                    let mut i = c.inner.lock().unwrap();
+                    i.grants.retain(|g| g.conversation_id != id);
+                    i.grants.push(Grant {
+                        conversation_id: id,
+                        title: conversation.unwrap_or_else(|| "sans titre".into()),
+                        expires_at_ms: now_ms() + GRANT_MS,
+                    });
+                }
+                emit(app);
+                None
+            }
+            Ok(_) => None,
+        }
+    };
+    let mut record: Record = from_result(actions::run_command(&prep).await).into();
+    record.note = note;
+    record
 }
 
 async fn deliver(app: &AppHandle, generation: u64, id: &str, body: &Value) {
@@ -608,12 +789,12 @@ async fn deliver(app: &AppHandle, generation: u64, id: &str, body: &Value) {
     log(&format!("résultat de {id} abandonné après plusieurs essais"));
 }
 
-fn record_activity(app: &AppHandle, kind: &str, target: &str, outcome: &Outcome) {
+fn record_activity(app: &AppHandle, action: &api::Action, target: &str, summary: Option<String>, record: &Record) {
     let c = core(app);
-    let (status, detail) = match outcome {
-        Outcome::Done(_) => ("done", None),
-        Outcome::Refused(e) => ("refused", Some(e.clone())),
-        Outcome::Failed(e) => ("failed", Some(e.clone())),
+    let (status, detail, output) = match &record.outcome {
+        Outcome::Done(v) => ("done", None, Some(v)),
+        Outcome::Refused(e) => ("refused", Some(e.clone()), None),
+        Outcome::Failed(e) => ("failed", Some(e.clone()), None),
     };
     let mut target = target.to_string();
     if target.len() > 500 {
@@ -624,16 +805,26 @@ fn record_activity(app: &AppHandle, kind: &str, target: &str, outcome: &Outcome)
         target.truncate(cut);
         target.push('…');
     }
+    // Done actions on a file or folder keep its canonical path for Ouvrir / Afficher.
+    let path = output.and_then(|v| v.get("path")).and_then(Value::as_str).map(str::to_string);
+    let is_folder = action.kind == "list_folder";
     {
         let mut i = c.inner.lock().unwrap();
         i.activity.insert(
             0,
             Activity {
                 time: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
-                kind: kind.into(),
+                kind: action.kind.clone(),
                 target,
                 status: status.into(),
                 detail,
+                action_id: Some(action.id.clone()),
+                summary,
+                note: record.note.map(str::to_string),
+                path,
+                is_folder,
+                undo: record.undo.clone(),
+                undone: false,
             },
         );
         i.activity.truncate(store::MAX_ACTIVITY);
@@ -642,10 +833,12 @@ fn record_activity(app: &AppHandle, kind: &str, target: &str, outcome: &Outcome)
     emit(app);
 }
 
-async fn ask_approval(app: &AppHandle, mut view: ApprovalView) -> Result<(), String> {
+/// Shows the approval card and waits for the first answer: a click on this
+/// computer, the Chat in the browser (`ask_web`, writes only), or the timeout.
+async fn ask_approval(app: &AppHandle, mut view: ApprovalView, ask_web: bool) -> Result<Choice, String> {
     if cfg!(debug_assertions) && std::env::var("PORTIA_COMPANION_AUTO_APPROVE").as_deref() == Ok("1") {
         log(&format!("[test] accord automatique pour {} (build de développement)", view.id));
-        return Ok(());
+        return Ok(Choice::Allow);
     }
     let c = core(app);
     let (tx, rx) = oneshot::channel();
@@ -657,6 +850,9 @@ async fn ask_approval(app: &AppHandle, mut view: ApprovalView) -> Result<(), Str
     emit(app);
     bring_to_front(app);
     notify(app, "Portia demande votre accord", &format!("{title}. Ouvrez Portia pour autoriser ou refuser."));
+    if ask_web {
+        tauri::async_runtime::spawn(poll_web_decision(app.clone(), id.clone()));
+    }
 
     let answer = tokio::time::timeout(APPROVAL_TIMEOUT, rx).await;
     {
@@ -673,13 +869,13 @@ async fn ask_approval(app: &AppHandle, mut view: ApprovalView) -> Result<(), Str
     }
     emit(app);
     match answer {
-        Ok(Ok(true)) => {
-            log(&format!("accord donné pour {id}"));
-            Ok(())
-        }
-        Ok(Ok(false)) => {
+        Ok(Ok(Choice::Refuse)) | Ok(Ok(Choice::Chat(false))) => {
             log(&format!("refus pour {id}"));
             Err(MSG_REFUSED.into())
+        }
+        Ok(Ok(choice)) => {
+            log(&format!("accord donné pour {id}"));
+            Ok(choice)
         }
         Ok(Err(_)) => {
             log(&format!("demande annulée pour {id} (ordinateur délié)"));
@@ -688,6 +884,47 @@ async fn ask_approval(app: &AppHandle, mut view: ApprovalView) -> Result<(), Str
         Err(_) => {
             log(&format!("sans réponse pour {id}"));
             Err(MSG_NO_ANSWER.into())
+        }
+    }
+}
+
+/// Gives `choice` to the open approval `id`, if it is still open: the first
+/// answer wins, later ones find nothing.
+fn settle(app: &AppHandle, id: &str, choice: Choice) -> bool {
+    let c = core(app);
+    let pending = {
+        let mut p = c.pending.lock().unwrap();
+        if p.as_ref().map(|(pid, _)| pid == id).unwrap_or(false) {
+            p.take()
+        } else {
+            None
+        }
+    };
+    match pending {
+        Some((_, tx)) => tx.send(choice).is_ok(),
+        None => false,
+    }
+}
+
+async fn poll_web_decision(app: AppHandle, id: String) {
+    let c = core(&app);
+    loop {
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        let still_open = c.pending.lock().unwrap().as_ref().map(|(pid, _)| pid == &id).unwrap_or(false);
+        if !still_open {
+            return;
+        }
+        let (base, token) = {
+            let i = c.inner.lock().unwrap();
+            match &i.token {
+                Some(t) => (i.config.server_url.clone(), t.clone()),
+                None => return,
+            }
+        };
+        if let Ok(Some(approved)) = api::web_decision(&c.http, &base, &token, &id).await {
+            log(&format!("décision depuis le Chat pour {id} : {}", if approved { "autorisé" } else { "refusé" }));
+            settle(&app, &id, Choice::Chat(approved));
+            return;
         }
     }
 }
@@ -782,27 +1019,120 @@ fn remove_folder(app: AppHandle, path: String) {
     {
         let mut i = c.inner.lock().unwrap();
         i.config.folders.retain(|f| f.path != path);
+        // Its standing write rule goes with it.
+        i.config.write_rules.retain(|r| !r.eq_ignore_ascii_case(&path));
         store::save_config(&c.paths, &i.config);
     }
     emit(&app);
     trigger_hello(&app);
 }
 
+/// `choice`: "allow", "always" or "refuse".
 #[tauri::command]
-fn answer_approval(app: AppHandle, id: String, approved: bool) {
-    log(&format!("réponse de la fenêtre pour {id} : {}", if approved { "autoriser" } else { "refuser" }));
-    let c = core(&app);
-    let pending = {
-        let mut p = c.pending.lock().unwrap();
-        if p.as_ref().map(|(pid, _)| pid == &id).unwrap_or(false) {
-            p.take()
-        } else {
-            None
-        }
+fn answer_approval(app: AppHandle, id: String, choice: String) {
+    log(&format!("réponse de la fenêtre pour {id} : {choice}"));
+    let choice = match choice.as_str() {
+        "allow" => Choice::Allow,
+        "always" => Choice::Always,
+        _ => Choice::Refuse,
     };
-    if let Some((_, tx)) = pending {
-        let _ = tx.send(approved);
+    settle(&app, &id, choice);
+}
+
+/// `kind`: "write" (key = folder path) or "command" (key = conversation id).
+#[tauri::command]
+fn remove_rule(app: AppHandle, kind: String, key: String) {
+    let c = core(&app);
+    {
+        let mut i = c.inner.lock().unwrap();
+        if kind == "write" {
+            i.config.write_rules.retain(|r| r != &key);
+            store::save_config(&c.paths, &i.config);
+        } else {
+            i.grants.retain(|g| g.conversation_id != key);
+        }
     }
+    emit(&app);
+}
+
+/// The activity row's file or folder, checked again against the guard.
+fn activity_path(app: &AppHandle, action_id: &str) -> Result<(Activity, std::path::PathBuf), String> {
+    let c = core(app);
+    let (row, folders) = {
+        let i = c.inner.lock().unwrap();
+        let row = i.activity.iter().find(|a| a.action_id.as_deref() == Some(action_id)).cloned();
+        (row, i.folder_paths())
+    };
+    let row = row.ok_or_else(|| "Cette action n'est plus dans l'activité.".to_string())?;
+    let raw = row.path.clone().ok_or_else(|| "Cette action ne concerne pas un fichier.".to_string())?;
+    let path = Guard::new(&folders).resolve(&raw)?;
+    if !path.exists() {
+        return Err("Ce fichier n'existe plus.".into());
+    }
+    Ok((row, path))
+}
+
+/// Opens a file with its usual program (`reveal` false), or shows it in the
+/// Explorer (`reveal` true; a folder is simply opened).
+#[tauri::command]
+fn open_item(app: AppHandle, action_id: String, reveal: bool) -> Result<(), String> {
+    let (_, path) = activity_path(&app, &action_id)?;
+    let shown = display(&path);
+    let failed = |_| "Windows n'a pas pu l'ouvrir.".to_string();
+    if path.is_dir() {
+        return app.opener().open_path(shown, None::<&str>).map_err(failed);
+    }
+    if reveal {
+        return app.opener().reveal_item_in_dir(&shown).map_err(failed);
+    }
+    // Opening a script or a program would run it: show it instead.
+    const RUNS: &[&str] = &[
+        "exe", "com", "bat", "cmd", "ps1", "psm1", "vbs", "vbe", "js", "jse", "wsf", "wsh", "msi", "msp",
+        "scr", "hta", "cpl", "lnk", "url", "reg", "pif", "py", "pyw", "jar", "appref-ms", "application",
+    ];
+    let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    if RUNS.contains(&ext.as_str()) {
+        return Err("Ce fichier se lancerait comme un programme : utilisez « Afficher ».".into());
+    }
+    app.opener().open_path(shown, None::<&str>).map_err(failed)
+}
+
+/// Puts the file back as it was before Portia's write.
+#[tauri::command]
+async fn undo_action(app: AppHandle, action_id: String) -> Result<(), String> {
+    let c = core(&app);
+    let (row, folders) = {
+        let i = c.inner.lock().unwrap();
+        let row = i.activity.iter().find(|a| a.action_id.as_deref() == Some(action_id.as_str())).cloned();
+        (row, i.folder_paths())
+    };
+    let row = row.ok_or_else(|| "Cette action n'est plus dans l'activité.".to_string())?;
+    if row.undone {
+        return Err("Cette écriture a déjà été annulée.".into());
+    }
+    let (Some(undo), Some(raw)) = (row.undo.clone(), row.path.clone()) else {
+        return Err("Cette action ne peut pas être annulée.".into());
+    };
+    if !safe_id(&action_id) {
+        return Err("Cette action ne peut pas être annulée.".into());
+    }
+    let backup = c.paths.backups.join(&action_id);
+    tauri::async_runtime::spawn_blocking(move || {
+        actions::undo_write(&Guard::new(&folders), &raw, undo.created, &undo.hash, &backup)
+    })
+    .await
+    .map_err(|_| "Une erreur inattendue est survenue sur l'ordinateur.".to_string())??;
+    log(&format!("écriture {action_id} annulée"));
+    {
+        let mut i = c.inner.lock().unwrap();
+        if let Some(a) = i.activity.iter_mut().find(|a| a.action_id.as_deref() == Some(action_id.as_str())) {
+            a.undone = true;
+        }
+        store::save_activity(&c.paths, &i.activity);
+    }
+    let _ = std::fs::remove_file(c.paths.backups.join(&action_id));
+    emit(&app);
+    Ok(())
 }
 
 #[tauri::command]
@@ -867,12 +1197,30 @@ fn data_paths(app: &AppHandle) -> Paths {
     if cfg!(debug_assertions) {
         if let Ok(dir) = std::env::var("PORTIA_COMPANION_DATA_DIR") {
             let dir = std::path::PathBuf::from(dir);
-            return Paths { config: dir.join("config.json"), activity: dir.join("activity.json") };
+            return Paths { config: dir.join("config.json"), activity: dir.join("activity.json"), backups: dir.join("backups") };
         }
     }
     let config_dir = app.path().app_config_dir().unwrap_or_else(|_| std::env::temp_dir().join("Portia"));
     let data_dir = app.path().app_data_dir().unwrap_or_else(|_| config_dir.clone());
-    Paths { config: config_dir.join("config.json"), activity: data_dir.join("activity.json") }
+    Paths {
+        config: config_dir.join("config.json"),
+        activity: data_dir.join("activity.json"),
+        backups: data_dir.join("backups"),
+    }
+}
+
+/// Debug builds get their own identifier: their own single-instance lock,
+/// data folders and notifications, so a test run never wakes, blocks or
+/// shares anything with an installed Portia on the same computer.
+fn context() -> tauri::Context<tauri::Wry> {
+    let mut context = tauri::generate_context!();
+    if cfg!(debug_assertions) {
+        context.config_mut().identifier = "com.avatawork.portia.companion.dev".into();
+        if let Some(w) = context.config_mut().app.windows.first_mut() {
+            w.title = "Portia (dev)".into();
+        }
+    }
+    context
 }
 
 pub fn run() {
@@ -902,6 +1250,7 @@ pub fn run() {
                     activity,
                     approval: None,
                     hello_needed: true,
+                    grants: Vec::new(),
                 }),
                 http: api::client(),
                 generation: AtomicU64::new(1),
@@ -938,8 +1287,11 @@ pub fn run() {
             remove_folder,
             answer_approval,
             unlink,
-            dismiss_message
+            dismiss_message,
+            remove_rule,
+            open_item,
+            undo_action
         ])
-        .run(tauri::generate_context!())
+        .run(context())
         .expect("Portia n'a pas pu démarrer");
 }
