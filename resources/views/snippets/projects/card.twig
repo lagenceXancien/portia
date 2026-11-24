@@ -24,12 +24,13 @@
 
 		<span class="flex flex-col gap-0.5 px-2 pt-2.5 pb-1.5 min-w-0">
 			<span class="font-semibold truncate" x-text="project.name"></span>
-			{# The date joins the creations line: who sees it, or who shared it, keeps a line of its own (« Partagé par
-			   Test… » was cut, 24/11). #}
-			<span class="text-xs truncate text-content-dimmed" x-text="[cardMeta(project), dayText(project.updated_at || project.created_at)].filter(Boolean).join(' · ') || ' '"></span>
+			{# Someone else's project: the date joins the creations line, so « Shared by » keeps the name whole (« Partagé
+			   par Test… » was cut, 24/11); elsewhere the date stays at the end of the access line. #}
+			<span class="text-xs truncate text-content-dimmed" x-text="[cardMeta(project), sharedBy(project) ? dayText(project.updated_at || project.created_at) : ''].filter(Boolean).join(' · ') || ' '"></span>
 			<span class="flex gap-1.5 items-center mt-1 min-w-0 text-xs text-content-dimmed" x-tooltip="accessText(project)">
 				<i class="ti shrink-0" :class="accessIcon(project)"></i>
 				<span class="truncate" x-text="accessText(project)"></span>
+				<span class="ms-auto shrink-0" x-show="!sharedBy(project)" x-text="dayText(project.updated_at || project.created_at)"></span>
 			</span>
 		</span>
 	</a>
