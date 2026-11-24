@@ -10,6 +10,7 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Schema\Schema;
 use Migrations\Sqlite\Version46950;
+use Migrations\Sqlite\Version46970;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use User\Domain\Entities\UserEntity;
@@ -36,6 +37,12 @@ final class CompanionStoreTest extends TestCase
         $migration = new Version46950($this->db, new NullLogger());
         $migration->up(new Schema());
         foreach ($migration->getSql() as $query) {
+            $this->db->executeStatement($query->getStatement());
+        }
+        require_once dirname(__DIR__, 3) . "/migrations/sqlite/Version46970.php";
+        $columns = new Version46970($this->db, new NullLogger());
+        $columns->up($this->db->createSchemaManager()->introspectSchema());
+        foreach ($columns->getSql() as $query) {
             $this->db->executeStatement($query->getStatement());
         }
 
@@ -141,6 +148,45 @@ final class CompanionStoreTest extends TestCase
         $this->store->abandon($id);
 
         $this->assertNull($this->store->claimNext($device));
+    }
+
+    public function testAWriteCanBeApprovedFromTheChatButNeverACommand(): void
+    {
+        $device = $this->link();
+        $write = $this->store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'write_file',
+            ['path' => 'C:\\note.txt', 'content' => 'Bonjour', 'summary' => 'Écrire note.txt'], 'conv-1');
+        $command = $this->store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'run_command',
+            ['command' => 'Remove-Item *', 'cwd' => 'C:\\', 'summary' => 'Lire les PDF']);
+
+        $this->assertSame([], $this->store->awaitingApproval($this->yves), 'nothing waits before the computer takes it');
+        $taken = $this->store->claimNext($device);
+        $this->assertSame('conv-1', $taken['conversation_id']);
+        $this->store->claimNext($device);
+
+        $waiting = $this->store->awaitingApproval($this->yves);
+        $this->assertSame(['Écrire note.txt', 'Lire les PDF'], array_column($waiting, 'summary'));
+        $this->assertSame([true, false], array_column($waiting, 'approvable'));
+        $this->assertSame('Bonjour', $waiting[0]['preview']);
+
+        $this->assertFalse($this->store->decide($this->yves, $command, true), 'a command is approved on the computer only');
+        $this->assertNull($this->store->decisionFor($device, $command));
+
+        $this->assertTrue($this->store->decide($this->yves, $write, true));
+        $this->assertFalse($this->store->decide($this->yves, $write, false), 'decided once');
+        $this->assertSame('approved', $this->store->decisionFor($device, $write));
+        $this->assertSame(['Lire les PDF'], array_column($this->store->awaitingApproval($this->yves), 'summary'));
+    }
+
+    public function testSomeoneElseCannotApproveMyWrite(): void
+    {
+        $device = $this->link();
+        $write = $this->store->enqueue($device, $this->workspace, $this->yves, 'Chat', 'write_file', ['path' => 'C:\\a.txt', 'content' => 'x']);
+        $this->store->claimNext($device);
+        $other = new UserEntity(new Email('other@example.test'), new FirstName('Other'), new LastName('Person'));
+
+        $this->assertFalse($this->store->decide($other, $write, true));
+        $this->assertSame([], $this->store->awaitingApproval($other));
+        $this->assertNull($this->store->decisionFor($this->link(), $write), 'another computer reads nothing of it');
     }
 
     private function link(): array

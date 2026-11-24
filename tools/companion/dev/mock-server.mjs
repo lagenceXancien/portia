@@ -8,6 +8,8 @@
 //   GET  /dev/state                                    -> hellos, live tokens, counters
 //   POST /dev/revoke                                   -> forgets every token (next call gets 401)
 //   POST /dev/refuse-next-pairing                      -> the next pairing ends with 410 refused
+//   POST /dev/decision {id, decision}                  -> web decision for an action ("approved"|"refused"|null)
+// Actions pushed keep params.summary and conversation {id, title} as given.
 // Pairings auto-approve on the third poll (two 202 answers first; APPROVE_AFTER=n to change).
 
 import http from "node:http";
@@ -24,6 +26,8 @@ const queue = [];
 const waiters = new Set();
 const results = {};
 const hellos = [];
+const decisions = {}; // action id -> null | approved | refused
+const decisionPolls = {}; // action id -> GET /actions/{id} count
 let refuseNext = false;
 let nextPolls = 0;
 
@@ -123,9 +127,15 @@ const server = http.createServer(async (req, res) => {
     wakeWaiter();
     return send(res, 200, { id: action.id });
   }
+  if (req.method === "POST" && p === "/dev/decision") {
+    const body = (await readJson(req)) || {};
+    decisions[body.id] = body.decision ?? null;
+    log("DECISION", body.id, body.decision);
+    return send(res, 200, { ok: true });
+  }
   if (req.method === "GET" && p === "/dev/results") return send(res, 200, results);
   if (req.method === "GET" && p === "/dev/state")
-    return send(res, 200, { hellos, tokens: tokens.size, queue: queue.length, waiting: waiters.size, next_polls: nextPolls });
+    return send(res, 200, { hellos, tokens: tokens.size, queue: queue.length, waiting: waiters.size, next_polls: nextPolls, decision_polls: decisionPolls });
   if (req.method === "POST" && p === "/dev/revoke") {
     tokens.clear();
     log("REVOKE all tokens");
@@ -171,6 +181,10 @@ const server = http.createServer(async (req, res) => {
       });
       waiters.add(finish);
       return;
+    }
+    if (req.method === "GET" && (match = m(/^\/api\/companion\/actions\/([^/]+)$/))) {
+      decisionPolls[match[1]] = (decisionPolls[match[1]] || 0) + 1;
+      return send(res, 200, { decision: decisions[match[1]] ?? null });
     }
     if (req.method === "POST" && (match = m(/^\/api\/companion\/actions\/([^/]+)\/result$/))) {
       const raw = [];

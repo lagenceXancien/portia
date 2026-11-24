@@ -562,6 +562,11 @@
 								// stays in the activity row.
 								flush();
 								result.push({ type: 'connector_approval', part });
+							} else if (type === 'tool' && part.name === 'on_my_computer' && !part.result && {{ ref }}.isProcessing) {
+								// Portia waits for the person's computer (lot 1 bis, 24/11): its card says what is
+								// asked and lets a write be approved here, while the turn waits.
+								flush();
+								result.push({ type: 'computer_waiting', part });
 							} else if (type === 'tool' && part.name === 'ask_questions') {
 								// Its own card, never folded into the activity row:
 								// this is the turn's live surface.
@@ -957,6 +962,10 @@
 
 							<template x-if="group.type === 'workflow' && {{ ref }}.role == 'assistant'">
 								{% include "/snippets/chat/workflow-card.twig" %}
+							</template>
+
+							<template x-if="group.type === 'computer_waiting'">
+								{% include "/snippets/chat/computer-approval.twig" %}
 							</template>
 
 							<template x-if="group.type === 'savoir_faire_sheet' && {{ ref }}.role == 'assistant'">

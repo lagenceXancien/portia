@@ -46,6 +46,19 @@ test('a computer is linked by its code, seen on the page, then unlinked', async 
   await expect(device).toContainText('Clients');
   await page.screenshot({ path: 'test-results/companion/ordinateur-relie.png' });
 
+  // Lot 1 bis: nothing waits for an approval, and an unknown action cannot be decided from the Chat.
+  const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
+  const pending = await page.request.get('/api/companion/pending');
+  expect(pending.status()).toBe(200);
+  expect((await pending.json()).data).toEqual([]);
+  const decide = await page.request.post('/api/companion/actions/00000000-0000-4000-8000-000000000000/decide', {
+    headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf },
+    data: { approve: true },
+  });
+  expect(decide.status()).toBe(409);
+  const decision = await page.request.get('/api/companion/actions/00000000-0000-4000-8000-000000000000', { headers: auth });
+  expect((await decision.json()).decision).toBeNull();
+
   // Unlinked on the page, the token stops working at once.
   page.once('dialog', dialog => dialog.accept());
   await device.getByRole('button').click();

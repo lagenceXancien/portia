@@ -52730,3 +52730,27 @@ msgstr "Sur votre ordinateur"
 
 msgid "Waiting for your computer..."
 msgstr "En attente de votre ordinateur…"
+
+msgid "Your approval is needed"
+msgstr "Votre accord est demandé"
+
+msgid "Run a command"
+msgstr "Lancer une commande"
+
+msgid "Hide the detail"
+msgstr "Masquer le détail"
+
+msgid "See the content"
+msgstr "Voir le contenu"
+
+msgid "See the command"
+msgstr "Voir la commande"
+
+msgid "Or answer on your computer."
+msgstr "Ou répondez sur votre ordinateur."
+
+msgid "A command is approved on your computer only: the Portia app is asking you there."
+msgstr "Une commande s’autorise uniquement sur votre ordinateur : l’application Portia vous le demande là-bas."
+
+msgid "This request is no longer waiting for an answer."
+msgstr "Cette demande n’attend plus de réponse."
