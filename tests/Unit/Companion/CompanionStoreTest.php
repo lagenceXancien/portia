@@ -240,6 +240,17 @@ final class CompanionStoreTest extends TestCase
         $this->assertTrue($this->store->decide($this->yves, $chat, 'approved'));
     }
 
+    public function testAProjectOnlyFilesWhatTheComputerAuthorized(): void
+    {
+        $device = ['folders' => json_encode(['folders' => [['path' => 'C:\\Users\\Yves\\Devis', 'label' => 'Devis']]])];
+
+        $this->assertTrue(CompanionStore::covers($device, 'C:\\Users\\Yves\\Devis'));
+        $this->assertTrue(CompanionStore::covers($device, 'c:\\users\\yves\\devis\\2026\\'));
+        $this->assertTrue(CompanionStore::covers($device, 'C:/Users/Yves/Devis/2026'));
+        $this->assertFalse(CompanionStore::covers($device, 'C:\\Users\\Yves\\DevisBis'), 'a neighbour with a longer name is not inside');
+        $this->assertFalse(CompanionStore::covers($device, 'C:\\Users\\Yves'));
+    }
+
     public function testTheComputerTellsItsUsualFolders(): void
     {
         $device = $this->link();
