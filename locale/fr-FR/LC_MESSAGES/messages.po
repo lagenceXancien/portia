@@ -52883,3 +52883,6 @@ msgstr "Vous seul voyez ce dossier : il est sur votre ordinateur. Demandez au Ch
 
 msgid "A folder of my computer"
 msgstr "Un dossier de mon ordinateur"
+
+msgid "An Agent or a folder"
+msgstr "Un Agent ou un dossier"

@@ -28,6 +28,7 @@ export function projectLocalFolders(projectId) {
         /** After the explorer authorized a folder on the computer: file it in this project. */
         async attach(picked) {
             if (!picked?.device_id || !picked?.path) return;
+            if (picked.project_id && String(picked.project_id) !== String(this.projectId)) return;
             try {
                 await api.post(`/companion/projects/${this.projectId}/local-folders`, { device_id: picked.device_id, path: picked.path }, { errorHandler: false });
                 await this.load();
