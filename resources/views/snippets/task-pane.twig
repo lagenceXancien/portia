@@ -189,7 +189,7 @@
 			</div>
 
 			<div class="rounded-2xl border divide-y border-line-dimmed divide-line-dimmed">
-				{{ taskFields.person('user', p__('label', 'Assignee'), 'model.assignee_id', 'assignees', 'assigneeName()', p__('input-value', 'Nobody yet')) }}
+				{{ taskFields.people('user', p__('label', 'Assignee'), 'model.assignee_ids', 'assignees', 'assigneePeople()', 'toggleAssignee', p__('input-value', 'Nobody yet')) }}
 				{# A task that waits for an answer only closes through it (17/11): its state is not picked by hand. #}
 				<p class="flex gap-2 items-center px-3 py-2.5 text-sm text-content-dimmed" x-show="waitsForAnswer()">
 					<i class="ti ti-circle-dashed"></i>{{ __('Answer above to finish this task.') }}
