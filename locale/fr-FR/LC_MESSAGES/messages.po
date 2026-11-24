@@ -52721,3 +52721,17 @@ msgstr "Délier ici, ou dans l’application, arrête tout aussitôt."
 
 msgid "File them when you like"
 msgstr "Rangez-les quand vous voulez"
+
+msgctxt "heading"
+msgid "People with access"
+msgstr "Personnes ayant accès"
+
+msgctxt "heading"
+msgid "General access"
+msgstr "Accès général"
+
+msgid "Only the people above"
+msgstr "Seulement les personnes ci-dessus"
+
+msgid "Only the people listed above can open it."
+msgstr "Seules les personnes listées ci-dessus peuvent l’ouvrir."

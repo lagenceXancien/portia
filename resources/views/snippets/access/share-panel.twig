@@ -79,51 +79,20 @@
 					</div>
 				</template>
 
-				{# The three situations, each a V5 audience row. Selecting one
-				   applies it, as the audience modal does. Someone who cannot
-				   share only sees where the resource stands. #}
-				<div class="flex flex-col gap-1">
-					<template x-for="choice in scopeChoices()" :key="choice.id">
-						<div class="flex gap-4 items-center box group" x-show="can('share') || isCurrentScope(choice.id)">
-							<x-avatar :icon="choice.icon"></x-avatar>
+				{# One logic (Yves 24/11): the people who have access, then the general access. No separate « Only you /
+				   People you invite » choice any more: inviting someone shares it, removing everyone makes it yours alone. #}
+				<div class="flex flex-col gap-2">
+					<h3>{{ p__('heading', 'People with access') }}</h3>
 
-							<div class="flex flex-col gap-1 min-w-0 grow">
-								<div class="font-bold" x-text="choice.label"></div>
-								<div class="text-xs text-content-dimmed" x-text="choice.hint"></div>
-
-								{# Switching to private revokes the people already
-								   invited, so it is said before the click. #}
-								<p class="flex gap-1 items-center text-xs text-content-dimmed" x-show="choice.id === 'PRIVATE' && !isCurrentScope('PRIVATE') && (state?.grants?.members || []).length > 0">
-									<i class="text-base ti ti-alert-square-rounded text-alert"></i>
-									<span x-text="revokeWarning()"></span>
-								</p>
-
-								{# The workspace role belongs to that choice. #}
-								<template x-if="choice.id === 'WORKSPACE' && isCurrentScope('WORKSPACE') && can('share')">
-									<div class="-ms-2">
-										{{ _self.role_menu('workspaceRole', 'workspace', 'setWorkspaceRole(role)') }}
-									</div>
-								</template>
-							</div>
-
-							<template x-if="isCurrentScope(choice.id)">
-								<button type="button" disabled class="ms-auto button button-xs button-dimmed">
-									{{ p__('badge', 'Selected') }}
-								</button>
-							</template>
-
-							<template x-if="!isCurrentScope(choice.id) && can('share')">
-								<button type="button" :processing="pendingScope === choice.id" :disabled="saving" class="invisible ms-auto button button-xs button-dimmed group-hover:visible" @click="setScope(choice.id)">
-									{% include "/snippets/spinner.twig" %}
-									{{ p__('badge', 'Select') }}
-								</button>
-							</template>
+					{# The owner first: who it belongs to. #}
+					<div class="flex gap-4 items-center box" x-show="state?.owner">
+						<x-avatar :title="state?.owner?.name || state?.owner?.email || ''" :src="state?.owner?.avatar"></x-avatar>
+						<div class="min-w-0 grow">
+							<div class="font-bold truncate" x-text="state?.owner?.name || state?.owner?.email || ''"></div>
+							<div class="text-xs truncate text-content-dimmed" x-text="state?.owner?.email || ''"></div>
 						</div>
-					</template>
-				</div>
-
-				<div class="flex flex-col gap-2" x-show="can('share')">
-					<h3>{{ p__('heading', 'Invited members') }}</h3>
+						<span class="text-xs text-content-dimmed shrink-0">{{ p__('role', 'Owner') }}</span>
+					</div>
 
 					<template x-for="grant in (state?.grants?.members || [])" :key="grant.user.id">
 						<div class="flex gap-4 items-center box">
@@ -145,7 +114,7 @@
 					</template>
 
 					{# Several at once (27/10): tick the members, then one « Add » gives them all the same role. #}
-					<div class="flex gap-2 items-center" x-show="availableMembers().length > 0">
+					<div class="flex gap-2 items-center" x-show="can('share') && availableMembers().length > 0">
 						{# Opens upward when the room below is short and there is more above, as the select it replaced did. #}
 						<div class="relative min-w-0 grow" x-data="{ picker: false }" @click.outside="picker = false" @keydown.escape.stop="picker = false">
 							<button type="button" class="flex gap-2 items-center w-full input input-sm" @click="pickerUp = opensUpward($el); picker = !picker; $nextTick(() => picker && $refs.memberSearch.focus())" :aria-expanded="picker" aria-label="{{ p__('label', 'Workspace member') }}">
@@ -181,7 +150,34 @@
 						<button type="button" class="button button-sm button-outline" @click="addMembers()" :disabled="!memberIds.length || saving">{{ p__('button', 'Add') }}</button>
 					</div>
 
-					<p class="text-xs text-content-dimmed" x-show="availableMembers().length === 0">{{ __('Every other workspace member already has direct access.') }}</p>
+					<p class="text-xs text-content-dimmed" x-show="can('share') && availableMembers().length === 0">{{ __('Every other workspace member already has direct access.') }}</p>
+				</div>
+
+				{# General access: the people above only, or the whole workspace at a role. Switching back warns nothing:
+				   the people listed keep their access. #}
+				<div class="flex flex-col gap-2">
+					<h3>{{ p__('heading', 'General access') }}</h3>
+					<div class="flex gap-4 items-center box">
+						<x-avatar :icon="generalWorkspace() ? 'building' : 'lock'"></x-avatar>
+						<div class="flex flex-col gap-1 min-w-0 grow">
+							<div class="relative" x-data="{ general: false }" @click.outside="general = false" @keydown.escape.stop="general = false">
+								<button type="button" class="flex gap-1 items-center font-bold disabled:cursor-default" :disabled="!can('share') || saving" @click="general = !general" :aria-expanded="general" data-testid="share-general">
+									<span x-text="generalWorkspace() ? '{{ __('The whole workspace')|e('js') }}' : '{{ __('Only the people above')|e('js') }}'"></span>
+									<i class="text-xs ti ti-chevron-down text-content-dimmed" x-show="can('share')"></i>
+								</button>
+								<div class="menu menu-bl min-w-64" :data-open="general">
+									<ul>
+										<li><button type="button" class="menu-item" @click="general = false; setGeneral(false)"><i class="ti ti-lock"></i>{{ __('Only the people above') }}<i class="ti ti-check ms-auto" x-show="!generalWorkspace()"></i></button></li>
+										<li><button type="button" class="menu-item" @click="general = false; setGeneral(true)"><i class="ti ti-building"></i>{{ __('The whole workspace') }}<i class="ti ti-check ms-auto" x-show="generalWorkspace()"></i></button></li>
+									</ul>
+								</div>
+							</div>
+							<div class="text-xs text-content-dimmed" x-text="generalWorkspace() ? '{{ __('Every workspace member has access, at the chosen level.')|e('js') }}' : '{{ __('Only the people listed above can open it.')|e('js') }}'"></div>
+						</div>
+						<template x-if="generalWorkspace() && can('share')">
+							{{ _self.role_menu('workspaceRole', 'workspace', 'setWorkspaceRole(role)') }}
+						</template>
+					</div>
 				</div>
 
 				{# Only for resources that can produce a link: on a folder or an
@@ -229,8 +225,9 @@
 
 				{# Irreversible, and it removes your own control: set apart from
 				   the everyday settings above. #}
-				<div class="flex flex-col gap-2" x-show="can('transfer')">
-					<h3>{{ p__('label', 'Transfer ownership') }}</h3>
+				<details class="group/transfer" x-show="can('transfer')">
+					<summary class="flex gap-1 items-center text-sm cursor-pointer select-none text-content-dimmed hover:text-content list-none [&::-webkit-details-marker]:hidden"><i class="ti ti-chevron-right group-open/transfer:rotate-90 transition-transform"></i>{{ p__('label', 'Transfer ownership') }}</summary>
+					<div class="flex flex-col gap-2 mt-3">
 					<p class="text-xs text-content-dimmed" x-text="transferWarning()"></p>
 
 					<div class="flex gap-2 items-center">
@@ -243,7 +240,8 @@
 
 						<button type="button" class="button button-sm button-outline text-failure" @click="transfer()" :disabled="!transferUserId || saving" x-text="armed === 'transfer:' + transferUserId ? '{{ __('Confirm the transfer')|e('js') }}' : '{{ p__('button', 'Transfer')|e('js') }}'">{{ p__('button', 'Transfer') }}</button>
 					</div>
-				</div>
+					</div>
+				</details>
 
 				{# What the reader can do here, in a sentence. #}
 				<p class="pt-4 text-xs border-t text-content-dimmed border-line-dimmed" x-text="ownRoleSentence()"></p>
