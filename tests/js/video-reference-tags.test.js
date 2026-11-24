@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 // #442 — une vidéo de référence se cite @video1, comme une image se cite @image1.
 // Les cartes viennent du vrai registre : si la carte perd son reference_tag, le test casse.
-vi.mock('alpinejs', () => ({ default: { data: vi.fn() } }));
+vi.mock('alpinejs', () => ({ default: { data: vi.fn(), store: vi.fn(() => null) } }));
 vi.mock('../../resources/assets/js/app/api.js', () => ({
     default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
 }));
@@ -95,7 +95,7 @@ describe('@video1 sur les vidéos de référence', () => {
     it('le texte d’aide cite @video1 quand une zone vidéo porte une étiquette', () => {
         const studio = studioOn('bytedance/seedance-2.5');
 
-        expect(studio.promptPlaceholder()).toBe('Use @image1 and @video1 to refer to the added files');
+        expect(studio.promptPlaceholder()).toBe('Use @image1, @video1 to refer to the added files');
     });
 
     it('un modèle sans zone vidéo étiquetée ne change pas', () => {
@@ -107,5 +107,178 @@ describe('@video1 sur les vidéos de référence', () => {
             expect(studio.tagPattern()).not.toMatch(/video/);
             expect(studio.promptPlaceholder()).not.toMatch(/@video1/);
         }
+    });
+});
+
+// Audit #442 : ce que les cinq tests ci-dessus laissaient passer.
+function studioWithCard(key, config, workflow = 'all') {
+    const studio = studioOn('bytedance/seedance-2.5', workflow);
+    studio.adapter = { model: { key, name: key, granted: true, config } };
+    studio.adapters = [studio.adapter];
+
+    return studio;
+}
+
+/** The thumbnail label of the options pane, evaluated as Alpine would on the real slots. */
+function paneLabels(studio) {
+    const template = readFileSync(
+        new URL('../../resources/views/snippets/studio-options-fields.twig', import.meta.url),
+        'utf8',
+    );
+    const match = template.match(/<template x-for="\(item, index\) in slot\.items"[\s\S]*?x-text="(item\.positionLabel[^"]*)"/);
+    if (!match) {
+        throw new Error('thumbnail label not found in studio-options-fields.twig');
+    }
+    const label = new Function('item', 'slot', 'index', `return (${match[1]});`);
+
+    return studio.referenceSlots().flatMap(slot => slot.items.map((item, index) => label(item, slot, index)));
+}
+
+describe('@video1 : les cas limites', () => {
+    it('Kling 4.0 dans Créer ne propose ni zone ni étiquette vidéo', () => {
+        // The zone is video.reference only (« Tous » shows every zone, as before #442).
+        const studio = studioOn('kling/v4', 'video.create');
+
+        expect(videoSlot(studio)).toBeUndefined();
+        expect(studio.mediaTagNames()).toEqual([]);
+        expect(studio.tagNames()).not.toContain('video');
+        expect(studio.promptPlaceholder()).toBe('Use @image1 or @element1 to reference the added images');
+    });
+
+    it('les modèles à images étiquetées sans zone vidéo gardent leur texte d’aide', () => {
+        const expected = {
+            'bytedance/seedance-2.0/text-to-video': 'Use @image1 to reference the added images',
+            'fal-ai/kling-video/o3/pro': 'Use @image1 or @element1 to reference the added images',
+            'fal-ai/kling-video/v3/pro': 'Use @element1 to reference the added images',
+        };
+
+        for (const [key, placeholder] of Object.entries(expected)) {
+            const studio = studioOn(key);
+
+            expect(studio.tagNames(), key).not.toContain('video');
+            expect(studio.promptPlaceholder(), key).toBe(placeholder);
+        }
+    });
+
+    it('Seedance 2.5 : les images restent @Image, les vidéos @Video, chacune comptée à part', () => {
+        const studio = studioOn('bytedance/seedance-2.5');
+        studio.frameItems = [
+            { source: 'file', file: { name: 'a.png', type: 'image/png', size: 10 } },
+            { source: 'file', file: { name: 'b.png', type: 'image/png', size: 10 } },
+        ];
+        studio.media = { reference_videos: [videoFile('a.mp4'), videoFile('b.mp4')] };
+
+        expect(studio.referenceItems().map(entry => studio.referenceItemLabel(entry)))
+            .toEqual(['@Image1', '@Image2', '@Video1', '@Video2']);
+    });
+
+    it('le panneau d’options lit les mêmes étiquettes que la pile du composeur', () => {
+        const studio = studioOn('bytedance/seedance-2.5');
+        studio.frameItems = [{ source: 'file', file: { name: 'a.png', type: 'image/png', size: 10 } }];
+        studio.media = { reference_videos: [videoFile('a.mp4'), videoFile('b.mp4')] };
+
+        expect(paneLabels(studio)).toEqual(['@Image1', '@Video1', '@Video2']);
+        expect(paneLabels(studio))
+            .toEqual(studio.referenceItems().map(entry => studio.referenceItemLabel(entry)));
+    });
+
+    it('même règle que le serveur : hors de la famille image_urls, @video1 n’est pas une étiquette', () => {
+        // normalizeReferenceTags() ne réécrit @video1 qu'en image_urls / Image / elements_also.
+        const base = card('bytedance/seedance-2.5').config;
+        const studio = studioWithCard('test/elements-with-videos', {
+            ...base,
+            frames: { ...base.frames, reference_mode: 'elements', reference_tag: 'Element' },
+        });
+
+        expect(studio.tagNames()).toEqual(['element', 'image']);
+    });
+
+    it('une vidéo de la Bibliothèque ne reste pas à côté des vidéos de référence : les numéros suivent l’envoi', () => {
+        // Le serveur met la vidéo source en tête de video_urls quand elle vise la zone
+        // (resolveMediaInputUrls). Le Studio ne la garde pas sur Seedance 2.5 / Kling 4.0 :
+        // ces modèles n'ont pas de parcours « Modifier », la source tombe, et @Video1 reste
+        // le premier fichier, comme dans la requête.
+        for (const [key, workflow] of [['bytedance/seedance-2.5', 'all'], ['bytedance/seedance-2.5', 'video.reference'], ['kling/v4', 'video.reference']]) {
+            const studio = studioOn(key, workflow);
+            studio.media = { reference_videos: [videoFile('a.mp4'), videoFile('b.mp4')] };
+            // No « from the Library » button on this zone...
+            expect(videoSlot(studio).supportsLibrary, key).toBe(false);
+
+            // ...and a source left over from another model does not survive.
+            studio.sourceVideo = { id: 'library-video', url: 'https://cdn.test/library.mp4', origin: 'library' };
+            expect(studio.sourceVideoTarget(), key).toBe('media:reference_videos');
+
+            studio.syncSourceVideoCompatibility();
+
+            expect(studio.sourceVideo, key).toBeNull();
+            expect(studio.referenceItems().map(entry => `${studio.referenceItemLabel(entry)}=${entry.item.name}`), key)
+                .toEqual(['@Video1=a.mp4', '@Video2=b.mp4']);
+        }
+    });
+
+    it('submit() envoie les vidéos dans l’ordre des vignettes, et l’invite telle que tapée', () => {
+        const studio = studioOn('bytedance/seedance-2.5');
+        studio.$nextTick = callback => callback?.();
+        studio.prompt = 'The pose of @video2, the pace of @video1';
+        const first = new File(['1'], 'first.mp4', { type: 'video/mp4' });
+        const second = new File(['2'], 'second.mp4', { type: 'video/mp4' });
+        studio.media = { reference_videos: [first, second] };
+        let sent = null;
+        studio.postBatch = vi.fn((url, body) => {
+            sent = { url, body };
+            return new Promise(() => {});
+        });
+
+        const labels = studio.referenceItems().map(entry => `${studio.referenceItemLabel(entry)}=${entry.item.name}`);
+        studio.submit(null);
+
+        expect(sent.url).toBe('/ai/videos');
+        expect(sent.body.get('model')).toBe('bytedance/seedance-2.5');
+        expect(sent.body.get('prompt')).toContain('The pose of @video2, the pace of @video1');
+        expect(sent.body.getAll('media_reference_videos[]').map(file => file.name)).toEqual(['first.mp4', 'second.mp4']);
+        expect(labels).toEqual(['@Video1=first.mp4', '@Video2=second.mp4']);
+    });
+});
+
+describe('@video1 : texte d’aide et numérotation (retours de revue)', () => {
+    it('le texte d’aide cite les étiquettes réellement actives, sans @element1 inventé', () => {
+        // Seedance 2.5: image + video. Kling 4.0 (Reference): image + element + video.
+        expect(studioOn('bytedance/seedance-2.5').promptPlaceholder())
+            .toBe('Use @image1, @video1 to refer to the added files');
+        expect(studioOn('kling/v4', 'video.reference').promptPlaceholder())
+            .toBe('Use @image1, @element1, @video1 to refer to the added files');
+    });
+
+    it('une carte sans élément ne reçoit pas @element1 dans l’aide', () => {
+        const base = card('bytedance/seedance-2.5').config;
+        const studio = studioWithCard('test/image-and-video', {
+            ...base,
+            frames: { ...base.frames, elements_also: false },
+        });
+
+        expect(studio.promptPlaceholder()).toBe('Use @image1, @video1 to refer to the added files');
+    });
+
+    it('une carte hors famille image_urls ne cite pas @video1 dans l’aide ni sur la vignette', () => {
+        const base = card('bytedance/seedance-2.5').config;
+        const studio = studioWithCard('test/elements-with-videos', {
+            ...base,
+            frames: { ...base.frames, reference_mode: 'elements', reference_tag: 'Element' },
+        });
+
+        expect(studio.promptPlaceholder()).toBe('Use @element1 to reference the added images');
+        expect(videoSlot(studio).referenceTag).toBeNull();
+    });
+
+    it('invariant : une vidéo source visant la zone la retire du Studio, aucun numéro faux n’est affiché', () => {
+        // The server puts a source video first in video_urls. The Studio hides the zone instead
+        // of numbering around the source, so no @Video label can disagree with the request.
+        const studio = studioOn('bytedance/seedance-2.5');
+        studio.media = { reference_videos: [videoFile('a.mp4')] };
+        studio.sourceVideo = { id: 'library-video', url: 'https://cdn.test/library.mp4', origin: 'library' };
+
+        expect(studio.activeMediaInputs().some(input => input.key === 'reference_videos')).toBe(false);
+        expect(videoSlot(studio)).toBeUndefined();
+        expect(studio.mediaTagNames()).toEqual([]);
     });
 });

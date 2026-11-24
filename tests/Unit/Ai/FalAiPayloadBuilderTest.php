@@ -859,6 +859,49 @@ final class FalAiPayloadBuilderTest extends TestCase
         }
     }
 
+    public function testUploadedReferenceVideosLeaveInTheOrderTheStudioSentThem(): void
+    {
+        // #442 audit: the Studio sends files (media_reference_videos[]), not URLs; @Video1 is the first file.
+        foreach (['bytedance/seedance-2.5', 'kling/v4'] as $model) {
+            $client = $this->createMock(FalAiClient::class);
+            $client->method('uploadFileToCdn')->willReturnCallback(
+                static fn (string $contents): string => 'https://fal.cdn.test/' . substr($contents, -5) . '.mp4',
+            );
+
+            [, $payload] = $this->buildVideoPayload($this->falAiCard($model), [
+                'prompt' => 'The pose of @video2, the pace of @video1',
+                'media_reference_videos' => [
+                    $this->uploadedVideo('first.mp4', 'first'),
+                    $this->uploadedVideo('second.mp4', 'secnd'),
+                ],
+            ], client: $client);
+
+            self::assertSame(
+                ['https://fal.cdn.test/first.mp4', 'https://fal.cdn.test/secnd.mp4'],
+                $payload['video_urls'],
+                $model,
+            );
+            self::assertSame('The pose of @Video2, the pace of @Video1', $payload['prompt'], $model);
+        }
+    }
+
+    public function testALibrarySourceVideoAimedAtTheReferenceZoneLeavesFirst(): void
+    {
+        // #442 audit: the server puts a source video first. The Studio never keeps one on
+        // Seedance 2.5 / Kling 4.0 (tests/js/video-reference-tags.test.js), so @Video1 there is
+        // always the first file; an API client that sends a source makes it @Video1.
+        [, $payload] = $this->buildVideoPayload($this->falAiCard('bytedance/seedance-2.5'), [
+            'prompt' => 'Mix @video1 and @video2',
+            'source_video_id' => 'library-video',
+            'source_video_url' => 'https://cdn.test/library.mp4',
+            'source_video_target' => 'media:reference_videos',
+            'reference_videos' => ['https://cdn.test/first.mp4'],
+        ]);
+
+        self::assertSame(['https://cdn.test/library.mp4', 'https://cdn.test/first.mp4'], $payload['video_urls']);
+        self::assertSame('Mix @Video1 and @Video2', $payload['prompt']);
+    }
+
     public function testAMusicInSectionsIsSentAsItsPlanAndPricedByItsLength(): void
     {
         // t17, 30/09: the music written to the cut goes as ElevenLabs' composition plan, priced on the sum of its sections.
@@ -2126,6 +2169,21 @@ final class FalAiPayloadBuilderTest extends TestCase
                 new WebResearchUrlGuard($resolver),
             ),
             true,
+        );
+    }
+
+    private function uploadedVideo(string $filename, string $tail): UploadedFileInterface
+    {
+        // The mp4 fixture with the marker inside its mdat box, so each upload is told apart.
+        $contents = pack('N', 20) . 'ftypisom' . pack('N', 0) . 'isom'
+            . pack('N', 8 + strlen($tail)) . 'mdat' . $tail;
+
+        return new UploadedFile(
+            (new StreamFactory())->createStream($contents),
+            strlen($contents),
+            UPLOAD_ERR_OK,
+            $filename,
+            'video/mp4',
         );
     }
 

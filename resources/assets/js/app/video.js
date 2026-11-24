@@ -405,7 +405,7 @@ export function videoView() {
             const also = !!frames.elements_also;
             const names = [];
 
-            if (mode === 'image_urls' || frames.reference_tag === 'Image' || also) {
+            if (this.rewritesMediaTags(frames)) {
                 names.push('image');
             }
 
@@ -419,21 +419,31 @@ export function videoView() {
                 }
             }
 
-            // A media zone that names a tag (@video1) follows the same rule as the
-            // server: it only rewrites these tags in the image_urls family.
-            if (mode === 'image_urls' || frames.reference_tag === 'Image' || also) {
-                for (const name of this.mediaTagNames()) {
-                    if (!names.includes(name)) {
-                        names.push(name);
-                    }
+            for (const name of this.mediaTagNames()) {
+                if (!names.includes(name)) {
+                    names.push(name);
                 }
             }
 
             return names;
         },
 
-        /** Lower-cased tag names of the active media zones that carry a `reference_tag`. */
+        /**
+         * The server's rule (VideoService::normalizeReferenceTags): @image1 and the tag of a
+         * media zone (@video1) are only rewritten in the image_urls family.
+         */
+        rewritesMediaTags(frames) {
+            return frames?.reference_mode === 'image_urls'
+                || frames?.reference_tag === 'Image'
+                || !!frames?.elements_also;
+        },
+
+        /** Lower-cased tag names of the active media zones that carry a `reference_tag`, where the server rewrites them. */
         mediaTagNames() {
+            if (!this.rewritesMediaTags(this.activeFramesConfig())) {
+                return [];
+            }
+
             return this.activeMediaInputs()
                 .map(input => String(input.reference_tag || '').toLowerCase())
                 .filter((name, index, all) => name && all.indexOf(name) === index);
@@ -707,7 +717,9 @@ export function videoView() {
                     // media leave as media_<key>[], with no id-based route.
                     supportsLibrary: this.takesLibraryVideo(input) && !this.sourceVideo && items.length < limit,
                     orderable: false,
-                    referenceTag: input.reference_tag || null,
+                    referenceTag: this.mediaTagNames().includes(String(input.reference_tag || '').toLowerCase())
+                        ? input.reference_tag
+                        : null,
                     items,
                 });
             }
@@ -1166,7 +1178,9 @@ export function videoView() {
             }
 
             if (this.mediaTagNames().length) {
-                return __('Use @image1 and @video1 to refer to the added files');
+                const tags = this.tagNames().map(name => `@${name}1`).join(', ');
+
+                return __('Use :tags to refer to the added files', { ':tags': tags });
             }
 
             if (frames.elements_also) {
