@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Portia</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="main.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img class="brand-mark" src="mark.png" alt="" width="22" height="22">
+      <span class="brand-name">Portia</span>
+    </div>
+    <span class="computer" id="computer"></span>
+  </header>
+
+  <main id="app">
+    <!-- Pas relié -->
+    <section class="screen" id="screen-not_linked" hidden>
+      <div class="intro">
+        <h1>Reliez cet ordinateur à Portia</h1>
+        <p>Portia pourra consulter les dossiers que vous choisissez et y préparer des fichiers pour vous.</p>
+        <p>Avant d’écrire un fichier ou de lancer une commande, Portia vous demande toujours votre accord, ici.</p>
+      </div>
+      <p class="notice" id="notice-not_linked" hidden></p>
+      <button class="btn primary wide" id="btn-link">Relier à Portia</button>
+      <details class="advanced" id="advanced">
+        <summary>Adresse de Portia</summary>
+        <form class="server-form" id="server-form">
+          <label for="server-url">Adresse du service</label>
+          <div class="row">
+            <input id="server-url" type="url" spellcheck="false" autocomplete="off">
+            <button class="btn ghost" type="submit">Enregistrer</button>
+          </div>
+          <p class="field-help" id="server-help">Ne changez cette adresse que si l’équipe Portia vous l’a demandé.</p>
+        </form>
+      </details>
+    </section>
+
+    <!-- Jumelage -->
+    <section class="screen" id="screen-pairing" hidden>
+      <div class="pairing">
+        <p class="eyebrow">Votre code</p>
+        <p class="code" id="pair-code" aria-live="polite">····-····</p>
+        <p class="pair-text">Confirmez ce code dans Portia, dans votre navigateur.</p>
+        <p class="pair-sub" id="pair-sub">Préparation du code…</p>
+        <div class="pair-actions">
+          <button class="btn ghost" id="btn-reopen">Rouvrir la page</button>
+          <button class="btn secondary" id="btn-cancel">Annuler</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Relié -->
+    <section class="screen" id="screen-linked" hidden>
+      <div class="status" id="status">
+        <span class="dot" id="status-dot"></span>
+        <span id="status-text"></span>
+      </div>
+      <p class="notice" id="notice-linked" hidden></p>
+
+      <div class="block">
+        <div class="block-head">
+          <h2>Dossiers autorisés</h2>
+          <span class="count" id="folder-count"></span>
+        </div>
+        <p class="block-help" id="folders-empty">Portia ne peut agir que dans ces dossiers. Pour l’instant, aucun n’est autorisé.</p>
+        <ul class="folders" id="folders"></ul>
+        <p class="field-error" id="folder-error" hidden></p>
+        <button class="btn secondary wide" id="btn-add">Ajouter un dossier</button>
+      </div>
+
+      <div class="block">
+        <div class="block-head">
+          <h2>Activité</h2>
+        </div>
+        <p class="block-help" id="activity-empty">Aucune action pour l’instant.</p>
+        <ul class="activity" id="activity"></ul>
+      </div>
+
+      <footer class="foot">
+        <button class="link" id="btn-unlink">Délier cet ordinateur</button>
+        <span class="version" id="version"></span>
+      </footer>
+    </section>
+  </main>
+
+  <!-- Confirmation : délier -->
+  <div class="layer" id="confirm-unlink" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="unlink-title">
+      <h2 id="unlink-title">Délier cet ordinateur ?</h2>
+      <p>Portia ne pourra plus rien faire sur cet ordinateur. Vous pourrez le relier à nouveau plus tard.</p>
+      <div class="sheet-actions">
+        <button class="btn secondary" id="unlink-no">Annuler</button>
+        <button class="btn danger" id="unlink-yes">Délier</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Demande d'accord -->
+  <div class="layer approval-layer" id="approval" hidden>
+    <div class="approval" role="alertdialog" aria-modal="true" aria-labelledby="ap-title">
+      <p class="eyebrow">Demande d’accord</p>
+      <h2 id="ap-title"></h2>
+      <dl class="facts">
+        <div id="ap-conv-row"><dt>Conversation</dt><dd id="ap-conv"></dd></div>
+        <div id="ap-path-row"><dt>Fichier</dt><dd class="mono" id="ap-path"></dd></div>
+        <div id="ap-cwd-row"><dt>Dossier</dt><dd class="mono" id="ap-cwd"></dd></div>
+      </dl>
+      <p class="warn" id="ap-replaces" hidden>Ce fichier existe déjà : son contenu sera remplacé.</p>
+      <p class="pre-label" id="ap-pre-label"></p>
+      <pre class="pre" id="ap-pre"></pre>
+      <p class="countdown" id="ap-countdown"></p>
+      <div class="approval-actions">
+        <button class="btn secondary" id="ap-refuse">Refuser</button>
+        <button class="btn primary" id="ap-allow">Autoriser</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
