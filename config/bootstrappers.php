@@ -54,6 +54,7 @@ return [
     AiModuleBootstrapper::class,
     \AgentWork\Infrastructure\AgentWorkModuleBootstrapper::class,
     McpModuleBootstrapper::class, // after Ai: attaches to its tool collection
+    \Companion\Infrastructure\CompanionModuleBootstrapper::class, // after Ai: offers the Chat a tool
     ImportModuleBootstrapper::class,
     StatModuleBootstrapper::class,
     WorkFolderModuleBootstrapper::class,
