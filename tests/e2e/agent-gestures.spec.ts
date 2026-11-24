@@ -63,8 +63,13 @@ test('A folder opens a chat with itself joined', async ({ page, baseURL }) => {
 
   await page.goto(`/app/work-folders/${folder.id}`);
   // « Discuss » is the first entry of « Create » since 23/11 (one menu per zone).
-  await page.getByTestId('project-create').locator('button').first().click();
-  await page.locator('[data-testid="project-create"] [data-hotkey="D"]').click();
+  // The menu opens once Alpine holds the page: click again until its first entry shows.
+  const discuss = page.locator('[data-testid="project-create"] [data-hotkey="D"]');
+  await expect(async () => {
+    if (!(await discuss.isVisible())) await page.getByTestId('project-create').locator('button').first().click();
+    await expect(discuss).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await discuss.click();
   await page.waitForURL((url) => url.pathname === '/app/chat' && url.searchParams.get('work_folder_id') === folder.id);
   await expect(page.getByText(name).first()).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: 'test-results/agent-gestes/4-discuter.png' });
