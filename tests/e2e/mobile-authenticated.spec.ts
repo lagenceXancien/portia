@@ -142,6 +142,8 @@ test.describe.serial('parcours mobile authentifié', () => {
 
   // Yves, 11/11: the redesigned Folders, My tasks and Processes screens, on a phone, nothing beyond the screen's edge.
   test('les dossiers, mes tâches et les processus tiennent dans un écran de téléphone', async ({ page, baseURL }) => {
+    // Eight screens, each waiting for the network to settle: 16-30 s apiece on the bench (24/11).
+    test.setTimeout(240_000);
     const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
     const post = async (url: string, data: object) => {
       const response = await page.request.post(url, { headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf }, data });
