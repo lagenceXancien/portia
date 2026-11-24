@@ -79,6 +79,7 @@ final class CompanionDeviceRequestHandler implements RequestHandlerInterface
                 is_string($body['version'] ?? null) ? $body['version'] : '',
                 self::paths($body['folders'] ?? null),
                 self::paths($body['rules'] ?? null),
+                self::paths($body['places'] ?? null),
             );
 
             return new JsonResponse([

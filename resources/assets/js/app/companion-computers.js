@@ -103,12 +103,48 @@ export function companionComputers(strings) {
             }
         },
 
+        /**
+         * The explorer (Yves, 24/11: folders are chosen in Portia). It walks the computer's folders through the
+         * app, which never lists nor adds a system folder, whatever is asked.
+         */
+        explorer: null,
+
         async addFolder(device) {
-            const outcome = await this.ask(device, 'pick_folder');
+            this.explorer = { deviceId: device.id, path: null, parent: null, entries: [], loading: true, error: null };
+            await this.browse(device, null);
+        },
+
+        closeExplorer() {
+            this.explorer = null;
+        },
+
+        async browse(device, path) {
+            this.explorer = { ...this.explorer, loading: true, error: null };
+            const outcome = await this.ask(device, 'browse', path ? { path } : {});
+            if (!this.explorer) { return; }
+            if (outcome?.status === 'done') {
+                this.explorer = {
+                    ...this.explorer,
+                    loading: false,
+                    path: outcome.output.path,
+                    parent: outcome.output.parent,
+                    entries: outcome.output.entries || [],
+                };
+            } else {
+                this.explorer = { ...this.explorer, loading: false, error: outcome?.error || this.strings.no_answer };
+            }
+        },
+
+        async addHere(device) {
+            const path = this.explorer?.path;
+            if (!path) { return; }
+            this.explorer = { ...this.explorer, loading: true, error: null };
+            const outcome = await this.ask(device, 'add_folder', { path });
             if (outcome?.status === 'done') {
                 window.toast?.success(this.strings.folder_added);
-            } else if (outcome === null) {
-                window.toast?.error(this.strings.no_answer);
+                this.explorer = null;
+            } else if (this.explorer) {
+                this.explorer = { ...this.explorer, loading: false, error: outcome?.error || this.strings.no_answer };
             }
         },
 
