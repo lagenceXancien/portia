@@ -30,7 +30,11 @@ final class OnMyComputer extends AbstractTool implements ToolInterface
     /** The person's approval (two minutes on the computer) plus a command's own two minutes. */
     private const WAIT_SECONDS = 260;
 
-    public function __construct(private CompanionStore $store, private array $device)
+    /**
+     * @param list<array{path:string,label:string}> $projectFolders the computer folders filed in the conversation's
+     *   project; when there are some, they are the folders the Chat works in
+     */
+    public function __construct(private CompanionStore $store, private array $device, private array $projectFolders = [])
     {
     }
 
@@ -45,8 +49,11 @@ final class OnMyComputer extends AbstractTool implements ToolInterface
     {
         $folders = array_map(
             fn (array $f): string => '- ' . $f['label'] . ' : ' . $f['path'],
-            CompanionStore::folders($this->device)
+            $this->projectFolders !== [] ? $this->projectFolders : CompanionStore::folders($this->device)
         );
+        if ($this->projectFolders !== []) {
+            $folders[] = '(these are the folders of this project; work in them unless the user names another authorized folder)';
+        }
 
         $places = array_map(
             fn (array $f): string => '- ' . $f['label'] . ' : ' . $f['path'],

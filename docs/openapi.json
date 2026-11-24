@@ -25880,15 +25880,15 @@
                 }
             }
         },
-        "/library/transcriptions/{id}/passages": {
-            "post": {
-                "summary": "Meeting Passages",
+        "/companion/projects/{folder}/local-folders": {
+            "get": {
+                "summary": "Companion Project Folders",
                 "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-663030d1094bc4cd",
+                "operationId": "route-bd48b31be5ffd214",
                 "tags": [
                     "Route inventory"
                 ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Library\\MeetingPassagesRequestHandler",
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionProjectFoldersRequestHandler",
                 "x-avatawork-generated": true,
                 "security": [
                     {
@@ -25897,7 +25897,43 @@
                 ],
                 "parameters": [
                     {
-                        "name": "id",
+                        "name": "folder",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "post": {
+                "summary": "Companion Project Folders",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-7a31155297c503c9",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionProjectFoldersRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "folder",
                         "in": "path",
                         "required": true,
                         "schema": {
@@ -25918,15 +25954,15 @@
                 }
             }
         },
-        "/library/transcriptions/{id}/passages/remove": {
-            "post": {
-                "summary": "Remove Meeting Passage",
+        "/companion/projects/{folder}/local-folders/{id}": {
+            "delete": {
+                "summary": "Companion Project Folders",
                 "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-04230b2c62a973da",
+                "operationId": "route-229bac15ab2b1cf7",
                 "tags": [
                     "Route inventory"
                 ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Library\\RemoveMeetingPassageRequestHandler",
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionProjectFoldersRequestHandler",
                 "x-avatawork-generated": true,
                 "security": [
                     {
@@ -25934,6 +25970,14 @@
                     }
                 ],
                 "parameters": [
+                    {
+                        "name": "folder",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
                     {
                         "name": "id",
                         "in": "path",
@@ -25953,37 +25997,6 @@
                     "5XX": {
                         "description": "Server failure"
                     }
-                }
-            }
-        },
-        "/work-folders/task-title": {
-            "post": {
-                "summary": "Suggest Task Title",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
-                "operationId": "route-968c2f4c0134a4c8",
-                "tags": [
-                    "Route inventory"
-                ],
-                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\WorkFolders\\SuggestTaskTitleRequestHandler",
-                "x-avatawork-generated": true,
-                "security": [
-                    {
-                        "apikey-header-X-Api-Key": []
-                    }
-                ],
-                "responses": {
-                    "2XX": {
-                        "description": "Successful response"
-                    },
-                    "4XX": {
-                        "description": "Request rejected"
-                    },
-                    "5XX": {
-                        "description": "Server failure"
-                    }
-                },
-                "x-avatawork-fields": {
-                    "text": "required|string"
                 }
             }
         }
