@@ -52574,3 +52574,6 @@ msgstr "Changer d'Agent"
 
 msgid "Remove the Agent"
 msgstr "Retirer l'Agent"
+
+msgid "This project"
+msgstr "Ce projet"

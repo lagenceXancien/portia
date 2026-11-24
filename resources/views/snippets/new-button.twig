@@ -128,7 +128,7 @@
 					{% set off = item.url in plan_off %}
 					{% set key = {'/app/imagine': 'image', '/app/video': 'video', '/app/composer': 'music', '/app/voiceover': 'voiceover', '/app/transcriber': 'meeting'}[item.url] ?? item.url|split('/')|last %}
 					<a href="{{ item.url|trim('/', 'left') }}" data-new-offer="{{ key }}" class="flex flex-col gap-[7px] items-center px-1 pt-2.5 pb-[9px] text-xs leading-tight text-center rounded-tile hover:bg-intermediate {{ off ? 'opacity-40' : '' }}" @click="avataNewOffer('{{ key }}', $event) || (open = false)"{% if off %} x-tooltip.raw="{{ __('Not included in your plan') }}"{% endif %}>
-						<span class="grid place-items-center text-white rounded-[11px] size-[38px] bg-black from-black to-black bg-linear-to-br" style="--tw-gradient-from: {{ item.from ?? item.to ?? '#3f4246' }}; --tw-gradient-to: {{ item.to ?? item.from ?? '#3f4246' }}">
+						<span class="grid place-items-center rounded-[11px] size-[38px] bg-intermediate text-content">
 							{% if item.iconType.value == 'include' %}{% include item.icon %}{% elseif item.iconType.value == 'ti' %}<i class="text-[19px] ti ti-{{ item.icon }}"></i>{% elseif item.iconType.value == 'src' %}<img src="{{ item.icon }}" alt="" class="size-5">{% endif %}
 						</span>
 						<span>{{ p__('nav', item.label) }}</span>
@@ -136,7 +136,7 @@
 				{% endfor %}
 				{% if writer_on %}
 					<a href="app/editor" data-new-offer="document" class="flex flex-col gap-[7px] items-center px-1 pt-2.5 pb-[9px] text-xs leading-tight text-center rounded-tile hover:bg-intermediate" @click="avataNewOffer('document', $event) || (open = false)">
-						<span class="grid place-items-center rounded-[11px] size-[38px] bg-button text-button-content"><i class="text-[19px] ti ti-file-text"></i></span>
+						<span class="grid place-items-center rounded-[11px] size-[38px] bg-intermediate text-content"><i class="text-[19px] ti ti-file-text"></i></span>
 						<span>{{ p__('button', 'Document') }}</span>
 					</a>
 				{% endif %}
