@@ -87,7 +87,7 @@
 					{# The owner first: who it belongs to. Drawn once the state is there, so the avatar gets its initials. #}
 					<template x-if="state?.owner">
 					<div class="flex gap-4 items-center box">
-						<x-avatar :title="state?.owner?.name || state?.owner?.email || ''" :src="state?.owner?.avatar"></x-avatar>
+						<x-avatar :title="state?.owner?.name || state?.owner?.email || ''"></x-avatar>
 						<div class="min-w-0 grow">
 							<div class="font-bold truncate" x-text="state?.owner?.name || state?.owner?.email || ''"></div>
 							<div class="text-xs truncate text-content-dimmed" x-text="state?.owner?.email || ''"></div>
