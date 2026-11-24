@@ -54,7 +54,7 @@ test('Seedance 2.5: @video1 is a tag, the thumbnail reads @Video1, the request h
     await editor.click();
     await page.keyboard.type('The pose of @video1 ');
     // The tag is styled as a tag, not left as plain text.
-    await expect(editor.locator('[data-tag], .composer-tag, mark, span').filter({ hasText: '@video1' }).first()).toBeVisible();
+    await expect(editor.locator('.composer-tag').filter({ hasText: '@video1' }).first()).toBeVisible();
 
     await page.evaluate(`${data}.submit(document.querySelector('form'))`);
     await expect.poll(() => sent).not.toBeNull();
