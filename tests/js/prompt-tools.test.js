@@ -53,6 +53,17 @@ describe('prompt tools', () => {
         expect(s.canUndoPrompt()).toBe(false);
     });
 
+    it('puts the focus back on the field after Undo', async () => {
+        const focus = vi.fn();
+        const s = studio('a red fox', { prompt: { replaceText: vi.fn(), focus } });
+        api.post.mockResolvedValue({ data: { prompt: 'A red fox at dawn' } });
+        await s.enhance();
+
+        s.undoPrompt();
+
+        expect(focus).toHaveBeenCalledTimes(1);
+    });
+
     it('Surprise me on an empty field remembers an empty prompt', async () => {
         const s = studio(null, { prompt: { replaceText: vi.fn() } });
         api.post.mockResolvedValue({ data: { prompt: 'A lighthouse' } });
