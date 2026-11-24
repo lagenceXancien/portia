@@ -1,5 +1,14 @@
-{# The editor's entries in the head bar "…" menu: export the text, and go
-   back to the work folder the document belongs to. #}
+{# The editor's entries in the head bar "…" menu: share (out of the bar, one menu per zone, 24/11), export the
+   text, and go back to the work folder the document belongs to. #}
+<template x-if="!menu.is_temporary">
+	<li>
+		<button type="button" class="menu-item" @click="share(menu)" data-testid="editor-share">
+			<i class="ti ti-share-2"></i>
+			{{ p__('button', 'Share') }}
+		</button>
+	</li>
+</template>
+
 <li>
 	<button type="button" class="menu-item" @click="closeMenu(); copyMarkdown()">
 		<i class="ti ti-copy"></i>

@@ -53,10 +53,13 @@
 		</button>
 
 		{# One menu for the document (Yves, 23/11, « one menu per zone »): its activity, the Routines of this page and
-		   the resolved comments, the two lists as sub-menus with a way back. Undo, redo and Comment stay visible. #}
+		   the resolved comments, the two lists as sub-menus with a way back; with neither, the button opens the activity at once. Undo,
+		   redo and Comment stay visible. #}
 		<div class="relative" x-data="{ docMenu: false, docSub: null }" @click.outside="docMenu = false" @keydown.escape.window="docMenu = false">
-			<button type="button" class="{{ icon_button }}" aria-haspopup="menu" :aria-expanded="docMenu.toString()" aria-label="{{ __('Document') }}" x-tooltip.raw="{{ __('Document') }}" data-testid="editor-document-menu"
-				@click="docSub = null; docMenu = !docMenu">
+			<button type="button" class="{{ icon_button }}" aria-haspopup="menu" :aria-expanded="docMenu.toString()" data-testid="editor-document-menu"
+				:aria-label="pageRoutines.length || resolvedComments.length ? {{ __('Document')|json_encode|e('html_attr') }} : {{ p__('heading', 'Activity')|json_encode|e('html_attr') }}"
+				x-tooltip="pageRoutines.length || resolvedComments.length ? {{ __('Document')|json_encode|e('html_attr') }} : {{ p__('heading', 'Activity')|json_encode|e('html_attr') }}"
+				@click="if (!pageRoutines.length && !resolvedComments.length) { docMenu = false; openActivity(); return } docSub = null; docMenu = !docMenu">
 				<i class="text-xl ti ti-file-description"></i>
 			</button>
 
