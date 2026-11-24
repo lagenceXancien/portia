@@ -56,7 +56,9 @@ test.describe('video studio: no sound left behind', () => {
             page.on('pageerror', error => errors.push(error.message));
             await openResult(page);
             await page.locator(fullSize).click();
-            await expect(page.locator('x-preview.open')).toBeVisible();
+            // The viewer is a lazy chunk: on a cold single-threaded bench its first fetch queues behind
+            // the studio's API calls and can take more than the default 5 s.
+            await expect(page.locator('x-preview.open')).toBeVisible({ timeout: 20_000 });
             // The page player is silent behind the viewer; play the viewer's own.
             expect(await playing(page, 'video[data-creation-player]')).toBe(false);
             await startPlaying(page, 'x-preview video');

@@ -96,8 +96,15 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-    Alpine.$data(document.querySelector('main')).activeTab = null;
-    await Alpine.nextTick();
+    // x-show hides and shows on a later animation frame: let a pending hide land before
+    // showing again, or jsdom can run the hide after the show and leave the result hidden.
+    const result = () => document.querySelector('main [x-show="!activeTab"]').style.display;
+    const studioData = Alpine.$data(document.querySelector('main'));
+    if (studioData.activeTab) {
+        await vi.waitFor(() => expect(result()).toBe('none'));
+    }
+    studioData.activeTab = null;
+    await vi.waitFor(() => expect(result()).toBe(''));
     vi.restoreAllMocks();
 });
 
@@ -139,11 +146,25 @@ describe('the Video Studio result player (video.twig + mixin)', () => {
         await vi.waitFor(() => expect(document.querySelector('main [x-show="!activeTab"]').style.display).toBe('none'));
 
         paused.length = 0;
+        // jsdom never plays, so `video.paused` is always true: watch play() itself.
+        const play = vi.spyOn(window.HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve());
         Alpine.$data(document.querySelector('main')).closeTab();
         await Alpine.nextTick();
         await vi.waitFor(() => expect(document.querySelector('main [x-show="!activeTab"]').style.display).toBe(''));
         // Closing the tab restarts nothing.
-        expect(video.paused).toBe(true);
+        expect(play).not.toHaveBeenCalled();
+    });
+
+    it('the same tab button clicked again closes the tab without restarting the player', async () => {
+        const play = vi.spyOn(window.HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve());
+
+        button('Community').click();
+        await vi.waitFor(() => expect(document.querySelector('main [x-show="!activeTab"]').style.display).toBe('none'));
+        button('Community').click();
+        await vi.waitFor(() => expect(document.querySelector('main [x-show="!activeTab"]').style.display).toBe(''));
+
+        expect(Alpine.$data(document.querySelector('main')).activeTab).toBe(null);
+        expect(play).not.toHaveBeenCalled();
     });
 
     it('pauses every marked player, not only the first', () => {
@@ -213,5 +234,67 @@ describe('a control inside a nested component', () => {
         expect(paused).toContain(root.querySelector('video'));
         Alpine.destroyTree(root);
         root.remove();
+    });
+});
+
+// The callers that lost their own pause (bc8264b4): the composer reference thumbnails and the
+// details sidebar thumbnails open the real viewer, which must silence the page player itself.
+describe('the other viewer openers, with the real viewer', () => {
+    let controller;
+    let pagePlayer;
+
+    beforeAll(() => {
+        class CallersPreview extends PreviewElement {}
+        customElements.define('x-preview-callers', CallersPreview);
+        const el = document.createElement('x-preview-callers');
+        document.body.appendChild(el);
+        controller = new PreviewController(el);
+        Alpine.magic('insights', () => ({ generationParams: () => [] }));
+    });
+
+    beforeEach(() => {
+        window.preview = controller;
+        pagePlayer = document.createElement('video');
+        pagePlayer.setAttribute('data-creation-player', '');
+        document.body.appendChild(pagePlayer);
+    });
+
+    afterEach(() => {
+        controller.close();
+        pagePlayer.remove();
+    });
+
+    it('a composer reference thumbnail (previewReference) pauses the page player', async () => {
+        const { modelParamBindings } = await import('../../resources/assets/js/app/model-params.js');
+        const { previewReference } = modelParamBindings();
+
+        // No studio mixin in `this`: the composer does not carry pauseCreationPlayback.
+        previewReference.call({}, { item: { file: { src: 'https://cdn.test/r.png', type: 'image', title: 'r' } }, slot: {} });
+
+        expect(controller.el.classList.contains('open')).toBe(true);
+        expect(paused).toContain(pagePlayer);
+    });
+
+    it('a details sidebar thumbnail (generation-params.twig) pauses the page player', async () => {
+        Alpine.data('plainDetails', () => ({ init() {}, item: { input_files: [{ url: 'https://cdn.test/ref.png', size: 10, meta: { name: 'ref' } }], params: {} } }));
+        const root = document.createElement('section');
+        root.innerHTML = `<div x-data="plainDetails">${untwig(read('resources/views/snippets/details/generation-params.twig'))}</div>`;
+        document.body.appendChild(root);
+        await Alpine.nextTick();
+        await Alpine.nextTick();
+
+        root.querySelector('button img').closest('button').click();
+
+        expect(controller.el.classList.contains('open')).toBe(true);
+        expect(paused).toContain(pagePlayer);
+        Alpine.destroyTree(root);
+        root.remove();
+    });
+
+    it('"Open in full size" in the studio, with the real viewer, leaves the result paused', () => {
+        button('Open in full size').click();
+
+        expect(controller.el.classList.contains('open')).toBe(true);
+        expect(paused).toContain(player());
     });
 });
