@@ -1,0 +1,115 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Presentation\RequestHandlers\Api\Companion;
+
+use Companion\Infrastructure\CompanionStore;
+use DateTimeImmutable;
+use Easy\Http\Message\RequestMethod;
+use Easy\Http\Message\StatusCode;
+use Easy\Router\Attributes\Middleware;
+use Easy\Router\Attributes\Route;
+use Presentation\Middlewares\ExceptionMiddleware;
+use Presentation\Response\EmptyResponse;
+use Presentation\Response\JsonResponse;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Ramsey\Uuid\Uuid;
+
+/**
+ * What a linked computer calls with its token: say hello, wait for work, hand back a result, unlink itself.
+ *
+ * The computer only ever calls out (long polling), so nothing on it listens and no tunnel is needed.
+ */
+#[Middleware(ExceptionMiddleware::class)]
+#[Route(path: '/api/companion/hello', method: RequestMethod::POST)]
+#[Route(path: '/api/companion/actions/next', method: RequestMethod::GET)]
+#[Route(path: '/api/companion/actions/[uuid:id]/result', method: RequestMethod::POST)]
+#[Route(path: '/api/companion/device', method: RequestMethod::DELETE)]
+final class CompanionDeviceRequestHandler implements RequestHandlerInterface
+{
+    /** Held under the usual proxy timeouts; the computer asks again straight away. */
+    private const WAIT_SECONDS = 25;
+
+    public function __construct(private CompanionStore $store)
+    {
+    }
+
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        $token = preg_match('/\ABearer[ \t]+(\S+)\z/Di', $request->getHeaderLine('Authorization'), $match) === 1 ? $match[1] : '';
+        $device = $this->store->deviceByToken($token);
+        if ($device === null) {
+            return new JsonResponse(['message' => 'This computer is no longer linked.'], StatusCode::UNAUTHORIZED, ['Cache-Control' => 'no-store']);
+        }
+
+        $path = $request->getUri()->getPath();
+        $body = json_decode((string) $request->getBody(), true);
+        $body = is_array($body) ? $body : [];
+
+        if ($request->getMethod() === 'DELETE') {
+            $this->store->forget($device['id']);
+
+            return new EmptyResponse();
+        }
+
+        if (str_ends_with($path, '/hello')) {
+            $folders = [];
+            foreach (is_array($body['folders'] ?? null) ? array_slice($body['folders'], 0, 50) : [] as $folder) {
+                if (is_array($folder) && is_string($folder['path'] ?? null) && trim($folder['path']) !== '') {
+                    $folders[] = [
+                        'path' => mb_substr(trim($folder['path']), 0, 500),
+                        'label' => mb_substr(trim(is_string($folder['label'] ?? null) ? $folder['label'] : basename($folder['path'])), 0, 80),
+                    ];
+                }
+            }
+            $this->store->hello(
+                $device,
+                is_string($body['name'] ?? null) ? $body['name'] : '',
+                is_string($body['version'] ?? null) ? $body['version'] : '',
+                $folders
+            );
+
+            return new JsonResponse([
+                'device' => ['id' => Uuid::fromBytes($device['id'])->toString(), 'name' => (string) $device['name']],
+                'account' => ['name' => $this->store->accountName($device['user_id'])],
+            ], StatusCode::OK, ['Cache-Control' => 'no-store']);
+        }
+
+        if (str_ends_with($path, '/next')) {
+            set_time_limit(self::WAIT_SECONDS + 15);
+            $until = microtime(true) + self::WAIT_SECONDS;
+            do {
+                $action = $this->store->claimNext($device);
+                if ($action !== null) {
+                    return new JsonResponse([
+                        'id' => Uuid::fromBytes($action['id'])->toString(),
+                        'kind' => (string) $action['kind'],
+                        'params' => json_decode((string) $action['params'], true) ?: (object) [],
+                        'asked_at' => (new DateTimeImmutable((string) $action['created_at']))->format(DATE_ATOM),
+                        'conversation' => ['title' => (string) $action['conversation_title']],
+                    ], StatusCode::OK, ['Cache-Control' => 'no-store']);
+                }
+                usleep(700_000);
+            } while (microtime(true) < $until && connection_status() === CONNECTION_NORMAL);
+            // Still seen: the Chat knows the computer is there.
+            $this->store->deviceByToken($token);
+
+            return new EmptyResponse(StatusCode::NO_CONTENT, ['Cache-Control' => 'no-store']);
+        }
+
+        $done = $this->store->finish(
+            $device,
+            (string) $request->getAttribute('id'),
+            is_string($body['status'] ?? null) ? $body['status'] : '',
+            is_array($body['output'] ?? null) ? $body['output'] : null,
+            is_string($body['error'] ?? null) ? mb_substr($body['error'], 0, 2000) : null,
+        );
+
+        return $done
+            ? new JsonResponse(['ok' => true], StatusCode::OK, ['Cache-Control' => 'no-store'])
+            : new JsonResponse(['message' => 'This action is not waiting for a result.'], StatusCode::CONFLICT, ['Cache-Control' => 'no-store']);
+    }
+}
