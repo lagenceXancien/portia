@@ -395,20 +395,50 @@ export function chat() {
             return matches[Math.min(this.mentionIndex, matches.length - 1)];
         },
 
-        /** « @Rap » en fin de saisie propose les Agents, comme chez Atoms (25/09). */
+        /**
+         * « @Rap » en fin de saisie propose les Agents, comme chez Atoms (25/09), puis les dossiers de mon ordinateur
+         * rangés dans le projet de la conversation (24/11) : le Chat les connaît déjà, la mention dit lequel.
+         */
         mentionMatches() {
-            if (!this.showsAgentControls()) return [];
             const typed = /(?:^|\s)@([\p{L}\p{N}_-]*)$/u.exec(this.prompt || '');
             if (!typed) return [];
             const query = typed[1].toLocaleLowerCase();
-            return this.agents.filter(agent => agent.name.toLocaleLowerCase().includes(query)).slice(0, 6);
+            const agents = this.showsAgentControls()
+                ? this.agents.filter(agent => agent.name.toLocaleLowerCase().includes(query)).slice(0, 6)
+                : [];
+            const folders = this.projectLocalFolders()
+                .filter(folder => folder.available && folder.label.toLocaleLowerCase().includes(query))
+                .map(folder => ({ id: 'local-' + folder.id, name: folder.label, role: folder.device_name, folder }));
+            return [...agents, ...folders].slice(0, 8);
         },
 
-        /** La mention choisit l'Agent, comme le menu, et s'efface du texte. */
-        pickMention(agent) {
-            this.chooseAgent(agent.id);
+        /** The project's folders on my computers, read once per project (24/11). */
+        localFolders: [],
+        localFoldersFor: null,
+
+        projectLocalFolders() {
+            const projectId = this.workFolderId || this.conversation?.meta?.work_folder_id || null;
+            if (projectId !== this.localFoldersFor) {
+                this.localFoldersFor = projectId;
+                this.localFolders = [];
+                if (projectId) {
+                    api.get(`/companion/projects/${projectId}/local-folders`, {}, { errorHandler: false })
+                        .then(response => { if (this.localFoldersFor === projectId) this.localFolders = response.data?.data || []; })
+                        .catch(() => {});
+                }
+            }
+            return this.localFolders;
+        },
+
+        /** La mention choisit l'Agent, comme le menu, et s'efface du texte ; un dossier reste écrit, « @DOSSIER TEST ». */
+        pickMention(item) {
             this.mentionIndex = 0;
-            this.prompt = (this.prompt || '').replace(/@[\p{L}\p{N}_-]*$/u, '');
+            if (item.folder) {
+                this.prompt = (this.prompt || '').replace(/@[\p{L}\p{N}_-]*$/u, '@' + item.folder.label + ' ');
+            } else {
+                this.chooseAgent(item.id);
+                this.prompt = (this.prompt || '').replace(/@[\p{L}\p{N}_-]*$/u, '');
+            }
             this.$nextTick(() => this.$refs.prompt?.focus());
         },
 
