@@ -10,7 +10,9 @@
 //   POST /dev/refuse-next-pairing                      -> the next pairing ends with 410 refused
 //   POST /dev/decision {id, decision}                  -> decision given in Portia for an action:
 //                                                         "approved" | "refused" | "always_folder" | "conversation_hour" | null
-// Actions pushed keep params.summary and conversation {id, title} as given.
+// Actions pushed keep params.summary and conversation {id, title} as given; any kind is
+// accepted (browse, add_folder, pick_folder, remove_folder, remove_rule, undo, reveal…).
+// GET /dev/state shows every hello (folders, rules, places).
 // Pairings auto-approve on the third poll (two 202 answers first; APPROVE_AFTER=n to change).
 
 import http from "node:http";

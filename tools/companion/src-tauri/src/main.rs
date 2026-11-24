@@ -5,6 +5,7 @@ mod actions;
 mod api;
 mod app;
 mod guard;
+mod places;
 mod store;
 
 fn main() {

@@ -56,7 +56,10 @@ const credentialExists = () => {
 };
 
 // ---------------------------------------------------------------- fixture
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "portia-e2e-"));
+// Not under %TEMP%: that is inside AppData, which can never be added (0.4 hard rule).
+const fixtureRoot = process.env.E2E_ROOT || "C:\\tmp";
+fs.mkdirSync(fixtureRoot, { recursive: true });
+const tmp = fs.mkdtempSync(path.join(fixtureRoot, "portia-e2e-"));
 const allowed = path.join(tmp, "Clients");
 const outside = path.join(tmp, "Secret");
 fs.mkdirSync(path.join(allowed, "Dossier A"), { recursive: true });
@@ -112,7 +115,7 @@ try {
   ok(credentialExists(), "token stored in Windows Credential Manager");
   if (hello) {
     const b = hello.body;
-    ok(b.platform === "windows" && b.version === "0.3.0" && !!b.name, "hello carries name, platform, version", b.name);
+    ok(b.platform === "windows" && b.version === "0.4.0" && !!b.name, "hello carries name, platform, version", b.name);
     ok(b.folders.length === 1 && b.folders[0].label === "Clients", "hello carries the authorized folder", b.folders[0]?.path);
   }
 
@@ -245,10 +248,47 @@ try {
     (r) => r.status === "refused", { conversation: { title: "Sans id" }, during: decide("refused") });
   ok((await polls(k4.id)) > 0, "decision asked again");
 
+  // ---------------------------------------------- explorer of this PC + add_folder (0.4)
+  const realTmp = fs.realpathSync.native(tmp);
+  const projets = path.join(tmp, "Projets");
+  for (const d of ["Projets\\B dossier", "Projets\\a dossier", "Projets\\Caché", "Attente", "Refus", "Accord"]) fs.mkdirSync(path.join(tmp, d), { recursive: true });
+  execFileSync("attrib", ["+h", path.join(projets, "Caché")]);
+  execFileSync("cmd", ["/C", "mklink", "/J", path.join(projets, "Lien"), "C:\\Windows"]); // junction into a forbidden folder
+  const home = os.homedir();
+  const places = (await lastHello()).places || [];
+  ok(places.some((p) => p.label === "Documents") && places.some((p) => p.path.toLowerCase() === fs.realpathSync.native(home).toLowerCase()),
+    "hello carries the known places", places.map((p) => p.label).join(", "));
+  await run("browse", {}, "browse at the roots: places then drives, no system drive root", (r) =>
+    r.status === "done" && r.output.path === null && r.output.parent === null &&
+    r.output.entries[0].kind === "place" && r.output.entries.some((e) => e.name === "Documents") &&
+    !r.output.entries.some((e) => e.path.toLowerCase() === "c:\\") && r.output.entries.filter((e) => e.kind === "drive").every((e) => /^[A-Z]:\\$/.test(e.path)));
+  await run("browse", { path: projets }, "browse a folder: subfolders sorted, hidden and junction skipped", (r) =>
+    r.status === "done" && JSON.stringify(r.output.entries.map((e) => e.name)) === JSON.stringify(["a dossier", "B dossier"]) &&
+    r.output.entries.every((e) => e.kind === "folder") && r.output.parent.toLowerCase() === realTmp.toLowerCase() && r.output.truncated === false);
+  for (const [p, label] of [["C:\\Windows", "Windows"], ["C:\\Program Files", "Program Files"], [path.join(home, "AppData"), "AppData"], ["C:\\", "system drive root"], [path.join(projets, "Lien"), "junction to C:\\Windows"]]) {
+    await run("browse", { path: p }, `browse refused: ${label}`, (r) => r.status === "failed" && r.error === "Ce dossier ne peut pas être ouvert.");
+  }
+  await run("browse", { path: "C:\\Users" }, "browse C:\\Users lists only this profile", (r) =>
+    r.status === "done" && r.output.entries.length === 1 && r.output.entries[0].path.toLowerCase() === fs.realpathSync.native(home).toLowerCase());
+
+  const a1 = await run("add_folder", { path: path.join(projets, "a dossier"), confirmed: true }, "add_folder confirmed: added at once",
+    (r) => r.status === "done" && r.output.label === "a dossier");
+  ok((await polls(a1.id)) === 0 && (await lastHello()).folders.some((f) => f.label === "a dossier"), "no decision asked, hello sent");
+  await run("add_folder", { path: path.join(tmp, "Accord"), summary: "Autoriser le dossier Accord" }, "add_folder approved in Portia",
+    (r) => r.status === "done" && config().folders.some((f) => f.label === "Accord"), { during: decide("approved") });
+  await run("add_folder", { path: path.join(tmp, "Refus") }, "add_folder refused in Portia",
+    (r) => r.status === "refused" && r.error === refusedInPortia && !config().folders.some((f) => f.label === "Refus"), { during: decide("refused") });
+  for (const [p, label] of [["C:\\Windows", "Windows"], ["C:\\Program Files (x86)", "Program Files (x86)"], [path.join(home, "AppData", "Roaming"), "AppData"], ["C:\\", "drive root"], ["C:\\Users", "C:\\Users"], [path.join(projets, "Lien"), "junction to C:\\Windows"]]) {
+    const r = await run("add_folder", { path: p, confirmed: true }, `add_folder forbidden: ${label}`, (r) => r.status === "failed" && r.error.startsWith("Ce dossier ne peut pas être ajouté"));
+    if (r) ok((await polls(r.id)) === 0, `…without asking Portia (${label})`);
+  }
+  await run("add_folder", { path: path.join(projets, "a dossier"), confirmed: true }, "add_folder twice: already authorized", (r) => r.status === "failed" && r.error === "Ce dossier est déjà autorisé.");
+  await run("add_folder", { path: path.join(allowed, "Dossier A"), confirmed: true }, "add_folder inside an authorized folder: already authorized", (r) => r.status === "failed" && r.error === "Ce dossier est déjà autorisé.");
+
   // nobody answers
   const t0 = Date.now();
-  await run("write_file", { path: path.join(devis, "attente.md"), content: "x", overwrite: false }, "no decision for 120 s: refused",
-    (r) => r.status === "refused" && r.error === "Personne n'a répondu dans Portia." && Date.now() - t0 >= 118000 && !fs.existsSync(path.join(devis, "attente.md")),
+  await run("add_folder", { path: path.join(tmp, "Attente") }, "add_folder with no decision for 120 s: refused",
+    (r) => r.status === "refused" && r.error === "Personne n'a répondu dans Portia." && Date.now() - t0 >= 118000 && !config().folders.some((f) => f.label === "Attente"),
     { during: async () => { console.log("      (waiting 120 s…)"); await sleep(119000); } });
 
   // undo

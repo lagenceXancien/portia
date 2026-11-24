@@ -8,6 +8,7 @@
 use crate::actions;
 use crate::api::{self, ApiError, PairingPoll, ResultError};
 use crate::guard::{display, Guard};
+use crate::places;
 use crate::store::{self, Activity, Config, Folder, Paths};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -395,6 +396,10 @@ fn hello_body(config: &Config) -> Value {
         "version": env!("CARGO_PKG_VERSION"),
         "folders": config.folders,
         "rules": rules,
+        "places": places::places()
+            .into_iter()
+            .map(|(label, path)| json!({ "label": label, "path": path }))
+            .collect::<Vec<_>>(),
     })
 }
 
@@ -549,6 +554,12 @@ async fn handle_action(app: &AppHandle, generation: u64, action: api::Action) {
         "write_file" => (param("path"), run_write(app, generation, &action, &guard, &folders).await),
         "run_command" => (param("command"), run_command(app, generation, &action, &guard, conv_id).await),
         "pick_folder" => (String::new(), pick_folder(app).await.into()),
+        "browse" => {
+            let raw = Some(param("path")).filter(|p| !p.is_empty());
+            let target = raw.clone().unwrap_or_default();
+            (target, blocking(move || places::browse(raw.as_deref(), &places::SystemDirs::detect())).await.into())
+        }
+        "add_folder" => (param("path"), add_folder(app, generation, &action).await.into()),
         "remove_folder" => (param("path"), remove_folder(app, &param("path")).await.into()),
         "remove_rule" => (param("path"), remove_rule(app, &param("path")).await.into()),
         "undo" => (param("action_id"), from_result(undo(app, &param("action_id")).await).into()),
@@ -759,11 +770,53 @@ async fn native_folder_picker(app: &AppHandle) -> Option<PathBuf> {
     picked.and_then(|p| p.into_path().ok())
 }
 
+/// A folder chosen in Portia's explorer of this computer. Checked here first
+/// (hard rule, already authorized), then approved in Portia unless the
+/// person clicked it themselves on the « My computers » page (`confirmed`).
+async fn add_folder(app: &AppHandle, generation: u64, action: &api::Action) -> Outcome {
+    let raw = action.params.get("path").and_then(Value::as_str).unwrap_or("");
+    let Some(path) = places::canonical_folder(raw) else {
+        return Outcome::Failed("Ce dossier est introuvable.".into());
+    };
+    if let Err(e) = check_new_folder(app, &path) {
+        return Outcome::Failed(e);
+    }
+    let confirmed = action.params.get("confirmed").and_then(Value::as_bool) == Some(true);
+    if !confirmed {
+        if let Err(refusal) = wait_for_decision(app, generation, &action.id, &action.kind, false).await {
+            return Outcome::Refused(refusal);
+        }
+    }
+    match add_folder_path(app, &path) {
+        Ok(folder) => {
+            hello_now(app).await;
+            Outcome::Done(json!({ "path": folder.path, "label": folder.label }))
+        }
+        Err(e) => Outcome::Failed(e),
+    }
+}
+
+/// The hard local rule, then « already authorized » (same folder, or a
+/// folder inside one that is). `canonical` is a canonical folder path.
+fn check_new_folder(app: &AppHandle, canonical: &std::path::Path) -> Result<(), String> {
+    if places::forbidden(canonical, &places::SystemDirs::detect(), true) {
+        return Err(places::CANNOT_ADD.into());
+    }
+    let folders = core(app).inner.lock().unwrap().folder_paths();
+    if Guard::new(&folders).resolve(&display(canonical)).is_ok() {
+        return Err("Ce dossier est déjà autorisé.".into());
+    }
+    Ok(())
+}
+
 fn add_folder_path(app: &AppHandle, path: &std::path::Path) -> Result<Folder, String> {
     let canonical = std::fs::canonicalize(path).map_err(|_| "Ce dossier est introuvable.".to_string())?;
     if !canonical.is_dir() {
         return Err("Ce chemin n'est pas un dossier.".into());
     }
+    // Checked again here: also covers pick_folder, and anything that changed
+    // while Portia was deciding.
+    check_new_folder(app, &canonical)?;
     let shown = display(&canonical);
     let label = dunce::simplified(&canonical)
         .file_name()
