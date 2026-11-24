@@ -52851,3 +52851,35 @@ msgstr "Aucun ordinateur en ligne. Lancez l’application Portia sur votre ordin
 
 msgid "This folder is not authorized on the computer yet."
 msgstr "Ce dossier n’est pas encore autorisé sur l’ordinateur."
+msgid "The folder is in the project."
+msgstr "Le dossier est dans le projet."
+
+msgid "The folder could not be added to the project."
+msgstr "Le dossier n’a pas pu être ajouté au projet."
+
+msgid "Your computer did not answer. Is it on?"
+msgstr "Votre ordinateur n’a pas répondu. Est-il allumé ?"
+
+msgid "This folder is no longer authorized on :computer."
+msgstr "Ce dossier n’est plus autorisé sur :computer."
+
+msgid "Turn on :computer to open it."
+msgstr "Allumez :computer pour l’ouvrir."
+
+msgid "Remove from the project"
+msgstr "Retirer du projet"
+
+msgid "Remove from the project (it stays authorized on the computer)"
+msgstr "Retirer du projet (il reste autorisé sur l’ordinateur)"
+
+msgid "This folder is empty."
+msgstr "Ce dossier est vide."
+
+msgid "Only the first files are shown."
+msgstr "Seuls les premiers fichiers sont affichés."
+
+msgid "Only you see this folder: it is on your computer. Ask the Chat of the project to read or write in it."
+msgstr "Vous seul voyez ce dossier : il est sur votre ordinateur. Demandez au Chat du projet d’y lire ou d’y écrire."
+
+msgid "A folder of my computer"
+msgstr "Un dossier de mon ordinateur"
