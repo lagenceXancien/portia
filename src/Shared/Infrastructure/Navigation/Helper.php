@@ -98,6 +98,11 @@ class Helper
             $r->item('app.settings_nav.account', $item);
         }
 
+        // 24/11: the Portia app on the person's computer, linked here, lets the Chat work in its folders.
+        $item = new Item('/app/settings/computers', p__('nav', 'My computers'), 'device-laptop');
+        $item->description = p__('nav', 'Let the Chat work in folders on your computer');
+        $r->item('app.settings_nav.account', $item);
+
         $item = new Item('/app/settings/shortcuts', p__('nav', 'Shortcuts'), 'keyboard');
         $item->description = p__('nav', 'Keyboard shortcuts and which are active');
         $r->item('app.settings_nav.account', $item);
