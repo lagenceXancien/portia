@@ -27,7 +27,8 @@
 				@click.stop="filters.{{ key }} ? (filters.{{ key }} = '') : (menu = menu === '{{ key }}' ? null : '{{ key }}')"></i>
 			<span class="truncate max-w-40" x-text="filters.{{ key }} ? {{ value_label }} : `{{ label|e('js') }}`"></span>
 		</button>
-		<div class="overflow-y-auto w-72 menu menu-bl max-h-72" :data-open="menu === '{{ key }}'">
+		{# Opened toward the left: the chips sit at the right of the bar, by the task pane (24/11). #}
+		<div class="overflow-y-auto w-72 menu max-h-72" :data-open="menu === '{{ key }}'">
 			<ul>
 				<template x-for="choice in {{ choices }}" :key="{{ value_key }}">
 					<li>
