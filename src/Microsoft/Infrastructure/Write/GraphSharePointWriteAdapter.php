@@ -95,7 +95,7 @@ final class GraphSharePointWriteAdapter implements SharePointWriteAdapterInterfa
         try {
             $this->uploadSessions->retrieveForUse($operation->getWorkspace()->getId(), $operation)->use(
                 function (string $uploadUrl) use ($operation): void {
-                    $this->uploadUrls->assertAllowed($uploadUrl, $operation->getBinding()->getSite()->getHostname());
+                    $this->uploadUrls->assertAllowed($uploadUrl, $operation->getSite()->getHostname());
                     try {
                         $response = $this->http->request('DELETE', $uploadUrl, [
                             'timeout' => 10,
@@ -185,7 +185,7 @@ final class GraphSharePointWriteAdapter implements SharePointWriteAdapterInterfa
             ]], JSON_THROW_ON_ERROR);
             $session = $this->graph->request($context, GraphCapability::WRITE, new GraphRequest(
                 'POST',
-                '/v1.0/drives/' . rawurlencode($operation->getBinding()->getDrive()->getDriveId())
+                '/v1.0/drives/' . rawurlencode($operation->getDrive()->getDriveId())
                     . '/items/' . rawurlencode($operation->getParentItemId()) . ':/' . rawurlencode($operation->getTargetName())
                     . ':/createUploadSession',
                 $body,
@@ -196,7 +196,7 @@ final class GraphSharePointWriteAdapter implements SharePointWriteAdapterInterfa
             if (!is_string($uploadUrl) || !is_string($expiration)) {
                 throw new DomainException('SharePoint upload session is invalid.');
             }
-            $this->uploadUrls->assertAllowed($uploadUrl, $operation->getBinding()->getSite()->getHostname());
+            $this->uploadUrls->assertAllowed($uploadUrl, $operation->getSite()->getHostname());
             $this->uploadSessions->store($operation, $uploadUrl, new DateTimeImmutable($expiration));
             $this->em->flush();
         }
@@ -220,7 +220,7 @@ final class GraphSharePointWriteAdapter implements SharePointWriteAdapterInterfa
         callable $checkpoint,
         string $uploadUrl,
     ): SharePointWriteResult {
-        $this->uploadUrls->assertAllowed($uploadUrl, $operation->getBinding()->getSite()->getHostname());
+        $this->uploadUrls->assertAllowed($uploadUrl, $operation->getSite()->getHostname());
         $offset = $this->remoteOffset($uploadUrl, $operation);
         if (!$this->seek($stream, $offset)) {
             throw new DomainException('SharePoint upload source cannot be resumed.');
@@ -354,7 +354,7 @@ final class GraphSharePointWriteAdapter implements SharePointWriteAdapterInterfa
     private function contentUrl(SharePointWriteOperationEntity $operation): string
     {
         return $this->urls->resolve(
-            '/v1.0/drives/' . rawurlencode($operation->getBinding()->getDrive()->getDriveId())
+            '/v1.0/drives/' . rawurlencode($operation->getDrive()->getDriveId())
                 . '/items/' . rawurlencode($operation->getParentItemId()) . ':/' . rawurlencode($operation->getTargetName())
                 . ':/content',
         );

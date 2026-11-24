@@ -1,11 +1,13 @@
 import { expect, test, type APIRequestContext, type Browser } from '@playwright/test';
 
-// AX Brain et SharePoint, lot 6 : « Ranger dans SharePoint ». Sur le banc,
-// aucun dossier n'est relié : l'API répond par un refus lisible, et un
-// dossier créé sous un autre reste un dossier Portia ordinaire.
+// « Ranger dans SharePoint » (24/11). Sur le banc, aucune bibliothèque
+// SharePoint n'est connectée : la liste est vide et lisible, le parcours,
+// l'envoi et le dossier par défaut d'un projet refusent proprement, jamais
+// par une erreur serveur.
 const email = process.env.AVATAWORK_E2E_EMAIL ?? '';
 const password = process.env.AVATAWORK_E2E_PASSWORD ?? '';
 const origin = process.env.AVATAWORK_E2E_BASE_URL ?? '';
+const unknown = '019f50c7-4ab7-713a-8f0f-5938eed88493';
 
 const signIn = async (browser: Browser, baseURL: string | undefined, account: string) => {
   const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
@@ -24,7 +26,7 @@ const csrf = async (request: APIRequestContext) => {
   return decodeURIComponent(state.cookies.find(({ name }) => name === 'csrf')?.value ?? '');
 };
 
-test('Filing refuses cleanly when nothing is bound, and folders still nest', async ({ browser, baseURL }) => {
+test('Filing into SharePoint answers cleanly when no library is connected', async ({ browser, baseURL }) => {
   test.skip(!email || !password, 'The bench credentials were not generated.');
 
   const owner = await signIn(browser, baseURL, email);
@@ -33,30 +35,35 @@ test('Filing refuses cleanly when nothing is bound, and folders still nest', asy
   expect(created.status()).toBe(201);
   const workspace = (await created.json()).id as string;
   expect((await owner.request.put('/api/account/workspace', { headers, data: { id: workspace } })).status()).toBe(200);
-
-  // A client, then a project under it: the creation answers as before, SharePoint untouched.
-  const client = await owner.request.post('/api/work-folders', { headers, data: { name: 'Orange', type: 'client' } });
-  expect(client.status()).toBe(201);
-  const clientId = (await client.json()).id as string;
-  const project = await owner.request.post('/api/work-folders', { headers, data: { name: 'Tabaski 2026', type: 'project', parent_id: clientId } });
+  const project = await owner.request.post('/api/work-folders', { headers, data: { name: 'Tabaski 2026', type: 'project' } });
   expect(project.status()).toBe(201);
-  const body = await project.json();
-  expect(body.name).toBe('Tabaski 2026');
-  expect(body.sharepoint ?? null).toBeNull();
+  const projectId = (await project.json()).id as string;
+  const base = `/api/workspaces/${workspace}/microsoft`;
 
-  // The filing targets: none yet (422 when the platform does not allow knowledge at all).
-  const targets = await owner.request.get(`/api/workspaces/${workspace}/microsoft/filing-targets`, { headers });
-  expect([200, 422]).toContain(targets.status());
-  if (targets.status() === 200) {
-    expect((await targets.json()).data).toEqual([]);
-  }
+  // The libraries: none yet, and no default for the project.
+  const filing = await owner.request.get(`${base}/filing?work_folder_id=${projectId}`, { headers });
+  expect(filing.status()).toBe(200);
+  const destinations = await filing.json();
+  expect(destinations.libraries).toEqual([]);
+  expect(destinations.default).toBeNull();
+
+  // Browsing an unknown library is not found.
+  expect((await owner.request.get(`${base}/filing/drives/${unknown}/folders`, { headers })).status()).toBe(404);
+
+  // A default folder in an unknown library is refused; forgetting one that is not set is fine.
+  const setDefault = await owner.request.put(`${base}/work-folders/${projectId}/filing-default`, {
+    headers,
+    data: { drive_id: unknown, folder_item_id: 'item', display_path: 'CREA / Orange' },
+  });
+  expect(setDefault.status()).toBe(422);
+  expect((await owner.request.delete(`${base}/work-folders/${projectId}/filing-default`, { headers })).status()).toBeLessThan(300);
 
   // Filing an unknown item is not found, never a server error.
-  const filing = await owner.request.post(`/api/workspaces/${workspace}/microsoft/library/019f50c7-4ab7-713a-8f0f-5938eed88493/file`, {
+  const send = await owner.request.post(`${base}/library/${unknown}/file`, {
     headers,
-    data: { idempotency_key: 'e2e-filing-first-attempt' },
+    data: { drive_id: unknown, folder_item_id: 'item', idempotency_key: 'e2e-filing-first-attempt' },
   });
-  expect([404, 422]).toContain(filing.status());
+  expect([404, 409, 422]).toContain(send.status());
 
   await owner.close();
 });

@@ -1,34 +1,81 @@
-{# « Ranger dans SharePoint » (AX Brain and SharePoint, lot 6): an item that is
-   not in a folder yet asks which bound folder takes it. Mounted once per app
-   page when AX Brain is on; the menu entries call window.fileIntoSharePoint. #}
+{# « Ranger dans SharePoint » (24/11): pick a folder in a library the
+   workspace owner connected. The folders come from SharePoint with the
+   person's own account: they only see what they may open. Mounted once per
+   app page when AX Brain is on; the menu entries call window.fileIntoSharePoint. #}
 <modal-element name="sharepoint-filing" x-data="sharePointFilingModal()">
 	<form class="flex flex-col gap-6 modal" @submit.prevent="confirm()">
-		<div class="flex justify-between items-center">
-			<div>
+		<div class="flex gap-4 justify-between items-start">
+			<div class="min-w-0">
 				<h2 class="text-xl">{{ p__('heading', 'File into SharePoint') }}</h2>
-				<p class="mt-1 text-sm text-content-dimmed">{{ __('This item is not in a folder yet. Choose the folder whose SharePoint folder takes it.') }}</p>
+				<p class="mt-1 text-sm text-content-dimmed truncate" x-text="item?.title || '{{ __('Choose the SharePoint folder that takes it.')|e('js') }}'"></p>
 			</div>
 			{% include "/snippets/modal-close.twig" %}
 		</div>
 
 		<div x-show="loading" class="h-10 loading" aria-hidden="true"></div>
-		<p x-cloak x-show="!loading && !targets.length" class="text-sm text-content-dimmed">{{ __('No folder you can edit is bound to SharePoint yet.') }}</p>
 
-		<div x-cloak x-show="targets.length" class="flex flex-col gap-2 max-h-80 overflow-y-auto" role="radiogroup">
-			<template x-for="target in targets" :key="target.binding_id">
-				<button type="button" role="radio" :aria-checked="chosen === target.work_folder_id" class="flex gap-3 items-center w-full text-start box hover:border-line" :class="chosen === target.work_folder_id ? 'box-selected' : ''" @click="chosen = target.work_folder_id">
-					<i class="ti ti-folder text-content-dimmed"></i>
+		{# No usable library, or no Microsoft account linked. #}
+		<p x-cloak x-show="!loading && !libraries.length" class="text-sm text-content-dimmed">{{ __('No SharePoint library is open for filing in this workspace yet. The workspace owner connects them in AX Brain.') }}</p>
+		<div x-cloak x-show="!loading && libraries.length && !linked" class="flex flex-col gap-3 items-start">
+			<p class="text-sm text-content-dimmed">{{ __('Link your Microsoft account to see the SharePoint folders you can open.') }}</p>
+			<a class="button button-outline" :href="'/api/workspaces/' + $store.workspace?.id + '/microsoft/link/start?return=' + encodeURIComponent(location.pathname)">
+				<i class="ti ti-brand-windows"></i>{{ p__('button', 'Link my Microsoft account') }}
+			</a>
+		</div>
+
+		{# Step 1: the library, when there is more than one. #}
+		<div x-cloak x-show="!loading && linked && libraries.length && !drive" class="flex flex-col gap-2 max-h-80 overflow-y-auto" role="list">
+			<template x-for="library in libraries" :key="library.id">
+				<button type="button" role="listitem" class="flex gap-3 items-center w-full text-start box hover:border-line" @click="openLibrary(library.id)">
+					<i class="ti ti-books text-content-dimmed" aria-hidden="true"></i>
 					<span class="min-w-0">
-						<span class="block text-sm" x-text="target.folder_name"></span>
-						<span class="block text-xs text-content-dimmed truncate" x-text="target.library + ' · ' + target.display_path"></span>
+						<span class="block text-sm" x-text="library.name"></span>
+						<span class="block text-xs text-content-dimmed truncate" x-text="library.site"></span>
 					</span>
+					<i class="ms-auto ti ti-chevron-right text-content-dimmed" aria-hidden="true"></i>
 				</button>
 			</template>
 		</div>
 
-		<div class="flex gap-2 items-center">
-			<button type="button" class="grow button button-outline" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
-			<button type="submit" class="grow button button-accent" :disabled="!chosen || busy">{{ p__('button', 'File into SharePoint') }}</button>
+		{# Step 2: the folders, as SharePoint shows them to this person. #}
+		<div x-cloak x-show="drive" class="flex flex-col gap-3">
+			<nav class="flex flex-wrap gap-1 items-center text-sm" aria-label="{{ __('SharePoint folder') }}">
+				<button type="button" x-show="libraries.length > 1" class="flex gap-1 items-center text-content-dimmed hover:text-content" @click="back()">
+					<i class="ti ti-arrow-left" aria-hidden="true"></i>{{ __('Libraries') }}
+				</button>
+				<span x-show="libraries.length > 1" class="text-content-dimmed" aria-hidden="true">·</span>
+				<button type="button" class="font-semibold hover:underline" x-text="library()?.name" @click="browse(null)"></button>
+				<template x-for="crumb in breadcrumbs.slice(1)" :key="crumb.id">
+					<span class="flex gap-1 items-center">
+						<i class="ti ti-chevron-right text-content-dimmed" aria-hidden="true"></i>
+						<button type="button" class="hover:underline" x-text="crumb.name" @click="browse(crumb.id)"></button>
+					</span>
+				</template>
+			</nav>
+
+			<div x-show="browsing" class="h-10 loading" aria-hidden="true"></div>
+			<p x-show="!browsing && refused" class="text-sm text-failure" x-text="refused"></p>
+			<p x-show="!browsing && !refused && !folders.length" class="text-sm text-content-dimmed">{{ __('No folder inside. The file will go here.') }}</p>
+
+			<div x-show="!browsing && folders.length" class="flex flex-col gap-1 max-h-72 overflow-y-auto" role="list">
+				<template x-for="folder in folders" :key="folder.id">
+					<button type="button" role="listitem" class="flex gap-3 items-center px-3 py-2 w-full text-sm text-start rounded-lg hover:bg-intermediate" @click="browse(folder.id)">
+						<i class="ti ti-folder text-content-dimmed" aria-hidden="true"></i>
+						<span class="min-w-0 truncate" x-text="folder.name"></span>
+						<i class="ms-auto ti ti-chevron-right text-content-dimmed" aria-hidden="true"></i>
+					</button>
+				</template>
+			</div>
+
+			<label x-show="projectFolderId && !refused" class="flex gap-2 items-center text-sm">
+				<input type="checkbox" class="checkbox" x-model="remember" :disabled="isDefault()">
+				<span x-text="isDefault() ? '{{ __('This is the project’s folder.')|e('js') }}' : '{{ __('Open this folder next time for this project')|e('js') }}'"></span>
+			</label>
+		</div>
+
+		<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+			<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
+			<button type="submit" class="button justify-center w-full sm:w-auto" :disabled="!drive || !folderId || refused || browsing || busy">{{ p__('button', 'File here') }}</button>
 		</div>
 	</form>
 </modal-element>

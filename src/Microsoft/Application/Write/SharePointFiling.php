@@ -8,21 +8,20 @@ use Ai\Domain\Entities\AbstractLibraryItemEntity;
 use DomainException;
 use Microsoft\Application\Graph\DelegatedWriteContextFactory;
 use Microsoft\Application\Graph\GraphClientException;
+use Microsoft\Domain\Entities\SharePointDriveSelectionEntity;
 use Microsoft\Domain\Entities\SharePointWriteOperationEntity;
-use Microsoft\Domain\Repositories\SharePointBindingRepositoryInterface;
+use Microsoft\Domain\ValueObjects\SharePointWriteTarget;
 use User\Domain\Entities\UserEntity;
-use WorkFolder\Domain\Entities\WorkFolderEntity;
 
 /**
- * « Ranger dans SharePoint » (AX Brain and SharePoint, lot 6): a library
- * item goes to the SharePoint folder bound to its work folder, as the
- * person, with the person's rights. SharePoint's answer is the answer:
- * nothing is worked around.
+ * « Ranger dans SharePoint » (24/11): a library item goes to the folder the
+ * person chose in a library the workspace owner connected, as the person,
+ * with the person's rights. SharePoint's answer is the answer: nothing is
+ * worked around, and nothing is bound or imported.
  */
 final class SharePointFiling
 {
     public function __construct(
-        private SharePointBindingRepositoryInterface $bindings,
         private DelegatedWriteContextFactory $contexts,
         private LibraryItemFiling $items,
         private SharePointWriteService $writes,
@@ -33,23 +32,20 @@ final class SharePointFiling
     public function file(
         UserEntity $actor,
         AbstractLibraryItemEntity $item,
-        WorkFolderEntity $folder,
+        SharePointDriveSelectionEntity $drive,
+        string $folderItemId,
         string $idempotencyKey,
     ): SharePointWriteOperationEntity {
-        $workspaceId = $folder->getWorkspace()->getId();
-        $binding = $this->bindings->findForWorkspaceWorkFolder($workspaceId, $folder);
-        if ($binding === null) {
-            throw new SharePointFilingRefusedException(SharePointFilingRefusedException::FOLDER_NOT_BOUND);
-        }
         try {
-            $context = $this->contexts->create($workspaceId, $binding, $actor);
-        } catch (DomainException $exception) {
+            $target = SharePointWriteTarget::ofDrive($drive);
+            $context = $this->contexts->create($drive->getWorkspace()->getId(), $target, $actor);
+        } catch (DomainException) {
             throw new SharePointFilingRefusedException(SharePointFilingRefusedException::DELEGATED_IDENTITY_REQUIRED);
         }
         $source = $this->items->source($item);
         try {
-            return $this->writes->file($actor, $binding, $context, $source, $idempotencyKey);
-        } catch (GraphClientException | DomainException $exception) {
+            return $this->writes->file($actor, $target, $context, $source, $idempotencyKey, $folderItemId);
+        } catch (GraphClientException | DomainException) {
             throw new SharePointFilingRefusedException(SharePointFilingRefusedException::WRITE_REFUSED);
         } finally {
             $source->close();

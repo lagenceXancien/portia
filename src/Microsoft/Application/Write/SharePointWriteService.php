@@ -14,6 +14,7 @@ use Microsoft\Application\Graph\GraphClientException;
 use Microsoft\Application\Graph\GraphSecurityContext;
 use Microsoft\Application\Graph\GraphUnknownOutcomeException;
 use Microsoft\Domain\Entities\SharePointBindingEntity;
+use Microsoft\Domain\ValueObjects\SharePointWriteTarget;
 use Microsoft\Domain\Entities\SharePointWriteConfirmationEntity;
 use Microsoft\Domain\Entities\SharePointWriteOperationEntity;
 use Microsoft\Domain\Repositories\SharePointWriteConfirmationRepositoryInterface;
@@ -53,7 +54,7 @@ final class SharePointWriteService
         string $parentItemId,
         string $name,
     ): SharePointWritePreview {
-        return $this->preview($actor, $binding, $context, SharePointWriteAction::CREATE_FOLDER, $parentItemId, $name, null, 0);
+        return $this->preview($actor, SharePointWriteTarget::ofBinding($binding), $context, SharePointWriteAction::CREATE_FOLDER, $parentItemId, $name, null, 0);
     }
 
     public function previewUpload(
@@ -73,7 +74,7 @@ final class SharePointWriteService
         $hash = $this->hashSource($source);
         return $this->preview(
             $actor,
-            $binding,
+            SharePointWriteTarget::ofBinding($binding),
             $context,
             SharePointWriteAction::UPLOAD_FILE,
             $parentItemId,
@@ -96,7 +97,7 @@ final class SharePointWriteService
     ): SharePointWriteOperationEntity {
         return $this->execute(
             $actor,
-            $binding,
+            SharePointWriteTarget::ofBinding($binding),
             $context,
             SharePointWriteAction::CREATE_FOLDER,
             $confirmationToken,
@@ -132,7 +133,7 @@ final class SharePointWriteService
             rewind($stream);
             return $this->execute(
                 $actor,
-                $binding,
+                SharePointWriteTarget::ofBinding($binding),
                 $context,
                 SharePointWriteAction::UPLOAD_FILE,
                 $confirmationToken,
@@ -150,16 +151,17 @@ final class SharePointWriteService
     }
 
     /**
-     * « Ranger dans SharePoint » (AX Brain and SharePoint, lot 6): the bytes
-     * go to the root of the bound folder, and a file of the same name
-     * becomes a new version. The screen confirmed; no token is needed.
+     * « Ranger dans SharePoint »: the bytes go to a folder of the target, as
+     * the person, and a file of the same name becomes a new version. The
+     * screen confirmed; no token is needed.
      */
     public function file(
         UserEntity $actor,
-        SharePointBindingEntity $binding,
+        SharePointWriteTarget $target,
         GraphSecurityContext $context,
         SharePointFileSource $source,
         string $idempotencyKey,
+        ?string $folderItemId = null,
     ): SharePointWriteOperationEntity {
         if ($source->size < 1 || $source->size > 1073741824 || !$this->allowedMime($source->name, $source->mime)) {
             throw new DomainException('SharePoint upload source is outside policy.');
@@ -167,11 +169,11 @@ final class SharePointWriteService
 
         return $this->execute(
             $actor,
-            $binding,
+            $target,
             $context,
             SharePointWriteAction::UPLOAD_FILE,
             null,
-            $binding->getFolderItemId(),
+            $folderItemId ?? $target->rootItemId,
             $source->name,
             $idempotencyKey,
             null,
@@ -180,30 +182,6 @@ final class SharePointWriteService
             $source->stream,
             SharePointWriteConflict::REPLACE,
             $source->size,
-        );
-    }
-
-    /**
-     * A folder made in the workspace under a bound folder is made in
-     * SharePoint too (lot 6): a folder of the same name is a conflict, the
-     * caller then binds to it.
-     */
-    public function mirrorFolder(
-        UserEntity $actor,
-        SharePointBindingEntity $binding,
-        GraphSecurityContext $context,
-        string $name,
-        string $idempotencyKey,
-    ): SharePointWriteOperationEntity {
-        return $this->execute(
-            $actor,
-            $binding,
-            $context,
-            SharePointWriteAction::CREATE_FOLDER,
-            null,
-            $binding->getFolderItemId(),
-            $name,
-            $idempotencyKey,
         );
     }
 
@@ -217,7 +195,7 @@ final class SharePointWriteService
 
     private function preview(
         UserEntity $actor,
-        SharePointBindingEntity $binding,
+        SharePointWriteTarget $target,
         GraphSecurityContext $context,
         SharePointWriteAction $action,
         string $parentItemId,
@@ -227,8 +205,9 @@ final class SharePointWriteService
         ?string $mime = null,
         ?string $sourceHash = null,
     ): SharePointWritePreview {
-        $this->policy->assertWritable($context, $binding, $parentItemId, $name);
-        $payloadHash = $this->payloadHash($binding, $action, $parentItemId, $name, $source, $mime, $sourceHash);
+        $binding = $target->binding ?? throw new DomainException('A confirmed SharePoint write needs a binding.');
+        $this->policy->assertWritable($context, $target, $parentItemId, $name);
+        $payloadHash = $this->payloadHash($target, $action, $parentItemId, $name, $source, $mime, $sourceHash);
         $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
         $expiresAt = (new DateTimeImmutable())->add(new DateInterval('PT5M'));
         $confirmation = new SharePointWriteConfirmationEntity(
@@ -252,7 +231,7 @@ final class SharePointWriteService
      */
     private function execute(
         UserEntity $actor,
-        SharePointBindingEntity $binding,
+        SharePointWriteTarget $target,
         GraphSecurityContext $context,
         SharePointWriteAction $action,
         ?string $confirmationToken,
@@ -268,17 +247,17 @@ final class SharePointWriteService
     ): SharePointWriteOperationEntity {
         $existing = $this->operations->findForWorkspaceAndIdempotency($context->workspaceId, $idempotencyKey);
         if ($existing !== null) {
-            if (!$existing->matches($binding, $action, $parentItemId, $name, $sourceHash)) {
+            if (!$existing->matches($target, $action, $parentItemId, $name, $sourceHash)) {
                 throw new DomainException('Idempotency key is already bound to another SharePoint write.');
             }
             if ($action === SharePointWriteAction::UPLOAD_FILE && $existing->getState() === SharePointWriteState::RUNNING) {
                 try {
-                    $this->policy->assertWritable($context, $binding, $parentItemId, $name);
+                    $this->policy->assertWritable($context, $target, $parentItemId, $name);
                     $result = $this->adapter->upload(
                         $context,
                         $existing,
                         $stream,
-                        fn() => $this->policy->assertWritable($context, $binding, $parentItemId, $name),
+                        fn() => $this->policy->assertWritable($context, $target, $parentItemId, $name),
                         $onConflict,
                     );
                     $existing->succeed(['id' => $result->id, 'etag' => $result->etag, 'web_url' => $result->webUrl]);
@@ -299,10 +278,10 @@ final class SharePointWriteService
             }
             return $existing;
         }
-        $this->assertCapacity($binding);
-        $this->policy->assertWritable($context, $binding, $parentItemId, $name);
+        $this->assertCapacity($target);
+        $this->policy->assertWritable($context, $target, $parentItemId, $name);
         $payloadHash = $this->payloadHash(
-            $binding,
+            $target,
             $action,
             $parentItemId,
             $name,
@@ -311,7 +290,7 @@ final class SharePointWriteService
             $sourceHash,
         );
         $operation = new SharePointWriteOperationEntity(
-            $binding,
+            $target,
             $actor,
             $action,
             $parentItemId,
@@ -341,12 +320,18 @@ final class SharePointWriteService
         $this->em->flush();
         try {
             $result = $action === SharePointWriteAction::CREATE_FOLDER
-                ? $this->adapter->createFolder($context, $binding, $parentItemId, $name, $idempotencyKey)
+                ? $this->adapter->createFolder(
+                    $context,
+                    $target->binding ?? throw new DomainException('Folders are only made inside a binding.'),
+                    $parentItemId,
+                    $name,
+                    $idempotencyKey,
+                )
                 : $this->adapter->upload(
                     $context,
                     $operation,
                     $stream,
-                    fn() => $this->policy->assertWritable($context, $binding, $parentItemId, $name),
+                    fn() => $this->policy->assertWritable($context, $target, $parentItemId, $name),
                     $onConflict,
                 );
             $operation->succeed(['id' => $result->id, 'etag' => $result->etag, 'web_url' => $result->webUrl]);
@@ -406,11 +391,11 @@ final class SharePointWriteService
         $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
         return isset($allowed[$extension]) && in_array(strtolower(trim($mime)), $allowed[$extension], true);
     }
-    private function assertCapacity(SharePointBindingEntity $binding): void
+    private function assertCapacity(SharePointWriteTarget $target): void
     {
         if (
-            $this->operations->countActiveForWorkspace($binding->getWorkspace()->getId()) >= $this->maxActiveWorkspace
-            || $this->operations->countActiveForTenant($binding->getSite()->getConnection()->getTenantId()->value) >= $this->maxActiveTenant
+            $this->operations->countActiveForWorkspace($target->workspace->getId()) >= $this->maxActiveWorkspace
+            || $this->operations->countActiveForTenant($target->site()->getConnection()->getTenantId()->value) >= $this->maxActiveTenant
         ) {
             throw new DomainException('SharePoint write capacity is temporarily exhausted.');
         }
@@ -431,16 +416,18 @@ final class SharePointWriteService
             fclose($stream);
         }
     }
-    private function payloadHash(SharePointBindingEntity $binding, SharePointWriteAction $action, string $parentItemId, string $name, ?FileUnitEntity $source, ?string $mime, ?string $sourceHash): string
+    private function payloadHash(SharePointWriteTarget $target, SharePointWriteAction $action, string $parentItemId, string $name, ?FileUnitEntity $source, ?string $mime, ?string $sourceHash): string
     {
-        return hash('sha256', implode('|', [(string) $binding->getWorkspace()->getId(), (string) $binding->getId(), $action->value, $parentItemId, $name, $source === null ? '' : (string) $source->getId(), $mime ?? '', $sourceHash ?? '']));
+        return hash('sha256', implode('|', [(string) $target->workspace->getId(), $target->key(), $action->value, $parentItemId, $name, $source === null ? '' : (string) $source->getId(), $mime ?? '', $sourceHash ?? '']));
     }
     private function record(string $event, UserEntity $actor, ?SharePointWriteOperationEntity $operation = null, ?SharePointBindingEntity $binding = null, ?SharePointWriteAction $action = null): void
     {
         $binding ??= $operation?->getBinding();
-        if ($binding === null) {
+        $workspace = $operation?->getWorkspace() ?? $binding?->getWorkspace();
+        if ($workspace === null) {
             return;
         }
-        $this->audit?->recordBestEffort($event, 'success', 'user', (string) $actor->getId(), 'sharepoint_write', $operation === null ? substr(hash('sha256', (string) $binding->getId()), 0, 16) : substr(hash('sha256', (string) $operation->getId()), 0, 16), (string) $binding->getWorkspace()->getId(), ['action' => ($action ?? $operation?->getAction())?->value, 'state' => $operation?->getState()->value]);
+        $subject = $operation === null ? (string) $binding?->getId() : (string) $operation->getId();
+        $this->audit?->recordBestEffort($event, 'success', 'user', (string) $actor->getId(), 'sharepoint_write', substr(hash('sha256', $subject), 0, 16), (string) $workspace->getId(), ['action' => ($action ?? $operation?->getAction())?->value, 'state' => $operation?->getState()->value]);
     }
 }

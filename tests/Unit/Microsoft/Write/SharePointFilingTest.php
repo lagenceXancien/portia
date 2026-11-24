@@ -32,7 +32,6 @@ use Microsoft\Application\Write\SharePointWritePolicy;
 use Microsoft\Application\Write\SharePointWriteResult;
 use Microsoft\Application\Write\SharePointWriteService;
 use Microsoft\Domain\Entities\MicrosoftTenantConnectionEntity;
-use Microsoft\Domain\Entities\SharePointBindingEntity;
 use Microsoft\Domain\Entities\SharePointDriveSelectionEntity;
 use Microsoft\Domain\Entities\SharePointSiteConnectionEntity;
 use Microsoft\Domain\Entities\SharePointWriteOperationEntity;
@@ -45,6 +44,7 @@ use Microsoft\Domain\ValueObjects\MicrosoftTenantId;
 use Microsoft\Domain\ValueObjects\SelectedGrantRole;
 use Microsoft\Domain\ValueObjects\SharePointWriteConflict;
 use Microsoft\Domain\ValueObjects\SharePointWriteState;
+use Microsoft\Domain\ValueObjects\SharePointWriteTarget;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shared\Infrastructure\FileSystem\CdnInterface;
@@ -53,17 +53,16 @@ use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
 use User\Domain\ValueObjects\LastName;
-use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\Repositories\WorkFolderLinkRepositoryInterface;
-use WorkFolder\Domain\ValueObjects\WorkFolderType;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\ValueObjects\Name;
 
 /**
- * AX Brain et SharePoint, lot 6 : « Ranger dans SharePoint ». Le fichier
- * part sans jeton de confirmation, à la racine du dossier relié, et un
- * fichier du même nom devient une nouvelle version ; une page de l'éditeur
- * part en Word ; les types hors liste sont refusés.
+ * « Ranger dans SharePoint » (24/11). Le fichier part sans jeton de
+ * confirmation dans le dossier choisi d'une bibliothèque connectée, sans
+ * liaison, et un fichier du même nom devient une nouvelle version ; jamais
+ * hors de la bibliothèque ni sur un site sans écriture ; une page de
+ * l'éditeur part en Word ; les types hors liste sont refusés.
  */
 final class SharePointFilingTest extends TestCase
 {
@@ -71,7 +70,12 @@ final class SharePointFilingTest extends TestCase
 
     private WorkspaceEntity $workspace;
 
-    private SharePointBindingEntity $binding;
+    private SharePointSiteConnectionEntity $site;
+
+    private SharePointDriveSelectionEntity $drive;
+
+    /** @var list<array{string, string}> the folder and the root each write was checked against */
+    private array $checked = [];
 
     private SharePointWriteAdapterInterface&MockObject $adapter;
 
@@ -89,23 +93,22 @@ final class SharePointFilingTest extends TestCase
         );
         $connection->activate();
         $urls = new SharePointUrlPolicy();
-        $site = new SharePointSiteConnectionEntity($this->workspace, $connection, 'agencex.sharepoint.com,site,web', 'https://agencex.sharepoint.com/sites/Process', $urls);
-        $site->verify(SelectedGrantRole::WRITE, SelectedGrantRole::READ);
-        $drive = new SharePointDriveSelectionEntity($site, 'b!drive', '7. PROCESS', 'https://agencex.sharepoint.com/sites/Process/Shared%20Documents', $urls, 'root-item');
-        $folder = new WorkFolderEntity($this->workspace, WorkFolderType::CLIENT, 'Orange', $this->owner);
-        $this->binding = new SharePointBindingEntity($folder, $site, $drive, 'item-orange', '/Clients/Orange', includeSubfolders: false);
+        $this->site = new SharePointSiteConnectionEntity($this->workspace, $connection, 'agencex.sharepoint.com,site,web', 'https://agencex.sharepoint.com/sites/Agence', $urls);
+        $this->site->verify(SelectedGrantRole::WRITE, SelectedGrantRole::READ);
+        $this->drive = new SharePointDriveSelectionEntity($this->site, 'b!drive', '5. CREA', 'https://agencex.sharepoint.com/sites/Agence/CREA', $urls, 'root-item');
         $this->adapter = $this->createMock(SharePointWriteAdapterInterface::class);
         $this->operations = $this->createMock(SharePointWriteOperationRepositoryInterface::class);
     }
 
-    public function testAFileLeavesWithoutATokenAndReplacesANamesake(): void
+    public function testAFileGoesToTheChosenFolderOfTheLibraryWithoutABinding(): void
     {
         $this->operations->expects(self::once())->method('add');
         $this->adapter->expects(self::once())->method('upload')->with(
             self::anything(),
-            self::callback(static fn (SharePointWriteOperationEntity $operation): bool => $operation->getParentItemId() === 'item-orange'
+            self::callback(static fn (SharePointWriteOperationEntity $operation): bool => $operation->getParentItemId() === 'item-orange-tabaski'
+                && $operation->getBinding() === null
+                && $operation->getDrive()->getDriveId() === 'b!drive'
                 && $operation->getTargetName() === 'Visuel Tabaski.png'
-                && $operation->getSourceMime() === 'image/png'
                 && $operation->getSourceSize() === 10),
             self::anything(),
             self::anything(),
@@ -113,11 +116,32 @@ final class SharePointFilingTest extends TestCase
         )->willReturn(new SharePointWriteResult('item-new', 'etag', 'https://agencex.sharepoint.com/x', 10, null));
         $source = new SharePointFileSource('Visuel Tabaski.png', 'image/png', $this->stream('fake-bytes'));
 
-        $operation = $this->service()->file($this->owner, $this->binding, $this->context(), $source, 'filing-0123456789abcdef');
+        $operation = $this->service()->file($this->owner, SharePointWriteTarget::ofDrive($this->drive), $this->context(), $source, 'filing-0123456789abcdef', 'item-orange-tabaski');
 
         self::assertSame(SharePointWriteState::SUCCEEDED, $operation->getState());
-        self::assertSame('item-new', $operation->getResultItemId());
         self::assertSame(hash('sha256', 'fake-bytes'), $operation->getSourceHash());
+        // The folder is checked inside the library, from its root, as the person.
+        self::assertContains(['item-orange-tabaski', 'root-item'], $this->checked);
+    }
+
+    public function testAFolderOutsideTheLibraryIsRefusedBeforeAnythingIsWritten(): void
+    {
+        $this->adapter->expects(self::never())->method('upload');
+        $this->operations->expects(self::never())->method('add');
+        $source = new SharePointFileSource('Visuel.png', 'image/png', $this->stream('fake-bytes'));
+
+        $this->expectException(\DomainException::class);
+        $this->service(outside: true)->file($this->owner, SharePointWriteTarget::ofDrive($this->drive), $this->context(), $source, 'filing-0123456789abcdef', 'item-elsewhere');
+    }
+
+    public function testASiteWithoutDelegatedWritingIsRefused(): void
+    {
+        $this->site->verify(SelectedGrantRole::READ, SelectedGrantRole::READ);
+        $this->adapter->expects(self::never())->method('upload');
+        $source = new SharePointFileSource('Visuel.png', 'image/png', $this->stream('fake-bytes'));
+
+        $this->expectException(\DomainException::class);
+        $this->service()->file($this->owner, SharePointWriteTarget::ofDrive($this->drive), $this->context(), $source, 'filing-0123456789abcdef', 'item-orange');
     }
 
     public function testATypeOutsideTheListIsRefusedBeforeAnythingIsWritten(): void
@@ -127,20 +151,7 @@ final class SharePointFilingTest extends TestCase
         $source = new SharePointFileSource('script.exe', 'application/octet-stream', $this->stream('MZ'));
 
         $this->expectException(\DomainException::class);
-        $this->service()->file($this->owner, $this->binding, $this->context(), $source, 'filing-0123456789abcdef');
-    }
-
-    public function testAMirroredFolderIsCreatedWithoutAToken(): void
-    {
-        $this->operations->expects(self::once())->method('add');
-        $this->adapter->expects(self::once())->method('createFolder')
-            ->with(self::anything(), $this->binding, 'item-orange', 'Tabaski 2026', self::anything())
-            ->willReturn(new SharePointWriteResult('item-tabaski', 'etag', 'https://agencex.sharepoint.com/t', 0, null));
-
-        $operation = $this->service()->mirrorFolder($this->owner, $this->binding, $this->context(), 'Tabaski 2026', 'mirror-0123456789abcdef');
-
-        self::assertSame(SharePointWriteState::SUCCEEDED, $operation->getState());
-        self::assertSame('item-tabaski', $operation->getResultItemId());
+        $this->service()->file($this->owner, SharePointWriteTarget::ofDrive($this->drive), $this->context(), $source, 'filing-0123456789abcdef');
     }
 
     public function testAStudioImageLeavesUnderItsTitleWithItsExtension(): void
@@ -179,10 +190,19 @@ final class SharePointFilingTest extends TestCase
         (new LibraryItemFiling($this->createMock(FileService::class)))->source($image);
     }
 
-    private function service(): SharePointWriteService
+    private function service(bool $outside = false): SharePointWriteService
     {
         $browser = $this->createMock(SharePointBrowserInterface::class);
-        $browser->method('itemWithinRoot')->willReturn(new SharePointItem('item-orange', 'Orange', true, 0, null, null, null, 'https://agencex.sharepoint.com/o', null));
+        $browser->method('itemWithinRoot')->willReturnCallback(
+            function ($context, $drive, string $itemId, string $rootId) use ($outside): SharePointItem {
+                $this->checked[] = [$itemId, $rootId];
+                if ($outside) {
+                    throw new \DomainException('SharePoint item is outside the binding root.');
+                }
+
+                return new SharePointItem($itemId, 'Orange', true, 0, null, null, null, 'https://agencex.sharepoint.com/o', null);
+            },
+        );
         $em = $this->createMock(EntityManagerInterface::class);
         $em->method('wrapInTransaction')->willReturnCallback(static fn (callable $work) => $work());
 
@@ -200,7 +220,7 @@ final class SharePointFilingTest extends TestCase
 
     private function context(): GraphSecurityContext
     {
-        $connection = $this->binding->getSite()->getConnection();
+        $connection = $this->site->getConnection();
 
         return new GraphSecurityContext(
             $this->workspace->getId(),

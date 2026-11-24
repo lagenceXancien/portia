@@ -11,7 +11,9 @@ use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\TestCase;
 use Presentation\RequestHandlers\Api\Microsoft\EnableMicrosoftDelegatedWriteRequestHandler;
 use Presentation\RequestHandlers\Api\Microsoft\FileLibraryItemRequestHandler;
-use Presentation\RequestHandlers\Api\Microsoft\ListFilingTargetsRequestHandler;
+use Presentation\RequestHandlers\Api\Microsoft\BrowseFilingFoldersRequestHandler;
+use Presentation\RequestHandlers\Api\Microsoft\ReadFilingDestinationsRequestHandler;
+use Presentation\RequestHandlers\Api\Microsoft\SetFilingDefaultRequestHandler;
 use Presentation\RequestHandlers\Api\Microsoft\ReadAxBrainOverviewRequestHandler;
 use Presentation\RequestHandlers\Api\Microsoft\UnselectSharePointDriveRequestHandler;
 use Presentation\RequestHandlers\App\Workspace\AxBrainSettingsView;
@@ -68,11 +70,14 @@ final class MicrosoftWorkspaceViewRoutingTest extends TestCase
         $base = 'https://avatawork.localhost/api/workspaces/019f50c7-4ab7-713a-8f0f-5938eed88492/microsoft';
         $request = new ServerRequest([], [], $base . '/library/019f50c7-4ab7-713a-8f0f-5938eed88493/file', RequestMethod::POST->value);
         self::assertInstanceOf(FileLibraryItemRequestHandler::class, $dispatcher->dispatch($request)->getRequestHandler());
-        $request = new ServerRequest([], [], $base . '/filing-targets', 'GET');
-        self::assertInstanceOf(
-            ListFilingTargetsRequestHandler::class,
-            $dispatcher->dispatch($request)->getRequestHandler(),
-        );
+        $request = new ServerRequest([], [], $base . '/filing', 'GET');
+        self::assertInstanceOf(ReadFilingDestinationsRequestHandler::class, $dispatcher->dispatch($request)->getRequestHandler());
+        $request = new ServerRequest([], [], $base . '/filing/drives/019f50c7-4ab7-713a-8f0f-5938eed88494/folders', 'GET');
+        self::assertInstanceOf(BrowseFilingFoldersRequestHandler::class, $dispatcher->dispatch($request)->getRequestHandler());
+        foreach (['PUT', 'DELETE'] as $method) {
+            $request = new ServerRequest([], [], $base . '/work-folders/019f50c7-4ab7-713a-8f0f-5938eed88495/filing-default', $method);
+            self::assertInstanceOf(SetFilingDefaultRequestHandler::class, $dispatcher->dispatch($request)->getRequestHandler());
+        }
 
         $request = new ServerRequest(
             [],

@@ -52955,3 +52955,47 @@ msgstr "SharePoint n'a pas confirmé. Vérifiez le dossier avant de renvoyer."
 msgid "SharePoint refused the file."
 msgstr "SharePoint a refusé le fichier."
 
+# Ranger dans SharePoint (24/11).
+msgid "This SharePoint library is not available for filing."
+msgstr "Cette bibliothèque SharePoint n’est pas ouverte au rangement."
+
+msgid "You cannot open this SharePoint folder."
+msgstr "Vous ne pouvez pas ouvrir ce dossier SharePoint."
+
+msgid "SharePoint refused the write. Check you may add files to this folder."
+msgstr "SharePoint a refusé l’envoi. Vérifiez que vous pouvez ajouter des fichiers dans ce dossier."
+
+msgid "The folder could not be kept for this project."
+msgstr "Le dossier n’a pas pu être retenu pour ce projet."
+
+msgid "Choose the SharePoint folder that takes it."
+msgstr "Choisissez le dossier SharePoint qui le reçoit."
+
+msgid "No SharePoint library is open for filing in this workspace yet. The workspace owner connects them in AX Brain."
+msgstr "Aucune bibliothèque SharePoint n’est encore ouverte au rangement dans cet espace. Le propriétaire de l’espace les connecte dans AX Brain."
+
+msgid "Link your Microsoft account to see the SharePoint folders you can open."
+msgstr "Reliez votre compte Microsoft pour voir les dossiers SharePoint que vous pouvez ouvrir."
+
+msgctxt "button"
+msgid "Link my Microsoft account"
+msgstr "Relier mon compte Microsoft"
+
+msgid "SharePoint folder"
+msgstr "Dossier SharePoint"
+
+msgid "Libraries"
+msgstr "Bibliothèques"
+
+msgid "No folder inside. The file will go here."
+msgstr "Aucun dossier à l’intérieur. Le fichier ira ici."
+
+msgid "This is the project’s folder."
+msgstr "C’est le dossier du projet."
+
+msgid "Open this folder next time for this project"
+msgstr "Ouvrir ce dossier la prochaine fois pour ce projet"
+
+msgctxt "button"
+msgid "File here"
+msgstr "Ranger ici"

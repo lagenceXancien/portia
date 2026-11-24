@@ -6,15 +6,18 @@ import { __ } from '../base/translate.js';
 import { createIdempotencyKey } from './chat-utils.js';
 
 /**
- * « Ranger dans SharePoint » (AX Brain and SharePoint, lot 6). A Studio
- * output, a page of the editor or a film goes to the SharePoint folder
- * bound to its work folder. An item without a folder asks which bound
- * folder to use. The write runs on the server; the screen follows it.
+ * « Ranger dans SharePoint » (24/11). A Studio output, a page of the editor
+ * or a film goes to a folder the person picks in a library the workspace
+ * owner connected. The folders come from SharePoint, read with the
+ * person's own Microsoft account: they only see what they may open. The
+ * picker opens on the default folder of the item's Projet, if it has one,
+ * and can remember the folder chosen. The write runs on the server; the
+ * screen follows it.
  */
 const PENDING = ['pending', 'authorized', 'running'];
 
-function workspaceId() {
-    return Alpine.store('workspace')?.id;
+function base() {
+    return `/workspaces/${Alpine.store('workspace')?.id}/microsoft`;
 }
 
 function folderOf(item) {
@@ -24,11 +27,11 @@ function folderOf(item) {
 function refusal(error) {
     const code = error?.response?.data?.code;
     return {
-        ITEM_NOT_IN_FOLDER: __('Put the item in a folder first.'),
-        FOLDER_NOT_BOUND: __('This folder is not bound to a SharePoint folder.'),
         DELEGATED_IDENTITY_REQUIRED: __('Link your Microsoft account in this workspace first.'),
         ITEM_HAS_NO_FILE: __('This item has no file to send yet.'),
-        SHAREPOINT_WRITE_REFUSED: __('SharePoint refused the write. Check the site allows writing and your Microsoft account.'),
+        LIBRARY_UNAVAILABLE: __('This SharePoint library is not available for filing.'),
+        SHAREPOINT_FOLDER_REFUSED: __('You cannot open this SharePoint folder.'),
+        SHAREPOINT_WRITE_REFUSED: __('SharePoint refused the write. Check you may add files to this folder.'),
     }[code] || error?.response?.data?.message || __('The file can’t be sent to SharePoint right now.');
 }
 
@@ -36,33 +39,31 @@ async function follow(operation) {
     let current = operation;
     for (let attempt = 0; attempt < 60 && PENDING.includes(current.state); attempt++) {
         await new Promise(resolve => window.setTimeout(resolve, 1000));
-        const response = await api.get(`/workspaces/${workspaceId()}/microsoft/writes/${operation.id}`, {}, { errorHandler: false });
+        const response = await api.get(`${base()}/writes/${operation.id}`, {}, { errorHandler: false });
         current = { ...current, ...response.data };
     }
     return current;
 }
 
-async function send(item, folderId) {
+async function send(item, driveId, folderItemId) {
     const toast = window.toast;
     toast?.show?.(__('Sending to SharePoint…'), 'ti ti-loader-2 animate-spin');
     try {
         const response = await api.post(
-            `/workspaces/${workspaceId()}/microsoft/library/${item.id}/file`,
-            { work_folder_id: folderId || null, idempotency_key: createIdempotencyKey() },
+            `${base()}/library/${item.id}/file`,
+            { drive_id: driveId, folder_item_id: folderItemId, idempotency_key: createIdempotencyKey() },
             { errorHandler: false },
         );
         const operation = await follow(response.data);
         if (operation.state === 'succeeded') {
             toast?.success(__('%s is in SharePoint.', operation.name || item.title || ''));
-            return operation;
-        }
-        if (operation.state === 'conflict') {
+        } else if (operation.state === 'conflict') {
             toast?.error(__('SharePoint kept its own file: the name is already taken.'));
-            return operation;
+        } else {
+            toast?.error(operation.state === 'unknown_outcome'
+                ? __('SharePoint did not confirm. Check the folder before sending again.')
+                : __('SharePoint refused the file.'));
         }
-        toast?.error(operation.state === 'unknown_outcome'
-            ? __('SharePoint did not confirm. Check the folder before sending again.')
-            : __('SharePoint refused the file.'));
         return operation;
     } catch (error) {
         toast?.error(refusal(error));
@@ -70,58 +71,127 @@ async function send(item, folderId) {
     }
 }
 
-/** The entry point of every « Ranger dans SharePoint » menu item. */
-export function fileIntoSharePoint(item, options = {}) {
+/** The entry point of every « Ranger dans SharePoint » menu item: opens the picker. */
+export function fileIntoSharePoint(item) {
     if (!item?.id) return Promise.resolve(null);
-    const folderId = options.folderId || folderOf(item);
-    if (folderId) {
-        return send(item, folderId);
-    }
-    const modal = document.querySelector('modal-element[name="sharepoint-filing"]');
-    if (!modal) {
-        window.toast?.error(__('Put the item in a folder first.'));
-        return Promise.resolve(null);
-    }
     window.dispatchEvent(new CustomEvent('sharepoint-filing:choose', { detail: { item } }));
     window.modal?.open('sharepoint-filing');
     return Promise.resolve(null);
 }
 
-/** The modal that asks which bound folder takes an item that has none. */
+/** The picker: a library, then its folders, as SharePoint shows them to this person. */
 export function sharePointFilingModal() {
     return {
         item: null,
-        targets: [],
+        projectFolderId: null,
         loading: false,
-        chosen: '',
+        linked: true,
+        libraries: [],
+        drive: null,
+        folderId: null,
+        folders: [],
+        breadcrumbs: [],
+        browsing: false,
+        refused: '',
+        defaultFolder: null,
+        remember: false,
         busy: false,
 
         init() {
-            window.addEventListener('sharepoint-filing:choose', (event) => {
-                this.item = event.detail.item;
-                this.chosen = '';
-                this.load();
-            });
+            window.addEventListener('sharepoint-filing:choose', (event) => this.open(event.detail.item));
         },
 
-        async load() {
-            this.loading = true;
+        async open(item) {
+            Object.assign(this, {
+                item, projectFolderId: folderOf(item), loading: true, libraries: [], drive: null,
+                folderId: null, folders: [], breadcrumbs: [], refused: '', defaultFolder: null, remember: false,
+            });
             try {
-                const response = await api.get(`/workspaces/${workspaceId()}/microsoft/filing-targets`, {}, { errorHandler: false });
-                this.targets = response.data.data || [];
+                const query = this.projectFolderId ? { work_folder_id: this.projectFolderId } : {};
+                const response = await api.get(`${base()}/filing`, query, { errorHandler: false });
+                this.linked = response.data.linked;
+                this.libraries = response.data.libraries || [];
+                this.defaultFolder = response.data.default;
             } catch (_) {
-                this.targets = [];
+                this.libraries = [];
             } finally {
                 this.loading = false;
             }
+            const start = this.defaultFolder;
+            if (start && this.libraries.some(library => library.id === start.drive_id)) {
+                await this.openLibrary(start.drive_id, start.folder_item_id, true);
+            } else if (this.libraries.length === 1) {
+                await this.openLibrary(this.libraries[0].id);
+            }
+        },
+
+        library() {
+            return this.libraries.find(library => library.id === this.drive) || null;
+        },
+
+        async openLibrary(driveId, folderId = null, fallBackToRoot = false) {
+            this.drive = driveId;
+            await this.browse(folderId);
+            // The default folder may be one this person cannot open: start at the library.
+            if (this.refused && fallBackToRoot && folderId) {
+                await this.browse(null);
+            }
+        },
+
+        async browse(folderId) {
+            this.browsing = true;
+            this.refused = '';
+            try {
+                const query = folderId ? { parent_id: folderId } : {};
+                const response = await api.get(`${base()}/filing/drives/${this.drive}/folders`, query, { errorHandler: false });
+                this.folderId = response.data.folder_id;
+                this.folders = response.data.folders || [];
+                this.breadcrumbs = response.data.breadcrumbs || [];
+            } catch (error) {
+                this.refused = refusal(error);
+                this.folders = [];
+            } finally {
+                this.browsing = false;
+            }
+        },
+
+        back() {
+            this.drive = null;
+            this.folderId = null;
+            this.folders = [];
+            this.breadcrumbs = [];
+            this.refused = '';
+        },
+
+        path() {
+            const library = this.library();
+            const trail = this.breadcrumbs.map(crumb => crumb.name).filter(Boolean);
+            return [library?.name, ...trail].filter(Boolean).join(' / ');
+        },
+
+        isDefault() {
+            return this.defaultFolder?.drive_id === this.drive && this.defaultFolder?.folder_item_id === this.folderId;
         },
 
         async confirm() {
-            if (!this.item || !this.chosen || this.busy) return;
+            if (!this.item || !this.drive || !this.folderId || this.busy) return;
             this.busy = true;
+            const item = this.item;
+            const [driveId, folderId, path] = [this.drive, this.folderId, this.path()];
+            if (this.remember && this.projectFolderId && !this.isDefault()) {
+                try {
+                    await api.put(
+                        `${base()}/work-folders/${this.projectFolderId}/filing-default`,
+                        { drive_id: driveId, folder_item_id: folderId, display_path: path },
+                        { errorHandler: false },
+                    );
+                } catch (_) {
+                    window.toast?.error(__('The folder could not be kept for this project.'));
+                }
+            }
             window.modal?.close();
             try {
-                await send(this.item, this.chosen);
+                await send(item, driveId, folderId);
             } finally {
                 this.busy = false;
             }
