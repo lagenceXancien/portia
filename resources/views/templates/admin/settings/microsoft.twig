@@ -214,14 +214,14 @@
 
 	{# Turning sign-in off locks out the accounts that only have Microsoft: asked first. #}
 	<modal-element name="microsoft-sign-in-off">
-		<form class="flex flex-col gap-8 modal" @submit.prevent="confirmSignInOff()">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="confirmSignInOff()">
 			<div class="flex flex-col gap-2">
 				<h2 class="text-xl">{{ p__('heading', 'Turn Microsoft sign-in off?') }}</h2>
 				<p class="text-content-dimmed">
 					{{ __(':count account(s) can only sign in with Microsoft. They will no longer be able to sign in.')|replace({':count': microsoft.microsoft_only_accounts}) }}
 				</p>
 			</div>
-			<div class="flex gap-2 items-center">
+			<div class="flex flex-wrap-reverse gap-2 items-center">
 				<button type="button" class="grow button button-outline" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
 				<button type="submit" class="grow button button-failure">{{ p__('button', 'Turn off and save') }}</button>
 			</div>
