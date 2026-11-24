@@ -138,7 +138,7 @@
 						<template x-if="unfiled > 0">
 							<a href="app/library" class="flex gap-3 items-center px-3 h-10 text-sm rounded-xl bg-intermediate text-content-dimmed hover:text-content hover:no-underline" data-testid="unfiled">
 								<i class="ti ti-inbox"></i>
-								<span class="truncate grow"><strong class="font-semibold text-content" x-text="unfiled === 1 ? `{{ __('1 creation without a project')|e('js') }}` : `{{ __(':count creations without a project')|e('js') }}`.replace(':count', unfiled)"></strong> — {{ __('file them when you like') }}</span>
+								<span class="truncate grow"><strong class="font-semibold text-content" x-text="unfiled === 1 ? `{{ __('1 creation without a project')|e('js') }}` : `{{ __(':count creations without a project')|e('js') }}`.replace(':count', unfiled)"></strong><span class="ms-2">{{ __('File them when you like') }}</span></span>
 								<i class="ti ti-arrow-right"></i>
 							</a>
 						</template>
