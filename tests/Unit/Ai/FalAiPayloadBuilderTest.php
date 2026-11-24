@@ -848,12 +848,13 @@ final class FalAiPayloadBuilderTest extends TestCase
         foreach (['bytedance/seedance-2.5', 'kling/v4'] as $model) {
             $card = $this->falAiCard($model);
 
+            $videos = ['https://cdn.test/first.mp4', 'https://cdn.test/second.mp4'];
             [, $payload] = $this->buildVideoPayload($card, [
                 'prompt' => 'Take the pose of @video2 and the pace of #video1',
-                'reference_videos' => ['https://cdn.test/first.mp4', 'https://cdn.test/second.mp4'],
+                'reference_videos' => $videos,
             ]);
 
-            self::assertSame(['https://cdn.test/first.mp4', 'https://cdn.test/second.mp4'], $payload['video_urls'], $model);
+            self::assertSame($videos, $payload['video_urls'], $model);
             self::assertSame('Take the pose of @Video2 and the pace of @Video1', $payload['prompt'], $model);
         }
     }
