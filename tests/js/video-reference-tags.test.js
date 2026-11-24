@@ -58,6 +58,27 @@ function videoFile(name) {
     return { name, type: 'video/mp4', size: 10 };
 }
 
+// A Library source video is set, the model is switched through the real path, and submit()
+// runs with the request intercepted: returns what was sent and the labels shown.
+function submitWithLibrarySource(key, workflow, names) {
+    const studio = studioOn(key, workflow);
+    studio.$nextTick = callback => callback?.();
+    studio.sourceVideo = { id: 'library-video', url: 'https://cdn.test/library.mp4', origin: 'library' };
+    studio.selectModel(key, { keepWorkflow: true });
+    studio.media = { reference_videos: names.map(name => new File(['x'], name, { type: 'video/mp4' })) };
+
+    let sent = null;
+    studio.postBatch = vi.fn((url, body) => {
+        sent = { url, body };
+        return new Promise(() => {});
+    });
+
+    const labels = studio.referenceItems().map(entry => `${studio.referenceItemLabel(entry)}=${entry.item.name}`);
+    studio.submit(null);
+
+    return { labels, sent };
+}
+
 function videoSlot(studio) {
     return studio.referenceSlots().find(slot => slot.inputKey === 'reference_videos');
 }
@@ -193,26 +214,16 @@ describe('@video1 : les cas limites', () => {
         expect(studio.tagNames()).toEqual(['element', 'image']);
     });
 
-    it('une vidéo de la Bibliothèque ne reste pas à côté des vidéos de référence : les numéros suivent l’envoi', () => {
-        // Le serveur met la vidéo source en tête de video_urls quand elle vise la zone
-        // (resolveMediaInputUrls). Le Studio ne la garde pas sur Seedance 2.5 / Kling 4.0 :
-        // ces modèles n'ont pas de parcours « Modifier », la source tombe, et @Video1 reste
-        // le premier fichier, comme dans la requête.
+    it('une vidéo de la Bibliothèque n’est pas envoyée avec les références : les numéros suivent l’envoi', () => {
+        // Hors parcours « Modifier » (Seedance 2.5, Kling 4.0), la source ne part pas : selon la
+        // version du Studio elle tombe au changement de modèle ou reste en mémoire sans être
+        // envoyée. Ici on ne regarde que ce qui part, via le vrai submit().
         for (const [key, workflow] of [['bytedance/seedance-2.5', 'all'], ['bytedance/seedance-2.5', 'video.reference'], ['kling/v4', 'video.reference']]) {
-            const studio = studioOn(key, workflow);
-            studio.media = { reference_videos: [videoFile('a.mp4'), videoFile('b.mp4')] };
-            // No « from the Library » button on this zone...
-            expect(videoSlot(studio).supportsLibrary, key).toBe(false);
+            const { labels, sent } = submitWithLibrarySource(key, workflow, ['a.mp4', 'b.mp4']);
 
-            // ...and a source left over from another model does not survive.
-            studio.sourceVideo = { id: 'library-video', url: 'https://cdn.test/library.mp4', origin: 'library' };
-            expect(studio.sourceVideoTarget(), key).toBe('media:reference_videos');
-
-            studio.syncSourceVideoCompatibility();
-
-            expect(studio.sourceVideo, key).toBeNull();
-            expect(studio.referenceItems().map(entry => `${studio.referenceItemLabel(entry)}=${entry.item.name}`), key)
-                .toEqual(['@Video1=a.mp4', '@Video2=b.mp4']);
+            expect(sent.body.has('source_video_id'), key).toBe(false);
+            expect(sent.body.getAll('media_reference_videos[]').map(file => file.name), key).toEqual(['a.mp4', 'b.mp4']);
+            expect(labels, key).toEqual(['@Video1=a.mp4', '@Video2=b.mp4']);
         }
     });
 
@@ -260,16 +271,16 @@ describe('@video1 : texte d’aide et numérotation (retours de revue)', () => {
         expect(videoSlot(studio).referenceTag).toBeNull();
     });
 
-    it('invariant : une vidéo source visant la zone la retire du Studio, aucun numéro faux n’est affiché', () => {
-        // The server puts a source video first in video_urls. The Studio hides the zone instead
-        // of numbering around the source, so no @Video label can disagree with the request.
-        const studio = studioOn('bytedance/seedance-2.5');
-        studio.media = { reference_videos: [videoFile('a.mp4')] };
-        studio.sourceVideo = { id: 'library-video', url: 'https://cdn.test/library.mp4', origin: 'library' };
+    it('invariant : une vidéo source hors parcours « Modifier » n’est pas envoyée, les numéros suivent les fichiers envoyés', () => {
+        // The server puts a source video first in video_urls, so a sent source would shift every
+        // @Video number. Whether the Studio drops it or keeps it, it must not be sent here, and
+        // each label must name the file at that position in the request.
+        const { labels, sent } = submitWithLibrarySource('bytedance/seedance-2.5', 'all', ['a.mp4', 'b.mp4']);
+        const files = sent.body.getAll('media_reference_videos[]').map(file => file.name);
 
-        expect(studio.activeMediaInputs().some(input => input.key === 'reference_videos')).toBe(false);
-        expect(videoSlot(studio)).toBeUndefined();
-        expect(studio.mediaTagNames()).toEqual([]);
+        expect(sent.body.has('source_video_id')).toBe(false);
+        expect(files).toEqual(['a.mp4', 'b.mp4']);
+        expect(labels).toEqual(files.map((name, index) => `@Video${index + 1}=${name}`));
     });
 });
 
