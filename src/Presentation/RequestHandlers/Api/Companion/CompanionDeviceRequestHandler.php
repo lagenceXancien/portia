@@ -38,6 +38,22 @@ final class CompanionDeviceRequestHandler implements RequestHandlerInterface
     {
     }
 
+    /** @return list<array{path:string,label:string}> */
+    private static function paths(mixed $list): array
+    {
+        $paths = [];
+        foreach (is_array($list) ? array_slice($list, 0, 50) : [] as $item) {
+            if (is_array($item) && is_string($item['path'] ?? null) && trim($item['path']) !== '') {
+                $paths[] = [
+                    'path' => mb_substr(trim($item['path']), 0, 500),
+                    'label' => mb_substr(trim(is_string($item['label'] ?? null) ? $item['label'] : basename($item['path'])), 0, 80),
+                ];
+            }
+        }
+
+        return $paths;
+    }
+
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $token = preg_match('/\ABearer[ \t]+(\S+)\z/Di', $request->getHeaderLine('Authorization'), $match) === 1 ? $match[1] : '';
@@ -57,20 +73,12 @@ final class CompanionDeviceRequestHandler implements RequestHandlerInterface
         }
 
         if (str_ends_with($path, '/hello')) {
-            $folders = [];
-            foreach (is_array($body['folders'] ?? null) ? array_slice($body['folders'], 0, 50) : [] as $folder) {
-                if (is_array($folder) && is_string($folder['path'] ?? null) && trim($folder['path']) !== '') {
-                    $folders[] = [
-                        'path' => mb_substr(trim($folder['path']), 0, 500),
-                        'label' => mb_substr(trim(is_string($folder['label'] ?? null) ? $folder['label'] : basename($folder['path'])), 0, 80),
-                    ];
-                }
-            }
             $this->store->hello(
                 $device,
                 is_string($body['name'] ?? null) ? $body['name'] : '',
                 is_string($body['version'] ?? null) ? $body['version'] : '',
-                $folders
+                self::paths($body['folders'] ?? null),
+                self::paths($body['rules'] ?? null),
             );
 
             return new JsonResponse([

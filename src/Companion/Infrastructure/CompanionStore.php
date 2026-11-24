@@ -22,6 +22,9 @@ final class CompanionStore
     /** A computer that has not asked for work for this long is not offered to the Chat. */
     public const ONLINE_SECONDS = 90;
 
+    /** How long the computer waits for an answer in Portia before refusing. */
+    public const APPROVAL_SECONDS = 120;
+
     private const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     private const PAIRING_MINUTES = 10;
 
@@ -150,12 +153,16 @@ final class CompanionStore
         return $row;
     }
 
-    /** @param list<array{path:string,label:string}> $folders */
-    public function hello(array $device, string $name, string $version, array $folders): void
+    /**
+     * @param list<array{path:string,label:string}> $folders
+     * @param list<array{path:string,label:string}> $rules
+     */
+    public function hello(array $device, string $name, string $version, array $folders, array $rules = []): void
     {
+        $stored = json_encode(['folders' => $folders, 'rules' => $rules], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $this->db->executeStatement(
             'UPDATE companion_device SET name = ?, version = ?, folders = ? WHERE id = ?',
-            [self::clip($name, 80, (string) $device['name']), self::clip($version, 32, (string) $device['version']), json_encode($folders, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $device['id']],
+            [self::clip($name, 80, (string) $device['name']), self::clip($version, 32, (string) $device['version']), $stored, $device['id']],
             [ParameterType::STRING, ParameterType::STRING, ParameterType::STRING, ParameterType::BINARY]
         );
     }
@@ -304,13 +311,16 @@ final class CompanionStore
      * What waits for this person's approval right now, for the card in the Chat: actions the computer took but
      * has not finished that need an approval, at most five minutes old.
      *
-     * @return list<array{id:string,kind:string,summary:string,path:string,preview:string,command:string,approvable:bool}>
+     * Everything is approved in Portia since 24/11 (Yves: « le pilotage complet dans Portia »); the computer keeps
+     * one guard of its own, the folders, which only a person picking on the computer can add.
+     *
+     * @return list<array{id:string,kind:string,summary:string,path:string,preview:string,command:string,asked_at:string,choices:list<string>}>
      */
     public function awaitingApproval(UserEntity $user): array
     {
         $rows = $this->db->fetchAllAssociative(
-            "SELECT id, kind, params FROM companion_action WHERE user_id = ? AND status = 'claimed' AND decision IS NULL"
-            . " AND kind IN ('write_file','run_command') AND created_at > ? ORDER BY created_at ASC",
+            "SELECT id, device_id, kind, params, conversation_id, created_at FROM companion_action WHERE user_id = ? AND status = 'claimed'"
+            . " AND decision IS NULL AND kind IN ('write_file','run_command') AND created_at > ? ORDER BY created_at ASC",
             [self::bytes($user), self::now(-300)],
             [ParameterType::BINARY]
         );
@@ -325,35 +335,126 @@ final class CompanionStore
                 'path' => (string) ($params['path'] ?? $params['cwd'] ?? ''),
                 'preview' => mb_substr((string) ($params['content'] ?? ''), 0, 2000),
                 'command' => (string) ($params['command'] ?? ''),
-                // Commands are approved on the computer only: the server never speaks for them.
-                'approvable' => $row['kind'] === 'write_file',
+                'asked_at' => (string) $row['created_at'],
+                // Seconds left before the computer refuses on its own (it waits two minutes for an answer). Counted
+                // here, on the server's clock, so the browser's clock and time zone never enter the countdown.
+                'expires_in' => max(0, self::APPROVAL_SECONDS - (time() - (int) strtotime((string) $row['created_at']))),
+                'device_id' => Uuid::fromBytes($row['device_id'])->toString(),
+                'choices' => self::choices((string) $row['kind'], $row['conversation_id'] !== null),
             ];
         }, $rows);
     }
 
-    /** The person approves or refuses a write from the Chat; the computer reads it. False when not possible. */
-    public function decide(UserEntity $user, string $actionId, bool $approve): bool
+    /** The answers an approval can take: the third one depends on what is asked. */
+    private static function choices(string $kind, bool $hasConversation): array
+    {
+        return match (true) {
+            $kind === 'write_file' => ['approved', 'always_folder', 'refused'],
+            $kind === 'run_command' && $hasConversation => ['approved', 'conversation_hour', 'refused'],
+            default => ['approved', 'refused'],
+        };
+    }
+
+    /** The person answers an approval in Portia; the computer reads it. False when not possible. */
+    public function decide(UserEntity $user, string $actionId, string $decision): bool
     {
         if (!Uuid::isValid($actionId)) {
             return false;
         }
+        $row = $this->db->fetchAssociative(
+            "SELECT kind, conversation_id FROM companion_action WHERE id = ? AND user_id = ? AND status = 'claimed' AND decision IS NULL",
+            [Uuid::fromString($actionId)->getBytes(), self::bytes($user)],
+            [ParameterType::BINARY, ParameterType::BINARY]
+        );
+        if ($row === false || !in_array($decision, self::choices((string) $row['kind'], $row['conversation_id'] !== null), true)) {
+            return false;
+        }
 
         return $this->db->executeStatement(
-            "UPDATE companion_action SET decision = ? WHERE id = ? AND user_id = ? AND kind = 'write_file'"
-            . " AND status = 'claimed' AND decision IS NULL",
-            [$approve ? 'approved' : 'refused', Uuid::fromString($actionId)->getBytes(), self::bytes($user)],
+            "UPDATE companion_action SET decision = ? WHERE id = ? AND user_id = ? AND status = 'claimed' AND decision IS NULL",
+            [$decision, Uuid::fromString($actionId)->getBytes(), self::bytes($user)],
             [ParameterType::STRING, ParameterType::BINARY, ParameterType::BINARY]
         ) === 1;
     }
 
-    /** The decision given from the Chat on this computer's write, if any. */
+    /**
+     * Portia asks the computer for something that needs no approval: open its folder picker, drop a folder or a
+     * rule, undo a write, show a file. Adding a folder is only ever the person's pick on the computer.
+     *
+     * @param array<string,mixed> $params
+     */
+    public function request(array $device, WorkspaceEntity $workspace, UserEntity $user, string $kind, array $params): ?string
+    {
+        if (!in_array($kind, self::REQUESTS, true)) {
+            return null;
+        }
+
+        return $this->enqueue($device, $workspace, $user, 'Portia', $kind, $params);
+    }
+
+    public const REQUESTS = ['pick_folder', 'remove_folder', 'remove_rule', 'undo', 'reveal'];
+
+    /** What came back from an action this person asked for; null when it is not theirs. */
+    public function outcomeFor(UserEntity $user, string $actionId): ?array
+    {
+        if (!Uuid::isValid($actionId)) {
+            return null;
+        }
+        $mine = $this->db->fetchOne(
+            'SELECT 1 FROM companion_action WHERE id = ? AND user_id = ?',
+            [Uuid::fromString($actionId)->getBytes(), self::bytes($user)],
+            [ParameterType::BINARY, ParameterType::BINARY]
+        );
+
+        return $mine === false ? null : $this->outcome($actionId);
+    }
+
+    /**
+     * What the Chat did on this computer lately, for « My computers ».
+     *
+     * @return list<array{id:string,kind:string,summary:string,path:string,status:string,error:?string,created_at:string,undoable:bool}>
+     */
+    public function activity(array $device, int $limit = 20): array
+    {
+        $rows = $this->db->fetchAllAssociative(
+            "SELECT id, kind, params, status, result, created_at FROM companion_action WHERE device_id = ?"
+            . " AND kind IN ('list_folder','read_file','write_file','run_command') ORDER BY created_at DESC LIMIT " . max(1, $limit),
+            [$device['id']],
+            [ParameterType::BINARY]
+        );
+        $undone = $this->db->fetchFirstColumn(
+            "SELECT params FROM companion_action WHERE device_id = ? AND kind = 'undo' AND status = 'done'",
+            [$device['id']],
+            [ParameterType::BINARY]
+        );
+        $undone = array_filter(array_map(fn ($p) => json_decode((string) $p, true)['action_id'] ?? null, $undone));
+
+        return array_map(function (array $row) use ($undone): array {
+            $params = json_decode((string) $row['params'], true) ?: [];
+            $result = is_string($row['result']) ? json_decode($row['result'], true) : null;
+            $id = Uuid::fromBytes($row['id'])->toString();
+
+            return [
+                'id' => $id,
+                'kind' => (string) $row['kind'],
+                'summary' => (string) ($params['summary'] ?? ''),
+                'path' => (string) ($params['path'] ?? $params['cwd'] ?? ''),
+                'status' => in_array($id, $undone, true) ? 'undone' : (string) $row['status'],
+                'error' => is_string($result['error'] ?? null) ? $result['error'] : null,
+                'created_at' => (string) $row['created_at'],
+                'undoable' => $row['kind'] === 'write_file' && $row['status'] === 'done' && !in_array($id, $undone, true),
+            ];
+        }, $rows);
+    }
+
+    /** The decision given in Portia on this computer's action, if any. */
     public function decisionFor(array $device, string $actionId): ?string
     {
         if (!Uuid::isValid($actionId)) {
             return null;
         }
         $decision = $this->db->fetchOne(
-            "SELECT decision FROM companion_action WHERE id = ? AND device_id = ? AND kind = 'write_file'",
+            'SELECT decision FROM companion_action WHERE id = ? AND device_id = ?',
             [Uuid::fromString($actionId)->getBytes(), $device['id']],
             [ParameterType::BINARY, ParameterType::BINARY]
         );
@@ -375,8 +476,25 @@ final class CompanionStore
     public static function folders(array $device): array
     {
         $folders = is_string($device['folders'] ?? null) ? json_decode($device['folders'], true) : [];
+        if (is_array($folders) && isset($folders['folders'])) {
+            $folders = $folders['folders'];
+        }
 
         return is_array($folders) ? array_values(array_filter($folders, fn ($f): bool => is_array($f) && is_string($f['path'] ?? null))) : [];
+    }
+
+    /**
+     * The folders where writes go without asking, as the computer reported them. Kept beside the folders, in the
+     * same column, so a hello from an older app (a plain list) still reads.
+     *
+     * @return list<array{path:string,label:string}>
+     */
+    public static function rules(array $device): array
+    {
+        $stored = is_string($device['folders'] ?? null) ? json_decode($device['folders'], true) : [];
+        $rules = is_array($stored) && isset($stored['rules']) && is_array($stored['rules']) ? $stored['rules'] : [];
+
+        return array_values(array_filter($rules, fn ($r): bool => is_array($r) && is_string($r['path'] ?? null)));
     }
 
     public static function present(array $row): array
@@ -387,6 +505,7 @@ final class CompanionStore
             'platform' => (string) $row['platform'],
             'version' => (string) $row['version'],
             'folders' => self::folders($row),
+            'rules' => self::rules($row),
             'created_at' => (string) $row['created_at'],
             'last_seen_at' => $row['last_seen_at'] !== null ? (string) $row['last_seen_at'] : null,
             'online' => $row['last_seen_at'] !== null && $row['last_seen_at'] > self::now(-self::ONLINE_SECONDS),

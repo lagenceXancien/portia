@@ -6,13 +6,15 @@
 // Uses debug-only switches of the app:
 //   PORTIA_COMPANION_DATA_DIR    settings and activity in a temp folder
 //   PORTIA_COMPANION_AUTO_PAIR=1 starts pairing at launch, without opening the browser
-//   PORTIA_COMPANION_AUTO_APPROVE=1 answers "Autoriser" to every approval
-// None of them has any effect in a release build.
+//   PORTIA_COMPANION_AUTO_APPROVE=1 approves every gated action without asking Portia
+//   PORTIA_COMPANION_PICK_STUB=<file>  folder picker replaced by the file's content (empty = cancel)
+//   PORTIA_COMPANION_STUB_REVEAL=1     « reveal » checks the path but opens no Explorer
+// None of them has any effect in a release build (debug builds also use their
+// own identifier, so they never meet an installed Portia).
 //
-// Phase 1 runs with AUTO_APPROVE. Phase 2 restarts the app without it and
-// presses the real buttons of the window through Windows UI Automation
-// (dev/click.ps1): Autoriser, Toujours pour ce dossier, Pour cette
-// conversation (1 h), Refuser, Annuler, Retirer. Windows will pop up.
+// Phase 1 runs with AUTO_APPROVE. Phase 2 restarts the app without it: every
+// gated action waits for a decision set on the mock (/dev/decision), as Portia
+// would. Phase 2 includes one 120 s timeout, so the run takes about 4 minutes.
 
 import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -84,8 +86,15 @@ mock.stdout.on("data", (d) => mockLog.push(d.toString()));
 await sleep(600);
 
 const appLog = [];
+const pickFile = path.join(tmp, "pick.txt");
 function startApp(autoApprove) {
-  const env = { ...process.env, PORTIA_COMPANION_DATA_DIR: dataDir, PORTIA_COMPANION_AUTO_PAIR: "1" };
+  const env = {
+    ...process.env,
+    PORTIA_COMPANION_DATA_DIR: dataDir,
+    PORTIA_COMPANION_AUTO_PAIR: "1",
+    PORTIA_COMPANION_PICK_STUB: pickFile,
+    PORTIA_COMPANION_STUB_REVEAL: "1",
+  };
   delete env.PORTIA_COMPANION_AUTO_APPROVE;
   if (autoApprove) env.PORTIA_COMPANION_AUTO_APPROVE = "1";
   const child = spawn(exe, [], { env, stdio: ["ignore", "ignore", "pipe"] });
@@ -93,17 +102,6 @@ function startApp(autoApprove) {
   return child;
 }
 let app = startApp(true);
-
-// Presses a button of the Portia window by its accessible name.
-function click(name, timeoutMs = 8000) {
-  try {
-    execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(here, "click.ps1"),
-      "-ProcessId", String(app.pid), "-Name", name, "-TimeoutMs", String(timeoutMs)], { encoding: "utf8" });
-    return true;
-  } catch {
-    return false;
-  }
-}
 const config = () => JSON.parse(fs.readFileSync(path.join(dataDir, "config.json"), "utf8"));
 const activityOf = (id) => JSON.parse(fs.readFileSync(path.join(dataDir, "activity.json"), "utf8")).find((a) => a.action_id === id);
 
@@ -114,7 +112,7 @@ try {
   ok(credentialExists(), "token stored in Windows Credential Manager");
   if (hello) {
     const b = hello.body;
-    ok(b.platform === "windows" && b.version === "0.2.0" && !!b.name, "hello carries name, platform, version", b.name);
+    ok(b.platform === "windows" && b.version === "0.3.0" && !!b.name, "hello carries name, platform, version", b.name);
     ok(b.folders.length === 1 && b.folders[0].label === "Clients", "hello carries the authorized folder", b.folders[0]?.path);
   }
 
@@ -182,97 +180,111 @@ try {
   const overwrite = activity.find((a) => a.kind === "write_file" && a.status === "done" && a.undo && !a.undo.created);
   ok(!!overwrite && fs.existsSync(path.join(dataDir, "backups", overwrite.action_id)), "overwrite kept a backup of the previous content");
 
-  // =========================================== phase 2: real clicks, no auto-approve
+  // =========================================== phase 2: decisions come from Portia
   app.kill();
   await sleep(1500);
   const devis = path.join(tmp, "Devis");
   fs.mkdirSync(devis);
   fs.writeFileSync(path.join(devis, "devis.md"), "v1");
+  fs.writeFileSync(path.join(devis, "plan.txt"), "plan");
   const realClients = fs.realpathSync.native(allowed);
   const realDevis = fs.realpathSync.native(devis);
-  fs.writeFileSync(path.join(dataDir, "config.json"), JSON.stringify({
-    ...config(),
-    folders: [{ path: realClients, label: "Clients" }, { path: realDevis, label: "Devis" }],
-  }));
+  fs.writeFileSync(path.join(dataDir, "config.json"), JSON.stringify({ ...config(), folders: [{ path: realClients, label: "Clients" }] }));
+  const hellosBefore = (await get("/dev/state")).hellos.length;
   app = startApp(false); // still linked: the token is in the Credential Manager
-  await until(async () => (await get("/dev/state")).hellos.length >= 2);
+  await until(async () => (await get("/dev/state")).hellos.length > hellosBefore);
+  const lastHello = async () => (await get("/dev/state")).hellos.at(-1).body;
+  const polls = async (id) => (await get("/dev/state")).decision_polls[id] || 0;
+  const decide = (decision) => async (id) => post("/dev/decision", { id, decision });
   const conv = (id) => ({ id, title: "Préparer le devis" });
+  const refusedInPortia = "La personne a refusé dans Portia.";
+
+  // pick_folder: the only way to add a folder
+  fs.writeFileSync(pickFile, "");
+  await run("pick_folder", {}, "pick_folder cancelled", (r) => r.status === "refused" && r.error === "Aucun dossier choisi.");
+  fs.writeFileSync(pickFile, devis);
+  await run("pick_folder", {}, "pick_folder adds the chosen folder", (r) =>
+    r.status === "done" && r.output.label === "Devis" && r.output.path.toLowerCase() === realDevis.toLowerCase());
+  ok(config().folders.some((f) => f.label === "Devis"), "folder saved in config");
+  ok((await lastHello()).folders.some((f) => f.label === "Devis"), "hello sent with the new folder");
+  await run("pick_folder", {}, "pick_folder on an authorized folder fails", (r) => r.status === "failed" && r.error === "Ce dossier est déjà autorisé.");
+  fs.writeFileSync(pickFile, path.join(devis, "plan.txt"));
+  await run("pick_folder", {}, "pick_folder on a file fails", (r) => r.status === "failed");
+
+  // write_file: the four decisions
   const summary = "Mettre à jour le devis du client, sans toucher au reste";
-
-  // A. click « Autoriser » on an overwrite, with a summary
-  const wA = await run("write_file", { path: path.join(devis, "devis.md"), content: "v2", overwrite: true, summary }, "write: click « Autoriser » (real button)",
-    (r) => r.status === "done" && fs.readFileSync(path.join(devis, "devis.md"), "utf8") === "v2",
-    { conversation: conv("c-1"), during: async () => ok(click("Autoriser"), "approval card shows and « Autoriser » is pressed") });
-  ok(activityOf(wA.id)?.summary === summary, "activity row keeps the summary");
-
-  // B. « Toujours pour ce dossier » stores a rule for Clients
-  await run("write_file", { path: path.join(allowed, "Regles", "regle.md"), content: "créé", overwrite: false }, "write: « Toujours pour ce dossier »",
-    (r) => r.status === "done", { during: async () => ok(click("Toujours pour ce dossier"), "third choice offered and pressed") });
-  ok(config().write_rules?.some((r) => r.toLowerCase() === realClients.toLowerCase()), "rule saved in config", JSON.stringify(config().write_rules));
-  const wB = Object.entries(await get("/dev/results")).find(([, r]) => r.output?.path?.endsWith("regle.md"));
-
-  // C. the rule covers the subtree: no dialog
-  const wC = await run("write_file", { path: path.join(allowed, "Profond", "Encore", "auto.md"), content: "x", overwrite: false }, "write covered by the rule runs with no dialog",
+  const wA = await run("write_file", { path: path.join(devis, "devis.md"), content: "v2", overwrite: true, summary }, "write: approved in Portia",
+    (r) => r.status === "done" && fs.readFileSync(path.join(devis, "devis.md"), "utf8") === "v2", { conversation: conv("c-1"), during: decide("approved") });
+  ok(activityOf(wA.id)?.note === "Autorisé dans Portia" && activityOf(wA.id)?.summary === summary, "activity: « Autorisé dans Portia » + summary");
+  ok((await polls(wA.id)) > 0, "the app asked Portia for the decision");
+  await run("write_file", { path: path.join(devis, "non.md"), content: "x", overwrite: false }, "write: refused in Portia",
+    (r) => r.status === "refused" && r.error === refusedInPortia && !fs.existsSync(path.join(devis, "non.md")), { during: decide("refused") });
+  const wB = await run("write_file", { path: path.join(allowed, "Regles", "regle.md"), content: "créé", overwrite: false }, "write: always_folder",
+    (r) => r.status === "done", { during: decide("always_folder") });
+  ok((config().write_rules || []).some((p) => p.toLowerCase() === realClients.toLowerCase()), "write rule saved for the folder");
+  const helloRules = (await lastHello()).rules || [];
+  ok(helloRules.length === 1 && helloRules[0].label === "Clients", "hello carries the rules", JSON.stringify(helloRules));
+  const wC = await run("write_file", { path: path.join(allowed, "Profond", "auto.md"), content: "x", overwrite: false }, "write covered by the rule: no wait",
     (r) => r.status === "done");
-  ok(activityOf(wC.id)?.note === "Autorisé (règle)", "activity says « Autorisé (règle) »");
-  // …but not another folder
-  await run("write_file", { path: path.join(devis, "autre.md"), content: "x", overwrite: false }, "rule does not cover another folder (refused on the PC)",
-    (r) => r.status === "refused" && r.error === "La personne a refusé sur son ordinateur." && !fs.existsSync(path.join(devis, "autre.md")),
-    { during: async () => ok(click("Refuser"), "« Refuser » pressed") });
+  ok((await polls(wC.id)) === 0 && activityOf(wC.id)?.note === "Autorisé (règle)", "no decision asked, « Autorisé (règle) »");
+  const wD = await run("write_file", { path: path.join(devis, "chat.md"), content: "x", overwrite: false }, "write: conversation_hour = plain approval",
+    (r) => r.status === "done", { conversation: conv("c-9"), during: decide("conversation_hour") });
+  ok((config().write_rules || []).length === 1, "no rule added by conversation_hour on a write");
 
-  // D. approval from the Chat
-  const wD = await run("write_file", { path: path.join(devis, "chat.md"), content: "depuis le Chat", overwrite: false }, "write approved from the Chat",
-    (r) => r.status === "done" && fs.existsSync(path.join(devis, "chat.md")),
-    { during: async (id) => { await sleep(2000); await post("/dev/decision", { id, decision: "approved" }); } });
-  ok(activityOf(wD.id)?.note === "Autorisé depuis le Chat", "activity says « Autorisé depuis le Chat »");
-  await run("write_file", { path: path.join(devis, "non.md"), content: "x", overwrite: false }, "write refused from the Chat",
-    (r) => r.status === "refused" && r.error === "La personne a refusé sur son ordinateur." && !fs.existsSync(path.join(devis, "non.md")),
-    { during: async (id) => post("/dev/decision", { id, decision: "refused" }) });
+  // run_command: the four decisions
+  await run("run_command", { command: "Write-Output un", cwd: devis }, "command: approved", (r) => r.status === "done" && r.output.stdout.includes("un"), { during: decide("approved") });
+  await run("run_command", { command: "Write-Output non", cwd: devis }, "command: refused", (r) => r.status === "refused" && r.error === refusedInPortia, { during: decide("refused") });
+  await run("run_command", { command: "Write-Output af", cwd: devis }, "command: always_folder = plain approval", (r) => r.status === "done", { during: decide("always_folder") });
+  ok((config().write_rules || []).length === 1, "no rule added by always_folder on a command");
+  await run("run_command", { command: "Write-Output h1", cwd: devis }, "command: conversation_hour", (r) => r.status === "done", { conversation: conv("c-1"), during: decide("conversation_hour") });
+  const k2 = await run("run_command", { command: "Write-Output h2", cwd: devis }, "same conversation: command runs with no wait", (r) => r.status === "done", { conversation: conv("c-1") });
+  ok((await polls(k2.id)) === 0 && activityOf(k2.id)?.note === "Autorisé (règle)", "no decision asked, « Autorisé (règle) »");
+  await run("run_command", { command: "Write-Output sansid", cwd: devis }, "conversation_hour without conversation id = plain approval",
+    (r) => r.status === "done", { conversation: { title: "Sans id" }, during: decide("conversation_hour") });
+  const k4 = await run("run_command", { command: "Write-Output sansid2", cwd: devis }, "…so the next one still needs a decision",
+    (r) => r.status === "refused", { conversation: { title: "Sans id" }, during: decide("refused") });
+  ok((await polls(k4.id)) > 0, "decision asked again");
 
-  // E. commands: conversation grant, and web decisions ignored
-  await run("run_command", { command: "Write-Output un", cwd: devis, summary: "Afficher un mot" }, "command: « Pour cette conversation (1 h) »",
-    (r) => r.status === "done" && r.output.stdout.includes("un"),
-    { conversation: conv("c-1"), during: async () => ok(click("Pour cette conversation (1 h)"), "conversation choice offered and pressed") });
-  const k2 = await run("run_command", { command: "Write-Output deux", cwd: devis }, "same conversation: command runs with no dialog",
-    (r) => r.status === "done" && r.output.stdout.includes("deux"), { conversation: conv("c-1") });
-  ok(activityOf(k2.id)?.note === "Autorisé (règle)", "command row says « Autorisé (règle) »");
-  await run("run_command", { command: "Write-Output trois", cwd: devis }, "web « approved » is ignored for a command: it waits for the PC",
-    (r) => r.status === "refused",
-    { conversation: conv("c-2"), during: async (id) => {
-      await post("/dev/decision", { id, decision: "approved" });
-      await sleep(6000);
-      const s = await get("/dev/state");
-      ok(!(await get("/dev/results"))[id], "no result after 6 s despite the web approval");
-      ok(!s.decision_polls[id], "the app never asked the server for a command decision");
-      ok(click("Refuser"), "decided on the PC instead");
-    } });
-  await run("run_command", { command: "Write-Output quatre", cwd: devis }, "no conversation id: no third choice",
-    (r) => r.status === "refused",
-    { conversation: { title: "Sans id" }, during: async () => {
-      ok(!click("Pour cette conversation (1 h)", 2500), "« Pour cette conversation » absent");
-      click("Refuser");
-    } });
+  // nobody answers
+  const t0 = Date.now();
+  await run("write_file", { path: path.join(devis, "attente.md"), content: "x", overwrite: false }, "no decision for 120 s: refused",
+    (r) => r.status === "refused" && r.error === "Personne n'a répondu dans Portia." && Date.now() - t0 >= 118000 && !fs.existsSync(path.join(devis, "attente.md")),
+    { during: async () => { console.log("      (waiting 120 s…)"); await sleep(119000); } });
 
-  // F. undo
-  ok(click("Annuler l’écriture de devis.md") && (await until(async () => fs.readFileSync(path.join(devis, "devis.md"), "utf8") === "v1", 5000)), "undo restores the previous content");
-  ok((await until(async () => activityOf(wA.id)?.undone, 3000)) === true, "row marked « Annulé »");
-  ok(click("Annuler l’écriture de regle.md") && (await until(async () => !fs.existsSync(path.join(allowed, "Regles", "regle.md")), 5000)), "undo deletes a created file", wB?.[0]);
+  // undo
+  await run("undo", { action_id: wA.id }, "undo restores the previous content", (r) =>
+    r.status === "done" && r.output.restored === true && fs.readFileSync(path.join(devis, "devis.md"), "utf8") === "v1");
+  ok(activityOf(wA.id)?.undone === true, "row marked undone");
+  await run("undo", { action_id: wA.id }, "undo twice fails", (r) => r.status === "failed");
+  await run("undo", { action_id: wB.id }, "undo deletes a created file", (r) =>
+    r.status === "done" && r.output.deleted === true && !fs.existsSync(path.join(allowed, "Regles", "regle.md")));
   fs.writeFileSync(path.join(devis, "chat.md"), "changé à la main");
-  ok(click("Annuler l’écriture de chat.md"), "undo pressed on a changed file");
-  await sleep(1500);
-  ok(fs.readFileSync(path.join(devis, "chat.md"), "utf8") === "changé à la main" && !activityOf(wD.id)?.undone, "undo refused after a change: file left as is");
+  await run("undo", { action_id: wD.id }, "undo refused after a change", (r) =>
+    r.status === "failed" && r.error.includes("modifié") && fs.readFileSync(path.join(devis, "chat.md"), "utf8") === "changé à la main");
+  await run("undo", { action_id: "inconnu" }, "undo of an unknown action fails", (r) => r.status === "failed");
 
-  // G. removing a folder removes its rule
-  ok(click("Retirer le dossier Clients"), "« Retirer » the Clients folder");
-  ok(await until(async () => (config().write_rules || []).length === 0, 5000), "its rule is gone with it");
+  // reveal (stubbed: no Explorer window)
+  await run("reveal", { path: path.join(devis, "devis.md") }, "reveal inside an authorized folder", (r) => r.status === "done");
+  await run("reveal", { path: path.join(outside, "secret.txt") }, "reveal outside refused", (r) => r.status === "failed" && r.error === notAllowed);
+
+  // remove_rule, remove_folder
+  await run("remove_rule", { path: allowed }, "remove_rule", (r) => r.status === "done" && r.output.removed === true);
+  ok((config().write_rules || []).length === 0 && ((await lastHello()).rules || []).length === 0, "rule gone from config and hello");
+  await run("remove_rule", { path: allowed }, "remove_rule again: removed false", (r) => r.status === "done" && r.output.removed === false);
+  await run("write_file", { path: path.join(devis, "regle2.md"), content: "x", overwrite: false }, "always_folder on Devis", (r) => r.status === "done", { during: decide("always_folder") });
+  await run("remove_folder", { path: realDevis.toUpperCase() }, "remove_folder (any case)", (r) => r.status === "done" && r.output.removed === true);
+  ok(!config().folders.some((f) => f.label === "Devis") && (config().write_rules || []).length === 0, "folder and its rule removed");
+  ok(!(await lastHello()).folders.some((f) => f.label === "Devis"), "hello sent without the folder");
+  await run("read_file", { path: path.join(devis, "devis.md") }, "removed folder is no longer reachable", (r) => r.status === "failed" && r.error === notAllowed);
+  await run("remove_folder", { path: realDevis }, "remove_folder again: removed false", (r) => r.status === "done" && r.output.removed === false);
 
   // ------------------------------------------------------------- 401
   await post("/dev/revoke");
   const gone = await until(async () => !credentialExists(), 15000);
   ok(!!gone, "401 deletes the token (Credential Manager entry gone)");
-  const polls = (await get("/dev/state")).next_polls;
+  const nextPolls = (await get("/dev/state")).next_polls;
   await sleep(6000);
-  ok((await get("/dev/state")).next_polls === polls, "no more polling after 401");
+  ok((await get("/dev/state")).next_polls === nextPolls, "no more polling after 401");
   ok(appLog.join("").includes("401"), "app logged the revocation");
 } finally {
   app.kill();
