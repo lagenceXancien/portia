@@ -151,6 +151,25 @@ describe('Undo state lifecycle', () => {
         expect(studio.promptUndoState).toBeNull();
     });
 
+    it('an API error does not bring Undo back over a prompt changed without a keystroke (a Remix) during the request', async () => {
+        await mount();
+        await enhanced();
+
+        let reject;
+        api.post.mockReturnValueOnce(new Promise((_, r) => { reject = r; }));
+        const running = studio.enhance();
+        studio.prompt = 'a remixed prompt';
+        await tick();
+        reject(new Error('network'));
+        await running;
+
+        expect(studio.promptUndoState).toBeNull();
+        // Typing the old replacement back must not revive it either.
+        studio.prompt = 'A red fox at dawn';
+        await tick();
+        expect(studio.canUndoPrompt()).toBe(false);
+    });
+
     it('clears the timer when the composer is destroyed', async () => {
         await mount();
         vi.useFakeTimers();

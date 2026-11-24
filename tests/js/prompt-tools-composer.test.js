@@ -196,6 +196,22 @@ describe('prompt tools on the real composer', () => {
 
         expect(focus).toHaveBeenCalled();
     });
+
+    it('the Undo link gives the focus back to the real field', async () => {
+        const { el, studio } = await mount();
+        await type(el, 'a fox');
+        answer('A red fox');
+        await studio.enhance();
+        await settle();
+
+        // The click on "Undo" took the focus away from the field.
+        const focus = vi.spyOn(el, 'focus');
+        studio.undoPrompt();
+        await settle();
+
+        expect(el.value).toBe('a fox');
+        expect(focus).toHaveBeenCalled();
+    });
 });
 
 describe('prompt tools timing', () => {
@@ -253,5 +269,31 @@ describe('prompt tools timing', () => {
         expect(s.canUndoPrompt()).toBe(true);
         s.undoPrompt();
         expect(s.prompt).toBe('a fox');
+    });
+
+    it('the Undo put back after an API error still goes after ten seconds', async () => {
+        const s = studio('a fox');
+        answer('A red fox');
+        await s.enhance();
+
+        api.post.mockRejectedValueOnce(new Error('network'));
+        await s.enhance();
+        expect(s.canUndoPrompt()).toBe(true);
+
+        vi.advanceTimersByTime(10500);
+        expect(s.canUndoPrompt()).toBe(false);
+        expect(s.promptUndoState).toBeNull();
+    });
+
+    it('Undo drops the state and its timer, not just the display', async () => {
+        const s = studio('a fox');
+        answer('A red fox');
+        await s.enhance();
+
+        s.undoPrompt();
+
+        expect(s.promptUndoState).toBeNull();
+        expect(s.promptUndoTimer).toBe(0);
+        expect(vi.getTimerCount()).toBe(0);
     });
 });
