@@ -52839,3 +52839,15 @@ msgstr "Demande à votre ordinateur…"
 msgctxt "button"
 msgid "Authorize this folder"
 msgstr "Autoriser ce dossier"
+
+msgid "A folder of my computer"
+msgstr "Un dossier de mon ordinateur"
+
+msgid "Choose the computer"
+msgstr "Choisissez l’ordinateur"
+
+msgid "No computer is online. Start the Portia app on your computer, or link one on"
+msgstr "Aucun ordinateur en ligne. Lancez l’application Portia sur votre ordinateur, ou reliez-en un dans"
+
+msgid "This folder is not authorized on the computer yet."
+msgstr "Ce dossier n’est pas encore autorisé sur l’ordinateur."

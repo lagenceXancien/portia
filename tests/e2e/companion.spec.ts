@@ -66,7 +66,7 @@ test('a computer is linked by its code, seen on the page, then unlinked', async 
     expect(done.status()).toBe(200);
     return action;
   };
-  const explorer = device.getByTestId('companion-explorer');
+  const explorer = page.getByTestId('companion-explorer');
   await computer('browse', { path: null, parent: null, entries: [{ label: 'Documents', path: 'C:\\Users\\test\\Documents', kind: 'folder' }] },
     () => device.getByTestId('companion-add-folder').click());
   await expect(explorer).toBeVisible();
@@ -97,6 +97,22 @@ test('a computer is linked by its code, seen on the page, then unlinked', async 
     data: { kind: 'run_command', params: { command: 'whoami', cwd: 'C:\\' } },
   });
   expect(forged.status()).toBe(422);
+
+  // 24/11: a computer folder is filed in a project, once it is authorized on the computer, and only its owner sees it.
+  const write = { Origin: baseURL ?? '', 'X-CSRF-Token': csrfToken };
+  const project = await (await page.request.post('/api/work-folders', { headers: write, data: { name: `Projet ordinateur ${Date.now()}`, type: 'project' } })).json();
+  const local = `/api/companion/projects/${project.id}/local-folders`;
+  const notYet = await page.request.post(local, { headers: write, data: { device_id: deviceId, path: 'C:\\Users\\test\\Factures' } });
+  expect(notYet.status(), 'a folder the computer has not authorized is not filed').toBe(422);
+  const filed = await page.request.post(local, { headers: write, data: { device_id: deviceId, path: 'C:\\Users\\test\\Documents\\Devis\\2026' } });
+  expect(filed.status(), 'a subfolder of an authorized folder is filed').toBe(201);
+  expect(await filed.json()).toMatchObject({ label: '2026', device_name: 'PC de test', available: true });
+  const again = await page.request.post(local, { headers: write, data: { device_id: deviceId, path: 'c:\\users\\test\\documents\\devis\\2026\\' } });
+  expect(again.status(), 'the same folder is filed once').toBe(200);
+  expect((await (await page.request.get(local)).json()).data).toHaveLength(1);
+  const unfiled = await page.request.delete(`${local}/${(await filed.json()).id}`, { headers: write });
+  expect(unfiled.status()).toBe(204);
+  expect((await (await page.request.get(local)).json()).data).toEqual([]);
 
   // Lot 1 bis: nothing waits for an approval, and an unknown action cannot be decided from the Chat.
   const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');

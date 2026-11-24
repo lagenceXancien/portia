@@ -27,7 +27,7 @@
 		<h1>{{ p__('heading', 'My computers') }}</h1>
 	</div>
 
-	<div class="flex flex-col gap-2" x-data="companionComputers({{ strings|json_encode|e('html_attr') }})">
+	<div class="flex flex-col gap-2" x-data="companionComputers({{ strings|json_encode|e('html_attr') }})" @companion-folder-picked.window="load()">
 		{# A computer waiting for its code to be confirmed #}
 		<template x-if="pairing && !decided">
 			<section class="flex flex-col gap-6 box" data-density="comfortable" data-testid="companion-pairing">
@@ -92,47 +92,12 @@
 					<div class="flex flex-wrap gap-2 justify-between items-center">
 						<h3>{{ p__('heading', 'Authorized folders') }}</h3>
 						<button type="button" class="button button-outline button-sm" @click="addFolder(device)"
-							:disabled="!device.online || !!asking[device.id] || explorer?.deviceId === device.id" data-testid="companion-add-folder">
+							:disabled="!device.online || !!asking[device.id]" data-testid="companion-add-folder">
 							<i class="ti ti-folder-plus"></i>
 							{{ p__('button', 'Add a folder') }}
 						</button>
 					</div>
 
-					<template x-if="explorer && explorer.deviceId === device.id">
-						<div class="flex flex-col gap-2 p-3 rounded-lg border border-line-dimmed" data-testid="companion-explorer">
-							<div class="flex gap-2 items-center min-w-0">
-								<button type="button" class="p-1 rounded text-content-dimmed hover:text-content disabled:opacity-40"
-									:disabled="explorer.loading || explorer.path === null" @click="browse(device, explorer.parent)"
-									x-tooltip.raw="{{ __('Back') }}">
-									<i class="ti ti-arrow-left"></i>
-								</button>
-								<p class="text-xs truncate grow font-mono text-content-dimmed" x-text="explorer.path || '{{ __('Your computer')|e('js') }}'"></p>
-								<button type="button" class="p-1 rounded text-content-dimmed hover:text-content" @click="closeExplorer()" x-tooltip.raw="{{ __('Close') }}">
-									<i class="ti ti-x"></i>
-								</button>
-							</div>
-
-							<div class="overflow-auto max-h-72 flex flex-col" :class="explorer.loading && 'opacity-50'">
-								<template x-for="entry in explorer.entries" :key="entry.path">
-									<button type="button" class="flex gap-2 items-center px-2 py-1.5 text-sm text-left rounded hover:bg-intermediate"
-										:disabled="explorer.loading" @click="browse(device, entry.path)" data-testid="companion-explorer-entry">
-										<i class="ti text-content-dimmed" :class="entry.kind === 'drive' ? 'ti-device-desktop' : 'ti-folder'"></i>
-										<span class="truncate" x-text="entry.name || entry.label"></span>
-									</button>
-								</template>
-								<p class="px-2 py-1.5 text-sm text-content-dimmed" x-show="!explorer.loading && explorer.entries.length === 0 && !explorer.error">{{ __('No folder inside.') }}</p>
-								<p class="px-2 py-1.5 text-sm text-content-dimmed shimmer" x-show="explorer.loading">{{ __('Asking your computer...') }}</p>
-							</div>
-
-							<p class="text-xs text-failure" x-show="explorer.error" x-text="explorer.error"></p>
-
-							<div class="flex flex-wrap gap-2 justify-end items-center">
-								<button type="button" class="button button-sm" :disabled="explorer.loading || !explorer.path" @click="addHere(device)" data-testid="companion-explorer-add">
-									{{ p__('button', 'Authorize this folder') }}
-								</button>
-							</div>
-						</div>
-					</template>
 					<p class="text-sm text-content-dimmed" x-show="device.folders.length === 0">
 						{{ __('No folder yet. The Chat can only work in the folders you add.') }}
 					</p>
@@ -208,4 +173,6 @@
 			</ul>
 		</section>
 	</div>
+
+	{% include "/snippets/companion/explorer.twig" %}
 {% endblock %}
