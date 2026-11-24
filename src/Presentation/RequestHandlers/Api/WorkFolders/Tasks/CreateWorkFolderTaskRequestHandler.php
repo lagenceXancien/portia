@@ -60,6 +60,7 @@ class CreateWorkFolderTaskRequestHandler extends WorkFolderTasksApi implements R
             'due_at' => 'sometimes|nullable|string',
             'remind_at' => 'sometimes|nullable|string',
             'assignee_id' => 'sometimes|nullable|uuid',
+            'assignee_ids' => 'sometimes|array',
             'sort_order' => 'sometimes|integer',
             'metadata' => 'sometimes|array',
         ]);
@@ -88,7 +89,13 @@ class CreateWorkFolderTaskRequestHandler extends WorkFolderTasksApi implements R
             ->setMetadata(property_exists($payload, 'metadata')
                 ? json_decode((string) json_encode($payload->metadata), true)
                 : null);
-        if ($this->assignees !== null && property_exists($payload, 'assignee_id')) {
+        if ($this->assignees !== null && property_exists($payload, 'assignee_ids')) {
+            // Several people at once (24/11); none listed leaves it with its creator.
+            $people = $this->assignees->resolveMany($payload->assignee_ids, $folder);
+            if ($people !== []) {
+                $task->setAssignees($people);
+            }
+        } elseif ($this->assignees !== null && property_exists($payload, 'assignee_id')) {
             $task->setAssignee($this->assignees->resolve($payload->assignee_id, $folder));
         }
 
