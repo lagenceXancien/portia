@@ -216,7 +216,10 @@
 				@click.outside="panel = null"
 				@keydown.escape="panel && ($event.stopPropagation(), panel = null)">
 				<div class="relative">
-					<div data-testid="{{ composer_testid }}-plus-menu" class="w-80 max-w-[calc(100vw-2rem)] menu menu-tl max-h-[min(70vh,calc(100dvh-12rem))] overflow-y-auto whitespace-normal" :data-open="['root', 'agent', 'studio'].includes(panel) ? '' : null">
+					{# Its height follows the room above the « + », read when it opens: the box may sit mid-page (empty Chat, 23/11);
+					   the head bar's height and a margin kept clear. #}
+					<div data-testid="{{ composer_testid }}-plus-menu" class="w-80 max-w-[calc(100vw-2rem)] menu menu-tl max-h-[min(70vh,calc(100dvh-12rem))] overflow-y-auto whitespace-normal" :data-open="['root', 'agent', 'studio'].includes(panel) ? '' : null"
+						x-effect="['root', 'agent', 'studio'].includes(panel) && ($el.style.maxHeight = Math.max(200, $el.parentElement.getBoundingClientRect().top - 64) + 'px')">
 						{# Chantier 5, lot 5.2 (maquette « Projet vide · menu + ouvert ») : ce qu'on ajoute, puis le cadre du
 						   message (projet, Agent, Studio, assistant), puis l'astuce « @ ». #}
 						<template x-if="panel === 'root'">
