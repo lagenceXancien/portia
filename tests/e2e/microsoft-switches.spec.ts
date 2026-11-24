@@ -38,8 +38,11 @@ test('Microsoft switches are saved as shown and the sign-in button follows', asy
   const saveMicrosoft = async () => {
     const saved = page.waitForResponse((response) =>
       response.url().includes('/admin/api/options') && response.request().method() === 'POST');
+    // The page reloads itself 350 ms after a save: wait for it, or a following goto is aborted.
+    const reloaded = page.waitForEvent('load');
     await page.locator('#microsoft-settings-form button[type="submit"]').click();
     expect((await saved).status()).toBe(204);
+    await reloaded;
   };
 
   // Everything off to start with: the page says so, the card too.
