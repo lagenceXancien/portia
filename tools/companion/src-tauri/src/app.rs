@@ -1027,6 +1027,30 @@ async fn unlink(app: AppHandle) {
     local_unlink(&app, Some("Cet ordinateur n'est plus relié à Portia."));
 }
 
+/// « Démarrer avec Windows » in the widget (Yves 24/11), the same switch as the tray menu's.
+#[tauri::command]
+fn get_autostart(app: AppHandle) -> bool {
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+#[tauri::command]
+fn set_autostart(app: AppHandle, on: bool) -> bool {
+    let auto = app.autolaunch();
+    let _ = if on { auto.enable() } else { auto.disable() };
+    auto.is_enabled().unwrap_or(on)
+}
+
+/// « Réessayer maintenant » while offline: one hello at once; the session loop keeps retrying anyway.
+#[tauri::command]
+async fn retry_now(app: AppHandle) {
+    let generation = core(&app).generation.load(Ordering::SeqCst);
+    match send_hello(&app).await {
+        Ok(()) => set_online(&app, true),
+        Err(ApiError::Unauthorized) => revoked(&app, generation),
+        Err(ApiError::Retry(_)) => set_online(&app, false),
+    }
+}
+
 #[tauri::command]
 fn dismiss_message(app: AppHandle) {
     core(&app).inner.lock().unwrap().message = None;
@@ -1159,7 +1183,10 @@ pub fn run() {
             reopen_verify,
             open_portia,
             unlink,
-            dismiss_message
+            dismiss_message,
+            get_autostart,
+            set_autostart,
+            retry_now
         ])
         .run(context())
         .expect("Portia n'a pas pu démarrer");

@@ -1,6 +1,6 @@
 [package]
 name = "portia-companion"
-version = "0.3.0"
+version = "0.3.1"
 description = "Portia pour Windows"
 authors = ["Avatawork"]
 edition = "2021"
