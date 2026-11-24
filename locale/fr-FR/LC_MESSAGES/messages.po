@@ -52884,3 +52884,12 @@ msgstr "Vous seul voyez ce dossier : il est sur votre ordinateur. Demandez au Ch
 
 msgid "An Agent or a folder"
 msgstr "Un Agent ou un dossier"
+
+msgid "To work with a folder in a project, open the project, then Create › Add › « A folder of my computer »."
+msgstr "Pour travailler avec un dossier dans un projet, ouvrez le projet, puis Créer › Ajouter › « Un dossier de mon ordinateur »."
+
+msgid "See my projects"
+msgstr "Voir mes projets"
+
+msgid "In the project « :name »"
+msgstr "Dans le projet « :name »"

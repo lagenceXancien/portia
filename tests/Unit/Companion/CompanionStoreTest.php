@@ -39,6 +39,13 @@ final class CompanionStoreTest extends TestCase
         foreach ($migration->getSql() as $query) {
             $this->db->executeStatement($query->getStatement());
         }
+        $this->db->executeStatement('CREATE TABLE work_folder (id BLOB PRIMARY KEY, name VARCHAR(255))');
+        require_once dirname(__DIR__, 3) . "/migrations/sqlite/Version46980.php";
+        $projects = new \Migrations\Sqlite\Version46980($this->db, new NullLogger());
+        $projects->up(new Schema());
+        foreach ($projects->getSql() as $query) {
+            $this->db->executeStatement($query->getStatement());
+        }
         require_once dirname(__DIR__, 3) . "/migrations/sqlite/Version46970.php";
         $columns = new Version46970($this->db, new NullLogger());
         $columns->up($this->db->createSchemaManager()->introspectSchema());
