@@ -172,6 +172,9 @@ test.describe.serial('parcours mobile authentifié', () => {
 
     // The Details button of a folder opens its pane, within the screen.
     await page.goto(`/app/work-folders/${project.id}`);
+    // « Details » lives in « Create › This project » since 23/11 (one menu per zone).
+    await page.getByTestId('project-create').locator('button').first().click();
+    await page.getByTestId('project-create-project').click();
     await page.getByTestId('folder-details-button').click();
     await expect(page.locator('[data-pane="details"]')).toBeVisible();
     await page.screenshot({ path: 'test-results/mobile-vues/projet-details.png' });

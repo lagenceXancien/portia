@@ -46588,7 +46588,6 @@ msgstr "Une tâche du dossier de la Routine ou d’un dossier en dessous. Son do
 msgid "A folder is created"
 msgstr "Un dossier est créé"
 
-
 msgid "To start it when an e-mail arrives, call this address from Power Automate."
 msgstr "Pour la lancer à l’arrivée d’un e-mail, appelez cette adresse depuis Power Automate."
 
@@ -51183,7 +51182,6 @@ msgctxt "button"
 msgid "Invite"
 msgstr "Inviter"
 
-
 msgid "Everyone in your workspace already has access."
 msgstr "Tout le monde dans votre espace a déjà accès."
 
@@ -52574,6 +52572,58 @@ msgstr "Changer d'Agent"
 
 msgid "Remove the Agent"
 msgstr "Retirer l'Agent"
+
+msgctxt "heading"
+msgid "Edit"
+msgstr "Modifier"
+
+msgctxt "heading"
+msgid "View"
+msgstr "Voir"
+
+msgctxt "heading"
+msgid "Share"
+msgstr "Partager"
+
+msgctxt "heading"
+msgid "Export"
+msgstr "Exporter"
+
+msgctxt "heading"
+msgid "This presentation"
+msgstr "Cette présentation"
+
+msgctxt "button"
+msgid "Edit the report"
+msgstr "Modifier le compte rendu"
+
+msgctxt "button"
+msgid "Show the transcript"
+msgstr "Afficher la transcription"
+
+msgctxt "button"
+msgid "Hide the transcript"
+msgstr "Masquer la transcription"
+
+msgctxt "heading"
+msgid "Download"
+msgstr "Télécharger"
+
+msgctxt "heading"
+msgid "This recording"
+msgstr "Cet enregistrement"
+
+msgctxt "heading"
+msgid "Deliver"
+msgstr "Livrer"
+
+msgctxt "heading"
+msgid "This edit"
+msgstr "Ce montage"
+
+msgctxt "heading"
+msgid "Versions"
+msgstr "Versions"
 
 msgid "This project"
 msgstr "Ce projet"
