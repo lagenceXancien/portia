@@ -234,10 +234,15 @@
 											<i class="ti ti-calendar-due"></i><span class="truncate" x-text="when(task) || `{{ __('No date')|e('js') }}`"></span>
 										</span>
 										<span class="hidden items-center px-2 w-28 h-[22px] rounded-[7px] font-semibold md:inline-flex bg-intermediate text-content-dimmed" data-testid="task-state"><span class="truncate" x-text="stateLabel(task)"></span></span>
-										<template x-if="view === 'waiting' && task.assignee">
+										{# Several people (24/11): their avatars, the first one's name and how many more. #}
+										<template x-if="view === 'waiting' && (task.assignees?.length || task.assignee)">
 											<span class="flex gap-1.5 items-center max-w-40 text-content-dimmed">
-												<x-avatar class="avatar-xs" :title="task.assignee.name"></x-avatar>
-												<span class="truncate" x-text="task.assignee.name"></span>
+												<span class="flex -space-x-1.5 shrink-0">
+													<template x-for="person in (task.assignees?.length ? task.assignees : [task.assignee]).slice(0, 3)" :key="person.id">
+														<x-avatar class="avatar-xs avatar-outline" :title="person.name"></x-avatar>
+													</template>
+												</span>
+												<span class="truncate" x-text="(task.assignees?.length > 1) ? `${task.assignees[0].name} +${task.assignees.length - 1}` : (task.assignees?.[0] || task.assignee).name"></span>
 											</span>
 										</template>
 									</div>
