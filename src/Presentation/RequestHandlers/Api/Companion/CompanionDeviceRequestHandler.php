@@ -26,6 +26,7 @@ use Ramsey\Uuid\Uuid;
 #[Middleware(ExceptionMiddleware::class)]
 #[Route(path: '/api/companion/hello', method: RequestMethod::POST)]
 #[Route(path: '/api/companion/actions/next', method: RequestMethod::GET)]
+#[Route(path: '/api/companion/actions/[uuid:id]', method: RequestMethod::GET)]
 #[Route(path: '/api/companion/actions/[uuid:id]/result', method: RequestMethod::POST)]
 #[Route(path: '/api/companion/device', method: RequestMethod::DELETE)]
 final class CompanionDeviceRequestHandler implements RequestHandlerInterface
@@ -78,6 +79,15 @@ final class CompanionDeviceRequestHandler implements RequestHandlerInterface
             ], StatusCode::OK, ['Cache-Control' => 'no-store']);
         }
 
+        // A write's approval given from the Chat; the computer asks while its card is open.
+        if ($request->getMethod() === 'GET' && !str_ends_with($path, '/next')) {
+            return new JsonResponse(
+                ['decision' => $this->store->decisionFor($device, (string) $request->getAttribute('id'))],
+                StatusCode::OK,
+                ['Cache-Control' => 'no-store']
+            );
+        }
+
         if (str_ends_with($path, '/next')) {
             set_time_limit(self::WAIT_SECONDS + 15);
             $until = microtime(true) + self::WAIT_SECONDS;
@@ -89,7 +99,10 @@ final class CompanionDeviceRequestHandler implements RequestHandlerInterface
                         'kind' => (string) $action['kind'],
                         'params' => json_decode((string) $action['params'], true) ?: (object) [],
                         'asked_at' => (new DateTimeImmutable((string) $action['created_at']))->format(DATE_ATOM),
-                        'conversation' => ['title' => (string) $action['conversation_title']],
+                        'conversation' => array_filter(
+                            ['id' => $action['conversation_id'] ?? null, 'title' => (string) $action['conversation_title']],
+                            fn ($value): bool => $value !== null
+                        ),
                     ], StatusCode::OK, ['Cache-Control' => 'no-store']);
                 }
                 usleep(700_000);
