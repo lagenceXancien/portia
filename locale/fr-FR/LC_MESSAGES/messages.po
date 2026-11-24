@@ -52634,5 +52634,79 @@ msgstr "Partagé par :name"
 msgid "someone"
 msgstr "quelqu’un"
 
+msgctxt "nav"
+msgid "My computers"
+msgstr "Mes ordinateurs"
+
+msgctxt "nav"
+msgid "Let the Chat work in folders on your computer"
+msgstr "Laisser le Chat travailler dans des dossiers de votre ordinateur"
+
+msgctxt "title"
+msgid "My computers"
+msgstr "Mes ordinateurs"
+
+msgctxt "heading"
+msgid "My computers"
+msgstr "Mes ordinateurs"
+
+msgctxt "heading"
+msgid "Linked computers"
+msgstr "Ordinateurs reliés"
+
+msgctxt "heading"
+msgid "What Portia may do on your computer"
+msgstr "Ce que Portia peut faire sur votre ordinateur"
+
+msgctxt "button"
+msgid "Link this computer"
+msgstr "Relier cet ordinateur"
+
+msgctxt "button"
+msgid "Unlink"
+msgstr "Délier"
+
+msgid "Unlink this computer? The Chat will no longer reach it, and the app on it will ask to be linked again."
+msgstr "Délier cet ordinateur ? Le Chat ne pourra plus l’atteindre, et l’application vous demandera de le relier à nouveau."
+
+msgid "The computer is unlinked."
+msgstr "L’ordinateur est délié."
+
+msgid "The computer is linked. You can go back to the Portia app on it."
+msgstr "L’ordinateur est relié. Vous pouvez revenir à l’application Portia sur cet ordinateur."
+
+msgid "The link was refused. Nothing was shared with that computer."
+msgstr "Le lien a été refusé. Rien n’a été partagé avec cet ordinateur."
+
+msgid "This code is unknown or has expired. Start again from the Portia app on your computer."
+msgstr "Ce code est inconnu ou a expiré. Recommencez depuis l’application Portia sur votre ordinateur."
+
+msgid "Online"
+msgstr "En ligne"
+
+msgid "No folder authorized yet"
+msgstr "Aucun dossier autorisé pour l’instant"
+
+msgid "Link « :name » to your account?"
+msgstr "Relier « :name » à votre compte ?"
+
+msgid "Check that this code is the one shown in the Portia app on your computer. If it is not, refuse."
+msgstr "Vérifiez que ce code est bien celui affiché dans l’application Portia sur votre ordinateur. Sinon, refusez."
+
+msgid "With the Portia app installed on your computer, the Chat can read, sort and write files in the folders you choose there, and run commands for you."
+msgstr "Avec l’application Portia installée sur votre ordinateur, le Chat peut lire, ranger et écrire des fichiers dans les dossiers que vous y choisissez, et lancer des commandes pour vous."
+
+msgid "No computer linked yet. Install the Portia app on your Windows computer, then choose « Relier à Portia » in it."
+msgstr "Aucun ordinateur relié pour l’instant. Installez l’application Portia sur votre ordinateur Windows, puis choisissez « Relier à Portia »."
+
+msgid "Only the folders you add in the app. Nothing else on the computer can be reached."
+msgstr "Seulement les dossiers que vous ajoutez dans l’application. Rien d’autre sur l’ordinateur n’est accessible."
+
+msgid "Every write and every command waits for your « Autoriser » on the computer."
+msgstr "Chaque écriture et chaque commande attend votre « Autoriser » sur l’ordinateur."
+
+msgid "Unlinking here, or in the app, stops everything at once."
+msgstr "Délier ici, ou dans l’application, arrête tout aussitôt."
+
 msgid "File them when you like"
 msgstr "Rangez-les quand vous voulez"

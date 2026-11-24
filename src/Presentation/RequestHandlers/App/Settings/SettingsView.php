@@ -30,7 +30,7 @@ use Psr\Http\Server\RequestHandlerInterface;
     priority: Priority::HIGH
 )]
 #[Route(
-    path: '/[general|account|security|capabilities|api-keys|memories|shortcuts:name]?',
+    path: '/[general|account|security|capabilities|api-keys|memories|shortcuts|computers:name]?',
     method: RequestMethod::GET,
     priority: Priority::HIGH
 )]
