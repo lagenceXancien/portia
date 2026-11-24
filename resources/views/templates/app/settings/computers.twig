@@ -98,6 +98,11 @@
 						</button>
 					</div>
 
+					{# 24/11: the folders live in the projects; this list is where they are authorized and where they are filed. #}
+					<p class="text-sm text-content-dimmed">
+						{{ __('To work with a folder in a project, open the project, then Create › Add › « A folder of my computer ».') }}
+						<a href="app/work-folders" class="underline">{{ __('See my projects') }}</a>
+					</p>
 					<p class="text-sm text-content-dimmed" x-show="device.folders.length === 0">
 						{{ __('No folder yet. The Chat can only work in the folders you add.') }}
 					</p>
@@ -108,6 +113,12 @@
 								<div class="min-w-0">
 									<p class="text-sm truncate" x-text="folder.label"></p>
 									<p class="text-xs truncate text-content-dimmed" x-text="folder.path"></p>
+									<p class="flex flex-wrap gap-x-2 text-xs text-content-dimmed" x-show="(folder.projects || []).length > 0" data-testid="companion-folder-projects">
+										<template x-for="project in (folder.projects || [])" :key="project.id">
+											<a :href="`app/work-folders/${project.id}`" class="underline truncate max-w-48"
+												x-text="`{{ __('In the project « :name »')|e('js') }}`.replace(':name', project.name)"></a>
+										</template>
+									</p>
 								</div>
 								<span class="shrink-0 text-xs text-content-dimmed" x-show="hasRule(device, folder)">· {{ __('writes without asking') }}</span>
 							</div>

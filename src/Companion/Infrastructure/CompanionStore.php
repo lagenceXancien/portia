@@ -187,7 +187,27 @@ final class CompanionStore
             [ParameterType::BINARY]
         );
 
-        return array_map(fn (array $row): array => self::present($row), $rows);
+        // Where each folder is filed (24/11: the folders live in the projects now), shown beside it on « My computers ».
+        $filed = $this->db->fetchAllAssociative(
+            'SELECT p.device_id, p.path, w.id AS project_id, w.name AS project_name FROM companion_project_folder p'
+            . ' JOIN work_folder w ON w.id = p.work_folder_id WHERE p.user_id = ? ORDER BY w.name ASC',
+            [self::bytes($user)],
+            [ParameterType::BINARY]
+        );
+
+        return array_map(function (array $row) use ($filed): array {
+            $device = self::present($row);
+            foreach ($device['folders'] as $i => $folder) {
+                $device['folders'][$i]['projects'] = [];
+                foreach ($filed as $f) {
+                    if ($f['device_id'] === $row['id'] && self::covers(['folders' => json_encode([$folder])], (string) $f['path'])) {
+                        $device['folders'][$i]['projects'][] = ['id' => Uuid::fromBytes($f['project_id'])->toString(), 'name' => (string) $f['project_name']];
+                    }
+                }
+            }
+
+            return $device;
+        }, $rows);
     }
 
     /** The computer the Chat may use for this person: the one that asked for work most recently, if it is online. */

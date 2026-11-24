@@ -134,3 +134,86 @@ test('a computer is linked by its code, seen on the page, then unlinked', async 
   const after = await page.request.post('/api/companion/hello', { headers: auth, data: { folders: [] } });
   expect(after.status()).toBe(401);
 });
+
+/**
+ * 24/11, Yves: « les dossiers de l'ordinateur deviennent des dossiers de projet ». Played end to end on a project
+ * page, the computer simulated: Create › Add › « A folder of my computer », the explorer, the chip in the project,
+ * then its files opened in Portia.
+ */
+test('a folder of my computer is filed in a project and opened there', async ({ page, baseURL }) => {
+  await page.goto('/app/settings/computers');
+  const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
+  const write = { Origin: baseURL ?? '', 'X-CSRF-Token': csrf };
+  const documents = String.raw`C:\Users\test\Documents`;
+  const devis = String.raw`C:\Users\test\Documents\Devis`;
+
+  // Link a computer, as the app would.
+  const pairing = await (await page.request.post('/api/companion/pairings', { data: { name: 'PC projet', platform: 'windows', version: '0.4.0' } })).json();
+  expect((await page.request.post('/api/companion/pairings/decide', { headers: write, data: { code: pairing.code, approve: true } })).status()).toBe(200);
+  const { token } = await (await page.request.post(`/api/companion/pairings/${pairing.id}/token`, { data: { secret: pairing.secret } })).json();
+  const auth = { Authorization: `Bearer ${token}` };
+  await page.request.post('/api/companion/hello', { headers: auth, data: {
+    name: 'PC projet', version: '0.4.0',
+    folders: [{ path: devis, label: 'Devis' }],
+    places: [{ path: documents, label: 'Documents' }],
+  } });
+
+  const project = await (await page.request.post('/api/work-folders', { headers: write, data: { name: `Projet PC ${Date.now()}`, type: 'project' } })).json();
+  await page.goto(`/app/work-folders/${project.id}`);
+
+  // The bench serves one request at a time: the computer's long poll only goes once the page's request is in.
+  const asked = () => page.waitForResponse(r => /\/api\/companion\/devices\/[^/]+\/requests$/.test(r.url()) && r.request().method() === 'POST');
+  const computer = async (kind: string, status: string, result: object, trigger: () => Promise<unknown>) => {
+    const request = asked();
+    await trigger();
+    await request;
+    const action = await (await page.request.get('/api/companion/actions/next', { headers: auth })).json();
+    expect(action.kind).toBe(kind);
+    await page.request.post(`/api/companion/actions/${action.id}/result`, { headers: auth, data: { status, ...result } });
+    return action;
+  };
+
+  // Create › Add › « A folder of my computer ». The menu opens once Alpine holds the page.
+  const item = page.getByTestId('project-add-local-folder');
+  const add = page.getByTestId('project-create-add');
+  await expect(async () => {
+    if (!(await add.isVisible())) await page.getByTestId('project-create').locator('button').first().click();
+    await expect(add).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await add.click();
+  await expect(item).toBeVisible();
+
+  const explorer = page.getByTestId('companion-explorer');
+  await computer('browse', 'done', { output: { path: null, parent: null, entries: [{ name: 'Documents', path: documents, kind: 'place' }] } },
+    () => item.click());
+  await expect(explorer).toBeVisible();
+  await computer('browse', 'done', { output: { path: documents, parent: null, entries: [{ name: 'Devis', path: devis, kind: 'folder' }] } },
+    () => explorer.getByTestId('companion-explorer-entry').filter({ hasText: 'Documents' }).click());
+  await computer('browse', 'done', { output: { path: devis, parent: documents, entries: [] } },
+    () => explorer.getByTestId('companion-explorer-entry').filter({ hasText: 'Devis' }).click());
+  // Already authorized on the computer: it is filed all the same.
+  const filed = page.waitForResponse(r => r.url().includes(`/api/companion/projects/${project.id}/local-folders`) && r.request().method() === 'POST');
+  await computer('add_folder', 'failed', { error: 'Ce dossier est déjà autorisé.' },
+    () => explorer.getByTestId('companion-explorer-add').click());
+  expect((await filed).status()).toBeLessThan(300);
+  await expect(explorer).toBeHidden();
+
+  const chip = page.getByTestId('project-local-folder').filter({ hasText: 'Devis' });
+  await expect(chip).toBeVisible({ timeout: 30_000 });
+  await page.screenshot({ path: 'test-results/companion/projet-dossier-pc.png' });
+
+  // Opened in Portia: its files, listed by the computer.
+  const view = page.getByTestId('project-local-folder-view');
+  await computer('list_folder', 'done', { output: { path: devis, truncated: false, entries: [
+    { name: 'devis-2026.pdf', kind: 'file', size: 52000, modified: '2026-11-20T10:00:00Z' },
+  ] } }, () => chip.click());
+  await expect(view).toBeVisible();
+  await expect(view.getByTestId('project-local-entry').filter({ hasText: 'devis-2026.pdf' })).toBeVisible({ timeout: 30_000 });
+  await page.screenshot({ path: 'test-results/companion/projet-dossier-pc-fichiers.png' });
+
+  // « My computers » says where each folder is filed, and links to the project.
+  await page.goto('/app/settings/computers');
+  const device = page.getByTestId('companion-device').filter({ hasText: 'PC projet' });
+  await expect(device.getByTestId('companion-folder-projects')).toContainText(project.name, { timeout: 60_000 });
+  await page.screenshot({ path: 'test-results/companion/mes-ordinateurs-projets.png', fullPage: true });
+});
