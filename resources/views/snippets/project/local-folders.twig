@@ -10,16 +10,14 @@
 				<button type="button" class="flex gap-2 items-center px-3 w-full h-9 text-sm text-start rounded-xl md:gap-3 md:h-11 box hover:border-line"
 					:class="local.available ? '' : 'opacity-60 cursor-default hover:border-line-dimmed'"
 					@click="open(local)" data-testid="project-local-folder"
-					x-tooltip="local.available ? local.path : (local.online ? `{{ __('This folder is no longer authorized on :computer.')|e('js') }}` : `{{ __('Turn on :computer to open it.')|e('js') }}`).replace(':computer', local.device_name)">
+					x-tooltip="local.available ? `${local.device_name} · ${local.path}` : (local.online ? `{{ __('This folder is no longer authorized on :computer.')|e('js') }}` : `{{ __('Turn on :computer to open it.')|e('js') }}`).replace(':computer', local.device_name)">
 					<span class="relative shrink-0">
 						<i class="text-base md:text-lg ti ti-folder text-content-dimmed"></i>
 						<i class="absolute -right-1.5 -bottom-1 text-[11px] rounded-sm ti ti-device-laptop bg-main"></i>
 					</span>
 					<span class="font-semibold truncate max-w-40 md:max-w-none md:grow" x-text="local.label"></span>
-					<span class="hidden gap-1 items-center text-xs md:inline-flex text-content-dimmed shrink-0">
-						<span class="rounded-full size-1.5" :class="local.online ? 'bg-accent' : 'bg-line'"></span>
-						<span class="truncate max-w-24" x-text="local.device_name"></span>
-					</span>
+					{# The computer's name is in the tooltip: on the chip it left the folder's name two letters (24/11). #}
+					<span class="rounded-full size-1.5 shrink-0" :class="local.online ? 'bg-accent' : 'bg-line'" aria-hidden="true"></span>
 				</button>
 				<button type="button" class="hidden absolute top-1/2 -translate-y-1/2 end-1.5 size-7 rounded-lg items-center justify-center text-content-dimmed hover:bg-intermediate hover:text-content group-hover:flex"
 					@click.stop="detach(local)" aria-label="{{ __('Remove from the project') }}" x-tooltip.raw="{{ __('Remove from the project (it stays authorized on the computer)') }}">
