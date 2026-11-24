@@ -581,6 +581,10 @@
 								// The sheet of a process the chat wrote (lot 1, 15/11): its own card and the right pane.
 								flush();
 								result.push({ type: 'process_sheet', part });
+							} else if (type === 'tool' && part.name === 'workflow' && /^\{.status.:.launched/.test(String(part.result || ''))) {
+								// A workflow launched from the Chat (lot 11.1 of « Projets »): its card, read live.
+								flush();
+								result.push({ type: 'workflow', part });
 							} else if (type === 'tool' && part.name === 'agent_sheet' && String(part.result || '').startsWith('{')) {
 								// The sheet of an Agent the chat wrote (14/11): its own card, opened on the Agent's page.
 								flush();
@@ -951,6 +955,10 @@
 								{% include "/snippets/chat/process-sheet.twig" %}
 							</template>
 
+							<template x-if="group.type === 'workflow' && {{ ref }}.role == 'assistant'">
+								{% include "/snippets/chat/workflow-card.twig" %}
+							</template>
+
 							<template x-if="group.type === 'savoir_faire_sheet' && {{ ref }}.role == 'assistant'">
 								{% include "/snippets/chat/savoir-faire-sheet.twig" %}
 							</template>
@@ -1123,7 +1131,7 @@
 						<span x-text="'· ' + `{{ __(':count credits')|e('js') }}`.replace(':count', Math.round(Number({{ ref }}.cost)).toLocaleString())"></span>
 					</template>
 					<span>·</span>
-					<button type="button" class="underline underline-offset-2 hover:text-content" @click="openWorkFolderLinkModal(filedMedia[0], filedMedia)">{{ __('File elsewhere') }}</button>
+					<button type="button" class="link hover:text-content" @click="openWorkFolderLinkModal(filedMedia[0], filedMedia)">{{ __('File elsewhere') }}</button>
 				</p>
 			</template>
 
@@ -1150,12 +1158,13 @@
 
 					<template x-if="!{{ ref }}.silent">
 						<div class="flex flex-wrap gap-2 items-center">
-							<button type="button" @click="copy({{ ref }})" class="transition-all hover:text-content" aria-label="{{ __('Copy') }}" x-tooltip.raw="{{ __('Copy') }}">
+							{# Icons only, with their tooltip, on every screen (Yves, 23/11: room on a phone). #}
+							<button type="button" @click="copy({{ ref }})" class="flex gap-1 items-center transition-all hover:text-content" aria-label="{{ __('Copy') }}" x-tooltip.raw="{{ __('Copy') }}">
 								<i class="text-xl ti ti-copy"></i>
 							</button>
 
 							<template x-if="{{ ref }}.role == 'assistant' && !({{ ref }}.parts || []).some(part => String(part.id || '').startsWith('automation-'))">
-								<button type="button" @click="regenerate({{ ref }})" :disabled="hasActiveGeneration" class="transition-all hover:text-content disabled:opacity-50" aria-label="{{ __('Regenerate') }}" x-tooltip.raw="{{ __('Regenerate') }}">
+								<button type="button" @click="regenerate({{ ref }})" :disabled="hasActiveGeneration" class="flex gap-1 items-center transition-all hover:text-content disabled:opacity-50" aria-label="{{ __('Regenerate') }}" x-tooltip.raw="{{ __('Regenerate') }}">
 									<i class="text-xl ti ti-refresh"></i>
 								</button>
 							</template>
@@ -1180,8 +1189,15 @@
 									</button>
 
 									<template x-if="selectedWorkFolderId">
-										<button type="button" @click="openMemorySaveModal({{ ref }})" class="transition-all hover:text-content" x-tooltip.raw="{{ __('Keep for the project') }}">
+										<button type="button" @click="openMemorySaveModal({{ ref }})" class="flex gap-1 items-center transition-all hover:text-content" aria-label="{{ __('Keep for the project') }}" x-tooltip.raw="{{ __('Keep for the project') }}">
 											<i class="text-xl ti ti-database-plus"></i>
+										</button>
+									</template>
+
+									{# Without a project yet: file the conversation in one (Chat V2, 23/11). #}
+									<template x-if="!selectedWorkFolderId && !embedded && typeof openWorkFolderPicker === 'function' && !$store.privateMode?.active">
+										<button type="button" @click="openWorkFolderPicker()" class="flex gap-1 items-center transition-all hover:text-content" data-testid="message-file-in-project" aria-label="{{ __('File in a project…') }}" x-tooltip.raw="{{ __('File in a project…') }}">
+											<i class="text-xl ti ti-folder-plus"></i>
 										</button>
 									</template>
 
@@ -1212,7 +1228,7 @@
 					</template>
 
 					<template x-if="!{{ ref }}.silent">
-						<div class="avata-message-meta flex gap-2 items-center px-2 py-px rounded-lg border opacity-0 transition-all border-line-dimmed group-hover/message:opacity-100 group-hover/message:delay-200">
+						<div class="avata-message-meta hidden md:flex gap-2 items-center px-2 py-px rounded-lg border opacity-0 transition-all border-line-dimmed group-hover/message:opacity-100 group-hover/message:delay-200">
 							<template x-if="{{ ref }}.role == 'assistant' && {{ ref }}.model">
 								<span class="flex gap-1 items-center">
 									<i class="text-base ti ti-cpu"></i>

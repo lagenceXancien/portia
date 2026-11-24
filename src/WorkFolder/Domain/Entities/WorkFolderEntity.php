@@ -48,15 +48,6 @@ class WorkFolderEntity
     #[ORM\Column(type: Types::TEXT, name: 'summary', nullable: true)]
     private ?string $summary = null;
 
-    #[ORM\Column(type: Types::STRING, length: 255, name: 'client_website', nullable: true)]
-    private ?string $clientWebsite = null;
-
-    #[ORM\Column(type: Types::STRING, length: 255, name: 'client_industry', nullable: true)]
-    private ?string $clientIndustry = null;
-
-    #[ORM\Column(type: Types::TEXT, name: 'client_primary_need', nullable: true)]
-    private ?string $clientPrimaryNeed = null;
-
     /** The client's brand kit, as JSON (t13, WorkFolderBrandKit). */
     #[ORM\Column(type: Types::TEXT, name: 'client_brand_kit', nullable: true)]
     private ?string $clientBrandKit = null;
@@ -91,10 +82,6 @@ class WorkFolderEntity
     #[ORM\OneToMany(targetEntity: WorkFolderLinkEntity::class, mappedBy: 'folder', cascade: ['persist', 'remove'])]
     private Collection $links;
 
-    /** @var Collection<int,WorkFolderWorkEntity> */
-    #[ORM\OneToMany(targetEntity: WorkFolderWorkEntity::class, mappedBy: 'folder', cascade: ['persist', 'remove'])]
-    private Collection $works;
-
     /** @var Collection<int,WorkFolderTaskEntity> */
     #[ORM\OneToMany(targetEntity: WorkFolderTaskEntity::class, mappedBy: 'folder', cascade: ['persist', 'remove'])]
     private Collection $tasks;
@@ -115,7 +102,6 @@ class WorkFolderEntity
         $this->children = new ArrayCollection();
         $this->items = new ArrayCollection();
         $this->links = new ArrayCollection();
-        $this->works = new ArrayCollection();
         $this->tasks = new ArrayCollection();
     }
 
@@ -251,39 +237,6 @@ class WorkFolderEntity
         return $this;
     }
 
-    public function getClientWebsite(): ?string
-    {
-        return $this->clientWebsite;
-    }
-
-    public function setClientWebsite(?string $clientWebsite): self
-    {
-        $this->clientWebsite = $clientWebsite ? trim($clientWebsite) : null;
-        return $this;
-    }
-
-    public function getClientIndustry(): ?string
-    {
-        return $this->clientIndustry;
-    }
-
-    public function setClientIndustry(?string $clientIndustry): self
-    {
-        $this->clientIndustry = $clientIndustry ? trim($clientIndustry) : null;
-        return $this;
-    }
-
-    public function getClientPrimaryNeed(): ?string
-    {
-        return $this->clientPrimaryNeed;
-    }
-
-    public function setClientPrimaryNeed(?string $clientPrimaryNeed): self
-    {
-        $this->clientPrimaryNeed = $clientPrimaryNeed ? trim($clientPrimaryNeed) : null;
-        return $this;
-    }
-
     /** @return array<string,mixed> */
     public function getBrandKit(): array
     {
@@ -330,14 +283,6 @@ class WorkFolderEntity
     public function getLinks(): Traversable
     {
         return $this->links->getIterator();
-    }
-
-    /**
-     * @return Traversable<WorkFolderWorkEntity>
-     */
-    public function getWorks(): Traversable
-    {
-        return $this->works->getIterator();
     }
 
     /**

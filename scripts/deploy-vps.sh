@@ -57,8 +57,13 @@ SHA="$1"; BRANCH="$2"; SITE="$3"
 RELEASES=/home/avatawork/avatawork-releases
 PACKAGE="$RELEASES/$SHA/package"
 chown -R avatawork:avatawork "$RELEASES/$SHA"
-previous="$(ls -1dt "$RELEASES"/*/package 2>/dev/null | grep -v "/$SHA/" | head -1 || true)"
-if [[ -n "$previous" && -d "$previous/vendor" ]] && cmp -s "$previous/composer.lock" "$PACKAGE/composer.lock"; then
+# The newest release whose dependencies are complete: a release cut short (two installs at once, 22/11) left a
+# vendor without its autoload.php, and copying it made every next install stop at « Dépendances PHP absentes ».
+previous=""
+for candidate in $(ls -1dt "$RELEASES"/*/package 2>/dev/null | grep -v "/$SHA/" || true); do
+    if [[ -f "$candidate/vendor/autoload.php" ]]; then previous="$candidate"; break; fi
+done
+if [[ -n "$previous" ]] && cmp -s "$previous/composer.lock" "$PACKAGE/composer.lock"; then
     echo "== Dépendances reprises de $(basename "$(dirname "$previous")")"
     cp -a "$previous/vendor" "$PACKAGE/vendor"
     [[ ! -d "$previous/public/e" ]] || cp -a "$previous/public/e" "$PACKAGE/public/e"

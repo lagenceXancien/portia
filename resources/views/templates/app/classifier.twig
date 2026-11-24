@@ -26,7 +26,7 @@ classifier({{ (classification ?? null )|json_encode|raw }})
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {
+	{% include "/snippets/details.twig" with { type: __('Classification'), type_icon: 'ti-tags',
 		ref: 'preview',
 		insights: '/snippets/details/classifier.twig',
 	} %}

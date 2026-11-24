@@ -134,9 +134,6 @@ class WorkFolderContextBlockExtractor
                 'Type: ' . $source->getType()->value,
                 'Statut: ' . $source->getStatus()->value,
                 $source->getSummary() ? 'Résumé: ' . $source->getSummary() : null,
-                $source->getClientIndustry() ? 'Secteur: ' . $source->getClientIndustry() : null,
-                $source->getClientWebsite() ? 'Site web: ' . $source->getClientWebsite() : null,
-                $source->getClientPrimaryNeed() ? 'Besoin principal: ' . $source->getClientPrimaryNeed() : null,
             ])),
             [
                 'folder_id' => (string) $source->getId(),

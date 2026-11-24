@@ -6,6 +6,7 @@ import '../../css/code.css';
 import Alpine from 'alpinejs';
 import { EventSourceParserStream } from 'eventsource-parser/stream';
 import api from './api';
+import { fileInProject } from './studio-project.js';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
 import { BlockEditor } from './block-editor';
@@ -2261,16 +2262,12 @@ export function editorView() {
             this.folderInstructions = lines.length ? { name: folder.name, href: `/app/work-folders/${folderId}`, text: lines.join('\n') } : null;
         },
 
-        /** What is made from the page joins the document's folder, as a link (lot 2 of « Projets » files a Studio's own creations in their project). */
+        /** What is made from the page is filed in the document's folder, as a Studio files its own (« Projets »). */
         fileInDocumentFolder(item) {
             const folderId = this.document?.work_folder?.id;
-            if (!folderId) return;
+            if (!folderId || !item?.id) return;
 
-            api.post(`/work-folders/${folderId}/links`, {
-                type: 'library_item',
-                resource_id: item.id,
-                title: String(item.title || item.params?.prompt || '').slice(0, 120) || undefined,
-            }, { errorHandler: false }).catch(() => {});
+            fileInProject(item.id, folderId).catch(() => {});
         },
 
         /**
@@ -3876,7 +3873,7 @@ export function editorView() {
             this.routineStarting = routine.id;
             try {
                 await api.post(`/missions/triggers/${routine.id}/run`, {}, { headers: { 'Idempotency-Key': crypto.randomUUID() } });
-                toast.show(__('The Routine is running: the page updates when it writes.'), 'ti ti-clock-play');
+                toast.show(__('The Routine is running: the page updates when it writes.'), 'ti ti-repeat');
             } catch {
                 toast.error(__('Could not run the Routine.'));
             } finally {
@@ -3930,11 +3927,16 @@ export function editorView() {
             applyStudioAnnotations(island, notes, kind);
         },
 
+        /** The page's finished media blocks, in the page's order: what « Edit the film » can use. */
+        filmBlocks() {
+            return (this.editor?.saveSync().blocks || [])
+                .filter(block => block.type === 'avataworkAsset' && block.data?.library_item_id && ['video', 'audio', 'image'].includes(block.data.asset_type) && block.data.preview_url);
+        },
+
         /** « Edit the film » (e24): the page's finished media, in the page's order, all ticked. */
         openMountFilm() {
             const kinds = { video: __('Video'), audio: __('Sound'), image: __('Image') };
-            this.filmMedia = (this.editor?.saveSync().blocks || [])
-                .filter(block => block.type === 'avataworkAsset' && block.data?.library_item_id && kinds[block.data.asset_type] && block.data.preview_url)
+            this.filmMedia = this.filmBlocks()
                 .map(block => ({
                     id: block.data.library_item_id,
                     title: block.data.title || kinds[block.data.asset_type],
@@ -4727,7 +4729,7 @@ export function editorView() {
             }
 
             return {
-                icon: { agent: 'ti-sparkles', routine: 'ti-clock-play' }[author.kind] || null,
+                icon: { agent: 'ti-sparkles', routine: 'ti-repeat' }[author.kind] || null,
                 text: initials(author.name),
                 label: this.blockAuthorLabel(id),
             };

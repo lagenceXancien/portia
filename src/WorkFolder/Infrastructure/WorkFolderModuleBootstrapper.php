@@ -12,13 +12,11 @@ use WorkFolder\Domain\Repositories\WorkFolderItemRepositoryInterface;
 use WorkFolder\Domain\Repositories\WorkFolderLinkRepositoryInterface;
 use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
 use WorkFolder\Domain\Repositories\WorkFolderTaskRepositoryInterface;
-use WorkFolder\Domain\Repositories\WorkFolderWorkRepositoryInterface;
 use WorkFolder\Infrastructure\Repositories\DoctrineOrm\WorkFolderContextBlockRepository;
 use WorkFolder\Infrastructure\Repositories\DoctrineOrm\WorkFolderItemRepository;
 use WorkFolder\Infrastructure\Repositories\DoctrineOrm\WorkFolderLinkRepository;
 use WorkFolder\Infrastructure\Repositories\DoctrineOrm\WorkFolderRepository;
 use WorkFolder\Infrastructure\Repositories\DoctrineOrm\WorkFolderTaskRepository;
-use WorkFolder\Infrastructure\Repositories\DoctrineOrm\WorkFolderWorkRepository;
 
 class WorkFolderModuleBootstrapper implements BootstrapperInterface
 {
@@ -53,11 +51,6 @@ class WorkFolderModuleBootstrapper implements BootstrapperInterface
         $this->app->set(
             WorkFolderTaskRepositoryInterface::class,
             WorkFolderTaskRepository::class
-        );
-
-        $this->app->set(
-            WorkFolderWorkRepositoryInterface::class,
-            WorkFolderWorkRepository::class
         );
     }
 }

@@ -3,18 +3,16 @@
 import Alpine from 'alpinejs';
 import api from './api';
 import { toast } from '../base/toast';
-import { confirmWindow } from '../base/confirm';
-import { __, p__ } from '../base/translate';
+import { __ } from '../base/translate';
 import { createIdempotencyKey } from './chat-utils.js';
 import { accessSummary } from './access-summary.js';
 import { isLate, openTaskCard, waitsForAnswer } from './task-pane.js';
-import { BLOCKS, blockTitle, waitEvents } from './process-blocks.js';
-import { readingOrder } from './process-layout.js';
 import { invitedText, openProjectShare, projectShare, resendInvitation } from './project-share.js';
-import { dayOfStamp, dayText, stampOfDay } from './folder-sheet.js';
 import { projectPage, projectTabFromAddress } from './project-page.js';
 import { projectPicker } from './project-picker.js';
 import { projectsList } from './projects-list.js';
+import { folderProcesses, isPastRun, runProgress, stoppedWithRun } from './process-runs.js';
+export { isPastRun, runProgress, stoppedWithRun };
 
 
 
@@ -63,11 +61,19 @@ export const folderMover = () => ({
     try {
       const id = String(folder.id);
       // Not into itself nor into one of its own subfolders.
+      // A project goes to me or to a team, as « Nouveau projet » offers (« Projets », 19/11); a folder anywhere else.
       this.moveCandidates = (await fetchFolderPaths()).filter((candidate) => String(candidate.id) !== id
-        && !(candidate.ancestor_ids || []).includes(id));
+        && !(candidate.ancestor_ids || []).includes(id)
+        && (!this.moveIsProject() || candidate.type === 'team'));
     } finally {
       this.moveLoading = false;
     }
+  },
+
+  /** A project (at the top or in a team), not a folder inside one. */
+  moveIsProject() {
+    const target = this.moveTarget;
+    return Boolean(target) && target.type === 'project' && (!target.parent || target.parent.type === 'team');
   },
 
   moveIsNoop() {
@@ -124,40 +130,6 @@ const blankItem = () => ({
 
 const memoryItemTypes = ['note', 'artifact'];
 
-// `?panel=processes` opens a team's tab directly (the task card's process badge, 09/11). A project's tabs are
-// project-page.js's (lot 3 of « Projets », 18/11).
-const FOLDER_PANELS = ['overview', 'processes', 'documents', 'links'];
-
-export function panelFromAddress(fallback, search = typeof window === 'undefined' ? '' : window.location?.search) {
-  // Tracking and consumption had tabs until 09/11: the overview and the Details pane hold them now.
-  const panel = { tracking: 'overview', consumption: 'overview', activity: 'processes', contents: 'documents' }[new URLSearchParams(search || '').get('panel')]
-    ?? new URLSearchParams(search || '').get('panel');
-
-  return FOLDER_PANELS.includes(panel) ? panel : fallback;
-}
-
-/** A run's progress: its steps done, the one under way, how many in all. */
-export function runProgress(items) {
-  const counted = items.filter((item) => !['milestone'].includes(item.node.type));
-  const done = counted.filter((item) => ['done', 'skipped'].includes(item.step?.status) || item.step?.not_asked).length;
-  const current = counted.find((item) => ['active', 'blocked'].includes(item.step?.status)) || null;
-
-  return { items: counted, done, total: counted.length, current };
-}
-
-/** Still under way: shown first. Done, stopped: set apart, unfolded on demand. */
-export function isPastRun(run) {
-  return !['active', 'blocked'].includes(run?.status);
-}
-
-/**
- * A run stopped by hand stops its steps under way (09/11). A run stopped before
- * that left them « active »: they read as stopped too.
- */
-export function stoppedWithRun(run, step) {
-  return run?.status === 'cancelled' && ['active', 'blocked'].includes(step?.status) ? { ...step, status: 'stopped' } : step;
-}
-
 const blankTask = () => ({
   title: '',
   description: '',
@@ -172,9 +144,6 @@ const blankFolderProfile = () => ({
   name: '',
   summary: '',
   status: 'active',
-  website: '',
-  industry: '',
-  primary_need: '',
 });
 
 const blankLink = () => ({
@@ -350,449 +319,30 @@ export async function inviteToTeam(teamId, text, workspaceMembers = [], canInvit
   return refused;
 }
 
+/**
+ * « Créer → Présentation » (22/11): the goal picked, the AI writes the first draft and the presentation opens.
+ * Without the AI, the goal's template opens, and the presentation says so.
+ */
+export const presentationStart = (folder = {}) => ({
+  busy: null,
+
+  async start(goal) {
+    if (this.busy !== null) return;
+    this.busy = goal;
+    try {
+      const made = (await api.post(`/work-folders/${folder.id}/presentations`, { goal }, { errorHandler: false })).data;
+      window.location.href = `/app/presentations/${made.id}${made.written === false ? '?draft=template' : ''}`;
+    } catch (error) {
+      this.busy = null;
+      toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+    }
+  },
+});
+
 export function workFolderView() {
-  // « Tracking » of a team or a client (trou n°10): what the viewer can read below it.
-  // Trou n°13: the processes launched on the folder, step by step, and one to launch.
-  // « Since 2 days · reminder on 24 Nov » (lot 4, 16/11): how long a step under way has waited, its next reminder.
-  const waitedText = (step) => {
-    if (!step?.started_at) return '';
-    const days = Math.floor((Date.now() / 1000 - step.started_at) / 86400);
-    const since = days < 1 ? __('since today') : days === 1 ? __('since 1 day') : __('since :count days', { ':count': days });
-    const remind = step.remind_at
-      ? __('reminder on :date', { ':date': new Date(step.remind_at * 1000).toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'short' }) })
-      : '';
-    return [since, remind].filter(Boolean).join(' · ');
-  };
-
-  Alpine.data('folderProcesses', (folderId) => ({
-    runs: [],
-    processes: [],
-    // What the folder's Agents wait for (lot 2 of « Processus par consigne », 14/11).
-    waits: [],
-    // Where they stand: their plan and log (lot 3, 14/11).
-    plans: [],
-    me: null,
-    loading: true,
-    choice: '',
-    // The form of the process chosen (07/11), answered by question.
-    answers: {},
-    busy: false,
-    reasons: {},
-    // Lot 3 (09/11): the launch form opens on demand; done and stopped runs are set apart.
-    launching: false,
-    showPast: false,
-
-    init() {
-      this.load();
-      // A step answered or ticked in the task card moves the run on (lot 1, 09/11).
-      window.addEventListener('task-changed', (event) => {
-        const metadata = event.detail?.task?.metadata;
-        if (metadata?.process_run || metadata?.agent_mission) this.load();
-      });
-    },
-
-    // The launch form: open on demand, and at once where nothing ran yet.
-    formOpen() {
-      return this.launching || this.runs.length === 0;
-    },
-
-    currentRuns() {
-      return this.runs.filter((run) => !isPastRun(run));
-    },
-
-    pastRuns() {
-      return this.runs.filter(isPastRun);
-    },
-
-    isPast(run) {
-      return isPastRun(run);
-    },
-
-    progress(run) {
-      return runProgress(this.steps(run));
-    },
-
-    // The task behind a step, opened in the card on the right (lot 1, 09/11).
-    stepTask(item) {
-      return item.step?.task_id || (item.step?.task_ids || []).find(Boolean) || '';
-    },
-
-    openStepTask(item) {
-      const id = this.stepTask(item);
-      if (id) {
-        openTaskCard({ id });
-      }
-    },
-
-    planWait(plan) {
-      return this.waits.find((wait) => wait.mission_id === plan.mission_id) || null;
-    },
-
-    loneWaits() {
-      return this.waits.filter((wait) => !this.plans.some((plan) => plan.mission_id === wait.mission_id));
-    },
-
-    planIcon(status) {
-      return {
-        done: 'ti ti-circle-check text-success', doing: 'ti ti-progress text-content', waiting: 'ti ti-hourglass-high text-content',
-        skipped: 'ti ti-circle-minus text-content-dimmed',
-      }[status] || 'ti ti-circle-dashed text-content-dimmed';
-    },
-
-    planWord(status) {
-      return {
-        todo: __('To do'), doing: __('In progress'), waiting: __('Step waiting'), done: __('Step done'), skipped: __('Step set aside'),
-      }[status] || '';
-    },
-
-    planDone(plan) {
-      return plan.steps.filter((step) => step.status === 'done' || step.status === 'skipped').length;
-    },
-
-    moment(at) {
-      return new Date(at * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-    },
-
-    async load() {
-      try {
-        const data = (await api.get(`/work-folders/${folderId}/processes`, {}, { errorHandler: false })).data;
-        this.runs = data.runs || [];
-        this.waits = data.waits || [];
-        this.plans = data.plans || [];
-        this.processes = data.processes || [];
-        this.me = data.me;
-        this.choice = this.choice || this.processes[0]?.id || '';
-      } catch (error) {
-        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
-      } finally {
-        this.loading = false;
-      }
-    },
-
-    questions() {
-      return this.processes.find((process) => process.id === this.choice)?.ask || [];
-    },
-
-    answered() {
-      return this.questions().every((question) => (question.type === 'yesno' ? ['yes', 'no'].includes(this.answers[question.label]) : (this.answers[question.label] || '').trim() !== ''));
-    },
-
-    async launch() {
-      if (!this.choice || this.busy) return;
-      this.busy = true;
-      try {
-        await api.post(`/work-folders/${folderId}/processes`, { process_id: this.choice, answers: this.answers }, { errorHandler: false });
-        toast.success(__('The process is launched.'));
-        this.answers = {};
-        this.launching = false;
-        await this.load();
-      } catch (error) {
-        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
-      } finally {
-        this.busy = false;
-      }
-    },
-
-    async answer(run, nodeId, action) {
-      if (this.busy) return;
-      const reason = (this.reasons[run.id + nodeId] || '').trim();
-      if (action === 'refuse' && reason === '') {
-        toast.error(__('Say why you refuse: the person who redoes the step will read it.'));
-        return;
-      }
-      if (action === 'cancel' && !await confirmWindow({ heading: p__('heading', 'Stop the process'), message: __('Stop this process? The tasks already given stay.'), confirm: p__('button', 'Stop') })) return;
-      this.busy = true;
-      try {
-        await api.post(`/processes/runs/${run.id}/${action}`, { node: nodeId, reason }, { errorHandler: false });
-        await this.load();
-      } catch (error) {
-        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
-      } finally {
-        this.busy = false;
-      }
-    },
-
-    // A step added before another, on this folder only (08/11).
-    adding: null,
-
-    startAdding(run, nodeId) {
-      this.adding = { run: run.id, node: nodeId, label: '', who: 'me', due_days: 0 };
-    },
-
-    async addStep(run) {
-      if (this.busy || !this.adding?.label.trim()) return;
-      this.busy = true;
-      try {
-        const { node, label, who, due_days } = this.adding;
-        await api.post(`/processes/runs/${run.id}/add`, { node, label, who, due_days: Number(due_days) || 0 }, { errorHandler: false });
-        this.adding = null;
-        await this.load();
-      } catch (error) {
-        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
-      } finally {
-        this.busy = false;
-      }
-    },
-
-    /** The answers of an « Ask » step (08/11). */
-    async fillAsked(run, nodeId, values) {
-      if (this.busy) return;
-      this.busy = true;
-      try {
-        await api.post(`/processes/runs/${run.id}/fill`, { node: nodeId, answers: values }, { errorHandler: false });
-        await this.load();
-      } catch (error) {
-        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
-      } finally {
-        this.busy = false;
-      }
-    },
-
-    /** Optional and on-demand steps (08/11): skipped, or asked for before they are reached. */
-    async adapt(run, nodeId, action) {
-      if (this.busy) return;
-      this.busy = true;
-      try {
-        await api.post(`/processes/runs/${run.id}/${action}`, { node: nodeId }, { errorHandler: false });
-        await this.load();
-      } catch (error) {
-        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
-      } finally {
-        this.busy = false;
-      }
-    },
-
-    /** The client's answer received outside Portia (08/11), with what they said. */
-    async clientAnswered(run, nodeId, answer) {
-      if (this.busy) return;
-      this.busy = true;
-      try {
-        const note = (this.reasons[run.id + nodeId] || '').trim();
-        await api.post(`/processes/runs/${run.id}/client`, { node: nodeId, answer, note }, { errorHandler: false });
-        await this.load();
-      } catch (error) {
-        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
-      } finally {
-        this.busy = false;
-      }
-    },
-
-    /** The blocks in the order a person reads them: along the arrows, each phase in one piece (11/11). */
-    steps(run) {
-      const listed = readingOrder(run);
-      // « For each » (08/11): the blocks of one item kept together.
-      const grouped = [];
-      listed.forEach((node) => {
-        if (grouped.includes(node)) return;
-        grouped.push(...(node.item ? listed.filter((one) => one.each === node.each && one.item === node.item) : [node]));
-      });
-      // The name of its phase (07/11), or the item it is for, on the first block of each run of them.
-      const heading = (node) => node?.item || node?.config?.phase || '';
-      return grouped.map((node, index, nodes) => ({
-        node,
-        step: stoppedWithRun(run, run.steps[node.id] || null),
-        asked: (run.asked || []).includes(node.id),
-        phase: heading(node) !== heading(nodes[index - 1]) ? heading(node) : '',
-      }));
-    },
-
-    /** A date answered on the calendar (11/11): kept as a day, shown day first. */
-    stampDay: (stamp) => dayOfStamp(stamp),
-    dayStamp: (day) => stampOfDay(day),
-
-    answerText(answer) {
-      if (answer.type === 'yesno') return { yes: p__('process', 'Yes'), no: p__('process', 'No') }[answer.value] || '';
-      return answer.type === 'date' ? dayText(answer.value) : answer.value;
-    },
-
-    icon(node) {
-      // A task under way in a run (11/11): an empty box, since the editor's checkbox reads as done.
-      if (node.type === 'task') return 'ti ti-square-rounded';
-      return 'ti ti-' + (BLOCKS[node.type]?.icon || 'point');
-    },
-
-    title(node) {
-      if (node.type === 'each') return `${blockTitle('each')} : ${node.label}`;
-      return node.label || blockTitle(node.type);
-    },
-
-    /**
-     * Whoever launched answers in another's place, unless the block forbids them (06/11): the server
-     * refuses it, so the buttons are not offered.
-     */
-    stands(run, item) {
-      return run.launcher_id === this.me && !(item.step?.forbidden || []).includes(this.me);
-    },
-
-    canChoose(run, item) {
-      return run.status === 'active' && item.node.type === 'choice' && item.step?.status === 'active'
-        && (item.step.assignee === this.me || this.stands(run, item));
-    },
-
-    /** One of the named answers of a choice (05/11): the process follows that answer's arrow. */
-    async choose(run, nodeId, option) {
-      if (this.busy) return;
-      this.busy = true;
-      try {
-        await api.post(`/processes/runs/${run.id}/choose`, { node: nodeId, option }, { errorHandler: false });
-        await this.load();
-      } catch (error) {
-        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
-      } finally {
-        this.busy = false;
-      }
-    },
-
-    canDesignate(run, item) {
-      return run.status === 'active' && item.node.type === 'designate' && item.step?.status === 'active'
-        && (item.step.assignee === this.me || this.stands(run, item));
-    },
-
-    canShare(run, item) {
-      return run.status === 'active' && item.node.type === 'share' && item.step?.status === 'active' && !item.step.shared
-        && (item.step.assignee === this.me || this.stands(run, item));
-    },
-
-    /** The tasks a « Share out » step hands out (11/11): the process goes on once all of them are done. */
-    async share(run, nodeId, rows) {
-      if (this.busy) return;
-      this.busy = true;
-      try {
-        const tasks = rows.filter((row) => row.title.trim() || row.person);
-        await api.post(`/processes/runs/${run.id}/share`, { node: nodeId, tasks }, { errorHandler: false });
-        await this.load();
-      } catch (error) {
-        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
-      } finally {
-        this.busy = false;
-      }
-    },
-
-    /** The person a « Designate » step picks (05/11): the blocks given to its role go to them. */
-    async designate(run, nodeId, person) {
-      if (this.busy) return;
-      this.busy = true;
-      try {
-        await api.post(`/processes/runs/${run.id}/designate`, { node: nodeId, person }, { errorHandler: false });
-        await this.load();
-      } catch (error) {
-        toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
-      } finally {
-        this.busy = false;
-      }
-    },
-
-    canAnswer(run, item) {
-      // Given to several people (06/11): each still waited for answers their own.
-      const waits = item.step?.assignees ? item.step.assignees.includes(this.me) : item.step?.assignee === this.me;
-      return run.status === 'active' && item.node.type === 'approval' && item.step?.status === 'active'
-        && (waits || this.stands(run, item));
-    },
-
-    // What the step is at, then how long it has waited and when it reminds (lot 4, 16/11).
-    stateLabel(item) {
-      return [this.stepLabel(item), item.step?.status === 'active' && waitedText(item.step)].filter(Boolean).join(' · ');
-    },
-
-    stepLabel(item) {
-      const step = item.step;
-      if (!step && item.node.config?.on_demand) {
-        return item.asked ? p__('process', 'Asked for') : p__('process', 'On demand: not asked for');
-      }
-      if (!step && item.node.added) return __('Added to this folder by :name', { ':name': item.node.added.by });
-      if (!step) return p__('process', 'Not reached');
-      if (step.not_asked) return p__('process', 'Not asked for: left out');
-      if (step.skipped) return __('Skipped by :name', { ':name': step.skipped.by });
-      // Stopped by hand (09/11): the step stops with the run, its task closed.
-      if (step.status === 'stopped') return p__('process', 'Stopped with the process');
-      if (step.status === 'blocked') return this.reason(step.reason);
-      // Another block of a « first to come » ended first (06/11).
-      if (step.status === 'skipped') return p__('process', 'No longer needed');
-      if (step.status === 'active' && item.node.config?.when && !step.opened) {
-        return __('Opens when: :event', { ':event': (Object.fromEntries(waitEvents())[item.node.config.when] || '').toLowerCase() });
-      }
-      if (step.status === 'active') {
-        if (item.node.type === 'client') return p__('process', 'Waiting for the client');
-        if (item.node.type === 'agent') return p__('process', 'The Agent is working');
-        if (item.node.type === 'wait') return p__('process', 'Waiting');
-        // « At the same time » (07/11): its blocks are under way.
-        if (item.node.type === 'together') return p__('process', 'Waiting for all its blocks');
-        // 08/11: what the folder must get for the block to end.
-        if (item.node.type === 'meeting' && step.meet_at) {
-          const when = new Date(step.meet_at * 1000).toLocaleString(document.documentElement.lang || undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-          return __('With :name: meeting planned :when', { ':name': step.assignee_name || '', ':when': when });
-        }
-        if (item.node.type === 'meeting') return __('With :name: waiting for the meeting’s transcript', { ':name': step.assignee_name || '' });
-        if (item.node.type === 'document') return __('With :name: waiting for the document', { ':name': step.assignee_name || '' });
-        if (item.node.type === 'ask') return __('With :name: waiting for the answers', { ':name': step.assignee_name || '' });
-        if (item.node.type === 'present') return __('With :name: waiting for the presentation to be sent', { ':name': step.assignee_name || '' });
-        if (item.node.type === 'each' && item.node.config?.enough > 0) {
-          return __(':started of :count started, goes on once :enough are over', { ':started': item.step.started ?? 0, ':count': (item.step.items || []).length, ':enough': item.node.config.enough });
-        }
-        if (item.node.type === 'each') {
-          return __(':started of :count started', { ':started': item.step.started ?? 0, ':count': (item.step.items || []).length });
-        }
-        return step.assignee_name ? __('With :name', { ':name': step.assignee_name }) : p__('process', 'Under way');
-      }
-      // « If » (07/11): the answer it found.
-      if (item.node.type === 'if') return step.port === 'yes' ? p__('process', 'Yes') : p__('process', 'No');
-      if (item.node.type === 'milestone') return p__('process', 'Reached');
-      if (item.node.type === 'ask' && step.filled) return __('Answered by :name', { ':name': step.filled.by });
-      // « Folder » (08/11): what it made.
-      if (item.node.type === 'folder') {
-        const made = (step.made || []).length ? __('Subfolders made: :names', { ':names': step.made.join(', ') }) : '';
-        const team = step.team ? __('Put in :team', { ':team': step.team }) : '';
-        return [made, team].filter(Boolean).join(' · ') || p__('process', 'Done');
-      }
-      // No answer in time (08/11): the way written for it.
-      if (item.node.type === 'client' && step.silent) {
-        if (step.port === 'refused') return __('No answer in time: goes on as refused');
-        return step.port === 'yes' ? __('No answer in time: goes on as approved') : __('No answer in time: goes on as changes asked');
-      }
-      // Noted by hand (08/11): say who.
-      if (item.node.type === 'client' && step.answer) {
-        if (step.port === 'refused') return __('Refused, noted by :name', { ':name': step.answer.by });
-        return step.port === 'yes'
-          ? __('Approved, noted by :name', { ':name': step.answer.by })
-          : __('Changes asked, noted by :name', { ':name': step.answer.by });
-      }
-      if (step.port === 'yes') return p__('process', 'Approved');
-      if (step.port === 'no' || step.port === 'refused') return p__('process', 'Refused');
-      return p__('process', 'Done');
-    },
-
-    reason(code) {
-      return {
-        no_one: __('No one can take this step: nobody holds the position, or the person cannot see the folder.'),
-        forbidden: __('Everyone who could take this step is forbidden from it.'),
-        agent_failed: __('The Agent could not finish. Look at its work in Agents, then launch the process again.'),
-        agent_unavailable: __('Agents are not available in this workspace.'),
-        task_missing: __('The step’s task was deleted.'),
-        loop_limit: __('This step came back too many times.'),
-        no_choice: __('The task was closed without picking an answer.'),
-        no_document: __('The task was closed but no document came into the folder.'),
-        no_answer: __('The task was closed without the answers.'),
-        no_share: __('The task was closed without handing out any task.'),
-        no_presentation: __('The task was closed but no presentation was sent to the client.'),
-        folder_forbidden: __('Whoever launched may not add subfolders to this folder.'),
-        team_missing: __('The team written in the block no longer exists.'),
-        team_refused: __('The folder could not be put in the team: a team holds projects only, put there by someone who may move them.'),
-      }[code] || __('The process stopped here.');
-    },
-
-    runLabel(run) {
-      return {
-        active: p__('process', 'Under way'),
-        done: p__('process', 'Finished'),
-        blocked: p__('process', 'Stopped'),
-        cancelled: p__('process', 'Cancelled'),
-      }[run.status] || run.status;
-    },
-
-    date(timestamp) {
-      return new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: 'medium' }).format(new Date(timestamp * 1000));
-    },
-  }));
+  // The workflows under way, as « À faire » shows them (process-runs.js, shared with the Chat's workflow card).
+  Alpine.data('folderProcesses', folderProcesses);
+  Alpine.data('presentationStart', presentationStart);
 
   /**
    * A team's members, on its page (26/10): the people its folder is shared with, as the
@@ -888,34 +438,6 @@ export function workFolderView() {
     },
   }));
 
-  Alpine.data('folderTracking', (url) => ({
-    report: null,
-    loading: true,
-    failed: false,
-
-    init() {
-      api.get(url, {}, { errorHandler: false })
-        .then((response) => {
-          this.report = response.data;
-        })
-        .catch(() => {
-          this.failed = true;
-        })
-        .finally(() => {
-          this.loading = false;
-        });
-    },
-
-    credits(value) {
-      return new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 0 }).format(Number(value || 0));
-    },
-
-    date(timestamp) {
-      return timestamp
-        ? new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: 'medium' }).format(new Date(timestamp * 1000))
-        : '';
-    },
-  }));
 
   // « Stop receiving these alerts » (trou n°9): the person leaves a routine's list.
   Alpine.data('alertStop', (target = {}) => ({
@@ -976,7 +498,7 @@ export function workFolderView() {
     taskModel: blankTask(),
     folderProfileModel: blankFolderProfile(),
     // A project opens on « Tout » (lot 3 of « Projets », 18/11), a team on its overview.
-    activePanel: initialFolder?.type === 'project' ? projectTabFromAddress() : panelFromAddress('overview'),
+    activePanel: projectTabFromAddress(),
     isProcessing: false,
     deletingId: null,
     pendingTaskDelete: null,
@@ -1037,6 +559,10 @@ export function workFolderView() {
     },
 
     init() {
+      // Vague 2 (22/11): the Details pane does not open by itself on a project; the remembered choice stays for other pages.
+      if (window.sidebar?.isOpen?.('details')) {
+        delete document.documentElement.dataset.sidebar;
+      }
       this.listenToTaskCard();
       this.fetchDocuments();
       this.fetchFiledItems();
@@ -1160,51 +686,13 @@ export function workFolderView() {
         });
     },
 
-    // The links, then what is filed and not linked yet. Pages and memories have their own sections.
-    folderContents() {
-      const linked = new Set(this.links.map((link) => link.resource_id));
-      const pages = new Set(this.documents.map((page) => page.id));
-
-      return [
-        ...this.links,
-        ...this.filedItems
-          .filter((item) => !linked.has(item.id) && !pages.has(item.id) && !['memory', 'document'].includes(item.object))
-          .map(filedContent),
-      ];
-    },
-
-    // Held and linked pages together, the latest worked on first.
-    folderDocuments() {
-      const untitled = __('Untitled document');
-      const held = this.documents.map((page) => ({
-        id: page.id,
-        title: page.title || untitled,
-        href: `app/editor/${page.id}`,
-        updated_at: page.updated_at || page.created_at,
-        linked: false,
-      }));
-      const ids = new Set(held.map((page) => page.id));
-      const linked = this.links
-        .filter((link) => link.is_available && link.resolved_object === 'document' && !ids.has(link.resource_id))
-        .map((link) => ({
-          id: link.resource_id,
-          title: link.resolved_title || link.title || untitled,
-          href: link.href,
-          updated_at: link.updated_at,
-          linked: true,
-        }));
-
-      return [...held, ...linked].sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
-    },
-
     /** Root first, for the breadcrumb: the readable folders above this one. */
     ancestors() {
       return this.folder.ancestors || [];
     },
 
     folderContextText() {
-      return this.folder.client_profile?.primary_need
-        || this.folder.summary
+      return this.folder.summary
         || this.folder.client_profile?.summary
         || __('No saved context for this folder.');
     },
@@ -1235,10 +723,6 @@ export function workFolderView() {
       return current ? [current, ...others] : others;
     },
 
-    overflowCountLabel(count) {
-      return count === 1 ? __('+ 1 more') : __('+ %s more').replace('%s', count);
-    },
-
     parentFolderHref() {
       if (!this.folder.parent) {
         return null;
@@ -1252,9 +736,6 @@ export function workFolderView() {
         name: this.folder.name || '',
         summary: this.folder.summary || '',
         status: this.folder.status || 'active',
-        website: this.folder.client_profile?.website || '',
-        industry: this.folder.client_profile?.industry || '',
-        primary_need: this.folder.client_profile?.primary_need || '',
       };
       window.modal.open('work-folder-profile');
     },
@@ -1458,9 +939,6 @@ export function workFolderView() {
     openWebImport() {
       this.webImportModel = {
         ...blankWebImport(),
-        url: this.folder.client_profile?.website
-          ? this.normalizeWebsite(this.folder.client_profile.website)
-          : '',
       };
       this.webImportPreview = [];
       this.webImportSelectedUrls = [];
@@ -2103,11 +1581,6 @@ export function workFolderView() {
           this.openTaskId = null;
         }
       });
-      window.addEventListener('folder-panel', (event) => {
-        if (event.detail?.panel) {
-          this.activePanel = event.detail.panel;
-        }
-      });
     },
 
     // A task opens in the card of the right panel (lot 1, 09/11): the list stays in view.
@@ -2369,13 +1842,6 @@ export function workFolderView() {
         });
     },
 
-    openCreateItem(type = 'note') {
-      this.currentItem = null;
-      this.itemModel = { ...blankItem(), type: memoryItemTypes.includes(type) ? type : 'note' };
-      window.modal.open('work-folder-item');
-      this.$nextTick(() => this.$refs.itemTitle?.focus());
-    },
-
     openViewItem(item) {
       this.viewItem = item;
       window.modal.open('work-folder-item-view');
@@ -2447,21 +1913,6 @@ export function workFolderView() {
       this.linkModel = { ...blankLink(), ...(type ? { type } : {}) };
       this.linkResourceQuery = '';
       this.selectedLinkResourceIds = [];
-      this.selectedLinkResourceMeta = [];
-      this.fetchLinkResources(true);
-      window.modal.open('work-folder-link');
-    },
-
-    openEditLink(link) {
-      this.currentLink = link;
-      this.linkModel = {
-        type: link.type || 'library_item',
-        resource_id: link.resource_id || '',
-        title: link.title || '',
-        share_mode: link.share_mode || 'locked',
-      };
-      this.linkResourceQuery = '';
-      this.selectedLinkResourceIds = link.resource_id ? [link.resource_id] : [];
       this.selectedLinkResourceMeta = [];
       this.fetchLinkResources(true);
       window.modal.open('work-folder-link');
@@ -2742,22 +2193,6 @@ export function workFolderView() {
       }, {});
     },
 
-    dateInput(value) {
-      if (!value) {
-        return '';
-      }
-      return String(value);
-    },
-
-    normalizeWebsite(value) {
-      const url = String(value || '').trim();
-      if (!url) {
-        return '#';
-      }
-
-      return /^https?:\/\//i.test(url) ? url : `https://${url}`;
-    },
-
     formatDate(value) {
       if (!value) {
         return __('No date');
@@ -2780,43 +2215,6 @@ export function workFolderView() {
 
     visualStudioProjectHref(project) {
       return `/app/visual-studio?project=${encodeURIComponent(project.id)}`;
-    },
-
-    taskStatusLabel(task) {
-      return {
-        todo: __('To do'),
-        in_progress: __('In progress'),
-        waiting: __('Pending'),
-        done: p__('task', 'Completed'),
-        cancelled: __('Canceled'),
-      }[task?.status] || task?.status_label || task?.status || __('To do');
-    },
-
-    taskPriorityLabel(task) {
-      return {
-        low: __('Minor'),
-        normal: __('Normal'),
-        high: __('Major'),
-        urgent: __('Urgent'),
-      }[task?.priority] || task?.priority_label || task?.priority || __('Normal');
-    },
-
-    taskPriorityClass(task) {
-      return {
-        low: 'text-content-dimmed',
-        normal: 'text-content-dimmed',
-        high: 'text-alert',
-        urgent: 'text-failure',
-      }[task?.priority] || 'text-content-dimmed';
-    },
-
-    taskPriorityIcon(task) {
-      return {
-        low: 'ti-arrow-down',
-        normal: 'ti-flag-3',
-        high: 'ti-arrow-up',
-        urgent: 'ti-alert-square-rounded',
-      }[task?.priority] || 'ti-flag-3';
     },
 
     linkResourceTitle(resource) {
@@ -2873,7 +2271,7 @@ export function workFolderView() {
           id: 'conversations',
           label: __('Conversations'),
           description: __('Chat conversations linked to the folder.'),
-          icon: 'ti ti-message-circle',
+          icon: 'ti ti-message-dots',
           iconKey: 'chat',
           color: 'bg-linear-to-br from-[#00A6FB] to-[#006ABF]',
         },
@@ -3004,30 +2402,6 @@ export function workFolderView() {
       }[object] || (link?.type === 'library_item' ? 'documents' : 'library');
     },
 
-    linkCategories() {
-      return this.linkCategoryDefinitions()
-        .map((category) => ({
-          ...category,
-          count: this.folderContents().filter((link) => this.linkCategoryId(link) === category.id).length,
-        }))
-        .filter((category) => category.count > 0);
-    },
-
-    linkCategoryLinks(categoryId = null) {
-      const id = categoryId || this.currentLinkCategoryId;
-      return this.folderContents().filter((link) => this.linkCategoryId(link) === id);
-    },
-
-    openLinkCategory(category) {
-      this.currentLinkCategoryId = category?.id || category;
-      window.modal.open('work-folder-link-category');
-    },
-
-    currentLinkCategory() {
-      return this.linkCategoryDefinitions()
-        .find((category) => category.id === this.currentLinkCategoryId) || null;
-    },
-
     linkCategoryCountLabel(count) {
       return count === 1 ? __('1 item') : `${count} ${__('items')}`;
     },
@@ -3105,11 +2479,6 @@ export function workFolderView() {
       }[link?.type] || '#';
     },
 
-    isLinkOpenable(link) {
-      const href = this.linkHref(link);
-      return Boolean(href && href !== '#');
-    },
-
     linkItemIcon(link) {
       const object = link?.metadata?.resource_object || link?.resolved_object || '';
 
@@ -3119,7 +2488,7 @@ export function workFolderView() {
         image: 'ti ti-photo',
         video: 'ti ti-player-play-filled',
         transcription: 'ti ti-headphones',
-        conversation: 'ti ti-message-circle',
+        conversation: 'ti ti-message-dots',
         link_unit: 'ti ti-link',
         file_unit: 'ti ti-file-text',
       }[object] || this.linkIcon(link?.type);
@@ -3205,7 +2574,7 @@ export function workFolderView() {
     itemIcon(type) {
       return {
         note: 'ti ti-note',
-        task: 'ti ti-checkbox',
+        task: 'ti ti-circle-check',
         artifact: 'ti ti-sparkles',
       }[type] || 'ti ti-notes';
     },
