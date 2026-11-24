@@ -52577,3 +52577,6 @@ msgstr "Retirer l'Agent"
 
 msgid "This project"
 msgstr "Ce projet"
+
+msgid "Studio tools"
+msgstr "Outils du studio"
