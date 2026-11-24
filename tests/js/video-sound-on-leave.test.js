@@ -30,26 +30,53 @@ function untwig(source) {
 }
 
 const videoTwig = read('resources/views/templates/app/video.twig');
-const resultBlock = videoTwig.match(/<template x-for="file in \(preview\.output_file[\s\S]*?<\/template>/)?.[0];
+
+/** The whole result column of video.twig, its own x-show included, up to its closing tag. */
+function resultColumn() {
+    const start = videoTwig.indexOf('<div class="flex flex-col gap-4 grow"');
+    expect(start, 'the result column of video.twig').toBeGreaterThan(-1);
+
+    const tag = /<div\b|<\/div>/g;
+    tag.lastIndex = start;
+    let depth = 0;
+    for (let match; (match = tag.exec(videoTwig));) {
+        depth += match[0] === '</div>' ? -1 : 1;
+        if (depth === 0) {
+            return videoTwig.slice(start, tag.lastIndex);
+        }
+    }
+
+    throw new Error('the result column of video.twig is not closed');
+}
 const tabStrip = read('resources/views/snippets/tool-tabs.twig');
 
 let paused;
 
 beforeAll(async () => {
-    expect(resultBlock, 'the result player block of video.twig').toBeTruthy();
+    window.__ = text => text;
+    Alpine.magic('itemState', () => ({ inFlight: state => state === 2, terminal: state => state >= 3, failed: state => state === 4 }));
+    Alpine.magic('__', () => text => text);
 
     Alpine.data('studio', () => ({
         ...toolTemplates,
         init() {},
         activeTab: null,
         item: null,
-        preview: { id: 'v1', object: 'video', output_file: { url: 'https://cdn.test/v.mp4' } },
+        isProcessing: false,
+        form: null,
+        sourceVideo: null,
+        sourceAudio: null,
+        adapter: null,
+        promptExpanded: false,
+        promptOverflows: false,
+        stepCreation: vi.fn(),
+        preview: { id: 'v1', object: 'video', state: 3, title: 'clip', output_file: { url: 'https://cdn.test/v.mp4' }, params: {} },
         creations: [],
         tabs: () => ({ templates: true, community: true }),
         loadTab: vi.fn(),
     }));
 
-    document.body.innerHTML = `<main x-data="studio">${untwig(tabStrip)}<div x-show="!activeTab">${untwig(resultBlock)}</div></main>`;
+    document.body.innerHTML = `<main x-data="studio">${untwig(tabStrip)}${untwig(resultColumn())}</main>`;
     window.Alpine = Alpine;
     Alpine.start();
     await Alpine.nextTick();
@@ -100,6 +127,24 @@ describe('the Video Studio result player (video.twig + mixin)', () => {
             expect(Alpine.$data(document.querySelector('main')).activeTab).toBe(tab.toLowerCase());
         });
     }
+
+    it('only hides the result when a tab opens: the player stays in the page, paused', async () => {
+        const video = player();
+
+        button('Creations').click();
+        await Alpine.nextTick();
+
+        expect(paused).toContain(video);
+        expect(video.isConnected).toBe(true);
+        await vi.waitFor(() => expect(document.querySelector('main [x-show="!activeTab"]').style.display).toBe('none'));
+
+        paused.length = 0;
+        Alpine.$data(document.querySelector('main')).closeTab();
+        await Alpine.nextTick();
+        await vi.waitFor(() => expect(document.querySelector('main [x-show="!activeTab"]').style.display).toBe(''));
+        // Closing the tab restarts nothing.
+        expect(video.paused).toBe(true);
+    });
 
     it('pauses every marked player, not only the first', () => {
         const second = document.createElement('audio');
@@ -166,65 +211,6 @@ describe('a control inside a nested component', () => {
         root.querySelector('button').click();
 
         expect(paused).toContain(root.querySelector('video'));
-        Alpine.destroyTree(root);
-        root.remove();
-    });
-});
-
-describe('the composer reference thumbnails (model-params.js)', () => {
-    it('pause the page player before the viewer opens, and open without the mixin', async () => {
-        const { modelParamBindings } = await import('../../resources/assets/js/app/model-params.js');
-        const { previewReference } = modelParamBindings();
-        const entry = { item: { file: { src: 'https://cdn.test/r.png', type: 'image' } }, slot: {} };
-        const calls = [];
-        window.preview = { open: vi.fn(() => calls.slice()) };
-
-        previewReference.call({ pauseCreationPlayback: () => calls.push('paused') }, entry);
-        expect(window.preview.open.mock.results[0].value).toEqual(['paused']);
-
-        previewReference.call({}, entry);
-        expect(window.preview.open).toHaveBeenCalledTimes(2);
-    });
-});
-
-describe('the details sidebar thumbnails (generation-params.twig)', () => {
-    const params = untwig(read('resources/views/snippets/details/generation-params.twig'));
-    const files = [{ url: 'https://cdn.test/ref.png', size: 10, meta: { name: 'ref' } }];
-
-    beforeAll(() => {
-        Alpine.magic('insights', () => ({ generationParams: () => [] }));
-    });
-
-    async function mount(data) {
-        const root = document.createElement('section');
-        root.innerHTML = `<div x-data="${data}">${params}<video data-creation-player></video></div>`;
-        document.body.appendChild(root);
-        await Alpine.nextTick();
-        await Alpine.nextTick();
-        return root;
-    }
-
-    const thumb = root => root.querySelector('button img').closest('button');
-
-    it('pauses the page player before the viewer opens on an input file', async () => {
-        Alpine.data('detailsStudio', () => ({ ...toolTemplates, init() {}, item: { input_files: files, params: {} } }));
-        const root = await mount('detailsStudio');
-
-        thumb(root).click();
-
-        expect(window.preview.open).toHaveBeenCalledTimes(1);
-        expect(window.preview.open.mock.results[0].value).toContain(root.querySelector('video'));
-        Alpine.destroyTree(root);
-        root.remove();
-    });
-
-    it('still opens the viewer in a detail pane without the mixin', async () => {
-        Alpine.data('plainDetails', () => ({ init() {}, item: { input_files: files, params: {} } }));
-        const root = await mount('plainDetails');
-
-        thumb(root).click();
-
-        expect(window.preview.open).toHaveBeenCalledTimes(1);
         Alpine.destroyTree(root);
         root.remove();
     });

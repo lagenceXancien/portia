@@ -1302,7 +1302,6 @@ export function modelParamBindings() {
         },
 
         previewReference(entry) {
-            this.pauseCreationPlayback?.();
             window.preview?.open(entry.item.file || {
                 src: this.referenceItemUrl(entry.item),
                 title: entry.item.name || entry.slot.label,

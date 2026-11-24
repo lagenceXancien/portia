@@ -230,4 +230,26 @@ describe('the page player while leaving it', () => {
         expect(player.pause).toHaveBeenCalledTimes(1);
         expect(s.activeTab).toBe('community');
     });
+
+    it('pauses on a tab already loaded, coming back to it', () => {
+        const { s, player } = playing();
+        s.creationsLoaded = true;
+
+        s.selectTab('creations');
+
+        expect(s.loadTab).not.toHaveBeenCalled();
+        expect(player.pause).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not restart the player when the tab closes', () => {
+        const { s, player } = playing();
+        player.play = vi.fn();
+
+        s.selectTab('community');
+        s.selectTab('community');
+        s.closeTab();
+
+        expect(s.activeTab).toBe(null);
+        expect(player.play).not.toHaveBeenCalled();
+    });
 });
