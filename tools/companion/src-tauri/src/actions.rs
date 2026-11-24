@@ -124,7 +124,6 @@ pub struct PreparedWrite {
     pub path: PathBuf,
     pub raw_path: String,
     pub content: String,
-    pub exists: bool,
 }
 
 pub fn prepare_write(guard: &Guard, params: &Value) -> Result<PreparedWrite, String> {
@@ -140,7 +139,7 @@ pub fn prepare_write(guard: &Guard, params: &Value) -> Result<PreparedWrite, Str
     if exists && !overwrite {
         return Err("Ce fichier existe déjà. Portia ne l'a pas remplacé.".into());
     }
-    Ok(PreparedWrite { path, raw_path, content, exists })
+    Ok(PreparedWrite { path, raw_path, content })
 }
 
 /// Writes the file. When it already exists, its previous content is first

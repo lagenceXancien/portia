@@ -52765,3 +52765,72 @@ msgstr "Une commande s’autorise uniquement sur votre ordinateur : l’applicat
 
 msgid "This request is no longer waiting for an answer."
 msgstr "Cette demande n’attend plus de réponse."
+
+msgctxt "button"
+msgid "Always for this folder"
+msgstr "Toujours pour ce dossier"
+
+msgctxt "button"
+msgid "For this conversation (1 h)"
+msgstr "Pour cette conversation (1 h)"
+
+msgid "Without an answer within 2 minutes, it is refused."
+msgstr "Sans réponse dans les 2 minutes, c’est refusé."
+
+msgid "The folder is added."
+msgstr "Le dossier est ajouté."
+
+msgid "The computer did not answer. Check that the Portia app is running on it."
+msgstr "L’ordinateur n’a pas répondu. Vérifiez que l’application Portia y est lancée."
+
+msgid "Undo this write? The file goes back to what it was before, or is removed if it was new."
+msgstr "Annuler cette écriture ? Le fichier revient à son état d’avant, ou est supprimé s’il était nouveau."
+
+msgid "The write is undone."
+msgstr "L’écriture est annulée."
+
+msgctxt "heading"
+msgid "Authorized folders"
+msgstr "Dossiers autorisés"
+
+msgctxt "button"
+msgid "Add a folder"
+msgstr "Ajouter un dossier"
+
+msgid "Choose the folder in the window that opened on your computer."
+msgstr "Choisissez le dossier dans la fenêtre ouverte sur votre ordinateur."
+
+msgid "No folder yet. The Chat can only work in the folders you add."
+msgstr "Aucun dossier pour l’instant. Le Chat ne peut travailler que dans les dossiers que vous ajoutez."
+
+msgid "writes without asking"
+msgstr "écritures sans demander"
+
+msgctxt "heading"
+msgid "Allowed without asking"
+msgstr "Autorisé sans demander"
+
+msgid "Write files in « :folder »"
+msgstr "Écrire des fichiers dans « :folder »"
+
+msgid "Undone"
+msgstr "Annulé"
+
+msgid "No answer"
+msgstr "Sans réponse"
+
+msgctxt "button"
+msgid "Show"
+msgstr "Afficher"
+
+msgid "Only the folders you pick on the computer. Nothing else on it can be reached."
+msgstr "Seulement les dossiers que vous choisissez sur l’ordinateur. Rien d’autre n’y est accessible."
+
+msgid "Every write and every command waits for your approval in the Chat, unless you allowed it here."
+msgstr "Chaque écriture et chaque commande attend votre accord dans le Chat, sauf si vous l’avez autorisée ici."
+
+msgid "Allow this write on your computer?"
+msgstr "Autoriser cette écriture sur votre ordinateur ?"
+
+msgid "Allow this command on your computer?"
+msgstr "Autoriser cette commande sur votre ordinateur ?"

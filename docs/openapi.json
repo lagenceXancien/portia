@@ -25766,6 +25766,120 @@
                 }
             }
         },
+        "/companion/devices/{id}/activity": {
+            "get": {
+                "summary": "Companion Account",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-a5308dc7947bed5c",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionAccountRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/companion/devices/{id}/requests": {
+            "post": {
+                "summary": "Companion Account",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-0a1b2532916126cc",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionAccountRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/companion/requests/{id}": {
+            "get": {
+                "summary": "Companion Account",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-6293c381b02b3683",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionAccountRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
         "/library/transcriptions/{id}/passages": {
             "post": {
                 "summary": "Meeting Passages",
@@ -30419,8 +30533,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 481,
-        "generated_operation_count": 439,
+        "operation_count": 484,
+        "generated_operation_count": 442,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

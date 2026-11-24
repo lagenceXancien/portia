@@ -50,8 +50,6 @@ pub struct Action {
 pub struct Conversation {
     #[serde(default)]
     pub id: Option<String>,
-    #[serde(default)]
-    pub title: Option<String>,
 }
 
 pub fn client() -> reqwest::Client {
@@ -140,9 +138,9 @@ pub async fn next_action(http: &reqwest::Client, base: &str, token: &str) -> Res
     }
 }
 
-/// A decision given from the Chat in the browser (write_file only):
-/// Some(true) approved, Some(false) refused, None not yet.
-pub async fn web_decision(http: &reqwest::Client, base: &str, token: &str, id: &str) -> Result<Option<bool>, ApiError> {
+/// The decision given in Portia for a gated action, as sent
+/// ("approved", "refused", "always_folder", "conversation_hour"); None = not yet.
+pub async fn web_decision(http: &reqwest::Client, base: &str, token: &str, id: &str) -> Result<Option<String>, ApiError> {
     let res = http
         .get(format!("{base}/api/companion/actions/{id}"))
         .bearer_auth(token)
@@ -154,11 +152,7 @@ pub async fn web_decision(http: &reqwest::Client, base: &str, token: &str, id: &
         401 => Err(ApiError::Unauthorized),
         200 => {
             let v: Value = res.json().await.map_err(net)?;
-            Ok(match v.get("decision").and_then(Value::as_str) {
-                Some("approved") => Some(true),
-                Some("refused") => Some(false),
-                _ => None,
-            })
+            Ok(v.get("decision").and_then(Value::as_str).filter(|d| !d.is_empty()).map(str::to_string))
         }
         s => Err(ApiError::Retry(format!("HTTP {s}"))),
     }

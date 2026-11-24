@@ -36,15 +36,50 @@ test('a computer is linked by its code, seen on the page, then unlinked', async 
   const auth = { Authorization: `Bearer ${deviceToken}` };
   const hello = await page.request.post('/api/companion/hello', {
     headers: auth,
-    data: { name: 'PC de test', platform: 'windows', version: '0.1.0', folders: [{ path: 'C:\\Users\\test\\Clients', label: 'Clients' }] },
+    data: {
+      name: 'PC de test', platform: 'windows', version: '0.3.0',
+      folders: [{ path: 'C:\\Users\\test\\Clients', label: 'Clients' }],
+      rules: [{ path: 'C:\\Users\\test\\Clients', label: 'Clients' }],
+    },
   });
   expect(hello.status()).toBe(200);
 
   await page.reload();
   const device = page.getByTestId('companion-device').filter({ hasText: 'PC de test' });
   await expect(device).toBeVisible({ timeout: 60_000 });
-  await expect(device).toContainText('Clients');
-  await page.screenshot({ path: 'test-results/companion/ordinateur-relie.png' });
+  await expect(device.getByTestId('companion-folder')).toContainText('Clients');
+  await expect(device.getByTestId('companion-rule')).toContainText('Clients');
+
+  // « Add a folder » only opens the picker on the computer; the folder comes from the person's pick there.
+  await device.getByTestId('companion-add-folder').click();
+  await expect(device.getByTestId('companion-picking')).toBeVisible();
+  const next = await page.request.get('/api/companion/actions/next', { headers: auth });
+  expect(next.status()).toBe(200);
+  const pick = await next.json();
+  expect(pick.kind).toBe('pick_folder');
+  await page.request.post('/api/companion/hello', {
+    headers: auth,
+    data: { name: 'PC de test', version: '0.3.0', folders: [
+      { path: 'C:\\Users\\test\\Clients', label: 'Clients' },
+      { path: 'C:\\Users\\test\\Devis', label: 'Devis' },
+    ], rules: [{ path: 'C:\\Users\\test\\Clients', label: 'Clients' }] },
+  });
+  const picked = await page.request.post(`/api/companion/actions/${pick.id}/result`, {
+    headers: auth, data: { status: 'done', output: { path: 'C:\\Users\\test\\Devis', label: 'Devis' } },
+  });
+  expect(picked.status()).toBe(200);
+  await expect(device.getByTestId('companion-picking')).toBeHidden({ timeout: 30_000 });
+  await expect(device.getByTestId('companion-folder').filter({ hasText: 'Devis' })).toBeVisible({ timeout: 30_000 });
+  await page.screenshot({ path: 'test-results/companion/ordinateur-relie.png', fullPage: true });
+
+  // Portia cannot ask the computer for anything else than its own requests.
+  const csrfToken = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
+  const deviceId = (await (await page.request.get('/api/companion/devices')).json()).data[0].id;
+  const forged = await page.request.post(`/api/companion/devices/${deviceId}/requests`, {
+    headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrfToken },
+    data: { kind: 'run_command', params: { command: 'whoami', cwd: 'C:\\' } },
+  });
+  expect(forged.status()).toBe(422);
 
   // Lot 1 bis: nothing waits for an approval, and an unknown action cannot be decided from the Chat.
   const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
@@ -61,7 +96,7 @@ test('a computer is linked by its code, seen on the page, then unlinked', async 
 
   // Unlinked on the page, the token stops working at once.
   page.once('dialog', dialog => dialog.accept());
-  await device.getByRole('button').click();
+  await device.getByRole('button', { name: /Unlink|Délier/ }).click();
   await expect(device).toBeHidden();
   const after = await page.request.post('/api/companion/hello', { headers: auth, data: { folders: [] } });
   expect(after.status()).toBe(401);
