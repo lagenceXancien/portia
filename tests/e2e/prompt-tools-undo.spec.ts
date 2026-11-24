@@ -8,7 +8,8 @@ import { expect, test, type Page } from '@playwright/test';
  *
  * /api/ai/prompts is intercepted: no provider is called. The bench may have the
  * prompt composer off, so each test switches the features on through the admin
- * options (the bench account is an admin) and back off afterwards; nothing here
+ * options and back off afterwards (the showcase bench account is an admin, so
+ * the spec joins the showcase pass only); nothing here
  * depends on the showcase bootstrap. Selectors are data attributes, the bench
  * signs in fr-FR.
  */
