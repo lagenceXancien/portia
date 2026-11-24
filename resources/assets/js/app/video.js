@@ -390,7 +390,8 @@ export function videoView() {
         /**
          * Which reference tag names the selected model accepts (V5).
          *
-         * Mirrors FalAi\VideoService::normalizeReferenceTags -- if the two
+         * Follows FalAi\VideoService::normalizeReferenceTags for models that declare a
+         * frames.reference_tag (without one it returns no tag at all). If the two
          * disagree, the composer styles a tag the backend will not honour, or
          * leaves a working one looking like plain text.
          */
@@ -429,8 +430,8 @@ export function videoView() {
         },
 
         /**
-         * The server's rule (VideoService::normalizeReferenceTags): @image1 and the tag of a
-         * media zone (@video1) are only rewritten in the image_urls family.
+         * The rewrite condition of VideoService::normalizeReferenceTags: @image1 and the tag
+         * of a media zone (@video1) are rewritten in the image_urls family only.
          */
         rewritesMediaTags(frames) {
             return frames?.reference_mode === 'image_urls'

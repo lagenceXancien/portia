@@ -249,16 +249,6 @@ describe('@video1 : texte d’aide et numérotation (retours de revue)', () => {
             .toBe('Use @image1, @element1, @video1 to refer to the added files');
     });
 
-    it('une carte sans élément ne reçoit pas @element1 dans l’aide', () => {
-        const base = card('bytedance/seedance-2.5').config;
-        const studio = studioWithCard('test/image-and-video', {
-            ...base,
-            frames: { ...base.frames, elements_also: false },
-        });
-
-        expect(studio.promptPlaceholder()).toBe('Use @image1, @video1 to refer to the added files');
-    });
-
     it('une carte hors famille image_urls ne cite pas @video1 dans l’aide ni sur la vignette', () => {
         const base = card('bytedance/seedance-2.5').config;
         const studio = studioWithCard('test/elements-with-videos', {
@@ -280,5 +270,41 @@ describe('@video1 : texte d’aide et numérotation (retours de revue)', () => {
         expect(studio.activeMediaInputs().some(input => input.key === 'reference_videos')).toBe(false);
         expect(videoSlot(studio)).toBeUndefined();
         expect(studio.mediaTagNames()).toEqual([]);
+    });
+});
+
+// Second audit #442: every real card meets at least two of the three conditions of
+// normalizeReferenceTags(), so dropping one went unseen. One synthetic card per condition.
+describe('@video1 : chacune des trois conditions du serveur suffit seule', () => {
+    const cases = {
+        'reference_mode image_urls seul': { reference_mode: 'image_urls', reference_tag: 'Element', elements_also: false },
+        'reference_tag Image seul': { reference_mode: undefined, reference_tag: 'Image', elements_also: false },
+        'elements_also seul': { reference_mode: 'elements', reference_tag: 'Element', elements_also: true },
+    };
+
+    for (const [label, frames] of Object.entries(cases)) {
+        it(label, () => {
+            const base = card('bytedance/seedance-2.5').config;
+            const studio = studioWithCard(`test/${label}`, { ...base, frames: { ...base.frames, ...frames } });
+            studio.media = { reference_videos: [videoFile('a.mp4')] };
+
+            expect(studio.tagNames(), label).toContain('image');
+            expect(studio.tagNames(), label).toContain('video');
+            expect(new RegExp(studio.tagPattern(), 'i').test('@video1'), label).toBe(true);
+            expect(videoSlot(studio).referenceTag, label).toBe('Video');
+            expect(studio.promptPlaceholder(), label).toMatch(/@video1/);
+        });
+    }
+});
+
+describe('@video1 : une étiquette partagée par deux zones', () => {
+    it('ne compte qu’une fois le nom de l’étiquette', () => {
+        const base = card('bytedance/seedance-2.5').config;
+        const second = { ...base.media_inputs[0], key: 'more_videos', field: 'more_video_urls' };
+        const studio = studioWithCard('test/two-video-zones', { ...base, media_inputs: [...base.media_inputs, second] });
+
+        expect(studio.activeMediaInputs().filter(input => input.reference_tag === 'Video')).toHaveLength(2);
+        expect(studio.mediaTagNames()).toEqual(['video']);
+        expect(studio.tagNames()).toEqual(['image', 'video']);
     });
 });
