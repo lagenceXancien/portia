@@ -542,9 +542,10 @@ test.describe('Remix from every place it is offered (A3, #229)', () => {
     /**
      * The creations feed, through « Workshop mode »: the way in on every stack,
      * since the tab strip hides when the Studio has no template and no
-     * community (27a506bd).
+     * community (27a506bd). It sits in the « Studio tools » menu (#598).
      */
     async function openFeed(page) {
+        await page.getByTestId('studio-tools').click();
         await page.locator('button[\\@click^="toggleAtelier"]').click();
         await page.waitForFunction(`${page$}?.activeTab === 'creations'`, null, { timeout: 20_000 });
     }
