@@ -216,6 +216,8 @@
 										{# The project sits in its own column from md up, under the title on a phone; the step always under. #}
 										<span class="flex flex-wrap gap-x-3 gap-y-0.5 items-center min-w-0 text-xs text-content-dimmed">
 											<span class="flex gap-1 items-center min-w-0 md:hidden"><i class="ti ti-folder"></i><span class="truncate" x-text="path(task)"></span></span>
+											<span class="flex gap-1 items-center md:hidden" :class="late(task) ? 'text-failure font-semibold' : ''" x-show="when(task)"><i class="ti ti-calendar-due"></i><span x-text="when(task)"></span></span>
+											<span class="md:hidden" x-text="stateLabel(task)"></span>
 											<template x-if="stepOf(task)">
 												<span class="flex gap-1 items-center min-w-0"><i class="ti ti-route"></i><span class="truncate" x-text="stepOf(task)"></span></span>
 											</template>
@@ -226,7 +228,11 @@
 										<template x-if="priorityIcon(task)">
 											<i class="text-base ti" :class="priorityIcon(task)" :aria-label="priorityLabel(task.priority)" x-tooltip="priorityLabel(task.priority)"></i>
 										</template>
-										<span class="inline-flex items-center px-2 h-[22px] rounded-[7px] font-semibold" :class="late(task) ? 'bg-failure/10 text-failure' : 'text-content-dimmed'" x-show="when(task)" x-text="when(task)"></span>
+										{# Due date and state, each in its column from md up (Yves 24/11); under the title on a phone. #}
+										<span class="hidden gap-1 items-center w-24 md:inline-flex" :class="late(task) ? 'text-failure font-semibold' : 'text-content-dimmed'" data-testid="task-due">
+											<i class="ti ti-calendar-due"></i><span class="truncate" x-text="when(task) || `{{ __('No date')|e('js') }}`"></span>
+										</span>
+										<span class="hidden items-center px-2 w-28 h-[22px] rounded-[7px] font-semibold md:inline-flex bg-intermediate text-content-dimmed" data-testid="task-state"><span class="truncate" x-text="stateLabel(task)"></span></span>
 										<template x-if="view === 'waiting' && task.assignee">
 											<span class="flex gap-1.5 items-center max-w-40 text-content-dimmed">
 												<x-avatar class="avatar-xs" :title="task.assignee.name"></x-avatar>
