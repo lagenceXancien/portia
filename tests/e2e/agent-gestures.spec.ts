@@ -7,6 +7,12 @@ const api = async (page: Page, baseURL: string | undefined, method: 'post' | 'pu
   return response.json();
 };
 
+// The bench account is shared and created in English: each test here asks for French, so give English back after
+// each one, even a failed one, or the next file reads French labels (connectors-screens, 24/11).
+test.afterEach(async ({ page, baseURL }) => {
+  await api(page, baseURL, 'put', '/api/account', { language: 'en-US' });
+});
+
 // An approval an Agent asked for is answered from « My tasks » like a process's, by the person asked, once.
 test('An approval asked by an Agent is answered from My tasks', async ({ page, baseURL }) => {
   const errors: string[] = [];
