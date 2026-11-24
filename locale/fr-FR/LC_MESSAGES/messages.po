@@ -53144,3 +53144,10 @@ msgstr "Une commande s’autorise uniquement sur votre ordinateur : l’applicat
 
 msgid "This request is no longer waiting for an answer."
 msgstr "Cette demande n’attend plus de réponse."
+
+# Rôles du back-office : ne pas être limité par le forfait (24/11).
+msgid "Not held to the plan limits"
+msgstr "Pas limité par le forfait"
+
+msgid "Create shared workspaces beyond what the plan allows. A limit set on the account itself still applies."
+msgstr "Créer des espaces partagés au-delà de ce que permet le forfait. Une limite posée sur le compte lui-même s’applique toujours."

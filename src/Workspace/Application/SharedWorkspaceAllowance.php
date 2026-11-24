@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Workspace\Application;
 
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -34,8 +34,9 @@ final class SharedWorkspaceAllowance
             $limits[] = $site - count($owned);
         }
 
-        // Platform administrators are not held to a plan.
-        if ($user->getRole() !== Role::ADMIN) {
+        // An administrator whose role lifts the plan limits (decision of 24/11: a right of its own,
+        // not every back-office access).
+        if (!$user->canAdmin(AdminPermission::LIMITS_BYPASS)) {
             $plan = self::planLimit($owned);
             if ($plan !== null) {
                 $shared = count(array_filter($owned, static fn (WorkspaceEntity $ws): bool => $ws->isShared()));
