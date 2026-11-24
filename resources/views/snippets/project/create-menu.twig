@@ -59,6 +59,7 @@
 			<button type="button" class="menu-item font-semibold" @click.stop="sub = null"><i class="ti ti-chevron-left"></i>{{ __('This project') }}</button>
 			<ul class="pt-1 mt-1 border-t border-line-dimmed">
 				<li><button type="button" class="menu-item" role="menuitem" @click="shareProject()" data-testid="project-share"><i class="ti ti-user-plus"></i>{{ p__('button', 'Share') }}</button></li>
+				<li><button type="button" class="menu-item" role="menuitem" @click="window.sidebar.toggle('details')" data-testid="folder-details-button"><i class="ti ti-layout-sidebar-right"></i>{{ p__('button', 'Details') }}</button></li>
 				<li><button type="button" class="menu-item" role="menuitem" @click.stop="$refs.createMenu.removeAttribute('data-open'); $dispatch('open-item-menu', { anchor: $refs.createButton })" data-testid="project-more"><i class="ti ti-dots"></i>{{ __('More actions') }}<i class="ti ti-chevron-right ms-auto text-content-dimmed"></i></button></li>
 			</ul>
 		</div>
