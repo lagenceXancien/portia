@@ -2,7 +2,7 @@
    text, and go back to the work folder the document belongs to. #}
 <template x-if="!menu.is_temporary">
 	<li>
-		<button type="button" class="menu-item" @click="share(menu); closeMenu()" data-testid="editor-share">
+		<button type="button" class="menu-item" @click="share(menu)" data-testid="editor-share">
 			<i class="ti ti-share-2"></i>
 			{{ p__('button', 'Share') }}
 		</button>
