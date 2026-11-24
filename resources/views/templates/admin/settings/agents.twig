@@ -26,7 +26,8 @@
 				<h2>{{ __('Activation') }}</h2>
 				<p class="text-sm text-content-dimmed">{{ __('Turn Agents on for this server and choose the workspaces that can use them. Nothing to edit on the server.') }}</p>
 			</div>
-			<form class="flex flex-col gap-4 p-4 box" @submit.prevent="saveActivation()">
+			<form class="flex flex-col gap-4 p-4 box" @submit.prevent="{% if admin_can_write() %}saveActivation(){% endif %}">
+				{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
 				<label class="flex gap-4 items-center cursor-pointer">
 					<div class="min-w-0"><div class="label">{{ __('Agents turned on') }}</div><p class="text-xs text-content-dimmed">{{ __('Turned off, no workspace can start an Agent and Routines disappear from the menu.') }}</p></div>
 					<div class="ms-auto shrink-0"><input type="checkbox" class="hidden peer" x-model="activation.enabled" :disabled="!activationLoaded" aria-label="{{ __('Agents turned on') }}"><span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span></div>
@@ -64,10 +65,12 @@
 					<div class="flex flex-col gap-1" x-show="activationResults.length"><template x-for="workspace in activationResults" :key="workspace.id"><button type="button" class="flex gap-2 items-center p-2 text-sm rounded-lg text-start hover:bg-intermediate" @click="addActivationWorkspace(workspace)"><i class="ti ti-plus" aria-hidden="true"></i><span class="min-w-0"><span class="block" x-text="workspace.name"></span><span class="block text-xs text-content-dimmed" x-text="activationWorkspaceOwner(workspace)"></span></span></button></template></div>
 				</div>
 				<div class="flex justify-end">
+					{% if admin_can_write() %}
 					<button type="submit" class="button button-sm" :disabled="savingActivation || !activationLoaded" :processing="savingActivation">
 						{% include "/snippets/spinner.twig" %}
 						{{ p__('button', 'Save') }}
 					</button>
+					{% endif %}
 				</div>
 			</form>
 		</section>
@@ -147,7 +150,8 @@
 				<h2>{{ __('Parallel jobs') }}</h2>
 				<p class="text-sm text-content-dimmed">{{ __('How many Agent jobs can run at the same time. Jobs over the limit wait for their turn, and the person sees which job they are waiting for.') }}</p>
 			</div>
-			<form class="flex flex-col gap-4 p-4 box" @submit.prevent="saveLimits()">
+			<form class="flex flex-col gap-4 p-4 box" @submit.prevent="{% if admin_can_write() %}saveLimits(){% endif %}">
+				{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
 				<div class="flex flex-wrap gap-4 justify-between items-center">
 					<div class="flex-1 min-w-0">
 						<label for="max-concurrent-workspace" class="text-sm font-medium">{{ __('Per workspace') }}</label>
@@ -170,10 +174,12 @@
 					<input id="max-mission-minutes" type="number" min="1" max="1440" step="1" required class="w-36 input" x-model="limits.minutes" :disabled="!limitsLoaded">
 				</div>
 				<div class="flex justify-end">
+					{% if admin_can_write() %}
 					<button type="submit" class="button button-sm" :disabled="savingLimits || !limitsLoaded" :processing="savingLimits">
 						{% include "/snippets/spinner.twig" %}
 						{{ p__('button', 'Save') }}
 					</button>
+					{% endif %}
 				</div>
 			</form>
 		</section>

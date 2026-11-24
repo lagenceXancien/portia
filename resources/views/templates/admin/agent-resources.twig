@@ -28,13 +28,19 @@
 
 		<div class="flex gap-2 items-center shrink-0">
 			{% if resource_kind == 'skill' %}
+				{% if admin_can_write() %}
 				<button type="button" class="hidden md:flex button button-outline button-sm" @click="importAnthropicSkills" :disabled="importing" :processing="importing" x-tooltip.raw="{{ __('Word, Excel, PowerPoint and PDF, as Anthropic publishes them.') }}">
 					{% include "/snippets/spinner.twig" %}
 					<i class="ti ti-file-text"></i>{{ __('Claude’s document skills') }}
 				</button>
+				{% endif %}
 			{% endif %}
+			{% if admin_can_write() %}
 			<a href="{{ resource_path }}/new" class="hidden md:flex button button-accent button-sm">{{ resource_new }}</a>
+			{% endif %}
+			{% if admin_can_write() %}
 			<a href="{{ resource_path }}/new" class="flex md:hidden w-8 h-8 rounded-full button button-accent button-sm" aria-label="{{ resource_new }}"><i class="text-lg ti ti-plus"></i></a>
+			{% endif %}
 		</div>
 	</div>
 
@@ -152,8 +158,12 @@
 							<div class="menu" x-ref="context" @click="$refs.context.removeAttribute('data-open')">
 								<ul>
 									<li><a :href="`/admin/agents/resources/${resource.id}`" class="menu-item"><i class="ti ti-pencil"></i>{{ p__('button', 'Open') }}</a></li>
+									{% if admin_can_write() %}
 									<li><button type="button" class="menu-item" @click="toggle(resource)"><i class="ti" :class="resource.status == 1 ? 'ti-eye-off' : 'ti-eye'"></i><span x-text="resource.status == 1 ? '{{ __('Stop offering')|e('js') }}' : '{{ __('Offer to Agents')|e('js') }}'"></span></button></li>
+									{% endif %}
+									{% if admin_can_write() %}
 									<li><button type="button" class="menu-item" @click="askDelete(resource)"><i class="ti ti-trash"></i>{{ p__('button', 'Delete') }}</button></li>
+									{% endif %}
 								</ul>
 							</div>
 						</div>
@@ -166,17 +176,19 @@
 
 		<modal-element name="agent-resource-delete-modal">
 			<template x-if="deleting">
-				<form class="flex flex-col gap-6 modal" @submit.prevent="confirmDelete()">
+				<form class="flex flex-col gap-6 modal" @submit.prevent="{% if admin_can_write() %}confirmDelete(){% endif %}">
 					<div class="flex flex-col gap-2">
 						<h2 class="text-xl" x-text="{{ __('Delete :name?')|json_encode|e('html_attr') }}.replace(':name', deleting.name)"></h2>
 						<p class="text-sm text-content-dimmed">{{ __('No Agent can use it any more. An Agent that still composes with it must drop it first. This cannot be undone.') }}</p>
 					</div>
 					<div class="flex flex-wrap-reverse gap-2 items-center">
 						<button type="button" class="grow button button-outline" @click="modal.close(); deleting = null">{{ p__('button', 'Cancel') }}</button>
+						{% if admin_can_write() %}
 						<button type="submit" class="grow button button-failure" :disabled="isDeleting" :processing="isDeleting">
 							{% include "/snippets/spinner.twig" %}
 							{{ p__('button', 'Delete') }}
 						</button>
+						{% endif %}
 					</div>
 				</form>
 			</template>

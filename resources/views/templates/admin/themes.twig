@@ -31,16 +31,20 @@ plugins({{ strings|json_encode|raw }},
 				<i class="text-lg ti ti-adjustments-horizontal"></i>
 			</button>
 
+			{% if admin_can_write() %}
 			<a href="admin/themes/new" class="w-8 h-8 rounded-full button button-accent button-sm">
 				<i class="text-lg ti ti-plus"></i>
 			</a>
+			{% endif %}
 		</div>
 
+		{% if admin_can_write() %}
 		<a data-shortcut="create" href="admin/themes/new" class="hidden md:flex button button-accent button-sm">
 			<i class="text-lg ti ti-square-rounded-plus"></i>
 			{{ p__('button', 'Install theme') }}
 			{% include "/snippets/kbd.twig" with { id: 'create' } only %}
 		</a>
+		{% endif %}
 	</div>
 
 	{# Filters #}
@@ -183,11 +187,13 @@ plugins({{ strings|json_encode|raw }},
 
 									<template x-if="theme.name != activeTheme">
 										<li>
+											{% if admin_can_write() %}
 											<button class="menu-item" @click.prevent="currentResource = theme; modal.open('delete-modal')">
 												<i class="ti ti-trash"></i>
 
 												{{ p__('button', 'Delete') }}
 											</button>
+											{% endif %}
 										</li>
 									</template>
 								</ul>

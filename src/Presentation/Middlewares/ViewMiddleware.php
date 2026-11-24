@@ -8,6 +8,7 @@ use Ai\Application\Services\PrivateModeContext;
 use Easy\Container\Attributes\Inject;
 use Option\Application\OptionViewDataSanitizer;
 use Option\Infrastructure\OptionResolver;
+use Presentation\Authorization\AdminAccess;
 use Presentation\RequestHandlers\Admin\AbstractAdminRequestHandler;
 use Presentation\RequestHandlers\App\AppView;
 use Presentation\Resources\Api\UserResource;
@@ -151,6 +152,9 @@ class ViewMiddleware implements MiddlewareInterface
                 'user' => count($userExtend) > 2 ? $data['user'] : null,
                 'workspace' => count($workspaceExtend) > 1 ? $data['workspace'] : null,
             ];
+            // What the admin role opens, for the menu and the buttons (admin roles, lot 2).
+            $data['admin_access'] = $user->isAdmin() ? new AdminAccess($user) : null;
+            $data['admin_path'] = $path;
         }
 
         // LocaleSettings already carries the `name` alias older themes read.

@@ -170,7 +170,7 @@ list("voices")
 
 					<div class="hidden md:block md:col-span-2">
 						<label class="inline-flex relative z-10 gap-2 items-center cursor-pointer">
-							<input type="checkbox" name="status" class="hidden peer" :checked="voice.status == 1" @click="toggleStatus(voice)">
+							<input {% if not admin_can_write() %}disabled {% endif %}type="checkbox" name="status" class="hidden peer" :checked="voice.status == 1" @click="toggleStatus(voice)">
 
 							<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
 
@@ -203,11 +203,13 @@ list("voices")
 
 									<template x-if="voice.user">
 										<li>
+											{% if admin_can_write() %}
 											<button class="menu-item" @click.prevent="currentResource = voice; modal.open('delete-modal')">
 												<i class="ti ti-trash"></i>
 
 												{{ p__('button', 'Delete') }}
 											</button>
+											{% endif %}
 										</li>
 									</template>
 								</ul>

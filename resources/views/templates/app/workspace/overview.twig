@@ -43,7 +43,7 @@
 			<button type="button" role="tab" class="flex gap-1.5 items-center" data-tab="general" :aria-selected="tab === 'general'" :class="{ active: tab === 'general' }" @click="go('general')"><i class="ti ti-building" aria-hidden="true"></i><span>{{ p__('workspace-tab', 'General') }}</span></button>
 			<button type="button" role="tab" class="flex gap-1.5 items-center" data-tab="members" :aria-selected="tab === 'members'" :class="{ active: tab === 'members' }" @click="go('members')"><i class="ti ti-users" aria-hidden="true"></i><span>{{ p__('workspace-tab', 'Members') }}</span></button>
 			<button type="button" role="tab" class="flex gap-1.5 items-center" data-tab="agents" :aria-selected="tab === 'agents'" :class="{ active: tab === 'agents' }" x-show="$store.user.id == $store.workspace.owner.id" @click="go('agents')"><i class="ti ti-robot" aria-hidden="true"></i><span>{{ p__('workspace-tab', 'Agents') }}</span></button>
-			<button type="button" role="tab" class="flex gap-1.5 items-center" data-tab="usage" :aria-selected="tab === 'usage'" :class="{ active: tab === 'usage' }" x-show="$store.user.id == $store.workspace.owner.id{{ user.role == 'admin' ? ' || true' : '' }}" @click="go('usage')"><i class="ti ti-chart-bar" aria-hidden="true"></i><span>{{ p__('workspace-tab', 'Usage') }}</span></button>
+			<button type="button" role="tab" class="flex gap-1.5 items-center" data-tab="usage" :aria-selected="tab === 'usage'" :class="{ active: tab === 'usage' }" x-show="$store.user.id == $store.workspace.owner.id{{ admin_can('admin.content.bypass') ? ' || true' : '' }}" @click="go('usage')"><i class="ti ti-chart-bar" aria-hidden="true"></i><span>{{ p__('workspace-tab', 'Usage') }}</span></button>
 			<button type="button" role="tab" class="flex gap-1.5 items-center" data-tab="security" :aria-selected="tab === 'security'" :class="{ active: tab === 'security' }" x-show="$store.user.id == $store.workspace.owner.id" @click="go('security')"><i class="ti ti-shield-lock" aria-hidden="true"></i><span>{{ p__('workspace-tab', 'Security') }}</span></button>
 		</div>
 		</div>
@@ -726,8 +726,8 @@
 
 		{# Tab « usage » #}
 		<div class="contents" data-tab-panel="usage" x-show="tab === 'usage'" x-cloak>
-		{# What each member spent (t29): the owner's and the admins' view, read by the API under the same rule. #}
-		<template x-if="$store.user.id == $store.workspace.owner.id{{ user.role == 'admin' ? ' || true' : '' }}">
+		{# What each member spent (t29): the owner's view and that of the admins who open the users' content, read by the API under the same rule. #}
+		<template x-if="$store.user.id == $store.workspace.owner.id{{ admin_can('admin.content.bypass') ? ' || true' : '' }}">
 			<section class="grid grid-cols-1 gap-6 box" data-density="comfortable">
 				<div>
 					<h2>{{ p__('heading', 'Consumption') }}</h2>

@@ -17,7 +17,7 @@ use Voice\Domain\Entities\VoiceEntity;
 use Voice\Domain\Exceptions\VoiceNotFoundException;
 use Voice\Domain\Services\VoiceUsagePolicy;
 use Workspace\Domain\Entities\WorkspaceEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 
 class VoiceAccessControl
 {
@@ -47,7 +47,7 @@ class VoiceAccessControl
             default => null,
         };
 
-        if ($user->getRole() === Role::ADMIN) {
+        if ($user->canAdmin(AdminPermission::CONTENT_BYPASS)) {
             if ($capability !== null && $this->access !== null) {
                 $this->access->isGranted($capability, $user, $voice);
             }
