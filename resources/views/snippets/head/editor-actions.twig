@@ -23,13 +23,15 @@
 	</button>
 </li>
 
-{# The page's shots, voices and music, edited into a film by an Agent (e24). #}
-<li>
-	<button type="button" class="menu-item" @click="closeMenu(); openMountFilm()">
-		<i class="ti ti-movie"></i>
-		{{ __('Edit the film') }}
-	</button>
-</li>
+{# The page's shots, voices and music, edited into a film by an Agent (e24); only when the page has some. #}
+<template x-if="filmBlocks().length > 0">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); openMountFilm()">
+			<i class="ti ti-movie"></i>
+			{{ __('Edit the film') }}
+		</button>
+	</li>
+</template>
 
 <template x-if="item.work_folder?.href">
 	<li>
