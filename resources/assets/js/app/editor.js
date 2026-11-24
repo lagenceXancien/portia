@@ -3979,11 +3979,16 @@ export function editorView() {
             applyStudioAnnotations(island, notes, kind);
         },
 
+        /** The page's finished media blocks, in the page's order: what « Edit the film » can use. */
+        filmBlocks() {
+            return (this.editor?.saveSync().blocks || [])
+                .filter(block => block.type === 'avataworkAsset' && block.data?.library_item_id && ['video', 'audio', 'image'].includes(block.data.asset_type) && block.data.preview_url);
+        },
+
         /** « Edit the film » (e24): the page's finished media, in the page's order, all ticked. */
         openMountFilm() {
             const kinds = { video: __('Video'), audio: __('Sound'), image: __('Image') };
-            this.filmMedia = (this.editor?.saveSync().blocks || [])
-                .filter(block => block.type === 'avataworkAsset' && block.data?.library_item_id && kinds[block.data.asset_type] && block.data.preview_url)
+            this.filmMedia = this.filmBlocks()
                 .map(block => ({
                     id: block.data.library_item_id,
                     title: block.data.title || kinds[block.data.asset_type],
