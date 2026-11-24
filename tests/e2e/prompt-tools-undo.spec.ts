@@ -8,7 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
  *
  * /api/ai/prompts is intercepted: no provider is called. The bench may have the
  * prompt composer off, so each test switches the features on through the admin
- * options and back off afterwards (the showcase bench account is an admin, so
+ * options and puts back what it found afterwards (the showcase bench account is an admin, so
  * the spec joins the showcase pass only); nothing here
  * depends on the showcase bootstrap. Selectors are data attributes, the bench
  * signs in fr-FR.
@@ -24,22 +24,27 @@ const ENHANCED = 'A red fox crossing fresh snow at dawn, soft light, shallow dep
 /** The Alpine data of the Image studio, around the composer. */
 const data = `Alpine.$data(document.querySelector('form [contenteditable]').closest('[x-data]'))`;
 
-async function promptComposerFeatures(page: Page, baseURL: string | undefined, enabled: boolean) {
+async function promptComposerFeatures(page: Page, baseURL: string | undefined, enabled: { surprise: boolean; enhance: boolean }) {
     const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
     const response = await page.request.post('/admin/api/options', {
         headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf },
-        data: { features: { prompt_composer: { surprise_enabled: enabled, enhance_enabled: enabled } } },
+        data: { features: { prompt_composer: { surprise_enabled: enabled.surprise, enhance_enabled: enabled.enhance } } },
     });
     expect(response.ok(), await response.text()).toBe(true);
 }
 
 test.describe('prompt tools', () => {
+    // What the bench had before: the page renders a tool's button only when its feature is on.
+    let original = { surprise: false, enhance: false };
+
     test.beforeEach(async ({ page, baseURL }) => {
-        await promptComposerFeatures(page, baseURL, true);
+        const html = await (await page.request.get('/app/imagine')).text();
+        original = { surprise: html.includes('data-prompt-surprise'), enhance: html.includes('data-prompt-enhance') };
+        await promptComposerFeatures(page, baseURL, { surprise: true, enhance: true });
     });
 
     test.afterEach(async ({ page, baseURL }) => {
-        await promptComposerFeatures(page, baseURL, false);
+        await promptComposerFeatures(page, baseURL, original);
     });
 
     for (const size of screens) {
@@ -127,6 +132,31 @@ test.describe('prompt tools', () => {
                 await expect(field).toHaveJSProperty('value', ENHANCED, { timeout: 10_000 });
                 expect(calls).toHaveLength(1);
                 await editable.press('ControlOrMeta+z');
+                await expect(field).toHaveJSProperty('value', PROMPT);
+            });
+
+            // Only selectors that exist on main too (the field and its editable): run on code
+            // from before the move, it fails on the behaviour, not on a missing hook.
+            test('a click just right of the last word only puts the caret there', async ({ page }) => {
+                const calls: string[] = [];
+                await page.route('**/api/ai/prompts', async (route) => {
+                    calls.push(route.request().postData() ?? '');
+                    await route.fulfill({ json: { prompt: ENHANCED } });
+                });
+                await page.goto('/app/imagine', { waitUntil: 'domcontentloaded' });
+                const field = page.locator('form x-composer-input').first();
+                await expect(field).toHaveAttribute('data-idle', '', { timeout: 30_000 });
+                const editable = field.locator('[contenteditable]');
+                await editable.click();
+                await page.keyboard.type(PROMPT);
+                await page.waitForTimeout(1500);
+
+                const box = (await editable.boundingBox())!;
+                const line = (await editable.locator('p').first().boundingBox())!;
+                await page.mouse.click(Math.min(line.x + line.width + 6, box.x + box.width - 2), line.y + line.height / 2);
+                await page.waitForTimeout(1000);
+
+                expect(calls).toHaveLength(0);
                 await expect(field).toHaveJSProperty('value', PROMPT);
             });
 

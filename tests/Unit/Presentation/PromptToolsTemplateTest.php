@@ -108,6 +108,11 @@ final class PromptToolsTemplateTest extends TestCase
         // No other x-if wraps the row either: it opens before the form's own template closes.
         self::assertSame(1, substr_count(substr($html, 0, $tools), '<template x-if="form && adapter?.model">'));
         self::assertSame(0, substr_count(substr($html, 0, $tools), '<template x-if="!attachmentsExpanded">'));
+        // Nor does an x-show on the row's own tag hide it.
+        $tag = substr($html, (int) strrpos(substr($html, 0, $tools), '<div'), 400);
+        $tag = substr($tag, 0, (int) strpos($tag, '>') + 1);
+        self::assertStringContainsString('data-prompt-tools', $tag);
+        self::assertStringNotContainsString('attachmentsExpanded', $tag);
     }
 
     public function testUndoIsRetiredOnSubmitAndWhenThePromptOrTemplateChanges(): void
