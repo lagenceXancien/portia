@@ -66,6 +66,36 @@
 	</div>
 {% endmacro %}
 
+{# Several people on a task (Yves 24/11): the same row, ticked one by one; finished by one, finished for all.
+   `ids` is the JS array of ids, `toggle` the JS call that ticks one, `shown` the people shown in the row. #}
+{% macro people(icon, label, ids, people, shown, toggle, nobody = null, disabled = 'false') %}
+	<div class="flex relative gap-4 justify-between items-center px-4 min-h-12">
+		<span class="flex gap-2.5 items-center text-sm shrink-0 text-content-dimmed"><i class="text-lg ti ti-{{ icon }}"></i>{{ label }}</span>
+		<button type="button" class="flex gap-2 items-center px-2 -me-2 h-8 max-w-full min-w-0 text-sm rounded-lg transition-colors hover:bg-line-dimmed disabled:opacity-50 disabled:pointer-events-none" :class="{{ ids }}.length ? '' : 'text-content-dimmed'" :disabled="{{ disabled }}" @click.stop="taskMenu = taskMenu === 'person' ? null : 'person'" data-testid="task-people">
+			<span class="flex -space-x-1.5 shrink-0" x-show="{{ ids }}.length">
+				<template x-for="person in {{ shown }}.slice(0, 3)" :key="person.id">
+					<x-avatar class="avatar-xs avatar-outline" :title="person.name || person.email"></x-avatar>
+				</template>
+			</span>
+			<span class="truncate" x-text="{{ ids }}.length ? ({{ shown }}.length === 1 ? ({{ shown }}[0].name || {{ shown }}[0].email) : `{{ __(':count people')|e('js') }}`.replace(':count', {{ shown }}.length)) : `{{ (nobody ?? '')|e('js') }}`"></span>
+			<i class="text-xs ti ti-chevron-down"></i>
+		</button>
+		<div class="overflow-y-auto w-72 menu max-h-64" :data-open="taskMenu === 'person'" @click.stop>
+			<ul>
+				<template x-for="person in {{ people }}" :key="person.id">
+					<li>
+						<button type="button" class="menu-item" role="menuitemcheckbox" :aria-checked="{{ ids }}.includes(person.id).toString()" @click="{{ toggle }}(person.id)">
+							<x-avatar class="avatar-xs" :title="person.name || person.email"></x-avatar>
+							<span class="truncate" x-text="person.name || person.email"></span>
+							<i class="ti ti-check ms-auto text-success" x-show="{{ ids }}.includes(person.id)"></i>
+						</button>
+					</li>
+				</template>
+			</ul>
+		</div>
+	</div>
+{% endmacro %}
+
 {% macro date(id, icon, label, model, placeholder, with_time = false) %}
 	<div class="flex relative gap-4 justify-between items-center px-4 min-h-12">
 		{# font-normal: a <label> is semibold by default, and this row reads as its neighbours (09/11). #}
