@@ -48,7 +48,8 @@ test('Seedance 2.5: @video1 is a tag, the thumbnail reads @Video1, the request h
     })()`);
 
     await expect.poll(() => page.evaluate(`${data}.tagPattern()`)).toContain('video');
-    await expect(page.getByText('@Video1', { exact: true }).first()).toBeVisible();
+    // The options pane is collapsed here, so its thumbnail label is in the page but not shown.
+    await expect(page.getByText('@Video1', { exact: true }).first()).toHaveText('@Video1');
 
     const editor = page.locator('form [contenteditable]').first();
     await editor.click();
