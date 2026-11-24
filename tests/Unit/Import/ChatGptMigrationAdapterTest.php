@@ -25,6 +25,8 @@ use Import\Infrastructure\Adapters\ChatGpt\ChatGptConversationBuilder;
 use Import\Infrastructure\Adapters\ChatGpt\ChatGptExportFiles;
 use Import\Infrastructure\Adapters\ChatGpt\ChatGptExportArchive;
 use Import\Infrastructure\Adapters\ChatGpt\ChatGptExportReader;
+use Import\Infrastructure\Adapters\ChatGpt\ChatGptImportPlan;
+use Import\Infrastructure\Adapters\ChatGpt\ChatGptImportPlanRow;
 use Import\Infrastructure\Adapters\ChatGpt\ChatGptImportPlanner;
 use Import\Infrastructure\Adapters\ChatGpt\ChatGptMigrationAdapter;
 use Import\Infrastructure\Listeners\ProcessImportJobs;
@@ -170,16 +172,86 @@ final class ChatGptMigrationAdapterTest extends TestCase
         );
     }
 
+    /** An export holding the same conversation twice (a file re-exported under another name) imports it once. */
+    public function testUneConversationEnDoubleDansLExportNEstPlanifieeQuUneFois(): void
+    {
+        $plan = (new ChatGptImportPlanner(new ChatGptExportReader(), $this->files(), new InMemoryLibraryItemRepository()))
+            ->plan($this->exportWithACopy(), $this->workspace, $this->user);
+
+        $statuses = array_count_values(array_map(static fn (ChatGptImportPlanRow $row): string => $row->status, $plan->rows));
+        self::assertSame(2, $statuses[ChatGptImportPlan::NEW] ?? 0);
+        self::assertSame(1, $statuses[ChatGptImportPlan::ALREADY_IMPORTED] ?? 0);
+    }
+
+    /** Two copies in the same batch: the first is only persisted, not flushed, and the second must still be seen. */
+    public function testDeuxCopiesDansLeMemeLotNeDonnentQuUneConversation(): void
+    {
+        $library = new InMemoryLibraryItemRepository();
+        $persisted = [];
+        $entities = $this->createMock(EntityManagerInterface::class);
+        // Persist without adding to the library: the database does not see the batch before the flush.
+        $entities->method('persist')->willReturnCallback(static function (object $entity) use (&$persisted): void {
+            $persisted[] = $entity;
+        });
+        $planner = new ChatGptImportPlanner(new ChatGptExportReader(), $this->files(), new InMemoryLibraryItemRepository());
+        $plan = $planner->plan($this->exportWithACopy(), $this->workspace, $this->user);
+        // Forced to "new", as an older plan or another tool could pack them.
+        $rows = array_map(static fn (ChatGptImportPlanRow $row): ChatGptImportPlanRow => new ChatGptImportPlanRow(
+            $row->path, ChatGptImportPlan::NEW, $row->title, $row->counts, $row->localFiles,
+        ), $plan->rows);
+        $job = $this->job(new ChatGptImportPlan($this->workspace, $this->user, $rows));
+
+        $this->listener($library, $entities)(new CronEvent());
+
+        self::assertSame(ImportJobStatus::COMPLETED, $job->getStatus());
+        self::assertCount(2, array_filter($persisted, static fn (object $entity): bool => $entity instanceof ConversationEntity));
+        self::assertSame(['duplicate' => 1], $job->getMeta('skip_reasons'));
+    }
+
+    /** A database error is not "not imported yet": the job stops instead of importing a second copy. */
+    public function testUneErreurDeBaseArreteLeTravailAuLieuDImporter(): void
+    {
+        $library = $this->createMock(\Ai\Domain\Repositories\LibraryItemRepositoryInterface::class);
+        $library->method('filterByWorkspace')->willReturnSelf();
+        $library->method('ofExternalId')->willThrowException(new \RuntimeException('Connection lost'));
+        $entities = $this->createMock(EntityManagerInterface::class);
+        $entities->expects(self::never())->method('persist');
+        $job = $this->job();
+
+        (new ProcessImportJobs(new InMemoryImportJobRepository($this->jobs), $library, $this->collection(), $entities))(new CronEvent());
+
+        self::assertSame(ImportJobStatus::FAILED, $job->getStatus());
+    }
+
+    /** The fixtures plus a renamed copy of one conversation's folder. */
+    private function exportWithACopy(): string
+    {
+        $export = $this->root . '/export-copie';
+        $copy = static function (string $from, string $to) use (&$copy): void {
+            is_dir($to) || mkdir($to, 0700, true);
+            foreach (scandir($from) ?: [] as $name) {
+                if ($name === '.' || $name === '..') {
+                    continue;
+                }
+                is_dir("$from/$name") ? $copy("$from/$name", "$to/$name") : copy("$from/$name", "$to/$name");
+            }
+        };
+        $copy(self::FIXTURES, $export);
+        $copy(self::FIXTURES . '/Atelier-idees-1b2c3d4e', $export . '/Atelier-idees-copie-9f9f9f9f');
+
+        return $export;
+    }
+
     /** @var list<ImportJobEntity> */
     private array $jobs = [];
 
     /** An import job whose archive holds the two fixture conversations, as the command packs them. */
-    private function job(): ImportJobEntity
+    private function job(?ChatGptImportPlan $plan = null): ImportJobEntity
     {
         $reader = new ChatGptExportReader();
         $library = new InMemoryLibraryItemRepository();
         $planner = new ChatGptImportPlanner($reader, $this->files(), $library);
-        $plan = $planner->plan(self::FIXTURES, $this->workspace, $this->user);
+        $plan ??= $planner->plan(self::FIXTURES, $this->workspace, $this->user);
         $archive = (new ChatGptExportArchive($this->storage, $this->remover()))->write($plan);
         $key = 'imports/chatgpt/test/' . bin2hex(random_bytes(4)) . '.zip';
         $this->storage->write($key, (string) file_get_contents($archive));
@@ -224,11 +296,17 @@ final class ChatGptMigrationAdapterTest extends TestCase
         InMemoryLibraryItemRepository $library,
         EntityManagerInterface $entities,
     ): ProcessImportJobs {
-        $collection = new ServiceCollection($this->createMock(ContainerInterface::class));
-        $collection->add(ChatGptMigrationAdapter::KEY, $this->adapter(), MigrationAdapterInterface::class);
         $jobs = new InMemoryImportJobRepository($this->jobs);
 
-        return new ProcessImportJobs($jobs, $library, $collection, $entities);
+        return new ProcessImportJobs($jobs, $library, $this->collection(), $entities);
+    }
+
+    private function collection(): ServiceCollection
+    {
+        $collection = new ServiceCollection($this->createMock(ContainerInterface::class));
+        $collection->add(ChatGptMigrationAdapter::KEY, $this->adapter(), MigrationAdapterInterface::class);
+
+        return $collection;
     }
 
     /** @param list<ConversationEntity> $conversations */

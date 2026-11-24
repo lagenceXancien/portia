@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Import\Infrastructure\Adapters\ChatGpt;
 
+use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\ValueObjects\ExternalId;
 use InvalidArgumentException;
-use Throwable;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -29,14 +29,16 @@ final class ChatGptImportPlanner
     public function plan(string $path, WorkspaceEntity $workspace, UserEntity $user): ChatGptImportPlan
     {
         $rows = [];
+        $seen = [];
         foreach ($this->files->jsonUnder($path) as $file) {
-            $rows[] = $this->row($file, $workspace);
+            $rows[] = $this->row($file, $workspace, $seen);
         }
 
         return new ChatGptImportPlan($workspace, $user, $rows);
     }
 
-    private function row(string $path, WorkspaceEntity $workspace): ChatGptImportPlanRow
+    /** @param array<string, true> $seen the conversations already planned, so an export holding one twice imports it once */
+    private function row(string $path, WorkspaceEntity $workspace, array &$seen): ChatGptImportPlanRow
     {
         if (!$this->reader->supports($path)) {
             $detail = 'not a ChatGPT conversation export';
@@ -49,12 +51,13 @@ final class ChatGptImportPlanner
             return new ChatGptImportPlanRow($path, ChatGptImportPlan::INVALID, detail: $exception->getMessage());
         }
         $local = $conversation->attachments(ImportedAttachment::LOCAL);
+        $already = isset($seen[$conversation->originalId])
+            || $this->alreadyImported($workspace, $conversation->originalId);
+        $seen[$conversation->originalId] = true;
 
         return new ChatGptImportPlanRow(
             $path,
-            $this->alreadyImported($workspace, $conversation->originalId)
-                ? ChatGptImportPlan::ALREADY_IMPORTED
-                : ChatGptImportPlan::NEW,
+            $already ? ChatGptImportPlan::ALREADY_IMPORTED : ChatGptImportPlan::NEW,
             $conversation->title,
             [
                 ChatGptImportPlanRow::KEPT => count($conversation->messages),
@@ -78,7 +81,7 @@ final class ChatGptImportPlanner
                 ->ofExternalId(new ExternalId(ChatGptExportReader::SOURCE . ':' . $originalId));
 
             return true;
-        } catch (Throwable) {
+        } catch (LibraryItemNotFoundException) {
             return false;
         }
     }

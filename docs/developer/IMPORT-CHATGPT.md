@@ -71,7 +71,9 @@ courant du compte.
   (`ChatGptMigrationAdapter`, clé `chatgpt`).
 - `src/Presentation/Commands/ImportConversationsCommand.php` : la commande.
 - `src/Import/Infrastructure/Listeners/ProcessImportJobs.php` : la tâche
-  planifiée du module Import, inchangée, qui exécute les travaux.
+  planifiée du module Import, qui exécute les travaux. Elle écarte aussi une
+  conversation en double dans le même lot, et s'arrête sur une erreur de base
+  au lieu d'importer une seconde copie.
 - Tests : `tests/Unit/Import/`, fixtures anonymisées dans
   `tests/Fixtures/import/chatgpt/`.
 
@@ -82,3 +84,6 @@ courant du compte.
 - Le coût des messages importés est nul ; la conversation ne consomme des
   crédits qu'à partir du premier message écrit dans Portia.
 - L'import ne modifie jamais une conversation déjà présente.
+- Un fichier illisible (pièce jointe abîmée, écriture refusée par le stockage)
+  arrête tout le travail, qui ne reprend pas seul : relancer la commande. Les
+  conversations déjà importées sont ignorées.

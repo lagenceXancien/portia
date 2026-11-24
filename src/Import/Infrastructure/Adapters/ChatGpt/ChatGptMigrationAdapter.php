@@ -147,7 +147,8 @@ final class ChatGptMigrationAdapter implements MigrationAdapterInterface
     {
         return $name === ''
             || str_starts_with($name, '/')
-            || str_contains($name, '..')
+            // A ".." path segment, not any name holding two dots (photo..png is fine).
+            || in_array('..', explode('/', str_replace('\\', '/', $name)), true)
             || str_contains($name, "\0");
     }
 }
