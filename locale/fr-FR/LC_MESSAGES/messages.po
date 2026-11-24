@@ -46588,7 +46588,6 @@ msgstr "Une tâche du dossier de la Routine ou d’un dossier en dessous. Son do
 msgid "A folder is created"
 msgstr "Un dossier est créé"
 
-
 msgid "To start it when an e-mail arrives, call this address from Power Automate."
 msgstr "Pour la lancer à l’arrivée d’un e-mail, appelez cette adresse depuis Power Automate."
 
@@ -51173,7 +51172,6 @@ msgctxt "button"
 msgid "Invite"
 msgstr "Inviter"
 
-
 msgid "Everyone in your workspace already has access."
 msgstr "Tout le monde dans votre espace a déjà accès."
 
@@ -52615,3 +52613,9 @@ msgstr "Ce montage"
 msgctxt "heading"
 msgid "Versions"
 msgstr "Versions"
+
+msgid "This project"
+msgstr "Ce projet"
+
+msgid "Studio tools"
+msgstr "Outils du studio"

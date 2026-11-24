@@ -62,7 +62,9 @@ test('A folder opens a chat with itself joined', async ({ page, baseURL }) => {
   const folder = await api(page, baseURL, 'post', '/api/work-folders', { name, type: 'project' });
 
   await page.goto(`/app/work-folders/${folder.id}`);
-  await page.getByTestId('folder-chat-button').click();
+  // « Discuss » is the first entry of « Create » since 23/11 (one menu per zone).
+  await page.getByTestId('project-create').locator('button').first().click();
+  await page.locator('[data-testid="project-create"] [data-hotkey="D"]').click();
   await page.waitForURL((url) => url.pathname === '/app/chat' && url.searchParams.get('work_folder_id') === folder.id);
   await expect(page.getByText(name).first()).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: 'test-results/agent-gestes/4-discuter.png' });
