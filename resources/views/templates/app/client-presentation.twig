@@ -13,7 +13,8 @@ clientPresentationView({{ presentation|json_encode|raw }})
 
 {# The editor's chrome: V5 head bar and Details, bound to the presentation.
    It is not a library item, so it names its own rename, share target and
-   URL, and has no delete. #}
+   URL, and has no delete. One menu per zone (24/11): « Send » is the one button, sharing with the team and the
+   rest live in its "…" (share, details, new tab and rename stand down from the generic menu). #}
 {% set head = {
 	item_url: 'app/presentations',
 	access_type: 'client_presentation',
@@ -22,6 +23,10 @@ clientPresentationView({{ presentation|json_encode|raw }})
 	own_delete_modal: false,
 	buttons: '/snippets/head/client-presentation.twig',
 	actions: '/snippets/head/client-presentation-actions.twig',
+	share: false,
+	menu_details: false,
+	menu_new_tab: false,
+	menu_rename: false,
 } %}
 
 {% block title presentation.title %}
