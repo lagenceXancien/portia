@@ -12,18 +12,15 @@
 		{# A V2 primitive (ghost button + line icon), as « All connectors » (23/11). #}
 		<a href="app/tasks" class="ms-auto tracking-normal normal-case button button-xs button-ghost">{{ __('See all in My tasks') }}<i class="ti ti-arrow-right"></i></a>
 	</div>
-	{# One line per Agent waiting (who, why, Open); three lines in all with the tasks below. #}
-	<template x-for="agent in $store.waiting.agents.slice(0, 3)" :key="agent.id">
-		<a :href="agent.conversation_id ? `/app/chat/${agent.conversation_id}` : `/app/missions?mission_id=${agent.id}`"
-			class="flex gap-3 items-center px-3 py-2.5 rounded-xl border border-line-dimmed hover:border-line hover:no-underline" data-testid="projects-agent-waiting">
-			<span class="grid place-items-center rounded-lg size-8 shrink-0 bg-line-dimmed text-content-dimmed" aria-hidden="true"><i class="text-base ti ti-sparkles"></i></span>
-			<span class="flex flex-col min-w-0 grow">
-				<span class="text-sm font-semibold truncate" x-text="agent.agent_label || `{{ __('Agent')|e('js') }}`"></span>
-				<span class="text-xs truncate text-content-dimmed" x-text="{ waiting_approval: `{{ __('Waits for your approval to go on.')|e('js') }}`, waiting_user: `{{ __('Waits for your answer to go on.')|e('js') }}`, waiting_budget: `{{ __('Has used its whole budget: add credits for it to go on.')|e('js') }}` }[agent.status] || ''"></span>
-			</span>
-			<span class="button button-sm shrink-0">{{ p__('button', 'Open') }}</span>
-		</a>
-	</template>
+	{# The Agents waiting: the very card of « My tasks » (Yves 24/11, one visual grammar); three lines in all with the tasks below. #}
+	<ul class="flex flex-col gap-1 text-sm" x-show="$store.waiting.agents.length > 0">
+		<template x-for="agent in $store.waiting.agents.slice(0, 3)" :key="agent.id">
+			{% include "/snippets/my-tasks/agent-row.twig" with {
+				href: "agent.conversation_id ? `/app/chat/${agent.conversation_id}` : `/app/missions?mission_id=${agent.id}`",
+				why: "({ waiting_approval: `" ~ __('Waits for your approval to go on.')|e('js') ~ "`, waiting_user: `" ~ __('Waits for your answer to go on.')|e('js') ~ "`, waiting_budget: `" ~ __('Has used its whole budget: add credits for it to go on.')|e('js') ~ "` })[agent.status] || ''",
+			} %}
+		</template>
+	</ul>
 
 	<template x-if="$store.waiting.count() > 0">
 		<section class="flex flex-col gap-2" aria-label="{{ p__('process', 'Yours') }}" data-testid="chat-home-yours">
