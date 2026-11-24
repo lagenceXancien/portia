@@ -45,6 +45,7 @@ const projects: NonNullable<PlaywrightTestConfig['projects']> = [
       /agent-assistant-chat\.spec\.ts/,
       /mobile-authenticated\.spec\.ts/,
       /agent-gestures\.spec\.ts/,
+      /prompt-tools-undo\.spec\.ts/,
     ],
     use: { ...devices['Desktop Chrome'] },
   },
