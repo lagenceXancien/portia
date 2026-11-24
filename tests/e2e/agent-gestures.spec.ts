@@ -7,6 +7,12 @@ const api = async (page: Page, baseURL: string | undefined, method: 'post' | 'pu
   return response.json();
 };
 
+// The bench account is shared and created in English: each test here asks for French, so give English back after
+// each one, even a failed one, or the next file reads French labels (connectors-screens, 24/11).
+test.afterEach(async ({ page, baseURL }) => {
+  await api(page, baseURL, 'put', '/api/account', { language: 'en-US' });
+});
+
 // An approval an Agent asked for is answered from « My tasks » like a process's, by the person asked, once.
 test('An approval asked by an Agent is answered from My tasks', async ({ page, baseURL }) => {
   const errors: string[] = [];
@@ -62,7 +68,14 @@ test('A folder opens a chat with itself joined', async ({ page, baseURL }) => {
   const folder = await api(page, baseURL, 'post', '/api/work-folders', { name, type: 'project' });
 
   await page.goto(`/app/work-folders/${folder.id}`);
-  await page.getByTestId('folder-chat-button').click();
+  // « Discuss » is the first entry of « Create » since 23/11 (one menu per zone).
+  // The menu opens once Alpine holds the page: click again until its first entry shows.
+  const discuss = page.locator('[data-testid="project-create"] [data-hotkey="D"]');
+  await expect(async () => {
+    if (!(await discuss.isVisible())) await page.getByTestId('project-create').locator('button').first().click();
+    await expect(discuss).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await discuss.click();
   await page.waitForURL((url) => url.pathname === '/app/chat' && url.searchParams.get('work_folder_id') === folder.id);
   await expect(page.getByText(name).first()).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: 'test-results/agent-gestes/4-discuter.png' });
