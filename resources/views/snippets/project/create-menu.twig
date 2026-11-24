@@ -2,7 +2,7 @@
    so what is made there is filed here. `project_create` is set by templates/app/work-folder.twig. #}
 <div class="relative shrink-0" @click.outside="$refs.createMenu.removeAttribute('data-open')" data-testid="project-create"
 	@keydown.window="if ($refs.createMenu.hasAttribute('data-open') && !$event.metaKey && !$event.ctrlKey && !$event.altKey) { const tool = $refs.createMenu.querySelector(`[data-hotkey='${String($event.key).toUpperCase()}']`); if (tool) { $event.preventDefault(); tool.click() } }">
-	<button type="button" class="button button-sm" aria-haspopup="menu" @click="$refs.createMenu.toggleAttribute('data-open')">
+	<button type="button" class="button button-sm" aria-haspopup="menu" x-ref="createButton" @click="$refs.createMenu.toggleAttribute('data-open')">
 		<i class="ti ti-plus"></i>
 		{{ p__('button', 'Create') }}
 		<i class="ti ti-chevron-down opacity-70"></i>
@@ -32,6 +32,12 @@
 				<li><button type="button" class="menu-item" role="menuitem" @click="openCreateChildProject()"><i class="ti ti-folder-plus"></i>{{ p__('button', 'Folder') }}</button></li>
 			</ul>
 		{% endif %}
+		{# What one does to the project (Yves, 23/11: one menu per zone): share, then the item menu of « … ». #}
+		<div class="px-2.5 pt-2 pb-1 mt-1 text-[11px] font-semibold tracking-wide uppercase border-t border-line-dimmed text-content-dimmed">{{ __('This project') }}</div>
+		<ul>
+			<li><button type="button" class="menu-item" role="menuitem" @click="shareProject()" data-testid="project-share"><i class="ti ti-user-plus"></i>{{ p__('button', 'Share') }}</button></li>
+			<li><button type="button" class="menu-item" role="menuitem" @click.stop="$refs.createMenu.removeAttribute('data-open'); $dispatch('open-item-menu', { anchor: $refs.createButton })" data-testid="project-more"><i class="ti ti-dots"></i>{{ __('More actions') }}<i class="ti ti-chevron-right ms-auto text-content-dimmed"></i></button></li>
+		</ul>
 		{# « Avec le style du projet » (lot 8, mockup « Tout »): off each time the page opens. #}
 		<template x-if="hasStyle()">
 			<div class="pt-1 mt-1 border-t border-line-dimmed" @click.stop>
