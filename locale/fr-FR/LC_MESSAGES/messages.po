@@ -52644,3 +52644,6 @@ msgstr "Partagé par :name"
 
 msgid "someone"
 msgstr "quelqu’un"
+
+msgid "File them when you like"
+msgstr "Rangez-les quand vous voulez"
