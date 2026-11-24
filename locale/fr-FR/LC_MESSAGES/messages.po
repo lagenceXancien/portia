@@ -52881,8 +52881,6 @@ msgstr "Seuls les premiers fichiers sont affichés."
 msgid "Only you see this folder: it is on your computer. Ask the Chat of the project to read or write in it."
 msgstr "Vous seul voyez ce dossier : il est sur votre ordinateur. Demandez au Chat du projet d’y lire ou d’y écrire."
 
-msgid "A folder of my computer"
-msgstr "Un dossier de mon ordinateur"
 
 msgid "An Agent or a folder"
 msgstr "Un Agent ou un dossier"
