@@ -12,7 +12,7 @@ use Doctrine\Migrations\AbstractMigration;
  * folder chosen in it, outside any binding; a Projet remembers its default
  * SharePoint folder. Nothing is imported or copied.
  */
-final class Version46940 extends AbstractMigration
+final class Version46980 extends AbstractMigration
 {
     public function getDescription(): string
     {

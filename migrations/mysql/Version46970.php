@@ -12,7 +12,7 @@ use Doctrine\Migrations\AbstractMigration;
  * L'unicité passe du site au couple site + bibliothèque ; l'index composé
  * est créé avant de retirer l'ancien, qui portait la clé étrangère du site.
  */
-final class Version46930 extends AbstractMigration
+final class Version46970 extends AbstractMigration
 {
     public function getDescription(): string
     {

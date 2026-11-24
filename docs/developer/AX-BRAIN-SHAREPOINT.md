@@ -68,7 +68,7 @@ suivre une.
 
 | Objet | Où |
 | --- | --- |
-| Unicité : du site au couple site + bibliothèque | `migrations/*/Version46930`, contrainte `UNIQ_SP_DRIVE_SITE_DRIVE` sur `sharepoint_drive_selection` |
+| Unicité : du site au couple site + bibliothèque | `migrations/*/Version46970`, contrainte `UNIQ_SP_DRIVE_SITE_DRIVE` sur `sharepoint_drive_selection` |
 | Suivre une bibliothèque, sans doublon | `PUT …/sites/{id}/drive`, `SharePointConnectionService::selectDrive()` rend la sélection existante si la bibliothèque est déjà suivie |
 | Cesser de suivre | `DELETE …/sites/{id}/drives/{drive}`, `SharePointConnectionService::unselectDrive()` ; 409 `LIBRARY_IN_USE` tant qu'un dossier de l'espace y est lié |
 | Les listes | `SharePointDriveSelectionRepositoryInterface::listForWorkspaceSite()` ; les API `/microsoft` et `/sources/sharepoint` rendent `drives`, et gardent `drive` (la première) pour les anciens lecteurs |
@@ -76,30 +76,32 @@ suivre une.
 Une liaison de dossier référence sa bibliothèque : la retirer emporterait
 les documents du dossier. D'où le refus tant qu'une liaison existe.
 
-## Ranger dans SharePoint (lot 6)
+## Ranger dans SharePoint (24/11)
 
-Un bouton **Ranger dans SharePoint** dans le menu « … » des Studios (image,
-vidéo, voix, musique), de l'éditeur (la page part en Word), du montage (le
-film fini) et des listes de la Bibliothèque. Le fichier arrive dans le
-dossier SharePoint relié au dossier de travail de l'élément ; un élément
-sans dossier demande dans quel dossier relié aller. Un fichier du même nom
-devient une nouvelle version. SharePoint répond avec les droits de la
-personne : refus affiché, jamais contourné.
+Décision du 24/11 : on garde les lots 1, 2 et 6 ; pas de liaison entre un
+Projet et un dossier SharePoint, pas d'import. Le SharePoint d'une agence
+est souvent rangé par métier, pas par client : Portia ne copie pas ce
+rangement, il range le travail où la personne le choisit.
+
+« Ranger dans SharePoint » (Studios, éditeur en Word, montage, Bibliothèque)
+ouvre un sélecteur : les bibliothèques connectées par le propriétaire sur
+des sites qui permettent l'écriture, puis leurs dossiers, lus avec le compte
+Microsoft de la personne. Elle ne voit et n'écrit que ce que SharePoint lui
+permet. Un fichier du même nom devient une nouvelle version.
 
 | Objet | Où |
 | --- | --- |
-| L'envoi | `POST …/microsoft/library/{item}/file` (`work_folder_id` facultatif, `idempotency_key`), `RequestHandlers/Api/Microsoft/FileLibraryItemRequestHandler` → 202 avec l'opération ; l'écran suit `GET …/writes/{id}` |
-| Les dossiers possibles | `GET …/microsoft/filing-targets` : les dossiers reliés que la personne peut modifier |
-| Le service | `Microsoft/Application/Write/SharePointFiling` (liaison, identité Microsoft, source, envoi), `LibraryItemFiling` (fichier de sortie d'un Studio ; page de l'éditeur → `DocxGenerator`), `SharePointFileSource` |
-| L'écriture | `SharePointWriteService::file()` : sans jeton de confirmation (l'écran a confirmé), à la racine du dossier relié, `SharePointWriteConflict::REPLACE` ; l'adaptateur Graph omet `If-None-Match` et passe `conflictBehavior=replace` |
-| Un dossier créé sous un dossier relié | `SharePointFolderMirror`, appelé par `CreateWorkFolderRequestHandler` quand AX Brain est actif : création dans SharePoint (`mirrorFolder`, conflit = dossier existant retrouvé par son nom), puis liaison sans sous-dossiers ; la réponse porte `sharepoint: {state: bound|skipped}` |
-| Agents et Routines | inchangés : ils rangent au nom du créateur (`MissionSharePoint`, propriétaire de la mission). Quand son accord Microsoft a expiré, l'étape s'arrête sur `microsoft_reconnect_required` au lieu d'un résultat incertain |
-| Écran | `resources/assets/js/app/sharepoint-filing.js` (`window.fileIntoSharePoint`, modale `sharepoint-filing` montée par `layouts/main.twig` quand `ax_brain.active`) |
+| Bibliothèques utilisables et dossier par défaut du Projet | `GET …/microsoft/filing?work_folder_id=`, `SharePointFilingDestinations` |
+| Dossiers d'une bibliothèque, avec le compte de la personne | `GET …/microsoft/filing/drives/{id}/folders?parent_id=` |
+| Envoi | `POST …/microsoft/library/{item}/file` `{drive_id, folder_item_id, idempotency_key}`, `SharePointFiling` |
+| Dossier par défaut d'un Projet | `PUT|DELETE …/microsoft/work-folders/{id}/filing-default`, table `sharepoint_filing_default` |
+| Cible d'écriture | `SharePointWriteTarget` : dans une liaison (Agents, Sources) ou n'importe où dans une bibliothèque connectée ; `SharePointWritePolicy` vérifie le mode délégué, le site actif avec écriture déléguée et que le dossier est dans la cible |
+| Migration | `migrations/*/Version46980` : l'écriture garde sa bibliothèque, la liaison devient facultative ; table du dossier par défaut |
+| Écran | `snippets/sharepoint-filing-modal.twig`, `resources/assets/js/app/sharepoint-filing.js` |
 
-Les types envoyés : ce que font les Studios (png, jpg, webp, gif, mp4,
-webm, mov, mp3, wav, m4a, ogg) et les documents (docx, pdf, md, txt). Les
-envois approuvés des Agents gardent le comportement « refuser si le nom
-existe ».
+Une écriture hors liaison ne se lit et ne s'annule que par la personne qui
+l'a envoyée. Mis de côté : les lots 3 (arborescence → Projets), 4 (droits
+SharePoint qui décident de la visibilité), 5 (fichiers en direct), 7 et 8.
 
 ## L'accord Microsoft, lecture et écriture
 

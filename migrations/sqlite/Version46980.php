@@ -12,7 +12,7 @@ use Doctrine\Migrations\AbstractMigration;
  * folder chosen in it, outside any binding; a Projet remembers its default
  * SharePoint folder. SQLite cannot relax a NOT NULL column: the table is rebuilt.
  */
-final class Version46940 extends AbstractMigration
+final class Version46980 extends AbstractMigration
 {
     private const COLUMNS = 'id, workspace_id, binding_id, actor_id, source_unit_id, action, state, parent_item_id, target_name, source_hash, source_mime, source_size, idempotency_key, result_item_id, result_etag, result_web_url, uploaded_bytes, chunk_count, error_code, upload_session_ciphertext, upload_session_nonce, upload_session_wrapped_key, upload_session_key_nonce, upload_session_key_version, upload_session_expires_at, created_at, updated_at, completed_at';
 
