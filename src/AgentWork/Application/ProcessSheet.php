@@ -51,7 +51,8 @@ final class ProcessSheet
         - Désigner: a person names who does what follows. qui ; parmi : @A, @B ; devient : @Role
         - Répartir: a person hands out tasks on the way. qui ; parmi : @A, @B
         - Demander: a person answers questions on the way. qui ; questions : written like those of the head
-        - Avis du client: waits for the client's answer. délai ; relance : 3 jours, 7 jours, puis 14 jours ;
+        - Réponse attendue: waits for an answer from someone named (de : le client, l'assureur, un fournisseur…).
+          de ; délai ; relance : 3 jours, 7 jours, puis 14 jours ;
           si pas de réponse : oui | non | refus | attendre ; si oui → #ref ; si non → #ref ; si refus → #ref
         - Réunion: a person holds a meeting; goes on once its transcript is in the folder. qui ; délai
         - Document: a person puts a document in the folder. qui ; délai ; relance : tous les 3 jours
@@ -87,7 +88,7 @@ How to write the sheet, then call process_sheet again with the whole of it each 
 - text: the process as tagged text, written as below. Head first: name, one-sentence description, and
   « démarre : quand un projet est créé » (or a document, a meeting, a date) when it starts by itself;
   leave « démarre » out when someone launches it. Then one block per step, in order. A person approves:
-  [Validation …]. The client must answer: [Avis du client …] with its delay and reminders. An AI does a step:
+  [Validation …]. Someone outside must answer (a client, an insurer…): [Réponse attendue … ; de : …] with its delay and reminders. An AI does a step:
   [Agent : … ; agent : exact name ; consigne : what to do]. Waiting a delay: [Attendre : pendant : 7 jours].
   A mail to send: the Agent step prepares it (its consigne says « prépare le mail » with whom it goes to), and the
   [Validation] right after it shows the mail to the person, who corrects and sends it. Never add a step that sends.
@@ -327,7 +328,7 @@ GUIDE . self::TAGS;
         return match ($type) {
             'agent' => __('Agent'),
             'approval' => __('Approval'),
-            'client' => __('Client’s answer'),
+            'client' => __('Awaited answer'),
             'wait' => __('Wait'),
             'task' => __('Task'),
             'notify' => __('Notice'),

@@ -8,6 +8,7 @@ use ClientPresentation\Application\Services\ClientPresentationPublicAccess;
 use ClientPresentation\Domain\Exceptions\ClientPresentationNotFoundException;
 use ClientPresentation\Domain\Repositories\ClientPresentationRepositoryInterface;
 use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -168,14 +169,18 @@ class ClientPresentationPublicAssetRequestHandler extends AbstractRequestHandler
     {
         $parameters = ['workspace' => $workspace->getValue()->getBytes(), 'file' => $file->getValue()->getBytes()];
         $connection = $this->entityManager->getConnection();
+        // Bytes bound as BINARY: SQLite compares a text parameter with a BLOB column as unequal (22/11).
+        $types = ['workspace' => ParameterType::BINARY, 'file' => ParameterType::BINARY];
 
         return (int) $connection->fetchOne(
             'SELECT COUNT(*) FROM library_item WHERE workspace_id = :workspace'
             . ' AND (output_file_id = :file OR input_file_id = :file OR cover_image_file_id = :file)',
             $parameters,
+            $types,
         ) + (int) $connection->fetchOne(
             'SELECT COUNT(*) FROM data_unit WHERE workspace_id = :workspace AND file_id = :file',
             $parameters,
+            $types,
         ) > 0;
     }
 }

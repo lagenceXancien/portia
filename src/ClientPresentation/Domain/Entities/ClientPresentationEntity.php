@@ -147,7 +147,7 @@ class ClientPresentationEntity
      */
     private static function defaultTitle(): string
     {
-        return function_exists('__') ? __('Client presentation') : 'Client presentation';
+        return function_exists('__') ? __('Presentation') : 'Presentation';
     }
 
     public function setTitle(string $title): self

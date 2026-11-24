@@ -29,6 +29,11 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 final class AgentAudience
 {
+    /**
+     * Who makes and changes the processes (decision of 20/11): the owner, and whoever the owner opens it to, kept as
+     * an Agent's audience is (everyone, positions, people, teams) under this key.
+     */
+    public const PROCESS_MAKERS = '~processes';
     private const KIND = 'agent_audience';
     private const KEY = 'settings';
     private const EMPTY = ['positions' => [], 'members' => [], 'agents' => []];
@@ -91,6 +96,12 @@ final class AgentAudience
         return in_array($userId, $audience['users'], true)
             || array_intersect($held, $audience['positions']) !== []
             || $this->inTeam($workspace, $user, $audience['teams'] ?? []);
+    }
+
+    /** Whether this person makes and changes the workspace's processes: the owner, or whoever the owner allowed. */
+    public function makesProcesses(WorkspaceEntity $workspace, UserEntity $user): bool
+    {
+        return $this->allows($workspace, $user, self::PROCESS_MAKERS);
     }
 
     /** @return list<array{id:string,name:string}> the workspace's teams the owner may open an Agent to */
@@ -212,7 +223,7 @@ final class AgentAudience
         $payload = [
             'positions' => array_values($positions),
             'members' => self::assignments(self::list($input['members'] ?? []), $members, $positions),
-            'agents' => self::audiences(self::list($input['agents'] ?? []), $agentIds, $members, $positions, $teams),
+            'agents' => self::audiences(self::list($input['agents'] ?? []), [...$agentIds, self::PROCESS_MAKERS], $members, $positions, $teams),
         ];
 
         $workspaceId = (string) $workspace->getId();

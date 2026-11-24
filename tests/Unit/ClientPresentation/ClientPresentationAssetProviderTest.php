@@ -12,6 +12,7 @@ use Assistant\Domain\Repositories\AssistantRepositoryInterface;
 use ClientPresentation\Application\Services\ClientPresentationAssetProvider;
 use Dataset\Domain\Repositories\DataUnitRepositoryInterface;
 use PHPUnit\Framework\TestCase;
+use Presentation\AccessControls\LibraryItemAccessControl;
 use Tests\Support\Fixtures;
 use Tests\Support\InMemoryLibraryItemRepository;
 use Tests\Support\InMemoryWorkFolderItemRepository;
@@ -158,17 +159,40 @@ final class ClientPresentationAssetProviderTest extends TestCase
         self::assertSame(1, $asset['metadata']['edges_count']);
     }
 
+    /** 22/11: a creation filed in the project without a link shows too; once, and only to whoever may read it. */
+    public function testCreationsFiledInTheProjectShowWithoutALink(): void
+    {
+        [$owner, $workspace] = Fixtures::userAndWorkspace();
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Promo', $owner);
+        $filed = Fixtures::document($workspace, $owner, 'Brief filed');
+        $filed->setWorkFolder($folder);
+        $hidden = Fixtures::document($workspace, $owner, 'Not for you');
+        $hidden->setWorkFolder($folder);
+        $elsewhere = Fixtures::document($workspace, $owner, 'Another project');
+        $access = $this->createStub(LibraryItemAccessControl::class);
+        $access->method('isGranted')->willReturnCallback(static fn ($permission, $user, $item): bool => $item !== $hidden);
+
+        $assets = $this->provider(libraryItems: [$filed, $hidden, $elsewhere], access: $access)->assetsForFolder($folder, $owner);
+
+        self::assertSame(['library:' . $filed->getId()], array_column($assets, 'id'));
+        self::assertSame('Brief filed', $assets[0]['title']);
+        self::assertSame([], $this->provider(libraryItems: [$filed], access: $access)->assetsForFolder($folder), 'no viewer, nothing read');
+    }
+
     private function provider(
         ?WorkFolderTaskEntity $task = null,
         ?WorkFolderItemEntity $item = null,
         ?WorkFolderLinkEntity $link = null,
         ?AbstractLibraryItemEntity $libraryItem = null,
         ?VisualStudioProjectRepositoryInterface $visualStudioProjects = null,
+        array $libraryItems = [],
+        ?LibraryItemAccessControl $access = null,
     ): ClientPresentationAssetProvider {
-        $libraryItems = new InMemoryLibraryItemRepository();
-        if ($libraryItem !== null) {
-            $libraryItems->add($libraryItem);
+        $library = new InMemoryLibraryItemRepository();
+        foreach ([...$libraryItems, ...($libraryItem !== null ? [$libraryItem] : [])] as $one) {
+            $library->add($one);
         }
+        $libraryItems = $library;
 
         $tasks = new InMemoryWorkFolderTaskRepository();
         if ($task !== null) {
@@ -199,6 +223,7 @@ final class ClientPresentationAssetProviderTest extends TestCase
             ),
             $dataUnits,
             $visualStudioProjects,
+            access: $access,
         );
     }
 }

@@ -229,6 +229,29 @@ final class ProcessesTest extends TestCase
         self::assertCount(4, ProcessTemplates::checked(self::drawing())['nodes']);
     }
 
+    /** The Chat's home suggests a process only to someone it names among its launchers (20/11). */
+    public function testTheHomeSuggestsOnlyWhatThePersonMayLaunch(): void
+    {
+        [$runs, , $folder, $owner] = $this->engine();
+        $store = (new \ReflectionProperty($runs, 'store'))->getValue($runs);
+        $steps = new ProcessSteps(
+            $this->createMock(WorkFolderTaskRepositoryInterface::class),
+            $this->createMock(LibraryItemRepositoryInterface::class),
+            $this->createMock(TaskAssignee::class),
+            $this->createMock(TaskNotices::class),
+            $store,
+            $this->createMock(EntityManagerInterface::class),
+        );
+        $workspace = $folder->getWorkspace();
+        $me = (string) $owner->getId();
+
+        self::assertTrue($steps->names([['type' => 'launcher', 'id' => null]], $workspace, $owner));
+        self::assertTrue($steps->names([['type' => 'user', 'id' => 'someone'], ['type' => 'user', 'id' => $me]], $workspace, $owner));
+        self::assertFalse($steps->names([['type' => 'user', 'id' => 'someone']], $workspace, $owner));
+        // A position nobody here holds, a role only a project knows: not offered.
+        self::assertFalse($steps->names([['type' => 'position', 'id' => 'bd'], ['type' => 'role', 'id' => 'client']], $workspace, $owner));
+    }
+
     /** A « Wait » block may wait for an event of the folder rather than a time (26/10). */
     public function testAWaitForAnEventGoesOnWhenItComesFromTheFolder(): void
     {
@@ -985,6 +1008,8 @@ final class ProcessesTest extends TestCase
         ]));
         $this->assertSame([['type' => 'position', 'id' => 'bd']], $quote['launched_by']);
         $this->assertFalse($runs->mayLaunch($quote, $folder, $owner));
+        $steps->method('names')->willReturn(false);
+        $this->assertFalse($runs->mayOffer($quote, $folder->getWorkspace(), $owner));
         try {
             $runs->launch($quote['id'], $folder, $owner);
             $this->fail('A process launched by other people was launched.');
@@ -994,6 +1019,7 @@ final class ProcessesTest extends TestCase
         // « Prospect » then « Devis »: at its end, « Devis » starts on its own, even for someone who may not launch it.
         $prospect = $templates->save($workspaceId, (string) $owner->getId(), $short('Prospect', ['then' => $quote['id']]));
         $this->assertTrue($runs->mayLaunch($prospect, $folder, $owner));
+        $this->assertTrue($runs->mayOffer($prospect, $folder->getWorkspace(), $owner), 'nobody named: anyone');
         $first = $runs->launch($prospect['id'], $folder, $owner);
         $this->assertSame('done', $first['status']);
         $this->assertNotEmpty($first['payload']['followed_by']);
@@ -1745,7 +1771,137 @@ final class ProcessesTest extends TestCase
         );
     }
 
-    private function engine(): array
+    /**
+     * Lot 11.1 of « Projets »: a workflow is launched and followed from the Chat, in the conversation's project,
+     * and keeps its conversation; a conversation in no project launches nothing.
+     */
+    public function testTheChatLaunchesAWorkflowInItsConversationsProject(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        // The brief waits for its task: the run stays under way.
+        $steps->method('outcome')->willReturnCallback(static fn (array $node): ?string => $node['type'] === 'start' ? 'next' : null);
+        $workspace = $folder->getWorkspace();
+        $process = $templates->save((string) $workspace->getId(), (string) $owner->getId(), self::drawing());
+        $tool = new \AgentWork\Infrastructure\Chat\WorkflowTool($runs, $templates);
+        $conversation = new \Ai\Domain\Entities\ConversationEntity($workspace, $owner);
+        $call = static fn (array $params): array => json_decode((string) $tool->call($conversation, $workspace, $owner, null, $params)->content, true);
+
+        $refused = $call(['action' => 'launch', 'process_id' => $process['id']]);
+        self::assertStringContainsString('no project', $refused['error']);
+
+        $conversation->setWorkFolder($folder);
+        self::assertSame(['Brief'], array_column($call(['action' => 'list'])['workflows'], 'name'));
+        $launched = $call(['action' => 'launch', 'process_id' => $process['id']]);
+
+        self::assertSame('launched', $launched['status']);
+        self::assertSame((string) $folder->getId(), $launched['run']['folder_id']);
+        $run = $runs->get($launched['run']['id'], (string) $workspace->getId());
+        self::assertSame((string) $conversation->getId(), $runs->view($run)['conversation_id']);
+        self::assertSame('Brief', $call(['action' => 'status'])['runs'][0]['name']);
+
+        $stopped = $call(['action' => 'stop', 'run_id' => $launched['run']['id']]);
+        self::assertSame('stopped', $stopped['status']);
+    }
+
+    /**
+     * Lot 11.2 of « Projets »: the mail an approval shows rides on its step for whoever it waits for, so the Chat's
+     * « À vous » sends it as the task card does; another reader never sees it.
+     */
+    public function testTheMailOfAnApprovalRidesOnItsStepForWhoeverItWaitsFor(): void
+    {
+        $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
+        [$runs, , $folder, $owner, , $store] = $this->engine($tasks);
+        $workspace = $folder->getWorkspace();
+        $mail = ['to' => 'mira@example.com', 'subject' => 'Votre devis', 'body' => 'Bonjour'];
+        $task = new \WorkFolder\Domain\Entities\WorkFolderTaskEntity($folder, 'Envoyer le devis', Fixtures::document($workspace, $owner, 'Devis'), $owner);
+        $task->setMetadata(['process_mail' => $mail]);
+        $tasks->method('ofId')->willReturn($task);
+        $store->create(ProcessRuns::KIND, (string) $workspace->getId(), (string) $owner->getId(), 'run-mail', [
+            'process_id' => 'p', 'name' => 'Devis', 'folder_id' => (string) $folder->getId(), 'task_folder_id' => (string) $folder->getId(),
+            'launcher_id' => (string) $owner->getId(), 'nodes' => ['send' => ['id' => 'send', 'type' => 'approval', 'label' => 'Envoyer']],
+            'edges' => [], 'steps' => ['send' => ['status' => 'active', 'task_id' => (string) $task->getId(), 'assignee' => (string) $owner->getId()]],
+            'history' => [], 'started_at' => 1,
+        ], (string) $folder->getId(), 'active');
+
+        self::assertSame($mail, ((array) $runs->ofFolder($folder, $owner)[0]['steps'])['send']['mail']);
+        [$other] = Fixtures::userAndWorkspace();
+        self::assertArrayNotHasKey('mail', ((array) $runs->ofFolder($folder, $other)[0]['steps'])['send']);
+        self::assertArrayNotHasKey('mail', ((array) $runs->ofFolder($folder)[0]['steps'])['send']);
+    }
+
+    /** Lot 11.3 of « Projets »: the Chat's home lists the runs under way I launched or that wait for me, no other. */
+    public function testMyRunsAreThoseILaunchedOrThatWaitForMe(): void
+    {
+        [$runs, , $folder, $owner, , $store] = $this->engine();
+        $workspaceId = (string) $folder->getWorkspace()->getId();
+        $run = static fn (string $key, string $status, string $launcher, array $steps): array => $store->create(
+            ProcessRuns::KIND, $workspaceId, $launcher, $key,
+            ['process_id' => 'p', 'name' => $key, 'folder_id' => 'f', 'launcher_id' => $launcher, 'steps' => $steps],
+            'f', $status,
+        );
+        $run('launched', 'active', 'me', []);
+        $run('waits', 'active', 'bob', ['v' => ['status' => 'active', 'assignee' => 'bob', 'assignees' => ['bob', 'me']]]);
+        $run('others', 'active', 'bob', ['v' => ['status' => 'active', 'assignee' => 'bob']]);
+        $run('over', 'done', 'me', []);
+
+        self::assertEqualsCanonicalizing(['launched', 'waits'], array_map(
+            static fn (array $one): string => $one['payload']['name'],
+            $runs->mine($workspaceId, 'me'),
+        ));
+        self::assertFalse(ProcessRuns::waitsFor(['status' => 'blocked', 'payload' => ['steps' => ['v' => ['status' => 'active', 'assignee' => 'me']]]], 'me'));
+    }
+
+    /**
+     * Lot 11.4 of « Projets »: a workflow is followed in the Chat. Launched without a conversation (a Routine, an event
+     * of the project), it opens its own in its project; launched from the Chat, it opens none.
+     */
+    public function testAWorkflowLaunchedWithoutAConversationOpensItsOwn(): void
+    {
+        $threads = $this->createMock(\AgentWork\Infrastructure\Chat\WorkflowThread::class);
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine(null, $threads);
+        $steps->method('outcome')->willReturnCallback(static fn (array $node): ?string => $node['type'] === 'start' ? 'next' : null);
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), self::drawing());
+        $threads->expects(self::once())->method('open')
+            ->with(self::isType('string'), 'Brief', $folder, $owner)
+            ->willReturn('conversation-1');
+
+        $alone = $runs->launch($process['id'], $folder, $owner, alone: true);
+        $fromChat = $runs->launch($process['id'], $folder, $owner, conversationId: 'chat-1');
+
+        self::assertSame('conversation-1', $runs->view($alone)['conversation_id']);
+        self::assertSame('chat-1', $runs->view($fromChat)['conversation_id']);
+    }
+
+    /** Someone who did not launch a process follows it in a conversation of their own, made once (20/11). */
+    public function testWhoeverDidNotLaunchFollowsInTheirOwnConversation(): void
+    {
+        $threads = $this->createMock(\AgentWork\Infrastructure\Chat\WorkflowThread::class);
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine(null, $threads);
+        $steps->method('outcome')->willReturnCallback(static fn (array $node): ?string => $node['type'] === 'start' ? 'next' : null);
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), self::drawing());
+        $run = $runs->launch($process['id'], $folder, $owner, conversationId: 'chat-1');
+        [$awa] = Fixtures::userAndWorkspace();
+
+        $kept = [];
+        $threads->method('isOf')->willReturnCallback(static function (string $id, $person) use (&$kept): bool {
+            return in_array($id, $kept, true);
+        });
+        $threads->expects(self::exactly(2))->method('open')
+            ->with($run['id'], 'Brief', $folder, $awa)
+            ->willReturnOnConsecutiveCalls('awa-1', 'awa-2');
+
+        self::assertSame('chat-1', $runs->threadFor($run, $owner), 'the launcher keeps the conversation it came from');
+        self::assertSame('awa-1', $runs->threadFor($run, $awa));
+        $kept = ['awa-1'];
+        self::assertSame('awa-1', $runs->threadFor($run, $awa), 'kept for the next time');
+        // Deleted by Awa: a new one, kept in its place.
+        $kept = [];
+        self::assertSame('awa-2', $runs->threadFor($run, $awa));
+        $kept = ['awa-2'];
+        self::assertSame('awa-2', $runs->threadFor($run, $awa));
+    }
+
+    private function engine(?WorkFolderTaskRepositoryInterface $tasks = null, ?\AgentWork\Infrastructure\Chat\WorkflowThread $threads = null): array
     {
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
         $schema = new Schema();
@@ -1769,10 +1925,11 @@ final class ProcessesTest extends TestCase
             $folders,
             $this->createMock(WorkFolderService::class),
             $users,
-            $this->createMock(WorkFolderTaskRepositoryInterface::class),
+            $tasks ?? $this->createMock(WorkFolderTaskRepositoryInterface::class),
+            threads: $threads,
         );
 
-        return [$runs, $templates, $folder, $owner, $steps];
+        return [$runs, $templates, $folder, $owner, $steps, $store];
     }
 
     /** Start → brief (a task) → check (an approval): yes → end, no → back to the brief. */

@@ -9,14 +9,16 @@ use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
 use Presentation\Response\JsonResponse;
 use Presentation\Services\ProcessRuns;
-use Presentation\Services\ProcessTemplates;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use User\Domain\Entities\UserEntity;
 use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
 
-/** The « Processes » tab of a folder (trou n°13): its runs, and the processes one can launch on it. */
+/**
+ * The workflows of a project (trou n°13): its runs, read by « À faire » and by the Chat's workflow card (lot 11 of
+ * « Projets »: a project launches nothing, its workflows advance in the Chat).
+ */
 #[Route(path: '/[uuid:id]/processes', method: RequestMethod::GET)]
 final class ListFolderProcessesRequestHandler extends WorkFolderTrackingApi implements RequestHandlerInterface
 {
@@ -25,31 +27,19 @@ final class ListFolderProcessesRequestHandler extends WorkFolderTrackingApi impl
     public function __construct(
         private WorkFolderRepositoryInterface $folders,
         private ProcessRuns $runs,
-        private ProcessTemplates $templates,
-        private ?\AgentWork\Application\MissionWaits $waits = null,
-        private ?\AgentWork\Application\MissionPlans $plans = null,
+        private \AgentWork\Application\MissionPlans $plans,
     ) {
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $folder = $this->findWorkFolder($request, $this->folders, 'id', Permission::WORK_FOLDER_READ);
-        $processes = array_map(
-            static fn (array $process): array => [
-                'id' => $process['id'], 'name' => $process['name'], 'description' => $process['description'],
-                'ask' => $process['ask'] ?? [],
-            ],
-            $this->templates->all((string) $folder->getWorkspace()->getId()),
-        );
-
-        $viewer = (string) $request->getAttribute(UserEntity::class)->getId();
+        $user = $request->getAttribute(UserEntity::class);
 
         return new JsonResponse([
-            'runs' => $this->runs->ofFolder($folder), 'processes' => $processes, 'me' => $viewer,
-            // What the folder's Agents wait for (lot 2, 14/11).
-            'waits' => $this->waits?->ofFolder($folder) ?? [],
-            // Where they stand: their plan and log (lot 3, 14/11).
-            'plans' => $this->plans?->ofFolder($folder) ?? [],
+            'runs' => $this->runs->ofFolder($folder, $user),
+            'agents' => $this->plans->working($folder),
+            'me' => (string) $user->getId(),
         ]);
     }
 }

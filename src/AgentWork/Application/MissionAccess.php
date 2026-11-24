@@ -131,13 +131,45 @@ final class MissionAccess
         if ($mission['kind'] !== 'mission' || $mission['workspace_id'] !== (string) $workspace->getId()) { throw new MissionException('mission_not_found', 404); }
         $this->member($workspace, $user);
         $isOwner = $mission['owner_id'] === (string) $user->getId();
-        if (!$isOwner && ($ownerOnly || !in_array((string) $user->getId(), $mission['payload']['collaborators'] ?? [], true))) { throw new MissionException('mission_not_found', 404); }
+        // A.1.4 (22/11): whoever may edit the work's project reads its card too, to answer it.
+        if (!$isOwner && ($ownerOnly || (!in_array((string) $user->getId(), $mission['payload']['collaborators'] ?? [], true) && !$this->projectEditor($mission, $user)))) { throw new MissionException('mission_not_found', 404); }
         $owner = $this->em->find(UserEntity::class, new Id($mission['owner_id']));
         if (!$owner || !$this->access->isGranted(AccessCapability::READ, $user, new \AgentWork\Domain\MissionResource(new Id($mission['id']), $workspace, $owner))) { throw new MissionException('mission_not_found', 404); }
         if ($checkSources) {
             $this->sources($mission['payload']['sources'] ?? [], $workspace, $user);
             $this->connections($mission, $workspace);
         }
+    }
+
+    /**
+     * Whether this person may edit the project the work was started in (A.1.4, 22/11): the team answers
+     * an Agent's question or approval, not only the person who launched it.
+     */
+    public function projectEditor(array $mission, UserEntity $user): bool
+    {
+        foreach ($mission['payload']['sources'] ?? [] as $source) {
+            if (($source['type'] ?? '') !== 'work_folder') { continue; }
+            try { $folder = $this->em->find(WorkFolderEntity::class, new Id((string) ($source['id'] ?? ''))); }
+            catch (\Throwable) { continue; }
+            if ($folder && $this->access->isGranted(AccessCapability::EDIT, $user, $folder)) { return true; }
+        }
+        return false;
+    }
+
+    /** The first name of the person who launched the work, for the card's « whose turn ». */
+    public function ownerName(array $mission): ?string
+    {
+        $owner = $this->em->find(UserEntity::class, new Id($mission['owner_id']));
+        return $owner ? (trim((string) $owner->getFirstName()->value) ?: null) : null;
+    }
+
+    /** Who may answer the work's questions and approvals: its owner, or (A.1.4) an editor of its project. */
+    public function assertResponder(array $mission, WorkspaceEntity $workspace, UserEntity $user): void
+    {
+        if ($mission['owner_id'] === (string) $user->getId()) { $this->assert($mission, $workspace, $user, true); return; }
+        if ($mission['kind'] !== 'mission' || $mission['workspace_id'] !== (string) $workspace->getId()) { throw new MissionException('mission_not_found', 404); }
+        $this->member($workspace, $user);
+        if (!$this->projectEditor($mission, $user)) { throw new MissionException('mission_not_found', 404); }
     }
 
     /**
