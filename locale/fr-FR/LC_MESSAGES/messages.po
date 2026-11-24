@@ -52707,3 +52707,6 @@ msgstr "Chaque écriture et chaque commande attend votre « Autoriser » sur l�
 
 msgid "Unlinking here, or in the app, stops everything at once."
 msgstr "Délier ici, ou dans l’application, arrête tout aussitôt."
+
+msgid "File them when you like"
+msgstr "Rangez-les quand vous voulez"
