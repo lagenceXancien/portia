@@ -68,7 +68,7 @@ suivre une.
 
 | Objet | Où |
 | --- | --- |
-| Unicité : du site au couple site + bibliothèque | `migrations/*/Version46850`, contrainte `UNIQ_SP_DRIVE_SITE_DRIVE` sur `sharepoint_drive_selection` |
+| Unicité : du site au couple site + bibliothèque | `migrations/*/Version46930`, contrainte `UNIQ_SP_DRIVE_SITE_DRIVE` sur `sharepoint_drive_selection` |
 | Suivre une bibliothèque, sans doublon | `PUT …/sites/{id}/drive`, `SharePointConnectionService::selectDrive()` rend la sélection existante si la bibliothèque est déjà suivie |
 | Cesser de suivre | `DELETE …/sites/{id}/drives/{drive}`, `SharePointConnectionService::unselectDrive()` ; 409 `LIBRARY_IN_USE` tant qu'un dossier de l'espace y est lié |
 | Les listes | `SharePointDriveSelectionRepositoryInterface::listForWorkspaceSite()` ; les API `/microsoft` et `/sources/sharepoint` rendent `drives`, et gardent `drive` (la première) pour les anciens lecteurs |
