@@ -52724,3 +52724,9 @@ msgstr "Seulement les personnes ci-dessus"
 
 msgid "Only the people listed above can open it."
 msgstr "Seules les personnes listées ci-dessus peuvent l’ouvrir."
+
+msgid "On your computer"
+msgstr "Sur votre ordinateur"
+
+msgid "Waiting for your computer..."
+msgstr "En attente de votre ordinateur…"
