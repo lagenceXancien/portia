@@ -8,7 +8,8 @@
 //   GET  /dev/state                                    -> hellos, live tokens, counters
 //   POST /dev/revoke                                   -> forgets every token (next call gets 401)
 //   POST /dev/refuse-next-pairing                      -> the next pairing ends with 410 refused
-//   POST /dev/decision {id, decision}                  -> web decision for an action ("approved"|"refused"|null)
+//   POST /dev/decision {id, decision}                  -> decision given in Portia for an action:
+//                                                         "approved" | "refused" | "always_folder" | "conversation_hour" | null
 // Actions pushed keep params.summary and conversation {id, title} as given.
 // Pairings auto-approve on the third poll (two 202 answers first; APPROVE_AFTER=n to change).
 
