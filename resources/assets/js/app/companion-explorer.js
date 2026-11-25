@@ -23,6 +23,19 @@ export function companionExplorer(strings) {
         entries: [],
         busy: false,
         error: null,
+        filter: '',
+
+        /** Technical folders (a name starting with a dot) are not where a person keeps their work. */
+        visible() {
+            return this.entries.filter(entry => !String(entry.name || entry.label || '').startsWith('.'));
+        },
+
+        shown() {
+            const words = this.filter.trim().toLowerCase();
+            return words === ''
+                ? this.visible()
+                : this.visible().filter(entry => String(entry.name || entry.label || '').toLowerCase().includes(words));
+        },
 
         async start(detail = {}) {
             Object.assign(this, { open: true, step: 'loading', device: null, path: null, parent: null, entries: [], error: null });
@@ -65,6 +78,7 @@ export function companionExplorer(strings) {
         },
 
         async browse(path) {
+            this.filter = '';
             this.busy = true;
             this.error = null;
             try {

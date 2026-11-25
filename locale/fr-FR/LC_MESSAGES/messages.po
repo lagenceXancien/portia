@@ -52904,3 +52904,25 @@ msgstr "Voir mes projets"
 
 msgid "In the project « :name »"
 msgstr "Dans le projet « :name »"
+
+msgctxt "button"
+msgid "Take back"
+msgstr "Retirer"
+
+msgid "List"
+msgstr "Liste"
+
+msgid "Reading"
+msgstr "Lecture"
+
+msgid "Writing"
+msgstr "Écriture"
+
+msgid "Command"
+msgstr "Commande"
+
+msgid "Folder added"
+msgstr "Dossier ajouté"
+
+msgid "Filter the folders"
+msgstr "Filtrer les dossiers"
