@@ -120,24 +120,39 @@
 						<section class="flex flex-col gap-1" data-model-all>
 							<h3 class="text-xs font-semibold tracking-wider uppercase text-content-dimmed" x-show="picker.recommended.length || picker.pinned.length">{{ __('All models') }}</h3>
 
-							<template x-for="line in picker.lines" :key="line.key">
-								<div class="flex flex-col" :data-model-line="line.key">
-									<template x-for="m in line.current" :key="m.model.key">
-										<div>{{ picker_row }}</div>
-									</template>
+							{# Sana's grouping (#289): the maker, its lines, the newest version first, the older ones folded. #}
+							<template x-for="group in picker.groups" :key="group.key">
+								<div class="flex flex-col pt-2 first:pt-0" :data-model-group="group.key">
+									<div class="flex gap-2 items-center py-1.5 px-2.5 text-sm font-semibold">
+										<x-avatar :mask="adapterLogo(group.lines[0].current[0] || group.lines[0].previous[0])" class="contain avatar-sm shrink-0" aria-hidden="true"></x-avatar>
+										<span x-text="group.label"></span>
+										<span class="text-xs font-normal text-content-dimmed" x-text="group.count"></span>
+									</div>
 
-									<template x-if="line.previous.length">
-										<div class="flex flex-col">
-											<button type="button" class="flex gap-1.5 items-center py-1 text-xs rounded-lg ps-14 text-start text-content-dimmed hover:text-content" :aria-expanded="line.previousOpen" :disabled="(query || '').trim() !== ''" @click="togglePickerGroup(line.previousKey)" data-model-previous>
-												<i class="ti ti-history" aria-hidden="true"></i>
-												<span x-text="previousVersionsLabel(line.previous.length)"></span>
-												<i class="ti" :class="line.previousOpen ? 'ti-chevron-up' : 'ti-chevron-down'" aria-hidden="true"></i>
-											</button>
+									<template x-for="line in group.lines" :key="line.key">
+										<div class="flex flex-col" :data-model-line="line.key">
+											<template x-if="group.lines.length > 1 || line.label !== group.label">
+												<h4 class="pt-1 text-xs font-semibold ps-2.5 text-content-dimmed" x-text="line.label"></h4>
+											</template>
 
-											<template x-if="line.previousOpen">
-												<div class="flex flex-col ps-6">
-													<template x-for="m in line.previous" :key="m.model.key">
-														<div>{{ picker_row }}</div>
+											<template x-for="m in line.current" :key="m.model.key">
+												<div>{{ picker_row }}</div>
+											</template>
+
+											<template x-if="line.previous.length">
+												<div class="flex flex-col">
+													<button type="button" class="flex gap-1.5 items-center py-1 text-xs rounded-lg ps-14 text-start text-content-dimmed hover:text-content" :aria-expanded="line.previousOpen" :disabled="(query || '').trim() !== ''" @click="togglePickerGroup(line.previousKey)" data-model-previous>
+														<i class="ti ti-history" aria-hidden="true"></i>
+														<span x-text="previousVersionsLabel(line.previous.length)"></span>
+														<i class="ti" :class="line.previousOpen ? 'ti-chevron-up' : 'ti-chevron-down'" aria-hidden="true"></i>
+													</button>
+
+													<template x-if="line.previousOpen">
+														<div class="flex flex-col ps-6">
+															<template x-for="m in line.previous" :key="m.model.key">
+																<div>{{ picker_row }}</div>
+															</template>
+														</div>
 													</template>
 												</div>
 											</template>
@@ -146,7 +161,7 @@
 								</div>
 							</template>
 
-							<template x-if="!picker.lines.length">
+							<template x-if="!picker.groups.length">
 								<p class="py-8 text-sm text-center text-content-dimmed">{{ __('No model matches. Try another word or filter.') }}</p>
 							</template>
 						</section>

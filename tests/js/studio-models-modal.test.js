@@ -104,25 +104,20 @@ async function type(input, text) {
 }
 
 describe('the studios\' « Choose a model » window', () => {
-    it('shows one row per family, the newest first, its other versions folded under it', async () => {
+    it('keeps Sana\'s grouping, every maker open: its lines, the newest version first, the older ones folded', async () => {
         const { studio } = await mount();
         studio.adapter = null;
         await Alpine.nextTick();
 
-        // No maker to unfold: Kling 4.0 is there at once, Kling 3 behind « previous versions ».
-        expect(document.querySelector('[data-model-group]')).toBeNull();
+        // The maker is a section, open without a click.
+        expect(document.querySelector('[data-model-group="brand:Kuaishou"]')).not.toBeNull();
         expect(rowKeys()).toContain('kling/v4');
+        // Kling 3 is an older version: folded.
         expect(rowKeys()).not.toContain('fal-ai/kling-video/v3/pro');
-        // Hailuo H3 is a variant of the same family as H3 Max: one row, not two.
-        expect(rowKeys().filter(key => key.startsWith('minimax/h3'))).toHaveLength(1);
-        expect(row('kling/v4').querySelector('[data-model-byline]').textContent).toMatch(/^Kuaishou · /);
-
-        // Newest line first: nothing comes before a line released in October 2026.
-        const released = key => services.flatMap(service => service.models).find(model => model.key === key).config.product.released;
-        expect(released(rowKeys()[0]) >= released('kling/v4')).toBe(true);
+        expect(row('kling/v4').closest('[data-model-group]').dataset.modelGroup).toBe('brand:Kuaishou');
 
         const previous = row('kling/v4').closest('[data-model-line]').querySelector('[data-model-previous]');
-        expect(previous.textContent.trim()).toMatch(/^\d+ other versions$/);
+        expect(previous.textContent.trim()).toMatch(/^[0-9]+ previous versions$/);
         previous.click();
         await Alpine.nextTick();
 

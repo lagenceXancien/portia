@@ -621,42 +621,14 @@ export function pickerFilters(adapters, configOf = adapter => adapter?.model?.co
 }
 
 /**
- * The V2 list: one row per line of every maker, newest line first, its older
- * versions one click away; no maker to unfold. The grouping itself stays
- * groupPickerAdapters().
+ * Sana's grouping (#289) as it is: maker, then line, the newest version
+ * first, the older ones folded. Design V2 only opens every maker, so nothing
+ * has to be unfolded to be seen.
  */
 export function pickerLines(adapters, options = {}) {
     const brands = new Set(adapters.map(adapter => `brand:${adapterBrand(adapter)}`));
-    const open = new Set([...(options.open || []), ...brands]);
-    const grouped = groupPickerAdapters(adapters, { ...options, open });
 
-    const selectedKey = options.selectedKey ?? null;
-    // One row per family (25/11): its newest card leads, every other one, a
-    // variant of the same version (Hailuo H3 beside H3 Max) or an older
-    // version, folds under it.
-    const lines = grouped.groups
-        .flatMap(group => group.lines.map(line => {
-            const cards = [...line.current, ...line.previous];
-            const others = cards.slice(1);
-
-            return {
-                ...line,
-                brand: group.label,
-                current: cards.slice(0, 1),
-                previous: others,
-                previousSelected: selectedKey !== null && others.some(adapter => adapter.model?.key === selectedKey),
-            };
-        }))
-        .filter(line => line.current.length)
-        .sort((left, right) => right.released.localeCompare(left.released)
-            || left.label.localeCompare(right.label, 'fr'));
-
-    return {
-        ...grouped,
-        lines,
-        // In the order the rows show: what Enter picks from.
-        results: lines.flatMap(line => [...line.current, ...(line.previousOpen ? line.previous : [])]),
-    };
+    return groupPickerAdapters(adapters, { ...options, open: new Set([...(options.open || []), ...brands]) });
 }
 
 const OPEN_GROUPS_KEY = 'studio.models.open';
@@ -848,8 +820,8 @@ export function studioModelPickerBindings() {
 
         previousVersionsLabel(count) {
             return count === 1
-                ? __('1 other version')
-                : __(':n other versions').replace(':n', count);
+                ? __('1 previous version')
+                : __(':n previous versions').replace(':n', count);
         },
 
         /** The side panel's model: the row under the pointer, else the selected one. */
@@ -861,10 +833,9 @@ export function studioModelPickerBindings() {
         openSelectedGroups() {
             const open = new Set(this.pickerOpen);
 
-            // The selected model folded under its family's lead: that family opens.
-            this.groupedWorkflowAdapters('').lines
-                .filter(line => line.previousSelected)
-                .forEach(line => open.add(line.previousKey));
+            this.groupedWorkflowAdapters('').groups.filter(group => group.selected).forEach(group => {
+                group.lines.filter(line => line.previousSelected).forEach(line => open.add(line.previousKey));
+            });
 
             this.pickerOpen = open;
         },
