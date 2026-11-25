@@ -366,7 +366,10 @@ export const toolTemplates = {
         const kind = this.creationKindOf(item);
         if (kind !== this._itemType) {
             // Each kind in its own studio: a video opened in Image was lost.
-            window.location = `app/${CREATION_STUDIOS[kind]}/${item.id}`;
+            // A kind no studio shows opens in the Library, never in « app/undefined ».
+            window.location = CREATION_STUDIOS[kind]
+                ? `app/${CREATION_STUDIOS[kind]}/${item.id}`
+                : 'app/library';
             return;
         }
 
