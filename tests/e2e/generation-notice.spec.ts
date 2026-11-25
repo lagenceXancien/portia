@@ -51,8 +51,14 @@ test.describe('generation notice', () => {
         await page.goto('/app/imagine', { waitUntil: 'domcontentloaded' });
         const box = page.locator('form [contenteditable]').first();
         await expect(box).toBeVisible({ timeout: 20_000 });
-        await box.click();
-        await page.keyboard.type('A perfume bottle on black sand');
+        const studio = `Alpine.$data(document.querySelector('form [contenteditable]').closest('[x-data]'))`;
+        // On a slow machine the editor may not take the first keystrokes yet: type until the prompt holds them.
+        await expect(async () => {
+            await box.click();
+            await page.keyboard.press('ControlOrMeta+A');
+            await page.keyboard.type('A perfume bottle on black sand');
+            expect(await page.evaluate(`${studio}.prompt || ''`)).toContain('perfume');
+        }).toPass({ timeout: 60_000 });
         await page.evaluate(`Alpine.store('workspace').total_credit_count = 1000000`);
         await page.locator('form button[type="submit"].size-8').click();
 
