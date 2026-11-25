@@ -52,12 +52,21 @@ test.describe('generation notice', () => {
         const originalTitle = await page.title();
         const box = page.locator('form [contenteditable]').first();
         await expect(box).toBeVisible({ timeout: 20_000 });
-        await box.click();
-        await page.keyboard.type('A perfume bottle on black sand');
+        await page.waitForTimeout(800);
+        const data = `Alpine.$data(document.querySelector('form [contenteditable]').closest('[x-data]'))`;
+
+        // Typed until the studio holds it: on a busy machine the box may still be settling.
+        await expect(async () => {
+            if (await page.evaluate(`${data}.prompt`) !== 'A perfume bottle on black sand') {
+                await page.evaluate(`${data}.prompt = null`);
+                await box.click();
+                await page.keyboard.type('A perfume bottle on black sand');
+            }
+            expect(await page.evaluate(`${data}.prompt`)).toBe('A perfume bottle on black sand');
+        }).toPass({ timeout: 20_000 });
         await page.evaluate(`Alpine.store('workspace').total_credit_count = 1000000`);
         await page.locator('form button[type="submit"].size-8').click();
 
-        const data = `Alpine.$data(document.querySelector('form [contenteditable]').closest('[x-data]'))`;
         await expect.poll(() => page.evaluate(`${data}.activeTab`)).toBe('creations');
         expect(await page.evaluate(() => (window as any).__notices)).toEqual([]);
         await page.evaluate(`${data}.closeTab()`);
