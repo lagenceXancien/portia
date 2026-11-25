@@ -58,6 +58,9 @@
 		</template>
 	</ul>
 
+	{# My computers' folders filed in this project, personal (24/11). #}
+	{% include "/snippets/project/local-folders.twig" %}
+
 	<ul class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5" x-show="creationCards().length > 0">
 		<template x-for="card in creationCards()" :key="card.key">
 			<li class="relative group" x-data>
@@ -106,7 +109,7 @@
 					<a :href="card.href || null" class="flex gap-3 items-center px-2.5 h-11 rounded-[10px] hover:bg-intermediate" data-testid="project-conversation"
 						:draggable="card.movable ? 'true' : 'false'" @dragstart="dragCard(card, $event)" @dragend="dragEnd()" @click="clickCard(card, $event)"
 						:class="isSelected(card) ? 'bg-intermediate' : ''">
-						<i class="text-base ti ti-message text-content-dimmed"></i>
+						<i class="text-base ti ti-message-dots text-content-dimmed"></i>
 						<span class="text-sm font-medium truncate grow" x-text="card.title"></span>
 						<span class="text-xs whitespace-nowrap text-content-dimmed" x-text="cardDay(card.at)"></span>
 					</a>

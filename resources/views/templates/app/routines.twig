@@ -146,7 +146,7 @@
               <button type="button" class="absolute top-0 left-0 w-full h-full rounded-xl cursor-pointer" @click="openRoutineForm(routine)" :aria-label="'{{ __('Edit routine :name')|e('js') }}'.replace(':name', routineName(routine))"></button>
 
               <div class="flex gap-3 items-center min-w-0 md:col-span-6">
-                <span class="grid place-items-center rounded-[11px] size-[38px] shrink-0 bg-main shadow-[0_0_0_1px_var(--color-line-dimmed)] text-content-dimmed" aria-hidden="true"><i class="text-lg ti" :class="routine.payload?.type === 'event' ? 'ti-folder' : 'ti-clock-play'"></i></span>
+                <span class="grid place-items-center rounded-[11px] size-[38px] shrink-0 bg-main shadow-[0_0_0_1px_var(--color-line-dimmed)] text-content-dimmed" aria-hidden="true"><i class="text-lg ti" :class="routine.payload?.type === 'event' ? 'ti-folder' : 'ti-repeat'"></i></span>
                 <div class="min-w-0">
                   <div class="font-semibold line-clamp-1" x-text="routineName(routine)"></div>
                   <div class="mt-1 text-xs text-content-dimmed truncate" x-text="[routine.payload?.agent, routineRhythm(routine)].filter(Boolean).join(' · ')"></div>
