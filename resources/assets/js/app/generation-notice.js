@@ -176,7 +176,10 @@ export function noticeGenerationEnd(item) {
     const text = noticeText(item);
 
     if (!isHidden()) {
-        toast.show(text, isFailed(item.state) ? 'ti ti-alert-circle' : 'ti ti-circle-check');
+        // Already looking at it: the result says it better than a toast.
+        if (window.location.pathname !== creationPath(item)) {
+            toast.show(text, isFailed(item.state) ? 'ti ti-alert-circle' : 'ti ti-circle-check');
+        }
         return;
     }
 
@@ -269,12 +272,23 @@ export function formatElapsed(seconds) {
  */
 export function initGenerationClock() {
     const clock = Alpine.reactive({ now: Date.now() });
-    let ticking = false;
+    let ticking = null;
+    let lastRead = 0;
 
     Alpine.magic('elapsed', () => (since) => {
+        lastRead = Date.now();
+
+        // Each tick re-reads the clock while a template shows it; once none
+        // has for two seconds (the generation ended, the row left), it stops.
         if (!ticking) {
-            ticking = true;
-            setInterval(() => { clock.now = Date.now(); }, 1000);
+            ticking = setInterval(() => {
+                if (Date.now() - lastRead > 2000) {
+                    clearInterval(ticking);
+                    ticking = null;
+                    return;
+                }
+                clock.now = Date.now();
+            }, 1000);
         }
 
         if (!since) {

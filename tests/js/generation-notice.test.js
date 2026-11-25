@@ -141,6 +141,35 @@ describe('the end of a generation', () => {
         expect(doc.title).toBe('Imagine');
     });
 
+    it('shows no toast on a visible tab that already shows the creation', () => {
+        const win = setup({ hidden: false, permission: 'granted' });
+        win.location.pathname = '/app/imagine/a';
+
+        noticeGenerationEnd({ id: 'a', object: 'image', state: DONE });
+
+        expect(toast.show).not.toHaveBeenCalled();
+        expect(notifications).toEqual([]);
+    });
+
+    it('stops the elapsed clock once no template reads it any more', () => {
+        vi.useFakeTimers();
+        setup({ hidden: false, permission: 'granted' });
+        Alpine.magic.mockClear();
+        initGenerationClock();
+        const elapsed = Alpine.magic.mock.calls[0][1]();
+
+        elapsed(Date.now() / 1000);
+        expect(vi.getTimerCount()).toBe(1);
+
+        // Nothing reads it for more than two seconds: the interval clears itself.
+        vi.advanceTimersByTime(4000);
+        expect(vi.getTimerCount()).toBe(0);
+
+        // A template showing it again starts it again.
+        elapsed(Date.now() / 1000);
+        expect(vi.getTimerCount()).toBe(1);
+    });
+
     it('says a failure did not complete', () => {
         setup({ hidden: true, permission: 'granted' });
 
