@@ -5,11 +5,17 @@
 } %}
 
 {% set active_menu = '/app/transcriber' %}
+{# One menu per zone (24/11): one main button, sharing and the rest in its "…" sections. #}
 {% set head = {
 	delete_modal: 'delete-modal',
 	own_delete_modal: false,
 	actions: '/snippets/head/transcriber.twig',
 	buttons: '/snippets/head/transcriber-buttons.twig',
+	share: false,
+	menu_details: false,
+	menu_new_tab: false,
+	menu_rename: false,
+	menu_tail: false,
 } %}
 {% set recents = {
 	label: p__('nav', 'Transcriber'),

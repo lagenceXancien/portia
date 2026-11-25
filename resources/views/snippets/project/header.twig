@@ -36,7 +36,12 @@
 			</p>
 		</div>
 
+		{# One menu per zone (Yves, 23/11): « Créer » holds what one makes here and what one does to the project
+		   (share, the rest of « … »). Without the right to create, « Partager » and « … » stay as they were. #}
 		<div class="flex gap-2 items-center shrink-0">
+			{% if project_create %}
+				{% include "/snippets/project/create-menu.twig" %}
+			{% else %}
 			<button type="button" class="button button-sm button-outline" @click="shareProject()" data-testid="project-share">
 				<i class="ti ti-user-plus"></i>
 				<span class="hidden sm:inline">{{ p__('button', 'Share') }}</span>
@@ -44,8 +49,6 @@
 			<button type="button" class="button button-sm button-outline icon-only" aria-label="{{ p__('label', 'More actions') }}" @click.stop="$dispatch('open-item-menu', { anchor: $el })" data-testid="project-more">
 				<i class="ti ti-dots"></i>
 			</button>
-			{% if project_create %}
-				{% include "/snippets/project/create-menu.twig" %}
 			{% endif %}
 		</div>
 	</div>

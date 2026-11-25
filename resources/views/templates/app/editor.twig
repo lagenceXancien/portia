@@ -87,6 +87,7 @@ conversation,
 } %}
 {% set head = {
 	remove_fn: 'removeDocument',
+	share: false,
 	before: '/snippets/head/editor-folder.twig',
 	buttons: '/snippets/head/editor.twig',
 	actions: '/snippets/head/editor-actions.twig',
@@ -339,7 +340,7 @@ conversation,
 								<div class="avata-editor-comment-thread-scroll">
 									<div class="avata-editor-comment-thread-top">
 										<div class="inline-flex items-center gap-2">
-											<i class="ti ti-message-circle"></i>
+											<i class="ti ti-message-dots"></i>
 											<span x-text="(activeComment.messages || []).length"></span>
 										</div>
 
@@ -684,7 +685,7 @@ conversation,
 
 		{# Below 1024px the chat is a sheet: the document keeps the screen. #}
 		<button type="button" class="avata-editor-chat-toggle lg:hidden" x-show="!chatOpen" @click="chatOpen = true">
-			<i class="ti ti-message-circle text-lg"></i>
+			<i class="ti ti-message-dots text-lg"></i>
 			<span>{{ __('Chat') }}</span>
 		</button>
 

@@ -61,6 +61,8 @@ class WorkFolderTaskResource implements JsonSerializable
             'updated_at' => new DateTimeResource($task->getUpdatedAt()),
             'user' => $task->getUser() ? new UserResource($task->getUser()) : null,
             'assignee' => $task->getAssignee() ? new UserResource($task->getAssignee()) : null,
+            // Everyone who has it, the assignee first (several people on a task, 24/11).
+            'assignees' => array_map(static fn ($person) => new UserResource($person), $task->getAssignees()),
         ];
     }
 
