@@ -1,0 +1,83 @@
+{# Choosing a folder of the person's computer, in Portia (24/11). Lives alone: include it once on a page, then
+   open it with the window event `companion-explorer-open` ({ device_id?, project_id? }); it answers with
+   `companion-folder-picked` ({ device_id, path, label, project_id }). Behaviour: companion-explorer.js. #}
+{% set _explorer_strings = {
+	no_answer: __('The computer did not answer. Check that the Portia app is running on it.'),
+	folder_added: __('The folder is added.'),
+} %}
+<div x-data="companionExplorer({{ _explorer_strings|json_encode|e('html_attr') }})" @companion-explorer-open.window="start($event.detail || {})">
+	<modal-element name="companion-explorer">
+		<div class="flex flex-col gap-4 modal" data-testid="companion-explorer">
+			<div class="flex gap-3.5 items-start">
+				<span class="grid place-items-center rounded-tile size-10 shrink-0 bg-intermediate text-intermediate-content" aria-hidden="true">
+					<i class="text-xl ti ti-folder-plus"></i>
+				</span>
+				<div class="flex flex-col gap-1 min-w-0 grow">
+					<h2 class="text-xl">{{ __('A folder of my computer') }}</h2>
+					<p class="text-sm text-content-dimmed" x-text="device ? device.name : '{{ __('Choose the computer')|e('js') }}'"></p>
+				</div>
+			</div>
+
+			<template x-if="step === 'loading'">
+				<p class="text-sm text-content-dimmed shimmer">{{ __('Asking your computer...') }}</p>
+			</template>
+
+			<template x-if="step === 'none'">
+				<p class="text-sm text-content-dimmed">
+					{{ __('No computer is online. Start the Portia app on your computer, or link one on') }}
+					<a href="app/settings/computers" class="underline">{{ p__('heading', 'My computers') }}</a>.
+				</p>
+			</template>
+
+			<template x-if="step === 'choose'">
+				<div class="flex flex-col gap-1">
+					<template x-for="d in devices" :key="d.id">
+						<button type="button" class="flex gap-2 items-center px-2 py-2 text-sm text-left rounded hover:bg-intermediate" @click="choose(d)">
+							<i class="ti ti-device-laptop text-content-dimmed"></i>
+							<span class="truncate" x-text="d.name"></span>
+						</button>
+					</template>
+				</div>
+			</template>
+
+			<template x-if="step === 'browse'">
+				<div class="flex flex-col gap-2">
+					<div class="flex gap-2 items-center min-w-0">
+						<button type="button" class="p-1 rounded text-content-dimmed hover:text-content disabled:opacity-40"
+							:disabled="busy || path === null" @click="browse(parent)" x-tooltip.raw="{{ __('Back') }}">
+							<i class="ti ti-arrow-left"></i>
+						</button>
+						<p class="text-xs truncate grow font-mono text-content-dimmed" x-text="path || '{{ __('Your computer')|e('js') }}'"></p>
+					</div>
+
+					{# A folder like Documents can hold dozens of folders: a filter, shown once there are enough. #}
+					{# x-if, not x-show: seen on the recette (25/11), the x-show here kept its first value once the list loaded. #}
+					<template x-if="visible().length > 8 || filter">
+						<input type="search" class="input input-sm" x-model="filter"
+							placeholder="{{ __('Filter the folders') }}" data-testid="companion-explorer-filter">
+					</template>
+
+					<div class="overflow-auto max-h-80 flex flex-col rounded-lg border border-line-dimmed p-1" :class="busy && 'opacity-50'">
+						<template x-for="entry in shown()" :key="entry.path">
+							<button type="button" class="flex gap-2 items-center px-2 py-1.5 text-sm text-left rounded hover:bg-intermediate"
+								:disabled="busy" @click="browse(entry.path)" data-testid="companion-explorer-entry">
+								<i class="ti text-content-dimmed" :class="entry.kind === 'drive' ? 'ti-device-desktop' : 'ti-folder'"></i>
+								<span class="truncate" x-text="entry.name || entry.label"></span>
+							</button>
+						</template>
+						<p class="px-2 py-1.5 text-sm text-content-dimmed" x-show="!busy && shown().length === 0 && !error">{{ __('No folder inside.') }}</p>
+					</div>
+				</div>
+			</template>
+
+			<p class="text-xs text-failure" x-show="error" x-text="error"></p>
+
+			<div class="flex flex-wrap-reverse gap-2 items-center">
+				<button type="button" class="grow button button-outline" @click="close()">{{ p__('button', 'Cancel') }}</button>
+				<button type="button" class="grow button" x-show="step === 'browse'" :disabled="busy || !path" @click="authorize()" data-testid="companion-explorer-add">
+					{{ p__('button', 'Authorize this folder') }}
+				</button>
+			</div>
+		</div>
+	</modal-element>
+</div>
