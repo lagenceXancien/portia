@@ -545,9 +545,14 @@ test.describe('Remix from every place it is offered (A3, #229)', () => {
      * community (27a506bd). It sits in the « Studio tools » menu (#598).
      */
     async function openFeed(page) {
-        await page.getByTestId('studio-tools').click();
         // The page holds a second, hidden « Studio tools » menu (the Chat side panel's): the visible one.
-        await page.locator('button[\\@click^="toggleAtelier"]:visible').click();
+        const atelier = page.locator('button[\\@click^="toggleAtelier"]:visible');
+        // A click before Alpine has started opens nothing: click until the menu shows.
+        await expect(async () => {
+            await page.getByTestId('studio-tools').click();
+            await expect(atelier).toBeVisible({ timeout: 2_000 });
+        }).toPass({ timeout: 60_000 });
+        await atelier.click();
         await page.waitForFunction(`${page$}?.activeTab === 'creations'`, null, { timeout: 20_000 });
     }
 
