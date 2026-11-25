@@ -8,7 +8,7 @@ use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 
 /** Plusieurs bibliothèques SharePoint par site (AX Brain et SharePoint, lot 2). */
-final class Version46970 extends AbstractMigration
+final class Version47110 extends AbstractMigration
 {
     public function getDescription(): string
     {

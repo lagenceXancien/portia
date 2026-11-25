@@ -68,7 +68,7 @@ suivre une.
 
 | Objet | Où |
 | --- | --- |
-| Unicité : du site au couple site + bibliothèque | `migrations/*/Version46970`, contrainte `UNIQ_SP_DRIVE_SITE_DRIVE` sur `sharepoint_drive_selection` |
+| Unicité : du site au couple site + bibliothèque | `migrations/*/Version47110`, contrainte `UNIQ_SP_DRIVE_SITE_DRIVE` sur `sharepoint_drive_selection` |
 | Suivre une bibliothèque, sans doublon | `PUT …/sites/{id}/drive`, `SharePointConnectionService::selectDrive()` rend la sélection existante si la bibliothèque est déjà suivie |
 | Cesser de suivre | `DELETE …/sites/{id}/drives/{drive}`, `SharePointConnectionService::unselectDrive()` ; 409 `LIBRARY_IN_USE` tant qu'un dossier de l'espace y est lié |
 | Les listes | `SharePointDriveSelectionRepositoryInterface::listForWorkspaceSite()` ; les API `/microsoft` et `/sources/sharepoint` rendent `drives`, et gardent `drive` (la première) pour les anciens lecteurs |
@@ -96,7 +96,7 @@ permet. Un fichier du même nom devient une nouvelle version.
 | Envoi | `POST …/microsoft/library/{item}/file` `{drive_id, folder_item_id, idempotency_key}`, `SharePointFiling` |
 | Dossier par défaut d'un Projet | `PUT|DELETE …/microsoft/work-folders/{id}/filing-default`, table `sharepoint_filing_default` |
 | Cible d'écriture | `SharePointWriteTarget` : dans une liaison (Agents, Sources) ou n'importe où dans une bibliothèque connectée ; `SharePointWritePolicy` vérifie le mode délégué, le site actif avec écriture déléguée et que le dossier est dans la cible |
-| Migration | `migrations/*/Version46980` : l'écriture garde sa bibliothèque, la liaison devient facultative ; table du dossier par défaut |
+| Migration | `migrations/*/Version47120` : l'écriture garde sa bibliothèque, la liaison devient facultative ; table du dossier par défaut |
 | Écran | `snippets/sharepoint-filing-modal.twig`, `resources/assets/js/app/sharepoint-filing.js` |
 
 Une écriture hors liaison ne se lit et ne s'annule que par la personne qui
