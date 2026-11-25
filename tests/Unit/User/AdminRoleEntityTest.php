@@ -22,7 +22,7 @@ require_once dirname(__DIR__, 3) . '/migrations/mysql/Version47100.php';
 /** Admin roles, lot 1: the model. A right is a key, a role a list of keys, the system role has them all. */
 final class AdminRoleEntityTest extends TestCase
 {
-    public function testTheCatalogueHasViewAndManageForEveryModuleAndEightSensitiveActions(): void
+    public function testTheCatalogueHasViewAndManageForEveryModuleAndNineSensitiveActions(): void
     {
         $keys = array_map(static fn (AdminPermission $permission): string => $permission->value, AdminPermission::cases());
         foreach (AdminPermission::MODULES as $module) {
@@ -35,9 +35,10 @@ final class AdminRoleEntityTest extends TestCase
             self::assertArrayHasKey($key, AdminPermission::LABELS, 'every sensitive action has a label');
         }
         self::assertCount(18, AdminPermission::MODULES);
-        // The eighth, admin.audit.view, came with the back-office log (lot 5).
-        self::assertCount(8, AdminPermission::SENSITIVE);
-        self::assertCount(18 * 2 + 8, AdminPermission::cases());
+        // The eighth, admin.audit.view, came with the back-office log (lot 5); the ninth,
+        // admin.limits.bypass, frees an account from its plan limits (24/11).
+        self::assertCount(9, AdminPermission::SENSITIVE);
+        self::assertCount(18 * 2 + 9, AdminPermission::cases());
         self::assertSame('Delete an account', AdminPermission::LABELS['admin.users.delete']);
     }
 
