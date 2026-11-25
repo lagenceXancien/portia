@@ -349,6 +349,11 @@ export class ComposerInputElement extends HTMLElement {
         this._editable?.blur();
     }
 
+    /** Put the caret at the end of what is written (after a mention picked with the mouse, 25/11). */
+    caretToEnd() {
+        this._editor?.update(() => this._lex.$getRoot().selectEnd());
+    }
+
     /** Replace the content and leave the caret at the end. */
     setValueAndFocus(next) {
         this._setText(next == null ? '' : String(next), true);
