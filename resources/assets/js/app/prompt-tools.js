@@ -95,7 +95,9 @@ export const promptTools = {
      * Shift or Ctrl alone writes nothing.
      */
     clearPromptUndo(event = null) {
-        if (event && ['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) {
+        // Moving around the text, or out of it, changes nothing: « Undo » stays.
+        if (event && ['Shift', 'Control', 'Alt', 'Meta', 'Tab', 'Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
+            'Home', 'End', 'PageUp', 'PageDown', 'CapsLock'].includes(event.key)) {
             return;
         }
 

@@ -63,6 +63,22 @@ describe('Undo state lifecycle', () => {
         vi.useRealTimers();
     });
 
+    it('keeps « Undo » while the caret only moves, and drops it on a typed key', async () => {
+        await mount();
+        await enhanced();
+        const input = root.querySelector('input');
+
+        for (const key of ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Tab', 'Escape']) {
+            input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+        }
+        await tick();
+        expect(studio.canUndoPrompt()).toBe(true);
+
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+        await tick();
+        expect(studio.canUndoPrompt()).toBe(false);
+    });
+
     it('drops the state, not just the display, when the prompt moves on, and typing the text back does not bring it back', async () => {
         await mount();
         await enhanced();
