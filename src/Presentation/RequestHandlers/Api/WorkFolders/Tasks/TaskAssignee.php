@@ -47,6 +47,24 @@ class TaskAssignee
         return $user;
     }
 
+    /**
+     * Several people at once (24/11): each one checked as one alone is; the order is kept, the first leads.
+     *
+     * @return list<UserEntity>
+     */
+    public function resolveMany(mixed $userIds, WorkFolderEntity $folder): array
+    {
+        $people = [];
+        foreach (is_array($userIds) ? $userIds : [] as $userId) {
+            $person = $this->resolve($userId, $folder);
+            if ($person !== null) {
+                $people[(string) $person->getId()] = $person;
+            }
+        }
+
+        return array_values($people);
+    }
+
     /** @return list<UserEntity> the workspace members who can read the folder, the order of the workspace */
     public function candidates(WorkFolderEntity $folder): array
     {
