@@ -64,7 +64,7 @@ export function videoView() {
         workflow: null,
 
         /** The params surfaced as composer chips, in display order (V5). */
-        quickKeys: ['resolution', 'aspect_ratio', 'duration'],
+        quickKeys: ['aspect_ratio', 'duration'],
 
         // Getters: labels are translated when shown, once the catalogue has loaded.
         workflowTabs: [
@@ -1146,7 +1146,7 @@ export function videoView() {
             const frames = this.activeFramesConfig();
 
             if (!frames?.reference_tag) {
-                return __('Type a prompt here...');
+                return __('Describe the video to create');
             }
 
             if (frames.elements_also) {

@@ -22,7 +22,7 @@
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {ref: 'selected', insights: '/snippets/details/missions.twig'} %}
+	{% include "/snippets/details.twig" with { type: __('Mission'), type_icon: 'ti-target',ref: 'selected', insights: '/snippets/details/missions.twig'} %}
 {% endblock %}
 
 {% block template %}

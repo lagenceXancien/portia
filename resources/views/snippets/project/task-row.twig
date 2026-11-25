@@ -1,31 +1,37 @@
 {# One task of « À faire », ticked as in Mes tâches: its own scope, so each row's menu has its ref. Inside an x-for:
    one root. #}
-<div class="flex gap-3 items-center px-2.5 py-2 rounded-xl min-h-12 hover:bg-intermediate" :class="openTaskId === task.id ? 'bg-intermediate' : ''" x-data data-testid="project-task">
+{# Chantier 3, lot 3.2: one 44 px line in fixed columns, so the dates and the menus line up from one task to the next. #}
+<div class="grid grid-cols-[20px_minmax(0,1fr)_auto_6rem_28px] gap-3 items-center px-2.5 h-11 rounded-[10px] hover:bg-intermediate" :class="openTaskId === task.id ? 'bg-intermediate' : ''" x-data data-testid="project-task">
 	<template x-if="!taskWaits(task)">
-		<button type="button" class="text-2xl leading-none shrink-0" :aria-label="task.status === 'done' ? `{{ p__('button', 'Reopen') }}` : `{{ p__('button', 'Complete') }}`" @click="toggleTaskDone(task)">
-			<i class="ti" :class="task.status === 'done' ? 'ti-square-rounded-check-filled text-success' : 'ti-square-rounded text-content-dimmed hover:text-content'"></i>
+		<button type="button" class="grid place-items-center rounded-md size-[18px] transition-colors" :class="task.status === 'done' ? 'bg-button text-button-content' : 'shadow-[inset_0_0_0_1.5px_var(--color-line)] bg-main hover:shadow-[inset_0_0_0_1.5px_var(--color-content-dimmed)]'" :aria-label="task.status === 'done' ? `{{ p__('button', 'Reopen') }}` : `{{ p__('button', 'Complete') }}`" @click="toggleTaskDone(task)">
+			<i class="text-[13px] ti ti-check" x-show="task.status === 'done'"></i>
 		</button>
 	</template>
 	<template x-if="taskWaits(task)">
-		<i class="text-2xl leading-none ti ti-square-rounded text-content-dimmed opacity-50 shrink-0" aria-hidden="true"></i>
+		<span class="rounded-md opacity-50 size-[18px] shadow-[inset_0_0_0_1.5px_var(--color-line)]" aria-hidden="true"></span>
 	</template>
 
-	<button type="button" class="flex flex-col min-w-0 text-start grow" @click="openTask(task)">
-		<span class="text-sm break-words" :class="task.status === 'done' ? 'line-through text-content-dimmed' : ''" x-text="task.title"></span>
+	<button type="button" class="flex gap-2 items-baseline min-w-0 text-start" @click="openTask(task)">
+		<span class="text-sm truncate shrink-0 max-w-full" :class="task.status === 'done' ? 'line-through text-content-dimmed' : ''" x-text="task.title" :title="task.title"></span>
 		<span class="text-xs truncate text-content-dimmed" x-show="taskLine(task)" x-text="taskLine(task)"></span>
 	</button>
 
-	<template x-if="taskWaits(task)">
+	{# A workflow's step is answered in its conversation (lot 11.4 of « Projets », screen 21); another, in its card. #}
+	<span class="flex justify-end">
+	<template x-if="taskWaits(task) && taskChat(task)">
+		<a class="button button-sm button-outline shrink-0" :href="taskChat(task)" data-testid="project-task-chat">{{ p__('button', 'Answer in the Chat') }}</a>
+	</template>
+	<template x-if="taskWaits(task) && !taskChat(task)">
 		<button type="button" class="button button-sm button-outline shrink-0" @click="openTask(task)">{{ p__('button', 'Answer') }}</button>
 	</template>
+	</span>
 
-	<span class="inline-flex gap-1 items-center text-xs font-medium whitespace-nowrap shrink-0" :class="taskLate(task) ? 'text-failure' : 'text-content-dimmed'" x-show="task.due_at">
-		<i class="ti ti-calendar"></i>
-		<span x-text="taskDay(task)"></span>
+	<span class="inline-flex gap-1 justify-end items-center text-xs font-medium whitespace-nowrap" :class="taskLate(task) ? 'text-failure' : 'text-content-dimmed'">
+		<template x-if="task.due_at"><span class="inline-flex gap-1 items-center"><i class="ti ti-calendar"></i><span x-text="taskDay(task)"></span></span></template>
 	</span>
 
 	{% if can_edit %}
-	<div class="relative shrink-0" @click.outside="$refs.taskMenu.removeAttribute('data-open')">
+	<div class="relative" @click.outside="$refs.taskMenu.removeAttribute('data-open')">
 		<button type="button" class="flex justify-center items-center rounded-lg size-7 text-content-dimmed hover:text-content" aria-label="{{ __('Actions') }}" @click="$refs.taskMenu.toggleAttribute('data-open')">
 			<i class="text-lg ti ti-dots"></i>
 		</button>
@@ -36,9 +42,11 @@
 					<li><button type="button" class="menu-item" @click="openTaskDocument(task)"><i class="ti ti-file-text"></i>{{ p__('button', 'Open document') }}</button></li>
 				</template>
 				<li><button type="button" class="menu-item" @click="openCreateLink(task)"><i class="ti ti-paperclip"></i>{{ p__('button', 'Attach an item') }}</button></li>
-				<li><button type="button" class="menu-item" @click="confirmDeleteTask(task)"><i class="ti ti-trash"></i>{{ p__('button', 'Delete') }}</button></li>
+				<li><button type="button" class="menu-item text-failure" @click="confirmDeleteTask(task)"><i class="ti ti-trash"></i>{{ p__('button', 'Delete') }}</button></li>
 			</ul>
 		</div>
 	</div>
+	{% else %}
+	<span></span>
 	{% endif %}
 </div>

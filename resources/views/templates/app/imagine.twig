@@ -45,7 +45,7 @@
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {
+	{% include "/snippets/details.twig" with { type: __('Image'), type_icon: 'ti-photo',
 		ref: 'preview',
 		insights: '/snippets/details/imagine.twig',
 	} %}
@@ -63,18 +63,15 @@
 		<div :class="preview || isProcessing ? '' : 'flex justify-center my-auto'">
 			<template x-if="!preview && !isProcessing">
 				<div class="my-10 text-center md:my-0">
-					<div class="mx-auto w-16 h-16 bg-linear-to-br from-[#E6C0FE] to-[#984CF8] tool-icon">
-						<div class="bg-linear-to-br from-[#E6C0FE] to-[#984CF8]"></div>
+					{# Vague 3 (22/11): a line icon on a neutral tile — no gradient (Avatawork's DNA). #}
+					<span class="grid place-items-center mx-auto rounded-[16px] size-14 bg-intermediate text-content-dimmed"><i class="text-3xl ti ti-photo"></i></span>
 
-						{% include "snippets/icons/imagine.twig" %}
-					</div>
-
-					<h1 class="mt-6">{{ p__('heading', 'Image') }}</h1>
+					<h1 class="mt-6">{{ p__('heading', 'Image studio') }}</h1>
 					<p class="mt-1 text-lg font-light text-content-dimmed">
-						{{ __('Use your imagination to create awesome images.') }}</p>
+						{{ __('Describe an image, a scene or a style, and the model creates it.') }}</p>
 
 					<template x-if="!adapter?.model">
-						<a href="app/models" class="mt-6 button button-outline button-sm">{{ __('Configure models') }}</a>
+						<p class="mt-4 text-sm text-content-dimmed">{{ __('No model is ready for this studio yet. The owner of the workspace can choose one.') }}</p>
 					</template>
 
 					{% include "/snippets/private-note.twig" %}

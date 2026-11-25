@@ -55,7 +55,9 @@ ce qui lit encore les liens (contexte des Agents, kit de marque, Routines
 ## La page d'un projet
 
 Lot 3 (18/11). `templates/app/work-folder.twig` montre trois onglets pour un
-dossier `project`, une page d'équipe sinon (ses onglets restent jusqu'au lot 4).
+dossier `project`. Une équipe n'a plus de page (lot 10) : son adresse
+`/app/work-folders/{id}` mène à sa section de la liste (`/app/work-folders#team-{id}`),
+où s'ouvre « Gérer l'équipe ».
 Le script des onglets est `resources/assets/js/app/project-page.js`
 (`projectPage()`, mêlé à `workFolderDetail`), les gabarits sont sous
 `resources/views/snippets/project/`.
@@ -215,6 +217,53 @@ coûte rien. La même fenêtre liste alors ce qui a été mis, coché ; « Ouvri
 projet » retire ce qui est décoché (la tâche, ou le texte à la corbeille, où il
 reste compté) et ouvre le projet. La fenêtre ne se ferme pas entre les deux.
 
+## Les workflows dans le Chat (lot 11)
+
+Règle d'Yves (17/11) : un projet ne lance rien, tout se lance, se suit et se valide dans le Chat (écrans 19 à 21 de
+la maquette).
+
+- 11.1 (19/11) : l'outil du Chat `workflow` (`AgentWork\Infrastructure\Chat\WorkflowTool`, offert par
+  `WorkflowToolProvider` dans toute conversation) liste les workflows publiés que la personne peut lancer avec
+  leurs questions de lancement, lance dans le projet de la conversation (mêmes droits que la page du projet), dit où
+  en sont les workflows du projet et arrête un workflow. Le workflow retient sa conversation
+  (`conversation_id` dans le `process_run`). La conversation montre sa carte (`snippets/chat/workflow-card.twig`,
+  `workflowCard()`), relue toutes les 20 s tant qu'il avance, avec « … › Arrêter ».
+- Le composant d'un workflow en cours (`folderProcesses`, ses étapes, leurs libellés et leurs gestes) vit dans
+  `resources/assets/js/app/process-runs.js`, partagé par le panneau Processus du projet et la carte du Chat.
+- 11.2 (19/11) : « À vous » sous la carte du workflow, une case par étape qui attend la personne qui lit
+  (`actionable()`) : choisir, répartir, désigner, répondre aux questions, sauter une étape facultative, noter la
+  réponse du client, approuver ou refuser avec un mot. Ces gestes vivent dans `snippets/process-step-actions.twig`,
+  partagé avec le panneau. Une approbation qui porte un e-mail le montre à corriger, et « Envoyer » l'envoie avant
+  d'approuver : la liste des workflows d'un projet porte cet e-mail sur l'étape, pour la seule personne qu'elle
+  attend (`ProcessRuns::ofFolder($folder, $viewer)`).
+- 11.3 (19/11) : l'accueil du Chat (`snippets/chat/home.twig`, écran 20) remplace l'accueil habituel dès que
+  quelque chose attend ou avance : « Bonjour … », « À vous » (les décisions de « Mes tâches » : étape de workflow,
+  accord d'Agent, choix, désignation, réglés sur place ; un e-mail à relire, une répartition, une question ouvrent
+  leur conversation ou leur projet ; la réponse d'un client à noter), « En cours » avec la barre d'avancement, et
+  « Lancer « … » » / « Créer un workflow » qui écrivent la demande. Le magasin `$store.waiting` (`chat-home.js`)
+  lit `/work-folder-tasks/mine` et `GET /processes/runs/mine` (`ProcessRuns::mine()`), et fait le chiffre sur
+  « Chat » dans la barre latérale.
+- 11.4 (19/11) : le projet ne lance plus rien (écran 21). « À faire » dit « Le workflow … avance dans le Chat · n sur
+  N · Voir la conversation » ; une étape à répondre d'un workflow qu'on a lancé porte « Répondre dans le Chat ». Un
+  workflow lancé sans conversation (une Routine, un événement du projet, l'API) ouvre la sienne dans son projet, au
+  nom de celui pour qui il tourne (`WorkflowThread`) ; celui qui en suit un autre poste sa carte dans la même. « Ajouter
+  une étape avant » et « Demander cette étape » passent dans la carte (au survol d'une étape à venir,
+  `snippets/process-step-plan.twig`). La route `POST /work-folders/{id}/processes` reste pour l'API et les tests.
+- Suite (20/11, décisions d'Yves) : un seul mot à l'écran, « Processus » (« process » en anglais), dans le Chat, son
+  accueil, la carte, « À faire » et le titre de la conversation qu'un processus ouvre ; l'outil du Chat garde sa clé
+  `workflow` mais dit au modèle de ne jamais écrire « workflow ». Celui qui n'a pas lancé un processus le suit dans
+  une conversation à lui : `GET /app/processes/runs/{id}/chat` (`ProcessRunChatView`, `ProcessRuns::threadFor()`)
+  l'ouvre la première fois avec la carte et la garde (ligne `agent_work_record` de sorte `process_thread`, à côté
+  du run, jamais dedans) ; l'accueil du Chat, « À faire » et « Répondre dans le Chat » y mènent (`runChatHref()` de
+  `process-runs.js`). L'accueil ne suggère « Lancer « … » » que pour un processus que la personne peut lancer
+  (`ProcessRuns::mayOffer()`, `ProcessSteps::names()`).
+- Suite (22/11, décision d'Yves) : « À faire » montre une ligne par Agent au travail sur le projet, pour tous ceux
+  qui lisent le projet : « L'Agent … travaille sur ce projet · n sur N · Voir la conversation », le décompte seulement s'il a écrit un plan (`MissionPlans::working()`,
+  renvoyé par `GET /api/work-folders/{id}/processes` sous `agents`) ; son plan reste dans le Chat. Un Agent qu'un
+  processus a lancé n'a pas la sienne : celle du processus suffit. `GET /app/agents/works/{id}/chat`
+  (`AgentWorkChatView`) ramène celui qui l'a lancé à sa conversation ; les autres à une conversation à eux, dans le
+  projet, où le Chat dit où en est l'Agent (ligne `agent_thread`), redit quand le plan a bougé.
+
 ## Retiré
 
 | Lot | Quoi | Restes en base |
@@ -230,19 +279,37 @@ reste compté) et ouvre le projet. La fenêtre ne se ferme pas entre les deux.
 | 3 (18/11) | Ancienne page d'un projet : vue d'ensemble, onglets Contenus (documents, canvas, mémoire, liens) et Activité, liste des tâches avec filtres « Encore ouvertes / En attente / Faites », « Les miennes », la saisie détaillée (responsable, dates, priorité, élément joint) et « Monter / Descendre ». Le second chemin de chargement de la page et son interrupteur `WORK_FOLDER_OVERVIEW_ENABLED`. L'ancien élément « tâche » des notes : devient une note (migration `Version46850`) | colonne `sort_order` des tâches (plus modifiée depuis la page) ; colonnes `is_done` et `due_at` des notes (plus remplies) |
 | 8 (18/11) | Le kit de marque dans « Modifier le contexte » (il passe dans « Modifier le style ») ; le kit suivi d'office par l'Éditeur et les Agents (il ne l'est plus qu'avec « Avec le style du projet ») | documents créés avant le lot 8 dans un projet : sans méta `project_style`, ils ne suivent plus le kit |
 | 1 (18/11) | Statuts des dossiers et vue en colonnes : pastille, « Parcours du client », menu et fenêtre des statuts, export du tableau, charge de travail, réglage « statut du dossier » des workflows, geste d'Agent `folder_set_stage`, routes `/work-folders/stages`, `/work-folders/statuses`, `/work-folders/{id}/stage` | lignes `agent_work_record` de sortes `folder_stage` et `folder_status_list` ; champs `stage` dans les workflows enregistrés, ignorés à la lecture |
+| 10 (19/11) | Page d'une équipe : en-tête, membres, onglets, vue d'ensemble et suivi (`snippets/tracking.twig`, route `GET /work-folders/{id}/tracking`), documents, liens et catégories de liens. L'adresse d'une équipe mène à sa section de la liste ; fil d'Ariane, recherche, récents et palette y renvoient. Site web, activité et besoin principal ne sont plus lus ni pré-remplis dans le contexte | colonnes `client_website`, `client_industry`, `client_primary_need` (plus lues) |
+| 10 (19/11) | API « Works » des dossiers, jamais routée depuis les tâches : gestionnaires, entité, dépôt, ressource, export RGPD (migration `Version46890`) | aucun : table `work_folder_work` supprimée |
+| 10 (19/11) | Nom « veille » des Routines dans le code : `RoutinesView`, `routines.twig/.js/.css`, `routinesApp` ; `/app/veille` renvoie toujours à `/app/routines`. Les tables de l'ancienne veille (`watch` et ses neuf tables) et le dossier d'une veille web (relation, rangement d'une page changée, `filterByFolder`) partent (migration `Version46900`) | aucun : tables `watch*` et colonne `web_monitor.folder_id` supprimées ; le migrateur `LegacyWebMonitorMigrator` reste pour les anciennes migrations |
+| 10 (19/11) | Lien d'une présentation rangée dans un projet : il menait à `/app/work-folders/{dossier}/presentations/{id}`, jamais routée ; il mène à `/app/presentations/{id}` | aucun |
+| suite (19/11) | Liens posés tout seuls par l'Éditeur (média, voix, réunion créés dans un document) et par le Visual Studio (« Enregistrer dans la bibliothèque ») : ils rangent maintenant, comme « Ranger » (`fileInProject()` de `studio-project.js` : aperçu puis déplacement). Une page web importée garde ce qu'elle a coûté à lire et à indexer (`WebIngestionPageService`), et compte dans les crédits de son projet (`CreditConsumption`, sorte `source`). « Déplacer » d'un projet ne propose que Moi ou une équipe | aucun |
+| 11.4 (19/11) | Le panneau Processus d'un projet (`snippets/processes.twig`, son onglet, son entrée « … », l'adresse `?tab=processes` qui mène à « À faire »), son formulaire de lancement, ses blocs « Attentes » et « Plans » des Agents (`MissionWaits::ofFolder`, `MissionPlans::ofFolder`) et les workflows finis ou arrêtés repliés ; ce que la liste des workflows d'un projet n'envoie plus (processus lançables, attentes, plans) | aucun |
+
+| suite (20/11) | Le chat latéral de la page Processus (retiré le 16/11, il s'ouvrait encore et promettait « Redessiner ») | aucun |
+| suite (20/11) | Les trois champs des anciens dossiers client (secteur, site web, besoin principal) : l'IA et les Agents ne les lisent plus, l'API ne les écrit plus ; leur texte rejoint le résumé du projet (« Bon à savoir »), que l'IA lit (migration `Version46910`). Avec eux partent le budget mensuel d'un dossier, les contacts d'un dossier et le lien d'un destinataire de présentation à un contact, et les lignes des statuts et des alertes de budget | aucun : colonnes `client_website`, `client_industry`, `client_primary_need`, `monthly_credit_budget`, table `work_folder_contact` et colonne `client_presentation_recipient.contact_id` supprimées (sous SQLite, `contact_id` reste vide : une clé étrangère la tient) |
 
 ## Encore là, en attendant leur lot
 
-- Les liens posés tout seuls par l'Éditeur (média créé dans un document) et
-  par le Visual Studio (« Enregistrer dans la bibliothèque ») : ils lient sans
-  ranger. Le canvas lui-même est rangé dans son projet.
-- La page d'une équipe (vue d'ensemble, documents, liens, processus) existe encore
-  par son adresse ; la liste ne l'ouvre plus (« Gérer l'équipe » à la place).
-- L'onglet Processus d'un dossier : il part quand le Chat porte les gestes des
-  workflows (lancer, remplir, répartir, noter une réponse, passer ou ajouter
-  une étape, arrêter).
-- Le module `ClientPresentation` lui-même (éditeur des présentations existantes,
-  pages publiques, revues) : avec la migration de données du lot 10.
+- Les colonnes `is_done` et `due_at` des notes (`work_folder_item`) : plus remplies depuis le lot 3, encore lues par
+  l'API des éléments (plus par les présentations depuis le 22/11).
+
+## Présentation de projet (22/11, décisions d'Yves)
+
+Le module `ClientPresentation` est gardé et adapté pour présenter un Projet :
+- « Créer → Présentation » (touche P), pour qui peut modifier le projet, mène à `GET /app/presentations/new?folder=`
+  (`PresentationStartView`, `templates/app/presentation-start.twig`, `presentationStart` de `work-folder.js`) : on
+  choisit le but, « Faire le point », « Montrer nos créations », « Faire une proposition » ou « Page blanche ».
+- `POST /api/work-folders/{id}/presentations` (`goal`) crée la présentation, son lien `client_presentation` dans le
+  projet (elle apparaît dans « Tout ») et son 1er jet : `PresentationDraft` donne à l'IA le résumé, les tâches et les
+  créations du projet, numérotées `[[M1]]`… ; chaque repère devient le bloc média de la création. Modèle : le premier
+  modèle de texte de l'espace, comme l'IA des éditeurs ; crédits débités de l'espace. Sans IA (modèle, crédits), le
+  modèle du but s'ouvre, et la présentation le dit (`?draft=template`).
+- La présentation lit aussi les créations rangées dans le projet sans lien (`ClientPresentationAssetProvider`,
+  droit de lecture de chacune), plus `is_done`/`due_at`.
+- Forme : une page qui défile (pas de diapositives). Envoi direct, sans relecture interne. Textes : « la personne à
+  qui vous présentez » au lieu de « client » / « contacts » ; trois modèles au lieu de cinq.
+- Pas repris : le bloc « Présentation » des Processus et le déclencheur de Routine sur une validation.
 
 ## Tests à lancer
 

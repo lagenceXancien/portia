@@ -313,7 +313,7 @@ it('follows a starting Agent in the work pane once per job, on a wide screen, un
     const event = { conversationId: 'c1', missionId: 'm1', running: true, artifacts: 0 };
     instance.followAgentThread(event);
     instance.followAgentThread(event);
-    expect(instance.openPanel.mock.calls).toEqual([['follow']]);
+    expect(instance.openPanel.mock.calls).toEqual([['work']]);
 
     instance.following = false;
     instance.followAgentThread({ ...event, missionId: 'm2' });
