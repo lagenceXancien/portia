@@ -56,30 +56,11 @@ final class CheckWebMonitors
             $response = $scrape->response;
             $data = $response->data();
             $summary = trim((string) ($data['summary'] ?? $data['markdown'] ?? ''));
-            $changed = $monitor->markChecked(
+            $monitor->markChecked(
                 hash('sha256', $summary),
                 $this->truncate($summary),
                 $response->creditsUsed
             );
-
-            if ($changed && $monitor->getFolder()) {
-                $this->ingestion->ingestScrapedPage(
-                    $monitor->getFolder(),
-                    $monitor->getUser(),
-                    $monitor->getUrl(),
-                    $data,
-                    [
-                        'origin' => 'web_monitor',
-                        'monitor_id' => (string) $monitor->getId(),
-                        'changed_at' => (new \DateTimeImmutable())->format(DATE_ATOM),
-                        'embedding_correlation' => $scrape->correlationId,
-                    ],
-                    $response->creditsUsed,
-                    $scrape->readCost,
-                    $scrape->reservationId,
-                );
-                return;
-            }
 
             $this->ingestion->completeScrape(
                 $scrape,

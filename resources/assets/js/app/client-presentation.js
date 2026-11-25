@@ -331,6 +331,13 @@ export function clientPresentationView() {
     },
 
     init() {
+      // Made from a project while the AI could not write (22/11): the goal's template, to fill by hand.
+      const address = new URL(window.location.href);
+      if (address.searchParams.get('draft') === 'template') {
+        toast.show(__('The AI could not write this time: here is the template to fill.'), 'ti ti-info-circle');
+        address.searchParams.delete('draft');
+        window.history.replaceState(null, '', address);
+      }
       this.syncShareOptions();
       this.loadAssets();
       this.loadTemplates();
@@ -598,7 +605,7 @@ export function clientPresentationView() {
       return [{
         id: 'asset',
         icon: 'ti-photo',
-        label: __('Folder asset'),
+        label: __('From the project'),
         contexts: ['slash'],
         emptyLabel: __('No assets available.'),
         run: () => this.assets.map((asset) => ({
@@ -1192,7 +1199,6 @@ export function clientPresentationView() {
         file: 'ti-paperclip',
         file_unit: 'ti-paperclip',
         link_unit: 'ti-link',
-        contact: 'ti-user',
         visual_studio: 'ti-vector',
         work_folder: 'ti-folder',
       }[asset.type] || 'ti-package';
@@ -1209,7 +1215,7 @@ export function clientPresentationView() {
         task: __('Task'),
         note: __('Note'),
         artifact: __('AI output'),
-        folder_context: __('Folder context'),
+        folder_context: __('Project summary'),
         memory: __('Memory'),
         code_document: __('Code'),
         classification: __('Classification'),
@@ -1218,7 +1224,6 @@ export function clientPresentationView() {
         file: __('File'),
         file_unit: __('File'),
         link_unit: __('Link'),
-        contact: __('Contact'),
         visual_studio: __('Canvas'),
         work_folder: __('Folder'),
       }[asset.type] || asset.type || __('Asset');

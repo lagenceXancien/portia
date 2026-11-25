@@ -68,7 +68,7 @@ final class MissionWaitsTest extends TestCase
         $told = $this->waits->wait($this->mission, ['task_ids' => [$devis, $brief], 'note' => 'La validation du devis'], $this->folder);
         self::assertSame(['Le devis', 'Le brief'], $told['waiting_for']);
         self::assertSame([], $this->store->due(MissionWaits::KIND));
-        self::assertSame('La validation du devis', $this->waits->ofFolder($this->folder)[0]['note']);
+        self::assertSame('La validation du devis', $this->activeWaits()[0]['note']);
 
         $this->tasks[$devis]->setStatus(WorkFolderTaskStatus::CANCELLED)->setMetadata($this->tasks[$devis]->getMetadata() + ['process_reason' => 'Trop cher', 'process_by' => 'Awa Diop']);
         $this->waits->taskChanged($this->tasks[$devis]);
@@ -89,10 +89,10 @@ final class MissionWaitsTest extends TestCase
     {
         $this->waits->wait($this->mission, ['days' => 2], $this->folder);
         $this->waits->wait($this->mission, ['days' => 3, 'note' => 'Relancer'], $this->folder);
-        $shown = $this->waits->ofFolder($this->folder);
+        $shown = $this->activeWaits();
         self::assertCount(1, $shown);
         self::assertSame('Relancer', $shown[0]['note']);
-        self::assertEqualsWithDelta(time() + 3 * 86400, $shown[0]['until_at'], 5);
+        self::assertEqualsWithDelta(time() + 3 * 86400, (int) $shown[0]['until_at'], 5);
         $wait = $this->store->list(MissionWaits::KIND, $this->mission['workspace_id'])[0];
         self::assertStringContainsString('Le délai que tu avais fixé est passé.', $this->waits->report($wait));
     }
@@ -120,7 +120,7 @@ final class MissionWaitsTest extends TestCase
         $next = $this->store->create('mission', $this->mission['workspace_id'], $this->mission['owner_id'], 'm2', $this->mission['payload'], status: 'running');
         $this->tasks[$brief]->setMetadata(['agent_mission' => $next['id']]);
         $this->waits->wait($next, ['task_ids' => [$brief], 'note' => 'Lead reco'], $this->folder);
-        self::assertSame(['Lead reco'], array_column($this->waits->ofFolder($this->folder), 'note'));
+        self::assertSame(['Lead reco'], array_column($this->activeWaits(), 'note'));
 
         $this->tasks[$brief]->setStatus(WorkFolderTaskStatus::DONE)->setMetadata(['agent_mission' => $next['id'], 'process_reason' => 'Fanny Taffaneau', 'process_by' => 'Yves Sieni']);
         $this->waits->taskChanged($this->tasks[$brief]);
@@ -150,5 +150,13 @@ final class MissionWaitsTest extends TestCase
         } catch (MissionException $error) {
             self::assertSame($reason, $error->reason);
         }
+    }
+
+    /** What the Agents wait for, as kept (the project's panel that showed them left with lot 11.4 of « Projets »). */
+    private function activeWaits(): array
+    {
+        $active = array_filter($this->store->list(MissionWaits::KIND, $this->mission['workspace_id']), static fn (array $wait): bool => $wait['status'] === 'active');
+
+        return array_values(array_map(static fn (array $wait): array => $wait['payload'], $active));
     }
 }

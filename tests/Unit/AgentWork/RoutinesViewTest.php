@@ -8,13 +8,13 @@ use AgentWork\Infrastructure\RuntimeProfile;
 use Laminas\Diactoros\ServerRequest;
 use Laminas\Diactoros\Uri;
 use PHPUnit\Framework\TestCase;
-use Presentation\RequestHandlers\App\WatchView;
+use Presentation\RequestHandlers\App\RoutinesView;
 use Presentation\Response\RedirectResponse;
 use Presentation\Response\ViewResponse;
 use Tests\Support\Fixtures;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
-/** The Routines page (WatchView) opens with the Agents, never with the old watch. */
+/** The Routines page (RoutinesView) opens with the Agents, never with the old watch. */
 final class RoutinesViewTest extends TestCase
 {
     public function testWithoutAgentsTheRoutinesPageRedirects(): void
@@ -23,7 +23,7 @@ final class RoutinesViewTest extends TestCase
         $request = (new ServerRequest())->withAttribute(WorkspaceEntity::class, $workspace);
 
         foreach ([new ServerRequest(), $request] as $candidate) {
-            $response = (new WatchView(new RuntimeProfile([])))->handle($candidate);
+            $response = (new RoutinesView(new RuntimeProfile([])))->handle($candidate);
             self::assertInstanceOf(RedirectResponse::class, $response);
             self::assertSame('/app', $response->getHeaderLine('Location'));
         }
@@ -31,7 +31,7 @@ final class RoutinesViewTest extends TestCase
 
     public function testTheFormerVeilleAddressLeadsToRoutinesWithItsLink(): void
     {
-        $response = (new WatchView(new RuntimeProfile([])))
+        $response = (new RoutinesView(new RuntimeProfile([])))
             ->handle((new ServerRequest())->withUri(new Uri('https://app.example.test/app/veille?folder_id=folder-1')));
 
         self::assertInstanceOf(RedirectResponse::class, $response);
@@ -47,10 +47,10 @@ final class RoutinesViewTest extends TestCase
             ->withQueryParams(['folder_id' => ' folder-1 ', 'proposal' => $proposal]);
         $agents = new RuntimeProfile(['enabled' => true, 'workspace_ids' => [(string) $workspace->getId()]]);
 
-        $response = (new WatchView($agents))->handle($request);
+        $response = (new RoutinesView($agents))->handle($request);
 
         self::assertInstanceOf(ViewResponse::class, $response);
-        self::assertSame('/templates/app/veille.twig', $response->getTemplate());
+        self::assertSame('/templates/app/routines.twig', $response->getTemplate());
         self::assertSame([
             'agents_enabled' => true,
             'initial_folder_id' => 'folder-1',

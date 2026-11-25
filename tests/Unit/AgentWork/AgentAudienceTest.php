@@ -163,6 +163,21 @@ Arbitre."],
     }
 
     /** @param array<string,mixed> $audience */
+    /** 20/11: the owner alone makes the processes, and opens that right to whoever they want. */
+    public function testOnlyTheOwnerMakesProcessesUntilTheyOpenItToSomeone(): void
+    {
+        self::assertTrue($this->audience->makesProcesses($this->workspace, $this->owner));
+        self::assertFalse($this->audience->makesProcesses($this->workspace, $this->member));
+
+        $this->audience->save($this->workspace, $this->owner, [
+            'positions' => [], 'members' => [],
+            'agents' => [AgentAudience::PROCESS_MAKERS => ['users' => [(string) $this->member->getId()]]],
+        ], [self::AGENT]);
+
+        self::assertTrue($this->audience->makesProcesses($this->workspace, $this->member));
+        self::assertFalse($this->audience->allows($this->workspace, $this->member, self::AGENT), 'an Agent stays closed');
+    }
+
     private function save(array $audience, ?array $members = null): void
     {
         $this->audience->save($this->workspace, $this->owner, [

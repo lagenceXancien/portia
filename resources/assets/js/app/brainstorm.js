@@ -14,7 +14,7 @@ import { toast } from '../base/toast';
  * untouched.
  *
  * Hosts talk to it exclusively through window events, never through the Alpine
- * scope chain: most module pages carry their component on <body>, but veille,
+ * scope chain: most module pages carry their component on <body>, but routines,
  * coach and work-folder declare theirs on an inner div. Events are the one
  * channel that works the same everywhere.
  */

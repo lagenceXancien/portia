@@ -45,7 +45,7 @@
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {
+	{% include "/snippets/details.twig" with { type: __('Video'), type_icon: 'ti-video',
 		ref: 'preview',
 		insights: '/snippets/details/video.twig',
 	} %}
@@ -63,15 +63,12 @@
 		<div :class="preview || isProcessing ? '' : 'flex justify-center my-auto'">
 			<template x-if="!preview && !isProcessing">
 				<div class="my-10 text-center md:my-0">
-					<div class="mx-auto w-16 h-16 bg-linear-to-br from-[#FF188F] to-[#F38383] tool-icon">
-						<div class="bg-linear-to-br from-[#FF188F] to-[#F38383]"></div>
+					{# Vague 3 (22/11): a line icon on a neutral tile — no gradient (Avatawork's DNA). #}
+					<span class="grid place-items-center mx-auto rounded-[16px] size-14 bg-intermediate text-content-dimmed"><i class="text-3xl ti ti-movie"></i></span>
 
-						{% include "snippets/icons/video.twig" %}
-					</div>
-
-					<h1 class="mt-6">{{ p__('heading', 'Video') }}</h1>
+					<h1 class="mt-6">{{ p__('heading', 'Video studio') }}</h1>
 					<p class="mt-1 text-lg font-light text-content-dimmed">
-						{{ __('Use your imagination to create awesome videos.') }}</p>
+						{{ __('Describe a scene, a movement or a shot, and the model films it.') }}</p>
 
 					<template x-if="!adapter?.model">
 						<a href="app/models" class="mt-6 button button-outline button-sm">{{ __('Configure models') }}</a>

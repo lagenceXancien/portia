@@ -28,17 +28,24 @@ class TaskNotices
     ) {
     }
 
-    public function assigned(WorkFolderTaskEntity $task, UserEntity $giver): void
+    /**
+     * Each person given the task is told, never the giver; `$people` narrows it to those just added (several
+     * people on a task, 24/11), the task's people otherwise.
+     *
+     * @param null|list<UserEntity> $people
+     */
+    public function assigned(WorkFolderTaskEntity $task, UserEntity $giver, ?array $people = null): void
     {
-        $assignee = $task->getAssignee();
-        if ($assignee === null || $assignee->getId()->equals($giver->getId())) {
-            return;
-        }
+        foreach ($people ?? $task->getAssignees() as $assignee) {
+            if ($assignee->getId()->equals($giver->getId())) {
+                continue;
+            }
 
-        $this->tell($task, $assignee, 'task', fn (): string => __(':name gave you the task “:title”', [
-            ':name' => trim($giver->getFirstName()->value . ' ' . $giver->getLastName()->value),
-            ':title' => $task->getTitle(),
-        ]));
+            $this->tell($task, $assignee, 'task', fn (): string => __(':name gave you the task “:title”', [
+                ':name' => trim($giver->getFirstName()->value . ' ' . $giver->getLastName()->value),
+                ':title' => $task->getTitle(),
+            ]));
+        }
     }
 
     /**
@@ -93,15 +100,13 @@ class TaskNotices
         return (string) $this->locales->within($person->getLanguage()->value, $line);
     }
 
+    /** Everyone who has the task is reminded (several people on a task, 24/11). */
     public function remind(WorkFolderTaskEntity $task): void
     {
-        $assignee = $task->getAssignee();
-        if ($assignee === null) {
-            return;
-        }
-
         $line = fn (): string => __('Reminder: “:title”', [':title' => $task->getTitle()]);
-        $this->tell($task, $assignee, 'task_reminder', $line);
+        foreach ($task->getAssignees() as $assignee) {
+            $this->tell($task, $assignee, 'task_reminder', $line);
+        }
     }
 
     /** @param callable():string $line */

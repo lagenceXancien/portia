@@ -169,32 +169,6 @@ final class MissionWaits
         return "Ton attente est terminée. Ce qui s’est passé :\n" . implode("\n", $lines);
     }
 
-    /** @return list<array<string,mixed>> what the Agents of this folder wait for, for its Activity tab */
-    public function ofFolder(WorkFolderEntity $folder): array
-    {
-        $shown = [];
-        // ponytail: the space's last 200 waits, read in PHP; a folder index if they grow.
-        foreach ($this->store->list(self::KIND, (string) $folder->getWorkspace()->getId(), null, 200) as $wait) {
-            if ($wait['status'] !== 'active' || ($wait['payload']['folder_id'] ?? '') !== (string) $folder->getId()) {
-                continue;
-            }
-            $tasks = [];
-            foreach ($wait['payload']['task_ids'] ?? [] as $id) {
-                $task = $this->task((string) $id);
-                if ($task !== null) {
-                    $tasks[] = ['id' => (string) $task->getId(), 'title' => $task->getTitle(), 'closed' => self::closed($task)];
-                }
-            }
-            $shown[] = [
-                'id' => $wait['id'], 'mission_id' => $wait['payload']['mission_id'], 'agent' => $wait['payload']['agent'],
-                'note' => $wait['payload']['note'], 'tasks' => $tasks,
-                'until_at' => !empty($wait['payload']['dated']) ? (int) $wait['payload']['until_at'] : null,
-            ];
-        }
-
-        return $shown;
-    }
-
     private function due(array $wait, string $reason): void
     {
         $wait['next_at'] = 0;

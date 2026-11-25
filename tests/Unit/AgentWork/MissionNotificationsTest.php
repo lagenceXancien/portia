@@ -51,6 +51,45 @@ final class MissionNotificationsTest extends TestCase
         self::assertTrue($sent[0]['needs_action']);
     }
 
+    /** 22/11, « À vous »: a Chat Agent waiting for an approval rings the bell at once; its e-mail waits 30 minutes. */
+    public function testAChatAgentsWaitRingsTheBellAtOnceAndMailsOnlyAfterHalfAnHour(): void
+    {
+        $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $schema = new Schema(); AgentWorkSchema::addTo($schema);
+        foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
+        $db->executeStatement('CREATE TABLE notification (id BLOB, workspace_id BLOB, user_id BLOB, kind TEXT, title TEXT, body TEXT, href TEXT, created_at INTEGER, read_at INTEGER)');
+        $store = new MissionStore($db); [$owner, $workspace] = Fixtures::userAndWorkspace();
+        $em = $this->createMock(EntityManagerInterface::class);
+        $em->method('find')->willReturnCallback(fn ($class) => match ($class) { UserEntity::class => $owner, WorkspaceEntity::class => $workspace, default => null });
+        $membership = new MissionMembership($em, $this->createMock(WorkspaceMembershipRepositoryInterface::class));
+        $grants = $this->createMock(ResourceAccessGrantRepositoryInterface::class); $grants->method('ofResource')->willReturn([]);
+        $access = new MissionAccess($em, new AccessDecisionService($grants, new AccessResourceDescriptorFactory()), $membership,
+            new ConnectionGrants($store, $em, $membership));
+        // Launched from the Chat: no e-mail asked for, someone watching, a tool waiting for an approval.
+        $mission = $store->create('mission', (string) $workspace->getId(), (string) $owner->getId(), 'chat-run',
+            ['prompt' => 'Chat', 'sources' => [], 'collaborators' => [], 'connections' => [], 'notify_email' => false, 'conversation_id' => 'c-1',
+                'configuration' => ['agent_label' => 'Rédacteur'], 'context_revoked' => false, 'execution_status' => 'waiting_approval', 'attempt_id' => 'a'], status: 'waiting_approval');
+        $store->create('operation', $mission['workspace_id'], $mission['owner_id'], 'native:op', ['name' => 'ecrire', 'fingerprint' => 'v1'], $mission['id'], 'waiting_approval');
+        $sent = 0;
+        $email = $this->createMock(EmailService::class);
+        $email->method('sendTemplateOrFail')->willReturnCallback(function () use (&$sent): void { $sent++; });
+        $bell = new \Shared\Infrastructure\Notifications\Notifications($db);
+        $notifications = new MissionNotifications($store, new RuntimeProfile(['workspace_ids' => [$mission['workspace_id']]]), $access, $email, new CanonicalPublicUrl('example.test'), $bell);
+
+        $notifications->dispatch();
+        $notifications->dispatch();
+        $lines = $bell->latest((string) $owner->getId(), $mission['workspace_id']);
+        self::assertSame(['Rédacteur needs your approval'], array_column($lines, 'title'), 'the bell rings once, at once');
+        self::assertSame('/app/chat/c-1', $lines[0]['href']);
+        self::assertSame(0, $sent, 'no e-mail before 30 minutes');
+
+        // Still waiting half an hour later: the owner is not in Portia, the e-mail goes.
+        $db->executeStatement("UPDATE agent_work_record SET created_at = created_at - 1801, next_at = 0 WHERE kind = 'notification'");
+        $notifications->dispatch();
+        self::assertSame(1, $sent);
+        self::assertCount(1, $bell->latest((string) $owner->getId(), $mission['workspace_id']));
+    }
+
     /** 17/11: a routine's question reaches its owner; a process step's is a task, told as tasks are. */
     public function testARoutinesQuestionIsToldToItsOwnerAndAProcessStepsIsNot(): void
     {
