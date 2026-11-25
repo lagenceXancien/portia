@@ -439,7 +439,13 @@ export function chat() {
                 this.chooseAgent(item.id);
                 this.prompt = (this.prompt || '').replace(/@[\p{L}\p{N}_-]*$/u, '');
             }
-            this.$nextTick(() => this.$refs.prompt?.focus());
+            // The caret after the mention, not at the start: what is typed next follows it (24/11, « @Essai Portia »
+            // went to the end of the message).
+            this.$nextTick(() => {
+                const input = this.$refs.prompt;
+                if (input?.setValueAndFocus) input.setValueAndFocus(this.prompt);
+                else input?.focus();
+            });
         },
 
         /** Le menu Agent du composeur (25/09) : les modes permis, à choisir plutôt qu'à faire défiler. */
