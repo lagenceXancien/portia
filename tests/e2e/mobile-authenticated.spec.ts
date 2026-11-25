@@ -116,8 +116,34 @@ test.describe.serial('parcours mobile authentifié', () => {
       .toBeLessThanOrEqual(1);
   });
 
+  // Recette 23/11: the home page opened at its foot, its block was wider than the screen, the menu did not scroll.
+  test("l'accueil du chat s'ouvre en haut et le menu défile", async ({ page }) => {
+    await page.goto('/app/chat');
+    const home = page.getByTestId('chat-empty-state');
+    await expect(home).toBeVisible({ timeout: 60_000 });
+    await page.waitForTimeout(3_000); // the placeholder types meanwhile
+    const state = await home.evaluate((el) => {
+      let scroller = el.parentElement;
+      while (scroller && getComputedStyle(scroller).overflowY !== 'auto') scroller = scroller.parentElement;
+      const box = el.getBoundingClientRect();
+      return { top: scroller?.scrollTop ?? 0, left: box.left, right: box.right, width: window.innerWidth };
+    });
+    await page.screenshot({ path: 'test-results/mobile-vues/chat-accueil.png' });
+    expect(state.top, "l'accueil s'ouvre en haut").toBe(0);
+    expect(state.left).toBeGreaterThanOrEqual(0);
+    expect(state.right).toBeLessThanOrEqual(state.width + 1);
+
+    await page.evaluate(() => { document.documentElement.dataset.mobileMenu = 'nav'; });
+    const menu = page.locator('nav [class*="mobile-menu=nav"]').first();
+    await expect(menu).toBeVisible();
+    expect(await menu.evaluate(el => getComputedStyle(el).overflowY)).toBe('auto');
+    await page.screenshot({ path: 'test-results/mobile-vues/chat-menu.png' });
+  });
+
   // Yves, 11/11: the redesigned Folders, My tasks and Processes screens, on a phone, nothing beyond the screen's edge.
   test('les dossiers, mes tâches et les processus tiennent dans un écran de téléphone', async ({ page, baseURL }) => {
+    // Eight screens, each waiting for the network to settle: 16-30 s apiece on the bench (24/11).
+    test.setTimeout(240_000);
     const csrf = decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
     const post = async (url: string, data: object) => {
       const response = await page.request.post(url, { headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf }, data });
@@ -148,6 +174,14 @@ test.describe.serial('parcours mobile authentifié', () => {
 
     // The Details button of a folder opens its pane, within the screen.
     await page.goto(`/app/work-folders/${project.id}`);
+    // « Details » lives in « Create › This project » since 23/11 (one menu per zone).
+    // The menu opens once Alpine holds the page: click again until its entry shows.
+    const thisProject = page.getByTestId('project-create-project');
+    await expect(async () => {
+      if (!(await thisProject.isVisible())) await page.getByTestId('project-create').locator('button').first().click();
+      await expect(thisProject).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+    await thisProject.click();
     await page.getByTestId('folder-details-button').click();
     await expect(page.locator('[data-pane="details"]')).toBeVisible();
     await page.screenshot({ path: 'test-results/mobile-vues/projet-details.png' });

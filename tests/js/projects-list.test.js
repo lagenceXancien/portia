@@ -85,6 +85,10 @@ describe('« Projets » (lot 4 of « Projets »)', () => {
     expect(state.cardMeta({ id: 'unknown' })).toBe('');
     expect(state.accessText({ access: { scope: 'RESTRICTED' } })).toBe('Shared');
     expect(state.accessText({ access: { scope: 'PRIVATE' } })).toBe('Only you');
+    // Someone else's project says who shared it, never « Only you » (24/11).
+    expect(state.accessText({ owner: { id: 'awa', name: 'Awa Diop' }, access: { scope: 'PRIVATE' } })).toBe('Shared by Awa Diop');
+    expect(state.accessIcon({ owner: { id: 'awa', name: 'Awa Diop' } })).toBe('ti-user-share');
+    expect(state.accessText({ owner: { id: 'me', name: 'Moi' }, access: { scope: 'PRIVATE' } })).toBe('Only you');
   });
 });
 

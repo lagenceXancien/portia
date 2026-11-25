@@ -9,7 +9,7 @@
 		<p x-show="work.revoked()" x-text="work.revokedReason()" class="text-content-dimmed"></p>
 		<p x-show="work.erased()" class="text-content-dimmed">{{ __('This work was deleted. Start a new request.') }}</p>
 		<p x-show="work.mission?.stream_gap" class="text-content-dimmed">{{ __('Live tracking was interrupted. Saved results are being recovered.') }}</p>
-		<p x-show="work.outOfCredits()" class="text-content-dimmed">{{ __('Your workspace is out of credits. The work is paused: add credits, then continue.') }} <a href="app/billing" class="underline hover:text-content">{{ __('Add credits') }}</a></p>
+		<p x-show="work.outOfCredits()" class="text-content-dimmed">{{ __('Your workspace is out of credits. The work is paused: add credits, then continue.') }} <a href="app/billing" class="link hover:text-content">{{ __('Add credits') }}</a></p>
 		<p x-show="work.exhausted() && !work.outOfCredits() && !work.signedBudget()" class="text-content-dimmed">{{ __('The budget planned for this work has been reached. Continuing grants it another tranche.') }}</p>
 		{# Le bandeau du composeur porte déjà « Ajouter » : ici seulement s'il a été fermé (le doublon, recette 26/09). #}
 		<template x-if="work.exhausted() && !work.outOfCredits() && work.signedBudget() && work.canSteer() && budgetBannerDismissed?.[work.missionId]">

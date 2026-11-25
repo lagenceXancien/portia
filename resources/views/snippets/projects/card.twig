@@ -24,20 +24,24 @@
 
 		<span class="flex flex-col gap-0.5 px-2 pt-2.5 pb-1.5 min-w-0">
 			<span class="font-semibold truncate" x-text="project.name"></span>
-			<span class="text-xs truncate text-content-dimmed" x-text="cardMeta(project) || ' '"></span>
-			<span class="flex gap-1.5 items-center mt-1 text-xs text-content-dimmed">
-				<i class="ti" :class="accessIcon(project)"></i>
+			{# Someone else's project: the date joins the creations line, so « Shared by » keeps the name whole (« Partagé
+			   par Test… » was cut, 24/11); elsewhere the date stays at the end of the access line. #}
+			<span class="text-xs truncate text-content-dimmed" x-text="[cardMeta(project), sharedBy(project) ? dayText(project.updated_at || project.created_at) : ''].filter(Boolean).join(' · ') || ' '"></span>
+			<span class="flex gap-1.5 items-center mt-1 min-w-0 text-xs text-content-dimmed" x-tooltip="accessText(project)">
+				<i class="ti shrink-0" :class="accessIcon(project)"></i>
 				<span class="truncate" x-text="accessText(project)"></span>
-				<span class="ms-auto shrink-0" x-text="dayText(project.updated_at || project.created_at)"></span>
+				<span class="ms-auto shrink-0" x-show="!sharedBy(project)" x-text="dayText(project.updated_at || project.created_at)"></span>
 			</span>
 		</span>
 	</a>
 
-	<div class="absolute top-3 end-3 z-10" @click.outside="$refs.cardMenu.removeAttribute('data-open')">
-		<button type="button" class="hidden button button-xs button-outline icon-only bg-main group-hover:flex" :class="$refs.cardMenu?.hasAttribute('data-open') ? '!flex' : ''" aria-label="{{ p__('label', 'Project actions') }}" @click="$refs.cardMenu.toggleAttribute('data-open')">
+	{# The menu's state is Alpine's: read from the DOM attribute, the « … » button hid once the pointer left the card,
+	   and click.outside never fires on a hidden element — the menu stayed open (19/11). #}
+	<div class="absolute top-3 end-3 z-10" x-data="{ menuOpen: false }" @click.outside="menuOpen = false" @keydown.escape.window="menuOpen = false">
+		<button type="button" class="hidden button button-xs button-outline icon-only bg-main group-hover:flex" :class="menuOpen ? '!flex' : ''" aria-label="{{ p__('label', 'Project actions') }}" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
 			<i class="ti ti-dots"></i>
 		</button>
-		<div class="z-20 menu min-w-48" x-ref="cardMenu" @click="$el.removeAttribute('data-open')">
+		<div class="z-20 menu min-w-48" :data-open="menuOpen ? '' : null" @click="menuOpen = false">
 			<ul>
 				<li><a class="menu-item hover:no-underline" :href="project.href || `app/work-folders/${project.id}`" target="_blank"><i class="ti ti-external-link"></i>{{ p__('button', 'Open in a new tab') }}</a></li>
 				<template x-if="canMove(project)">
