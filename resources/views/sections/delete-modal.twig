@@ -4,7 +4,10 @@
 	<template x-if="{{ _resource }}">
 	{% endif %}
 		<form class="flex flex-col gap-6 modal" @submit.prevent="{{ action|default('deleteResource(currentResource)') }}">
-			<div class="flex flex-col gap-2">
+			{# Design system V2: a deletion says so before it is read, a red tile with a bin. #}
+			<div class="flex gap-3.5 items-start">
+			<span class="grid place-items-center rounded-tile size-10 shrink-0 bg-failure/10 text-failure" aria-hidden="true"><i class="text-xl ti ti-trash"></i></span>
+			<div class="flex flex-col gap-2 min-w-0">
 				{# heading is optional: plugins built before the modal redesign don't pass it #}
 				{% if heading is defined and heading %}
 					<h2 class="text-xl">{{ heading }}</h2>
@@ -20,6 +23,7 @@
 				<p class="font-bold text-content-dimmed">
 					{{ message|replace({':title': title_html, ':full_name': title_html, ':name': title_html})|raw }}
 				</p>
+			</div>
 			</div>
 
 			<div class="flex flex-wrap-reverse gap-2 items-center">

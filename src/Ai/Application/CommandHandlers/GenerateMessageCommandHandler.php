@@ -1331,6 +1331,11 @@ class GenerateMessageCommandHandler
             $message->addMeta('library_sources', $cmd->librarySources);
         }
 
+        // « Style du projet » on (lot 8 of « Projets »): the Chat and the Agent read it on this message.
+        if ($cmd->projectStyle) {
+            $message->addMeta('project_style', true);
+        }
+
         if ($cmd->authorizationMode === null && $cmd->agentId === null) {
             return;
         }

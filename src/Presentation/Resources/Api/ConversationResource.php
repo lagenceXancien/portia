@@ -50,6 +50,10 @@ class ConversationResource implements JsonSerializable
             'message_count' => $messageCount,
             'preview' => $preview,
 
+            // Chat V2 (23/11): the project the conversation is filed in, for the side bar's groups and the welcome.
+            // ponytail: one lazy load per listed conversation (25 a page); a join in the list query if it ever shows.
+            'work_folder' => $this->workFolder($conv),
+
             // Present when the conversation was started from a Writer preset,
             // which the chat page renders as a heading above the first message.
             // PresetResource deliberately omits `template` — that omission is
@@ -71,5 +75,17 @@ class ConversationResource implements JsonSerializable
         $data += $this->resourceAccessEnvelope($conv);
 
         return $data;
+    }
+
+    /** @return array{id:string,name:string}|null A folder deleted under the conversation reads as none, never as an error. */
+    private function workFolder(ConversationEntity $conv): ?array
+    {
+        try {
+            $folder = $conv->getWorkFolder();
+
+            return $folder ? ['id' => (string) $folder->getId(), 'name' => $folder->getName()] : null;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 }

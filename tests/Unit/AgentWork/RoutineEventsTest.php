@@ -71,6 +71,24 @@ final class RoutineEventsTest extends TestCase
         self::assertSame('Le logo plus grand', $byType['presentation.changes_requested']['context']['message']);
     }
 
+    /** « Projets », 18/11: a project made in a team is « a project is created »; processes still hear a folder. */
+    public function testAProjectCreatedInATeamIsItsOwnEvent(): void
+    {
+        [$store, $events, $workspace, $owner] = $this->setUpEvents();
+        $team = new WorkFolderEntity($workspace, WorkFolderType::TEAM, 'Lucioles', $owner);
+        $project = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Fête', $owner))->setParent($team);
+        $folder = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Affiches', $owner))->setParent($project);
+
+        $events->folderCreated($project);
+        $events->folderCreated($folder);
+
+        $routines = array_map(static fn (array $row): string => $row['payload']['type'], $store->list('trigger_event', (string) $workspace->getId()));
+        sort($routines);
+        self::assertSame(['folder.created', 'project.created'], $routines);
+        $processes = array_map(static fn (array $row): string => $row['payload']['type'], $store->list('process_event', (string) $workspace->getId()));
+        self::assertSame(['folder.created', 'folder.created'], $processes);
+    }
+
     /** 27/10: where Agents are off, events are still kept, for a process waiting for one. */
     public function testAnEventIsKeptEvenWhereAgentsAreOff(): void
     {

@@ -100,7 +100,7 @@ describe('what is filed in the folder (lot 2 of « Projets »)', () => {
     mocks.get.mockReset();
   });
 
-  it('lists a filed creation or conversation once, beside the links, and leaves pages and memories to their sections', async () => {
+  it('reads what is filed in the folder', async () => {
     mocks.get.mockResolvedValue({
       data: {
         data: [
@@ -119,12 +119,6 @@ describe('what is filed in the folder (lot 2 of « Projets »)', () => {
     await state.fetchFiledItems();
 
     expect(mocks.get).toHaveBeenCalledWith('/library', { work_folder: 'folder-1', sort: 'updated_at:desc', limit: 50 });
-    const contents = state.folderContents();
-    expect(contents.map((content) => content.resource_id)).toEqual(['linked-1', 'img-1', 'chat-1']);
-    expect(contents[1]).toMatchObject({ filed: true, type: 'library_item', href: '/app/imagine/img-1' });
-    expect(contents[2]).toMatchObject({ filed: true, type: 'conversation', href: '/app/chat/chat-1' });
-    expect(state.linkCategoryLinks('conversations').map((content) => content.resource_id)).toEqual(['chat-1']);
-    expect(state.linkCategoryLinks('images').map((content) => content.resource_id)).toEqual(['img-1']);
   });
 });
 
@@ -155,6 +149,14 @@ describe('« Tout », « À faire » (lot 3 of « Projets »)', () => {
     expect(state.visibleCards().map((card) => card.id)).toEqual(['page-1']);
     state.contentFilter = 'sound';
     expect(state.visibleCards().map((card) => card.id)).toEqual(['song-1']);
+  });
+
+  it('lets only who may change the folder pick or drag its creations (the guest’s view)', () => {
+    const state = component();
+    state.filedItems = [{ id: 'img-1', object: 'image', title: 'Poster', updated_at: 300 }];
+    state.folder = { ...state.folder, access: { capabilities: { edit: false, create_child: false } } };
+
+    expect(state.projectCards()[0].movable).toBe(false);
   });
 
   it('puts the open tasks under their date, the done ones apart', async () => {

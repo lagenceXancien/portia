@@ -82,6 +82,68 @@ describe('« Partager » (lot 5 of « Projets »)', () => {
     expect(share.outsider()).toBe(false);
   });
 
+  it('shows a guest who may not share the creator and themself, with what they may do', async () => {
+    window.Alpine = { store: () => ({ id: 'ben', name: 'Ben Diallo', email: 'ben@example.test' }) };
+    mocks.get.mockImplementation((url) => Promise.resolve({
+      data: url.startsWith('/work-folders') ? { data: [] } : { owner: me, access: { effective_role: 'VIEWER', capabilities: { share: false } } },
+    }));
+    const share = projectShare();
+    await share.openFor({ kind: 'project', id: 'p1', name: 'Promo' });
+
+    expect(share.canShare()).toBe(false);
+    expect(share.subtitle()).toBe('The people you invite see the whole project, except the reserved folders.');
+    expect(share.grants()).toEqual([{ user: { id: 'ben', name: 'Ben Diallo', email: 'ben@example.test' }, role: 'VIEWER' }]);
+  });
+
+  it('invites someone outside the workspace when the reader may, and lists them until they join', async () => {
+    mocks.get.mockResolvedValue({ data: access([], { can_invite: true, pending: [{ id: 'inv1', email: 'zoe@example.test', role: 'EDITOR' }] }) });
+    mocks.post.mockResolvedValue({});
+    const share = projectShare();
+    await share.openFor({ kind: 'project', id: 'p1', name: 'Promo' });
+
+    expect(share.pending().map((invitation) => invitation.email)).toEqual(['zoe@example.test']);
+    share.query = 'Lea@Example.test';
+    expect(share.outsider()).toBe(true);
+    await share.inviteOutside();
+    expect(mocks.post).toHaveBeenCalledWith('/access/work_folder/p1/invitations', { email: 'lea@example.test', role: 'editor' }, { errorHandler: false });
+
+    await share.withdraw(share.pending()[0]);
+    expect(mocks.delete).toHaveBeenCalledWith('/access/work_folder/p1/invitations/inv1', { errorHandler: false });
+  });
+
+  it('reserves a folder to the people ticked once saved, then opens it to its project again', async () => {
+    let restricted = false;
+    mocks.get.mockImplementation((url) => Promise.resolve({
+      data: url === '/access/work_folder/p1'
+        ? access([{ user: awa, role: 'EDITOR' }, { user: ben, role: 'VIEWER' }])
+        : access([], { restricted }),
+    }));
+    mocks.put.mockImplementation((url, body) => {
+      if (url.endsWith('/restriction')) restricted = body.restricted;
+      return Promise.resolve({});
+    });
+    const share = projectShare();
+    await share.openFor({ kind: 'folder', id: 'f1', name: 'Contrats', project: { id: 'p1', name: 'Promo' } });
+
+    expect(share.restrictedView()).toBe(false);
+    share.chooseRestricted();
+    expect(share.projectPeopleWithRoles().map((person) => [person.id, person.owner])).toEqual([['me', true], ['awa', false], ['ben', false]]);
+    expect(share.keeps(share.projectPeopleWithRoles()[0])).toBe(true);
+    share.toggleKeep(share.projectPeopleWithRoles()[2]);
+    // A draft (mockup « Qui voit… »): nothing is saved before « Enregistrer ».
+    expect(mocks.put).not.toHaveBeenCalled();
+    await share.saveFolder();
+
+    expect(mocks.put).toHaveBeenCalledWith('/access/work_folder/f1/restriction', { restricted: true, members: [{ id: 'ben', role: 'viewer' }] }, { errorHandler: false });
+    expect(window.modal.close).toHaveBeenCalled();
+
+    await share.openFor({ kind: 'folder', id: 'f1', name: 'Contrats', project: { id: 'p1', name: 'Promo' } });
+    expect(share.restrictedView()).toBe(true);
+    share.openToProject();
+    await share.saveFolder();
+    expect(mocks.put).toHaveBeenLastCalledWith('/access/work_folder/f1/restriction', { restricted: false }, { errorHandler: false });
+  });
+
   it('shows who sees a folder with its project, and invites to the folder alone', async () => {
     mocks.get.mockImplementation((url) => Promise.resolve({
       data: url === '/access/work_folder/p1' ? access([{ user: awa, role: 'EDITOR' }]) : access(),

@@ -10,7 +10,7 @@
 		<p class="text-sm text-content-dimmed">{{ __('What you create here goes in the project: its members see it, and it counts in its credits.') }}</p>
 
 		<div class="flex flex-col gap-2">
-			<input type="search" class="input" placeholder="{{ p__('placeholder', 'Search projects') }}" x-model="$store.studioProject.query">
+			<input type="search" class="input" placeholder="{{ p__('placeholder', 'Search a project or a folder') }}" x-model="$store.studioProject.query">
 
 			<div class="scroll-area">
 				<div class="flex flex-col gap-1">
@@ -34,24 +34,7 @@
 						</div>
 					</template>
 
-					<template x-if="!$store.studioProject.loading && $store.studioProject.filtered().length === 0">
-						<p class="py-6 text-sm text-center text-content-dimmed">{{ __('No project found.') }}</p>
-					</template>
-
-					<template x-for="project in $store.studioProject.filtered()" :key="project.id">
-						<button type="button" class="box flex items-center gap-3 text-start hover:border-line" @click="$store.studioProject.choose(project)">
-							<x-avatar icon="folder"></x-avatar>
-
-							<div class="min-w-0 grow">
-								<h3 class="text-sm truncate" x-text="project.name"></h3>
-								<div class="text-xs text-content-dimmed truncate" x-text="project.path"></div>
-							</div>
-
-							<template x-if="$store.studioProject.id === project.id">
-								<i class="text-xl ti ti-check text-success"></i>
-							</template>
-						</button>
-					</template>
+					{% include "/snippets/project/folder-tree.twig" with {rows: '$store.studioProject.rows()', chosen: '$store.studioProject.id', choose: '$store.studioProject.chooseRow.bind($store.studioProject)', toggle: '$store.studioProject.toggle.bind($store.studioProject)', here: '$store.studioProject.isHere'} %}
 				</div>
 			</div>
 		</div>

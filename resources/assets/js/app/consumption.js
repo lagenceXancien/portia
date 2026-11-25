@@ -14,35 +14,40 @@ const KINDS = {
     composition: ['ti-music', () => __('Music')],
     speech: ['ti-microphone', () => __('Voice-overs')],
     transcription: ['ti-file-text', () => __('Transcriptions')],
+    source: ['ti-world', () => __('Web pages')],
+    presentation: ['ti-presentation', () => __('Presentations')],
 };
 
 /**
  * A project's window gathers the kinds as people say them (lot 6 of « Projets », mockup « Crédits utilisés »): images,
- * videos, texts and conversations, voice and music, the Agents' work. Shades of one colour, darkest first.
+ * videos, texts and conversations, voice and music, the Agents' work.
  */
 const GROUPS = [
-    { id: 'image', kinds: ['image'], label: () => __('Images'), shade: 'bg-content' },
-    { id: 'video', kinds: ['video'], label: () => __('Videos'), shade: 'bg-content/60' },
-    { id: 'text', kinds: ['conversation', 'document', 'transcription'], label: () => __('Texts and conversations'), shade: 'bg-content/35' },
-    { id: 'sound', kinds: ['composition', 'speech'], label: () => __('Voice and music'), shade: 'bg-content/20' },
-    { id: 'agent', kinds: ['agent', 'routine'], label: () => __('Agents and Routines'), shade: 'bg-content/10' },
+    { id: 'image', kinds: ['image'], label: () => __('Images') },
+    { id: 'video', kinds: ['video'], label: () => __('Videos') },
+    { id: 'text', kinds: ['conversation', 'document', 'transcription', 'presentation'], label: () => __('Texts and conversations') },
+    { id: 'sound', kinds: ['composition', 'speech'], label: () => __('Voice and music') },
+    { id: 'agent', kinds: ['agent', 'routine'], label: () => __('Agents and Routines') },
 ];
+
+/** Shades of one colour by rank, as the mockup: the largest share the darkest. */
+const SHADES = ['bg-content', 'bg-content/60', 'bg-content/35', 'bg-content/20', 'bg-content/10', 'bg-content/5'];
 
 /** The report's kinds gathered, the largest first, each with its share of the total (whole percents). */
 export function kindGroups(byKind = []) {
     const total = byKind.reduce((sum, row) => sum + (Number(row.credits) || 0), 0);
     const known = new Set(GROUPS.flatMap((group) => group.kinds));
-    const groups = [...GROUPS, { id: 'other', kinds: null, label: () => __('Other'), shade: 'bg-content/5' }]
+    return [...GROUPS, { id: 'other', kinds: null, label: () => __('Other') }]
         .map((group) => {
             const credits = byKind
                 .filter((row) => (group.kinds ? group.kinds.includes(row.kind) : !known.has(row.kind)))
                 .reduce((sum, row) => sum + (Number(row.credits) || 0), 0);
 
-            return { id: group.id, label: group.label(), shade: group.shade, credits, percent: total > 0 ? Math.round(credits * 100 / total) : 0 };
+            return { id: group.id, label: group.label(), credits, percent: total > 0 ? Math.round(credits * 100 / total) : 0 };
         })
-        .filter((group) => group.credits > 0);
-
-    return groups.sort((a, b) => b.credits - a.credits);
+        .filter((group) => group.credits > 0)
+        .sort((a, b) => b.credits - a.credits)
+        .map((group, rank) => ({ ...group, shade: SHADES[rank] }));
 }
 
 /** « Novembre », or « Octobre 2025 » for another year. */
@@ -105,7 +110,7 @@ export function consumptionView() {
         /** Credits as the page writes numbers: no decimals past a hundred, one below. */
         credits(value) {
             const amount = Number(value) || 0;
-            return amount.toLocaleString(document.documentElement.lang || undefined, { maximumFractionDigits: amount >= 100 ? 0 : 1 });
+            return amount.toLocaleString(document.documentElement.lang || undefined, { maximumFractionDigits: amount >= 10 ? 0 : 1 });
         },
 
         /** A row's share of the largest row, for its bar. */
