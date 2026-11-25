@@ -11,7 +11,7 @@ Docker, le [README](../../README.md).
 
 | Composant | Image Docker de production | CI GitHub Actions | Minimum déclaré |
 | --- | --- | --- | --- |
-| PHP | `php:8.2.34-fpm-bookworm` (tag avec version de patch, épinglé par digest, suivi par Dependabot) | 8.2 (setup-php) | `^8.2` (composer.json) |
+| PHP | `php:8.6.0-fpm-bookworm` (tag avec version de patch, épinglé par digest, suivi par Dependabot) | 8.6 (setup-php) | `~8.6.0` (composer.json) |
 | Nginx | 1.22.1 (Debian bookworm) | — | Apache ou Nginx + PHP-FPM |
 | Composer | 2.10.3 (image `composer:2.10.3`) | 2.10.3 | Composer 2 |
 | Node.js (build des assets uniquement) | 24.18.0 (`node:24.18.0-alpine`) | 24.18.0 | dépend du lockfile Vite |

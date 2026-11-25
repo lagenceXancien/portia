@@ -93,7 +93,6 @@ final class MessageResourceToolPartsTest extends TestCase
     {
         $resource = new MessageResource($this->createMock(MessageEntity::class));
         $method = new ReflectionMethod(MessageResource::class, 'isAttachedImageItem');
-        $method->setAccessible(true);
 
         $file = $this->createImageFile();
         $image = new ImageEntity(
@@ -165,7 +164,6 @@ final class MessageResourceToolPartsTest extends TestCase
     {
         $resource = new MessageResource($this->createMock(MessageEntity::class));
         $method = new ReflectionMethod(MessageResource::class, 'parseContentParts');
-        $method->setAccessible(true);
 
         return $method->invoke($resource, new Content($content));
     }

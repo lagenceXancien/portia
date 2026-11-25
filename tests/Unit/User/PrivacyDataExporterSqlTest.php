@@ -52,7 +52,6 @@ final class PrivacyDataExporterSqlTest extends TestCase
     public function testStatementQuotesEveryIdentifierThroughThePlatform(): void
     {
         $method = new ReflectionMethod(PrivacyDataExporter::class, 'selectSql');
-        $method->setAccessible(true);
 
         $sql = $method->invoke(
             $this->exporter,
@@ -90,7 +89,6 @@ final class PrivacyDataExporterSqlTest extends TestCase
         ], ['id' => ParameterType::BINARY]);
 
         $method = new ReflectionMethod(PrivacyDataExporter::class, 'rows');
-        $method->setAccessible(true);
         $rows = iterator_to_array($method->invoke(
             $this->exporter,
             ['table' => 'user', 'columns' => ['id', 'email', 'first_name', 'last_name'], 'scope' => 'subject'],
@@ -108,7 +106,6 @@ final class PrivacyDataExporterSqlTest extends TestCase
     {
         $this->connection->executeStatement('CREATE TABLE "user" (id BLOB PRIMARY KEY, email TEXT)');
         $method = new ReflectionMethod(PrivacyDataExporter::class, 'rows');
-        $method->setAccessible(true);
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Invalid export scope.');

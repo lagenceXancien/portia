@@ -238,11 +238,9 @@ final class XAiWebhookSecurityTest extends TestCase
             ] as $property => $value
         ) {
             $reflection = $class->getProperty($property);
-            $reflection->setAccessible(true);
             $reflection->setValue($service, $value);
         }
         $method = new ReflectionMethod(VideoService::class, 'buildSignedUploadUrl');
-        $method->setAccessible(true);
 
         $url = $method->invoke($service, $this->video(State::PROCESSING));
 

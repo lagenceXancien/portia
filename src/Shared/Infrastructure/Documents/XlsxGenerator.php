@@ -221,7 +221,8 @@ class XlsxGenerator
             return [];
         }
 
-        return array_map(fn(string $line): array => str_getcsv($line, $delimiter), $lines);
+        // PHP 8.5 asks for the escape character explicitly; none, as CSV files have no escaping.
+        return array_map(fn(string $line): array => str_getcsv($line, $delimiter, '"', ''), $lines);
     }
 
     private function contentTypesXml(array $overrides): string

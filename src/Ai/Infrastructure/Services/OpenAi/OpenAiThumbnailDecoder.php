@@ -25,7 +25,6 @@ final class OpenAiThumbnailDecoder
             $height = imagesy($image);
             $blurHash = $this->tools->blurHash($image, $width, $height);
         } finally {
-            imagedestroy($image);
         }
 
         return new OpenAiThumbnailMetadata($width, $height, $blurHash);

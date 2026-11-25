@@ -145,12 +145,10 @@ class CreateStyleRequestHandler extends StyleApi implements RequestHandlerInterf
             $crop,
             $crop
         );
-        imagedestroy($image);
 
         ob_start();
         imagejpeg($thumb, null, 85);
         $jpeg = (string) ob_get_clean();
-        imagedestroy($thumb);
 
         // ponytail: la vignette reste sur le CDN après suppression du style,
         // comme les fichiers de PromptKit ; un balayage si le volume gêne.

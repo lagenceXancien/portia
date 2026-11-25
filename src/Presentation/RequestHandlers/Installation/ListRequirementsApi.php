@@ -35,9 +35,9 @@ class ListRequirementsApi extends InstallationApi implements
         // Check PHP version
         $config[] = [
             'name' => 'PHP Version',
-            'requirement' => '8.2+',
+            'requirement' => '8.6+',
             'current' => PHP_VERSION,
-            'is_satisfied' => version_compare(PHP_VERSION, '8.2') >= 0,
+            'is_satisfied' => version_compare(PHP_VERSION, '8.6') >= 0,
             'is_required' => true
         ];
 

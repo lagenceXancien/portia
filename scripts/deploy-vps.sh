@@ -77,7 +77,7 @@ sudo -u avatawork -H env DEPLOY_SHA="$SHA" DEPLOY_REF="$BRANCH" AVATAWORK_ROOT=/
     AVATAWORK_RELEASES="$RELEASES" AVATAWORK_BACKUPS=/home/avatawork/avatawork-release-backups AVATAWORK_SITE="$SITE" AVATAWORK_OPCACHE_BY_CALLER=1 \
     bash "$PACKAGE/scripts/deploy-remote.sh" 2>&1 | grep -E '^\[|ERREUR|SITE_|BACKUP='
 # Recharger PHP-FPM vide l'OPcache sans couper les requêtes en cours (le VPS ne sert plus d'autre PHP qu'index.php).
-systemctl reload php8.3-fpm.service && echo '[OPCACHE_VIDE]'
+systemctl reload php8.6-fpm.service && echo '[OPCACHE_VIDE]'
 systemctl restart avatawork-missions.service avatawork-missions-events.service
 # Le rendu des montages (t15) : installé, il redémarre avec le reste ; sinon les montages se rendent sur place.
 if [[ -f /etc/systemd/system/avatawork-missions-renders.service ]]; then systemctl restart avatawork-missions-renders.service; fi

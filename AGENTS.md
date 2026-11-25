@@ -2,7 +2,7 @@
 
 Guidance for AI coding agents (Claude Code, Codex, Cursor, Copilot, ...) and developers working in this repository.
 
-Avatawork (product name in recent work: "Portia") is a multi-workspace AI SaaS: PHP 8.2 backend (custom PSR-15 stack on `iziphp/*`, Doctrine ORM, Twig) plus a Vite-built front-end (Alpine.js, React islands, Tiptap). Project docs are written in French; the main entry points are `docs/developer/ARCHITECTURE.md`, `DEVELOPMENT-GUIDE.md`, `MODULES.md` and `SECURITY.md`.
+Avatawork (product name in recent work: "Portia") is a multi-workspace AI SaaS: PHP 8.6 backend (custom PSR-15 stack on `iziphp/*`, Doctrine ORM, Twig) plus a Vite-built front-end (Alpine.js, React islands, Tiptap). Project docs are written in French; the main entry points are `docs/developer/ARCHITECTURE.md`, `DEVELOPMENT-GUIDE.md`, `MODULES.md` and `SECURITY.md`.
 
 ## Project rules
 

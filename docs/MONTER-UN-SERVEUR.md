@@ -7,7 +7,7 @@ serveur ; tout le reste se règle dans l'admin. À chaque étape,
 
 ## 1. Ce qu'il faut sur la machine
 
-- PHP 8.2 ou plus, avec `pdo_mysql`, `intl`, `gd`, `bcmath`, `sodium`,
+- PHP 8.6 ou plus, avec `pdo_mysql`, `intl`, `gd`, `bcmath`, `sodium`,
   `mbstring`, `curl`, `openssl`, `zip`, `fileinfo`.
 - MariaDB ou MySQL, avec `max_allowed_packet = 64M` dans `[mysqld]` : un
   résultat de connecteur plus gros fige un travail d'Agent.
