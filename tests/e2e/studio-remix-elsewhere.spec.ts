@@ -546,7 +546,8 @@ test.describe('Remix from every place it is offered (A3, #229)', () => {
      */
     async function openFeed(page) {
         await page.getByTestId('studio-tools').click();
-        await page.locator('button[\\@click^="toggleAtelier"]').click();
+        // The page holds a second, hidden « Studio tools » menu (the Chat side panel's): the visible one.
+        await page.locator('button[\\@click^="toggleAtelier"]:visible').click();
         await page.waitForFunction(`${page$}?.activeTab === 'creations'`, null, { timeout: 20_000 });
     }
 
