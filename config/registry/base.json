@@ -1641,6 +1641,9 @@
                 {
                     "type": "image",
                     "key": "google/nano-banana-2.1",
+                    "attributes": {
+                        "recommended": true
+                    },
                     "name": "Nano Banana 2.1",
                     "description": "Google's latest image generation and editing model: up to 14 reference images, 1K to 4K output.",
                     "provider": {
@@ -2224,6 +2227,9 @@
                 {
                     "type": "image",
                     "key": "blackforestlabs/flux-3/text-to-image",
+                    "attributes": {
+                        "recommended": true
+                    },
                     "name": "FLUX 3",
                     "description": "Black Forest Labs' newest image model: native 2K and 4K, layout control, sharper text, up to 10 reference images.",
                     "provider": {
@@ -3779,6 +3785,9 @@
                 {
                     "type": "video",
                     "key": "bytedance/seedance-2.5",
+                    "attributes": {
+                        "recommended": true
+                    },
                     "name": "Seedance 2.5",
                     "description": "ByteDance's latest video model with native audio, up to 30-second clips and multi-image reference support.",
                     "provider": {
@@ -4059,6 +4068,9 @@
                 {
                     "type": "image",
                     "key": "bytedance/seedream/v5/pro",
+                    "attributes": {
+                        "recommended": true
+                    },
                     "name": "Seedream 5.0 Pro",
                     "description": "ByteDance's highest-quality Seedream model for detailed text-to-image generation and multi-image editing.",
                     "provider": {
@@ -10856,6 +10868,9 @@
                 {
                     "type": "video",
                     "key": "fal-ai/veo3.1",
+                    "attributes": {
+                        "recommended": true
+                    },
                     "name": "Veo 3.1",
                     "description": "Modèle vidéo Google haut de gamme pour scènes réalistes, mouvement naturel et rendu cinématique avec son.",
                     "provider": {
@@ -11962,6 +11977,9 @@
                 {
                     "type": "video",
                     "key": "kling/v4",
+                    "attributes": {
+                        "recommended": true
+                    },
                     "name": "Kling 4.0",
                     "description": "Kling's latest video model: 3 to 30-second clips in 720p or 1080p, multi-shot, from text, start/end frames, or up to 10 image and 5 video references.",
                     "provider": {

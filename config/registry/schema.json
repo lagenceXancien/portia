@@ -211,6 +211,9 @@
                                         },
                                         "deprecated": {
                                             "type": "boolean"
+                                        },
+                                        "recommended": {
+                                            "type": "boolean"
                                         }
                                     },
                                     "additionalProperties": false

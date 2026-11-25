@@ -1,156 +1,223 @@
 {#
-	The "models" modal of the media studios (C3, 02/11): one compact row per
-	model, under its maker then its line, the newest first and the older
-	versions folded away; a search that opens what it finds, and Enter picks
-	the first result.
+	The "models" window of the media studios, Design V2 (25/11, the
+	« Studios · choisir un modèle · V2 » board of the redesign canvas):
 
-	Lists the models of the current tool (workflowAdapters()) under the names
-	Avatawork gives them (adapterDisplayName()); the grouping is
-	groupedWorkflowAdapters() of model-picker.js, shared by the three studios.
+	- a search and filters that say what one wants to do;
+	- up to three models the administrator recommends (Models › Recommended);
+	- one row per line of every maker, the newest line first, its older
+	  versions one click away; no maker to unfold;
+	- facts in plain words, the maker's logo, « New » for two months;
+	- a model outside the plan keeps its row, with a lock;
+	- a preview of what the model accepts before choosing it.
+
+	Lists the models of the current tool (workflowAdapters()); the grouping is
+	groupPickerAdapters() of model-picker.js (Sana, #289), shared by the
+	studios, the editor and the timeline.
 #}
+{% set picker_owner = workspace is defined and workspace and user is defined and user and workspace.owner_id == user.id %}
 {% set picker_row %}
-	<div class="flex relative gap-1 items-center group" :data-model-key="m.model.key" @mouseenter="pickerHover = m" :class="m.model.granted ? null : 'opacity-50 hover:opacity-100'">
-		<button type="button" @click="chooseAdapter(m)" class="flex gap-2 items-center py-1.5 px-2 w-full min-w-0 rounded-lg text-start hover:bg-line-dimmed" :class="adapter?.model?.key === m.model.key ? 'bg-line-dimmed' : null" :title="m.model.description || null">
-			<x-avatar :mask="m.model.icon || m.model.provider?.icon || m.icon" :icon="!m.model.icon && !m.model.provider?.icon && !m.icon ? 'cpu' : null" class="contain avatar-outline avatar-sm shrink-0"></x-avatar>
+	<div class="flex relative gap-1 items-center group" :data-model-key="m.model.key" @mouseenter="pickerHover = m">
+		<button type="button" @click="chooseAdapter(m)" class="flex gap-3 items-center py-2 px-2.5 w-full min-w-0 rounded-xl text-start hover:bg-line-dimmed" :class="adapter?.model?.key === m.model.key ? 'bg-line-dimmed' : null" :aria-current="adapter?.model?.key === m.model.key ? 'true' : null">
+			<x-avatar :mask="adapterLogo(m)" :icon="adapterLogo(m) ? null : 'cpu'" class="contain avatar-outline shrink-0" :class="m.model.granted ? null : 'opacity-50'"></x-avatar>
 
-			<span class="text-sm line-clamp-1" data-model-name x-text="adapterDisplayName(m)"></span>
-			<span class="text-xs text-content-dimmed shrink-0" data-model-version x-show="adapterVersion(m)" x-text="adapterVersion(m)"></span>
-
-			<template x-if="m.model.attributes?.preview">
-				<i class="ti ti-test-pipe text-content-dimmed shrink-0" x-tooltip.raw="{{ __('Experimental') }}"></i>
-			</template>
-
-			<template x-if="m.model.attributes?.turbo">
-				<i class="ti ti-progress-bolt text-content-dimmed shrink-0" x-tooltip.raw="{{ __('Optimized for speed') }}"></i>
-			</template>
-
-			<span class="flex gap-1 items-center ms-auto shrink-0">
-				<template x-for="chip in adapterRowChips(m)" :key="chip.key">
-					<span class="py-0.5 px-1.5 text-xs rounded-md border border-line text-content-dimmed" :data-chip="chip.key" x-text="chip.label"></span>
-				</template>
-
-				{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
-					<template x-if="m.model.estimation > 0">
-						<span class="flex gap-0.5 items-center py-0.5 px-1.5 text-xs rounded-md border border-line text-content-dimmed" data-chip="cost" x-tooltip.raw="{{ __('Minimum credits required to use this model') }}">
-							<i class="ti ti-coins"></i>
-							<x-credit data-empty-label="—" :data-value="m.model.estimation" format="{{ __(":count") }}"></x-credit>
-						</span>
+			<span class="flex flex-col min-w-0 w-48 shrink-0" :class="m.model.granted ? null : 'opacity-60'">
+				<span class="flex gap-1.5 items-center text-sm font-semibold">
+					<span class="line-clamp-1" data-model-name x-text="adapterDisplayName(m)"></span>
+					<span class="text-xs font-normal text-content-dimmed shrink-0" data-model-version x-show="adapterVersion(m)" x-text="adapterVersion(m)"></span>
+					<template x-if="adapterIsNew(m)">
+						<span class="px-1.5 text-[11px] font-semibold leading-[18px] rounded-md bg-accent text-accent-content shrink-0" data-model-new>{{ __('New') }}</span>
 					</template>
-				{% endif %}
+				</span>
+				<span class="text-xs line-clamp-1 text-content-dimmed" data-model-byline x-text="adapterByline(m)"></span>
+			</span>
 
-				<template x-if="!m.model.granted">
-					<span class="flex gap-1 items-center text-xs"><i class="ti ti-diamond"></i>{{ __('Upgrade plan') }}</span>
+			<span class="flex overflow-hidden gap-1.5 min-w-0 grow">
+				<template x-for="tag in adapterTags(m)" :key="tag.key">
+					<span class="px-2 h-6 text-xs leading-6 whitespace-nowrap rounded-md bg-line-super-dimmed text-content-dimmed" :data-tag="tag.key" x-text="tag.label"></span>
 				</template>
 			</span>
+
+			<template x-if="!m.model.granted">
+				<i class="text-base ti ti-lock text-content-dimmed shrink-0" data-model-locked x-tooltip.raw="{{ __('Not included in your plan') }}" aria-label="{{ __('Not included in your plan') }}"></i>
+			</template>
 		</button>
 
 		<template x-if="m.model.granted && !m.pinned">
-			<button type="button" class="text-base opacity-0 ti ti-pin group-hover:opacity-100 focus:opacity-100 text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Pin') }}" @click="togglePin(m, 'model')"></button>
+			<button type="button" class="text-base opacity-0 ti ti-pin group-hover:opacity-100 focus:opacity-100 text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Pin') }}" aria-label="{{ __('Pin') }}" @click="togglePin(m, 'model')"></button>
 		</template>
 
 		<template x-if="m.model.granted && m.pinned">
-			<button type="button" class="text-base ti ti-pinned-filled text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Unpin') }}" @click="togglePin(m, 'model')"></button>
+			<button type="button" class="text-base ti ti-pinned-filled text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Unpin') }}" aria-label="{{ __('Unpin') }}" @click="togglePin(m, 'model')"></button>
 		</template>
-
-		<template x-if="!m.model.granted">
-			<a href="app/billing" class="full"></a>
-		</template>
-
-		<a :href="`app/models/?model=${m.model.key}`" target="_blank" class="relative opacity-0 ti ti-arrow-up-right group-hover:opacity-100 focus:opacity-100 text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('View model details') }}"></a>
 	</div>
 {% endset %}
 <modal-element name="{{ studio_modal_prefix|default('') }}models" x-init="watchModelPicker($el)">
-	<form @submit.prevent="modal.close()" class="flex flex-col gap-6 modal lg:w-[min(52rem,calc(100%_-_3rem))]">
-		<div class="flex justify-between items-center">
-			<h2 class="text-xl">{{ p__('heading', 'Models') }}</h2>
+	<form @submit.prevent="modal.close()" class="flex flex-col gap-0 p-0 modal lg:w-[min(72rem,calc(100%_-_3rem))]">
+		<div class="flex gap-3 items-center py-4 border-b px-6 border-line-dimmed">
+			<h2 class="text-base font-semibold">{{ __('Choose a model') }}</h2>
+			<span class="text-sm text-content-dimmed" x-text="'{{ __(':count models')|e('js') }}'.replace(':count', workflowAdapters().length)"></span>
 
-			{% include "/snippets/modal-close.twig" %}
+			<div class="ms-auto">
+				{% include "/snippets/modal-close.twig" %}
+			</div>
 		</div>
 
-		<div class="flex flex-col gap-2">
-			{# Enter would submit the form, which only closes it: it picks the first result instead. #}
-			<input type="text" class="mt-2 input" placeholder="{{ __('Search models') }}" x-model="query" @keydown.enter.prevent="pickFirstAdapter()">
+		<div class="flex flex-wrap gap-3 items-center py-3.5 border-b px-6 border-line-dimmed">
+			<div class="relative w-full sm:w-80">
+				<label class="sr-only" for="{{ studio_modal_prefix|default('') }}models-search">{{ __('Search models') }}</label>
+				<i class="absolute start-3 top-1/2 text-base -translate-y-1/2 ti ti-search text-content-dimmed" aria-hidden="true"></i>
+				{# Enter would submit the form, which only closes it: it picks the first result instead. #}
+				<input type="search" id="{{ studio_modal_prefix|default('') }}models-search" class="input ps-9" placeholder="{{ __('Search a model or a maker') }}" x-model="query" @keydown.enter.prevent="pickFirstAdapter()">
+			</div>
 
-			<div class="flex gap-4 items-start">
-				<div class="min-w-0 scroll-area grow" @mouseleave="pickerHover = null">
-					<template x-for="picker in [groupedWorkflowAdapters(query)]" :key="'picker'">
-						<div class="flex flex-col gap-1">
-							<template x-if="picker.pinned.length">
-								<section class="flex flex-col" data-model-pinned>
-									<h3 class="py-1 px-2 text-xs font-semibold text-content-dimmed">{{ __('Pinned models') }}</h3>
-									<template x-for="m in picker.pinned" :key="'pin-' + m.model.key">
+			<div class="flex flex-wrap gap-1.5" role="group" aria-label="{{ __('Filters') }}">
+				<button type="button" class="button button-sm" :class="pickerFilter === '' ? null : 'button-outline'" :aria-pressed="pickerFilter === ''" @click="pickerFilter = ''" data-model-filter="">{{ __('All') }}</button>
+				<template x-for="filter in pickerFilterOptions()" :key="filter.key">
+					<button type="button" class="button button-sm" :class="pickerFilter === filter.key ? null : 'button-outline'" :aria-pressed="pickerFilter === filter.key" @click="pickerFilter = pickerFilter === filter.key ? '' : filter.key" :data-model-filter="filter.key">
+						<i class="ti" :class="filter.icon" aria-hidden="true"></i>
+						<span x-text="filter.label"></span>
+					</button>
+				</template>
+			</div>
+		</div>
+
+		<div class="grid lg:grid-cols-[1fr_22rem] min-h-0">
+			<div class="flex flex-col gap-4 py-4 px-6 min-w-0 scroll-area max-h-[60vh]" @mouseleave="pickerHover = null">
+				<template x-for="picker in [groupedWorkflowAdapters(query)]" :key="'picker'">
+					<div class="flex flex-col gap-4">
+						<template x-if="picker.recommended.length">
+							<section class="flex flex-col gap-2" data-model-recommended>
+								<h3 class="text-xs font-semibold tracking-wider uppercase text-content-dimmed">{{ __('Recommended') }}</h3>
+								<div class="grid gap-2.5 sm:grid-cols-3">
+									<template x-for="m in picker.recommended" :key="'reco-' + m.model.key">
+										<button type="button" class="flex flex-col gap-2.5 p-3.5 rounded-2xl border text-start border-line hover:bg-line-dimmed" :class="adapter?.model?.key === m.model.key ? 'bg-line-dimmed' : null" @mouseenter="pickerHover = m" @click="chooseAdapter(m)" :data-model-key="m.model.key">
+											<span class="flex gap-2.5 items-center">
+												<x-avatar :mask="adapterLogo(m)" :icon="adapterLogo(m) ? null : 'cpu'" class="contain avatar-outline shrink-0"></x-avatar>
+												<span class="flex flex-col min-w-0">
+													<span class="text-sm font-semibold line-clamp-1" x-text="adapterDisplayName(m)"></span>
+													<span class="text-xs line-clamp-1 text-content-dimmed" x-text="adapterBrand(m)"></span>
+												</span>
+												<template x-if="!m.model.granted">
+													<i class="ms-auto text-base ti ti-lock text-content-dimmed" aria-label="{{ __('Not included in your plan') }}"></i>
+												</template>
+											</span>
+											<span class="text-xs line-clamp-2" x-text="m.model.description"></span>
+										</button>
+									</template>
+								</div>
+							</section>
+						</template>
+
+						<template x-if="picker.pinned.length">
+							<section class="flex flex-col gap-1" data-model-pinned>
+								<h3 class="text-xs font-semibold tracking-wider uppercase text-content-dimmed">{{ __('Pinned models') }}</h3>
+								<template x-for="m in picker.pinned" :key="'pin-' + m.model.key">
+									<div>{{ picker_row }}</div>
+								</template>
+							</section>
+						</template>
+
+						<section class="flex flex-col gap-1" data-model-all>
+							<h3 class="text-xs font-semibold tracking-wider uppercase text-content-dimmed" x-show="picker.recommended.length || picker.pinned.length">{{ __('All models') }}</h3>
+
+							<template x-for="line in picker.lines" :key="line.key">
+								<div class="flex flex-col" :data-model-line="line.key">
+									<template x-for="m in line.current" :key="m.model.key">
 										<div>{{ picker_row }}</div>
 									</template>
-								</section>
-							</template>
 
-							<template x-for="group in picker.groups" :key="group.key">
-								<section class="flex flex-col" :data-model-group="group.key">
-									<button type="button" class="flex gap-2 items-center py-1.5 px-2 w-full text-sm font-semibold rounded-lg text-start hover:bg-line-dimmed" :aria-expanded="group.open" :disabled="(query || '').trim() !== ''" @click="togglePickerGroup(group.key)">
-										<i class="ti text-content-dimmed" :class="group.open ? 'ti-chevron-down' : 'ti-chevron-right'"></i>
-										<span x-text="group.label"></span>
-										<span class="text-xs font-normal text-content-dimmed" x-text="group.count"></span>
-									</button>
+									<template x-if="line.previous.length">
+										<div class="flex flex-col">
+											<button type="button" class="flex gap-1.5 items-center py-1 text-xs rounded-lg ps-14 text-start text-content-dimmed hover:text-content" :aria-expanded="line.previousOpen" :disabled="(query || '').trim() !== ''" @click="togglePickerGroup(line.previousKey)" data-model-previous>
+												<i class="ti ti-history" aria-hidden="true"></i>
+												<span x-text="previousVersionsLabel(line.previous.length)"></span>
+												<i class="ti" :class="line.previousOpen ? 'ti-chevron-up' : 'ti-chevron-down'" aria-hidden="true"></i>
+											</button>
 
-									<template x-if="group.open">
-										<div class="flex flex-col ps-4">
-											<template x-for="line in group.lines" :key="line.key">
-												<div class="flex flex-col" :data-model-line="line.key">
-													<template x-if="group.lines.length > 1 || line.label !== group.label">
-														<h4 class="py-1 px-2 text-xs font-semibold text-content-dimmed" x-text="line.label"></h4>
-													</template>
-
-													<template x-for="m in line.current" :key="m.model.key">
+											<template x-if="line.previousOpen">
+												<div class="flex flex-col ps-6">
+													<template x-for="m in line.previous" :key="m.model.key">
 														<div>{{ picker_row }}</div>
-													</template>
-
-													<template x-if="line.previous.length">
-														<div class="flex flex-col">
-															<button type="button" class="flex gap-1 items-center py-1 px-2 text-xs rounded-lg text-start text-content-dimmed hover:text-content" :aria-expanded="line.previousOpen" :disabled="(query || '').trim() !== ''" @click="togglePickerGroup(line.previousKey)" data-model-previous>
-																<i class="ti" :class="line.previousOpen ? 'ti-chevron-down' : 'ti-chevron-right'"></i>
-																<span x-text="previousVersionsLabel(line.previous.length)"></span>
-															</button>
-
-															<template x-if="line.previousOpen">
-																<div class="flex flex-col ps-4">
-																	<template x-for="m in line.previous" :key="m.model.key">
-																		<div>{{ picker_row }}</div>
-																	</template>
-																</div>
-															</template>
-														</div>
 													</template>
 												</div>
 											</template>
 										</div>
 									</template>
-								</section>
+								</div>
 							</template>
-						</div>
-					</template>
-				</div>
 
-				{# Wide screens: the description of the row under the pointer, else of the selected model. #}
-				<aside class="hidden sticky top-0 flex-col gap-2 p-4 w-64 rounded-xl border lg:flex shrink-0 border-line" data-model-detail>
-					<template x-if="pickerDetail()">
-						<div class="flex flex-col gap-2">
-							<h3 class="text-sm font-semibold" x-text="adapterDisplayName(pickerDetail())"></h3>
-							<div class="text-xs text-content-dimmed" x-text="pickerDetail().model.provider?.name || pickerDetail().name"></div>
-							<p class="text-xs text-content-dimmed" x-show="pickerDetail().model.description" x-text="pickerDetail().model.description"></p>
-							<a :href="`app/models/?model=${pickerDetail().model.key}`" target="_blank" class="flex gap-1 items-center text-xs text-content-dimmed hover:text-content">
-								<i class="ti ti-arrow-up-right"></i>{{ __('View model details') }}
+							<template x-if="!picker.lines.length">
+								<p class="py-8 text-sm text-center text-content-dimmed">{{ __('No model matches. Try another word or filter.') }}</p>
+							</template>
+						</section>
+					</div>
+				</template>
+			</div>
+
+			{# Wide screens: the row under the pointer, else the selected model. #}
+			<aside class="hidden flex-col gap-4 py-5 border-s px-6 lg:flex border-line-dimmed bg-line-super-dimmed" data-model-detail aria-label="{{ __('Model preview') }}">
+				<template x-if="pickerDetail()">
+					<div class="flex flex-col gap-4 h-full">
+						<div class="flex gap-3 items-center">
+							<x-avatar :mask="adapterLogo(pickerDetail())" :icon="adapterLogo(pickerDetail()) ? null : 'cpu'" class="contain avatar-outline avatar-lg shrink-0"></x-avatar>
+							<div class="flex flex-col min-w-0">
+								<h3 class="text-lg font-semibold" x-text="adapterDisplayName(pickerDetail())"></h3>
+								<div class="text-xs text-content-dimmed" x-text="adapterByline(pickerDetail())"></div>
+							</div>
+						</div>
+
+						<p class="text-sm" x-show="pickerDetail().model.description" x-text="pickerDetail().model.description"></p>
+
+						<div class="flex flex-col gap-2 p-3.5 text-sm rounded-xl border bg-main border-line-dimmed">
+							<div class="flex gap-2.5 items-start">
+								<i class="mt-0.5 ti ti-file-upload text-content-dimmed" aria-hidden="true"></i>
+								<span><span class="font-semibold">{{ __('Accepts') }}</span> · <span x-text="adapterAccepts(pickerDetail())"></span></span>
+							</div>
+							<template x-if="adapterDuration(pickerDetail())">
+								<div class="flex gap-2.5 items-start">
+									<i class="mt-0.5 ti ti-clock text-content-dimmed" aria-hidden="true"></i>
+									<span><span class="font-semibold">{{ __('Length') }}</span> · <span x-text="adapterDuration(pickerDetail())"></span></span>
+								</div>
+							</template>
+							<template x-if="adapterSound(pickerDetail())">
+								<div class="flex gap-2.5 items-start">
+									<i class="mt-0.5 ti ti-volume text-content-dimmed" aria-hidden="true"></i>
+									<span><span class="font-semibold">{{ __('Sound') }}</span> · {{ __('made with the picture') }}</span>
+								</div>
+							</template>
+							{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
+								<template x-if="pickerDetail().model.estimation > 0">
+									<div class="flex gap-2.5 items-start" data-model-cost>
+										<i class="mt-0.5 ti ti-coins text-content-dimmed" aria-hidden="true"></i>
+										<span><span class="font-semibold">{{ __('Cost') }}</span> · {{ __('from') }} <x-credit data-empty-label="—" :data-value="pickerDetail().model.estimation" format="{{ __(':count credits') }}"></x-credit></span>
+									</div>
+								</template>
+							{% endif %}
+						</div>
+
+						<div class="flex flex-col gap-2 mt-auto">
+							<template x-if="pickerDetail().model.granted">
+								<button type="button" class="w-full button" @click="chooseAdapter(pickerDetail())" x-text="'{{ __('Choose :name')|e('js') }}'.replace(':name', adapterDisplayName(pickerDetail()))"></button>
+							</template>
+
+							<template x-if="!pickerDetail().model.granted">
+								<div class="flex flex-col gap-2 p-3.5 text-sm rounded-xl border bg-main border-line-dimmed" data-model-locked-note>
+									<span class="flex gap-2 items-center font-semibold"><i class="ti ti-lock" aria-hidden="true"></i>{{ __('Not included in your plan') }}</span>
+									{% if picker_owner %}
+										<a href="app/billing" class="button button-sm">{{ __('See the plans') }}</a>
+									{% else %}
+										<span class="text-content-dimmed">{{ __('The owner of the workspace can change the plan to add it.') }}</span>
+									{% endif %}
+								</div>
+							</template>
+
+							<a :href="`app/models/?model=${pickerDetail().model.key}`" target="_blank" class="flex gap-1.5 justify-center items-center h-8 text-xs font-semibold text-content-dimmed hover:text-content">
+								<i class="ti ti-arrow-up-right" aria-hidden="true"></i>{{ __('View model details') }}
 							</a>
 						</div>
-					</template>
-				</aside>
-			</div>
-		</div>
-
-		<div>
-			<button type="submit" class="w-full button">
-				{# It only closes the window (r16): its name says so. #}
-				{{ __('Close') }}
-			</button>
+					</div>
+				</template>
+			</aside>
 		</div>
 	</form>
 </modal-element>

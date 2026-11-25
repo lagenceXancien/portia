@@ -3,7 +3,7 @@
 import { pins } from '../base/pin';
 import { lastUsed } from './last-used';
 import { __ } from '../base/translate.js';
-import { referenceKinds, referenceMax } from './model-references.mjs';
+import { framesMode, referenceKinds, referenceMax } from './model-references.mjs';
 
 /**
  * Le sélecteur de modèles, à la logique Magnific : une recherche, trois
@@ -499,6 +499,150 @@ export function groupPickerAdapters(adapters, { query = '', matches = () => true
     };
 }
 
+/** The maker's logo the registry gives the card (assets/icons/monochrome), else its own icon. */
+export function adapterLogo(adapter) {
+    return adapter?.model?.provider?.icon || adapter?.model?.icon || adapter?.icon || null;
+}
+
+/** Recommended by the administrator (Models › a model › Recommended): the picker's first row. */
+export function adapterRecommended(adapter) {
+    return Boolean(adapter?.model?.attributes?.recommended);
+}
+
+/** The longest clip the card offers, in seconds, from its duration setting; 0 when it has none. */
+export function adapterMaxDuration(config) {
+    const duration = (config?.params || []).find(param => param?.key === 'duration');
+    if (!duration) {
+        return 0;
+    }
+
+    const values = [duration.max, ...(duration.options || []).map(option => option?.value)]
+        .map(value => parseInt(String(value ?? ''), 10))
+        .filter(Number.isFinite);
+
+    return values.length ? Math.max(...values) : 0;
+}
+
+/** The card makes the sound with the picture: a sound switch in its settings, or the « audio » feature. */
+export function adapterHasSound(adapter, config = adapter?.model?.config) {
+    return (config?.params || []).some(param => param?.key === 'generate_audio')
+        || adapterFeatures(adapter).includes('audio');
+}
+
+/**
+ * At most three facts in plain words (Design V2, 25/11): « Up to 9 images »
+ * rather than « Refs 9 », the start and end images, the sound, the length.
+ */
+export function adapterPlainTags(adapter, config = adapter?.model?.config || {}) {
+    const features = new Set(adapterFeatures(adapter));
+    const tags = [];
+    // A pair of frames is a start and an end image, not two references (Hailuo H3, Wan 3.0).
+    const startEnd = features.has('start-end-frame') || (config.frames && framesMode(config.frames) === 'départ/fin');
+    const rest = startEnd && config.frames && !config.frames.reference_mode ? { ...config, frames: undefined } : config;
+    const references = referenceMax({ config: rest });
+    const kinds = referenceKinds({ config: rest });
+
+    if (startEnd) {
+        tags.push({ key: 'frames', label: __('Start and end images') });
+    }
+
+    if (references > 1) {
+        tags.push(kinds.length === 1 && kinds[0] === 'image'
+            ? { key: 'refs', label: __('Up to :count images').replace(':count', references) }
+            : { key: 'refs', label: __('Up to :count reference files').replace(':count', references) });
+    } else if (references === 1 && !features.has('start-end-frame')) {
+        tags.push({ key: 'refs', label: kinds[0] === 'video' ? __('From a video') : __('From an image') });
+    }
+
+    if (adapterHasSound(adapter, config)) {
+        tags.push({ key: 'sound', label: __('Sound included') });
+    }
+
+    const seconds = adapterMaxDuration(config);
+    if (seconds > 0) {
+        tags.push({ key: 'duration', label: __('Up to :count s').replace(':count', seconds) });
+    }
+
+    if (features.has('4k')) {
+        tags.push({ key: '4k', label: __('Up to 4K') });
+    }
+
+    if (features.has('mask')) {
+        tags.push({ key: 'mask', label: __('Brush editing') });
+    }
+
+    if (features.has('fast') || adapter?.model?.attributes?.turbo) {
+        tags.push({ key: 'fast', label: __('Fast') });
+    }
+
+    return tags.slice(0, 3);
+}
+
+/** « New » for two months after the release month of the registry. */
+export function adapterIsNew(adapter, now = new Date()) {
+    const released = adapterReleased(adapter);
+    if (!released) {
+        return false;
+    }
+
+    const limit = new Date(now.getFullYear(), now.getMonth() - 2, 1);
+    const cut = `${limit.getFullYear()}-${String(limit.getMonth() + 1).padStart(2, '0')}`;
+
+    return released >= cut;
+}
+
+/** The filters above the list, in what one wants to do; a filter shows only when it narrows the list. */
+export function pickerFilters(adapters, configOf = adapter => adapter?.model?.config || {}) {
+    const product = adapter => adapterProduct(adapter);
+    const definitions = [
+        {
+            key: 'text', label: __('From a text'), icon: 'ti-align-left',
+            test: adapter => adapterFeatures(adapter).some(token => /^text-to-/.test(token))
+                || (product(adapter).required_inputs || []).includes('prompt'),
+        },
+        {
+            key: 'image', label: __('From an image'), icon: 'ti-photo',
+            test: adapter => adapterFeatures(adapter).some(token => ['image-to-video', 'image-to-image', 'image-edit', 'start-end-frame'].includes(token)),
+        },
+        {
+            key: 'refs', label: __('With references'), icon: 'ti-stack-2',
+            test: adapter => referenceMax({ config: configOf(adapter) }) > 1,
+        },
+        {
+            key: 'sound', label: __('With sound'), icon: 'ti-volume',
+            test: adapter => adapterHasSound(adapter, configOf(adapter)),
+        },
+    ];
+
+    return definitions.filter(filter => {
+        const count = adapters.filter(filter.test).length;
+        return count > 0 && count < adapters.length;
+    });
+}
+
+/**
+ * The V2 list: one row per line of every maker, newest line first, its older
+ * versions one click away; no maker to unfold. The grouping itself stays
+ * groupPickerAdapters().
+ */
+export function pickerLines(adapters, options = {}) {
+    const brands = new Set(adapters.map(adapter => `brand:${adapterBrand(adapter)}`));
+    const open = new Set([...(options.open || []), ...brands]);
+    const grouped = groupPickerAdapters(adapters, { ...options, open });
+
+    const lines = grouped.groups
+        .flatMap(group => group.lines.map(line => ({ ...line, brand: group.label })))
+        .sort((left, right) => right.released.localeCompare(left.released)
+            || left.label.localeCompare(right.label, 'fr'));
+
+    return {
+        ...grouped,
+        lines,
+        // In the order the rows show: what Enter picks from.
+        results: lines.flatMap(line => [...line.current, ...(line.previousOpen ? line.previous : [])]),
+    };
+}
+
 const OPEN_GROUPS_KEY = 'studio.models.open';
 
 function readOpenGroups() {
@@ -535,14 +679,94 @@ export function studioModelPickerBindings() {
         // What the user chose to keep open, apart from what the picker opened itself.
         pickerSaved: readOpenGroups(),
         pickerHover: null,
+        // The filter chip above the list (Design V2): '' is « All ».
+        pickerFilter: '',
+
+        /** The configuration the row describes: the one the studio's own form offers, when it has one. */
+        pickerConfig(adapter) {
+            return this.activeModelConfig?.(adapter) || adapter?.model?.config || {};
+        },
+
+        pickerFilterOptions() {
+            return pickerFilters(this.workflowAdapters(), adapter => this.pickerConfig(adapter));
+        },
 
         groupedWorkflowAdapters(query = this.query) {
-            return groupPickerAdapters(this.workflowAdapters(), {
+            const filter = this.pickerFilterOptions().find(option => option.key === this.pickerFilter);
+            const grouped = pickerLines(this.workflowAdapters(), {
                 query,
-                matches: adapter => this.pickerMatches(query, adapter),
+                matches: adapter => this.pickerMatches(query, adapter) && (!filter || filter.test(adapter)),
                 open: this.pickerOpen,
                 selectedKey: this.adapter?.model?.key || null,
             });
+            const searching = String(query || '').trim() !== '';
+
+            return {
+                ...grouped,
+                // At most three, those of the plan first; not while searching or filtering.
+                recommended: searching || filter ? [] : this.workflowAdapters()
+                    .filter(adapterRecommended)
+                    .sort((left, right) => Number(Boolean(right.model?.granted)) - Number(Boolean(left.model?.granted)))
+                    .slice(0, 3),
+            };
+        },
+
+        adapterLogo(adapter) {
+            return adapterLogo(adapter);
+        },
+
+        adapterBrand(adapter) {
+            return adapterBrand(adapter);
+        },
+
+        adapterTags(adapter) {
+            return adapterPlainTags(adapter, this.pickerConfig(adapter));
+        },
+
+        adapterIsNew(adapter) {
+            return adapterIsNew(adapter);
+        },
+
+        /** « ByteDance · July 2026 »: the maker and the release month, in the page's language. */
+        adapterByline(adapter) {
+            const released = adapterReleased(adapter);
+            const month = released
+                ? new Date(Number(released.slice(0, 4)), Number(released.slice(5, 7)) - 1, 1)
+                    .toLocaleDateString(document.documentElement.lang || undefined, { month: 'long', year: 'numeric' })
+                : '';
+
+            return [adapterBrand(adapter), month].filter(Boolean).join(' · ');
+        },
+
+        /** What the preview says the model accepts, in a sentence. */
+        adapterAccepts(adapter) {
+            const config = this.pickerConfig(adapter);
+            const count = referenceMax({ config });
+            const kinds = referenceKinds({ config });
+
+            if (!count) {
+                return __('A text');
+            }
+
+            if (kinds.length === 1 && kinds[0] === 'image') {
+                return count === 1
+                    ? __('A text, or a text and an image')
+                    : __('A text, then up to :count images').replace(':count', count);
+            }
+
+            return __('A text, then up to :count files (:kinds)')
+                .replace(':count', count)
+                .replace(':kinds', kinds.map(kindLabel).join(', ').toLowerCase());
+        },
+
+        adapterDuration(adapter) {
+            const seconds = adapterMaxDuration(this.pickerConfig(adapter));
+
+            return seconds > 0 ? __('Up to :count seconds').replace(':count', seconds) : '';
+        },
+
+        adapterSound(adapter) {
+            return adapterHasSound(adapter, this.pickerConfig(adapter));
         },
 
         /** The studio's own search, or the maker, line or version the row shows. */
@@ -607,7 +831,9 @@ export function studioModelPickerBindings() {
         },
 
         previousVersionsLabel(count) {
-            return __('Previous versions (:n)').replace(':n', count);
+            return count === 1
+                ? __('1 previous version')
+                : __(':n previous versions').replace(':n', count);
         },
 
         /** The side panel's model: the row under the pointer, else the selected one. */
