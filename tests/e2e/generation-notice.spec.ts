@@ -27,12 +27,14 @@ test.describe('generation notice', () => {
         });
 
         const id = '00000000-0000-4000-8000-000000000001';
+        // Every answer says the generation started a minute ago.
+        const startedAt = Math.floor(Date.now() / 1000) - 65;
         await page.route('**/api/ai/images', route => route.fulfill({
             status: 200,
             contentType: 'application/json',
             body: JSON.stringify({
                 id, object: 'image', state: 1, params: { prompt: 'bottle' },
-                output_file: null, output_files: [], created_at: Math.floor(Date.now() / 1000),
+                output_file: null, output_files: [], created_at: startedAt,
             }),
         }));
         // Every read says "running" until the Créations tab is closed: the
@@ -44,7 +46,7 @@ test.describe('generation notice', () => {
             contentType: 'application/json',
             body: JSON.stringify({
                 id, object: 'image', state: tabClosed ? 3 : 2, params: { prompt: 'bottle' }, meta: {}, input_files: [],
-                output_file: null, output_files: [], created_at: Math.floor(Date.now() / 1000),
+                output_file: null, output_files: [], created_at: startedAt,
             }),
         }));
 
@@ -65,11 +67,26 @@ test.describe('generation notice', () => {
             expect(await page.evaluate(`${data}.prompt`)).toBe('A perfume bottle on black sand');
         }).toPass({ timeout: 20_000 });
         await page.evaluate(`Alpine.store('workspace').total_credit_count = 1000000`);
+        // The box folds away once a creation opens: keep the studio's data by hand.
+        await page.evaluate(`window.__studio = ${data}`);
+        const studio = 'window.__studio';
         await page.locator('form button[type="submit"].size-8').click();
 
-        await expect.poll(() => page.evaluate(`${data}.activeTab`)).toBe('creations');
+        await expect.poll(() => page.evaluate(`${studio}.activeTab`)).toBe('creations');
         expect(await page.evaluate(() => (window as any).__notices)).toEqual([]);
-        await page.evaluate(`${data}.closeTab()`);
+
+        // Open, the running creation shows the time since its start (m:ss,
+        // whatever the language): over a minute, not a clock started at zero.
+        const running = {
+            id, object: 'image', state: 2, params: { prompt: 'bottle' }, meta: {}, input_files: [],
+            output_file: null, output_files: [], created_at: startedAt,
+        };
+        await page.evaluate(`${studio}.select(${JSON.stringify(running)})`);
+        await expect(page.locator('p.tabular-nums', { hasText: /\b[1-9]\d*:\d{2}\b/ })).toBeVisible({ timeout: 10_000 });
+
+        // Closed again: no preview follows the item any more, only the watcher.
+        await page.evaluate(`${studio}.preview = null`);
+        await page.evaluate(`${studio}.closeTab()`);
         tabClosed = true;
 
         // The watcher polls every 10 s, whichever tab is open.
