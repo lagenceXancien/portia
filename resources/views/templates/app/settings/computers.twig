@@ -145,7 +145,10 @@
 				{# What the Chat did there #}
 				<div class="flex flex-col gap-3">
 					<h3>{{ p__('heading', 'Activity') }}</h3>
-					<p class="text-sm text-content-dimmed" x-show="(activity[device.id] || []).length === 0">{{ __('Nothing yet.') }}</p>
+					{# x-if, not x-show: seen on the recette (25/11), the x-show here kept its first value once the list loaded. #}
+					<template x-if="(activity[device.id] || []).length === 0">
+						<p class="text-sm text-content-dimmed">{{ __('Nothing yet.') }}</p>
+					</template>
 					<div class="flex flex-col divide-y divide-line-dimmed">
 						<template x-for="entry in (activity[device.id] || [])" :key="entry.id">
 							<div class="flex flex-wrap gap-3 justify-between items-center py-2" data-testid="companion-activity">
