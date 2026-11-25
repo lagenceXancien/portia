@@ -102,7 +102,7 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
         // Any member writes a savoir-faire by talking (lot 7, 15/11), where Agents run.
         if ($this->makesSavoirFaire($message)) { yield SavoirFaireSheetTool::KEY => new SavoirFaireSheetTool(); }
         // The owner sets up a whole process by talking (lot 1, 15/11): one sheet, its Agents and method made with it.
-        if ($this->processSheets && $this->makesAgents($message)) { yield ProcessSheetTool::KEY => new ProcessSheetTool($this->processSheets); }
+        if ($this->processSheets && $this->makesProcesses($message)) { yield ProcessSheetTool::KEY => new ProcessSheetTool($this->processSheets); }
         $context = $this->context($message);
         if ($context === null) { return; }
 
@@ -516,6 +516,17 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
 
         return !$conversation->isTemporary() && $user instanceof UserEntity && $workspace->isShared()
             && $workspace->getOwner()->getId()->equals($user->getId()) && $this->profile->enabled((string) $workspace->getId());
+    }
+
+    /** The process sheet (20/11): the owner of a shared workspace, and whoever the owner allowed. */
+    private function makesProcesses(MessageEntity $message): bool
+    {
+        $conversation = $message->getConversation();
+        $workspace = $conversation->getWorkspace();
+        $user = $message->getUser() ?? $conversation->getUser();
+
+        return !$conversation->isTemporary() && $user instanceof UserEntity && $workspace->isShared()
+            && $this->agents->audience()->makesProcesses($workspace, $user) && $this->profile->enabled((string) $workspace->getId());
     }
 
     private function context(MessageEntity $message): ?array

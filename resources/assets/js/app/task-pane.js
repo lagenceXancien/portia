@@ -66,7 +66,8 @@ export function modelOf(task) {
         priority: task?.priority || 'normal',
         due_at: pickerValue(task?.due_at),
         remind_at: pickerValue(task?.remind_at),
-        assignee_id: task?.assignee?.id || '',
+        // Several people (24/11): everyone who has it, the assignee first.
+        assignee_ids: (task?.assignees?.length ? task.assignees : [task?.assignee]).filter(Boolean).map((person) => person.id),
     };
 }
 
@@ -79,7 +80,7 @@ export function payloadOf(model, origin) {
         priority: model.priority || 'normal',
         due_at: model.due_at || '',
         remind_at: model.remind_at || '',
-        assignee_id: model.assignee_id || null,
+        assignee_ids: [...(model.assignee_ids || [])],
     };
 }
 
@@ -224,7 +225,7 @@ export function taskPaneView() {
                 // A pane remembered from another visit has no task to show here.
                 window.sidebar.close();
             }
-            ['status', 'priority', 'due_at', 'remind_at', 'assignee_id'].forEach((field) => {
+            ['status', 'priority', 'due_at', 'remind_at', 'assignee_ids'].forEach((field) => {
                 this.$watch(`model.${field}`, () => this.save());
             });
         },
@@ -301,11 +302,25 @@ export function taskPaneView() {
                 });
         },
 
-        assigneeName() {
-            const person = this.assignees.find((candidate) => candidate.id === this.model.assignee_id)
-                || (this.task?.assignee?.id === this.model.assignee_id ? this.task.assignee : null);
+        /** The people who have the task, as the picker shows them: candidates first, then what the task knows. */
+        assigneePeople() {
+            const known = [...(this.task?.assignees || []), this.task?.assignee].filter(Boolean);
+            return (this.model.assignee_ids || [])
+                .map((id) => this.assignees.find((candidate) => candidate.id === id) || known.find((person) => person.id === id))
+                .filter(Boolean);
+        },
 
-            return person ? person.name || person.email || '' : '';
+        assigneeName() {
+            const people = this.assigneePeople();
+            if (people.length === 0) return '';
+            const first = people[0].name || people[0].email || '';
+            return people.length === 1 ? first : `${first} +${people.length - 1}`;
+        },
+
+        /** Ticks or unticks a person; a new array, so the watch saves it. */
+        toggleAssignee(id) {
+            const ids = this.model.assignee_ids || [];
+            this.model.assignee_ids = ids.includes(id) ? ids.filter((one) => one !== id) : [...ids, id];
         },
 
         async save() {
@@ -360,18 +375,21 @@ export function taskPaneView() {
             return [name, where].filter(Boolean).join(' · ');
         },
 
-        // The process behind the task, in its folder's « Processes » tab: switched to when the folder is the page.
-        showProcess() {
-            const folder = this.task?.folder_id;
-            // An Agent's task has no process to show (14/11): its work is in the folder's activity.
-            if (!folder || this.task?.metadata?.agent_mission) {
+        // The workflow behind the task (lot 11.4 of « Projets »): its conversation when I launched it, else the Chat.
+        async showProcess() {
+            // An Agent's task has no workflow to show (14/11): its work is in its conversation.
+            if (!this.task?.folder_id || this.task?.metadata?.agent_mission) {
                 return;
             }
-            if (window.location.pathname === `/app/work-folders/${folder}`) {
-                window.dispatchEvent(new CustomEvent('folder-panel', { detail: { panel: 'processes' } }));
-                return;
+            let href = '/app/chat';
+            try {
+                const data = (await api.get('/processes/runs/mine', {}, { errorHandler: false })).data;
+                const run = (data.runs || []).find((one) => one.id === this.task.metadata?.process_run);
+                if (run?.conversation_id && run.launcher_id === data.me) href = `/app/chat/${run.conversation_id}`;
+            } catch {
+                // The Chat's home lists it all the same.
             }
-            window.location.href = `/app/work-folders/${folder}?panel=processes`;
+            window.location.href = href;
         },
 
         async answer(action, extra = {}) {

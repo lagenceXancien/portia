@@ -395,6 +395,25 @@ final class ProcessTagsTest extends TestCase
         self::assertSame(['due_days' => 5, 'silent' => 'no', 'late_who' => ['type' => 'launcher', 'id' => null]], $client['config']);
     }
 
+    /**
+     * 19/11: the answer awaited is anyone's the process names, not only the client's: « [Réponse attendue : … ; de :
+     * l'assureur] » keeps whose; the old « Avis du client » still reads, with no one named.
+     */
+    public function testAnAnswerIsAwaitedFromWhoeverIsNamed(): void
+    {
+        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
+            [Processus : Devis assurance]
+            [Réponse attendue : Le tarif ; de : l'assureur ; délai : 7 jours ; si pas de réponse : refus]
+            [Avis du client : L'offre]
+            [Fin]
+            TEXT));
+        $nodes = array_column($checked['nodes'], null, 'label');
+        self::assertSame('client', $nodes['Le tarif']['type']);
+        self::assertSame(['from' => "l'assureur", 'due_days' => 7, 'silent' => 'refused'], $nodes['Le tarif']['config']);
+        self::assertSame('client', $nodes['L\'offre']['type']);
+        self::assertSame([], $nodes['L\'offre']['config']);
+    }
+
     /** 08/11: « [Phase : X ; délai : 10 jours ; si retard : @lanceur …] » keeps the phase's deadline. */
     public function testAPhaseDeadlineIsRead(): void
     {

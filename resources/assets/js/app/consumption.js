@@ -14,6 +14,8 @@ const KINDS = {
     composition: ['ti-music', () => __('Music')],
     speech: ['ti-microphone', () => __('Voice-overs')],
     transcription: ['ti-file-text', () => __('Transcriptions')],
+    source: ['ti-world', () => __('Web pages')],
+    presentation: ['ti-presentation', () => __('Presentations')],
 };
 
 /**
@@ -23,7 +25,7 @@ const KINDS = {
 const GROUPS = [
     { id: 'image', kinds: ['image'], label: () => __('Images') },
     { id: 'video', kinds: ['video'], label: () => __('Videos') },
-    { id: 'text', kinds: ['conversation', 'document', 'transcription'], label: () => __('Texts and conversations') },
+    { id: 'text', kinds: ['conversation', 'document', 'transcription', 'presentation'], label: () => __('Texts and conversations') },
     { id: 'sound', kinds: ['composition', 'speech'], label: () => __('Voice and music') },
     { id: 'agent', kinds: ['agent', 'routine'], label: () => __('Agents and Routines') },
 ];

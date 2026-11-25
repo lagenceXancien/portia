@@ -80,13 +80,11 @@ class WorkFolderResource implements JsonSerializable
             'client_profile' => $folder->isProjet() ? [
                 'id' => (string) $folder->getId(),
                 'name' => $folder->getName(),
-                'website' => $folder->getClientWebsite(),
-                'industry' => $folder->getClientIndustry(),
                 'summary' => $folder->getSummary(),
-                'primary_need' => $folder->getClientPrimaryNeed(),
                 'brand_kit' => \WorkFolder\Domain\ValueObjects\WorkFolderBrandKit::forScreen($folder->getBrandKit()),
             ] : null,
-            'href' => '/app/work-folders/' . (string) $folder->getId(),
+            // A team has no page since lot 10 of « Projets »: its section of the list.
+            'href' => ($folder->getType() === WorkFolderType::TEAM ? '/app/work-folders#team-' : '/app/work-folders/') . (string) $folder->getId(),
             'created_at' => new DateTimeResource($folder->getCreatedAt()),
             'updated_at' => new DateTimeResource($folder->getUpdatedAt()),
             'workspace' => $folder->getWorkspace()->getId(),

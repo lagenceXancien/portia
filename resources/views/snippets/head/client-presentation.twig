@@ -1,11 +1,14 @@
-{# The client presentation's controls in the head bar, before Share and
-   "…": save state, undo / redo, add a block, send to the client, the
-   client's comments and the published versions — V5 icon buttons, the
-   pickers and lists in `.menu`s. #}
+{# The client presentation's head bar (one menu per zone, Yves 24/11): the save state as a plain mark, the comments
+   (they count, so they stay apart), one main « Send », and everything else in the "…" menu
+   (head/client-presentation-actions.twig). The block picker and the history open from that menu, anchored here:
+   the menu sends `presentation-open` with 'blocks' or 'history'. #}
 {% set icon_button = 'flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content disabled:pointer-events-none disabled:opacity-40' %}
 
 <template x-if="item">
-  <div class="flex gap-1 items-center">
+  <div class="flex gap-1 items-center"
+    {# Opened on the next tick: the click that chose the entry would close it again (click.outside). #}
+    @presentation-open.window="setTimeout(() => { const ref = { blocks: $refs.presentationBlockMenu, history: $refs.presentationHistoryMenu }[$event.detail]; ref?.setAttribute('data-open', '') })"
+    @keydown.escape.window="$refs.presentationBlockMenu?.removeAttribute('data-open'); $refs.presentationHistoryMenu?.removeAttribute('data-open')">
     <span
       class="hidden justify-center items-center size-8 md:flex text-content-dimmed"
       :class="{ 'text-alert': isSaving, 'text-failure': ['{{ __('Loading error')|e('js') }}', '{{ __('Saving failed')|e('js') }}'].includes(saveLabel) }"
@@ -14,28 +17,18 @@
       <i class="text-xl ti" :class="isSaving ? 'ti-cloud-upload' : 'ti-cloud-check'"></i>
     </span>
 
-    <button type="button" class="{{ icon_button }}" aria-label="{{ __('Cancel') }}" @click="undo()" :disabled="!canUndo" x-tooltip.raw="{{ __('Cancel') }}">
-      <i class="text-xl ti ti-arrow-back-up"></i>
-    </button>
-
-    <button type="button" class="{{ icon_button }}" aria-label="{{ __('Redo change') }}" @click="redo()" :disabled="!canRedo" x-tooltip.raw="{{ __('Redo change') }}">
-      <i class="text-xl ti ti-arrow-forward-up"></i>
-    </button>
-
-    <div class="relative" x-show="can('edit')" x-data @click.outside="$refs.presentationBlockMenu.removeAttribute('data-open')">
-      <button type="button" class="{{ icon_button }}" aria-label="{{ __('Add a block') }}" @click="$refs.presentationBlockMenu.toggleAttribute('data-open')" x-tooltip.raw="{{ __('Add a block') }}">
-        <i class="ti ti-square-rounded-plus text-xl"></i>
-      </button>
-
-      <div class="menu w-[min(26rem,calc(100vw-2rem))] max-h-[72vh] whitespace-normal p-2" x-ref="presentationBlockMenu">
+    {# Click-outside sits on the menus themselves: their wrapper has no trigger, so no size, and Alpine ignores
+       an outside click for an element of zero size. #}
+    <div class="relative" x-show="can('edit')">
+      <div class="menu w-[min(26rem,calc(100vw-2rem))] max-h-[72vh] whitespace-normal p-2" x-ref="presentationBlockMenu" data-testid="presentation-block-menu" @click.outside="$el.removeAttribute('data-open')">
         <div class="mb-2">
           <div class="flex items-center gap-2 rounded-xl border border-line-dimmed px-3 py-2">
             <i class="ti ti-search text-content-dimmed"></i>
-            <input type="search" class="min-w-0 grow border-0 bg-transparent p-0 text-sm outline-none ring-0 placeholder:text-content-dimmed" x-model="assetQuery" placeholder="{{ __('Filter folder blocks') }}">
+            <input type="search" class="min-w-0 grow border-0 bg-transparent p-0 text-sm outline-none ring-0 placeholder:text-content-dimmed" x-model="assetQuery" placeholder="{{ __('Search the project') }}">
           </div>
         </div>
 
-        <div class="px-2 pb-2 pt-1 text-xs font-medium uppercase tracking-wide text-content-dimmed">{{ __('Folder assets') }}</div>
+        <div class="px-2 pb-2 pt-1 text-xs font-medium uppercase tracking-wide text-content-dimmed">{{ __('In the project') }}</div>
         <div class="grid gap-1">
           <template x-for="asset in filteredAssets" :key="asset.id">
             <button type="button" class="menu-item items-start whitespace-normal" @click="insertAssetFromPicker(asset)">
@@ -77,13 +70,26 @@
       </div>
     </div>
 
-    <button type="button" class="{{ icon_button }}" aria-label="{{ __('See it as the client will') }}" @click="previewAsClient()" x-tooltip.raw="{{ __('See it as the client will') }}">
-      <i class="text-xl ti ti-eye"></i>
-    </button>
-
-    <button x-show="can('publish')" type="button" class="{{ icon_button }}" aria-label="{{ __('Share presentation') }}" @click="openSharePanel()" x-tooltip.raw="{{ __('Share presentation') }}">
-      <i class="text-xl ti ti-send"></i>
-    </button>
+    <div class="relative">
+      <div class="w-80 whitespace-normal menu" x-ref="presentationHistoryMenu" data-testid="presentation-history-menu" @click.outside="$el.removeAttribute('data-open')">
+        <div class="px-4 py-2 font-semibold">{{ __('History') }}</div>
+        <ul>
+          <template x-for="version in history" :key="version.published_at">
+            <li>
+              <button
+                type="button"
+                class="flex-col items-start menu-item"
+                :class="can('edit') && historyVersionIsRestorable(version) ? 'cursor-pointer' : 'cursor-help opacity-75'"
+                @click="$refs.presentationHistoryMenu.removeAttribute('data-open'); restoreHistoryVersion(version)">
+                <span class="w-full truncate" x-text="version.title"></span>
+                <span class="text-xs text-content-dimmed" x-text="`${version.blocks || 0} blocs · ${version.published_at || ''}`"></span>
+              </button>
+            </li>
+          </template>
+        </ul>
+        <p x-show="history.length === 0" class="px-4 py-2 text-sm text-content-dimmed">{{ __('No published versions yet.') }}</p>
+      </div>
+    </div>
 
     <div class="relative" x-data @click.outside="$refs.presentationCommentsMenu.removeAttribute('data-open')">
       <button
@@ -180,35 +186,16 @@
           </template>
 
           <div x-show="comments.length === 0" class="px-1 py-2 text-sm text-content-dimmed">
-            {{ __('No client feedback yet.') }}
+            {{ __('No feedback yet.') }}
           </div>
         </div>
       </div>
     </div>
 
-    <div class="relative" x-data @click.outside="$refs.presentationHistoryMenu.removeAttribute('data-open')">
-      <button type="button" class="{{ icon_button }}" aria-label="{{ __('History') }}" @click="$refs.presentationHistoryMenu.toggleAttribute('data-open')" x-tooltip.raw="{{ __('History') }}">
-        <i class="text-xl ti ti-history"></i>
-      </button>
-
-      <div class="w-80 whitespace-normal menu" x-ref="presentationHistoryMenu">
-        <div class="px-4 py-2 font-semibold">{{ __('History') }}</div>
-        <ul>
-          <template x-for="version in history" :key="version.published_at">
-            <li>
-              <button
-                type="button"
-                class="flex-col items-start menu-item"
-                :class="can('edit') && historyVersionIsRestorable(version) ? 'cursor-pointer' : 'cursor-help opacity-75'"
-                @click="$refs.presentationHistoryMenu.removeAttribute('data-open'); restoreHistoryVersion(version)">
-                <span class="w-full truncate" x-text="version.title"></span>
-                <span class="text-xs text-content-dimmed" x-text="`${version.blocks || 0} blocs · ${version.published_at || ''}`"></span>
-              </button>
-            </li>
-          </template>
-        </ul>
-        <p x-show="history.length === 0" class="px-4 py-2 text-sm text-content-dimmed">{{ __('No published versions yet.') }}</p>
-      </div>
-    </div>
+    {# The one main button: what one does most here. #}
+    <button x-show="can('publish')" type="button" class="button button-sm h-8 ms-1" @click="openSharePanel()" data-testid="presentation-send">
+      <i class="ti ti-send"></i>
+      {{ p__('button', 'Send') }}
+    </button>
   </div>
 </template>

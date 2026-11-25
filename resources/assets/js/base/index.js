@@ -275,6 +275,9 @@ window.avataworkBaseReady = ensureInitialLazyDefinitions().catch((error) => {
     console.error('Unable to load lazy base components.', error);
 });
 observeLazyDefinitions();
+// Markup fetched later (the floating chat, 23/11) defines its elements before it goes in: an x-effect
+// calling $el.setContent() on a not yet defined <x-markdown> fails once and never runs again.
+window.avataworkDefineElements = ensureLazyDefinitionsForRoot;
 
 // Define shell singletons.
 window.modal = new ModalController();

@@ -29,6 +29,9 @@
             studio            Avatawork: 'image', 'video' or 'music' -- a
                               media studio, which gets the studio menu
                               (head/studio-switcher.twig) before the title.
+            menu_details, menu_new_tab, menu_rename, menu_tail
+                              Avatawork: false when the page's `actions` carry
+                              them in its own sections (one menu per zone).
             share, menu_button
                               Avatawork: false when the page draws its own
                               « Partager » and « … » (a project, lot 3 of
@@ -202,6 +205,8 @@
 			@scroll.window="closeMenu()"
 			@resize.window="closeMenu()">
 			<ul class="flex flex-col">
+				{# Avatawork (22/11): `menu_details: false` / `menu_new_tab: false` when the page shows them already. #}
+				{% if head_config.menu_details is not defined or head_config.menu_details is not same as(false) %}
 				<li>
 					<button type="button" class="menu-item" @click="togglePane('details')">
 						<i class="ti ti-info-circle"></i>
@@ -209,10 +214,12 @@
 						<kbd dir="ltr" x-text="shortcuts.hint('toggle_panel')"></kbd>
 					</button>
 				</li>
+				{% endif %}
 
 				{# Embedded in the chat's Canvas (02/10), the page is the Canvas document's own: its name is the
 				   document's, and it is not deleted from there. #}
-				{% if library_item and not embedded|default(false) %}
+				{# `menu_rename: false` when the page's own sections carry it (one menu per zone, 24/11). #}
+				{% if library_item and not embedded|default(false) and (head_config.menu_rename is not defined or head_config.menu_rename is not same as(false)) %}
 				<template x-if="canRename(menu)">
 					<li>
 						<button type="button" class="menu-item" @click="startRename(menu)">
@@ -237,50 +244,9 @@
 					{% include head_config.actions %}
 				{% endif %}
 
-				{% if library_item %}
-
-				{# Read state only means something for a finished item, so the
-				   entry is absent while one is generating or after it failed. #}
-				<template x-if="canToggleRead(menu) && $itemState.unread(menu.state)">
-					<li>
-						<button type="button" class="menu-item" @click="markReadFromMenu(menu)">
-							<i class="ti ti-circle-check"></i>
-							{{ p__('button', 'Mark as read') }}
-							<kbd dir="ltr" x-text="shortcuts.hint('item_read')"></kbd>
-						</button>
-					</li>
-				</template>
-
-				<template x-if="canToggleRead(menu) && !$itemState.unread(menu.state)">
-					<li>
-						<button type="button" class="menu-item" @click="markUnread(menu)">
-							<i class="ti ti-circle-dot"></i>
-							{{ p__('button', 'Mark as unread') }}
-							<kbd dir="ltr" x-text="shortcuts.hint('item_read')"></kbd>
-						</button>
-					</li>
-				</template>
-
-				<li>
-					<button type="button" class="menu-item" @click="openInNewTab(menu)">
-						<i class="ti ti-arrow-up-right"></i>
-						{{ p__('button', 'Open in new tab') }}
-						<kbd dir="ltr" x-text="shortcuts.hint('item_new_tab')"></kbd>
-					</button>
-				</li>
-
-				{# Avatawork: a tool with nothing to delete sets delete_modal: false. #}
-				{% if head_config.delete_modal and not embedded|default(false) %}
-				<template x-if="canRemove(menu)">
-					<li>
-						<button type="button" class="menu-item text-failure" @click="confirmRemove(menu)">
-							<i class="ti ti-trash"></i>
-							{{ p__('button', 'Delete') }}
-							<kbd dir="ltr" x-text="shortcuts.hint('item_delete')"></kbd>
-						</button>
-					</li>
-				</template>
-				{% endif %}
+				{# Read state, new tab, delete (head/item-tail.twig); a page with sub-menus carries them itself (menu_tail: false). #}
+				{% if library_item and (head_config.menu_tail is not defined or head_config.menu_tail is not same as(false)) %}
+					{% include "/snippets/head/item-tail.twig" with { with_new_tab: head_config.menu_new_tab is not defined or head_config.menu_new_tab is not same as(false) } %}
 				{% endif %}
 			</ul>
 		</div>

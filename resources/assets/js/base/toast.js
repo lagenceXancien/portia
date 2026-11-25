@@ -35,13 +35,18 @@ export class Toast extends HTMLElement {
         this.innerHTML = '';
 
         if (icon) {
+            // Design system V2: the state's colour on the icon only, on the anthracite toast.
+            let tone = '';
+
             if (icon == 'success') {
                 icon = 'ti ti-square-rounded-check-filled';
+                tone = 'text-success';
             } else if (icon == 'error') {
                 icon = 'ti ti-square-rounded-x-filled';
+                tone = 'text-failure';
             }
 
-            this.innerHTML = `<i class="text-2xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] delay-100 translate-y-2 rotate-45 opacity-0 group-data-open/toast:rotate-0 group-data-open/toast:translate-y-0 group-data-open/toast:opacity-100 ${icon}"></i>`
+            this.innerHTML = `<i class="text-[17px] ${tone} transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] delay-100 translate-y-2 rotate-45 opacity-0 group-data-open/toast:rotate-0 group-data-open/toast:translate-y-0 group-data-open/toast:opacity-100 ${icon}"></i>`
         }
 
         let el = document.createElement('div');
@@ -55,7 +60,7 @@ export class Toast extends HTMLElement {
         if (action?.label && typeof action.run === 'function') {
             const button = document.createElement('button');
             button.type = 'button';
-            button.className = 'font-semibold underline underline-offset-2 whitespace-nowrap ms-1';
+            button.className = 'font-semibold whitespace-nowrap ms-2 text-accent dark:text-button-content hover:opacity-80';
             button.textContent = action.label;
             button.addEventListener('click', (event) => {
                 event.stopPropagation();

@@ -220,9 +220,6 @@ class WorkFolderContextBuilder
                 'title' => 'Parent client context',
                 'text' => implode("\n", array_filter([
                     'Client: ' . ($company['name'] ?? ''),
-                    ($company['industry'] ?? null) ? 'Industry: ' . $company['industry'] : null,
-                    ($company['website'] ?? null) ? 'Website: ' . $company['website'] : null,
-                    ($company['primary_need'] ?? null) ? 'Primary need: ' . $company['primary_need'] : null,
                     $company['summary'] ?? null,
                 ])),
                 'score' => 70,
@@ -253,9 +250,6 @@ class WorkFolderContextBuilder
             'status' => $folder->getStatus()->value,
             'name' => $folder->getName(),
             'summary' => $folder->getSummary(),
-            'client_website' => $folder->getClientWebsite(),
-            'client_industry' => $folder->getClientIndustry(),
-            'client_primary_need' => $folder->getClientPrimaryNeed(),
             'created_at' => $this->dateTime($folder->getCreatedAt()),
             'updated_at' => $this->dateTime($folder->getUpdatedAt()),
         ];
@@ -483,10 +477,7 @@ class WorkFolderContextBuilder
             'company' => [
                 'id' => (string) $clientFolder->getId(),
                 'name' => $clientFolder->getName(),
-                'website' => $clientFolder->getClientWebsite(),
-                'industry' => $clientFolder->getClientIndustry(),
                 'summary' => $clientFolder->getSummary(),
-                'primary_need' => $clientFolder->getClientPrimaryNeed(),
             ],
         ];
     }

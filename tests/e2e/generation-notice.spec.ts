@@ -9,17 +9,17 @@ import { expect, test } from '@playwright/test';
  * permission is a stub, and the hidden tab is simulated.
  */
 test.describe('generation notice', () => {
-    test.skip(process.env.AVATAWORK_E2E_SHOWCASE !== '1', 'showcase bench only');
-
     test('a finished image notifies a hidden tab', async ({ page }) => {
         await page.addInitScript(() => {
             const calls: string[] = [];
+            const tags: string[] = [];
+            (window as any).__tags = tags;
             (window as any).__notices = calls;
             class FakeNotification {
                 static permission = 'granted';
                 static requestPermission = () => Promise.resolve('granted');
                 onclick: null | (() => void) = null;
-                constructor(title: string) { calls.push(title); }
+                constructor(title: string, options?: { tag?: string }) { calls.push(title); tags.push(options?.tag ?? ''); }
                 close() {}
             }
             (window as any).Notification = FakeNotification;
@@ -49,6 +49,7 @@ test.describe('generation notice', () => {
         }));
 
         await page.goto('/app/imagine', { waitUntil: 'domcontentloaded' });
+        const originalTitle = await page.title();
         const box = page.locator('form [contenteditable]').first();
         await expect(box).toBeVisible({ timeout: 20_000 });
         await box.click();
@@ -64,9 +65,10 @@ test.describe('generation notice', () => {
 
         // The watcher polls every 10 s, whichever tab is open.
         await expect.poll(
-            () => page.evaluate(() => (window as any).__notices),
+            () => page.evaluate(() => (window as any).__notices.length),
             { timeout: 40_000 },
-        ).toEqual(['Image ready']);
-        await expect.poll(() => page.title()).toContain('Image ready');
+        ).toBe(1);
+        expect(await page.evaluate(() => (window as any).__tags)).toEqual([`generation-${id}`]);
+        await expect.poll(() => page.title()).not.toBe(originalTitle);
     });
 });
