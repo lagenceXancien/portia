@@ -1729,9 +1729,11 @@ export function videoView() {
                 return;
             }
 
+            // Kling first, as before; Seedance 2.5 (25/11) when the plan gives no Kling O1.
             const adapter = this.preferredWorkflowAdapter('video.edit', [
                 'fal-ai/kling-video/o1/image-to-video',
                 'fal-ai/kling-video/o1/standard/image-to-video',
+                'bytedance/seedance-2.5',
             ]);
 
             if (!adapter) {

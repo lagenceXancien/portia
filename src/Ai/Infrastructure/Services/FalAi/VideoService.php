@@ -321,6 +321,12 @@ class VideoService implements VideoServiceInterface
 
             $this->assignMediaUrls($body, $urls, $input);
 
+            // Fields an input carries only once it is filled (25/11): Seedance 2.5 edits a video on its
+            // reference endpoint with `task: editing`, which must never go without the video to edit.
+            if (is_array($input['fixed'] ?? null) && $input['fixed'] !== []) {
+                $body = array_replace($body, $input['fixed']);
+            }
+
             if (isset($input['endpoint'])) {
                 $endpoint = $input['endpoint'];
             }

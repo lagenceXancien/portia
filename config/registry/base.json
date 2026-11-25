@@ -3494,7 +3494,8 @@
                             "reference_tag": "Image",
                             "reference_auto": true,
                             "label": "Images de référence",
-                            "short_label": "Images de référence"
+                            "short_label": "Images de référence",
+                            "workflows": ["video.create", "video.reference"]
                         },
                         "media_inputs": [
                             {
@@ -3505,13 +3506,29 @@
                                 "multiple": true,
                                 "limit": 10,
                                 "endpoint": "/bytedance/seedance-2.5/reference-to-video",
-                                "mime": ["video/mp4", "video/quicktime"]
+                                "mime": ["video/mp4", "video/quicktime"],
+                                "workflows": ["video.create", "video.reference"]
+                            },
+                            {
+                                "key": "video",
+                                "label": "Vidéo à modifier",
+                                "short_label": "Vidéo",
+                                "field": "video_urls",
+                                "multiple": true,
+                                "required": true,
+                                "limit": 1,
+                                "endpoint": "/bytedance/seedance-2.5/reference-to-video",
+                                "mime": ["video/mp4", "video/quicktime"],
+                                "fixed": { "task": "editing" },
+                                "pricing": { "output_follows_input": true, "bills_input": true, "factor": 0.6 },
+                                "workflows": ["video.edit"]
                             }
                         ],
                         "params": [
                             {
                                 "key": "aspect_ratio",
                                 "label": "Aspect Ratio",
+                                "workflows": ["video.create", "video.reference"],
                                 "options": [
                                     {
                                         "value": "auto",
@@ -3564,6 +3581,7 @@
                             {
                                 "key": "duration",
                                 "label": "Duration",
+                                "workflows": ["video.create", "video.reference"],
                                 "options": [
                                     {
                                         "value": "auto",
@@ -3693,7 +3711,19 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "family": "Seedance 2.5",
+                            "studios": [
+                                "video",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "video.create",
+                                "video.reference",
+                                "video.edit"
+                            ]
+                        }
                     }
                 },
                 {
