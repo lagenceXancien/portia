@@ -14,16 +14,23 @@
     --color-main: rgb(255, 255, 255);
 
     --color-content: rgb(63, 66, 70);
-    --color-content-dimmed: rgb(172, 174, 175);
+    /* Design system V2: secondary text darkened from 172 174 175 (2.3:1 on white) to
+       107 110 114 (5.2:1 on white, 4.7:1 on intermediate), readable for everyone. Placeholders and empty values keep
+       the lighter --color-content-super-dimmed. */
+    --color-content-dimmed: rgb(107, 110, 114);
     --color-content-super-dimmed: rgb(207, 208, 208);
 
     --color-line: rgb(227, 228, 228);
     --color-line-dimmed: rgb(245, 246, 246);
     --color-line-super-dimmed: rgb(250, 251, 251);
 
+    /* Design system V2: the faint edge of a field, inside its shadow. */
+    --color-field-ring: rgba(16, 24, 40, 0.07);
+    --color-field-ring-focus: rgba(16, 24, 40, 0.12);
+
     --color-intermediate: rgb(245, 246, 246);
     --color-intermediate-content: rgb(63, 66, 70);
-    --color-intermediate-content-dimmed: rgb(172, 174, 175);
+    --color-intermediate-content-dimmed: rgb(107, 110, 114);
 
     --color-button: rgb(63, 66, 70);
     --color-button-content: rgb(255, 255, 255);
@@ -59,6 +66,9 @@
     --color-line: rgb(96, 98, 101);
     --color-line-dimmed: rgb(63, 66, 70);
     --color-line-super-dimmed: rgb(44, 46, 49);
+
+    --color-field-ring: rgba(255, 255, 255, 0.10);
+    --color-field-ring-focus: rgba(255, 255, 255, 0.18);
 
     --color-intermediate: rgb(25, 26, 28);
     --color-intermediate-content: rgb(245, 246, 246);

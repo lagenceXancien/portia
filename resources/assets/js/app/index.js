@@ -18,12 +18,19 @@ import { workspaceKnowledgeCard, workspaceKnowledgePresentation } from './worksp
 import { agentAccess, adminAccessLog } from './agent-access.js';
 import { agentBuilder, agentSheetCard, agentSheetPane, ownedAgents } from './owned-agents.js';
 import { savoirFaireCard, savoirFaireList, savoirFairePane } from './savoir-faire.js';
+import { companionApproval } from './companion-approval.js';
+import { companionComputers } from './companion-computers.js';
+import { companionExplorer } from './companion-explorer.js';
+import { projectLocalFolders } from './project-local-folders.js';
 import { processSheetCard, processSheetPane } from './process-sheet.js';
+import { workflowCard } from './process-runs.js';
+import { waitingStore } from './chat-home.js';
 import { montageFrom, montagePick } from './montage.js';
 import { studioProjectStore } from './studio-project.js';
 import { sharePointSources, sharePointSourcePicker } from './sharepoint-sources.js';
 import {
     collectAlpineUsage,
+    componentNamesInMarkup,
     componentNamesRequiredBeforeStart,
     createComponentLoader,
     selectAlpineIslandRoots,
@@ -230,12 +237,16 @@ const alpineComponentLoaders = [
         load: () => import('./editor.js').then(({ editorView }) => editorView()),
     },
     {
-        names: ['projectsList', 'workFolderDetail', 'alertStop', 'folderTracking', 'folderProcesses', 'teamMembers', 'projectShare'],
+        names: ['projectsList', 'workFolderDetail', 'alertStop', 'folderProcesses', 'teamMembers', 'projectShare', 'presentationStart'],
         load: () => import('./work-folder.js').then(({ workFolderView }) => workFolderView()),
     },
     {
         names: ['myTasks'],
         load: () => import('./my-tasks.js').then(({ myTasksView }) => myTasksView()),
+    },
+    {
+        names: ['agentsWaiting', 'agentsAtWork'],
+        load: () => import('./agents-waiting.js').then(({ agentsWaitingView }) => agentsWaitingView()),
     },
     {
         names: ['taskPane'],
@@ -250,8 +261,8 @@ const alpineComponentLoaders = [
         load: () => import('./consumption.js').then(({ consumptionView }) => consumptionView()),
     },
     {
-        names: ['watchApp'],
-        load: () => import('./veille.js').then(({ watchView }) => watchView()),
+        names: ['routinesApp'],
+        load: () => import('./routines.js').then(({ routinesView }) => routinesView()),
     },
     {
         names: ['palette', 'navProjects'],
@@ -326,6 +337,8 @@ async function bootstrap() {
     Alpine.store('ownedAgents', ownedAgents());
     Alpine.store('agentSheet', agentSheetPane());
     Alpine.store('savoirFaire', savoirFairePane());
+    // What waits for me (lot 11.3 of « Projets »): the Chat's home and the sidebar's count read it.
+    Alpine.store('waiting', waitingStore());
     Alpine.store('processSheet', processSheetPane());
     // The project a Studio files its creations in (lot 2 of « Projets »).
     Alpine.store('studioProject', studioProjectStore());
@@ -333,11 +346,26 @@ async function bootstrap() {
     Alpine.data('agentBuilder', agentBuilder);
     Alpine.data('agentSheetCard', agentSheetCard);
     Alpine.data('savoirFaireCard', savoirFaireCard);
+    Alpine.data('companionApproval', companionApproval);
+    Alpine.data('companionComputers', companionComputers);
+    Alpine.data('companionExplorer', companionExplorer);
+    Alpine.data('projectLocalFolders', projectLocalFolders);
     Alpine.data('processSheetCard', processSheetCard);
+    Alpine.data('workflowCard', workflowCard);
     Alpine.data('savoirFaireList', savoirFaireList);
     montagePick();
     Alpine.start();
     window.Alpine = Alpine;
+    // Markup fetched later (the floating chat, 23/11): its on-demand components load first, then it goes in.
+    window.avataworkInsertMarkup = async (element, html) => {
+        const parsed = document.createElement('template');
+        parsed.innerHTML = html;
+        await Promise.all([
+            loadAlpineComponents(componentNamesInMarkup(html)),
+            window.avataworkDefineElements?.(parsed.content),
+        ]);
+        element.innerHTML = html;
+    };
 
     await Promise.all([
         loadLocaleCatalog(),

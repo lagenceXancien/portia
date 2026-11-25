@@ -1,17 +1,37 @@
 {# « À faire » (lot 3 of « Projets », 18/11): one line adds a task, its words giving the date and the priority; the
    open tasks by date, the done ones folded under. A task opens in the card on the right, which edits the rest. #}
-<section class="flex flex-col gap-2 min-w-0 max-w-3xl" x-show="activePanel === 'todo'" data-testid="project-todo">
-	{# The processes under way, whose panel stays until the Chat runs them. #}
-	<div class="flex flex-col gap-2" x-data="folderProcesses(folder.id)" x-show="currentRuns().length > 0">
+<section class="flex flex-col gap-2 min-w-0 max-w-3xl" x-show="activePanel === 'todo'" x-init="loadRunChats()" data-testid="project-todo">
+	{# The workflows under way (lot 11.4 of « Projets », screen 21): they advance in the Chat, where they are followed;
+	   a project launches nothing. #}
+	<div class="flex flex-col gap-2" x-data="folderProcesses(folder.id)" x-show="currentRuns().length > 0 || agents.length > 0">
 		<template x-for="entry in currentRuns().map((run) => ({ run, state: progress(run) }))" :key="entry.run.id">
-			<button type="button" class="flex gap-3 items-center px-4 py-3 text-sm text-start box hover:border-line" @click="activePanel = 'processes'" data-testid="folder-overview-run">
-				<i class="text-lg ti ti-sitemap text-content-dimmed"></i>
+			<a class="flex gap-3 items-center px-4 py-3 text-sm box hover:border-line hover:no-underline" data-testid="folder-overview-run"
+				:href="chatHref(entry.run)">
+				<i class="text-lg ti ti-route text-content-dimmed"></i>
 				<span class="min-w-0 truncate grow">
-					<span class="font-medium" x-text="entry.run.name"></span>
-					<span class="text-content-dimmed" x-text="' · ' + `{{ __('Step :current of :total')|e('js') }}`.replace(':current', Math.min(entry.state.done + 1, entry.state.total)).replace(':total', entry.state.total)"></span>
+					<span x-text="`{{ __('The process :name advances in the Chat')|e('js') }}`.replace(':name', entry.run.name)"></span>
+					<span class="text-content-dimmed" x-text="' · ' + `{{ __(':done of :total')|e('js') }}`.replace(':done', entry.state.done).replace(':total', entry.state.total)"></span>
 				</span>
-				<span class="text-xs font-semibold shrink-0">{{ p__('button', 'See the detail') }}</span>
-			</button>
+				<span class="hidden gap-0.5 items-center sm:flex" aria-hidden="true">
+					<template x-for="item in entry.state.items" :key="item.node.id">
+						<i class="block w-3.5 h-1 rounded-full" :class="['done', 'skipped'].includes(item.step?.status) ? 'bg-content' : (['active', 'blocked'].includes(item.step?.status) ? 'bg-accent/60' : 'bg-line')"></i>
+					</template>
+				</span>
+				<span class="text-xs font-semibold shrink-0"
+					>{{ p__('button', 'See the conversation') }}</span>
+			</a>
+		</template>
+		{# The Agents at work on it (22/11): one line each, for whoever reads the project; the plan stays in the Chat. #}
+		<template x-for="line in agents" :key="line.mission_id">
+			<a class="flex gap-3 items-center px-4 py-3 text-sm box hover:border-line hover:no-underline" data-testid="project-agent-line"
+				:href="agentHref(line)">
+				<i class="text-lg ti ti-sparkles text-content-dimmed"></i>
+				<span class="min-w-0 truncate grow">
+					<span x-text="(line.waiting ? `{{ __('The Agent :name waits for an answer on this project')|e('js') }}` : `{{ __('The Agent :name works on this project')|e('js') }}`).replace(':name', line.agent)"></span>
+					<span class="text-content-dimmed" x-show="line.total > 0" x-text="' · ' + `{{ __(':done of :total')|e('js') }}`.replace(':done', line.done).replace(':total', line.total)"></span>
+				</span>
+				<span class="text-xs font-semibold shrink-0">{{ p__('button', 'See the conversation') }}</span>
+			</a>
 		</template>
 	</div>
 
@@ -35,7 +55,7 @@
 
 	<template x-for="group in taskGroups()" :key="group.key">
 		<div class="flex flex-col">
-			<h3 class="flex gap-1.5 px-1 pt-4 pb-1.5 text-xs font-semibold text-content-dimmed">
+			<h3 class="flex gap-1.5 px-2.5 pt-4 pb-1.5 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">
 				<span x-text="group.label"></span>
 				<span class="font-normal" x-text="group.tasks.length"></span>
 			</h3>

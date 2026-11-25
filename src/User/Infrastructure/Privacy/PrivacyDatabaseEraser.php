@@ -45,6 +45,7 @@ final class PrivacyDatabaseEraser
         'comfy_desktop_device',
         'comfy_document',
         'comfy_execution',
+        'companion_action',
         'composio_connection',
         'composio_execution',
         'contact',
@@ -92,7 +93,6 @@ final class PrivacyDatabaseEraser
         'visual_studio_migration',
         'visual_studio_project',
         'voice',
-        'watch',
         'web_ingestion_job',
         'web_monitor',
         'work_folder',
@@ -181,6 +181,10 @@ final class PrivacyDatabaseEraser
 
                 foreach (
                     [
+                        'companion_action',
+                        'companion_project_folder',
+                        'companion_device',
+                        'companion_pairing',
                         'editor_document_session',
                         'conversation_generation_run',
                         'federated_identity',

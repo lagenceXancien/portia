@@ -34,9 +34,6 @@ class UpdateWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
             'name' => 'string',
             'summary' => 'string',
             'status' => 'string|in:active,archived',
-            'website' => 'sometimes|nullable|string',
-            'industry' => 'sometimes|nullable|string',
-            'primary_need' => 'sometimes|nullable|string',
             'brand_kit' => 'sometimes|nullable|array',
         ]);
 
@@ -53,18 +50,6 @@ class UpdateWorkFolderRequestHandler extends WorkFoldersApi implements RequestHa
 
         if (property_exists($payload, 'status') && $payload->status) {
             $folder->setStatus(WorkFolderStatus::from($payload->status));
-        }
-
-        if (property_exists($payload, 'website')) {
-            $folder->setClientWebsite($payload->website ?: null);
-        }
-
-        if (property_exists($payload, 'industry')) {
-            $folder->setClientIndustry($payload->industry ?: null);
-        }
-
-        if (property_exists($payload, 'primary_need')) {
-            $folder->setClientPrimaryNeed($payload->primary_need ?: null);
         }
 
         // A client's brand kit (t13): colors, fonts, signature, legal lines, tone, files.

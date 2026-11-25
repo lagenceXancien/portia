@@ -141,6 +141,15 @@ export function studioProjectStore() {
   };
 }
 
+/**
+ * Files a creation made elsewhere (the Editor, the Visual Studio) in a project, as « Ranger » does: the move is
+ * previewed then confirmed, so its access and its credits follow it, not a bare link (« Projets », 19/11).
+ */
+export async function fileInProject(itemId, folderId) {
+  const preview = (await api.post(`/access/library_item/${itemId}/move-preview`, { folder_id: folderId }, { errorHandler: false })).data;
+  await api.post(`/access/library_item/${itemId}/move`, { folder_id: folderId, fingerprint: preview.fingerprint }, { errorHandler: false });
+}
+
 /** What a Studio adds to what it sends: the chosen project (and « Style du projet » when on), or nothing. */
 export function studioProjectField(store) {
   if (!store?.id) return {};

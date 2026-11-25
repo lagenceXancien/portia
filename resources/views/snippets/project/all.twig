@@ -36,9 +36,6 @@
 				{% endfor %}
 			</div>
 
-			{% if can_create %}
-				{% include "/snippets/project/add-menu.twig" %}
-			{% endif %}
 		</div>
 	</template>
 
@@ -61,8 +58,11 @@
 		</template>
 	</ul>
 
-	<ul class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5" x-show="visibleCards().length > 0">
-		<template x-for="card in visibleCards()" :key="card.key">
+	{# My computers' folders filed in this project, personal (24/11). #}
+	{% include "/snippets/project/local-folders.twig" %}
+
+	<ul class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5" x-show="creationCards().length > 0">
+		<template x-for="card in creationCards()" :key="card.key">
 			<li class="relative group" x-data>
 				<a :href="card.href || null" class="flex flex-col p-1 h-full box hover:border-line" data-testid="project-card"
 					:draggable="card.movable ? 'true' : 'false'" @dragstart="dragCard(card, $event)" @dragend="dragEnd()" @click="clickCard(card, $event)"
@@ -99,6 +99,24 @@
 			</li>
 		</template>
 	</ul>
+
+	{# The conversations of the project: a compact list under what was made, not grey tiles among the creations. #}
+	<section class="flex flex-col gap-1" x-show="conversationCards().length > 0" data-testid="project-conversations">
+		<h3 class="px-2.5 pt-2 pb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('heading', 'Conversations') }} · <span x-text="conversationCards().length"></span></h3>
+		<ul class="flex flex-col gap-0.5">
+			<template x-for="card in conversationCards()" :key="card.key">
+				<li>
+					<a :href="card.href || null" class="flex gap-3 items-center px-2.5 h-11 rounded-[10px] hover:bg-intermediate" data-testid="project-conversation"
+						:draggable="card.movable ? 'true' : 'false'" @dragstart="dragCard(card, $event)" @dragend="dragEnd()" @click="clickCard(card, $event)"
+						:class="isSelected(card) ? 'bg-intermediate' : ''">
+						<i class="text-base ti ti-message-dots text-content-dimmed"></i>
+						<span class="text-sm font-medium truncate grow" x-text="card.title"></span>
+						<span class="text-xs whitespace-nowrap text-content-dimmed" x-text="cardDay(card.at)"></span>
+					</a>
+				</li>
+			</template>
+		</ul>
+	</section>
 
 	<p class="py-2 text-sm text-content-dimmed" x-show="!projectIsEmpty() && projectCards().length > 0 && visibleCards().length === 0">{{ __('Nothing of this kind in this project yet.') }}</p>
 

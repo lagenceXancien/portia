@@ -44,14 +44,18 @@ describe('access scope controls', () => {
     expect(sharePanel).not.toContain('item.visibility');
   });
 
-  it('lays the scopes out as V5 audience rows', () => {
-    // One `.box` row per situation with its Select button, as in V5's
-    // audience modal; roles are picked from a `.menu`, with their hint.
-    expect(sharePanel).toContain('class="flex gap-4 items-center box group"');
-    expect(sharePanel).toContain('text-xs text-content-dimmed" x-text="choice.hint"');
-    expect(sharePanel).toContain('@click="setScope(choice.id)"');
+  it('reads as one logic: the people with access, then the general access', () => {
+    // Yves 24/11 (« deux approches vivent ici »): no « Only you / People you invite » cards beside the member
+    // picker any more. The owner and the invited people are listed; one menu says whether the workspace has it too.
+    expect(sharePanel).toContain("p__('heading', 'People with access')");
+    expect(sharePanel).toContain("p__('heading', 'General access')");
+    expect(sharePanel).toContain('setGeneral(true)');
+    expect(sharePanel).toContain('setGeneral(false)');
+    expect(sharePanel).not.toContain('x-for="choice in scopeChoices()"');
     expect(sharePanel).toContain('x-text="roleHint(role)"');
     expect(sharePanel).toContain('class="menu w-72"');
+    // Transferring is rare and irreversible: folded away.
+    expect(sharePanel).toContain('<details class="group/transfer"');
   });
 
   it('keeps every helper and warning line in the modal at the same description size', () => {
@@ -65,7 +69,6 @@ describe('access scope controls', () => {
     // The revoke warning: V5 has no `warning` token; the line stays a
     // text-xs description with an `alert` glyph.
     expect(sharePanel).not.toContain('text-warning');
-    expect(sharePanel).toContain('text-xs text-content-dimmed" x-show="choice.id === \'PRIVATE\'');
   });
 
   it('never injects a translated string straight into an Alpine attribute', () => {
