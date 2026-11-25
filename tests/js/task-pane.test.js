@@ -24,17 +24,19 @@ describe('task card (lot 1, 09/11)', () => {
             priority: 'high',
             due_at: '1794412800',
             remind_at: '',
-            assignee_id: 'u1',
+            assignee_ids: ['u1'],
         });
         expect(modelOf(null).status).toBe('todo');
     });
 
     it('sends back the meeting link with the text, and nobody as null', () => {
         const origin = { label: 'Réunion de lancement', href: '/app/transcriber/abc' };
-        const payload = payloadOf({ ...modelOf(task), assignee_id: '', title: '  Valider  ' }, origin);
+        const payload = payloadOf({ ...modelOf(task), assignee_ids: [], title: '  Valider  ' }, origin);
         expect(payload.title).toBe('Valider');
         expect(payload.description).toBe('[Réunion de lancement](/app/transcriber/abc)\n\nVérifier le budget.');
-        expect(payload.assignee_id).toBeNull();
+        expect(payload.assignee_ids).toEqual([]);
+        // Several people (24/11): everyone who has it, the assignee first.
+        expect(modelOf({ ...task, assignees: [{ id: 'u1' }, { id: 'u2' }] }).assignee_ids).toEqual(['u1', 'u2']);
     });
 
     it('saves nothing when the card is opened: what it read is what it would send', () => {

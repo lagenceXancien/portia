@@ -87,6 +87,9 @@
    of its button. */
 .menu.create-menu {
   @apply start-0 end-auto p-2 w-[380px] rounded-zone;
+  /* Never taller than the screen (Yves, 23/11): it scrolls within. */
+  max-height: calc(100dvh - 5rem);
+  overflow-y: auto;
 }
 
 /* Navigation V2, lot 2.4: from the phone's bar the menu opens upward,

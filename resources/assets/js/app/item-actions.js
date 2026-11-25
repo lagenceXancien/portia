@@ -252,10 +252,13 @@ export function itemActions() {
                 ? `right:${this.menuX}px;left:auto`
                 : `left:${this.menuX}px;right:auto`;
 
+            // Never taller than the room it opens into (one menu per zone, 24/11): it scrolls within.
+            const room = `max-height:${Math.max(200, window.innerHeight - this.menuY - 16)}px;overflow-y:auto`;
+
             // Above the page's own layers (the chat composer, sticky bars).
             return this.menuUp
-                ? `position:fixed;z-index:50;${x};bottom:${this.menuY}px;top:auto;margin:0 0 0.25rem 0`
-                : `position:fixed;z-index:50;${x};top:${this.menuY}px;margin:0.25rem 0 0 0`;
+                ? `position:fixed;z-index:50;${x};bottom:${this.menuY}px;top:auto;margin:0 0 0.25rem 0;${room}`
+                : `position:fixed;z-index:50;${x};top:${this.menuY}px;margin:0.25rem 0 0 0;${room}`;
         },
 
         // Actions ------------------------------------------------------------

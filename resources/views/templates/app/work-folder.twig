@@ -7,6 +7,8 @@
 
 {# A folder is a V5 tool page: the head bar carries its title and actions,
    the Details pane its profile, the content column its sections as tabs. #}
+{# « Discuss » and « Details » left the head bar (Yves, 23/11, one menu per zone): Discuss is the first entry of
+   « Create », Details is in its « This project ». #}
 {% set head = {
 	item_url: 'app/work-folders',
 	access_type: 'work_folder',
@@ -16,7 +18,6 @@
 	actions: '/snippets/head/work-folder.twig',
 	share: false,
 	menu_button: false,
-	buttons: '/snippets/head/work-folder-buttons.twig',
 	uuid: false,
 	menu_details: false,
 	menu_new_tab: false,
@@ -153,6 +154,8 @@
 		{% include "/snippets/project/consumption-modal.twig" %}
 		{% include "/snippets/project/style-modal.twig" %}
 		{% include "/snippets/project/picker-modal.twig" %}
+		{# The computer's explorer, for « Add › A folder of my computer » (24/11). #}
+		{% include "/snippets/companion/explorer.twig" %}
 		{# Confided to a team from « Partager »: the header says so. #}
 		<div class="hidden" @project-share-moved.window="reloadFolder()"></div>
 
