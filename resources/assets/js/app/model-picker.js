@@ -630,8 +630,24 @@ export function pickerLines(adapters, options = {}) {
     const open = new Set([...(options.open || []), ...brands]);
     const grouped = groupPickerAdapters(adapters, { ...options, open });
 
+    const selectedKey = options.selectedKey ?? null;
+    // One row per family (25/11): its newest card leads, every other one, a
+    // variant of the same version (Hailuo H3 beside H3 Max) or an older
+    // version, folds under it.
     const lines = grouped.groups
-        .flatMap(group => group.lines.map(line => ({ ...line, brand: group.label })))
+        .flatMap(group => group.lines.map(line => {
+            const cards = [...line.current, ...line.previous];
+            const others = cards.slice(1);
+
+            return {
+                ...line,
+                brand: group.label,
+                current: cards.slice(0, 1),
+                previous: others,
+                previousSelected: selectedKey !== null && others.some(adapter => adapter.model?.key === selectedKey),
+            };
+        }))
+        .filter(line => line.current.length)
         .sort((left, right) => right.released.localeCompare(left.released)
             || left.label.localeCompare(right.label, 'fr'));
 
@@ -832,8 +848,8 @@ export function studioModelPickerBindings() {
 
         previousVersionsLabel(count) {
             return count === 1
-                ? __('1 previous version')
-                : __(':n previous versions').replace(':n', count);
+                ? __('1 other version')
+                : __(':n other versions').replace(':n', count);
         },
 
         /** The side panel's model: the row under the pointer, else the selected one. */
@@ -845,10 +861,10 @@ export function studioModelPickerBindings() {
         openSelectedGroups() {
             const open = new Set(this.pickerOpen);
 
-            this.groupedWorkflowAdapters('').groups.filter(group => group.selected).forEach(group => {
-                open.add(group.key);
-                group.lines.filter(line => line.previousSelected).forEach(line => open.add(line.previousKey));
-            });
+            // The selected model folded under its family's lead: that family opens.
+            this.groupedWorkflowAdapters('').lines
+                .filter(line => line.previousSelected)
+                .forEach(line => open.add(line.previousKey));
 
             this.pickerOpen = open;
         },

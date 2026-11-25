@@ -104,7 +104,7 @@ async function type(input, text) {
 }
 
 describe('the studios\' « Choose a model » window', () => {
-    it('shows every maker at once, the newest line first, its older versions folded', async () => {
+    it('shows one row per family, the newest first, its other versions folded under it', async () => {
         const { studio } = await mount();
         studio.adapter = null;
         await Alpine.nextTick();
@@ -113,6 +113,8 @@ describe('the studios\' « Choose a model » window', () => {
         expect(document.querySelector('[data-model-group]')).toBeNull();
         expect(rowKeys()).toContain('kling/v4');
         expect(rowKeys()).not.toContain('fal-ai/kling-video/v3/pro');
+        // Hailuo H3 is a variant of the same family as H3 Max: one row, not two.
+        expect(rowKeys().filter(key => key.startsWith('minimax/h3'))).toHaveLength(1);
         expect(row('kling/v4').querySelector('[data-model-byline]').textContent).toMatch(/^Kuaishou · /);
 
         // Newest line first: nothing comes before a line released in October 2026.
@@ -120,7 +122,7 @@ describe('the studios\' « Choose a model » window', () => {
         expect(released(rowKeys()[0]) >= released('kling/v4')).toBe(true);
 
         const previous = row('kling/v4').closest('[data-model-line]').querySelector('[data-model-previous]');
-        expect(previous.textContent.trim()).toMatch(/^\d+ previous versions$/);
+        expect(previous.textContent.trim()).toMatch(/^\d+ other versions$/);
         previous.click();
         await Alpine.nextTick();
 
@@ -137,12 +139,14 @@ describe('the studios\' « Choose a model » window', () => {
     });
 
     it('says what a model takes in plain words, never « Refs »', async () => {
-        await mount();
+        const { search } = await mount();
 
         expect(document.querySelector('[data-model-all]').textContent).not.toMatch(/Refs|No refs/);
-        // A start and an end image are not two references (Hailuo H3).
+        // A start and an end image are not two references (Hailuo H3, folded under H3 Max).
+        await type(search, 'hailuo');
         expect(tags('minimax/h3')).toContain('Start and end images');
         expect(tags('minimax/h3').join(' ')).not.toMatch(/Up to 2 images/);
+        await type(search, '');
         // Seedance 2.5 makes the sound with the picture.
         expect(tags('bytedance/seedance-2.5')).toContain('Sound included');
         // Three facts at most per row.

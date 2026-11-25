@@ -53016,3 +53016,10 @@ msgstr "Un texte, ou un texte et une image"
 
 msgid "A text, then up to :count images"
 msgstr "Un texte, puis jusqu'à :count images"
+
+# Studios : fenêtre « Choisir un modèle », Design V2 (25/11).
+msgid "1 other version"
+msgstr "1 autre version"
+
+msgid ":n other versions"
+msgstr ":n autres versions"
