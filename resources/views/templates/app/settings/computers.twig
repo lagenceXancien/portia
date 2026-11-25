@@ -123,7 +123,7 @@
 								<span class="shrink-0 text-xs text-content-dimmed" x-show="hasRule(device, folder)">· {{ __('writes without asking') }}</span>
 							</div>
 							<button type="button" class="shrink-0 button button-outline button-sm" @click="removeFolder(device, folder)" :disabled="!!asking[device.id]">
-								{{ p__('button', 'Remove') }}
+								{{ p__('button', 'Take back') }}
 							</button>
 						</div>
 					</template>
@@ -136,7 +136,7 @@
 						<div class="flex gap-3 justify-between items-center" data-testid="companion-rule">
 							<p class="text-sm truncate" x-text="`{{ __('Write files in « :folder »')|e('js') }}`.replace(':folder', rule.label)"></p>
 							<button type="button" class="shrink-0 button button-outline button-sm" @click="removeRule(device, rule)" :disabled="!!asking[device.id]">
-								{{ p__('button', 'Remove') }}
+								{{ p__('button', 'Take back') }}
 							</button>
 						</div>
 					</template>
@@ -150,7 +150,13 @@
 						<template x-for="entry in (activity[device.id] || [])" :key="entry.id">
 							<div class="flex flex-wrap gap-3 justify-between items-center py-2" data-testid="companion-activity">
 								<div class="min-w-0 grow basis-60">
-									<p class="text-sm truncate" x-text="entry.summary || entry.path"></p>
+									<p class="text-sm truncate" :title="entry.path" x-text="entry.summary || ({
+										list_folder: '{{ __('List')|e('js') }}',
+										read_file: '{{ __('Reading')|e('js') }}',
+										write_file: '{{ __('Writing')|e('js') }}',
+										run_command: '{{ __('Command')|e('js') }}',
+										add_folder: '{{ __('Folder added')|e('js') }}',
+									}[entry.kind] || '') + ' · ' + (entry.path.split(/[\\/]/).filter(Boolean).pop() || entry.path)"></p>
 									<p class="text-xs text-content-dimmed">
 										<span x-text="when(entry.created_at)"></span> ·
 										<span x-text="{
