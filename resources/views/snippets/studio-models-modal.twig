@@ -122,13 +122,16 @@
 
 							{# Sana's grouping (#289): the maker, its lines, the newest version first, the older ones folded. #}
 							<template x-for="group in picker.groups" :key="group.key">
-								<div class="flex flex-col pt-2 first:pt-0" :data-model-group="group.key">
-									<div class="flex gap-2 items-center py-1.5 px-2.5 text-sm font-semibold">
+								<div class="flex flex-col border-b last:border-b-0 border-line-dimmed" :data-model-group="group.key">
+									<button type="button" class="flex gap-2.5 items-center py-2.5 px-2.5 w-full text-sm font-semibold rounded-xl text-start hover:bg-line-dimmed" :aria-expanded="group.open" :disabled="(query || '').trim() !== ''" @click="togglePickerGroup(group.key)">
 										<x-avatar :mask="adapterLogo(group.lines[0].current[0] || group.lines[0].previous[0])" class="contain avatar-sm shrink-0" aria-hidden="true"></x-avatar>
 										<span x-text="group.label"></span>
 										<span class="text-xs font-normal text-content-dimmed" x-text="group.count"></span>
-									</div>
+										<i class="ms-auto ti text-content-dimmed" :class="group.open ? 'ti-chevron-up' : 'ti-chevron-down'" aria-hidden="true"></i>
+									</button>
 
+									<template x-if="group.open">
+									<div class="flex flex-col pb-2">
 									<template x-for="line in group.lines" :key="line.key">
 										<div class="flex flex-col" :data-model-line="line.key">
 											<template x-if="group.lines.length > 1 || line.label !== group.label">
@@ -157,6 +160,8 @@
 												</div>
 											</template>
 										</div>
+									</template>
+									</div>
 									</template>
 								</div>
 							</template>

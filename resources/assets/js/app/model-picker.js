@@ -621,14 +621,11 @@ export function pickerFilters(adapters, configOf = adapter => adapter?.model?.co
 }
 
 /**
- * Sana's grouping (#289) as it is: maker, then line, the newest version
- * first, the older ones folded. Design V2 only opens every maker, so nothing
- * has to be unfolded to be seen.
+ * Sana's grouping (#289) as it is: each maker an accordion, then its lines,
+ * the newest version first, the older ones folded.
  */
 export function pickerLines(adapters, options = {}) {
-    const brands = new Set(adapters.map(adapter => `brand:${adapterBrand(adapter)}`));
-
-    return groupPickerAdapters(adapters, { ...options, open: new Set([...(options.open || []), ...brands]) });
+    return groupPickerAdapters(adapters, options);
 }
 
 const OPEN_GROUPS_KEY = 'studio.models.open';
@@ -681,10 +678,14 @@ export function studioModelPickerBindings() {
 
         groupedWorkflowAdapters(query = this.query) {
             const filter = this.pickerFilterOptions().find(option => option.key === this.pickerFilter);
+            // A filter, like a search, opens the makers it finds.
+            const open = filter
+                ? new Set([...this.pickerOpen, ...this.workflowAdapters().map(adapter => `brand:${adapterBrand(adapter)}`)])
+                : this.pickerOpen;
             const grouped = pickerLines(this.workflowAdapters(), {
                 query,
                 matches: adapter => this.pickerMatches(query, adapter) && (!filter || filter.test(adapter)),
-                open: this.pickerOpen,
+                open,
                 selectedKey: this.adapter?.model?.key || null,
             });
             const searching = String(query || '').trim() !== '';
@@ -834,6 +835,7 @@ export function studioModelPickerBindings() {
             const open = new Set(this.pickerOpen);
 
             this.groupedWorkflowAdapters('').groups.filter(group => group.selected).forEach(group => {
+                open.add(group.key);
                 group.lines.filter(line => line.previousSelected).forEach(line => open.add(line.previousKey));
             });
 

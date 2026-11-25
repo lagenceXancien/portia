@@ -104,17 +104,23 @@ async function type(input, text) {
 }
 
 describe('the studios\' « Choose a model » window', () => {
-    it('keeps Sana\'s grouping, every maker open: its lines, the newest version first, the older ones folded', async () => {
+    it('keeps Sana\'s grouping as accordions: the maker, its lines, the newest version first, the older ones folded', async () => {
         const { studio } = await mount();
         studio.adapter = null;
         await Alpine.nextTick();
 
-        // The maker is a section, open without a click.
-        expect(document.querySelector('[data-model-group="brand:Kuaishou"]')).not.toBeNull();
+        // Nothing remembered, nothing selected in Kuaishou: the maker is closed.
+        const kuaishou = document.querySelector('[data-model-group="brand:Kuaishou"] > button');
+        expect(kuaishou.getAttribute('aria-expanded')).toBe('false');
+        expect(rowKeys()).not.toContain('kling/v4');
+
+        kuaishou.click();
+        await Alpine.nextTick();
+
         expect(rowKeys()).toContain('kling/v4');
         // Kling 3 is an older version: folded.
         expect(rowKeys()).not.toContain('fal-ai/kling-video/v3/pro');
-        expect(row('kling/v4').closest('[data-model-group]').dataset.modelGroup).toBe('brand:Kuaishou');
+        expect(JSON.parse(window.localStorage.getItem('studio.models.open'))).toEqual(['brand:Kuaishou']);
 
         const previous = row('kling/v4').closest('[data-model-line]').querySelector('[data-model-previous]');
         expect(previous.textContent.trim()).toMatch(/^[0-9]+ previous versions$/);
@@ -122,8 +128,6 @@ describe('the studios\' « Choose a model » window', () => {
         await Alpine.nextTick();
 
         expect(rowKeys()).toContain('fal-ai/kling-video/v3/pro');
-        // The opened versions are remembered for the next visit.
-        expect(JSON.parse(window.localStorage.getItem('studio.models.open'))).toEqual([previous.closest('[data-model-line]').dataset.modelLine + '#previous']);
     });
 
     it('puts the models the administrator recommends first, three at most', async () => {
@@ -141,7 +145,7 @@ describe('the studios\' « Choose a model » window', () => {
         await type(search, 'hailuo');
         expect(tags('minimax/h3')).toContain('Start and end images');
         expect(tags('minimax/h3').join(' ')).not.toMatch(/Up to 2 images/);
-        await type(search, '');
+        await type(search, 'seedance');
         // Seedance 2.5 makes the sound with the picture.
         expect(tags('bytedance/seedance-2.5')).toContain('Sound included');
         // Three facts at most per row.
@@ -189,7 +193,8 @@ describe('the studios\' « Choose a model » window', () => {
     });
 
     it('shows in the preview what the model accepts, its length and its cost', async () => {
-        await mount();
+        const { search } = await mount();
+        await type(search, 'kling');
 
         row('kling/v4').dispatchEvent(new MouseEvent('mouseenter'));
         await Alpine.nextTick();
@@ -270,6 +275,8 @@ describe('the studios\' « Choose a model » window', () => {
         useStorage({ getItem: blocked, setItem: blocked, removeItem: blocked });
 
         const { studio } = await mount();
+        document.querySelector('[data-model-group="brand:Kuaishou"] > button').click();
+        await Alpine.nextTick();
 
         expect(rowKeys()).toContain('kling/v4');
         // Alpine would swallow a throw from the click: the toggle itself must not throw.
