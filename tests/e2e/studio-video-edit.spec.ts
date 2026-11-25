@@ -54,9 +54,12 @@ test.describe('Seedance 2.5 edits a video', () => {
         await studio(page);
 
         // The Edit tool lists Seedance 2.5, beside Kling.
-        const editModels = await page.evaluate(`${data}.grantedWorkflowAdapters('video.edit').map(a => a.model.key)`) as string[];
+        const editModels = await page.evaluate(`${data}.adapters.filter(a => ${data}.adapterMatchesWorkflow(a, 'video.edit')).map(a => a.model.key)`) as string[];
         expect(editModels).toContain('bytedance/seedance-2.5');
         expect(editModels.some(key => key.includes('kling-video/o1'))).toBe(true);
+
+        // The bench's plan grants every model it enables (the runner enables Kling O1 Pro and Seedance 2.5).
+        expect(await page.evaluate(`${data}.grantedWorkflowAdapters('video.edit').map(a => a.model.key)`)).toContain('bytedance/seedance-2.5');
 
         await page.evaluate(`${data}.selectWorkflow('video.edit')`);
         await page.evaluate(`${data}.selectModel('bytedance/seedance-2.5', { keepWorkflow: true })`);

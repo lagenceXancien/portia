@@ -374,6 +374,10 @@ final class CostCalculatorTest extends TestCase
         self::assertEqualsWithDelta(648.0, $estimate($reference), 0.0001);
         // Named without being given, the edit zone changes nothing either.
         self::assertEqualsWithDelta(648.0, $estimate(['source_video_target' => 'media:video', 'input_seconds' => 8.0]), 0.0001);
+        // fal ignores a duration asked beside the video to edit: the source's length still wins.
+        self::assertEqualsWithDelta(207.36, $estimate($edit + ['duration' => '30']), 0.0001);
+        // A source of unknown length is held as long as the longest output, and billed twice: 30 s + 30 s, at 0.6.
+        self::assertEqualsWithDelta(777.6, $estimate(['source_video_id' => 'generated', 'source_video_target' => 'media:video']), 0.0001);
     }
 
     public function testTheSeedance25CardPricesAnEditOnItsSource(): void

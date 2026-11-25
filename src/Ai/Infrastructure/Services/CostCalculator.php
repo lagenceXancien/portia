@@ -336,9 +336,11 @@ class CostCalculator
         // source video fills says so (`pricing`), so a 8 s retouch is no longer held at the longest 30 s.
         $sourcePricing = self::sourceInputPricing($found['model'] ?? [], $params ?? []);
         $sourceSeconds = self::seconds($params['input_seconds'] ?? null);
+        // fal ignores a duration asked beside the video to edit: the source's length wins when it is known.
+        $follows = $sourcePricing !== null && ($sourcePricing['output_follows_input'] ?? false);
         $seconds = ($found['model']['type'] ?? null) === 'video'
-            ? self::seconds($params['duration'] ?? null)
-                ?? ($sourcePricing !== null && ($sourcePricing['output_follows_input'] ?? false) ? $sourceSeconds : null)
+            ? ($follows ? $sourceSeconds : null)
+                ?? self::seconds($params['duration'] ?? null)
                 ?? self::longest($found['model'])
             : null;
         if ($seconds !== null) {
@@ -411,13 +413,15 @@ class CostCalculator
 
     /**
      * The source's seconds join the output's (fal bills both), then the factor fal applies to a video given.
+     * A source of unknown length (unreadable, or not on the CDN) is held as long as the output: the worst case,
+     * never below what the longest duration alone reserved.
      *
      * @param array{bills_input?:bool,factor?:float} $pricing
      */
     private static function withSource(float $amount, float $seconds, ?float $sourceSeconds, array $pricing): float
     {
-        if (($pricing['bills_input'] ?? false) && $sourceSeconds !== null) {
-            $amount *= ($seconds + $sourceSeconds) / $seconds;
+        if ($pricing['bills_input'] ?? false) {
+            $amount *= ($seconds + ($sourceSeconds ?? $seconds)) / $seconds;
         }
 
         return $amount * (float) ($pricing['factor'] ?? 1);
