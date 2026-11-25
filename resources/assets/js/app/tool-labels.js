@@ -64,6 +64,8 @@ export const TOOLS = {
     meeting_transcript: tool('ti-text-recognition', __('Read the transcript'), __('Reading the transcript...')),
     editor_document_edit: tool('ti-file-pencil', __('Edited the document'), __('Editing the document...'), 'summary'),
     side_discussion_context: tool('ti-messages', __('Retrieved source conversation'), __('Reading the source conversation...')),
+    // Portia on the person's computer (24/11): what it reached is a path, or a command's folder.
+    on_my_computer: tool('ti-device-laptop', __('On your computer'), __('Waiting for your computer...'), 'path'),
 };
 
 /**
