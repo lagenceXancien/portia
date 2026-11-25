@@ -51,6 +51,7 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
             'due_at' => 'sometimes|nullable|string',
             'remind_at' => 'sometimes|nullable|string',
             'assignee_id' => 'sometimes|nullable|uuid',
+            'assignee_ids' => 'sometimes|array',
             'sort_order' => 'sometimes|integer',
             'metadata' => 'sometimes|array',
         ]);
@@ -98,8 +99,10 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
             $task->setRemindAt($this->date($payload->remind_at, 'remind_at'));
         }
 
-        $before = (string) $task->getAssignee()?->getId();
-        if ($this->assignees !== null && property_exists($payload, 'assignee_id')) {
+        $before = array_map(static fn (UserEntity $person): string => (string) $person->getId(), $task->getAssignees());
+        if ($this->assignees !== null && property_exists($payload, 'assignee_ids')) {
+            $task->setAssignees($this->assignees->resolveMany($payload->assignee_ids, $task->getFolder()));
+        } elseif ($this->assignees !== null && property_exists($payload, 'assignee_id')) {
             $task->setAssignee($this->assignees->resolve($payload->assignee_id, $task->getFolder()));
         }
 
@@ -121,8 +124,13 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
         if (!$wasDone && $task->getStatus() === WorkFolderTaskStatus::DONE) {
             $this->missionEvents?->taskCompleted($task);
         }
-        if ((string) $task->getAssignee()?->getId() !== $before) {
-            $this->notices?->assigned($task, $user);
+        // Only those just given it are told (several people on a task, 24/11).
+        $added = array_values(array_filter(
+            $task->getAssignees(),
+            static fn (UserEntity $person): bool => !in_array((string) $person->getId(), $before, true),
+        ));
+        if ($added !== []) {
+            $this->notices?->assigned($task, $user, $added);
         }
         // A process step's task done: its process moves on now, not at the next minute (trou n°13).
         $this->processes?->taskChanged($task);
@@ -169,6 +177,13 @@ class UpdateWorkFolderTaskRequestHandler extends WorkFolderTaskObjectsApi implem
         }
         if (property_exists($payload, 'assignee_id') && (string) $payload->assignee_id !== (string) $task->getAssignee()?->getId()) {
             throw new ValidationException(__('Only the person asked answers this approval.'), 'assignee_id');
+        }
+        // Several people (24/11): an Agent's approval still belongs to the one person it asked.
+        if (property_exists($payload, 'assignee_ids')) {
+            $ids = array_map('strval', is_array($payload->assignee_ids) ? $payload->assignee_ids : []);
+            if ($ids !== [(string) $task->getAssignee()?->getId()]) {
+                throw new ValidationException(__('Only the person asked answers this approval.'), 'assignee_ids');
+            }
         }
         if (property_exists($payload, 'metadata')) {
             throw new ValidationException(__('Only the person asked answers this approval.'), 'metadata');

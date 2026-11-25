@@ -52619,3 +52619,299 @@ msgstr "Ce projet"
 
 msgid "Studio tools"
 msgstr "Outils du studio"
+
+msgctxt "heading"
+msgid "My projects"
+msgstr "Mes projets"
+
+msgctxt "heading"
+msgid "Teams"
+msgstr "Équipes"
+
+msgid "Shared by :name"
+msgstr "Partagé par :name"
+
+msgid "someone"
+msgstr "quelqu’un"
+
+msgctxt "nav"
+msgid "My computers"
+msgstr "Mes ordinateurs"
+
+msgctxt "nav"
+msgid "Let the Chat work in folders on your computer"
+msgstr "Laisser le Chat travailler dans des dossiers de votre ordinateur"
+
+msgctxt "title"
+msgid "My computers"
+msgstr "Mes ordinateurs"
+
+msgctxt "heading"
+msgid "My computers"
+msgstr "Mes ordinateurs"
+
+msgctxt "heading"
+msgid "Linked computers"
+msgstr "Ordinateurs reliés"
+
+msgctxt "heading"
+msgid "What Portia may do on your computer"
+msgstr "Ce que Portia peut faire sur votre ordinateur"
+
+msgctxt "button"
+msgid "Link this computer"
+msgstr "Relier cet ordinateur"
+
+msgctxt "button"
+msgid "Unlink"
+msgstr "Délier"
+
+msgid "Unlink this computer? The Chat will no longer reach it, and the app on it will ask to be linked again."
+msgstr "Délier cet ordinateur ? Le Chat ne pourra plus l’atteindre, et l’application vous demandera de le relier à nouveau."
+
+msgid "The computer is unlinked."
+msgstr "L’ordinateur est délié."
+
+msgid "The computer is linked. You can go back to the Portia app on it."
+msgstr "L’ordinateur est relié. Vous pouvez revenir à l’application Portia sur cet ordinateur."
+
+msgid "The link was refused. Nothing was shared with that computer."
+msgstr "Le lien a été refusé. Rien n’a été partagé avec cet ordinateur."
+
+msgid "This code is unknown or has expired. Start again from the Portia app on your computer."
+msgstr "Ce code est inconnu ou a expiré. Recommencez depuis l’application Portia sur votre ordinateur."
+
+msgid "Online"
+msgstr "En ligne"
+
+msgid "No folder authorized yet"
+msgstr "Aucun dossier autorisé pour l’instant"
+
+msgid "Link « :name » to your account?"
+msgstr "Relier « :name » à votre compte ?"
+
+msgid "Check that this code is the one shown in the Portia app on your computer. If it is not, refuse."
+msgstr "Vérifiez que ce code est bien celui affiché dans l’application Portia sur votre ordinateur. Sinon, refusez."
+
+msgid "With the Portia app installed on your computer, the Chat can read, sort and write files in the folders you choose there, and run commands for you."
+msgstr "Avec l’application Portia installée sur votre ordinateur, le Chat peut lire, ranger et écrire des fichiers dans les dossiers que vous y choisissez, et lancer des commandes pour vous."
+
+msgid "No computer linked yet. Install the Portia app on your Windows computer, then choose « Relier à Portia » in it."
+msgstr "Aucun ordinateur relié pour l’instant. Installez l’application Portia sur votre ordinateur Windows, puis choisissez « Relier à Portia »."
+
+msgid "Only the folders you add in the app. Nothing else on the computer can be reached."
+msgstr "Seulement les dossiers que vous ajoutez dans l’application. Rien d’autre sur l’ordinateur n’est accessible."
+
+msgid "Every write and every command waits for your « Autoriser » on the computer."
+msgstr "Chaque écriture et chaque commande attend votre « Autoriser » sur l’ordinateur."
+
+msgid "Unlinking here, or in the app, stops everything at once."
+msgstr "Délier ici, ou dans l’application, arrête tout aussitôt."
+
+msgid "File them when you like"
+msgstr "Rangez-les quand vous voulez"
+
+msgctxt "heading"
+msgid "People with access"
+msgstr "Personnes ayant accès"
+
+msgctxt "heading"
+msgid "General access"
+msgstr "Accès général"
+
+msgid "Only the people above"
+msgstr "Seulement les personnes ci-dessus"
+
+msgid "Only the people listed above can open it."
+msgstr "Seules les personnes listées ci-dessus peuvent l’ouvrir."
+
+msgid "On your computer"
+msgstr "Sur votre ordinateur"
+
+msgid "Waiting for your computer..."
+msgstr "En attente de votre ordinateur…"
+
+msgid "Your approval is needed"
+msgstr "Votre accord est demandé"
+
+msgid "Run a command"
+msgstr "Lancer une commande"
+
+msgid "Hide the detail"
+msgstr "Masquer le détail"
+
+msgid "See the content"
+msgstr "Voir le contenu"
+
+msgid "See the command"
+msgstr "Voir la commande"
+
+msgid "Or answer on your computer."
+msgstr "Ou répondez sur votre ordinateur."
+
+msgid "A command is approved on your computer only: the Portia app is asking you there."
+msgstr "Une commande s’autorise uniquement sur votre ordinateur : l’application Portia vous le demande là-bas."
+
+msgid "This request is no longer waiting for an answer."
+msgstr "Cette demande n’attend plus de réponse."
+
+msgctxt "button"
+msgid "Always for this folder"
+msgstr "Toujours pour ce dossier"
+
+msgctxt "button"
+msgid "For this conversation (1 h)"
+msgstr "Pour cette conversation (1 h)"
+
+msgid "Without an answer within 2 minutes, it is refused."
+msgstr "Sans réponse dans les 2 minutes, c’est refusé."
+
+msgid "The folder is added."
+msgstr "Le dossier est ajouté."
+
+msgid "The computer did not answer. Check that the Portia app is running on it."
+msgstr "L’ordinateur n’a pas répondu. Vérifiez que l’application Portia y est lancée."
+
+msgid "Undo this write? The file goes back to what it was before, or is removed if it was new."
+msgstr "Annuler cette écriture ? Le fichier revient à son état d’avant, ou est supprimé s’il était nouveau."
+
+msgid "The write is undone."
+msgstr "L’écriture est annulée."
+
+msgctxt "heading"
+msgid "Authorized folders"
+msgstr "Dossiers autorisés"
+
+msgctxt "button"
+msgid "Add a folder"
+msgstr "Ajouter un dossier"
+
+msgid "Choose the folder in the window that opened on your computer."
+msgstr "Choisissez le dossier dans la fenêtre ouverte sur votre ordinateur."
+
+msgid "No folder yet. The Chat can only work in the folders you add."
+msgstr "Aucun dossier pour l’instant. Le Chat ne peut travailler que dans les dossiers que vous ajoutez."
+
+msgid "writes without asking"
+msgstr "écritures sans demander"
+
+msgctxt "heading"
+msgid "Allowed without asking"
+msgstr "Autorisé sans demander"
+
+msgid "Write files in « :folder »"
+msgstr "Écrire des fichiers dans « :folder »"
+
+msgid "Undone"
+msgstr "Annulé"
+
+msgid "No answer"
+msgstr "Sans réponse"
+
+msgctxt "button"
+msgid "Show"
+msgstr "Afficher"
+
+msgid "Only the folders you pick on the computer. Nothing else on it can be reached."
+msgstr "Seulement les dossiers que vous choisissez sur l’ordinateur. Rien d’autre n’y est accessible."
+
+msgid "Every write and every command waits for your approval in the Chat, unless you allowed it here."
+msgstr "Chaque écriture et chaque commande attend votre accord dans le Chat, sauf si vous l’avez autorisée ici."
+
+msgid "Allow this write on your computer?"
+msgstr "Autoriser cette écriture sur votre ordinateur ?"
+
+msgid "Allow this command on your computer?"
+msgstr "Autoriser cette commande sur votre ordinateur ?"
+
+msgid "Let Portia work in this folder?"
+msgstr "Laisser Portia travailler dans ce dossier ?"
+
+msgid "Your computer"
+msgstr "Votre ordinateur"
+
+msgid "No folder inside."
+msgstr "Aucun dossier à l’intérieur."
+
+msgid "Asking your computer..."
+msgstr "Demande à votre ordinateur…"
+
+msgctxt "button"
+msgid "Authorize this folder"
+msgstr "Autoriser ce dossier"
+
+msgid "A folder of my computer"
+msgstr "Un dossier de mon ordinateur"
+
+msgid "Choose the computer"
+msgstr "Choisissez l’ordinateur"
+
+msgid "No computer is online. Start the Portia app on your computer, or link one on"
+msgstr "Aucun ordinateur en ligne. Lancez l’application Portia sur votre ordinateur, ou reliez-en un dans"
+
+msgid "This folder is not authorized on the computer yet."
+msgstr "Ce dossier n’est pas encore autorisé sur l’ordinateur."
+msgid "The folder is in the project."
+msgstr "Le dossier est dans le projet."
+
+msgid "The folder could not be added to the project."
+msgstr "Le dossier n’a pas pu être ajouté au projet."
+
+msgid "Your computer did not answer. Is it on?"
+msgstr "Votre ordinateur n’a pas répondu. Est-il allumé ?"
+
+msgid "This folder is no longer authorized on :computer."
+msgstr "Ce dossier n’est plus autorisé sur :computer."
+
+msgid "Turn on :computer to open it."
+msgstr "Allumez :computer pour l’ouvrir."
+
+msgid "Remove from the project"
+msgstr "Retirer du projet"
+
+msgid "Remove from the project (it stays authorized on the computer)"
+msgstr "Retirer du projet (il reste autorisé sur l’ordinateur)"
+
+msgid "This folder is empty."
+msgstr "Ce dossier est vide."
+
+msgid "Only the first files are shown."
+msgstr "Seuls les premiers fichiers sont affichés."
+
+msgid "Only you see this folder: it is on your computer. Ask the Chat of the project to read or write in it."
+msgstr "Vous seul voyez ce dossier : il est sur votre ordinateur. Demandez au Chat du projet d’y lire ou d’y écrire."
+
+
+msgid "An Agent or a folder"
+msgstr "Un Agent ou un dossier"
+
+msgid "To work with a folder in a project, open the project, then Create › Add › « A folder of my computer »."
+msgstr "Pour travailler avec un dossier dans un projet, ouvrez le projet, puis Créer › Ajouter › « Un dossier de mon ordinateur »."
+
+msgid "See my projects"
+msgstr "Voir mes projets"
+
+msgid "In the project « :name »"
+msgstr "Dans le projet « :name »"
+
+msgctxt "button"
+msgid "Take back"
+msgstr "Retirer"
+
+msgid "List"
+msgstr "Liste"
+
+msgid "Reading"
+msgstr "Lecture"
+
+msgid "Writing"
+msgstr "Écriture"
+
+msgid "Command"
+msgstr "Commande"
+
+msgid "Folder added"
+msgstr "Dossier ajouté"
+
+msgid "Filter the folders"
+msgstr "Filtrer les dossiers"
