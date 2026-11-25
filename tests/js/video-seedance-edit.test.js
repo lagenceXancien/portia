@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -68,5 +68,63 @@ describe('Seedance 2.5 in the Edit tool', () => {
         expect(config.media_inputs.some(input => input.fixed)).toBe(false);
         expect(config.params.map(param => param.key)).toEqual(['aspect_ratio', 'resolution', 'duration', 'generate_audio']);
         expect(config.frames).toBeTruthy();
+    });
+});
+
+// The studio itself, for the Edit action of an open creation.
+vi.mock('../../resources/assets/js/app/last-used.js', () => ({
+    lastUsed: { getLastUsed: vi.fn(() => null), setLastUsed: vi.fn() },
+}));
+
+import Alpine from 'alpinejs';
+import { videoView } from '../../resources/assets/js/app/video.js';
+
+function studioOn(adapters, preview) {
+    Alpine.data.mockClear();
+    videoView();
+
+    const [, factory] = Alpine.data.mock.calls.at(-1);
+    const studio = factory(null, [], null);
+    studio.workflow = 'all';
+    studio.adapters = adapters;
+    studio.adapter = adapters[0];
+    studio.preview = preview;
+    studio.$nextTick = callback => callback();
+    studio.$refs = {};
+    studio.selectModel = vi.fn(key => { studio.adapter = studio.findAdapter(key); });
+
+    return studio;
+}
+
+const finished = { id: 'vid-1', model: 'some/other-model', state: 3, output_file: { url: 'https://cdn.test/v.mp4' } };
+const kling = { model: { ...card('fal-ai/kling-video/o1/image-to-video'), granted: true } };
+
+describe('the Edit action of an open creation', () => {
+    beforeAll(() => {
+        // The action puts the studio's address back: a bare window is enough.
+        vi.stubGlobal('window', { location: { href: 'http://portia.test/app/video/vid-1' }, history: { pushState: vi.fn() } });
+    });
+    afterAll(() => vi.unstubAllGlobals());
+
+    it('keeps Kling O1 Pro first when the plan gives it', () => {
+        const studio = studioOn([adapter, kling], finished);
+
+        studio.actionEdit();
+
+        expect(studio.workflow).toBe('video.edit');
+        expect(studio.selectModel).toHaveBeenCalledWith('fal-ai/kling-video/o1/image-to-video', { keepWorkflow: true });
+        expect(studio.sourceVideo?.id).toBe('vid-1');
+    });
+
+    it('falls back to Seedance 2.5 before another edit model when the plan gives no Kling O1', () => {
+        // Bria (background removal) is granted and listed first: without the fallback, it would be picked.
+        const bria = { model: { ...card('bria/video/background-removal/v3'), granted: true } };
+        const studio = studioOn([bria, adapter, { model: { ...kling.model, granted: false } }], finished);
+
+        studio.actionEdit();
+
+        expect(studio.workflow).toBe('video.edit');
+        expect(studio.selectModel).toHaveBeenCalledWith('bytedance/seedance-2.5', { keepWorkflow: true });
+        expect(studio.sourceVideo?.id).toBe('vid-1');
     });
 });

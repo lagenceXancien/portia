@@ -376,6 +376,8 @@ final class CostCalculatorTest extends TestCase
         self::assertEqualsWithDelta(648.0, $estimate(['source_video_target' => 'media:video', 'input_seconds' => 8.0]), 0.0001);
         // fal ignores a duration asked beside the video to edit: the source's length still wins.
         self::assertEqualsWithDelta(207.36, $estimate($edit + ['duration' => '30']), 0.0001);
+        // A video uploaded into the edit zone, rather than picked from the Library, is priced the same way.
+        self::assertEqualsWithDelta(207.36, $estimate(['media_video' => ['a file'], 'input_seconds' => 8.0]), 0.0001);
         // A source of unknown length is held as long as the longest output, and billed twice: 30 s + 30 s, at 0.6.
         self::assertEqualsWithDelta(777.6, $estimate(['source_video_id' => 'generated', 'source_video_target' => 'media:video']), 0.0001);
     }
@@ -399,5 +401,8 @@ final class CostCalculatorTest extends TestCase
 
         self::assertEqualsWithDelta(648.0, $calc->estimate('bytedance/seedance-2.5')->value, 0.0001);
         self::assertEqualsWithDelta(207.36, $calc->estimate('bytedance/seedance-2.5', params: $edit)->value, 0.0001);
+        // The same source as a reference video in « Créer » keeps the create price.
+        $reference = ['source_video_target' => 'media:reference_videos'] + $edit;
+        self::assertEqualsWithDelta(648.0, $calc->estimate('bytedance/seedance-2.5', params: $reference)->value, 0.0001);
     }
 }
