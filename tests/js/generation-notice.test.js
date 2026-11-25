@@ -168,6 +168,10 @@ describe('the end of a generation', () => {
         // A template showing it again starts it again.
         elapsed(Date.now() / 1000);
         expect(vi.getTimerCount()).toBe(1);
+
+        // The clock registered here must not be the one a later test finds.
+        vi.clearAllTimers();
+        Alpine.magic.mockClear();
     });
 
     it('says a failure did not complete', () => {
