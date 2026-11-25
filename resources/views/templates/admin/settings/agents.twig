@@ -109,7 +109,8 @@
 				<h2>{{ __('Base of the workspaces’ Agents') }}</h2>
 				<p class="text-sm text-content-dimmed">{{ __('The workspaces make their own Agents and choose everything about them, within their plan. What they never see is set here once, per engine: where their Agents run and the tools every one of them gets.') }}</p>
 			</div>
-			<form class="flex flex-col gap-4 p-4 box" @submit.prevent="saveBase()">
+			<form class="flex flex-col gap-4 p-4 box" @submit.prevent="{% if admin_can_write() %}saveBase(){% endif %}">
+				{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
 				<template x-for="engine in [{id:'anthropic_managed_agents',name:'Claude'},{id:'openai_agents',name:'OpenAI'}]" :key="engine.id">
 					<div class="flex flex-col gap-2" x-show="clientBase[engine.id]">
 						<label class="text-sm font-medium" :for="'base-env-' + engine.id" x-text="engine.name"></label>
@@ -137,10 +138,12 @@
 					</div>
 				</template>
 				<div class="flex justify-end">
+					{% if admin_can_write() %}
 					<button type="submit" class="button button-sm" :disabled="savingBase || !baseLoaded" :processing="savingBase">
 						{% include "/snippets/spinner.twig" %}
 						{{ p__('button', 'Save') }}
 					</button>
+					{% endif %}
 				</div>
 			</form>
 		</section>
