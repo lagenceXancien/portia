@@ -1485,6 +1485,45 @@ export function modelParamBindings() {
                 || (entry.slot.referenceTag ? `@${entry.slot.referenceTag}${entry.index + 1}` : entry.slot.shortLabel);
         },
 
+        /**
+         * The expanded row's caption, in the thumbnail's tooltip: a held
+         * reference adds « Not sent » on the next line, then why, in that
+         * same box (#268). The tooltip keeps line breaks (whitespace-pre-line).
+         */
+        referenceItemTooltip(entry) {
+            const label = this.referenceItemLabel(entry);
+
+            return entry.item.held
+                ? [label, __('Not sent'), this.referenceHeldReason(entry.slot)].join('\n')
+                : label;
+        },
+
+        /**
+         * A held chip of the collapsed pile gives its reason alone: the pile's
+         * own « Images » tooltip steps aside while the pointer is on the chip,
+         * and comes back when it moves on to the rest of the pile (#268).
+         */
+        pauseReferencePileTooltip(event, paused) {
+            const pile = event.currentTarget.closest('button');
+            const tooltip = pile?.__x_tippy;
+
+            if (!tooltip) {
+                return;
+            }
+
+            if (paused) {
+                tooltip.disable();
+
+                return;
+            }
+
+            tooltip.enable();
+
+            if (event.relatedTarget instanceof Node && pile.contains(event.relatedTarget)) {
+                tooltip.show();
+            }
+        },
+
         previewReference(entry) {
             window.preview?.open(entry.item.file || {
                 src: this.referenceItemUrl(entry.item),

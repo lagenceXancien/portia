@@ -3,11 +3,16 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// A1 (#227) : une référence que le modèle courant n'enverra pas porte, en bas
-// de sa vignette, l'étiquette « Non envoyée », lisible malgré le grisé, et son
-// infobulle dit pourquoi (limite 1, limite n, zone absente du modèle). Les
-// vrais gabarits Twig sont montés par le vrai Alpine, avec le vrai plugin
-// d'infobulles, sur le vrai Studio Image et le vrai Studio Vidéo.
+// A1 (#227), décision de la propriétaire sur #268 : une référence que le
+// modèle courant n'enverra pas garde une seule boîte de légende. Son texte
+// (Reference, Source, nom de la zone) reçoit une seconde ligne « Non envoyée »,
+// sans étiquette à part. L'infobulle qui dit pourquoi (limite 1, limite n, zone
+// absente du modèle) vient de toute la vignette. Dans le panneau des options
+// la boîte est dessinée sur la vignette ; dans la rangée dépliée du composer,
+// trop petite, la boîte est l'infobulle de la vignette elle-même. La pile
+// repliée donne la raison seule : son infobulle « Images » s'efface sur une
+// pastille retenue. Les vrais gabarits Twig sont montés par le vrai Alpine,
+// avec le vrai plugin d'infobulles, sur le vrai Studio Image et Studio Vidéo.
 vi.mock('../../resources/assets/js/app/api.js', () => ({
     default: { get: vi.fn(() => new Promise(() => {})), post: vi.fn(() => new Promise(() => {})), delete: vi.fn() },
 }));
@@ -100,13 +105,23 @@ async function mount(html, studioName, catalog) {
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 const png = name => new File(['x'], name, { type: 'image/png' });
 
-/** The « Not sent » labels, each with what its tooltip and aria-label say. */
-const labels = root => [...root.querySelectorAll('[role="note"]')]
-    .filter(el => el.textContent.trim() === 'Not sent')
-    .map(el => ({ el, tooltip: el.__x_tippy?.props.content, aria: el.getAttribute('aria-label') }));
 
-/** The thumbnail an options-panel label belongs to. */
-const thumbOf = label => label.parentElement.querySelector('div[title]');
+/** Every element whose own text reads « Not sent ». */
+const notSent = root => [...root.querySelectorAll('*')]
+    .filter(el => el.tagName !== 'TEMPLATE' && [...el.childNodes].some(node => node.nodeType === 3 && node.textContent.trim() === 'Not sent'));
+
+/** The text lines of a caption box, its x-if templates left out. */
+const lines = box => [...box.children].filter(el => el.tagName !== 'TEMPLATE').map(el => el.textContent.trim());
+
+/** One options-panel thumbnail: its frame, the box around it, its caption box, the layer over the frame that holds the reason. */
+function optionsThumb(host, src) {
+    const frame = host.querySelector(`img[src="blob:${src}"]`).closest('div.w-28');
+    const box = frame.parentElement;
+    const caption = box.querySelector(':scope > span');
+    const cover = frame.querySelector(':scope > span');
+
+    return { frame, box, caption, cover, tooltip: cover?.__x_tippy };
+}
 
 /** True when the element, or a parent up to `root`, is greyed. */
 const dimmed = (el, root) => {
@@ -119,108 +134,234 @@ const dimmed = (el, root) => {
     return false;
 };
 
+/** Each tooltip that would show for the pointer on `el`: its own and its parents' up to `root`. */
+const tooltipsOver = (el, root) => {
+    const found = [];
+    for (let node = el; node && node !== root.parentElement; node = node.parentElement) {
+        if (node.__x_tippy?.state.isEnabled) {
+            found.push(node.__x_tippy.props.content);
+        }
+        if (node.getAttribute?.('title')) {
+            found.push(node.getAttribute('title'));
+        }
+    }
+
+    return found;
+};
+
 afterEach(() => {
     document.body.innerHTML = '';
     storage.clear();
 });
 
-describe('a held reference says « Not sent », and why', () => {
-    it('in the Image Studio options panel, limit 1', async () => {
+describe('options panel: one caption box, « Not sent » on its second line', () => {
+    it('Image Studio, limit 1: the held box has two lines, the sent one a single line', async () => {
         const { host, studio } = await mount(options(), 'imagine', imageServices(1));
         studio.images = [png('sent.png'), png('held.png')];
         await settle();
 
-        const found = labels(host);
-        expect(found).toHaveLength(1);
-        expect(thumbOf(found[0].el).getAttribute('title')).toBe('held.png');
-        expect(found[0].tooltip).toBe(ONE);
-        expect(found[0].aria).toBe(ONE);
+        const sent = optionsThumb(host, 'sent.png');
+        const held = optionsThumb(host, 'held.png');
 
-        // The thumbnail is still greyed and amber, the label is not greyed.
-        expect(thumbOf(found[0].el).classList).toContain('opacity-50');
-        expect(thumbOf(found[0].el).classList).toContain('border-alert');
-        expect(dimmed(found[0].el, host)).toBe(false);
+        expect(lines(sent.caption)).toEqual(['Reference']);
+        expect(lines(held.caption)).toEqual(['Reference', 'Not sent']);
 
-        const sent = host.querySelector('div[title="sent.png"]');
-        expect(sent.parentElement.querySelector('[role="note"]')).toBeNull();
-        expect(sent.textContent).not.toContain('Not sent');
+        // No separate pill: the one « Not sent » text is the caption's line.
+        const marks = notSent(host);
+        expect(marks).toHaveLength(1);
+        expect(marks[0].parentElement).toBe(held.caption);
+        expect(held.box.querySelectorAll(':scope > span')).toHaveLength(1);
+
+        // A screen reader gets the reason.
+        expect(marks[0].getAttribute('role')).toBe('note');
+        expect(marks[0].getAttribute('aria-label')).toBe(ONE);
+
+        // The frame keeps its amber border and its grey; the box is not greyed.
+        expect(held.frame.classList).toContain('border-alert');
+        expect(held.frame.classList).toContain('opacity-50');
+        expect(dimmed(held.caption, host)).toBe(false);
+        expect(sent.frame.classList).not.toContain('border-alert');
     });
 
-    it('in the Video Studio options panel, limit 2', async () => {
+    it('the reason shows from anywhere on the held thumbnail, alone', async () => {
+        const { host, studio } = await mount(options(), 'imagine', imageServices(1));
+        studio.images = [png('sent.png'), png('held.png')];
+        await settle();
+
+        const sent = optionsThumb(host, 'sent.png');
+        const held = optionsThumb(host, 'held.png');
+
+        // The reason sits on a layer over the whole frame, image included; the
+        // caption box over it lets the pointer through to it.
+        expect(held.tooltip.state.isEnabled).toBe(true);
+        expect(held.tooltip.props.content).toBe(ONE);
+        expect([...held.cover.classList]).toEqual(expect.arrayContaining(['absolute', 'inset-0']));
+        expect(held.cover.parentElement).toBe(held.frame);
+        expect(held.caption.classList).toContain('pointer-events-none');
+        // Drawn after the image (a hover scales it, which lifts it above what
+        // comes before) and before the remove button, which stays clickable.
+        const after = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+        expect(after(held.frame.querySelector('img'), held.cover)).toBe(true);
+        expect(after(held.cover, held.frame.querySelector('button[aria-label="Remove"]'))).toBe(true);
+
+        // One tooltip there: the frame drops its title, the caption has none.
+        expect(tooltipsOver(held.cover, held.box)).toEqual([ONE]);
+        expect(held.caption.querySelector('[title]')).toBeNull();
+        expect([...held.caption.querySelectorAll('*')].some(el => el.__x_tippy)).toBe(false);
+
+        // A sent thumbnail has no reason, only its name.
+        expect(sent.cover).toBeNull();
+        expect(tooltipsOver(sent.frame.querySelector('img'), sent.box)).toEqual(['sent.png']);
+    });
+
+    it('Video Studio, limit 2: the third frame, past the limit, gets the second line', async () => {
         const { host, studio } = await mount(options(), 'video', videoServices(2));
         studio.frameItems = ['a', 'b', 'c'].map(name => ({ source: 'file', file: png(`${name}.png`) }));
         await settle();
 
-        const found = labels(host);
-        expect(found).toHaveLength(1);
-        expect(thumbOf(found[0].el).querySelector('img').getAttribute('src')).toBe('blob:c.png');
-        expect(found[0].tooltip).toBe(TWO);
-        expect(found[0].aria).toBe(TWO);
-        expect(dimmed(found[0].el, host)).toBe(false);
+        const held = optionsThumb(host, 'c.png');
+        expect(['a.png', 'b.png', 'c.png'].map(src => lines(optionsThumb(host, src).caption))).toEqual([['1'], ['2'], ['3', 'Not sent']]);
+        expect(held.tooltip.props.content).toBe(TWO);
+        expect(notSent(host)).toHaveLength(1);
     });
 
     it('for a zone the model does not use', async () => {
         const { host, studio } = await mount(options(), 'imagine', imageServices(1));
-        // The zone still shows, but the plan sends nothing from it.
         studio.referenceLimits = () => ({});
         studio.images = [png('only.png')];
         await settle();
 
-        const found = labels(host);
-        expect(found).toHaveLength(1);
-        expect(found[0].tooltip).toBe(ABSENT);
-        expect(found[0].aria).toBe(ABSENT);
+        const held = optionsThumb(host, 'only.png');
+        expect(lines(held.caption)).toEqual(['Reference', 'Not sent']);
+        expect(held.tooltip.props.content).toBe(ABSENT);
+        expect(notSent(host)[0].getAttribute('aria-label')).toBe(ABSENT);
     });
 
-    it('goes once a model takes the reference', async () => {
+    it('goes back to one line once a model takes the reference', async () => {
         const { host, studio } = await mount(options(), 'imagine', imageServices(1));
         studio.images = [png('sent.png'), png('held.png')];
         await settle();
-        expect(labels(host)).toHaveLength(1);
+        expect(lines(optionsThumb(host, 'held.png').caption)).toHaveLength(2);
 
         studio.adapter.model.config.images.limit = 2;
         studio.images = [...studio.images];
         await settle();
 
-        expect(labels(host)).toHaveLength(0);
+        const held = optionsThumb(host, 'held.png');
+        expect(lines(held.caption)).toEqual(['Reference']);
+        expect(notSent(host)).toHaveLength(0);
+        // No reason left on a thumbnail now sent.
+        expect(held.cover).toBeNull();
+        expect([...host.querySelectorAll('*')].filter(el => el.__x_tippy?.state.isEnabled)).toHaveLength(0);
+        expect(held.frame.getAttribute('title')).toBe('held.png');
     });
+});
 
-    it('in the Image Studio composer pile, collapsed', async () => {
-        const { host, studio } = await mount(composer(), 'imagine', imageServices(1));
-        studio.images = [png('sent.png'), png('held.png')];
-        await settle();
-
-        const found = labels(host);
-        expect(found).toHaveLength(1);
-        expect(found[0].tooltip).toBe(ONE);
-        expect(found[0].aria).toBe(ONE);
-        expect(dimmed(found[0].el, host)).toBe(false);
-
-        // The label sits on the held chip; its image is greyed, the sent one is not.
-        const chip = found[0].el.parentElement;
-        expect(chip.classList).toContain('border-alert');
-        expect(chip.querySelector('img').getAttribute('src')).toBe('blob:held.png');
-        expect(dimmed(chip.querySelector('img'), host)).toBe(true);
-
-        const sentImg = host.querySelector('img[src="blob:sent.png"]');
-        expect(dimmed(sentImg, host)).toBe(false);
-    });
-
-    it('in the Video Studio composer row, expanded, limit 2', async () => {
+describe('composer row, expanded: the thumbnail tooltip is the one box', () => {
+    it('Video Studio, limit 2: caption, « Not sent », then why, from the whole chip', async () => {
         const { host, studio } = await mount(composer(), 'video', videoServices(2));
         studio.frameItems = ['a', 'b', 'c'].map(name => ({ source: 'file', file: png(`${name}.png`) }));
         studio.attachmentsExpanded = true;
         await settle();
 
-        const found = labels(host);
-        expect(found).toHaveLength(1);
-        expect(found[0].tooltip).toBe(TWO);
-        expect(found[0].aria).toBe(TWO);
-        expect(dimmed(found[0].el, host)).toBe(false);
+        const chip = src => host.querySelector(`img[src="blob:${src}"]`).closest('button');
+        const caption = src => chip(src).__x_tippy.props.content;
 
-        const chip = found[0].el.parentElement;
-        expect(chip.querySelector('img').getAttribute('src')).toBe('blob:c.png');
-        expect(dimmed(chip.querySelector('img'), host)).toBe(true);
-        ['blob:a.png', 'blob:b.png'].forEach(src => expect(dimmed(host.querySelector(`img[src="${src}"]`), host)).toBe(false));
+        // A sent chip's tooltip is its caption, one line; a held one adds the two lines under it.
+        expect(caption('a.png')).toBe('Images');
+        expect(caption('b.png')).toBe('Images');
+        expect(caption('c.png')).toBe(`Images\nNot sent\n${TWO}`);
+
+        // The tooltip covers the whole thumbnail, its grey included.
+        const held = chip('c.png');
+        expect(held.classList).toContain('size-full');
+        expect(held.classList).toContain('opacity-50');
+        expect(held.parentElement.classList).toContain('border-alert');
+        expect(tooltipsOver(held.querySelector('img'), held.parentElement)).toEqual([caption('c.png')]);
+
+        // No visible pill: « Not sent » stays for a screen reader only, with the reason, and no tooltip of its own.
+        const marks = notSent(host);
+        expect(marks).toHaveLength(1);
+        expect(marks[0].classList).toContain('sr-only');
+        expect(marks[0].getAttribute('role')).toBe('note');
+        expect(marks[0].getAttribute('aria-label')).toBe(TWO);
+        expect(marks[0].__x_tippy).toBeUndefined();
+        expect(marks[0].parentElement).toBe(held.parentElement);
+    });
+
+    it('Image Studio, limit 1, and back to one line when the model takes it', async () => {
+        const { host, studio } = await mount(composer(), 'imagine', imageServices(1));
+        studio.images = [png('sent.png'), png('held.png')];
+        studio.attachmentsExpanded = true;
+        await settle();
+
+        const tip = src => host.querySelector(`img[src="blob:${src}"]`).closest('button').__x_tippy.props.content;
+        expect(tip('sent.png')).toBe('Reference');
+        expect(tip('held.png')).toBe(`Reference\nNot sent\n${ONE}`);
+
+        studio.adapter.model.config.images.limit = 2;
+        studio.images = [...studio.images];
+        await settle();
+
+        expect(tip('held.png')).toBe('Reference');
+        expect(notSent(host)).toHaveLength(0);
+    });
+});
+
+describe('composer pile, collapsed: a held chip gives its reason alone', () => {
+    it('no text drawn, the reason on the chip, the pile\'s « Images » steps aside on it', async () => {
+        const { host, studio } = await mount(composer(), 'imagine', imageServices(1));
+        studio.images = [png('sent.png'), png('held.png')];
+        await settle();
+
+        const pile = host.querySelector('img[src="blob:held.png"]').closest('button');
+        expect(pile.textContent).not.toContain('Not sent');
+        expect(pile.__x_tippy.props.content).toBe('Images');
+
+        const notes = [...pile.querySelectorAll('[role="note"]')];
+        expect(notes).toHaveLength(1);
+        const [note] = notes;
+        expect(note.__x_tippy.props.content).toBe(ONE);
+        expect(note.getAttribute('aria-label')).toBe(ONE);
+        expect(note.parentElement.querySelector('img').getAttribute('src')).toBe('blob:held.png');
+        expect(note.parentElement.classList).toContain('border-alert');
+
+        const sentImg = host.querySelector('img[src="blob:sent.png"]');
+        expect(tooltipsOver(sentImg, pile)).toEqual(['Images']);
+
+        // The pointer on the held chip: one tooltip, the reason.
+        note.dispatchEvent(new MouseEvent('mouseenter', { relatedTarget: sentImg }));
+        expect(tooltipsOver(note, pile)).toEqual([ONE]);
+
+        // Back on the rest of the pile: « Images » again, shown at once.
+        note.dispatchEvent(new MouseEvent('mouseleave', { relatedTarget: sentImg }));
+        expect(tooltipsOver(sentImg, pile)).toEqual(['Images']);
+        expect(pile.__x_tippy.state.isShown || pile.__x_tippy.state.isVisible).toBe(true);
+    });
+
+    it('leaving the pile from the held chip does not pop « Images » back', async () => {
+        const { host, studio } = await mount(composer(), 'imagine', imageServices(1));
+        studio.images = [png('sent.png'), png('held.png')];
+        await settle();
+
+        const pile = host.querySelector('img[src="blob:held.png"]').closest('button');
+        const note = pile.querySelector('[role="note"]');
+
+        note.dispatchEvent(new MouseEvent('mouseenter', { relatedTarget: document.body }));
+        expect(pile.__x_tippy.state.isEnabled).toBe(false);
+        note.dispatchEvent(new MouseEvent('mouseleave', { relatedTarget: document.body }));
+
+        expect(pile.__x_tippy.state.isEnabled).toBe(true);
+        expect(pile.__x_tippy.state.isVisible).toBe(false);
+    });
+
+    it('a sent chip has no note and leaves « Images » alone', async () => {
+        const { host, studio } = await mount(composer(), 'imagine', imageServices(2));
+        studio.images = [png('a.png'), png('b.png')];
+        await settle();
+
+        const pile = host.querySelector('img[src="blob:a.png"]').closest('button');
+        expect(pile.querySelectorAll('[role="note"]')).toHaveLength(0);
+        expect(tooltipsOver(host.querySelector('img[src="blob:b.png"]'), pile)).toEqual(['Images']);
     });
 });
