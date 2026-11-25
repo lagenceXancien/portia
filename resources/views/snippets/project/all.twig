@@ -58,6 +58,9 @@
 		</template>
 	</ul>
 
+	{# My computers' folders filed in this project, personal (24/11). #}
+	{% include "/snippets/project/local-folders.twig" %}
+
 	<ul class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5" x-show="creationCards().length > 0">
 		<template x-for="card in creationCards()" :key="card.key">
 			<li class="relative group" x-data>

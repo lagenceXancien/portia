@@ -204,12 +204,24 @@ export const projectsList = () => ({
   // A team's project is seen by the team: its access comes from the team, not from a share of its own.
   accessText(project) {
     if (project.parent?.type === 'team') return __('The team');
+    // Someone else's project: who shared it, not its audience seen from its owner (« Vous seul » was read, 24/11).
+    if (this.sharedBy(project)) return __('Shared by :name').replace(':name', this.sharedBy(project));
 
     return { WORKSPACE: __('The whole workspace'), RESTRICTED: __('Shared') }[project.access?.scope] || __('Only you');
   },
 
+  /** The owner's name when the project is someone else's, else ''. */
+  sharedBy(project) {
+    const me = String(window.Alpine?.store('user')?.id || '');
+    const owner = project.owner;
+    if (!owner || !me || String(owner.id) === me) return '';
+
+    return owner.name || owner.email || __('someone');
+  },
+
   accessIcon(project) {
     if (project.parent?.type === 'team') return 'ti-users';
+    if (this.sharedBy(project)) return 'ti-user-share';
 
     return { WORKSPACE: 'ti-building', RESTRICTED: 'ti-users' }[project.access?.scope] || 'ti-lock';
   },
