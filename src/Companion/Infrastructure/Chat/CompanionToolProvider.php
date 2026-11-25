@@ -35,8 +35,17 @@ final class CompanionToolProvider implements DynamicToolProviderInterface
             return $this->offered[$id] = [];
         }
         $device = $this->store->onlineDeviceOf($message->getOwner());
+        if ($device === null) {
+            return $this->offered[$id] = [];
+        }
 
-        return $this->offered[$id] = $device === null ? [] : [OnMyComputer::LOOKUP_KEY => new OnMyComputer($this->store, $device)];
+        // In a project's conversation, the folders filed in that project come first (24/11).
+        $project = $message->getConversation()->getMeta('work_folder_id');
+        $filed = is_string($project) && $project !== ''
+            ? $this->store->projectPaths($message->getOwner(), $project, $device)
+            : [];
+
+        return $this->offered[$id] = [OnMyComputer::LOOKUP_KEY => new OnMyComputer($this->store, $device, $filed)];
     }
 
     /** The tool is not interactive: no parked turn ever resumes on it. */

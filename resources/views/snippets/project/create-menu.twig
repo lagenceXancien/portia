@@ -50,6 +50,8 @@
 					<li><button type="button" class="menu-item" role="menuitem" @click="openWebImport()"><i class="ti ti-world-plus"></i>{{ p__('button', 'Web page') }}</button></li>
 					<li><button type="button" class="menu-item" role="menuitem" @click="openCreateLink(null, 'source')" data-testid="project-add-link"><i class="ti ti-link"></i>{{ p__('button', 'Link a source or an assistant') }}</button></li>
 					<li><button type="button" class="menu-item" role="menuitem" @click="openCreateChildProject()"><i class="ti ti-folder-plus"></i>{{ p__('button', 'Folder') }}</button></li>
+					{# A folder of my computer, picked with its explorer, then filed here (24/11). #}
+					<li><button type="button" class="menu-item" role="menuitem" @click="$dispatch('companion-explorer-open', { project_id: folder.id })" data-testid="project-add-local-folder"><i class="ti ti-device-laptop"></i>{{ __('A folder of my computer') }}</button></li>
 				</ul>
 			</div>
 		{% endif %}

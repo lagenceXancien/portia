@@ -20,11 +20,13 @@ pub struct Config {
     pub server_url: String,
     pub folders: Vec<Folder>,
     pub account_name: Option<String>,
+    /// Folders (authorized ones, whole subtree) where writes need no dialog.
+    pub write_rules: Vec<String>,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { server_url: DEFAULT_SERVER.into(), folders: Vec::new(), account_name: None }
+        Config { server_url: DEFAULT_SERVER.into(), folders: Vec::new(), account_name: None, write_rules: Vec::new() }
     }
 }
 
@@ -36,11 +38,35 @@ pub struct Activity {
     /// done | refused | failed
     pub status: String,
     pub detail: Option<String>,
+    #[serde(default)]
+    pub action_id: Option<String>,
+    #[serde(default)]
+    pub summary: Option<String>,
+    /// How a gated action was allowed: « Autorisé (règle) », « Autorisé depuis le Chat ».
+    #[serde(default)]
+    pub note: Option<String>,
+    /// Canonical path of the file or folder, for « Ouvrir » / « Afficher ».
+    #[serde(default)]
+    pub path: Option<String>,
+    #[serde(default)]
+    pub is_folder: bool,
+    /// For a write: what undo needs.
+    #[serde(default)]
+    pub undo: Option<Undo>,
+    #[serde(default)]
+    pub undone: bool,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Undo {
+    pub created: bool,
+    pub hash: String,
 }
 
 pub struct Paths {
     pub config: PathBuf,
     pub activity: PathBuf,
+    pub backups: PathBuf,
 }
 
 fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {

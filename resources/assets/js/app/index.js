@@ -18,6 +18,10 @@ import { workspaceKnowledgeCard, workspaceKnowledgePresentation } from './worksp
 import { agentAccess, adminAccessLog } from './agent-access.js';
 import { agentBuilder, agentSheetCard, agentSheetPane, ownedAgents } from './owned-agents.js';
 import { savoirFaireCard, savoirFaireList, savoirFairePane } from './savoir-faire.js';
+import { companionApproval } from './companion-approval.js';
+import { companionComputers } from './companion-computers.js';
+import { companionExplorer } from './companion-explorer.js';
+import { projectLocalFolders } from './project-local-folders.js';
 import { processSheetCard, processSheetPane } from './process-sheet.js';
 import { workflowCard } from './process-runs.js';
 import { waitingStore } from './chat-home.js';
@@ -347,6 +351,10 @@ async function bootstrap() {
     Alpine.data('agentBuilder', agentBuilder);
     Alpine.data('agentSheetCard', agentSheetCard);
     Alpine.data('savoirFaireCard', savoirFaireCard);
+    Alpine.data('companionApproval', companionApproval);
+    Alpine.data('companionComputers', companionComputers);
+    Alpine.data('companionExplorer', companionExplorer);
+    Alpine.data('projectLocalFolders', projectLocalFolders);
     Alpine.data('processSheetCard', processSheetCard);
     Alpine.data('workflowCard', workflowCard);
     Alpine.data('savoirFaireList', savoirFaireList);
