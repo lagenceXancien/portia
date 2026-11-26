@@ -50665,10 +50665,6 @@ msgid "Later"
 msgstr "Plus tard"
 
 msgctxt "label"
-msgid "Since"
-msgstr "Depuis"
-
-
 msgid "Location"
 msgstr "Emplacement"
 
