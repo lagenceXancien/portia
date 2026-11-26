@@ -456,7 +456,8 @@ export function chat() {
                 if (input?.setValueAndFocus) input.setValueAndFocus(this.prompt);
                 else input?.focus();
                 // Picked with the mouse, the editor put its old caret back after the focus: once more, at the end.
-                requestAnimationFrame(() => input?.caretToEnd?.());
+                // A click's own end (the menu leaving the page) puts it back at the start: after it, once more.
+                setTimeout(() => input?.caretToEnd?.(), 120);
             });
         },
 
