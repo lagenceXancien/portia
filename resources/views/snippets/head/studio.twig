@@ -1,31 +1,14 @@
-{# Head bar of the media studios: one button, one menu (Yves, 23/11, « one menu per zone »). It holds the prompt
-   editor. The Réglages pane and the workshop mode that reopened it left with #439: every setting is reached from
-   the prompt bar (its chips and « More options »), nothing takes the result's column. #}
-<div class="relative shrink-0" x-data="{ studioMenu: false }" @click.outside="studioMenu = false" @keydown.escape.window="studioMenu = false">
-	<button type="button"
-		class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
-		:class="studioMenu ? 'bg-intermediate text-content' : ''"
-		aria-haspopup="menu" :aria-expanded="studioMenu.toString()"
-		aria-label="{{ __('Studio tools') }}" x-tooltip.raw="{{ __('Studio tools') }}"
-		data-testid="studio-tools"
-		@click="studioMenu = !studioMenu">
-		<i class="text-xl ti ti-adjustments-horizontal"></i>
-	</button>
-
-	<div class="z-30 menu min-w-64 end-0 start-auto" role="menu" :data-open="studioMenu ? '' : null" @click="studioMenu = false">
-		<ul>
-			<template x-if="form">
-				<li>
-					{% include "snippets/chat/brainstorm-trigger.twig" with {
-						brainstorm_target: 'prompt',
-						brainstorm_label: __('Prompt editor'),
-						brainstorm_seed: 'prompt',
-						brainstorm_icon: 'ti-message-plus',
-						brainstorm_text: __('Prompt editor'),
-						brainstorm_button_class: 'menu-item',
-					} %}
-				</li>
-			</template>
-		</ul>
+{# Head bar of the media studios. The « Studio tools » menu (Yves, 23/11, « one menu per zone ») held the prompt
+   editor, Avatawork's Réglages pane and the workshop mode that reopened it. The pane and the mode left with #439:
+   every setting is reached from the prompt bar (its chips and « More options »), nothing takes the result's column,
+   and the head bar keeps the prompt editor alone, as a button, where the page opted into the brainstorm panel. #}
+<template x-if="form">
+	<div class="shrink-0" data-testid="studio-prompt-editor">
+		{% include "snippets/chat/brainstorm-trigger.twig" with {
+			brainstorm_target: 'prompt',
+			brainstorm_label: __('Prompt editor'),
+			brainstorm_seed: 'prompt',
+			brainstorm_icon: 'ti-message-plus',
+		} %}
 	</div>
-</div>
+</template>

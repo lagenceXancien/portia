@@ -43,12 +43,9 @@ async function expectNoPane(page: Page) {
     expect(await page.evaluate(() => document.getElementById('sidebar')?.dataset.key ?? null)).toBeNull();
     expect(await page.evaluate(`${data}.activeTab`), 'no Créations tab forced open').toBeNull();
 
-    // The head menu offers the prompt editor at most: no Réglages, no Workshop mode.
-    await page.getByTestId('studio-tools').click();
-    const menu = page.locator('.menu[data-open]').last();
-    await expect(menu.getByRole('menuitemcheckbox')).toHaveCount(0);
-    await expect(menu.getByText(/Workshop mode|Setup|Réglages|Mode atelier/)).toHaveCount(0);
-    await page.keyboard.press('Escape');
+    // The head bar has no settings button any more: no « Studio tools » menu, no Réglages, no Workshop mode.
+    await expect(page.getByTestId('studio-tools')).toHaveCount(0);
+    await expect(page.getByRole('menuitemcheckbox', { name: /Workshop mode|Setup|Réglages|Mode atelier/ })).toHaveCount(0);
 }
 
 /** The chips of the bar, by the key of the setting each one changes. */

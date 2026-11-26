@@ -50,15 +50,19 @@ final class StudioSettingsPaneRemovedTemplateTest extends TestCase
         self::assertSame(1, substr_count($html, 'data-pane='), 'Music has a pane besides Details');
     }
 
-    public function testTheHeadMenuNoLongerOffersTheSettingsPaneNorTheWorkshopMode(): void
+    public function testTheHeadBarKeepsThePromptEditorAloneWithoutTheSettingsButton(): void
     {
-        // `brainstorm_module` on: the prompt editor entry renders, as on a page that opted into the panel.
+        // `brainstorm_module` on: the prompt editor renders, as on a page that opted into the panel.
         $html = $this->twig()->render('snippets/head/studio.twig', [
             'studio_atelier' => true,
             'brainstorm_module' => true,
         ]);
 
-        self::assertStringContainsString('Prompt editor', $html);
+        self::assertMatchesRegularExpression('/<button[^>]*aria-label="Prompt editor"/', $html);
+        // The « Studio tools » button and its menu are gone with the pane.
+        self::assertStringNotContainsString('studio-tools', $html);
+        self::assertStringNotContainsString('ti-adjustments-horizontal', $html);
+        self::assertStringNotContainsString('role="menu"', $html);
         self::assertStringNotContainsString("togglePane('settings')", $html);
         self::assertStringNotContainsString('toggleAtelier', $html);
         self::assertStringNotContainsString('Workshop mode', $html);
@@ -67,6 +71,13 @@ final class StudioSettingsPaneRemovedTemplateTest extends TestCase
         self::assertStringNotContainsString('menuitemcheckbox', $html);
         self::assertStringNotContainsString("'settings'", $html);
         self::assertStringNotContainsString('sidebar.open', $html);
+    }
+
+    public function testTheHeadBarShowsNoButtonAtAllWhereThePromptEditorIsOff(): void
+    {
+        $html = $this->twig()->render('snippets/head/studio.twig', ['brainstorm_module' => false]);
+
+        self::assertStringNotContainsString('<button', $html);
     }
 
     public function testTheBarOpensTheRestOfTheSettingsThroughALabelledChip(): void
