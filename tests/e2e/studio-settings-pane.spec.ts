@@ -102,6 +102,23 @@ async function typePrompt(page: Page, prompt: string) {
     }).toPass({ timeout: 20_000 });
 }
 
+/** The box of an element once two readings 100 ms apart agree: past any transition. */
+async function settledBox(page: Page, locator: ReturnType<Page['locator']>) {
+    const round = (box: { x: number, y: number, width: number, height: number } | null) => box && {
+        x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height),
+    };
+    let previous = round(await locator.boundingBox());
+    for (let i = 0; i < 30; i++) {
+        await page.waitForTimeout(100);
+        const current = round(await locator.boundingBox());
+        if (JSON.stringify(current) === JSON.stringify(previous)) {
+            return current;
+        }
+        previous = current;
+    }
+    return previous;
+}
+
 /** One multipart field of the request the studio sent. */
 const fieldOf = (body: string, name: string) => body.match(new RegExp(`name="${name}"\\r\\n\\r\\n([^\\r]+)`))?.[1] ?? null;
 
@@ -168,12 +185,13 @@ test.describe.serial('studio settings pane removed', () => {
             await expect(page.getByText('Number of times').first()).toBeVisible();
             // The window's head stays put while its list scrolls: the cross is where it was.
             const head = page.getByTestId('studio-options-head');
-            const headBefore = await head.boundingBox();
+            // Measured once the window's opening animation (a slight scale) has settled.
+            const headBefore = await settledBox(page, head);
             const body = page.getByTestId('studio-options-body');
             await body.evaluate(node => { node.scrollTop = node.scrollHeight; });
             await page.waitForTimeout(200);
             expect(await body.evaluate(node => node.scrollTop), 'the list is long enough to scroll').toBeGreaterThan(0);
-            expect(await head.boundingBox(), 'the head did not move').toEqual(headBefore);
+            expect(await settledBox(page, head), 'the head did not move').toEqual(headBefore);
             await expect(head.getByRole('button').last(), 'the cross is still on screen').toBeInViewport();
             await page.screenshot({ path: path.join(outputDir, `02-more-options-${name}.png`) });
             await page.keyboard.press('Escape');
