@@ -440,19 +440,21 @@ class CostCalculator
         return 0.0;
     }
 
-    /** The files and links sent for one zone, as many as VideoService sends. */
+    /**
+     * The files sent for one zone, as many as VideoService sends. Only the
+     * uploads (`media_<key>`): since #404 a URL a client puts on the zone's own
+     * key never reaches fal, so it is not billed either.
+     */
     private static function sentMedia(array $params, string $key, int $limit): array
     {
         if ($key === '') {
             return [];
         }
         $sent = [];
-        foreach (['media_' . $key, $key] as $name) {
-            $value = $params[$name] ?? [];
-            foreach (is_array($value) ? $value : [$value] as $item) {
-                if ($item instanceof UploadedFileInterface || (is_string($item) && trim($item) !== '')) {
-                    $sent[] = $item;
-                }
+        $value = $params['media_' . $key] ?? [];
+        foreach (is_array($value) ? $value : [$value] as $item) {
+            if ($item instanceof UploadedFileInterface) {
+                $sent[] = $item;
             }
         }
 

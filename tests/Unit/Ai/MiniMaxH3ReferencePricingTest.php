@@ -51,17 +51,17 @@ final class MiniMaxH3ReferencePricingTest extends TestCase
         $base = 15 * 10;
 
         foreach ([0 => 0, 1 => 0, 5 => 0, 6 => 1, 9 => 4] as $images => $extras) {
-            $params = ['duration' => '15', 'resolution' => '480P', 'reference_images' => $this->links($images)];
+            $params = ['duration' => '15', 'resolution' => '480P', 'media_reference_images' => $this->refs($images)];
             self::assertEqualsWithDelta($extras * 88, (float) $calc->referenceExtra('minimax/h3', $params)->value, 0.0001, "{$images} pictures");
             self::assertEqualsWithDelta($base + $extras * 88, (float) $calc->estimate('minimax/h3', params: $params)->value, 0.0001, "{$images} pictures, estimate");
         }
 
-        // Uploaded pictures count like links, whatever their shape: H3 bills a picture, not tokens.
-        $params = ['duration' => '5', 'media_reference_images' => [$this->png(1920, 1080), $this->png(800, 800)], 'reference_images' => $this->links(5)];
+        // Every picture counts, whatever its shape: H3 bills a picture, not tokens.
+        $params = ['duration' => '5', 'media_reference_images' => [$this->png(1920, 1080), $this->png(800, 800), ...$this->refs(5)]];
         self::assertEqualsWithDelta(2 * 88, (float) $calc->referenceExtra('minimax/h3', $params)->value, 0.0001);
 
         // A sound or a clip is no picture: nothing past the five pictures.
-        $params = ['duration' => '5', 'reference_images' => $this->links(5), 'reference_videos' => ['https://cdn.test/a.mp4'], 'reference_audios' => ['https://cdn.test/a.mp3']];
+        $params = ['duration' => '5', 'media_reference_images' => $this->refs(5), 'media_reference_videos' => [$this->opaque('a.mp4', 'video/mp4')], 'media_reference_audios' => [$this->opaque('a.mp3', 'audio/mpeg')]];
         self::assertEqualsWithDelta(0.0, (float) $calc->referenceExtra('minimax/h3', $params)->value, 0.0001);
     }
 
@@ -69,8 +69,8 @@ final class MiniMaxH3ReferencePricingTest extends TestCase
     {
         $calc = $this->calc(self::RATES + ['minimax/h3-reference-image' => 100, 'minimax/h3-max-reference-tokens' => 30]);
 
-        self::assertEqualsWithDelta(400.0, (float) $calc->referenceExtra('minimax/h3', ['reference_images' => $this->links(9)])->value, 0.0001);
-        self::assertEqualsWithDelta(5.12 * 30, (float) $calc->referenceExtra('minimax/h3-max', ['reference_images' => $this->links(9)])->value, 0.0001);
+        self::assertEqualsWithDelta(400.0, (float) $calc->referenceExtra('minimax/h3', ['media_reference_images' => $this->refs(9)])->value, 0.0001);
+        self::assertEqualsWithDelta(5.12 * 30, (float) $calc->referenceExtra('minimax/h3-max', ['media_reference_images' => $this->refs(9)])->value, 0.0001);
     }
 
     public function testTheReferenceRateIsNoPriceOfASecond(): void
@@ -87,43 +87,43 @@ final class MiniMaxH3ReferencePricingTest extends TestCase
         $calc = $this->calc();
 
         // Four square pictures fill the 4,096 tokens included; nine pass them by 5,120.
-        self::assertEqualsWithDelta(0.0, (float) $calc->referenceExtra('minimax/h3-max', ['reference_images' => $this->links(4)])->value, 0.0001);
+        self::assertEqualsWithDelta(0.0, (float) $calc->referenceExtra('minimax/h3-max', ['media_reference_images' => $this->refs(4)])->value, 0.0001);
         $squares = array_map(fn () => $this->png(1024, 1024), range(1, 4));
         self::assertEqualsWithDelta(0.0, (float) $calc->referenceExtra('minimax/h3-max', ['media_reference_images' => $squares])->value, 0.0001);
-        $params = ['duration' => '15', 'resolution' => '768P', 'reference_images' => $this->links(9)];
+        $params = ['duration' => '15', 'resolution' => '768P', 'media_reference_images' => $this->refs(9)];
         self::assertEqualsWithDelta(5.12 * 22, (float) $calc->referenceExtra('minimax/h3-max', $params)->value, 0.0001);
         self::assertEqualsWithDelta(15 * 20 + 5.12 * 22, (float) $calc->estimate('minimax/h3-max', params: $params)->value, 0.0001);
 
         // A 16:9 picture counts 1,824 tokens, a 3:4 one 1,376 (fal's figures by shape).
-        $params = ['media_reference_images' => [$this->png(1920, 1080), $this->png(768, 1024), $this->png(512, 512)], 'reference_images' => $this->links(1)];
+        $params = ['media_reference_images' => [$this->png(1920, 1080), $this->png(768, 1024), $this->png(512, 512), ...$this->refs(1)]];
         self::assertEqualsWithDelta((1824 + 1376 + 1024 + 1024 - 4096) / 1000 * 22, (float) $calc->referenceExtra('minimax/h3-max', $params)->value, 0.0001);
 
         // A sound, 80 tokens a second: a 5 s WAV beside four squares is 400 tokens over.
-        $params = ['reference_images' => $this->links(4), 'media_reference_audios' => [$this->wav(5)]];
+        $params = ['media_reference_images' => $this->refs(4), 'media_reference_audios' => [$this->wav(5)]];
         self::assertEqualsWithDelta(0.4 * 22, (float) $calc->referenceExtra('minimax/h3-max', $params)->value, 0.0001);
         // A sound whose length cannot be read counts fal's longest, 15 s.
-        $params = ['reference_images' => $this->links(4), 'reference_audios' => ['https://cdn.test/beat.mp3']];
+        $params = ['media_reference_images' => $this->refs(4), 'media_reference_audios' => [$this->opaque('beat.mp3', 'audio/mpeg')]];
         self::assertEqualsWithDelta(1.2 * 22, (float) $calc->referenceExtra('minimax/h3-max', $params)->value, 0.0001);
 
         // A start and an end frame sent with the references each add the output canvas: 1080P 16:9 is 60 x 33.75.
-        $params = ['resolution' => '1080P', 'aspect_ratio' => '16:9', 'reference_images' => $this->links(1), 'frame_urls' => ['https://cdn.test/a.png', 'https://cdn.test/b.png']];
+        $params = ['resolution' => '1080P', 'aspect_ratio' => '16:9', 'media_reference_images' => $this->refs(1), 'frame_urls' => ['https://cdn.test/a.png', 'https://cdn.test/b.png']];
         self::assertEqualsWithDelta((1024 + 2 * 2025 - 4096) / 1000 * 22, (float) $calc->referenceExtra('minimax/h3-max', $params)->value, 0.0001);
         // 480P 1:1 is 15 x 15; no resolution chosen prices the highest offered, 1080P.
-        $params = ['resolution' => '480P', 'aspect_ratio' => '1:1', 'reference_images' => $this->links(4), 'frame_urls' => ['https://cdn.test/a.png']];
+        $params = ['resolution' => '480P', 'aspect_ratio' => '1:1', 'media_reference_images' => $this->refs(4), 'frame_urls' => ['https://cdn.test/a.png']];
         self::assertEqualsWithDelta(0.225 * 22, (float) $calc->referenceExtra('minimax/h3-max', $params)->value, 0.0001);
-        $params = ['reference_images' => $this->links(4), 'frame_urls' => ['https://cdn.test/a.png']];
+        $params = ['media_reference_images' => $this->refs(4), 'frame_urls' => ['https://cdn.test/a.png']];
         self::assertEqualsWithDelta(2.025 * 22, (float) $calc->referenceExtra('minimax/h3-max', $params)->value, 0.0001);
 
         // A clip, fal's 16:9 24 fps figure (5 s: 12,480 tokens at 480p, 32,256 at 768p or 1080p) per second,
-        // never past the output's length: a link counts the whole output, an upload its own length.
-        $params = ['duration' => '5', 'resolution' => '768P', 'reference_videos' => ['https://cdn.test/walk.mp4']];
+        // never past the output's length: an upload counts its own length, one that cannot be read the whole output.
+        $params = ['duration' => '5', 'resolution' => '768P', 'media_reference_videos' => [$this->opaque('walk.mp4', 'video/mp4')]];
         self::assertEqualsWithDelta((32256 - 4096) / 1000 * 22, (float) $calc->referenceExtra('minimax/h3-max', $params)->value, 0.0001);
         $params = ['duration' => '10', 'resolution' => '480P', 'media_reference_videos' => [$this->mp4(2)]];
         self::assertEqualsWithDelta((2 * 2496 - 4096) / 1000 * 22, (float) $calc->referenceExtra('minimax/h3-max', $params)->value, 0.0001);
         $params = ['duration' => '5', 'resolution' => '480P', 'media_reference_videos' => [$this->mp4(20)]];
         self::assertEqualsWithDelta((12480 - 4096) / 1000 * 22, (float) $calc->referenceExtra('minimax/h3-max', $params)->value, 0.0001);
         // Nothing chosen: 15 s at the most tokens a second.
-        self::assertEqualsWithDelta((15 * 6451.2 - 4096) / 1000 * 22, (float) $calc->referenceExtra('minimax/h3-max', ['reference_videos' => ['https://cdn.test/walk.mp4']])->value, 0.0001);
+        self::assertEqualsWithDelta((15 * 6451.2 - 4096) / 1000 * 22, (float) $calc->referenceExtra('minimax/h3-max', ['media_reference_videos' => [$this->opaque('walk.mp4', 'video/mp4')]])->value, 0.0001);
 
         // Frames alone go to image-to-video, which bills no reference token, even when two 1080P 21:9
         // canvases (5,316 tokens) would pass the 4,096.
@@ -142,6 +142,7 @@ final class MiniMaxH3ReferencePricingTest extends TestCase
             ->with(self::callback(fn (CreditCount $credit) => abs((float) $credit->value - $expected) < 0.0001));
 
         $client = $this->createMock(FalAiClient::class);
+        $client->method('uploadFileToCdn')->willReturnCallback(static function () { static $n = 0; return 'https://v3.fal.media/files/ref-' . ++$n . '.png'; });
         $client->expects(self::once())->method('sendRequest')
             ->with('POST', '/minimax/h3/reference-to-video', self::callback(fn (array $body) => count($body['reference_image_urls']) === 9), self::anything())
             ->willReturn($this->response(['request_id' => 'h3', 'response_url' => 'https://queue.fal.run/h3']));
@@ -158,7 +159,8 @@ final class MiniMaxH3ReferencePricingTest extends TestCase
         $video = $service->generateVideo($workspace, $this->createMock(UserEntity::class), new Model('minimax/h3'), [
             'prompt' => 'Image 1 dances',
             'duration' => '15',
-            'reference_images' => $this->links(9),
+            // Real pictures: the upload to fal checks every byte (ProviderImageUpload).
+            'media_reference_images' => array_map(fn () => $this->realPng(), range(1, 9)),
         ]);
 
         self::assertEqualsWithDelta($expected, (float) $video->getMeta('reserved_credit'), 0.0001);
@@ -248,10 +250,32 @@ final class MiniMaxH3ReferencePricingTest extends TestCase
         return $registry;
     }
 
-    /** @return list<string> */
-    private function links(int $count): array
+    /**
+     * Square pictures sent as files: since #404 only uploads (`media_<key>`)
+     * reach fal, so only they are billed; 1,024 tokens each on H3 Max.
+     *
+     * @return list<UploadedFile>
+     */
+    private function refs(int $count): array
     {
-        return array_map(fn (int $i) => "https://cdn.test/ref-{$i}.png", $count > 0 ? range(1, $count) : []);
+        return array_map(fn () => $this->png(1024, 1024), $count > 0 ? range(1, $count) : []);
+    }
+
+    /** A small, complete PNG, as a browser uploads one. */
+    private function realPng(): UploadedFile
+    {
+        $image = imagecreatetruecolor(16, 16);
+        ob_start();
+        imagepng($image);
+        $bytes = (string) ob_get_clean();
+
+        return new UploadedFile((new StreamFactory())->createStream($bytes), strlen($bytes), UPLOAD_ERR_OK, 'ref.png', 'image/png');
+    }
+
+    /** A file whose length or size cannot be read. */
+    private function opaque(string $name, string $type): UploadedFile
+    {
+        return new UploadedFile((new StreamFactory())->createStream('opaque'), 6, UPLOAD_ERR_OK, $name, $type);
     }
 
     private function png(int $width, int $height): UploadedFile
