@@ -2098,6 +2098,8 @@ final class FalAiPayloadBuilderTest extends TestCase
         $firstCandidates = array_values(array_unique(array_filter([
             $frames['first_field'] ?? null,
             $frames['field'] ?? null,
+            // The start frame's name on the reference endpoint (Kling O3 4K: start_image_url).
+            $frames['reference_image_field'] ?? null,
             'image_url',
             'first_frame_url',
         ])));
