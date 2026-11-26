@@ -45,6 +45,9 @@ const projects: NonNullable<PlaywrightTestConfig['projects']> = [
       /agent-assistant-chat\.spec\.ts/,
       /mobile-authenticated\.spec\.ts/,
       /agent-gestures\.spec\.ts/,
+      /generation-notice\.spec\.ts/,
+      /prompt-tools-undo\.spec\.ts/,
+      /video-sound-on-leave\.spec\.ts/,
     ],
     use: { ...devices['Desktop Chrome'] },
   },
@@ -67,7 +70,7 @@ if (releaseAuthenticated) {
       // The screenshot pass only means something on a showcase bench, and a
       // skipped test fails the release reporter, so it joins only then.
       testMatch: process.env.AVATAWORK_E2E_SHOWCASE === '1'
-        ? /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|task-assignee|monthly-routines|routine-triggers|processes|project-presentation|agent-gestures|companion|fusion-v5-screens|connectors-screens|v51-screens|studio-batch|share-members|studio-mcp)\.spec\.ts/
+        ? /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|task-assignee|monthly-routines|routine-triggers|processes|project-presentation|agent-gestures|companion|fusion-v5-screens|connectors-screens|v51-screens|studio-batch|generation-notice|share-members|studio-mcp|prompt-tools-undo|video-sound-on-leave|studio-open-creation|studio-keep-references|studio-remix-elsewhere|studio-remix-full)\.spec\.ts/
         : /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|task-assignee|monthly-routines|routine-triggers|processes|project-presentation|agent-gestures|companion).spec\.ts/,
       dependencies: ['release-authenticated-setup'],
       use: {

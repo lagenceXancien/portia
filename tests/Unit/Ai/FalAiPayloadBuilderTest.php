@@ -119,11 +119,91 @@ final class FalAiPayloadBuilderTest extends TestCase
                     if (array_key_exists('rank', $product)) {
                         self::assertIsNumeric($product['rank'], sprintf('%s product.rank must be numeric.', $key));
                     }
+
+                    // A version is left out when the maker publishes none, rather than guessed.
+                    if (array_key_exists('version', $product)) {
+                        self::assertIsString($product['version'], sprintf('%s product.version must be a string.', $key));
+                        self::assertNotSame('', trim($product['version']), sprintf('%s product.version must not be empty.', $key));
+                    }
+
+                    if (array_key_exists('released', $product)) {
+                        self::assertIsString($product['released'], sprintf('%s product.released must be a string.', $key));
+                        self::assertMatchesRegularExpression('/^\d{4}-(0[1-9]|1[0-2])$/', $product['released'], sprintf('%s product.released must be YYYY-MM.', $key));
+                    }
                 }
             }
 
             self::assertGreaterThan(0, $productizedCount, sprintf('%s should contain productized models.', $file));
         }
+    }
+
+    /**
+     * The model picker groups and sorts image and video models by maker, family
+     * and release month (backlog C2): every offered one names all three, each
+     * failing card by name. A month nobody published is not made up.
+     */
+    public function testEveryOfferedImageAndVideoModelNamesItsMakerFamilyAndReleaseMonth(): void
+    {
+        $undated = [
+            'fal-ai/topaz/upscale/image', // neither fal nor Topaz dates this endpoint
+        ];
+        $missing = [];
+
+        foreach ($this->registryData('base.json')['directory'] as $service) {
+            foreach ($service['models'] ?? [] as $model) {
+                $offered = ($model['enabled'] ?? true) !== false && !($model['attributes']['deprecated'] ?? false);
+                if (!$offered || !in_array($model['type'] ?? null, ['image', 'video'], true)) {
+                    continue;
+                }
+
+                $product = $model['config']['product'] ?? [];
+                foreach (['brand', 'family', 'released'] as $field) {
+                    if ($field === 'released' && in_array($model['key'], $undated, true)) {
+                        continue;
+                    }
+
+                    if (!is_string($product[$field] ?? null) || trim($product[$field]) === '') {
+                        $missing[] = $model['key'] . ' ' . $field;
+                    }
+                }
+            }
+        }
+
+        self::assertSame([], $missing);
+    }
+
+    /** schema.json describes brand, version and released, and every product sheet keeps to it. */
+    public function testProductSheetsFollowTheRegistrySchema(): void
+    {
+        $root = dirname(__DIR__, 3);
+        $schema = json_decode((string) file_get_contents($root . '/config/registry/schema.json'));
+        $productSchema = $schema->properties->directory->items->properties->models->items->properties->config->properties->product ?? null;
+        self::assertIsObject($productSchema, 'schema.json must describe config.product.');
+
+        $validate = static function (object $product) use ($productSchema): array {
+            $validator = new \JsonSchema\Validator();
+            $validator->validate($product, $productSchema);
+
+            return array_map(static fn (array $error): string => $error['property'] . ': ' . $error['message'], $validator->getErrors());
+        };
+
+        $errors = [];
+        foreach ($this->registryData('base.json')['directory'] as $service) {
+            foreach ($service['models'] ?? [] as $model) {
+                if (isset($model['config']['product'])) {
+                    $product = json_decode((string) json_encode($model['config']['product']));
+                    foreach ($validate($product) as $error) {
+                        $errors[] = $model['key'] . ' ' . $error;
+                    }
+                }
+            }
+        }
+        self::assertSame([], $errors);
+
+        self::assertNotSame([], $validate((object) ['brand' => '', 'family' => 'Kling 3.0']), 'An empty brand must be refused.');
+        self::assertNotSame([], $validate((object) ['brand' => 'Kuaishou', 'released' => '2026-13']), 'A month must be YYYY-MM.');
+        self::assertNotSame([], $validate((object) ['brand' => 'Kuaishou', 'version' => '']), 'An empty version must be refused.');
+        self::assertSame([], $validate((object) ['brand' => 'Kuaishou', 'family' => 'Kling 3.0', 'version' => '3.0 Pro', 'released' => '2026-02']));
     }
 
     public function testFalAiComplexParameterContractsAreValid(): void
@@ -1297,7 +1377,11 @@ final class FalAiPayloadBuilderTest extends TestCase
         $workspace->method('hasSufficientCredit')->willReturn(true);
         $workspace->expects(self::once())->method('allocate')->with($estimate);
 
+        [$params, $inputUrls] = $this->mediaInputsAsUploads($card, ['video' => 'https://cdn.test/source.mp4']);
         $client = $this->createMock(FalAiClient::class);
+        $client->method('uploadFileToCdn')->willReturnCallback(static function () use (&$inputUrls): string {
+            return array_shift($inputUrls);
+        });
         $client
             ->expects(self::once())
             ->method('sendRequest')
@@ -1326,7 +1410,7 @@ final class FalAiPayloadBuilderTest extends TestCase
             $workspace,
             $this->createMock(UserEntity::class),
             new Model('fal-ai/topaz/upscale/video'),
-            ['video' => 'https://cdn.test/source.mp4']
+            $params
         );
 
         self::assertSame(State::QUEUED, $entity->getState());
@@ -2136,12 +2220,20 @@ final class FalAiPayloadBuilderTest extends TestCase
     ): array {
         $client = $this->createMock(FalAiClient::class);
         $uploadNumber = 0;
+        [$params, $inputUrls] = $this->mediaInputsAsUploads($card, $params);
+        if ($inputUrls !== []) {
+            $workspace ??= $this->createMock(WorkspaceEntity::class);
+            $user ??= $this->createMock(UserEntity::class);
+        }
         $client->method('uploadFileToCdn')->willReturnCallback(
             static function (
                 string $contents,
                 string $filename,
                 string $contentType,
-            ) use (&$uploadNumber): string {
+            ) use (&$uploadNumber, &$inputUrls): string {
+                if ($inputUrls !== []) {
+                    return array_shift($inputUrls);
+                }
                 $uploadNumber++;
                 return sprintf(
                     'https://fal.cdn.test/%d-%s',
@@ -2211,8 +2303,17 @@ final class FalAiPayloadBuilderTest extends TestCase
         ?UserEntity $user = null,
         ?FalAiClient $client = null,
     ): array {
+        $client ??= $this->createMock(FalAiClient::class);
+        [$params, $inputUrls] = $this->mediaInputsAsUploads($card, $params);
+        if ($inputUrls !== []) {
+            $client->method('uploadFileToCdn')->willReturnCallback(
+                static function () use (&$inputUrls): string {
+                    return array_shift($inputUrls);
+                }
+            );
+        }
         $service = new VideoService(
-            $client ?? $this->createMock(FalAiClient::class),
+            $client,
             new Helper('example.test', '1'),
             $this->createMock(CostCalculator::class),
             $this->createMock(ModelRegistry::class),
@@ -2254,6 +2355,68 @@ final class FalAiPayloadBuilderTest extends TestCase
                 new WebResearchUrlGuard($resolver),
             ),
             true,
+        );
+    }
+
+    /**
+     * A media input reaches the provider as an upload (`media_<key>`), never as a
+     * URL on the input key (R-A1). Fixtures state the file they mean by its URL;
+     * this sends it the real way: one tiny valid file per URL, and the fal client
+     * answers each upload with the URL the fixture named, in the order the
+     * service uploads them (the card's media inputs).
+     *
+     * @return array{0:array<string,mixed>,1:list<string>} params, URLs in upload order
+     */
+    private function mediaInputsAsUploads(array $card, array $params): array
+    {
+        $urls = [];
+        foreach ($card['config']['media_inputs'] ?? [] as $input) {
+            $key = (string) ($input['key'] ?? $input['field'] ?? '');
+            $value = $params[$key] ?? null;
+            $list = is_array($value) ? $value : [$value];
+            if ($key === '' || $list === [] || array_filter($list, fn($v) => !is_string($v) || !str_starts_with($v, 'http')) !== []) {
+                continue;
+            }
+
+            unset($params[$key]);
+            foreach ($list as $url) {
+                $urls[] = $url;
+                $params['media_' . $key][] = $this->mediaUpload($url, $input);
+            }
+        }
+
+        return [$params, $urls];
+    }
+
+    private function mediaUpload(string $url, array $input): UploadedFileInterface
+    {
+        $extension = strtolower(pathinfo((string) parse_url($url, PHP_URL_PATH), PATHINFO_EXTENSION));
+        $kind = match ($extension) {
+            'mp4', 'mov', 'webm' => 'video',
+            'mp3', 'wav' => 'audio',
+            default => 'image',
+        };
+        // The fixture URL's extension is only a hint: the input's own accepted types win.
+        $accepted = array_values(array_filter((array) ($input['mime'] ?? []), 'is_string'));
+        if ($accepted !== [] && array_filter($accepted, fn($m) => str_starts_with($m, $kind . '/')) === []) {
+            $kind = explode('/', $accepted[0])[0];
+        }
+        [$contents, $type, $name] = match ($kind) {
+            'video' => [$this->mp4Fixture(), 'video/mp4', 'input.mp4'],
+            'audio' => [pack('A4VA4', 'RIFF', 4, 'WAVE'), 'audio/wav', 'input.wav'],
+            default => [$this->pngFixture(), 'image/png', 'input.png'],
+        };
+        $allowed = (array) ($input['mime'] ?? []);
+        if ($allowed !== [] && !in_array($type, $allowed, true)) {
+            $type = array_values(array_filter($allowed, fn($m) => str_starts_with((string) $m, $kind . '/')))[0] ?? $type;
+        }
+
+        return new UploadedFile(
+            (new StreamFactory())->createStream($contents),
+            strlen($contents),
+            UPLOAD_ERR_OK,
+            $name,
+            $type,
         );
     }
 

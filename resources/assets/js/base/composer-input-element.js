@@ -7,17 +7,8 @@
  * page pay for an editor it never shows. Vite splits these dynamic imports
  * into their own chunk, fetched the first time a composer is connected.
  */
-/** How long the typing has to stop before the trailing action reappears. */
+/** How long the typing has to stop before the field is marked idle. */
 const IDLE_DELAY = 1000;
-
-/**
- * How much has to be typed before the trailing action is worth offering.
- *
- * Emptiness is not the test: a lone space or a stray keystroke is nothing to
- * enhance, and a button that offers to improve "a" is noise. Overridable per
- * composer with the min-prompt-length attribute.
- */
-const MIN_PROMPT_LENGTH = 3;
 
 let enginePromise = null;
 
@@ -115,7 +106,6 @@ export class ComposerInputElement extends HTMLElement {
     static get observedAttributes() {
         return [
             'value', 'placeholder', 'maxlength', 'pattern', 'disabled',
-            'min-prompt-length',
         ];
     }
 
@@ -135,8 +125,6 @@ export class ComposerInputElement extends HTMLElement {
         this._tagPattern = null;
         this._booting = false;
         this._lex = null;
-        this._overlay = null;
-        this._trailing = null;
         this._idleTimer = 0;
     }
 
@@ -153,20 +141,6 @@ export class ComposerInputElement extends HTMLElement {
         this._editable.setAttribute('aria-multiline', 'true');
         this._editable.spellcheck = true;
         this._editable.className = 'composer-input-editable';
-
-        // A host may supply its own placeholder row -- a flex line holding the
-        // placeholder text and, after it, something of its own like the
-        // composer's "Surprise me" chip. When one is present the element
-        // writes its placeholder into that row instead of drawing its own,
-        // so the text and the chip lay out together and wrap together.
-        this._overlay = this.querySelector('[data-placeholder-overlay]') || null;
-        this.toggleAttribute('data-has-overlay', !!this._overlay);
-
-        // An action the host wants parked at the end of whatever is typed --
-        // the composer's Enhance button. It is the same slot the placeholder
-        // row's button occupies while the field is empty; the two are never
-        // wanted at once.
-        this._trailing = this.querySelector('[data-trailing-action]') || null;
 
         this.appendChild(this._editable);
 
@@ -235,7 +209,6 @@ export class ComposerInputElement extends HTMLElement {
             () => {
                 clearTimeout(this._idleTimer);
                 this.setAttribute('data-idle', '');
-                this._positionTrailing();
             }
         );
 
@@ -295,9 +268,6 @@ export class ComposerInputElement extends HTMLElement {
             case 'disabled':
                 this._applyDisabled();
                 break;
-            case 'min-prompt-length':
-                this._syncEmptyState();
-                break;
             default:
                 break;
         }
@@ -320,11 +290,6 @@ export class ComposerInputElement extends HTMLElement {
     get maxLength() {
         const raw = parseInt(this.getAttribute('maxlength') || '', 10);
         return Number.isFinite(raw) && raw > 0 ? raw : null;
-    }
-
-    get minPromptLength() {
-        const raw = parseInt(this.getAttribute('min-prompt-length') || '', 10);
-        return Number.isFinite(raw) && raw >= 0 ? raw : MIN_PROMPT_LENGTH;
     }
 
     get disabled() {
@@ -371,6 +336,27 @@ export class ComposerInputElement extends HTMLElement {
         this.focus();
     }
 
+    /**
+     * Replace the content with a deliberate rewrite (Surprise me, Enhance) and
+     * leave the caret at the end. Unlike `value =`, which is for bindings and
+     * Remix and stays out of Lexical's history, this enters it: one Ctrl+Z
+     * brings the previous text back.
+     */
+    replaceText(next) {
+        this._setText(next == null ? '' : String(next), true, null, 'history-push');
+        this.focus();
+    }
+
+    /** The field's own undo, the one Ctrl+Z runs. False when there is no editor yet. */
+    undo() {
+        if (!this._editor) {
+            return false;
+        }
+
+        this._editor.dispatchCommand(this._lex.UNDO_COMMAND, undefined);
+        return true;
+    }
+
     /* ----------------------------------------------------------- internals */
 
     _onCompositionStart = () => {
@@ -381,7 +367,7 @@ export class ComposerInputElement extends HTMLElement {
         this._composing = false;
     };
 
-    _setText(text, moveCaretToEnd = false, onRendered = null) {
+    _setText(text, moveCaretToEnd = false, onRendered = null, historyTag = 'history-merge') {
         const max = this.maxLength;
         if (max && text.length > max) {
             text = text.slice(0, max);
@@ -422,7 +408,7 @@ export class ComposerInputElement extends HTMLElement {
                 }
             },
             {
-                tag: 'history-merge',
+                tag: historyTag,
                 // Fires once Lexical has reconciled, not when update() returns.
                 onUpdate: onRendered || undefined,
             }
@@ -594,122 +580,16 @@ export class ComposerInputElement extends HTMLElement {
     }
 
     /**
-     * Park the trailing action at the end of the content.
-     *
-     * Positioned in the element's own coordinates, so it scrolls with the
-     * text rather than hovering over it -- an action anchored to the end of
-     * what you wrote should leave the viewport when that text does.
-     */
-    _positionTrailing() {
-        if (!this._trailing || !this._editable) {
-            return;
-        }
-
-        const end = this._endOfContentRect();
-
-        if (!end) {
-            return;
-        }
-
-        const host = this.getBoundingClientRect();
-        const gap = 8;
-        const height = this._trailing.offsetHeight;
-
-        let left = end.right - host.left + gap;
-
-        // Centred on the line rather than sharing its top edge. The button is
-        // as tall as the line itself, so aligning tops left it hanging a
-        // couple of pixels below -- and an absolutely positioned child still
-        // counts towards the scroll container's overflow, so those two pixels
-        // were enough to raise a scrollbar over a prompt that fits.
-        let top = end.top - host.top + (end.height - height) / 2;
-        let wrapped = false;
-
-        // No room left on that line: drop to the next one rather than run
-        // past the edge of the field.
-        if (left + this._trailing.offsetWidth > this.clientWidth) {
-            left = 0;
-            top = end.bottom - host.top;
-            wrapped = true;
-        }
-
-        // Wrapping puts the button below the last line, where there is no
-        // text to make room for it. Give the editable that room, so the
-        // composer grows a line instead of growing a scrollbar.
-        this._editable.style.paddingBottom = wrapped ? `${height}px` : '';
-
-        // Otherwise keep it inside the text's own box, so it can never be
-        // what makes the field scrollable.
-        if (!wrapped) {
-            const maxTop = Math.max(0, this._editable.offsetHeight - height);
-            top = Math.min(top, maxTop);
-        }
-
-        this._trailing.style.left = `${Math.max(0, left)}px`;
-        this._trailing.style.top = `${Math.max(0, top)}px`;
-    }
-
-    /** A zero-width rect sitting just after the last character. */
-    _endOfContentRect() {
-        const last = this._lastTextNode(this._editable);
-
-        try {
-            const range = document.createRange();
-
-            if (last) {
-                range.setStart(last, last.length);
-                range.setEnd(last, last.length);
-            } else {
-                range.selectNodeContents(this._editable);
-                range.collapse(false);
-            }
-
-            const rect = range.getBoundingClientRect();
-
-            // A collapsed range at the end of a line can measure zero in every
-            // dimension; the last character's own box stands in for it.
-            if (!rect.height && last && last.length) {
-                range.setStart(last, last.length - 1);
-                return range.getBoundingClientRect();
-            }
-
-            return rect;
-        } catch (e) {
-            return null;
-        }
-    }
-
-    _lastTextNode(root) {
-        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-        let node = null;
-        let next;
-
-        while ((next = walker.nextNode())) {
-            node = next;
-        }
-
-        return node;
-    }
-
-    /**
-     * The field is "idle" once typing has stopped for a beat. The trailing
-     * action rides on this: it would otherwise sit under the caret and chase
-     * every keystroke across the line, which is exactly where the eye is.
+     * The field is "idle" once typing has stopped for a beat. Also the signal
+     * that the editor has mounted (the e2e specs wait on it).
      */
     _touch() {
         this.removeAttribute('data-idle');
-
-        // The button is hidden while typing, so any room made for it goes
-        // back until it returns.
-        if (this._editable) {
-            this._editable.style.paddingBottom = '';
-        }
 
         clearTimeout(this._idleTimer);
 
         this._idleTimer = setTimeout(() => {
             this.setAttribute('data-idle', '');
-            this._positionTrailing();
         }, IDLE_DELAY);
     }
 
@@ -727,15 +607,6 @@ export class ComposerInputElement extends HTMLElement {
 
         this._editable?.classList.toggle('composer-input-empty', empty);
         this.toggleAttribute('data-empty', empty);
-
-        // A separate, stricter test than emptiness. The placeholder has to go
-        // the instant anything is typed, the way a native field behaves; an
-        // action that offers to work on the prompt should wait until there is
-        // a prompt to work on.
-        this.toggleAttribute(
-            'data-has-prompt',
-            this._value.trim().length >= this.minPromptLength
-        );
     }
 
     _applyPlaceholder() {
@@ -749,12 +620,6 @@ export class ComposerInputElement extends HTMLElement {
             // aria-placeholder is not a name: without one, screen readers
             // announce an unlabelled text box. The host's own label wins.
             this._editable.setAttribute('aria-label', this.getAttribute('aria-label') || text);
-        }
-
-        const slot = this._overlay?.querySelector('[data-placeholder-text]');
-
-        if (slot) {
-            slot.textContent = text;
         }
     }
 
