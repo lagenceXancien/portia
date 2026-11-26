@@ -116,7 +116,8 @@ describe('rien ne change encore à l’écran', () => {
             const before = legacyAdapterWorkflows(card, kind);
             return JSON.stringify(declared) !== JSON.stringify(before);
         });
-        expect(moved.map(card => card.key)).toEqual([]);
+        // Seedance 2.5 gains « Modifier » on purpose (#444): the only card whose tools move.
+        expect(moved.map(card => card.key)).toEqual(['bytedance/seedance-2.5']);
         expect(NEW_SHEETS.every(key => realAdapter(key).model.config.product)).toBe(true);
     });
 

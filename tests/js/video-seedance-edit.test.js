@@ -128,3 +128,23 @@ describe('the Edit action of an open creation', () => {
         expect(studio.sourceVideo?.id).toBe('vid-1');
     });
 });
+
+describe('the price shown for a Seedance 2.5 edit follows the video to edit', async () => {
+    const { sourcePriced } = await import('../../resources/assets/js/app/model-params.js');
+    const fs = await import('node:fs');
+    const registry = JSON.parse(fs.readFileSync(new URL('../../config/registry/base.json', import.meta.url), 'utf8'));
+    const card = registry.directory.flatMap(service => service.models || []).find(model => model.key === 'bytedance/seedance-2.5');
+    const longest = Math.max(...card.config.params.find(field => field.key === 'duration').options.map(option => parseFloat(option.value)).filter(Number.isFinite));
+
+    it('an 8 s source: (8 + 8) s at 0.6, not the longest length', () => {
+        expect(sourcePriced(card, 'video.edit', longest * 10, 8)).toBeCloseTo(16 * 10 * 0.6);
+    });
+
+    it('a source of unknown length is held at the longest, billed twice, as the server reserves it', () => {
+        expect(sourcePriced(card, 'video.edit', longest * 10, null)).toBeCloseTo(2 * longest * 10 * 0.6);
+    });
+
+    it('Create keeps its own price', () => {
+        expect(sourcePriced(card, 'video.create', 123, 8)).toBe(123);
+    });
+});

@@ -107,6 +107,8 @@ export function videoView() {
 
         media: {},
         sourceVideo: null,
+        // The video to edit's length, read by the browser: Seedance 2.5's edit is priced on it (#444).
+        sourceSeconds: null,
         sourceAudio: null,
 
         libraryPicker: {
@@ -180,6 +182,16 @@ export function videoView() {
             this.workflow = this.findInitialWorkflow();
             this.selectModel(this.findModel());
 
+            this.$watch('sourceVideo', (video) => {
+                this.sourceSeconds = null;
+                if (!video?.url) return;
+                const probe = document.createElement('video');
+                probe.preload = 'metadata';
+                probe.onloadedmetadata = () => {
+                    if (this.sourceVideo === video && Number.isFinite(probe.duration)) this.sourceSeconds = probe.duration;
+                };
+                probe.src = video.url;
+            });
             this.$watch('preview', (value) => {
                 if (value) {
                     if (!templates.embedded) this.$store.recents?.upsert(value);
