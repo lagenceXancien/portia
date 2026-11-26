@@ -91,7 +91,7 @@ export function agentAdministrationData(client = api) {
             this.newEngine(parameters.get('provider') === 'anthropic_managed_agents' ? 'anthropic_managed_agents' : 'openai_agents', false);
         },
         async loadSettings() {
-            try { const result = (await client.get('/agents/settings')).data; this.resources = result.resources; this.runtimeModels = result.runtime_models || []; this.limits = { platform: result.limits?.max_concurrent_missions ?? '', workspace: result.limits?.max_concurrent_workspace_missions ?? '', minutes: result.limits?.max_mission_seconds ? Math.round(result.limits.max_mission_seconds / 60) : '' }; this.limitsLoaded = Boolean(result.limits); this.applyActivation(result.activation); }
+            try { const result = (await client.get('/agents/settings')).data; this.resources = result.resources; this.runtimeModels = result.runtime_models || []; this.limits = { platform: result.limits?.max_concurrent_missions ?? '', workspace: result.limits?.max_concurrent_workspace_missions ?? '', minutes: result.limits?.max_mission_seconds ? Math.round(result.limits.max_mission_seconds / 60) : '' }; this.limitsLoaded = Boolean(result.limits); this.applyActivation(result.activation); this.applyBase(result.client_base); }
             catch (error) { this.settingsError = error?.response?.data?.message || __('Settings are unavailable.'); }
         },
         // Activation, étape et espaces des Agents, réglés ici plutôt que dans le fichier du serveur (27/09).
@@ -145,6 +145,27 @@ export function agentAdministrationData(client = api) {
         },
         // Combien de travaux d'Agent tournent en même temps : par espace, et sur la plateforme (26/09). Vide : sans limite.
         limits: { platform: '', workspace: '' }, limitsLoaded: false, savingLimits: false,
+        // The base the workspaces' own Agents run on (14/11): set once, per engine; the owners never see it.
+        clientBase: {}, baseLoaded: false, savingBase: false,
+        applyBase(base) {
+            const engines = ['anthropic_managed_agents', 'openai_agents'];
+            this.clientBase = Object.fromEntries(engines.map(id => [id, { environment: base?.[id]?.environment || '', resources: [...(base?.[id]?.resources || [])] }]));
+            this.baseLoaded = base !== undefined;
+        },
+        baseChoices(provider, kind) {
+            return (this.resources || []).filter(r => (r.provider === provider || r.provider === 'all') && (kind === 'environment' ? r.kind === 'environment' : r.kind !== 'environment'));
+        },
+        toggleBaseResource(provider, id, on) {
+            const current = this.clientBase[provider].resources;
+            this.clientBase[provider].resources = on ? [...new Set([...current, id])] : current.filter(value => value !== id);
+        },
+        async saveBase() {
+            this.savingBase = true;
+            const base = Object.fromEntries(Object.entries(this.clientBase).filter(([, value]) => value.environment));
+            try { await client.patch('/agents/settings', { client_base: base }); window.toast?.success(__('Saved.')); }
+            catch (error) { window.toast?.error(error?.message || __('This setting could not be saved.')); }
+            finally { this.savingBase = false; }
+        },
         async saveLimits() {
             this.savingLimits = true;
             const value = field => (String(field ?? '').trim() === '' ? 0 : Math.max(1, Math.floor(Number(field))));

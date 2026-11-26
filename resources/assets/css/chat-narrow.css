@@ -100,3 +100,23 @@
     min-width: min(18rem, 100%);
   }
 }
+
+/*
+ * The panel docked to the right of a host that works beside it (the process editor, 12/11): a plain
+ * side column, not a floating card. What the host hands with each message (the process as it stands)
+ * is for the assistant, not for the thread.
+ */
+.avata-brainstorm-docked {
+  border-width: 0;
+  border-inline-start-width: 1px;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.avata-brainstorm-docked > div:first-child {
+  cursor: default;
+}
+
+.avata-brainstorm-docked .avata-message-quote {
+  display: none;
+}

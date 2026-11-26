@@ -24,6 +24,9 @@ final class ProcessTags
         'validation' => 'approval', 'approval' => 'approval', 'approbation' => 'approval',
         'choix' => 'choice', 'choice' => 'choice', 'decision' => 'choice',
         'designer' => 'designate', 'designate' => 'designate', 'assign' => 'designate',
+        'repartir' => 'share', 'distribuer' => 'share', 'share out' => 'share', 'hand out' => 'share',
+        // An answer awaited from anyone the process names (19/11): the client, an insurer, a supplier…
+        'reponse attendue' => 'client', 'attendre une reponse' => 'client', 'awaited answer' => 'client',
         'avis du client' => 'client', 'client' => 'client', "client's answer" => 'client',
         'prevenir' => 'notify', 'notifier' => 'notify', 'notify' => 'notify',
         'attendre' => 'wait', 'wait' => 'wait',
@@ -38,8 +41,6 @@ final class ProcessTags
         'dossier' => 'folder', 'folder' => 'folder',
         'jalon' => 'milestone', 'milestone' => 'milestone',
         'demander' => 'ask', 'ask' => 'ask', 'question' => 'ask',
-        'presentation client' => 'present', 'presentation' => 'present', 'presenter' => 'present',
-        'client presentation' => 'present',
         'fin' => 'end', 'end' => 'end',
         'depart' => 'start', 'start' => 'start',
         'processus' => 'process', 'process' => 'process',
@@ -59,6 +60,7 @@ final class ProcessTags
         'relance' => 'remind', 'relancer' => 'remind', 'reminder' => 'remind', 'remind' => 'remind',
         'si retard' => 'late', 'en retard' => 'late', 'if late' => 'late',
         'si pas de reponse' => 'silent', 'sans reponse' => 'silent', 'if no answer' => 'silent',
+        'de' => 'from', 'de la part de' => 'from', 'from' => 'from',
         'lance par' => 'launched_by', 'launched by' => 'launched_by',
         'suite' => 'next', 'next process' => 'next',
         'au lancement, demander' => 'ask', 'au lancement demander' => 'ask', 'demander au lancement' => 'ask',
@@ -72,9 +74,9 @@ final class ProcessTags
         'sous-dossiers' => 'subfolders', 'sous dossiers' => 'subfolders', 'subfolders' => 'subfolders',
         'ranger dans' => 'team', 'equipe' => 'team', 'team' => 'team', 'put in' => 'team',
         'compte rendu' => 'report', 'report' => 'report',
-        'etape du dossier' => 'stage', 'etape' => 'stage', 'folder stage' => 'stage', 'stage' => 'stage',
         'demarre' => 'starts', 'starts' => 'starts', 'starts when' => 'starts',
         'interdit' => 'forbidden', 'interdits' => 'forbidden', 'forbidden' => 'forbidden', 'sauf' => 'forbidden',
+        'delais' => 'working', 'les delais' => 'working', 'deadlines' => 'working',
     ];
     /** Settings that change what a block does: without them the block would do something else. */
     private const CHANGES_MEANING = [
@@ -97,6 +99,7 @@ final class ProcessTags
         'tache' => 'task.completed', 'task' => 'task.completed',
         'dossier' => 'folder.created', 'folder' => 'folder.created',
     ];
+    private const WORKING = '/\b(?:ouvre{1,2}s?|ouvrables?|working|business)\b/u';
     private const REF = '[\p{L}\p{N}_-]+';
     private const SETTING = '/^([^:«]{1,40}?)\s*:\s*(.*)$/su';
     /** Settings planned for later lots: read as settings, noted, left out. */
@@ -124,7 +127,7 @@ final class ProcessTags
     {
         $read = [
             'name' => '', 'description' => '', 'launched_by' => [], 'then' => '', 'ask' => [], 'starts' => null,
-            'stage' => '', 'phases' => [],
+            'phases' => [], 'working_days' => false,
             'segments' => [], 'notes' => [],
         ];
         $prose = '';
@@ -173,13 +176,57 @@ final class ProcessTags
     /** « 3 jours », « 2 weeks », « 4 h »: [days, hours], or null when it is not a length of time. */
     public static function duration(string $text): ?array
     {
+        return self::length($text);
+    }
+
+    /**
+     * Several delays in a row, « 3 jours, 7 jours, puis 14 jours » (11/11): the days between two reminders.
+     * One delay alone is not a rhythm; a piece that is not a length of time gives none.
+     *
+     * @return list<int>
+     */
+    public static function rhythm(string $text): array
+    {
+        $pieces = array_values(array_filter(array_map(
+            static fn (string $piece): string => trim((string) preg_replace('/^(?:apres|after)\s+/u', '', trim($piece))),
+            preg_split('/,|\bpuis\b|\bthen\b/u', self::plain($text)) ?: [],
+        )));
+        if (count($pieces) < 2) {
+            return [];
+        }
+        $plan = [];
+        foreach ($pieces as $piece) {
+            $length = self::duration($piece);
+            if ($length === null || $length[0] < 1) {
+                return [];
+            }
+            $plan[] = min(365, $length[0]);
+        }
+
+        return array_slice($plan, 0, 6);
+    }
+
+    /** Whether a length of time is said in working days: « ouvrés », « ouvrables », « working ». */
+    public static function working(string $text): bool
+    {
+        return preg_match(self::WORKING, self::plain($text)) === 1;
+    }
+
+    private static function length(string $text): ?array
+    {
         $units = [
             'jours?' => [1, 0], 'j' => [1, 0], 'days?' => [1, 0], 'd' => [1, 0],
             'semaines?' => [7, 0], 'weeks?' => [7, 0], 'mois' => [30, 0], 'months?' => [30, 0],
             'heures?' => [0, 1], 'h' => [0, 1], 'hours?' => [0, 1],
         ];
+        // « 5 jours ouvrés », « 1 semaine ouvrée » (11/11): a working week is five days, a month twenty-one.
+        $working = self::working($text);
+        $plain = trim((string) preg_replace('/\s+/u', ' ', (string) preg_replace(self::WORKING, '', self::plain($text))));
+        if ($working) {
+            $units = ['semaines?' => [5, 0], 'weeks?' => [5, 0], 'mois' => [21, 0], 'months?' => [21, 0]] + $units;
+        }
         foreach ($units as $unit => [$days, $hours]) {
-            if (preg_match('/^(\d{1,3})\s*' . $unit . '$/u', self::plain($text), $match)) {
+            if (preg_match('/^(\d{1,3})\s*' . $unit . '$/u', $plain, $match)) {
                 $count = (int) $match[1];
 
                 return [$count * $days + intdiv($count * $hours, 24), ($count * $hours) % 24];
@@ -277,6 +324,7 @@ final class ProcessTags
             $key = self::KEYS[self::plain($key)] ?? '';
             if ($key === 'due') {
                 $phase['due_days'] = (self::duration($value) ?? [0])[0];
+                $read['working_days'] = $read['working_days'] || self::working($value);
             } elseif ($key === 'late') {
                 $whom = (string) preg_replace('/^' . self::ARROW . '/u', '', $value);
                 $phase['late_who'] = self::launched([trim(ltrim(trim($whom), '@'))])[0];
@@ -365,10 +413,16 @@ final class ProcessTags
             if ($part === '') {
                 continue;
             }
-            $answer = '/^(?:si|if)\s+(oui|non|yes|no)\s*' . self::ARROW . '\s*#(' . self::REF . ')$/iu';
+            // « si refus → #x » (11/11): the third answer of the client, a refusal.
+            $answer = '/^(?:si|if)\s+(oui|non|yes|no|refus\p{L}*)\s*' . self::ARROW . '\s*#(' . self::REF . ')$/iu';
             $named = '/^(?:si|if)\s+«\s*(.+?)\s*»\s*(?:' . self::ARROW . '\s*#(' . self::REF . '))?$/su';
             if (preg_match($answer, $part, $match)) {
-                $step[in_array(mb_strtolower($match[1]), ['oui', 'yes'], true) ? 'yes' : 'no'] = $match[2];
+                $said = mb_strtolower($match[1]);
+                $step[match (true) {
+                    in_array($said, ['oui', 'yes'], true) => 'yes',
+                    in_array($said, ['non', 'no'], true) => 'no',
+                    default => 'refused',
+                }] = $match[2];
             } elseif (preg_match('/^' . self::ARROW . '\s*#(' . self::REF . ')$/u', $part, $match)) {
                 $step['then'] = $match[1];
             } elseif (preg_match($named, $part, $match)) {
@@ -389,7 +443,7 @@ final class ProcessTags
             $read['then'] = $step['next'] ?? $read['then'];
             $read['ask'] = $step['ask'] ?? $read['ask'];
             $read['starts'] = $step['starts'] ?? $read['starts'];
-            $read['stage'] = $step['stage'] ?? $read['stage'];
+            $read['working_days'] = $read['working_days'] || ($step['working_days'] ?? false);
 
             return null;
         }
@@ -506,8 +560,10 @@ final class ProcessTags
         }
         $list = preg_match('/\{([^{}\n]{1,60})\}/u', $words, $match) ? trim($match[1]) : '';
         if ($list === '' || $children === []) {
-            $why = __('“:tag” needs a {list} answered at launch, and the blocks it repeats written inside it.', [
+            // The braces stay out of the sentence: a translation keeps them, only the word inside changes (19/11).
+            $why = __('“:tag” needs a :list answered at launch, and the blocks it repeats written inside it.', [
                 ':tag' => $title,
+                ':list' => '{' . p__('process-tag', 'list') . '}',
             ]);
 
             return self::todo($raw, $title, $ref, $then, [], $why, $read, trim($words, " \t\n;"));
@@ -547,7 +603,9 @@ final class ProcessTags
         $key = self::KEYS[$plainKey] ?? null;
         $names = array_values(array_filter(array_map(
             static fn (string $name): string => trim(ltrim(trim($name), '@')),
-            preg_split('/,|\bet\b|\band\b/u', $value) ?: [],
+            // « et » / « and » part two names only before an « @ »: a name may hold the word itself
+            // (« Head of Growth and Strategy », 11/11).
+            preg_split('/,|\s(?:et|and)\s+(?=@)/u', $value) ?: [],
         )));
         switch ($key) {
             case 'who':
@@ -565,6 +623,8 @@ final class ProcessTags
             case 'due':
                 $length = self::duration($value);
                 $step['due_days'] = $length === null ? 0 : $length[0];
+                // Said once in working days, the whole process counts them (11/11).
+                $read['working_days'] = $read['working_days'] || self::working($value);
                 if ($length === null) {
                     self::warn($read, __('“:value” is not a length of time: no due date.', [':value' => $value]));
                 }
@@ -587,8 +647,8 @@ final class ProcessTags
             case 'launched_by':
                 $step['launched_by'] = $names;
                 break;
-            case 'stage':
-                $step['stage'] = mb_substr($value, 0, 60);
+            case 'working':
+                $step['working_days'] = self::working($value);
                 break;
             case 'phase':
                 $step['phase'] = mb_substr($value, 0, 60);
@@ -653,29 +713,41 @@ final class ProcessTags
                     '',
                     self::plain($every),
                 );
-                $length = self::duration($every) ?? (in_array($every, ['jour', 'day'], true) ? [1, 0] : null);
-                if ($length === null || $length[0] < 1) {
-                    self::warn($read, __('“:value” is not a number of days: no reminder.', [':value' => $value]));
-                    break;
+                $read['working_days'] = $read['working_days'] || self::working($every);
+                // « 3 jours, 7 jours, puis 14 jours » (11/11): one reminder after each delay, then no more.
+                $plan = self::rhythm($every);
+                if ($plan !== []) {
+                    $step['remind_plan'] = $plan;
+                } else {
+                    $length = self::duration($every) ?? (in_array($every, ['jour', 'day'], true) ? [1, 0] : null);
+                    if ($length === null || $length[0] < 1) {
+                        self::warn($read, __('“:value” is not a number of days: no reminder.', [':value' => $value]));
+                        break;
+                    }
+                    $step['remind_days'] = $length[0];
                 }
-                $step['remind_days'] = $length[0];
                 $whom = trim(ltrim(trim((string) $whom), '@'));
                 if ($whom !== '') {
                     $step['remind_who'] = self::launched([$whom])[0];
                 }
+                break;
+            case 'from':
+                // Whose answer is awaited (19/11): as the person writes it, « l’assureur », « le client ».
+                $step['from'] = mb_substr(trim($value), 0, 60);
                 break;
             case 'silent':
                 // « si pas de réponse : approuvée / modifications demandées / attendre » (08/11).
                 $said = self::plain($value);
                 $step['silent'] = match (true) {
                     (bool) preg_match('/^(oui|yes|approuve|accept)/u', $said) => 'yes',
-                    (bool) preg_match('/^(non|no\b|modif|refus|change)/u', $said) => 'no',
+                    (bool) preg_match('/^(refus|reject|decline)/u', $said) => 'refused',
+                    (bool) preg_match('/^(non|no\b|modif|change)/u', $said) => 'no',
                     (bool) preg_match('/^(attendre|wait)/u', $said) => '',
                     default => null,
                 };
                 if ($step['silent'] === null) {
                     unset($step['silent']);
-                    self::warn($read, __('“:value” is not a way on: the client is waited for.', [':value' => $value]));
+                    self::warn($read, __('“:value” is not a way on: the answer is waited for.', [':value' => $value]));
                 }
                 break;
             case 'late':
@@ -720,10 +792,24 @@ final class ProcessTags
     private static function questions(string $value): array
     {
         $questions = [];
-        foreach (preg_split('/[,;]/u', $value) ?: [] as $question) {
+        // Commas part the questions, never the choices written between brackets.
+        foreach (preg_split('/[,;](?![^()]*\))/u', $value) ?: [] as $question) {
             $question = trim($question, " \t\n{}");
             $yesNo = preg_match(self::YES_NO, $question, $match) === 1;
             $label = trim($yesNo ? $match[1] : $question);
+            // « Date de livraison (date) » (11/11): a day picked on a calendar.
+            if (!$yesNo && preg_match('#^(.+?)\s*\(\s*date\s*\)\s*\??$#iu', $question, $dated)) {
+                $questions[] = ['label' => trim($dated[1]), 'type' => 'date'];
+                continue;
+            }
+            // « Secteur (Banque / Retail / Santé) » (11/11): a list of choices.
+            if (!$yesNo && preg_match('#^(.+?)\s*\(\s*([^()]*[/|][^()]*)\)\s*\??$#u', $question, $listed)) {
+                $options = array_values(array_filter(array_map('trim', preg_split('#[/|]#u', $listed[2]) ?: [])));
+                if (count($options) >= 2) {
+                    $questions[] = ['label' => trim($listed[1]), 'type' => 'choice', 'options' => $options];
+                    continue;
+                }
+            }
             if ($label !== '') {
                 $questions[] = ['label' => $label, 'type' => $yesNo ? 'yesno' : 'text'];
             }
@@ -814,7 +900,7 @@ final class ProcessTags
     }
 
     /**
-     * « démarre : quand un dossier client est créé » (07/11): what starts the process alone. « à la main »:
+     * « démarre : quand un projet est créé » (07/11): what starts the process alone. « à la main »:
      * nothing. A folder named (« dans RH ») is not built yet: said, and every folder counts.
      */
     private static function starts(string $value, array &$read): ?array
@@ -848,7 +934,7 @@ final class ProcessTags
             $has('reunion|meeting') => ['event' => 'meeting.transcribed', 'folder_type' => ''],
             $has('dossier|folder|client|projet|project') => [
                 'event' => 'folder.created',
-                'folder_type' => $has('client') ? 'client' : ($has('projet|project') ? 'project' : ''),
+                'folder_type' => $has('projet|project|client') ? 'top' : '',
             ],
             default => null,
         };

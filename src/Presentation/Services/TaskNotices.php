@@ -28,17 +28,24 @@ class TaskNotices
     ) {
     }
 
-    public function assigned(WorkFolderTaskEntity $task, UserEntity $giver): void
+    /**
+     * Each person given the task is told, never the giver; `$people` narrows it to those just added (several
+     * people on a task, 24/11), the task's people otherwise.
+     *
+     * @param null|list<UserEntity> $people
+     */
+    public function assigned(WorkFolderTaskEntity $task, UserEntity $giver, ?array $people = null): void
     {
-        $assignee = $task->getAssignee();
-        if ($assignee === null || $assignee->getId()->equals($giver->getId())) {
-            return;
-        }
+        foreach ($people ?? $task->getAssignees() as $assignee) {
+            if ($assignee->getId()->equals($giver->getId())) {
+                continue;
+            }
 
-        $this->tell($task, $assignee, 'task', fn (): string => __(':name gave you the task “:title”', [
-            ':name' => trim($giver->getFirstName()->value . ' ' . $giver->getLastName()->value),
-            ':title' => $task->getTitle(),
-        ]));
+            $this->tell($task, $assignee, 'task', fn (): string => __(':name gave you the task “:title”', [
+                ':name' => trim($giver->getFirstName()->value . ' ' . $giver->getLastName()->value),
+                ':title' => $task->getTitle(),
+            ]));
+        }
     }
 
     /**
@@ -59,15 +66,47 @@ class TaskNotices
         $this->tell($task, $assignee, 'task', $line);
     }
 
-    public function remind(WorkFolderTaskEntity $task): void
+    /** An Agent gives a task in its work's folder (14/11): said as the Agent's, not a process's. */
+    public function fromAgent(WorkFolderTaskEntity $task, string $agent): void
     {
         $assignee = $task->getAssignee();
         if ($assignee === null) {
             return;
         }
 
+        $line = fn (): string => __('The Agent “:agent” gives you the task “:title”', [
+            ':agent' => $agent,
+            ':title' => $task->getTitle(),
+        ]);
+        $this->tell($task, $assignee, 'task', $line);
+    }
+
+    /**
+     * An Agent asks its question in a task (17/11). The bell and the e-mail carry the question itself, already
+     * written in the person's language in the task's title: it can be understood without opening Portia.
+     */
+    public function question(WorkFolderTaskEntity $task, string $agent): void
+    {
+        $assignee = $task->getAssignee();
+        if ($assignee !== null) {
+            $title = $task->getTitle();
+            $this->tell($task, $assignee, 'task', static fn (): string => $title !== '' ? $title : __(':agent asks you a question', [':agent' => $agent]));
+        }
+    }
+
+    /** @param callable():string $line written in the person's language */
+    public function within(UserEntity $person, callable $line): string
+    {
+        return (string) $this->locales->within($person->getLanguage()->value, $line);
+    }
+
+    /** Everyone who has the task is reminded (several people on a task, 24/11). */
+    public function remind(WorkFolderTaskEntity $task): void
+    {
         $line = fn (): string => __('Reminder: “:title”', [':title' => $task->getTitle()]);
-        $this->tell($task, $assignee, 'task_reminder', $line);
+        foreach ($task->getAssignees() as $assignee) {
+            $this->tell($task, $assignee, 'task_reminder', $line);
+        }
     }
 
     /** @param callable():string $line */
@@ -91,7 +130,8 @@ class TaskNotices
         ?string $due = null,
     ): void {
         $locale = $person->getLanguage()->value;
-        $path = '/app/work-folders/' . $folder->getId();
+        // A task's notice opens its project on « À faire » (lot 3 of « Projets »).
+        $path = '/app/work-folders/' . $folder->getId() . '?tab=todo';
         $text = $this->locales->within($locale, $line);
         $body = trim($folder->getName() . ($due !== null ? ' · ' . $due : ''));
 

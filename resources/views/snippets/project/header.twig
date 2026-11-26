@@ -1,0 +1,58 @@
+{# A project's header (lot 3 of « Projets », mockup QTuRkuFQ…), with V5's pieces: its path, its name, who sees it,
+   what it holds and costs, then « Partager », « … » (the head bar's menu) and « Créer »; its tabs under it. #}
+<div class="flex flex-col gap-5 min-w-0" data-testid="project-header">
+	<nav class="flex flex-wrap items-center min-w-0 text-xs font-semibold text-content-dimmed" aria-label="{{ p__('label', 'Path') }}">
+		<a href="app/work-folders" class="hover:text-content">{{ p__('button', 'Projects') }}</a>
+		<template x-for="crumb in headerPath()" :key="crumb.id">
+			<span class="flex items-center min-w-0">
+				<i class="ti ti-chevron-right" aria-hidden="true"></i>
+				<template x-if="!crumb.current">
+					<a :href="crumb.type === 'team' ? `app/work-folders#team-${crumb.id}` : `app/work-folders/${crumb.id}`" class="truncate max-w-48 hover:text-content" x-text="crumb.name"></a>
+				</template>
+				<template x-if="crumb.current">
+					<span class="truncate max-w-64 text-content" x-text="crumb.name"></span>
+				</template>
+			</span>
+		</template>
+	</nav>
+
+	<div class="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start">
+		<div class="flex flex-col gap-1 min-w-0">
+			<h1 class="break-words" x-text="projectName()">{{ folder.name }}</h1>
+
+			<p class="flex flex-wrap gap-x-3 gap-y-1 items-center text-sm sm:gap-x-2 text-content-dimmed" data-testid="project-meta">
+				<template x-if="accessText()">
+					<span class="inline-flex gap-1.5 items-center"><i class="ti" :class="accessIcon()"></i><span x-text="accessText()"></span></span>
+				</template>
+				<template x-if="!loading.links && !inSubfolder()">
+					<span class="sm:before:content-['·'] sm:before:me-2" x-text="creationsText()"></span>
+				</template>
+				<template x-if="projectCredits">
+					<span class="sm:before:content-['·'] sm:before:me-2"><button type="button" class="link hover:text-content" @click="openConsumption()" x-text="creditsText()"></button></span>
+				</template>
+				<template x-if="folder.updated_at || folder.created_at">
+					<span class="hidden sm:inline before:content-['·'] before:me-2" x-text="changedLabel(changedAt())"></span>
+				</template>
+			</p>
+		</div>
+
+		{# One menu per zone (Yves, 23/11): « Créer » holds what one makes here and what one does to the project
+		   (share, the rest of « … »). Without the right to create, « Partager » and « … » stay as they were. #}
+		<div class="flex gap-2 items-center shrink-0">
+			{% if project_create %}
+				{% include "/snippets/project/create-menu.twig" %}
+			{% else %}
+			<button type="button" class="button button-sm button-outline" @click="shareProject()" data-testid="project-share">
+				<i class="ti ti-user-plus"></i>
+				<span class="hidden sm:inline">{{ p__('button', 'Share') }}</span>
+			</button>
+			<button type="button" class="button button-sm button-outline icon-only" aria-label="{{ p__('label', 'More actions') }}" @click.stop="$dispatch('open-item-menu', { anchor: $el })" data-testid="project-more">
+				<i class="ti ti-dots"></i>
+			</button>
+			{% endif %}
+		</div>
+	</div>
+
+	{% include "/snippets/project/tabs.twig" %}
+</div>
+

@@ -11,9 +11,9 @@ volume de données renvoyé.
 | Client | 3 appels initiaux + 1 appel par enfant | 1 appel `overview` |
 
 Le nouveau chemin exécute une requête groupée pour les compteurs de tâches des
-enfants et une lecture groupée pour les liens de toutes les tâches visibles. Le
-fallback historique reste disponible avec
-`WORK_FOLDER_OVERVIEW_ENABLED=false`.
+enfants et une lecture groupée pour les liens de toutes les tâches visibles.
+L'ancien chemin à plusieurs appels et son interrupteur `WORK_FOLDER_OVERVIEW_ENABLED`
+sont retirés avec le lot 3 des Projets (18/11) : la page n'a plus qu'un chemin.
 
 ## Contrôles automatisés
 

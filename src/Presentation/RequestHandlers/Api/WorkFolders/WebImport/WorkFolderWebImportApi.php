@@ -13,7 +13,7 @@ use Presentation\RequestHandlers\Api\WorkFolders\AuthorizesWorkFolderAccess;
 use Presentation\RequestHandlers\Api\WorkFolders\FindsWorkFolder;
 use Presentation\RequestHandlers\Api\WorkFolders\WorkFoldersApi;
 
-// Relatif au prefixe du parent (`/work-folders`), comme WorkFolderWatchesApi.
+// Relatif au prefixe du parent (`/work-folders`).
 // Le repeter ici produisait /api/work-folders/work-folders/... : les routes
 // existaient, aucune n'etait joignable.
 #[Path('/[uuid:folder_id]/web-import')]

@@ -18,6 +18,10 @@ export function agentAccess() {
         teamList: [],
         draft: null,
         open: null,
+        // The position the delete window asks about, and « Saved » shown a moment after each change (17/11).
+        removing: null,
+        saved: false,
+        savedTimer: null,
         saving: Promise.resolve(),
         turn: 0,
 
@@ -43,10 +47,17 @@ export function agentAccess() {
         save() {
             // A later change is already on screen: an earlier answer must not undo it.
             const turn = ++this.turn;
+            this.saved = false;
             this.saving = this.saving.then(() => api.post('/missions/agent-access', {
                 positions: this.positions, members: this.members, agents: this.agents,
             })).then(
-                (response) => { if (turn === this.turn) this.apply(response.data); },
+                (response) => {
+                    if (turn !== this.turn) return;
+                    this.apply(response.data);
+                    this.saved = true;
+                    clearTimeout(this.savedTimer);
+                    this.savedTimer = setTimeout(() => { this.saved = false; }, 2000);
+                },
                 () => {
                     window.toast?.error(__('The change couldn’t be saved. Reload the page and try again.'));
                     return this.load();
@@ -71,9 +82,11 @@ export function agentAccess() {
         },
 
         remove(position) {
+            this.removing = null;
+            if (!position) return;
             this.positions = this.positions.filter((item) => item.id !== position.id);
-            for (const [userId, positionId] of Object.entries(this.members)) {
-                if (positionId === position.id) delete this.members[userId];
+            for (const userId of Object.keys(this.members)) {
+                this.keep(userId, this.positionsOf(userId).filter((id) => id !== position.id));
             }
             for (const audience of Object.values(this.agents)) {
                 audience.positions = (audience.positions || []).filter((id) => id !== position.id);
@@ -81,13 +94,31 @@ export function agentAccess() {
             this.save();
         },
 
-        positionOf(userId) {
-            return this.members[userId] || '';
+        /** The positions a person holds (11/11): one was kept as a word, several are a list. */
+        positionsOf(userId) {
+            const held = this.members[userId];
+            return (Array.isArray(held) ? held : [held]).filter(Boolean);
         },
 
-        setPosition(userId, positionId) {
-            if (positionId) this.members[userId] = positionId;
+        holds(userId, positionId) {
+            return this.positionsOf(userId).includes(positionId);
+        },
+
+        /** Their names side by side, for the button that opens the list. */
+        positionNames(userId) {
+            const held = this.positionsOf(userId);
+            return this.positions.filter((position) => held.includes(position.id)).map((position) => position.name).join(', ');
+        },
+
+        keep(userId, held) {
+            if (held.length > 1) this.members[userId] = held;
+            else if (held.length === 1) [this.members[userId]] = held;
             else delete this.members[userId];
+        },
+
+        togglePosition(userId, positionId) {
+            const held = this.positionsOf(userId);
+            this.keep(userId, held.includes(positionId) ? held.filter((id) => id !== positionId) : [...held, positionId].slice(0, 8));
             this.save();
         },
 
@@ -147,7 +178,7 @@ export function agentAccess() {
         },
 
         countIn(positionId) {
-            return Object.values(this.members).filter((id) => id === positionId).length;
+            return Object.keys(this.members).filter((userId) => this.holds(userId, positionId)).length;
         },
     };
 }
@@ -156,6 +187,19 @@ export function agentAccess() {
  * « Accès des administrateurs » (trou n°6): what platform administrators opened
  * in this workspace without their own access, read from the sealed journal.
  */
+const plain = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** The lines of the journal a search keeps: every word typed must be found in the line. */
+export function searchEntries(entries, query, kind = () => '') {
+    const words = plain(query).split(/\s+/).filter(Boolean);
+    if (!words.length) return entries;
+
+    return entries.filter((entry) => {
+        const line = plain([entry.item, entry.folder, entry.admin, kind(entry)].join(' '));
+        return words.every((word) => line.includes(word));
+    });
+}
+
 export function adminAccessLog() {
     return {
         loaded: false,
@@ -163,6 +207,13 @@ export function adminAccessLog() {
         entries: [],
         folders: [],
         folder: '',
+        // 12/11: the last five lines; the whole journal on demand.
+        all: false,
+        // Searched as read: without accents or capitals, over the folder, the item, the person and the kind.
+        query: '',
+        get shown() {
+            return searchEntries(this.entries, this.query, (entry) => this.kind(entry));
+        },
 
         async load() {
             const query = this.folder ? `?folder=${encodeURIComponent(this.folder)}` : '';
@@ -195,7 +246,7 @@ export function adminAccessLog() {
 
         when(entry) {
             const date = new Date(entry.at);
-            return Number.isNaN(date.getTime()) ? entry.at : date.toLocaleString(document.documentElement.lang || undefined);
+            return Number.isNaN(date.getTime()) ? entry.at : date.toLocaleString(document.documentElement.lang || undefined, { dateStyle: 'short', timeStyle: 'short' });
         },
     };
 }

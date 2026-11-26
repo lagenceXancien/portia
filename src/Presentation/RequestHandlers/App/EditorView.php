@@ -90,6 +90,11 @@ class EditorView extends AppView implements RequestHandlerInterface
 
         $id = $request->getAttribute('id');
         if (!$id) {
+            // A new document from a project (?folder=) lights « Projects », not « Library » (review, 22/11).
+            if (!empty($request->getQueryParams()['folder'])) {
+                $data['active_menu'] = '/app/work-folders';
+            }
+
             return new ViewResponse('/templates/app/editor.twig', $data);
         }
 

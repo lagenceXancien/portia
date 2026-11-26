@@ -61,7 +61,7 @@ final class SharePointNestedBindingTest extends TestCase
         $this->site->verify(SelectedGrantRole::WRITE, SelectedGrantRole::READ);
         $this->drive = new SharePointDriveSelectionEntity($this->site, 'drive-id', 'Documents', 'https://tenant.sharepoint.com/sites/team/Documents', $urls);
 
-        $this->client = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Acme');
+        $this->client = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Acme');
         $project = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Campaign'))->setParent($this->client);
         $this->subfolder = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Shoot'))->setParent($project);
     }

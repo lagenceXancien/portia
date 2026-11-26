@@ -1,0 +1,72 @@
+{# The project's folders on my computers (Yves 24/11: « les dossiers de l'ordinateur dans les projets »), beside the
+   project's own folders, the same chips with the computer's mark. Personal: each member sees only their own.
+   Opened in a window of the project, folder by folder; grey and closed while the computer is off.
+   Logic in js/app/project-local-folders.js; the folder is picked with the computer's explorer, which sends
+   `companion-folder-picked`. #}
+<div x-data="projectLocalFolders(folder.id)" x-show="folders.length > 0" x-cloak data-testid="project-local-folders">
+	<ul class="flex overflow-x-auto gap-2 [scrollbar-width:none] md:grid md:grid-cols-2 md:gap-3 lg:grid-cols-4">
+		<template x-for="local in folders" :key="local.id">
+			<li class="relative shrink-0 md:shrink group">
+				<button type="button" class="flex gap-2 items-center px-3 w-full h-9 text-sm text-start rounded-xl md:gap-3 md:h-11 box hover:border-line"
+					:class="local.available ? '' : 'opacity-60 cursor-default hover:border-line-dimmed'"
+					@click="open(local)" data-testid="project-local-folder"
+					x-tooltip="local.available ? `${local.device_name} · ${local.path}` : (local.online ? `{{ __('This folder is no longer authorized on :computer.')|e('js') }}` : `{{ __('Turn on :computer to open it.')|e('js') }}`).replace(':computer', local.device_name)">
+					<span class="relative shrink-0">
+						<i class="text-base md:text-lg ti ti-folder text-content-dimmed"></i>
+						<i class="absolute -right-1.5 -bottom-1 text-[11px] rounded-sm ti ti-device-laptop bg-main"></i>
+					</span>
+					<span class="font-semibold truncate max-w-40 md:max-w-none md:grow" x-text="local.label"></span>
+					{# The computer's name is in the tooltip: on the chip it left the folder's name two letters (24/11). #}
+					<span class="rounded-full size-1.5 shrink-0" :class="local.online ? 'bg-accent' : 'bg-line'" aria-hidden="true"></span>
+				</button>
+				<button type="button" class="hidden absolute top-1/2 -translate-y-1/2 end-1.5 size-7 rounded-lg items-center justify-center text-content-dimmed hover:bg-intermediate hover:text-content group-hover:flex"
+					@click.stop="detach(local)" aria-label="{{ __('Remove from the project') }}" x-tooltip.raw="{{ __('Remove from the project (it stays authorized on the computer)') }}">
+					<i class="ti ti-x"></i>
+				</button>
+			</li>
+		</template>
+	</ul>
+
+	<modal-element name="project-local-folder">
+		<div class="flex flex-col gap-4 modal" data-testid="project-local-folder-view">
+			<div class="flex gap-4 justify-between items-start">
+				<div class="min-w-0">
+					<nav class="flex flex-wrap gap-1 items-center text-sm" aria-label="{{ p__('label', 'Location') }}">
+						<template x-for="(step, index) in trail()" :key="step.path">
+							<span class="flex gap-1 items-center min-w-0">
+								<i class="ti ti-chevron-right text-content-dimmed" x-show="index > 0" aria-hidden="true"></i>
+								<button type="button" class="px-1 py-0.5 rounded-md truncate max-w-48 hover:bg-intermediate"
+									:class="index === trail().length - 1 ? 'font-semibold' : 'text-content-dimmed'"
+									@click="browse(step.path)" x-text="step.name"></button>
+							</span>
+						</template>
+					</nav>
+					<p class="flex gap-1.5 items-center mt-1 text-xs text-content-dimmed" x-show="view">
+						<i class="ti ti-device-laptop"></i><span x-text="view?.folder?.device_name"></span>
+					</p>
+				</div>
+				{% include "snippets/modal-close.twig" %}
+			</div>
+
+			<div class="flex overflow-y-auto flex-col -mx-2 max-h-[60vh]" :class="view?.loading ? 'opacity-50' : ''">
+				<template x-for="entry in view?.entries || []" :key="entry.name">
+					<button type="button" class="flex gap-3 items-center px-2 py-2 text-sm rounded-lg text-start hover:bg-intermediate"
+						:class="entry.kind === 'folder' ? '' : 'cursor-default'"
+						@click="entry.kind === 'folder' && browse(view.path + '\\' + entry.name)" data-testid="project-local-entry">
+						<i class="text-lg ti text-content-dimmed" :class="icon(entry)"></i>
+						<span class="truncate grow" x-text="entry.name"></span>
+						<span class="text-xs text-content-dimmed shrink-0" x-show="entry.kind === 'file'" x-text="size(entry.size)"></span>
+						<span class="w-16 text-xs text-end text-content-dimmed shrink-0" x-text="day(entry.modified)"></span>
+						<i class="ti ti-chevron-right text-content-dimmed" x-show="entry.kind === 'folder'"></i>
+					</button>
+				</template>
+				<p class="px-2 py-2 text-sm text-content-dimmed shimmer" x-show="view?.loading">{{ __('Asking your computer...') }}</p>
+				<p class="px-2 py-2 text-sm text-content-dimmed" x-show="view && !view.loading && !view.error && view.entries.length === 0">{{ __('This folder is empty.') }}</p>
+				<p class="px-2 py-2 text-sm text-failure" x-show="view?.error" x-text="view?.error"></p>
+				<p class="px-2 pt-2 text-xs text-content-dimmed" x-show="view?.truncated">{{ __('Only the first files are shown.') }}</p>
+			</div>
+
+			<p class="text-xs text-content-dimmed">{{ __('Only you see this folder: it is on your computer. Ask the Chat of the project to read or write in it.') }}</p>
+		</div>
+	</modal-element>
+</div>

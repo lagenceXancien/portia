@@ -3,11 +3,11 @@
 		<form class="flex flex-col gap-6 modal" @submit.prevent="saveMemoryOutput()">
 			<div class="flex justify-between items-center">
 				<div class="min-w-0">
-					<h2 class="text-xl" x-text="memorySaveModalTitle()">{{ p__('heading', 'Save to folder memory') }}</h2>
+					<h2 class="text-xl" x-text="memorySaveModalTitle()">{{ p__('heading', 'Keep for the project') }}</h2>
 					<p class="mt-1 text-sm text-content-dimmed">
 						<span x-text="workFolder?.name || '{{ __('Selected folder')|e('js') }}'"></span>
 						<span>&middot;</span>
-						<span>{{ __('Folder memory') }}</span>
+						<span>{{ p__('folder-tab', 'Good to know') }}</span>
 					</p>
 				</div>
 
@@ -16,7 +16,7 @@
 
 			<div class="grid gap-4">
 				<div class="box text-sm text-content-dimmed">
-					{{ __('This output will be saved as reusable context for future AI work in this folder.') }}
+					{{ __('It goes in the project’s « Good to know »: the AI reads it before each creation in the project.') }}
 				</div>
 
 				<div>
@@ -36,7 +36,7 @@
 					</span>
 					<span class="badge">
 						<i class="ti ti-database"></i>
-						{{ __('Folder memory') }}
+						{{ p__('folder-tab', 'Good to know') }}
 					</span>
 					<span class="badge" x-text="memorySaveTypeLabel(memorySaveDraft.metadata?.artifact_type)"></span>
 					<template x-if="memorySaveDraft.metadata?.action_label">
