@@ -2271,7 +2271,7 @@ export function workFolderView() {
           id: 'conversations',
           label: __('Conversations'),
           description: __('Chat conversations linked to the folder.'),
-          icon: 'ti ti-message-circle',
+          icon: 'ti ti-message-dots',
           iconKey: 'chat',
           color: 'bg-linear-to-br from-[#00A6FB] to-[#006ABF]',
         },
@@ -2488,7 +2488,7 @@ export function workFolderView() {
         image: 'ti ti-photo',
         video: 'ti ti-player-play-filled',
         transcription: 'ti ti-headphones',
-        conversation: 'ti ti-message-circle',
+        conversation: 'ti ti-message-dots',
         link_unit: 'ti ti-link',
         file_unit: 'ti ti-file-text',
       }[object] || this.linkIcon(link?.type);
@@ -2574,7 +2574,7 @@ export function workFolderView() {
     itemIcon(type) {
       return {
         note: 'ti ti-note',
-        task: 'ti ti-checkbox',
+        task: 'ti ti-circle-check',
         artifact: 'ti ti-sparkles',
       }[type] || 'ti ti-notes';
     },

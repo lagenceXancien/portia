@@ -105,7 +105,10 @@ final class InMemoryWorkFolderTaskRepository implements WorkFolderTaskRepository
     public function filterByAssignee(Id $userId): static
     {
         return $this->withFilter(
-            fn(WorkFolderTaskEntity $task): bool => $task->getAssignee()?->getId()->equals($userId) === true
+            fn(WorkFolderTaskEntity $task): bool => array_filter(
+                $task->getAssignees(),
+                static fn($person): bool => $person->getId()->equals($userId),
+            ) !== []
         );
     }
 

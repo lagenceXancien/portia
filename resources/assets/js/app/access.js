@@ -147,6 +147,20 @@ export function accessView() {
       ];
     },
 
+    /**
+     * One logic (Yves 24/11, « deux approches vivent ici »): the people listed have access; the general access says
+     * whether the whole workspace has it too. « Only you » is the list with nobody else in it.
+     */
+    generalWorkspace() {
+      return this.isCurrentScope('WORKSPACE');
+    },
+
+    setGeneral(workspace) {
+      if (workspace) return this.setScope('WORKSPACE');
+      if (!this.generalWorkspace()) return Promise.resolve();
+      return this.setScope((this.state?.grants?.members || []).length > 0 ? 'RESTRICTED' : 'PRIVATE');
+    },
+
     isCurrentScope(scope) {
       return (this.state?.access?.scope || 'PRIVATE') === scope;
     },
@@ -260,7 +274,7 @@ export function accessView() {
       const label = this.roleLabel(role);
 
       return hint
-        ? `${__('Your access:')} ${label} — ${hint}`
+        ? `${__('Your access:')} ${label}. ${hint}`
         : `${__('Your access:')} ${label}`;
     },
 

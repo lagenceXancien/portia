@@ -145,28 +145,74 @@ describe('Hailuo H3 references, refused before the request', () => {
         expect(studio.canSubmit()).toBe(false);
     });
 
-    it('a source video routed into the clips counts toward the twelve', () => {
-        const studio = studioOn('minimax/h3');
-        withReferences(studio, { images: 9, videos: 2, audios: 1 });
 
-        expect(studio.canSubmit()).toBe(true);
+});
 
-        studio.sourceVideo = { id: 'library-video-1' };
-        expect(studio.sourceVideoTarget()).toBe('media:reference_videos');
-        expect(studio.referenceConflicts()).toEqual(['Keep 12 references at most']);
-        expect(studio.canSubmit()).toBe(false);
+/** The reference files a request carries: the media fields, and a source sent into a reference zone. */
+function referenceFiles(body) {
+    const zones = ['images', 'videos', 'audios'];
+    let count = zones.reduce((total, zone) => total + body.getAll(`media_reference_${zone}[]`).length, 0);
+    for (const kind of ['video', 'audio']) {
+        if (body.get(`source_${kind}_id`) && String(body.get(`source_${kind}_target`)).startsWith('media:reference_')) {
+            count++;
+        }
+    }
+
+    return count;
+}
+
+/**
+ * B2 (#231): never more than 12 reference files leave, and more are refused
+ * with a message before the generation. A1 (#227): a source the model does
+ * not use stays on screen, is not sent, and so blocks nothing. What leaves is
+ * read from the real request: with one image fewer the request goes in any
+ * case, and shows whether the source leaves with it.
+ */
+async function sourceAgainstTheTwelve(key, references, setSource, idField) {
+    const studio = studioOn(key);
+    setSource(studio);
+
+    withReferences(studio, references);
+    const full = await sent(studio);
+    const refused = toast.error.mock.calls.some(([text]) => text === 'Keep 12 references at most');
+
+    vi.clearAllMocks();
+    api.post.mockResolvedValue({ json: async () => ({ id: 'video-2' }) });
+    studio.isProcessing = false;
+    withReferences(studio, { ...references, images: references.images - 1 });
+    const lighter = await sent(studio);
+
+    expect(lighter, 'eleven references and the source never exceed twelve').not.toBeNull();
+    expect(referenceFiles(lighter)).toBeLessThanOrEqual(12);
+
+    if (lighter.get(idField)) {
+        // The source leaves: with every reference it would have made thirteen.
+        expect(full, 'thirteen files never leave').toBeNull();
+        expect(refused, 'the studio says why').toBe(true);
+        expect(referenceFiles(lighter)).toBe(12);
+    } else {
+        // The source stays on screen: the twelve references leave, nothing blocks.
+        expect(refused).toBe(false);
+        expect(full).not.toBeNull();
+        expect(full.get(idField)).toBeNull();
+        expect(referenceFiles(full)).toBe(12);
+    }
+}
+
+describe('Hailuo H3 references: a source video or sound and the twelve', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        api.post.mockResolvedValue({ json: async () => ({ id: 'video-1' }) });
     });
 
-    it('a source sound routed into the sounds counts toward the twelve', () => {
-        const studio = studioOn('minimax/h3-max');
-        withReferences(studio, { images: 9, videos: 3 });
+    it('a source video: twelve files leave at most, and only one that leaves is counted', async () => {
+        await sourceAgainstTheTwelve('minimax/h3', { images: 9, videos: 2, audios: 1 },
+            studio => { studio.sourceVideo = { id: 'library-video-1' }; }, 'source_video_id');
+    });
 
-        expect(studio.canSubmit()).toBe(true);
-
-        studio.sourceAudio = { id: 'library-audio-1' };
-        expect(studio.sourceAudioTarget()).toBe('media:reference_audios');
-        expect(studio.referenceConflicts()).toEqual(['Keep 12 references at most']);
-        expect(studio.canSubmit()).toBe(false);
+    it('a source sound: twelve files leave at most, and only one that leaves is counted', async () => {
+        await sourceAgainstTheTwelve('minimax/h3-max', { images: 9, videos: 3 },
+            studio => { studio.sourceAudio = { id: 'library-audio-1' }; }, 'source_audio_id');
     });
 });
 

@@ -65,7 +65,7 @@ const ICONS = {
   speech: 'microphone',
   composition: 'music',
   isolated_voice: 'wave-sine',
-  conversation: 'message-circle',
+  conversation: 'message-dots',
   canvas: 'layout-board',
   source: 'world',
   file: 'paperclip',
@@ -786,12 +786,15 @@ export const projectPage = () => ({
   },
 
   taskLine(task) {
-    const mine = task.assignee?.id && String(task.assignee.id) === String(this.myId());
+    // Several people (24/11): the others than me, by name.
+    const others = (task.assignees?.length ? task.assignees : [task.assignee])
+      .filter((person) => person?.id && String(person.id) !== String(this.myId()))
+      .map((person) => person.name);
 
     return [
       // « Workflow Devis » (screen 21): the step says which workflow it belongs to.
       task.metadata?.process_name ? `${p__('label', 'Process')} ${task.metadata.process_name}` : null,
-      task.assignee && !mine ? __('For :name').replace(':name', task.assignee.name) : null,
+      others.length ? __('For :name').replace(':name', others.join(', ')) : null,
       ...this.taskAttachedLinks(task).map((link) => link.title || link.resolved_title).filter(Boolean),
     ].filter(Boolean).join(' · ');
   },

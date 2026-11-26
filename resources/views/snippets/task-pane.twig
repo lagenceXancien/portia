@@ -12,15 +12,7 @@
 		<i class="text-lg ti ti-square-rounded-check text-content-dimmed"></i>
 		<h2 class="text-sm font-normal grow text-content-dimmed">{{ p__('heading', 'Task') }}</h2>
 
-		<template x-if="task?.document_href">
-			<a class="flex justify-center items-center rounded-lg transition-colors size-8 hover:bg-intermediate hover:text-intermediate-content"
-				:href="task.document_href"
-				aria-label="{{ p__('button', 'Open document')|e('html_attr') }}"
-				x-tooltip.raw="{{ p__('button', 'Open document')|e('html_attr') }}">
-				<i class="text-xl ti ti-file-text"></i>
-			</a>
-		</template>
-
+		{# One menu (Yves 24/11): the folder and the document both live in « … », no icon beside it. #}
 		<div class="relative" @click.outside="menuOpen = false">
 			<button type="button" class="flex justify-center items-center rounded-lg transition-colors size-8 hover:bg-intermediate hover:text-intermediate-content"
 				aria-label="{{ p__('label', 'More')|e('html_attr') }}"
@@ -74,7 +66,7 @@
 				<div class="flex flex-col gap-1 min-w-0 grow">
 					<label class="sr-only" for="task-pane-title">{{ p__('label', 'Title') }}</label>
 					<textarea id="task-pane-title" rows="1" maxlength="255"
-						class="block p-0 w-full text-lg font-semibold bg-transparent border-0 outline-hidden resize-none [field-sizing:content] placeholder:text-content-super-dimmed"
+						class="block px-1.5 py-0.5 -mx-1.5 w-[calc(100%+0.75rem)] text-lg font-semibold bg-transparent rounded-lg border-0 shadow-none outline-hidden resize-none transition-colors [field-sizing:content] placeholder:text-content-super-dimmed hover:bg-line-dimmed focus:bg-line-dimmed focus:!outline-none focus:!shadow-none focus:!ring-0"
 						:class="model.status === 'done' ? 'line-through text-content-dimmed' : ''"
 						x-model="model.title"
 						@keydown.enter.prevent="$el.blur()"
@@ -96,7 +88,7 @@
 
 			<template x-if="kind() || task.metadata?.agent_mission">
 				<button type="button" class="self-start max-w-full badge" data-testid="task-pane-process" @click.stop="showProcess()">
-					<i :class="task.metadata?.agent_mission ? 'ti ti-robot' : 'ti ti-sitemap'"></i>
+					<i :class="task.metadata?.agent_mission ? 'ti ti-robot' : 'ti ti-route'"></i>
 					<span class="truncate" x-text="processLabel()"></span>
 				</button>
 			</template>
@@ -197,7 +189,7 @@
 			</div>
 
 			<div class="rounded-2xl border divide-y border-line-dimmed divide-line-dimmed">
-				{{ taskFields.person('user', p__('label', 'Assignee'), 'model.assignee_id', 'assignees', 'assigneeName()', p__('input-value', 'Nobody yet')) }}
+				{{ taskFields.people('user', p__('label', 'Assignee'), 'model.assignee_ids', 'assignees', 'assigneePeople()', 'toggleAssignee', p__('input-value', 'Nobody yet')) }}
 				{# A task that waits for an answer only closes through it (17/11): its state is not picked by hand. #}
 				<p class="flex gap-2 items-center px-3 py-2.5 text-sm text-content-dimmed" x-show="waitsForAnswer()">
 					<i class="ti ti-circle-dashed"></i>{{ __('Answer above to finish this task.') }}
