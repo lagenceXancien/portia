@@ -15,7 +15,7 @@
 	  plan     'imagine', 'video' or 'composer'
 
 	Expects modelParamBindings(): referenceMenuOpen, plusAddActions(),
-	plusHasZones(), plusZonesFull(), runReferenceAction(); and the studio's
+	plusHasZones(), plusZonesFull(), openReferencePicker(); and the studio's
 	referenceSlots() where it has zones.
 #}
 {% set plus_project = project|default(false) %}
@@ -29,13 +29,14 @@
 		<ul>
 			<li class="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed" role="presentation" x-show="plusHasZones()">{{ p__('heading', 'Add') }}</li>
 
+			{# One row per zone: the picker window, Library tab first, Upload beside it (a zone without library goes to the device). #}
 			<template x-for="action in plusAddActions()" :key="action.key">
 				<li>
-					<button type="button" class="menu-item" role="menuitem" @click="runReferenceAction(action)" :data-plus-add="action.key">
-						<i class="text-base ti" :class="action.source === 'library' ? 'ti-photo' : 'ti-paperclip'" aria-hidden="true"></i>
+					<button type="button" class="menu-item" role="menuitem" @click="openReferencePicker(action.slot)" :data-plus-add="action.key">
+						<i class="text-base ti" :class="action.slot.icon || 'ti-photo'" aria-hidden="true"></i>
 						<span class="flex flex-col min-w-0">
 							<span x-text="action.label"></span>
-							<span class="text-xs text-content-dimmed" x-text="action.source === 'library' ? '{{ __('Your creations')|e('js') }}' : '{{ __('From the device')|e('js') }}'"></span>
+							<span class="text-xs text-content-dimmed" x-text="action.supportsLibrary ? '{{ __('From the library or your device')|e('js') }}' : '{{ __('From the device')|e('js') }}'"></span>
 						</span>
 					</button>
 				</li>

@@ -26,6 +26,9 @@ final class StudioPlusMenuTemplateTest extends TestCase
         self::assertStringContainsString('>Add<', $menu);
         self::assertStringContainsString('>For this creation<', $menu);
         self::assertStringContainsString('x-for="action in plusAddActions()"', $menu);
+        self::assertStringContainsString('@click="openReferencePicker(action.slot)"', $menu);
+        // The row's state goes through the JS escaper: its words stay, its spaces do not.
+        self::assertMatchesRegularExpression('/From.{1,8}the.{1,8}library.{1,8}or.{1,8}your.{1,8}device/', $menu);
         self::assertStringContainsString('data-testid="studio-plus-project"', $menu);
         self::assertStringContainsString('data-testid="studio-plus-project-style"', $menu);
         self::assertStringContainsString('data-testid="studio-plus-style"', $menu);
@@ -79,6 +82,29 @@ final class StudioPlusMenuTemplateTest extends TestCase
         // No project here: the « For this creation » heading shows only where styles are on.
         self::assertStringContainsString('x-show="false || stylesEnabled()"', $menu);
         self::assertStringNotContainsString("openParam === 'style'", $html, 'no second Style chip beside the « + »');
+    }
+
+    public function testThePickerWindowHasItsTwoTabsWhereTheStudiosAskForThem(): void
+    {
+        $withTabs = $this->twig()->render('snippets/media-library-picker-modal.twig', ['picker_upload' => true]);
+        self::assertStringContainsString('data-testid="reference-picker-tabs"', $withTabs);
+        self::assertStringContainsString('data-testid="reference-picker-tab-library"', $withTabs);
+        self::assertStringContainsString('data-testid="reference-picker-tab-upload"', $withTabs);
+        self::assertStringContainsString('@click="choosePickerFiles()"', $withTabs);
+        self::assertStringContainsString('@drop.prevent="dropOnPicker($event)"', $withTabs);
+        self::assertMatchesRegularExpression('/data-testid="reference-picker-tab-library">\s*<i[^>]*><\/i>\s*Library\s*<\/button>/', $withTabs);
+        self::assertMatchesRegularExpression('/data-testid="reference-picker-tab-upload">\s*<i[^>]*><\/i>\s*Upload\s*<\/button>/', $withTabs);
+
+        // The Chat's and the editor's windows keep their single list.
+        $plain = $this->twig()->render('snippets/media-library-picker-modal.twig', []);
+        self::assertStringNotContainsString('reference-picker-tabs', $plain);
+        self::assertStringNotContainsString('dropOnPicker', $plain);
+
+        // The Studios' pages and the timeline's hosted boxes ask for the tabs.
+        $root = dirname(__DIR__, 3) . '/resources/views/';
+        foreach (['templates/app/imagine.twig', 'templates/app/video.twig', 'snippets/timeline/panel-film.twig'] as $page) {
+            self::assertStringContainsString('media-library-picker-modal.twig" with {picker_upload: true}', (string) file_get_contents($root . $page), $page);
+        }
     }
 
     public function testTheChipsKeepTheirStyleChipWhereNoPlusCarriesIt(): void

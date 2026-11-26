@@ -6,13 +6,19 @@
 	Shared by the Image and Video studios. Each supplies its own
 	`confirmReferenceLibrary()`, because what the selection becomes differs.
 
+	With picker_upload (the Studios' « + », #648) the window has two tabs:
+	Library, open first, and Upload, a drop zone that also opens the zone's
+	file field; libraryPicker.tab says which shows.
+
 	Expects Alpine scope:
-	  - libraryPicker : { label, multiple, remaining, items, selected, loading, loaded }
+	  - libraryPicker : { label, multiple, remaining, items, selected, loading, loaded, tab }
 	  - fetchReferenceLibrary(more)
 	  - isReferenceLibrarySelected(resource)
 	  - toggleReferenceLibraryItem(resource)
 	  - confirmReferenceLibrary()
+	  - with picker_upload: choosePickerFiles(), dropOnPicker($event)
 #}
+{% set picker_upload = picker_upload|default(false) %}
 <modal-element name="{{ picker_name|default('reference-library') }}">
 	<form class="flex flex-col gap-6 modal" @submit.prevent="confirmReferenceLibrary()">
 		<div class="flex gap-4 justify-between items-start">
@@ -35,6 +41,27 @@
 			{% include "/snippets/modal-close.twig" %}
 		</div>
 
+		{% if picker_upload %}
+			<div class="flex flex-wrap gap-1 -mt-4" role="tablist" data-testid="reference-picker-tabs">
+				<button type="button" role="tab" class="button button-sm" :class="(libraryPicker.tab || 'library') === 'library' ? '' : 'button-dimmed'" :aria-selected="((libraryPicker.tab || 'library') === 'library').toString()" @click="libraryPicker.tab = 'library'" data-testid="reference-picker-tab-library">
+					<i class="ti ti-photo"></i>
+					{{ p__('button', 'Library') }}
+				</button>
+				<button type="button" role="tab" class="button button-sm" :class="libraryPicker.tab === 'upload' ? '' : 'button-dimmed'" :aria-selected="(libraryPicker.tab === 'upload').toString()" @click="libraryPicker.tab = 'upload'" data-testid="reference-picker-tab-upload">
+					<i class="ti ti-upload"></i>
+					{{ p__('button', 'Upload') }}
+				</button>
+			</div>
+
+			<template x-if="libraryPicker.tab === 'upload'">
+				<button type="button" class="flex flex-col gap-2 justify-center items-center px-6 py-16 w-full rounded-2xl border-2 border-dashed border-line text-content-dimmed hover:border-content hover:text-content" @click="choosePickerFiles()" @dragover.prevent @drop.prevent="dropOnPicker($event)" data-testid="reference-picker-drop">
+					<i class="text-3xl ti ti-cloud-upload"></i>
+					<span class="text-base font-semibold text-content">{{ p__('heading', 'Drop files here') }}</span>
+					<span class="text-sm">{{ p__('info', 'Drop files here or click to browse.') }}</span>
+				</button>
+			</template>
+		{% endif %}
+
 		{# Le chat choisit aussi des vidéos et des sons (library-attachments.js) ; les Studios, des images seulement. #}
 		{% if picker_kinds|default(false) %}
 			<div class="flex flex-wrap gap-1 -mt-4" role="tablist">
@@ -47,7 +74,7 @@
 			</div>
 		{% endif %}
 
-		<div class="scroll-area">
+		<div class="scroll-area"{% if picker_upload %} x-show="libraryPicker.tab !== 'upload'"{% endif %}>
 			<div class="grid grid-cols-3 gap-1" role="listbox" :aria-multiselectable="libraryPicker.multiple" :aria-label="libraryPicker.label">
 				<template x-for="resource in libraryPicker.items" :key="resource.id">
 					<button type="button" class="overflow-hidden relative rounded-lg aspect-square bg-line-dimmed group" role="option" :aria-selected="isReferenceLibrarySelected(resource)" @click="toggleReferenceLibraryItem(resource)">
@@ -97,7 +124,7 @@
 			</template>
 		</div>
 
-		<div>
+		<div{% if picker_upload %} x-show="libraryPicker.tab !== 'upload'"{% endif %}>
 			<button type="submit" class="w-full button" :disabled="libraryPicker.selected.length === 0">
 				{% if picker_submit is defined %}
 					{{ picker_submit }}

@@ -121,13 +121,26 @@ test.describe.serial('studio plus menu', () => {
             await expect(styleRow).toHaveCount(0);
         }
 
-        // A reference from the device: the row opens the zone's file field, the pile shows it, the request carries it.
-        const slotKey = await page.evaluate(`${data}.referenceActions().find(a => a.source === 'file').slot.key`) as string;
-        const chooser = page.waitForEvent('filechooser');
-        await menu.locator(`[data-plus-add="${slotKey}:file"]`).click();
-        await (await chooser).setFiles({ name: 'pixel.png', mimeType: 'image/png', buffer: PIXEL });
-        await expect.poll(() => page.evaluate(`${data}.referenceItems().length`)).toBe(1);
+        // A reference: the zone's row opens the picker window on its Library tab; its Upload tab opens the zone's
+        // file field; the pile shows the file and the request carries it.
+        const slotKey = await page.evaluate(`${data}.plusAddActions().find(a => a.supportsLibrary).slot.key`) as string;
+        await menu.locator(`[data-plus-add="${slotKey}"]`).click();
         await expect(menu).toBeHidden();
+        const picker = page.locator('modal-element[name="reference-library"]');
+        await expect(picker).toHaveClass(/open/);
+        await expect(picker.getByTestId('reference-picker-tab-library')).toHaveAttribute('aria-selected', 'true');
+        await expect(picker.getByText('Use this image')).toBeVisible();
+        await page.screenshot({ path: path.join(outputDir, `04-picker-library-${name}.png`) });
+
+        await picker.getByTestId('reference-picker-tab-upload').click();
+        await expect(picker.getByTestId('reference-picker-drop')).toBeVisible();
+        await expect(picker.getByText('Use this image')).toBeHidden();
+        await page.screenshot({ path: path.join(outputDir, `05-picker-upload-${name}.png`) });
+        const chooser = page.waitForEvent('filechooser');
+        await picker.getByTestId('reference-picker-drop').click();
+        await (await chooser).setFiles({ name: 'pixel.png', mimeType: 'image/png', buffer: PIXEL });
+        await expect(picker).not.toHaveClass(/open/);
+        await expect.poll(() => page.evaluate(`${data}.referenceItems().length`)).toBe(1);
 
         await expect(async () => {
             if (await page.evaluate(`${data}.prompt`) !== 'A perfume bottle on black sand') {

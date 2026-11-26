@@ -32,6 +32,7 @@ $twig->addFunction(new Twig\TwigFunction('__', fn($text) => $text));
 $twig->addFunction(new Twig\TwigFunction('p__', fn($context, $text) => $text));
 echo $twig->render('/snippets/studio-plus-menu.twig', ['project' => true, 'styles' => true, 'plan' => 'video']);
 echo $twig->render('/snippets/composer-attachments.twig', []);
+echo $twig->render('/snippets/media-library-picker-modal.twig', ['picker_upload' => true]);
 echo '<!--music-->';
 echo $twig->render('/snippets/studio-plus-menu.twig', ['project' => true, 'plan' => 'composer']);
 `;
@@ -118,14 +119,19 @@ describe('the bar\'s « + »', () => {
         click.mockRestore();
     });
 
-    it('lists « Add » rows for each zone and source the model takes, then « For this creation »', async () => {
+    it('lists one « Add » row per zone the model takes, then « For this creation »', async () => {
         const { studio, plus } = await mount();
         plus.click();
         await Alpine.nextTick();
 
-        const expected = studio.referenceActions().map(action => action.key);
+        const expected = studio.referenceSlots().filter(slot => slot.canAdd).map(slot => slot.key);
         expect(expected.length).toBeGreaterThan(0);
         expect([...document.querySelectorAll('[data-plus-add]')].map(node => node.dataset.plusAdd)).toEqual(expected);
+        // A zone the library serves says so; one it cannot serve says the device.
+        for (const action of studio.plusAddActions()) {
+            const row = document.querySelector(`[data-plus-add="${action.key}"]`);
+            expect(row.textContent).toContain(action.supportsLibrary ? 'From the library or your device' : 'From the device');
+        }
 
         const headings = texts('[data-testid="studio-plus-menu"] li[role="presentation"]');
         expect(headings).toEqual(['Add', 'For this creation']);
@@ -138,20 +144,77 @@ describe('the bar\'s « + »', () => {
         expect(menuText.indexOf('Add')).toBeLessThan(menuText.indexOf('For this creation'));
     });
 
-    it('an « Add » row from the device opens that zone\'s file field and closes the menu', async () => {
+    it('an « Add » row opens the picker window on its Library tab and closes the menu', async () => {
         const { studio, plus, menu } = await mount();
         plus.click();
         await Alpine.nextTick();
 
-        const action = studio.referenceActions().find(a => a.source === 'file');
+        const action = studio.plusAddActions().find(a => a.supportsLibrary);
+        expect(action, 'the model has a zone the library serves').toBeTruthy();
         const input = document.getElementById(`reference-input-${action.slot.key}`);
         const click = vi.spyOn(input, 'click').mockImplementation(() => {});
 
         document.querySelector(`[data-plus-add="${action.key}"]`).click();
         await Alpine.nextTick();
 
-        expect(click).toHaveBeenCalledTimes(1);
+        expect(window.modal.open).toHaveBeenCalledWith('reference-library');
+        expect(click).not.toHaveBeenCalled();
+        expect(studio.libraryPicker.slotKey).toBe(action.slot.key);
+        expect(studio.libraryPicker.tab).toBe('library');
         expect(menu.hasAttribute('data-open')).toBe(false);
+
+        // The tabs: Library selected, Upload beside it; the grid shows, the drop zone not yet.
+        const tabs = document.querySelector('[data-testid="reference-picker-tabs"]');
+        expect(tabs.querySelector('[data-testid="reference-picker-tab-library"]').getAttribute('aria-selected')).toBe('true');
+        expect(tabs.querySelector('[data-testid="reference-picker-tab-upload"]').getAttribute('aria-selected')).toBe('false');
+        expect(document.querySelector('[data-testid="reference-picker-drop"]')).toBeNull();
+    });
+
+    it('the Upload tab: a click opens the zone\'s file field and closes the window, a drop hands the files to the zone', async () => {
+        const { studio, plus } = await mount();
+        plus.click();
+        await Alpine.nextTick();
+        const action = studio.plusAddActions().find(a => a.supportsLibrary);
+        document.querySelector(`[data-plus-add="${action.key}"]`).click();
+        await Alpine.nextTick();
+
+        document.querySelector('[data-testid="reference-picker-tab-upload"]').click();
+        await Alpine.nextTick();
+        expect(studio.libraryPicker.tab).toBe('upload');
+        const drop = document.querySelector('[data-testid="reference-picker-drop"]');
+        expect(drop).not.toBeNull();
+        expect(document.querySelector('[data-testid="reference-picker-tab-upload"]').getAttribute('aria-selected')).toBe('true');
+
+        const input = document.getElementById(`reference-input-${action.slot.key}`);
+        const click = vi.spyOn(input, 'click').mockImplementation(() => {});
+        drop.click();
+        expect(window.modal.close).toHaveBeenCalledTimes(1);
+        expect(click).toHaveBeenCalledTimes(1);
+
+        // A drop lands in the zone itself, through the studio's own attachReferenceFiles().
+        const before = studio.referenceItems().length;
+        const file = new File(['x'], 'drop.png', { type: 'image/png' });
+        const event = new Event('drop', { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'dataTransfer', { value: { files: [file] } });
+        drop.dispatchEvent(event);
+        await Alpine.nextTick();
+        const items = studio.referenceItems();
+        expect(items.length).toBe(before + 1);
+        expect(items.at(-1).item.name).toBe('drop.png');
+        expect(items.at(-1).slot.key).toBe(action.slot.key);
+        expect(window.modal.close).toHaveBeenCalledTimes(2);
+    });
+
+    it('a zone the library cannot serve goes straight to the device', async () => {
+        const { studio } = await mount();
+        const action = studio.plusAddActions()[0];
+        const input = document.getElementById(`reference-input-${action.slot.key}`);
+        const click = vi.spyOn(input, 'click').mockImplementation(() => {});
+
+        studio.openReferencePicker({ ...action.slot, supportsLibrary: false });
+
+        expect(click).toHaveBeenCalledTimes(1);
+        expect(window.modal.open).not.toHaveBeenCalled();
     });
 
     it('reads the project back from the address when the bar mounts, as the folder chip did', async () => {

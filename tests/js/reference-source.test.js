@@ -62,7 +62,8 @@ describe('adding a reference asks where it comes from', () => {
 
         expect(panel.referenceMenuOpen).toBe(true);
         expect(clicked).toEqual([]);
-        expect(panel.plusAddActions().map(action => [action.source, action.label])).toEqual([['file', 'Audio']]);
+        // One row for the zone; no library for it, so the row goes to the device.
+        expect(panel.plusAddActions().map(action => [action.key, action.label, action.supportsLibrary])).toEqual([['media:audio', 'Audio', false]]);
     });
 
     it('hands the chosen zone to the library picker', () => {

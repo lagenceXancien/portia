@@ -116,7 +116,7 @@
 			{% include "/snippets/studio-models-modal.twig" %}
 			{% include "/snippets/studio-options-modal.twig" with {references: false, cinema: true} %}
 			{% include "/snippets/studio-styles-modal.twig" %}
-			{% include "/snippets/media-library-picker-modal.twig" %}
+			{% include "/snippets/media-library-picker-modal.twig" with {picker_upload: true} %}
 		</div>
 	</template>
 	<template x-if="studio.kind === 'image' && studio.services.image">
@@ -125,7 +125,7 @@
 			{% include "/snippets/studio-models-modal.twig" %}
 			{% include "/snippets/studio-options-modal.twig" with {references: false, cinema: false} %}
 			{% include "/snippets/studio-styles-modal.twig" %}
-			{% include "/snippets/media-library-picker-modal.twig" %}
+			{% include "/snippets/media-library-picker-modal.twig" with {picker_upload: true} %}
 		</div>
 	</template>
 	<template x-if="studio.kind === 'music' && studio.services.music">
