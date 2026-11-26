@@ -789,6 +789,34 @@ export function releaseReferencePreviewUrl(file) {
     referenceObjectUrls.delete(file);
 }
 
+/**
+ * What leaves with the request, per references zone (recette 02/11).
+ *
+ * Changing model keeps every reference; only what the current model takes is
+ * sent. `zones` maps a zone key to its items, in order (library picks and the
+ * source image included, so they count against the limit like files do);
+ * `limits` maps each zone the model has to how many it accepts. A zone the
+ * model lacks sends nothing and holds its items for the next model.
+ */
+export function sendableAttachments(zones = {}, limits = {}) {
+    const plan = {};
+
+    for (const [key, items] of Object.entries(zones || {})) {
+        const list = Array.isArray(items) ? items : [];
+        const present = Object.prototype.hasOwnProperty.call(limits || {}, key);
+        const limit = present ? Math.max(0, Number(limits[key]) || 0) : 0;
+
+        plan[key] = {
+            present,
+            limit,
+            sent: list.slice(0, limit),
+            held: list.slice(limit),
+        };
+    }
+
+    return plan;
+}
+
 export function randomSeed(field = {}) {
     const min = Number.isFinite(Number(field.min)) ? Number(field.min) : 0;
     const max = Number.isFinite(Number(field.max)) ? Number(field.max) : 2147483647;
@@ -1111,6 +1139,67 @@ export function jsonItemTemplate(field, fallback = {}) {
     return template;
 }
 
+// What a stored recipe holds about its files rather than its settings: the
+// uploads, the library picks and the sources the server resolved from them.
+const REMIX_FILE_KEYS = ['images', 'frames', 'batch'];
+const REMIX_FILE_PREFIXES = ['media_', 'source_image_', 'source_video_', 'source_audio_', 'frame_library_item_'];
+
+/**
+ * The settings of a generation to remix, without its prompt and its files.
+ * Sent back as they were stored, the library ids leave as one JSON string
+ * the server refuses, and an edit source comes along without being shown
+ * (recette 02/11).
+ */
+export function remixParams(params = {}) {
+    const kept = { ...params };
+    delete kept.prompt;
+    delete kept.negative_prompt;
+
+    for (const key of Object.keys(kept)) {
+        if (REMIX_FILE_KEYS.includes(key) || REMIX_FILE_PREFIXES.some(prefix => key.startsWith(prefix))) {
+            delete kept[key];
+        }
+    }
+
+    return kept;
+}
+
+// The library items a generation worked on, by the id its recipe kept, and
+// how each studio holds one (recette 02/11).
+const REMIX_SOURCES = [
+    {
+        id: 'source_image_id',
+        kind: 'images',
+        holder: 'sourceImage',
+        build: (studio, item, stored) => ({
+            // The zone it went to: the main references or one of the model's own.
+            ...studio.createSourceImage(item, stored.source_image_target || null),
+            ...(stored.source_image_file_id ? { fileId: stored.source_image_file_id } : {}),
+        }),
+    },
+    { id: 'source_video_id', kind: 'videos', holder: 'sourceVideo', build: (studio, item) => studio.createSourceVideo(item) },
+    {
+        id: 'source_audio_id',
+        kind: 'compositions',
+        holder: 'sourceAudio',
+        build: (studio, item) => ({
+            id: item.id,
+            url: item.output_file?.url || null,
+            title: item.title || __('Source audio'),
+            origin: 'generated',
+        }),
+    },
+];
+
+/** Whether a stored recipe says files went with it: picks, frames or uploads. */
+function announcesReferences(params = {}) {
+    return Object.entries(params).some(([key, value]) => {
+        const named = ['images', 'frames', 'source_image_ids', 'frame_library_item_ids'].includes(key) || key.startsWith('media_');
+
+        return named && (Array.isArray(value) ? value.length > 0 : !!value);
+    });
+}
+
 /**
  * Shared Alpine bindings for the Image and Video studios. Spread into the
  * component data object; methods operate on `this.params`.
@@ -1172,35 +1261,87 @@ export function modelParamBindings() {
         },
 
         /**
-         * Remix: each picture a generation was made from goes back to the zone
-         * it came in (input_files[].meta.slot, 27/10). The model's own zones are
-         * filled here; the rest (main references, frames) is the studio's.
+         * Remix: the whole generation back in the box (recette 02/11). The
+         * model, its settings, every file it was made from in the zone it came
+         * in (input_files[].meta.slot), whatever the current model takes and
+         * whatever the file type, and the library sources it worked on.
+         *
+         * The sources are read from the stored recipe before remixParams()
+         * drops them from the settings. Resolves once everything is back.
          */
-        async restoreInputFiles(resource) {
-            const files = (resource?.input_files || []).filter(file => file?.url);
-            const restored = await Promise.all(files.map(file => fetch(file.url)
+        restoreGeneration(resource) {
+            const stored = resource?.params || {};
+
+            this.clearAttachments();
+            this.removeSourceImage?.();
+            this.removeSourceVideo?.();
+            this.removeSourceAudio?.();
+
+            const params = remixParams(stored);
+            this.selectModel(resource?.model);
+            this.$nextTick(() => {
+                this.params = params;
+            });
+
+            // A file with no meta is a URL guessed from an old recipe
+            // (InputFilesResource::legacy): its zone is unknown, so a picture
+            // goes back to the main zone, as before.
+            // In the order they were sent (meta.position), the store's being
+            // no promise.
+            const kept = (resource?.input_files || [])
+                .filter(file => file?.url)
+                .map((file, index) => ({ file, at: Number.isFinite(file.meta?.position) ? file.meta.position : index }))
+                .sort((a, b) => a.at - b.at)
+                .map(({ file }) => file);
+            const files = Promise.all(kept.map(file => fetch(file.url)
                 .then(response => response.blob())
-                .then(blob => ({
-                    slot: file.meta?.slot || '',
-                    file: new File([blob], file.meta?.name || 'reference.png', { type: blob.type }),
-                }))
+                .then(blob => (file.meta || blob.type.startsWith('image/') ? {
+                    slot: String(file.meta?.slot || ''),
+                    file: new File([blob], file.meta?.name || 'reference', { type: blob.type || file.meta?.mime || '' }),
+                } : null))
                 .catch(() => null)));
-            const zones = new Set((this.activeMediaInputs?.() || []).map(input => input.key));
-            const rest = [];
 
-            for (const entry of restored) {
-                if (!entry?.file.type.startsWith('image/')) continue;
+            const sources = Promise.all(REMIX_SOURCES
+                .filter(source => source.holder in this && stored[source.id])
+                .map(source => api.get(`/library/${source.kind}/${stored[source.id]}`)
+                    .then(response => {
+                        const item = response?.data;
+                        if (!item?.id) throw new Error('Source unavailable');
 
-                const key = entry.slot.startsWith('media_') ? entry.slot.slice(6) : null;
-                if (key && zones.has(key)) {
-                    this.media = { ...this.media, [key]: [...(this.media[key] || []), entry.file] };
-                    continue;
+                        this[source.holder] = source.build(this, item, stored);
+                    })
+                    .catch(() => {})));
+
+            return Promise.all([files, sources]).then(([restored]) => {
+                for (const entry of restored) {
+                    if (entry) this.putBackInputFile(entry.slot, entry.file);
                 }
 
-                rest.push(entry.file);
+                // Nothing kept of what the recipe names (before 27/10).
+                if (kept.length === 0 && announcesReferences(stored)) {
+                    toast.show(__('The references of this generation were not kept.'), 'ti ti-info-square-rounded');
+                }
+            });
+        },
+
+        /**
+         * One file back in its zone, held there when the current model has no
+         * room for it (recette 02/11). A slot this studio does not have, or
+         * none at all (before 27/10), lands in its main zone.
+         */
+        putBackInputFile(slot, file) {
+            if (slot.startsWith('media_')) {
+                const key = slot.slice('media_'.length);
+                this.media = { ...this.media, [key]: [...(this.media[key] || []), file] };
+                return;
             }
 
-            return rest;
+            if (Array.isArray(this.frameItems)) {
+                this.frameItems = [...this.frameItems, { source: 'file', file }];
+                return;
+            }
+
+            this.images = [...this.images, file];
         },
 
         modelConfig() {
@@ -1339,10 +1480,92 @@ export function modelParamBindings() {
             return this.referenceSlots().flatMap(slot => slot.items.map((item, index) => ({ slot, item, index })));
         },
 
+        /** Under a zone holding more than the model takes (recette 02/11). */
+        referenceZoneNotice(slot) {
+            if (!slot?.heldCount) {
+                return '';
+            }
+
+            return slot.limit === 1
+                ? __('This model accepts 1 reference: only the first will be sent.')
+                : __('This model accepts :n references: only the first :n will be sent.', { ':n': slot.limit });
+        },
+
+        /**
+         * Why a held thumbnail will not leave, for its « Not sent » label
+         * (A1, #227). The limit is what the plan sends for that zone, so a
+         * zone the model lacks, or one a source already fills, says so.
+         */
+        referenceHeldReason(slot) {
+            const zone = typeof this.referencePlan === 'function' ? this.referencePlan()[slot?.key] : null;
+            // sendableAttachments() gives a zone the model lacks a limit of 0.
+            const limit = zone ? zone.limit : (slot?.limit || 0);
+
+            if (limit < 1) {
+                return __('This model does not use this reference: it is kept for another model.');
+            }
+
+            return limit === 1
+                ? __('This model accepts 1 reference: this one will not be sent, it is kept for another model.')
+                : __('This model accepts :n references: this one will not be sent, it is kept for another model.', { ':n': limit });
+        },
+
+        /** A model with no references zone at all, while some are kept for another. */
+        referenceNotice() {
+            if (typeof this.referenceZones !== 'function') {
+                return '';
+            }
+
+            const kept = Object.values(this.referenceZones()).flat().some(item => !item.isSource);
+
+            return this.referenceSlots().length === 0 && kept
+                ? __('This model uses no reference: they are kept for another model.')
+                : '';
+        },
+
         /** What a reference is for: its position, its @tag, or its role. */
         referenceItemLabel(entry) {
             return entry.item.positionLabel
                 || (entry.slot.referenceTag ? `@${entry.slot.referenceTag}${entry.index + 1}` : entry.slot.shortLabel);
+        },
+
+        /**
+         * The expanded row's caption, in the thumbnail's tooltip: a held
+         * reference adds « Not sent » on the next line, then why, in that
+         * same box (#268). The tooltip keeps line breaks (whitespace-pre-line).
+         */
+        referenceItemTooltip(entry) {
+            const label = this.referenceItemLabel(entry);
+
+            return entry.item.held
+                ? [label, __('Not sent'), this.referenceHeldReason(entry.slot)].join('\n')
+                : label;
+        },
+
+        /**
+         * A held chip of the collapsed pile gives its reason alone: the pile's
+         * own « Images » tooltip steps aside while the pointer is on the chip,
+         * and comes back when it moves on to the rest of the pile (#268).
+         */
+        pauseReferencePileTooltip(event, paused) {
+            const pile = event.currentTarget.closest('button');
+            const tooltip = pile?.__x_tippy;
+
+            if (!tooltip) {
+                return;
+            }
+
+            if (paused) {
+                tooltip.disable();
+
+                return;
+            }
+
+            tooltip.enable();
+
+            if (event.relatedTarget instanceof Node && pile.contains(event.relatedTarget)) {
+                tooltip.show();
+            }
         },
 
         previewReference(entry) {

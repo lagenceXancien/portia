@@ -704,6 +704,51 @@ final class MissionMediaTest extends TestCase
         catch (MissionException $error) { self::assertSame('media_mount_unavailable', $error->reason); }
     }
 
+    /** R-A1 : ni l'Agent ni un préréglage ne désignent un fichier stocké par sa clé ; seul l'id contrôlé le fait. */
+    public function testAnAgentShotNeverCarriesAServerOnlySourceKeyFromItsParamsOrAPreset(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $schema = new Schema(); AgentWorkSchema::addTo($schema);
+        foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
+        $store = new MissionStore($db);
+        $mission = $store->create('mission', (string) $workspace->getId(), (string) $user->getId(), 'm', ['credit_cap' => 1000], null, 'running');
+        $em = $this->createMock(EntityManagerInterface::class);
+        $em->method('find')->willReturnCallback(fn ($class) => match ($class) { UserEntity::class => $user, WorkspaceEntity::class => $workspace, default => null });
+        $membership = new MissionMembership($em, $this->createMock(WorkspaceMembershipRepositoryInterface::class));
+        $grants = $this->createMock(ResourceAccessGrantRepositoryInterface::class); $grants->method('ofResource')->willReturn([]);
+        $access = new MissionAccess($em, new AccessDecisionService($grants, new AccessResourceDescriptorFactory()), $membership, new ConnectionGrants($store, $em, $membership));
+        $registry = $this->createMock(ModelRegistry::class);
+        $registry->method('offsetGet')->with('directory')->willReturn([['key' => 'falai', 'models' => [
+            ['key' => 'kling', 'type' => 'video', 'enabled' => true, 'rates' => [['key' => 'kling', 'unit' => 'seconds']], 'config' => ['params' => [['key' => 'duration']]]],
+        ]]]);
+        $pinned = (new \Preset\Domain\Entities\PresetEntity(\Preset\Domain\ValueObjects\Type::VIDEO_GENERATION, new \Preset\Domain\ValueObjects\Title('Pinned')))
+            ->setTemplate(new \Preset\Domain\ValueObjects\Template('an orbit'))->setModel(new Model('kling'))->setLocked(true)
+            ->setSettings(new \Preset\Domain\ValueObjects\Settings(['params' => ['duration' => '5', 'source_video_object_key' => 'ws-b/u/p.mp4', 'source_audio_url' => 'https://cdn.test/ws-b/p.mp3']]));
+        $sent = null;
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->method('dispatch')->willReturnCallback(function ($cmd) use (&$sent, $pinned, $workspace, $user) {
+            if ($cmd instanceof \Preset\Application\Commands\ListPresetsCommand) { return $cmd->workspace === null ? [$pinned] : []; }
+            $sent = $cmd; $take = new VideoEntity($workspace, $user, $cmd->model); $take->setState(State::QUEUED);
+            return $take;
+        });
+        $media = new MissionMedia($access, $registry, new CostCalculator($registry, ['kling' => 10]), $dispatcher,
+            new BillingService($this->createMock(UsageWindowService::class), $this->createMock(ByokCreditEligibility::class), $this->createMock(EventDispatcherInterface::class)),
+            $em, $this->createMock(FileService::class), $store, $this->createMock(QueueItemSynchronizer::class),
+            $this->createMock(\Ai\Infrastructure\Services\FalAi\CompositionService::class), $this->createMock(\Ai\Application\CommandHandlers\GenerateCompositionCommandHandler::class));
+        $forged = ['source_video_object_key' => 'ws-b/u/x.mp4', 'source_video_url' => 'https://cdn.test/ws-b/x.mp4',
+            'source_audio_object_key' => 'ws-b/u/x.mp3', 'source_image_object_key' => 'ws-b/u/x.png'];
+
+        $media->execute($mission, MissionMedia::VIDEO, ['model' => 'kling', 'prompt' => 'Une tasse', 'params' => ['duration' => '10', 'source_video_target' => 'media:video'] + $forged]);
+        self::assertSame(['10', 'media:video'], [$sent->params['duration'], $sent->params['source_video_target']]);
+        self::assertSame([], array_intersect_key($sent->params, $forged));
+
+        $media->execute($mission, MissionMedia::VIDEO, ['preset' => 'Pinned', 'prompt' => 'Une tasse']);
+        self::assertSame('5', $sent->params['duration']);
+        self::assertArrayNotHasKey('source_video_object_key', $sent->params);
+        self::assertArrayNotHasKey('source_audio_url', $sent->params);
+    }
+
     public function testAnAgentUsesTheStudioPresetsAndKeepsToTheSettingsChosenInTheChat(): void
     {
         // 23/09 : les préréglages du Studio (verrouillés ou non) et le brief du mode Studio du chat.
