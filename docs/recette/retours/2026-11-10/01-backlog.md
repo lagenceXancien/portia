@@ -8,7 +8,7 @@ Analyse du code de la branche `sana` au 11/11 (commit 91829223), comparée à `o
 
 ## Avant de commencer
 
-Portia est une application web PHP (gabarits Twig) avec un front en JavaScript (Alpine.js, et React pour le Studio visuel), construit avec Vite et Tailwind. Les Studios Image et Vidéo appellent des modèles d'IA, pour la plupart via le service fal.ai. Le dépôt est `lagenceX/portia`, branche `main`.
+Portia est une application web PHP (gabarits Twig) avec un front en JavaScript (Alpine.js, et React pour le Studio visuel), construit avec Vite et Tailwind. Les Studios Image et Vidéo appellent des modèles d'IA, pour la plupart via le service fal.ai. Le dépôt est `lagenceXancien/portia`, branche `main`.
 
 La branche `sana` est une branche de test locale qui réunit les corrections de la recette du 02/11 en cours de relecture (A1 à C3, B3). Les numéros de ligne donnés ici sont ceux de `sana`. Sauf mention contraire, `origin/main` se comporte pareil sur chaque point : seuls les numéros de ligne changent. Une correction part quand même de `origin/main` (voir les règles).
 
@@ -30,7 +30,7 @@ La branche `sana` est une branche de test locale qui réunit les corrections de 
 
 #### Règles de la maison
 
-- Une correction = une branche partie de `origin/main`, puis une PR vers `lagenceX/portia`. Rien n'est poussé, fusionné ou installé sur la recette sans l'accord d'Yves.
+- Une correction = une branche partie de `origin/main`, puis une PR vers `lagenceXancien/portia`. Rien n'est poussé, fusionné ou installé sur la recette sans l'accord d'Yves.
 - Les textes de l'interface s'écrivent en anglais dans le code (`__('Replace')`) et se traduisent en français à la main dans le .po, puis `php scripts/build-locales.php`. Ne jamais lancer `app:locale:extract` : cette commande efface des traductions.
 - L'interface reprend les composants existants de la plateforme (boutons, menus, fenêtres). Pas de liste déroulante ni de champ date natif du navigateur.
 - Après une modification JavaScript : `npm run build`. Tests : `npx vitest run` (front), `vendor/bin/phpunit` un fichier à la fois (serveur), et le banc de bout en bout `node scripts/run-release-authenticated-e2e.mjs` avec `AVATAWORK_E2E_GREP="nom du test"`. Dans un scénario e2e, la génération est toujours interceptée (`page.route`) : aucun appel réel au fournisseur. Modèle à suivre : `tests/e2e/studio-remix-header.spec.ts`.

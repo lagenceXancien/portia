@@ -10,7 +10,7 @@ Analyse du code de `main` au 09/11 (commit f6cd541f), complétée le 10/11 avec 
 
 ## Avant de commencer
 
-Portia est une application web PHP (gabarits Twig) avec un front en JavaScript (Alpine.js, et React pour le Studio visuel), construit avec Vite et Tailwind. Les Studios Image et Vidéo appellent des modèles d'IA, pour la plupart via le service fal.ai. Le dépôt est `lagenceX/portia`, branche `main`.
+Portia est une application web PHP (gabarits Twig) avec un front en JavaScript (Alpine.js, et React pour le Studio visuel), construit avec Vite et Tailwind. Les Studios Image et Vidéo appellent des modèles d'IA, pour la plupart via le service fal.ai. Le dépôt est `lagenceXancien/portia`, branche `main`.
 
 Plusieurs risques viennent de la **PR 7 de la recette du 02/11** (ticket B2, références de MiniMax H3 et H3 Max). Elle est sur la branche `feat/minimax-h3-references` (commit `06bfe12b`), pas encore sur `main`. Quand un ticket cite « 06bfe12b », les numéros de ligne sont ceux de cette branche ; sinon ce sont ceux de `main`.
 
@@ -32,7 +32,7 @@ Plusieurs risques viennent de la **PR 7 de la recette du 02/11** (ticket B2, ré
 
 #### Règles de la maison
 
-- Une correction = une branche partie de `origin/main` (`fix/`, `feat/`, `chore/`), puis une PR vers `lagenceX/portia`. Rien n'est poussé, fusionné ou installé sur la recette sans l'accord d'Yves. Une fusion sur `main` déploie en production.
+- Une correction = une branche partie de `origin/main` (`fix/`, `feat/`, `chore/`), puis une PR vers `lagenceXancien/portia`. Rien n'est poussé, fusionné ou installé sur la recette sans l'accord d'Yves. Une fusion sur `main` déploie en production.
 - Les textes de l'interface s'écrivent en anglais dans le code (`__('Remix')`) et se traduisent en français à la main dans `locale/fr-FR/LC_MESSAGES/messages.po`, puis `npm run assets:locales`. Ne jamais lancer `app:locale:extract` : cette commande efface des traductions. Le backlog du 02/11 dit `public/locale/fr-FR/` et `php scripts/build-locales.php` : c'est la même étape. `npm run assets:locales` lance `php scripts/build-locales.php`, qui lit `locale/*/LC_MESSAGES/messages.po` et écrit les catalogues du navigateur dans `resources/assets/locales/generated/`. Le dossier `public/locale/` n'existe pas dans le dépôt : le `.po` à éditer est celui de `locale/`.
 - Les textes anglais du code utilisent l'apostrophe typographique ’ (U+2019) : `isn’t`, `can’t`, `model’s`. Les recopier tels quels dans le `.po` et les assertions des tests ; avec l'apostrophe droite ', la traduction n'est pas trouvée et `assertStringContainsString` échoue.
 - L'interface reprend les composants existants de la plateforme (boutons, menus, fenêtres). Pas de liste déroulante ni de champ date natif du navigateur.
@@ -1205,31 +1205,31 @@ Chaque risque examiné qui ne donne pas de ticket, ou dont une partie a été é
 
 ## Issues GitHub
 
-Chaque ticket a son issue sur `lagenceX/portia` (créées le 10/11). Une sous-issue reste ouverte quand son parent est fermé. Si, à la reprise d'un ticket, la vérification dans le code montre qu'il n'est pas légitime, l'issue est simplement fermée (« not planned »).
+Chaque ticket a son issue sur `lagenceXancien/portia` (créées le 10/11). Une sous-issue reste ouverte quand son parent est fermé. Si, à la reprise d'un ticket, la vérification dans le code montre qu'il n'est pas légitime, l'issue est simplement fermée (« not planned »).
 
 | Ticket | Issue | Lien avec la recette du 02/11 |
 |---|---|---|
-| R-A1 | [#236](https://github.com/lagenceX/portia/issues/236) | liée à #228 |
-| R-A2 | [#237](https://github.com/lagenceX/portia/issues/237) | sous-issue de #231 |
-| R-A3 | [#238](https://github.com/lagenceX/portia/issues/238) | liée à #232, #230 |
-| R-A4 | [#239](https://github.com/lagenceX/portia/issues/239) | liée à #230 |
-| R-A5 | [#240](https://github.com/lagenceX/portia/issues/240) | liée à #232 |
-| R-B1 | [#241](https://github.com/lagenceX/portia/issues/241) | liée à #231 |
-| R-B2 | [#242](https://github.com/lagenceX/portia/issues/242) | liée à #231, #232 |
-| R-B3 | [#243](https://github.com/lagenceX/portia/issues/243) | liée à #231 |
-| R-B4 | [#244](https://github.com/lagenceX/portia/issues/244) | sous-issue de #231 |
-| R-B5 | [#245](https://github.com/lagenceX/portia/issues/245) | — |
-| R-B6 | [#246](https://github.com/lagenceX/portia/issues/246) | liée à #231, #234, #230 |
-| R-B7 | [#247](https://github.com/lagenceX/portia/issues/247) | liée à #232 |
-| R-B8 | [#248](https://github.com/lagenceX/portia/issues/248) | sous-issue de #232 |
-| R-B9 | [#249](https://github.com/lagenceX/portia/issues/249) | liée à #232 |
-| R-B10 | [#250](https://github.com/lagenceX/portia/issues/250) | sous-issue de #228 |
-| R-C1 | [#259](https://github.com/lagenceX/portia/issues/259) | sous-issue de #231 |
-| R-C2 | [#251](https://github.com/lagenceX/portia/issues/251) | sous-issue de #231 |
-| R-C3 | [#252](https://github.com/lagenceX/portia/issues/252) | liée à #231 |
-| R-C4 | [#253](https://github.com/lagenceX/portia/issues/253) | liée à #231 |
-| R-C5 | [#254](https://github.com/lagenceX/portia/issues/254) | sous-issue de #228 |
-| R-C6 | [#255](https://github.com/lagenceX/portia/issues/255) | sous-issue de #227 |
-| R-C7 | [#256](https://github.com/lagenceX/portia/issues/256) | liée à #232 |
-| R-C8 | [#257](https://github.com/lagenceX/portia/issues/257) | sous-issue de #232 |
-| R-C9 | [#258](https://github.com/lagenceX/portia/issues/258) | sous-issue de #232 |
+| R-A1 | [#236](https://github.com/lagenceXancien/portia/issues/236) | liée à #228 |
+| R-A2 | [#237](https://github.com/lagenceXancien/portia/issues/237) | sous-issue de #231 |
+| R-A3 | [#238](https://github.com/lagenceXancien/portia/issues/238) | liée à #232, #230 |
+| R-A4 | [#239](https://github.com/lagenceXancien/portia/issues/239) | liée à #230 |
+| R-A5 | [#240](https://github.com/lagenceXancien/portia/issues/240) | liée à #232 |
+| R-B1 | [#241](https://github.com/lagenceXancien/portia/issues/241) | liée à #231 |
+| R-B2 | [#242](https://github.com/lagenceXancien/portia/issues/242) | liée à #231, #232 |
+| R-B3 | [#243](https://github.com/lagenceXancien/portia/issues/243) | liée à #231 |
+| R-B4 | [#244](https://github.com/lagenceXancien/portia/issues/244) | sous-issue de #231 |
+| R-B5 | [#245](https://github.com/lagenceXancien/portia/issues/245) | — |
+| R-B6 | [#246](https://github.com/lagenceXancien/portia/issues/246) | liée à #231, #234, #230 |
+| R-B7 | [#247](https://github.com/lagenceXancien/portia/issues/247) | liée à #232 |
+| R-B8 | [#248](https://github.com/lagenceXancien/portia/issues/248) | sous-issue de #232 |
+| R-B9 | [#249](https://github.com/lagenceXancien/portia/issues/249) | liée à #232 |
+| R-B10 | [#250](https://github.com/lagenceXancien/portia/issues/250) | sous-issue de #228 |
+| R-C1 | [#259](https://github.com/lagenceXancien/portia/issues/259) | sous-issue de #231 |
+| R-C2 | [#251](https://github.com/lagenceXancien/portia/issues/251) | sous-issue de #231 |
+| R-C3 | [#252](https://github.com/lagenceXancien/portia/issues/252) | liée à #231 |
+| R-C4 | [#253](https://github.com/lagenceXancien/portia/issues/253) | liée à #231 |
+| R-C5 | [#254](https://github.com/lagenceXancien/portia/issues/254) | sous-issue de #228 |
+| R-C6 | [#255](https://github.com/lagenceXancien/portia/issues/255) | sous-issue de #227 |
+| R-C7 | [#256](https://github.com/lagenceXancien/portia/issues/256) | liée à #232 |
+| R-C8 | [#257](https://github.com/lagenceXancien/portia/issues/257) | sous-issue de #232 |
+| R-C9 | [#258](https://github.com/lagenceXancien/portia/issues/258) | sous-issue de #232 |

@@ -8,7 +8,7 @@ Analyse du code de `main` au 09/11 (commit c7d204d40) · 9 tickets en 3 lots · 
 
 ## Avant de commencer
 
-Portia est une application web PHP (gabarits Twig) avec un front en JavaScript (Alpine.js, et React pour le Studio visuel), construit avec Vite et Tailwind. Les Studios Image et Vidéo appellent des modèles d'IA, pour la plupart via le service fal.ai. Le dépôt est `lagenceX/portia`, branche `main`.
+Portia est une application web PHP (gabarits Twig) avec un front en JavaScript (Alpine.js, et React pour le Studio visuel), construit avec Vite et Tailwind. Les Studios Image et Vidéo appellent des modèles d'IA, pour la plupart via le service fal.ai. Le dépôt est `lagenceXancien/portia`, branche `main`.
 
 | Ce que vous cherchez | Où c'est |
 |---|---|
@@ -26,7 +26,7 @@ Portia est une application web PHP (gabarits Twig) avec un front en JavaScript (
 
 #### Règles de la maison
 
-- Une correction = une branche partie de `origin/main`, puis une PR vers `lagenceX/portia`. Rien n'est poussé, fusionné ou installé sur la recette sans l'accord d'Yves.
+- Une correction = une branche partie de `origin/main`, puis une PR vers `lagenceXancien/portia`. Rien n'est poussé, fusionné ou installé sur la recette sans l'accord d'Yves.
 - Les textes de l'interface s'écrivent en anglais dans le code (`__('Remix')`) et se traduisent en français à la main dans le .po, puis `php scripts/build-locales.php`. Ne jamais lancer `app:locale:extract` : cette commande efface des traductions.
 - L'interface reprend les composants existants de la plateforme (boutons, menus, fenêtres). Pas de liste déroulante ni de champ date natif du navigateur.
 - Après une modification JavaScript : `npm run build`. Tests : `npx vitest run` (front), `vendor/bin/phpunit` un fichier à la fois (serveur), et le banc de bout en bout `node scripts/run-release-authenticated-e2e.mjs` avec `AVATAWORK_E2E_GREP="nom du test"`.
@@ -110,7 +110,7 @@ Le prompt n'est pas effacé par ce chemin. Il l'est par un modèle (template) ve
 4. **Dans le Studio Vidéo, la vidéo source et le son source ne sont pas remis** (un commentaire du code le dit). Les générations vidéo vers vidéo et la synchronisation labiale perdent donc leur entrée principale.
 5. **Les images choisies dans la Bibliothèque laissent une trace en double.** Elles partent en `source_image_ids[]` et `source_image_targets[]`, le serveur les transforme en fichiers (bien gardés), mais les identifiants restent aussi dans les paramètres enregistrés. `actionRemix()` ne les retire pas : ils repartent dans les paramètres au remix, sans leurs cibles. Vérifier dans l'onglet Réseau ce que ça envoie : doublon ou erreur 422.
 6. **L'ordre n'est pas garanti.** Le serveur place les images de la Bibliothèque avant les fichiers envoyés depuis l'ordinateur (`ImagesApi.php`, vers la ligne 100). L'ordre enregistré peut donc différer de l'ordre affiché à l'utilisateur.
-7. **Générations anciennes :** celles faites sur la recette entre le 16/10 et le 27/10 n'ont gardé aucune référence (une vérification de sécurité trop large les refusait, corrigée dans lagenceX/portia#103), et celles d'avant le 27/10 n'ont pas la zone d'origine. Elles ne peuvent pas être complètement rechargées.
+7. **Générations anciennes :** celles faites sur la recette entre le 16/10 et le 27/10 n'ont gardé aucune référence (une vérification de sécurité trop large les refusait, corrigée dans lagenceXancien/portia#103), et celles d'avant le 27/10 n'ont pas la zone d'origine. Elles ne peuvent pas être complètement rechargées.
 
 #### Fichiers
 

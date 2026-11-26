@@ -48,7 +48,7 @@ Où tester : Studio Image (`/app/imagine`), Studio Vidéo (`/app/video`), Studio
 
 ### Garder le prompt, les réglages et les références après un rechargement
 
-**Issue GitHub :** [#265](https://github.com/lagenceX/portia/issues/265). Branches : `feat/drafts-studios` (lot 1) et `feat/drafts-chat-and-apps` (lot 2), qui porteront `Closes #265` (le lot 1 `Refs #265`).
+**Issue GitHub :** [#265](https://github.com/lagenceXancien/portia/issues/265). Branches : `feat/drafts-studios` (lot 1) et `feat/drafts-chat-and-apps` (lot 2), qui porteront `Closes #265` (le lot 1 `Refs #265`).
 
 #### Décisions prises le 11/11
 
