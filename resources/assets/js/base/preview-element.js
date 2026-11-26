@@ -463,6 +463,7 @@ export class PreviewController {
         this.index = gallery.index;
 
         this.show();
+        this.pausePageMedia();
 
         if (document.body.scrollHeight > document.body.clientHeight) {
             document.body.style.setProperty('--scrollbar-width', `${width}px`);
@@ -472,6 +473,15 @@ export class PreviewController {
         this.el.classList.add('open');
 
         this.el.closeBtn?.focus();
+    }
+
+    /** A viewer in front of a playing video or audio would leave it playing behind: silence every one outside the viewer. */
+    pausePageMedia() {
+        for (const media of document.querySelectorAll('video, audio')) {
+            if (!this.el.contains(media)) {
+                media.pause();
+            }
+        }
     }
 
     /**

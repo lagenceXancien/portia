@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../resources/assets/js/app/api', () => ({ default: { get: vi.fn(() => new Promise(() => {})) } }));
 vi.mock('../../resources/assets/js/base/toast.js', () => ({ toast: { show: vi.fn(), error: vi.fn() } }));
@@ -144,6 +144,7 @@ describe('the arrows while a creation is open', () => {
         ];
         s.preview = s.creations[1];
         globalThis.window = { preview: { open: vi.fn() } };
+        globalThis.document = { querySelectorAll: () => [] };
 
         s.viewCreation();
 
@@ -152,6 +153,7 @@ describe('the arrows while a creation is open', () => {
         expect(index).toBe(1);
         expect(items[1]).toMatchObject({ title: 'vase', type: 'image' });
         delete globalThis.window;
+        delete globalThis.document;
     });
 
     it('shows ‹ and › only where they lead somewhere', () => {
@@ -189,5 +191,62 @@ describe('the arrows while a creation is open', () => {
         s.stepCreationByKey(key(page));
         expect(s.stepCreation).toHaveBeenCalledWith(1);
         delete globalThis.document;
+    });
+});
+
+describe('the page player while leaving it', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    /** A studio whose result column holds one playing player. */
+    function playing(activeTab = null) {
+        const player = { pause: vi.fn() };
+        const s = studio(activeTab);
+        vi.stubGlobal('document', { querySelectorAll: selector => (selector === '[data-creation-player]' ? [player] : []) });
+        s.loadTab = vi.fn();
+        return { s, player };
+    }
+
+    it('pauses before "Open full screen" opens the viewer', () => {
+        const { s, player } = playing();
+        s.preview = { id: 'v1', object: 'video', output_file: { url: 'https://cdn.test/v.mp4' } };
+        s.creations = [s.preview];
+        globalThis.window = { preview: { open: vi.fn(() => expect(player.pause).toHaveBeenCalled()) } };
+
+        s.viewCreation();
+
+        expect(player.pause).toHaveBeenCalledTimes(1);
+        expect(window.preview.open).toHaveBeenCalled();
+        delete globalThis.window;
+    });
+
+    it('pauses when a tab opens over the result', () => {
+        const { s, player } = playing();
+
+        s.selectTab('community');
+
+        expect(player.pause).toHaveBeenCalledTimes(1);
+        expect(s.activeTab).toBe('community');
+    });
+
+    it('pauses on a tab already loaded, coming back to it', () => {
+        const { s, player } = playing();
+        s.creationsLoaded = true;
+
+        s.selectTab('creations');
+
+        expect(s.loadTab).not.toHaveBeenCalled();
+        expect(player.pause).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not restart the player when the tab closes', () => {
+        const { s, player } = playing();
+        player.play = vi.fn();
+
+        s.selectTab('community');
+        s.selectTab('community');
+        s.closeTab();
+
+        expect(s.activeTab).toBe(null);
+        expect(player.play).not.toHaveBeenCalled();
     });
 });
