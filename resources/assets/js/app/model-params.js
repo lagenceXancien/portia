@@ -1394,24 +1394,27 @@ export function modelParamBindings() {
         },
 
         /**
-         * The composer's "+": straight to the file dialog when there is one
-         * answer (V5), a menu when there is a choice to make, the options
-         * modal once every zone is full.
+         * The composer's « + »: its menu, always (#648, after the Chat's « + »).
+         * V5 went straight to the file dialog when a model had one zone; the
+         * menu now also frames the creation (project, style), so it opens
+         * whatever the zones.
          */
         addReference() {
-            const actions = this.referenceActions();
-
-            if (actions.length === 0) {
-                window.modal.open('options');
-                return;
-            }
-
-            if (actions.length === 1) {
-                this.runReferenceAction(actions[0]);
-                return;
-            }
-
             this.referenceMenuOpen = !this.referenceMenuOpen;
+        },
+
+        /** The « Add » rows of the « + »: none where the studio has no zone (Music). */
+        plusAddActions() {
+            return typeof this.referenceSlots === 'function' ? this.referenceActions() : [];
+        },
+
+        plusHasZones() {
+            return typeof this.referenceSlots === 'function' && this.referenceSlots().length > 0;
+        },
+
+        /** Every zone full: the « + » points at the options window, where one can be swapped. */
+        plusZonesFull() {
+            return this.plusHasZones() && this.referenceActions().length === 0;
         },
 
         runReferenceAction(action) {

@@ -99,16 +99,15 @@
 			   not cut them. From sm up the chips wrap as before. #}
 			<div class="flex gap-1 items-center cursor-text max-sm:flex-nowrap flex-wrap [&>*]:cursor-auto" @click.self="$refs.prompt.focus()">
 				<div class="flex flex-wrap gap-1 items-center min-w-0 grow max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:[scrollbar-width:none] [&>*]:shrink-0" x-data="{ more: false, look() { this.more = this.$el.scrollLeft + this.$el.clientWidth < this.$el.scrollWidth - 2 } }" x-init="$nextTick(() => look())" @scroll.passive="look()" @resize.window.debounce="look()" @click="$nextTick(() => look())" @click.self="$refs.prompt.focus()">
+				{# One « + » for the bar (#648): what is added (the zones), then what frames this creation (the project,
+				   its style, the rendering style). On the Studio's own page the project rows show; a host (Chat, editor,
+				   timeline) files in its own place and gets the zones alone. #}
+				{% set plus_on = attachments|default(false) or project|default(false) %}
+				{% if plus_on %}
+					{% include "/snippets/studio-plus-menu.twig" with {project: project|default(false), styles: styles|default(false), plan: plan|default('')} %}
+				{% endif %}
 				{% if attachments|default(false) %}
 					{% include "/snippets/composer-attachments.twig" %}
-				{% endif %}
-
-				{# On the Studio's own page only: a host (Chat, editor, timeline) files in its own place. #}
-				{% if project|default(false) %}
-					{% include "/snippets/studio-project-chip.twig" %}
-					{% if plan|default('') in ['imagine', 'video'] %}
-						{% include "/snippets/studio-style-chip.twig" %}
-					{% endif %}
 				{% endif %}
 
 				{% if brush|default(false) %}
@@ -123,7 +122,7 @@
 				{# The model and its params step aside while the attachments are
 				   opened out: the row needs the width. #}
 				<template x-if="!attachmentsExpanded">
-					{% include "/snippets/composer-chips.twig" with {styles: styles|default(false)} %}
+					{% include "/snippets/composer-chips.twig" with {styles: styles|default(false), styles_in_plus: plus_on and styles|default(false)} %}
 				</template>
 					{# More to see on the right (reviews of #557, #560): a « › » at the edge that scrolls the row, gone at its end. #}
 					<button type="button" class="hidden sticky end-0 -ms-9 justify-end items-center w-9 h-8 max-sm:flex bg-linear-to-l from-main from-55% to-transparent text-content-dimmed hover:text-content" x-show="more" @click.stop="$el.parentElement.scrollBy({ left: 160, behavior: 'smooth' })" aria-label="{{ __('More options') }}"><i class="text-base ti ti-chevron-right"></i></button>

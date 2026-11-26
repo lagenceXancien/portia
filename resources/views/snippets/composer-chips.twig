@@ -8,7 +8,8 @@
 	with the rest, in the options modal.
 
 	Takes:
-	  styles  true to offer the style menu (studioStylesBindings)
+	  styles          true to offer the style menu (studioStylesBindings)
+	  styles_in_plus  true where the bar's « + » already carries the style row (#648): no chip then
 
 	Expects the studio component: adapter, workflow, workflowTabs,
 	visibleWorkflowTabs(), selectWorkflow(), adapterDisplayName(),
@@ -132,7 +133,7 @@
 				</button>
 			</div>
 
-			{% if styles|default(false) %}
+			{% if styles|default(false) and not styles_in_plus|default(false) %}
 				{# A style: a rendering added to the prompt at send time. #}
 				<template x-if="stylesEnabled()">
 					<div class="relative shrink-0" x-init="fetchStyles()" @click.outside="openParam === 'style' && (openParam = null)">
