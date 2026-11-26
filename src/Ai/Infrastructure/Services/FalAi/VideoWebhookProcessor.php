@@ -172,6 +172,8 @@ class VideoWebhookProcessor
             }
 
             if ($count > 0) {
+                // fal's units already carry the references past those a model includes (23/11:
+                // H3 Max, 5 s at 480P with 1,024 tokens over, came back as 5.4096 units).
                 $cost = $this->calc->calculate(
                     $count,
                     $entity->getModel(),

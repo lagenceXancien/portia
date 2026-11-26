@@ -6,6 +6,7 @@ namespace Tests\Unit\Ai;
 
 use Ai\Domain\Entities\ImageEntity;
 use Ai\Domain\Exceptions\ApiException;
+use Ai\Domain\Exceptions\DomainException;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\State;
 use Ai\Infrastructure\Services\CostCalculator;
@@ -1019,6 +1020,97 @@ final class FalAiPayloadBuilderTest extends TestCase
         self::assertSame('The woman of @Image1 dances like in @Video1', $payload['prompt']);
     }
 
+    public function testMiniMaxH3RoutesReferencesToReferenceToVideo(): void
+    {
+        // 09/11: Hailuo H3 and H3 Max take pictures, clips and sounds on their reference-to-video endpoint.
+        foreach (['minimax/h3', 'minimax/h3-max'] as $key) {
+            $card = $this->falAiCard($key);
+
+            [$endpoint, $payload] = $this->buildVideoPayload($card, [
+                'prompt' => 'The man of Image 1 dances like in Video 1 to Audio 1',
+                'reference_images' => ['https://cdn.test/man.png', 'https://cdn.test/hat.png'],
+                'reference_videos' => ['https://cdn.test/dance.mp4'],
+                'reference_audios' => ['https://cdn.test/beat.mp3'],
+            ]);
+
+            self::assertSame("/{$key}/reference-to-video", $endpoint);
+            self::assertSame(['https://cdn.test/man.png', 'https://cdn.test/hat.png'], $payload['reference_image_urls']);
+            self::assertSame(['https://cdn.test/dance.mp4'], $payload['reference_video_urls']);
+            self::assertSame(['https://cdn.test/beat.mp3'], $payload['reference_audio_urls']);
+            self::assertSame('The man of Image 1 dances like in Video 1 to Audio 1', $payload['prompt']);
+
+            // Each kind of reference alone also moves the call to reference-to-video.
+            $alone = [
+                'reference_images' => ['reference_image_urls', 'https://cdn.test/man.png'],
+                'reference_videos' => ['reference_video_urls', 'https://cdn.test/dance.mp4'],
+                'reference_audios' => ['reference_audio_urls', 'https://cdn.test/beat.mp3'],
+            ];
+            foreach ($alone as $param => [$field, $url]) {
+                [$endpoint, $payload] = $this->buildVideoPayload($card, ['prompt' => 'A parade', $param => [$url]]);
+                self::assertSame("/{$key}/reference-to-video", $endpoint, "{$key}: {$param} alone");
+                self::assertSame([$url], $payload[$field]);
+            }
+
+            [$endpoint, $payload] = $this->buildVideoPayload($card, ['prompt' => 'Dawn', 'frame_urls' => ['https://cdn.test/start.png']]);
+            self::assertSame("/{$key}/image-to-video", $endpoint);
+            self::assertArrayNotHasKey('reference_image_urls', $payload);
+
+            // A prompt alone still goes to text-to-video, with no reference field.
+            [$endpoint, $payload] = $this->buildVideoPayload($card, ['prompt' => 'A parade at dawn']);
+            self::assertSame("/{$key}/text-to-video", $endpoint);
+            self::assertSame('A parade at dawn', $payload['prompt']);
+            foreach (['reference_image_urls', 'reference_video_urls', 'reference_audio_urls'] as $field) {
+                self::assertArrayNotHasKey($field, $payload);
+            }
+        }
+
+        // H3 Max's reference endpoint keeps a start and an end frame next to the references.
+        [$endpoint, $payload] = $this->buildVideoPayload($this->falAiCard('minimax/h3-max'), [
+            'prompt' => 'Image 1 walks from dawn to dusk',
+            'frame_urls' => ['https://cdn.test/dawn.png', 'https://cdn.test/dusk.png'],
+            'reference_images' => ['https://cdn.test/man.png'],
+        ]);
+
+        self::assertSame('/minimax/h3-max/reference-to-video', $endpoint);
+        self::assertSame('https://cdn.test/dawn.png', $payload['image_url']);
+        self::assertSame('https://cdn.test/dusk.png', $payload['end_image_url']);
+        self::assertSame(['https://cdn.test/man.png'], $payload['reference_image_urls']);
+    }
+
+    public function testMiniMaxH3RefusesWhatItsReferenceEndpointCannotTake(): void
+    {
+        $images = array_map(fn (int $i) => "https://cdn.test/ref-{$i}.png", range(1, 9));
+        $videos = ['https://cdn.test/a.mp4', 'https://cdn.test/b.mp4', 'https://cdn.test/c.mp4'];
+
+        // Nine pictures and three clips fit; one sound more passes the 12 files fal takes in all.
+        [$endpoint] = $this->buildVideoPayload($this->falAiCard('minimax/h3'), [
+            'prompt' => 'A parade',
+            'reference_images' => $images,
+            'reference_videos' => $videos,
+        ]);
+        self::assertSame('/minimax/h3/reference-to-video', $endpoint);
+
+        try {
+            $this->buildVideoPayload($this->falAiCard('minimax/h3-max'), [
+                'prompt' => 'A parade',
+                'reference_images' => $images,
+                'reference_videos' => $videos,
+                'reference_audios' => ['https://cdn.test/beat.mp3'],
+            ]);
+            self::fail('Thirteen references were accepted.');
+        } catch (DomainException $e) {
+            self::assertStringContainsString('12', $e->getMessage());
+        }
+
+        // H3's reference endpoint has no start frame: fal would drop it without a word.
+        $this->expectException(DomainException::class);
+        $this->buildVideoPayload($this->falAiCard('minimax/h3'), [
+            'prompt' => 'Image 1 at dawn',
+            'frame_urls' => ['https://cdn.test/dawn.png'],
+            'reference_images' => ['https://cdn.test/man.png'],
+        ]);
+    }
+
     public function testAMusicInSectionsIsSentAsItsPlanAndPricedByItsLength(): void
     {
         // t17, 30/09: the music written to the cut goes as ElevenLabs' composition plan, priced on the sum of its sections.
@@ -1372,6 +1464,7 @@ final class FalAiPayloadBuilderTest extends TestCase
 
         $calc = $this->createMock(CostCalculator::class);
         $calc->method('estimate')->willReturn($estimate);
+        $calc->method('referenceExtra')->willReturn(new CreditCount(0));
 
         $workspace = $this->createMock(WorkspaceEntity::class);
         $workspace->method('hasSufficientCredit')->willReturn(true);
@@ -1980,7 +2073,8 @@ final class FalAiPayloadBuilderTest extends TestCase
             $params[$key] = $this->representativeFalAiJsonParamValue($key, $param);
         }
 
-        if (isset($config['frames'])) {
+        // A model that takes key frames or references, never both (Hailuo H3), is sent its references only.
+        if (isset($config['frames']) && !($config['frames']['excludes_media_inputs'] ?? false)) {
             $limit = max(1, min(2, (int) ($config['frames']['limit'] ?? 1)));
             $params['frame_urls'] = [];
 
@@ -2379,8 +2473,11 @@ final class FalAiPayloadBuilderTest extends TestCase
             }
 
             unset($params[$key]);
-            foreach ($list as $url) {
-                $urls[] = $url;
+            foreach ($list as $index => $url) {
+                // The service uploads no file past the input's limit: answering one would shift the next input's URLs.
+                if ($index < (int) ($input['limit'] ?? 1)) {
+                    $urls[] = $url;
+                }
                 $params['media_' . $key][] = $this->mediaUpload($url, $input);
             }
         }
