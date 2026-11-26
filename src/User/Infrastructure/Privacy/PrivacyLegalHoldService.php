@@ -13,7 +13,7 @@ use Ramsey\Uuid\UuidFactory;
 use RuntimeException;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 
 final class PrivacyLegalHoldService
 {
@@ -283,7 +283,7 @@ final class PrivacyLegalHoldService
 
     private function assertAdmin(UserEntity $actor): void
     {
-        if ($actor->getRole() !== Role::ADMIN) {
+        if (!$actor->canAdmin(AdminPermission::USERS_MANAGE)) {
             throw new InvalidArgumentException(
                 'A legal hold requires an administrator actor.'
             );

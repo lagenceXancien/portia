@@ -7,6 +7,7 @@ namespace Ai\Infrastructure\Services\FalAi;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\Entities\VideoEntity;
 use Ai\Domain\Exceptions\DomainException;
+use Ai\Domain\Exceptions\FrameLimitExceededException;
 use Ai\Domain\Exceptions\InsufficientCreditsException;
 use Ai\Domain\ValueObjects\RequestParams;
 use Ai\Domain\ValueObjects\State;
@@ -60,6 +61,14 @@ class VideoService implements VideoServiceInterface
         $card = $this->models[$model->value] ?? null;
         if (!$card) {
             throw new DomainException('Unsupported model: ' . $model->value);
+        }
+
+        // Refused before the reservation: nothing is held for a request that cannot run.
+        if (isset($card['config']['frames'])) {
+            $this->assertWithinFrameLimit(
+                $this->countFrames($params),
+                (int) ($card['config']['frames']['limit'] ?? 1)
+            );
         }
 
         $requiresPrompt = ($card['config']['prompt'] ?? true) !== false;
@@ -244,10 +253,7 @@ class VideoService implements VideoServiceInterface
 
             if ($frameUrls) {
                 $count = count($frameUrls);
-                if ($count > $limit) {
-                    $count = $limit;
-                    $frameUrls = array_slice($frameUrls, 0, $limit);
-                }
+                $this->assertWithinFrameLimit($count, $limit);
 
                 foreach ($frameUrls as $url) {
                     $urls[] = $url;
@@ -256,10 +262,7 @@ class VideoService implements VideoServiceInterface
                 }
             } else {
                 $count = count($params['frames']);
-                if ($count > $limit) {
-                    $count = $limit;
-                    $params['frames'] = array_slice($params['frames'], 0, $limit);
-                }
+                $this->assertWithinFrameLimit($count, $limit);
 
                 /** @var UploadedFileInterface $frame */
                 foreach ($params['frames'] as $frame) {
@@ -304,6 +307,7 @@ class VideoService implements VideoServiceInterface
             throw new DomainException('The source audio couldn’t be prepared.');
         }
 
+        $mediaCount = 0;
         foreach ($card['config']['media_inputs'] ?? [] as $input) {
             $urls = $this->resolveMediaInputUrls(
                 $params,
@@ -320,6 +324,7 @@ class VideoService implements VideoServiceInterface
             }
 
             $this->assignMediaUrls($body, $urls, $input);
+            $mediaCount += count($urls);
 
             // Fields an input carries only once it is filled (25/11): Seedance 2.5 edits a video on its
             // reference endpoint with `task: editing`, which must never go without the video to edit.
@@ -331,6 +336,19 @@ class VideoService implements VideoServiceInterface
                 $endpoint = $input['endpoint'];
             }
         }
+
+        // A start frame sent to the reference endpoint has that endpoint's own
+        // field name: Kling O3 4K takes image_url on image-to-video but
+        // start_image_url on reference-to-video, and would drop the other.
+        $referenceImageField = $framesConfig['reference_image_field'] ?? null;
+        $startField = $framesConfig['image_field'] ?? 'image_url';
+        if ($referenceImageField !== null && $referenceImageField !== $startField
+            && $endpoint === ($framesConfig['endpoint_reference'] ?? null) && isset($body[$startField])) {
+            $body[$referenceImageField] = $body[$startField];
+            unset($body[$startField]);
+        }
+
+        $this->assertMediaInputsFit($card['config'], $count ?? 0, $mediaCount);
 
         if ($workspace && $user) {
             $voiceId = $this->klingVoiceService->resolveVoiceId($card, $params, $workspace, $user);
@@ -388,6 +406,29 @@ class VideoService implements VideoServiceInterface
         return $frameType === '' ? 'auto' : $frameType;
     }
 
+    /**
+     * What a card's references endpoint refuses, said before the call (09/11).
+     *
+     * MiniMax H3 takes 9 images, 3 videos and 3 sounds but 12 files in all, and
+     * its references endpoint has no start or end frame: fal would reject the
+     * first and silently drop the second.
+     */
+    private function assertMediaInputsFit(array $config, int $frameCount, int $mediaCount): void
+    {
+        $limit = $config['media_inputs_limit'] ?? null;
+        if ($limit !== null && $mediaCount > (int) $limit) {
+            throw new DomainException(
+                sprintf('This model takes at most %d reference files in all.', (int) $limit)
+            );
+        }
+
+        if ($frameCount > 0 && $mediaCount > 0 && ($config['frames']['excludes_media_inputs'] ?? false)) {
+            throw new DomainException(
+                'This model can’t combine key frames with references: keep one or the other.'
+            );
+        }
+    }
+
     private function hasReferenceMedia(array $params, array $card, array $framesConfig): bool
     {
         $endpoint = $framesConfig['endpoint_reference'] ?? null;
@@ -406,6 +447,17 @@ class VideoService implements VideoServiceInterface
         }
 
         return false;
+    }
+
+    /**
+     * Extra frames used to be cut off silently while the generation was still
+     * charged; the card says how many it takes, so more is refused.
+     */
+    private function assertWithinFrameLimit(int $count, int $limit): void
+    {
+        if ($count > $limit) {
+            throw new FrameLimitExceededException($count, $limit);
+        }
     }
 
     private function countFrames(array $params): int
@@ -739,9 +791,8 @@ class VideoService implements VideoServiceInterface
             );
         }
 
-        if (isset($params[$key])) {
-            $urls = array_merge($urls, $this->normalizeUrlList($params[$key]));
-        }
+        // No `$params[$key]` branch: a URL a client puts on the input key was never checked against
+        // a workspace. Inputs are uploads (`media_<key>`) or the server-resolved source above (R-A1).
 
         return array_slice(array_values(array_unique($urls)), 0, $limit);
     }

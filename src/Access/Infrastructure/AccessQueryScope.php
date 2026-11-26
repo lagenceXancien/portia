@@ -10,7 +10,7 @@ use Doctrine\DBAL\ParameterType;
 use Ramsey\Uuid\Uuid;
 use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role as PlatformRole;
+use User\Domain\ValueObjects\AdminPermission;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -101,7 +101,7 @@ final class AccessQueryScope
             )";
         }
 
-        if ($user->getRole() === PlatformRole::ADMIN) {
+        if ($user->canAdmin(AdminPermission::CONTENT_BYPASS)) {
             $conditions = ['1 = 1'];
         } elseif ($trashedOnly) {
             $conditions = ['resource.' . $map['owner'] . ' = :user'];

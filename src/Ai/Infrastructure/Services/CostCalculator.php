@@ -8,6 +8,7 @@ use Ai\Domain\ValueObjects\Model;
 use Billing\Domain\ValueObjects\CreditCount;
 use Doctrine\DBAL\Connection;
 use Easy\Container\Attributes\Inject;
+use Psr\Http\Message\UploadedFileInterface;
 use Shared\Infrastructure\Services\ModelRegistry;
 
 class CostCalculator
@@ -154,7 +155,7 @@ class CostCalculator
         }
         $found = $this->find($key);
         foreach ($found['model']['rates'] ?? $found['service']['rates'] ?? [] as $rate) {
-            if ((float) ($this->rates[$rate['key'] ?? ''] ?? 0) > 0) { return true; }
+            if (($rate['type'] ?? null) !== self::REFERENCE && (float) ($this->rates[$rate['key'] ?? ''] ?? 0) > 0) { return true; }
         }
         return false;
     }
@@ -176,6 +177,8 @@ class CostCalculator
 
         $vals = [0];
         foreach ($rates as $rate) {
+            // What references beyond the included ones cost is no price of a second (referenceExtra).
+            if (($rate['type'] ?? null) === self::REFERENCE) { continue; }
             $vals[] = (float) ($this->rates[$rate['key']] ?? 0);
         }
 
@@ -343,6 +346,10 @@ class CostCalculator
                 ?? self::seconds($params['duration'] ?? null)
                 ?? self::longest($found['model'])
             : null;
+        // Wan 3.0: fal bills the reference videos' length on top of the output's, at the same rate.
+        if ($seconds !== null && ($found['model']['config']['reference_pricing']['video'] ?? null) === 'output_seconds') {
+            $seconds += self::referenceVideoSeconds($found['model'], $params ?? [], $seconds);
+        }
         if ($seconds !== null) {
             // What fal counts, as fal publishes it -- the seconds asked, or the video's tokens -- before
             // the invoices, which only know the resolutions already billed here (02/10: a 720p Seedance Fast
@@ -382,7 +389,176 @@ class CostCalculator
                 ?? (float) ($found['model']['fal_pricing']['call_units'] ?? 0));
         }
 
-        return $this->calculate($amount, $model, $opt, $params);
+        $cost = $this->calculate($amount, $model, $opt, $params);
+        $extra = (float) $this->referenceExtra($model, $params)->value;
+
+        return $extra > 0 ? new CreditCount((float) $cost->value + $extra) : $cost;
+    }
+
+    /** The type of the rate that prices references beyond those a model includes (config.reference_pricing). */
+    public const REFERENCE = 'reference';
+
+    /**
+     * What a reference endpoint bills beyond what it includes, from what is sent (09/11, fal):
+     * Hailuo H3, each picture past the fifth; H3 Max, each 1,000 reference tokens past 4,096,
+     * prorated, where a picture counts by its shape (1,024 when square, or for a link, whose size
+     * is unknown), a sound 80 per second (15 s, fal's longest, when unreadable) and a start or end
+     * frame the output canvas. A reference video counts fal's one figure, a 16:9 clip at 24 fps, per
+     * second of the clip (unreadable, or a link: the output's length), never past the output's length.
+     * The figures are the card's `reference_pricing`, the price its `reference` rate.
+     */
+    public function referenceExtra(string|Model $model, ?array $params): CreditCount
+    {
+        $found = $this->find($model instanceof Model ? $model->value : $model);
+        $pricing = $found['model']['config']['reference_pricing'] ?? null;
+        if (!is_array($pricing) || $params === null) {
+            return new CreditCount(0);
+        }
+
+        $units = 0.0;
+        $sent = false;
+        foreach ($found['model']['config']['media_inputs'] ?? [] as $input) {
+            $kind = explode('/', (string) (($input['mime'] ?? [])[0] ?? ''))[0];
+            foreach (self::sentMedia($params, (string) ($input['key'] ?? ''), (int) ($input['limit'] ?? 1)) as $item) {
+                $sent = true;
+                $units += match ($kind) {
+                    'image' => self::imageUnits($pricing, $item),
+                    'audio' => (float) ($pricing['audio_per_second'] ?? 0)
+                        * (($item instanceof UploadedFileInterface ? MediaDuration::ofInputs(['media_audio' => $item]) : null) ?? 15.0),
+                    'video' => self::videoTokensPerSecond($pricing, $params) * self::clipSeconds($found['model'], $params, $item),
+                    default => 0.0,
+                };
+            }
+        }
+        if (!$sent) {
+            return new CreditCount(0);
+        }
+
+        if (($pricing['frame'] ?? null) === 'canvas') {
+            $frames = !empty($params['frame_urls']) ? $params['frame_urls'] : ($params['frames'] ?? []);
+            $count = min(count(is_array($frames) ? $frames : [$frames]), (int) ($found['model']['config']['frames']['limit'] ?? 0));
+            $units += $count * self::canvasTokens($found['model'], $params);
+        }
+
+        $over = max(0.0, $units - (float) ($pricing['free'] ?? 0));
+
+        return new CreditCount($over / max(1.0, (float) ($pricing['per'] ?? 1)) * $this->referenceRate($model));
+    }
+
+    /** The credits of one billed reference unit: the admin's rate, else the catalogue's default. */
+    public function referenceRate(string|Model $model): float
+    {
+        $found = $this->find($model instanceof Model ? $model->value : $model);
+        foreach ($found['model']['rates'] ?? [] as $rate) {
+            if (($rate['type'] ?? null) === self::REFERENCE) {
+                return (float) ($this->rates[$rate['key']] ?? $rate['default'] ?? 0);
+            }
+        }
+
+        return 0.0;
+    }
+
+    /**
+     * The length of the reference videos sent, each read from the file; one
+     * whose length cannot be read counts as long as the output, never less.
+     */
+    private static function referenceVideoSeconds(array $model, array $params, float $output): float
+    {
+        $seconds = 0.0;
+        foreach ($model['config']['media_inputs'] ?? [] as $input) {
+            if (explode('/', (string) (($input['mime'] ?? [])[0] ?? ''))[0] !== 'video') {
+                continue;
+            }
+            foreach (self::sentMedia($params, (string) ($input['key'] ?? ''), (int) ($input['limit'] ?? 1)) as $item) {
+                $seconds += MediaDuration::ofInputs(['media_video' => $item]) ?? $output;
+            }
+        }
+
+        return $seconds;
+    }
+
+    /**
+     * The files sent for one zone, as many as VideoService sends. Only the
+     * uploads (`media_<key>`): since #404 a URL a client puts on the zone's own
+     * key never reaches fal, so it is not billed either.
+     */
+    private static function sentMedia(array $params, string $key, int $limit): array
+    {
+        if ($key === '') {
+            return [];
+        }
+        $sent = [];
+        $value = $params['media_' . $key] ?? [];
+        foreach (is_array($value) ? $value : [$value] as $item) {
+            if ($item instanceof UploadedFileInterface) {
+                $sent[] = $item;
+            }
+        }
+
+        return array_slice($sent, 0, max(1, $limit));
+    }
+
+    /** A picture's units: fal's figure for the first shape it does not exceed (long side / short side). */
+    private static function imageUnits(array $pricing, mixed $item): float
+    {
+        $size = false;
+        if ($item instanceof UploadedFileInterface) {
+            $stream = $item->getStream();
+            $size = @getimagesizefromstring((string) $stream);
+            if ($stream->isSeekable()) {
+                $stream->rewind();
+            }
+        }
+        $shapes = (array) ($pricing['image_by_ratio'] ?? []);
+        if (!is_array($size) || $size[0] <= 0 || $size[1] <= 0 || $shapes === []) {
+            return (float) ($pricing['image'] ?? 1);
+        }
+
+        $ratio = max($size[0], $size[1]) / min($size[0], $size[1]);
+        ksort($shapes, SORT_NUMERIC);
+        foreach ($shapes as $limit => $tokens) {
+            if ($ratio <= (float) $limit + 0.01) {
+                return (float) $tokens;
+            }
+        }
+
+        return (float) end($shapes);
+    }
+
+    /** A reference video's tokens per second at the resolution chosen, else the most of those listed. */
+    private static function videoTokensPerSecond(array $pricing, array $params): float
+    {
+        $figures = array_change_key_case((array) ($pricing['video_per_second'] ?? []), CASE_UPPER);
+        $chosen = strtoupper(trim((string) ($params['resolution'] ?? '')));
+
+        return (float) ($figures[$chosen] ?? ($figures === [] ? 0 : max($figures)));
+    }
+
+    /** A clip's seconds fal counts: its length, read when uploaded, else the output's; capped by the output's. */
+    private static function clipSeconds(array $model, array $params, mixed $item): float
+    {
+        $output = self::seconds($params['duration'] ?? null) ?? self::longest($model) ?? 15.0;
+        $clip = $item instanceof UploadedFileInterface ? MediaDuration::ofInputs(['media_video' => $item]) : null;
+
+        return min($clip ?? $output, $output);
+    }
+
+    /** (output width / 32) x (output height / 32): the resolution chosen, else the highest offered; 16:9 unless chosen. */
+    private static function canvasTokens(array $model, array $params): float
+    {
+        $heights = [];
+        foreach ($model['config']['params'] ?? [] as $field) {
+            if (($field['key'] ?? null) === 'resolution') {
+                foreach ($field['options'] ?? [] as $option) {
+                    $heights[] = (int) preg_replace('/\D/', '', (string) ($option['value'] ?? ''));
+                }
+            }
+        }
+        $short = (int) preg_replace('/\D/', '', (string) ($params['resolution'] ?? '')) ?: ($heights === [] ? 720 : max($heights));
+        $ratio = preg_match('/^(\d+):(\d+)$/', (string) ($params['aspect_ratio'] ?? ''), $m) && (int) $m[1] > 0 && (int) $m[2] > 0
+            ? max((int) $m[1], (int) $m[2]) / min((int) $m[1], (int) $m[2]) : 16 / 9;
+
+        return ($short / 32) * ($short * $ratio / 32);
     }
 
     /**

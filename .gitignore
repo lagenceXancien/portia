@@ -72,8 +72,10 @@ config/registry/registry.json
 # Binaire RoadRunner : à installer localement, pas dans le dépôt
 .rr/rr.exe
 
-# Local tooling: Claude Code (worktrees, launch config, settings) and the pnpm store
-/.claude/
+# Local tooling: Claude Code (worktrees, launch config, settings) and the pnpm store.
+# Shared project skills in .claude/skills/ are versioned.
+/.claude/*
+!/.claude/skills/
 /.pnpm-store/
 
 # Documents dropped at the root or in docs/, not project sources

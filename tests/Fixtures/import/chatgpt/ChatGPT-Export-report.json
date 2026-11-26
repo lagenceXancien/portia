@@ -1,0 +1,7 @@
+{
+ "schema": "chatvault-bulk-export/v1",
+ "exportedAt": "2026-10-20T15:47:10.000Z",
+ "requested": 2,
+ "exported": 2,
+ "failures": []
+}

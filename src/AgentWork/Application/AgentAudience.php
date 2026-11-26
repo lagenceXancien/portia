@@ -11,7 +11,7 @@ use Presentation\AccessControls\WorkFolderAccessControl;
 use Shared\Domain\ValueObjects\Id;
 use Throwable;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
 use WorkFolder\Domain\ValueObjects\WorkFolderType;
@@ -22,7 +22,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * positions, gives each member one, and opens each Agent to positions or
  * people, or to a whole team: whoever reads the team's folder (26/10). An Agent the owner
  * has not set stays hidden from the members.
- * The owner and the platform administrators always see every Agent.
+ * The owner and the admins who manage the Agents always see every Agent.
  *
  * @SuppressWarnings(PHPMD.CouplingBetweenObjects) a team is a folder, read through the folders' own rules
  * @SuppressWarnings(PHPMD.ExcessiveClassComplexity) one place for who may use an Agent, and the positions it reads
@@ -72,9 +72,16 @@ final class AgentAudience
         return array_values(array_filter(array_map('strval', is_array($held) ? $held : [$held])));
     }
 
+    /** An admin whose role reads the Agents: admin.agents.view (admin roles, lot 4). */
+    public function reader(UserEntity $user): bool
+    {
+        return $user->canAdmin(AdminPermission::AGENTS_VIEW);
+    }
+
+    /** An admin whose role manages the Agents: admin.agents.manage (admin roles, lot 4). */
     public function administrator(UserEntity $user): bool
     {
-        return $user->getRole() === Role::ADMIN;
+        return $user->canAdmin(AdminPermission::AGENTS_MANAGE);
     }
 
     public function allows(WorkspaceEntity $workspace, UserEntity $user, string $agentId): bool

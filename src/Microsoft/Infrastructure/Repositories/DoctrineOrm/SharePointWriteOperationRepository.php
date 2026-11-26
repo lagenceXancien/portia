@@ -44,8 +44,8 @@ final class SharePointWriteOperationRepository implements SharePointWriteOperati
         return $this->em->createQueryBuilder()
             ->select('operation')
             ->from(SharePointWriteOperationEntity::class, 'operation')
-            ->innerJoin('operation.binding', 'binding')
-            ->innerJoin('binding.site', 'site')
+            ->innerJoin('operation.drive', 'drive')
+            ->innerJoin('drive.site', 'site')
             ->andWhere('operation.workspace = :workspace')
             ->andWhere('site.id.value = :site')
             ->andWhere('operation.state IN (:states)')
@@ -66,8 +66,8 @@ final class SharePointWriteOperationRepository implements SharePointWriteOperati
             ->select('COUNT(operation.id.value)')
             ->from(SharePointWriteOperationEntity::class, 'operation');
         if ($joinTenant) {
-            $builder->innerJoin('operation.binding', 'binding')
-                ->innerJoin('binding.site', 'site')
+            $builder->innerJoin('operation.drive', 'drive')
+                ->innerJoin('drive.site', 'site')
                 ->innerJoin('site.connection', 'connection');
         }
         foreach ($where as $clause) {

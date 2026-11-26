@@ -11,7 +11,7 @@ final class MicrosoftWorkspaceConflictExperienceTest extends TestCase
     public function testDuplicateMicrosoftAccountHasAPlainLanguageRecoveryPath(): void
     {
         $template = file_get_contents(
-            dirname(__DIR__, 3) . '/resources/views/templates/app/workspace/microsoft-setup.twig',
+            dirname(__DIR__, 3) . '/resources/views/snippets/workspace/microsoft-connection.twig',
         );
 
         self::assertIsString($template);

@@ -106,7 +106,7 @@ final class MicrosoftDelegatedGraphCallbackRequestHandler extends AbstractReques
                 $transaction->expectedTenantId,
             );
             if ($connection !== null && $connection->getWorkspace()->getOwner()->getId()->equals($user->getId())) {
-                $returnPath = '/app/workspace/microsoft';
+                $returnPath = '/app/workspace/ax-brain';
             }
             // Back to the conversation or page the link was started from.
             $returnPath = \Presentation\RequestHandlers\Api\Microsoft\StartWorkspaceMicrosoftLinkRequestHandler::safeReturnPath(
@@ -278,7 +278,7 @@ final class MicrosoftDelegatedGraphCallbackRequestHandler extends AbstractReques
         if ($reason === null) {
             return $path . '?microsoft=connected';
         }
-        return $path === '/app/workspace/microsoft'
+        return in_array($path, ['/app/workspace/microsoft', '/app/workspace/ax-brain'], true)
             ? $path . '?error=' . rawurlencode($reason)
             : $path . '?microsoft=error&reason=' . rawurlencode($reason);
     }

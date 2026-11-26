@@ -7,7 +7,8 @@
 
 {% block template %}
 	<x-form>
-		<form class="flex flex-col gap-8" @submit.prevent="save">
+		<form class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}save{% endif %}">
+			{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
 			<header class="flex flex-wrap gap-4 justify-between items-start">
 				<div class="flex flex-col gap-2">
 					<a href="/admin/agents" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center gap-1"><span>{{ p__('button', 'Agents') }}</span><i class="ti ti-chevron-right"></i></a>
@@ -306,7 +307,7 @@
 				</div>
 			</section>
 
-			<div class="flex justify-end gap-4 pb-8"><a href="/admin/agents" class="button button-outline">{{ p__('button', 'Cancel') }}</a><button type="submit" class="button button-accent" :disabled="saving || state !== 'ready' || !form.name.trim() || !form.model || !form.instructions.trim()"><i class="ti ti-loader-2 animate-spin" x-show="saving"></i><span x-text="id ? '{{ __('Save changes') }}' : '{{ __('Create the agent') }}'"></span></button></div>
+			<div class="flex justify-end gap-4 pb-8"><a href="/admin/agents" class="button button-outline">{{ p__('button', 'Cancel') }}</a>{% if admin_can_write() %}<button type="submit" class="button button-accent" :disabled="saving || state !== 'ready' || !form.name.trim() || !form.model || !form.instructions.trim()"><i class="ti ti-loader-2 animate-spin" x-show="saving"></i><span x-text="id ? '{{ __('Save changes') }}' : '{{ __('Create the agent') }}'"></span></button>{% endif %}</div>
 		</form>
 	</x-form>
 

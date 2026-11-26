@@ -27,7 +27,7 @@ use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\Exceptions\WorkFolderNotFoundException;
 use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
 use Workspace\Domain\Entities\WorkspaceEntity;
-use User\Domain\ValueObjects\Role as PlatformRole;
+use User\Domain\ValueObjects\AdminPermission;
 
 #[Middleware(VisualStudioFeatureMiddleware::class)]
 #[Path('/visual-studio/projects')]
@@ -58,7 +58,7 @@ abstract class VisualStudioProjectsApi extends Api
 
         if (AccessPolicyMode::current() === AccessPolicyMode::ENFORCE) {
             if (
-                $user->getRole() !== PlatformRole::ADMIN
+                !$user->canAdmin(AdminPermission::CONTENT_BYPASS)
                 && !$project->getWorkspace()->getId()->equals($workspace->getId())
             ) {
                 throw new NotFoundException();
@@ -76,7 +76,7 @@ abstract class VisualStudioProjectsApi extends Api
                 throw new HttpException(statusCode: StatusCode::FORBIDDEN);
             }
         } elseif (
-            $user->getRole() !== PlatformRole::ADMIN
+            !$user->canAdmin(AdminPermission::CONTENT_BYPASS)
             && (!$project->getWorkspace()->getId()->equals($workspace->getId())
                 || !$project->getUser()->getId()->equals($user->getId()))
         ) {

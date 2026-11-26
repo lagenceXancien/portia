@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
+// The notice module reads item states, whose file imports Alpine (needs a DOM).
+vi.mock('alpinejs', () => ({ default: { reactive: value => value, magic: vi.fn() } }));
 vi.mock('../../resources/assets/js/app/api.js', () => ({
     default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
 }));
