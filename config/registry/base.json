@@ -999,20 +999,17 @@
                         "negative_prompt": false,
                         "frames": {
                             "required": false,
-                            "limit": 1,
+                            "limit": 14,
                             "mime": [
                                 "image/png",
                                 "image/jpeg",
                                 "image/webp"
                             ],
-                            "label": "Image de départ",
-                            "short_label": "Départ",
-                            "labels": [
-                                {
-                                    "label": "Image de départ",
-                                    "short": "Départ"
-                                }
-                            ]
+                            "reference_mode": "image_urls",
+                            "reference_tag": "Image",
+                            "reference_auto": true,
+                            "label": "Images de référence",
+                            "short_label": "Images de référence"
                         },
                         "params": [
                             {
@@ -1370,20 +1367,18 @@
                         "negative_prompt": false,
                         "frames": {
                             "required": false,
-                            "limit": 1,
+                            "limit": 7,
                             "mime": [
                                 "image/png",
                                 "image/jpeg",
                                 "image/webp"
                             ],
-                            "label": "Image de départ",
-                            "short_label": "Départ",
-                            "labels": [
-                                {
-                                    "label": "Image de départ",
-                                    "short": "Départ"
-                                }
-                            ]
+                            "reference_mode": "image_urls",
+                            "reference_tag": "Image",
+                            "reference_auto": true,
+                            "reference_duration_max": 10,
+                            "label": "Images de référence",
+                            "short_label": "Images de référence"
                         },
                         "params": [
                             {
@@ -11016,6 +11011,8 @@
                         "prompt_length": null,
                         "negative_prompt": false,
                         "frames": {
+                            "endpoint": "/fal-ai/veo3.1/fast/reference-to-video",
+                            "endpoint_reference": "/fal-ai/veo3.1/fast/reference-to-video",
                             "endpoint_1": "/fal-ai/veo3.1/fast/image-to-video",
                             "endpoint_2": "/fal-ai/veo3.1/fast/first-last-frame-to-video",
                             "required": false,
@@ -15549,137 +15546,6 @@
                             "family": "Kling 1.6",
                             "version": "1.6 Standard",
                             "released": "2024-12",
-                            "variant_label": "",
-                            "studios": [
-                                "video",
-                                "visual"
-                            ],
-                            "workflows": [
-                                "video.create"
-                            ],
-                            "features": [
-                                "text-to-video",
-                                "image-to-video"
-                            ],
-                            "required_inputs": [
-                                "prompt"
-                            ],
-                            "optional_inputs": [
-                                "start_image"
-                            ],
-                            "badges": [],
-                            "rank": 100
-                        }
-                    }
-                },
-                {
-                    "type": "video",
-                    "key": "fal-ai/pika/v2.2",
-                    "name": "Pika 2.2",
-                    "description": "Bon choix créatif pour générer des vidéos stylisées et dynamiques.",
-                    "provider": {
-                        "name": "Pika Labs",
-                        "icon": "/assets/icons/monochrome/pika.svg"
-                    },
-                    "multiplier": 10,
-                    "rates": [
-                        {
-                            "key": "fal-ai/pika/v2.2",
-                            "type": null,
-                            "unit": "seconds"
-                        }
-                    ],
-                    "config": {
-                        "endpoint": "/fal-ai/pika/v2.2/text-to-video",
-                        "prompt_length": null,
-                        "negative_prompt": true,
-                        "frames": {
-                            "endpoint": "/fal-ai/pika/v2.2/image-to-video",
-                            "required": false,
-                            "limit": 1,
-                            "mime": [
-                                "image/png",
-                                "image/jpeg",
-                                "image/webp"
-                            ],
-                            "label": "Image de départ",
-                            "short_label": "Départ",
-                            "labels": [
-                                {
-                                    "label": "Image de départ",
-                                    "short": "Départ"
-                                }
-                            ]
-                        },
-                        "params": [
-                            {
-                                "key": "aspect_ratio",
-                                "label": "Aspect Ratio",
-                                "options": [
-                                    {
-                                        "value": "16:9",
-                                        "label": "16:9"
-                                    },
-                                    {
-                                        "value": "9:16",
-                                        "label": "9:16"
-                                    },
-                                    {
-                                        "value": "1:1",
-                                        "label": "1:1"
-                                    },
-                                    {
-                                        "value": "4:5",
-                                        "label": "4:5"
-                                    },
-                                    {
-                                        "value": "5:4",
-                                        "label": "5:4"
-                                    },
-                                    {
-                                        "value": "3:2",
-                                        "label": "3:2"
-                                    },
-                                    {
-                                        "value": "2:3",
-                                        "label": "2:3"
-                                    }
-                                ]
-                            },
-                            {
-                                "key": "resolution",
-                                "label": "Resolution",
-                                "options": [
-                                    {
-                                        "value": "720p",
-                                        "label": "720p"
-                                    },
-                                    {
-                                        "value": "1080p",
-                                        "label": "1080p"
-                                    }
-                                ]
-                            },
-                            {
-                                "key": "duration",
-                                "label": "Duration",
-                                "options": [
-                                    {
-                                        "value": "5",
-                                        "label": "5s"
-                                    },
-                                    {
-                                        "value": "10",
-                                        "label": "10s"
-                                    }
-                                ]
-                            }
-                        ],
-                        "product": {
-                            "brand": "Pika",
-                            "family": "Pika 2.2",
-                            "version": "2.2",
-                            "released": "2025-02",
                             "variant_label": "",
                             "studios": [
                                 "video",

@@ -1090,7 +1090,7 @@ export function videoView() {
                         this.frameItems = [
                             { source: 'library', resource },
                             ...this.frameItems.filter(entry => entry.resource?.id !== resource.id),
-                        ];
+                        ].slice(0, this.activeFramesConfig()?.limit || 1);
 
                         toast.show(
                             switched
@@ -1514,6 +1514,29 @@ export function videoView() {
             });
         },
 
+        /**
+         * A remix puts back every picture the old generation was made from, but
+         * the model now chosen may take fewer (Veo 3.1 Fast went from ten to
+         * two). Keep the first ones and say how many were left out.
+         */
+        capRestoredFrames(files) {
+            const limit = this.activeFramesConfig()?.limit || 1;
+
+            if (files.length <= limit) {
+                return files;
+            }
+
+            toast.show(
+                __('This model takes :count image(s) at most: :left were left out.', {
+                    ':count': limit,
+                    ':left': files.length - limit,
+                }),
+                'ti ti-alert-square-rounded'
+            );
+
+            return files.slice(0, limit);
+        },
+
         addFrame($event) {
             const files = Array.from($event.target.files);
             const frameConfig = this.activeFramesConfig();
@@ -1759,7 +1782,11 @@ export function videoView() {
             this.negativePrompt = this.preview.params?.negative_prompt || null;
 
             // A remix is a new creation, not one more of the old batch.
-            const restoring = this.restoreGeneration(this.preview);
+            // The model now chosen may take fewer pictures than the old
+            // generation sent (Veo 3.1 Fast, #433): keep the first ones.
+            const restoring = this.restoreGeneration(this.preview).then(() => {
+                this.frameItems = this.capRestoredFrames(this.frameItems);
+            });
 
             const notice = reviseNotice(this.findAdapter(this.preview.model), this.preview.model, this.adapterDisplayName());
             if (notice) {

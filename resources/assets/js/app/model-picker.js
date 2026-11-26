@@ -869,13 +869,22 @@ export function studioModelPickerBindings() {
 }
 
 /**
+ * Models fal.ai retired and dropped from the catalogue, by key: a readable name
+ * for the Remix notice. Pika 2.2 has no successor (replacing it is a product
+ * decision).
+ */
+const RETIRED_MODELS = {
+    'fal-ai/pika/v2.2': { name: 'Pika 2.2' },
+};
+
+/**
  * On reusing a creation: says whether its model is no longer offered, or
  * retired, so a Remix never changes tool in silence.
  */
 export function reviseNotice(original, modelKey, chosenName) {
     if (!original) {
         return __('Created with :model, which is no longer available. Its settings carry over to :chosen.')
-            .replace(':model', modelKey).replace(':chosen', chosenName);
+            .replace(':model', RETIRED_MODELS[modelKey]?.name || modelKey).replace(':chosen', chosenName);
     }
 
     if (adapterRetired(original)) {

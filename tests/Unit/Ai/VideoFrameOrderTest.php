@@ -135,6 +135,29 @@ final class VideoFrameOrderTest extends TestCase
         }
     }
 
+    public function testTooManyFramesIsAClearUnprocessableEntityOnTheFramesField(): void
+    {
+        $user = $this->user('frame-limit@example.test');
+        $image = $this->libraryImage($user);
+
+        $repository = $this->createMock(LibraryItemRepositoryInterface::class);
+        $files = $this->createMock(FileService::class);
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->method('dispatch')
+            ->willThrowException(new \Ai\Domain\Exceptions\FrameLimitExceededException(3, 2));
+
+        try {
+            $this->handler($dispatcher, $repository, $files)->handle(
+                $this->request($user, ['model' => 'fal-ai/veo3.1/fast']),
+            );
+            self::fail('Three frames on a two-frame model must be refused.');
+        } catch (UnprocessableEntityException $error) {
+            self::assertSame('frames', $error->param);
+            self::assertStringContainsString('at most 2', $error->getMessage());
+            self::assertStringContainsString('3 were sent', $error->getMessage());
+        }
+    }
+
     /**
      * Runs one request and returns the frames the command was given.
      *
