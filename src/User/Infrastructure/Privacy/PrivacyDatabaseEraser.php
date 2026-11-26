@@ -182,6 +182,7 @@ final class PrivacyDatabaseEraser
                 foreach (
                     [
                         'companion_action',
+                        'companion_project_folder',
                         'companion_device',
                         'companion_pairing',
                         'editor_document_session',

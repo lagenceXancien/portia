@@ -1,12 +1,18 @@
 //! Application state, the link with Portia (pairing, long poll, results),
-//! approvals, tray and window behaviour.
+//! approvals (decided in Portia, never on this computer), tray and window.
+//!
+//! Since 0.3 the app is a silent engine: everything is driven from the
+//! Portia web page and Chat. The window only shows the link status and the
+//! pairing flow.
 
 use crate::actions;
 use crate::api::{self, ApiError, PairingPoll, ResultError};
 use crate::guard::{display, Guard};
+use crate::places;
 use crate::store::{self, Activity, Config, Folder, Paths};
 use serde::Serialize;
 use serde_json::{json, Value};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -15,16 +21,19 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt as AutostartExt};
 use tauri_plugin_dialog::DialogExt;
-use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::oneshot;
 
 const APPROVAL_TIMEOUT: Duration = Duration::from_secs(120);
-const MSG_REFUSED: &str = "La personne a refusé sur son ordinateur.";
-const MSG_NO_ANSWER: &str = "Personne n'a répondu sur l'ordinateur.";
+const DECISION_POLL: Duration = Duration::from_millis(1500);
+const MSG_REFUSED: &str = "La personne a refusé dans Portia.";
+const MSG_NO_ANSWER: &str = "Personne n'a répondu dans Portia.";
 const MSG_UNKNOWN: &str = "Cette action n'est pas connue de cette version de Portia. Mettez l'application à jour.";
 const MSG_UNREACHABLE: &str =
     "Impossible de joindre Portia. Vérifiez la connexion à Internet et l'adresse de Portia, puis réessayez.";
+const NOTE_RULE: &str = "Autorisé (règle)";
+const NOTE_PORTIA: &str = "Autorisé dans Portia";
+const GRANT_MS: i64 = 60 * 60 * 1000;
 
 // ------------------------------------------------------------------- state
 
@@ -42,19 +51,36 @@ struct PairingView {
     expires_at_ms: i64,
 }
 
-#[derive(Clone, Serialize)]
-struct ApprovalView {
-    id: String,
-    kind: String,
-    title: String,
-    conversation: Option<String>,
-    path: Option<String>,
-    replaces: bool,
-    preview: Option<String>,
-    preview_truncated: bool,
-    command: Option<String>,
-    cwd: Option<String>,
-    deadline_ms: i64,
+/// A decision given in Portia for a gated action.
+#[derive(Debug, PartialEq)]
+enum Choice {
+    Approve,
+    Refuse,
+    /// Approve, and allow every later write in that authorized folder.
+    AlwaysFolder,
+    /// Approve, and allow commands of that conversation for one hour.
+    ConversationHour,
+}
+
+/// Reads a `decision` value. The two "standing" values only make sense for
+/// their own kind (and, for commands, with a conversation id); anywhere else
+/// they mean a plain approval. Unknown values: keep waiting.
+fn choice_for(kind: &str, decision: &str, has_conversation: bool) -> Option<Choice> {
+    match decision {
+        "approved" => Some(Choice::Approve),
+        "refused" => Some(Choice::Refuse),
+        "always_folder" if kind == "write_file" => Some(Choice::AlwaysFolder),
+        "conversation_hour" if kind == "run_command" && has_conversation => Some(Choice::ConversationHour),
+        "always_folder" | "conversation_hour" => Some(Choice::Approve),
+        _ => None,
+    }
+}
+
+/// Commands allowed for one conversation, in memory only.
+#[derive(Clone)]
+struct Grant {
+    conversation_id: String,
+    expires_at_ms: i64,
 }
 
 struct Inner {
@@ -66,8 +92,20 @@ struct Inner {
     online: bool,
     message: Option<String>,
     activity: Vec<Activity>,
-    approval: Option<ApprovalView>,
     hello_needed: bool,
+    grants: Vec<Grant>,
+}
+
+impl Inner {
+    fn live_grant(&mut self, conversation_id: &str) -> bool {
+        let now = now_ms();
+        self.grants.retain(|g| g.expires_at_ms > now);
+        self.grants.iter().any(|g| g.conversation_id == conversation_id)
+    }
+
+    fn folder_paths(&self) -> Vec<String> {
+        self.config.folders.iter().map(|f| f.path.clone()).collect()
+    }
 }
 
 #[derive(Clone, Serialize)]
@@ -80,17 +118,13 @@ struct Snapshot {
     account_name: Option<String>,
     online: bool,
     message: Option<String>,
-    folders: Vec<Folder>,
-    activity: Vec<Activity>,
     pairing: Option<PairingView>,
-    approval: Option<ApprovalView>,
 }
 
 pub struct Core {
     inner: Mutex<Inner>,
     http: reqwest::Client,
     generation: AtomicU64,
-    pending: Mutex<Option<(String, oneshot::Sender<bool>)>>,
     paths: Paths,
 }
 
@@ -121,6 +155,14 @@ fn log(msg: &str) {
     eprintln!("[portia {}] {msg}", chrono::Local::now().format("%H:%M:%S"));
 }
 
+fn dev_env(name: &str) -> Option<String> {
+    if cfg!(debug_assertions) {
+        std::env::var(name).ok()
+    } else {
+        None
+    }
+}
+
 fn snapshot(core: &Core) -> Snapshot {
     let i = core.inner.lock().unwrap();
     Snapshot {
@@ -132,15 +174,21 @@ fn snapshot(core: &Core) -> Snapshot {
         account_name: i.config.account_name.clone(),
         online: i.online,
         message: i.message.clone(),
-        folders: i.config.folders.clone(),
-        activity: i.activity.clone(),
         pairing: i.pairing.clone(),
-        approval: i.approval.clone(),
     }
 }
 
 fn emit(app: &AppHandle) {
     let snap = snapshot(&core(app));
+    // The window is usually hidden: the tray tooltip carries the status too.
+    if let Some(tray) = app.tray_by_id("portia") {
+        let tip = match snap.screen {
+            Screen::Linked if snap.online => "Portia : relié".to_string(),
+            Screen::Linked => "Portia : hors ligne".to_string(),
+            _ => "Portia : pas relié".to_string(),
+        };
+        let _ = tray.set_tooltip(Some(tip));
+    }
     let _ = app.emit("state", snap);
 }
 
@@ -168,37 +216,20 @@ fn show_main(app: &AppHandle) {
     }
 }
 
-fn bring_to_front(app: &AppHandle) {
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.show();
-        let _ = w.unminimize();
-        // Windows refuses focus theft; a brief always-on-top raises it anyway.
-        let _ = w.set_always_on_top(true);
-        let _ = w.set_focus();
-        let _ = w.set_always_on_top(false);
-        let _ = w.request_user_attention(Some(tauri::UserAttentionType::Critical));
-    }
-}
-
-fn notify(app: &AppHandle, title: &str, body: &str) {
-    let _ = app.notification().builder().title(title).body(body).show();
-}
-
 // ------------------------------------------------------------- unlinking
 
 fn local_unlink(app: &AppHandle, message: Option<&str>) {
     let c = core(app);
     store::delete_token();
-    c.pending.lock().unwrap().take();
     {
         let mut i = c.inner.lock().unwrap();
         i.token = None;
         i.screen = Screen::NotLinked;
         i.pairing = None;
         i.online = false;
-        i.approval = None;
         i.message = message.map(str::to_string);
         i.config.account_name = None;
+        i.grants.clear();
         store::save_config(&c.paths, &i.config);
     }
     emit(app);
@@ -266,7 +297,7 @@ async fn begin_pairing(app: AppHandle) {
     }
     emit(&app);
     log(&format!("code de jumelage {}", pairing.code));
-    if !(cfg!(debug_assertions) && std::env::var("PORTIA_COMPANION_AUTO_PAIR").as_deref() == Ok("1")) {
+    if dev_env("PORTIA_COMPANION_AUTO_PAIR").as_deref() != Some("1") {
         open_verify_url(&app);
     }
 
@@ -311,7 +342,6 @@ async fn begin_pairing(app: AppHandle) {
                 }
                 log("relié");
                 emit(&app);
-                show_main(&app);
                 tauri::async_runtime::spawn(session(app.clone(), generation));
                 return;
             }
@@ -335,24 +365,41 @@ fn pairing_failed(app: &AppHandle, generation: u64, message: &str) {
     emit(app);
 }
 
+/// Only web pages: never let the server open a local file or program.
+fn open_web(app: &AppHandle, url: &str) {
+    if url.starts_with("https://") || url.starts_with("http://") {
+        let _ = app.opener().open_url(url, None::<&str>);
+    }
+}
+
 fn open_verify_url(app: &AppHandle) {
     let url = core(app).inner.lock().unwrap().verify_url.clone();
     if let Some(url) = url {
-        // Only web pages: never let the server open a local file or program.
-        if url.starts_with("https://") || url.starts_with("http://") {
-            let _ = app.opener().open_url(url, None::<&str>);
-        }
+        open_web(app, &url);
     }
 }
 
 // ---------------------------------------------------------------- session
 
 fn hello_body(config: &Config) -> Value {
+    let rules: Vec<Value> = config
+        .write_rules
+        .iter()
+        .map(|path| {
+            let label = config.folders.iter().find(|f| f.path.eq_ignore_ascii_case(path)).map(|f| f.label.clone());
+            json!({ "path": path, "label": label.unwrap_or_else(|| path.clone()) })
+        })
+        .collect();
     json!({
         "name": computer_name(),
         "platform": "windows",
         "version": env!("CARGO_PKG_VERSION"),
         "folders": config.folders,
+        "rules": rules,
+        "places": places::places()
+            .into_iter()
+            .map(|(label, path)| json!({ "label": label, "path": path }))
+            .collect::<Vec<_>>(),
     })
 }
 
@@ -378,24 +425,17 @@ async fn send_hello(app: &AppHandle) -> Result<(), ApiError> {
     Ok(())
 }
 
-fn trigger_hello(app: &AppHandle) {
+/// Folders or rules changed: tell Portia. Sent before the action's result,
+/// so Portia already knows the new list when it reads the result.
+async fn hello_now(app: &AppHandle) {
     let c = core(app);
-    {
-        let mut i = c.inner.lock().unwrap();
-        if i.token.is_none() {
-            return;
-        }
-        i.hello_needed = true;
-    }
+    c.inner.lock().unwrap().hello_needed = true;
     let generation = c.generation.load(Ordering::SeqCst);
-    let app = app.clone();
-    tauri::async_runtime::spawn(async move {
-        match send_hello(&app).await {
-            Err(ApiError::Unauthorized) => revoked(&app, generation),
-            Err(ApiError::Retry(_)) => set_online(&app, false), // the session loop retries
-            Ok(()) => {}
-        }
-    });
+    match send_hello(app).await {
+        Err(ApiError::Unauthorized) => revoked(app, generation),
+        Err(ApiError::Retry(_)) => set_online(app, false), // the session loop retries
+        Ok(()) => {}
+    }
 }
 
 async fn session(app: AppHandle, generation: u64) {
@@ -474,96 +514,62 @@ async fn blocking<F: FnOnce() -> Result<Value, String> + Send + 'static>(f: F) -
     }
 }
 
-fn preview(content: &str) -> (String, bool) {
-    const LIMIT: usize = 4096;
-    if content.len() <= LIMIT {
-        return (content.to_string(), false);
+/// Action ids name backup files: only plain uuid-like ids qualify.
+fn safe_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
+/// Everything a finished action leaves in the activity file.
+struct Record {
+    outcome: Outcome,
+    note: Option<&'static str>,
+    undo: Option<store::Undo>,
+}
+
+impl From<Outcome> for Record {
+    fn from(outcome: Outcome) -> Self {
+        Record { outcome, note: None, undo: None }
     }
-    let mut cut = LIMIT;
-    while !content.is_char_boundary(cut) {
-        cut -= 1;
-    }
-    (content[..cut].to_string(), true)
 }
 
 async fn handle_action(app: &AppHandle, generation: u64, action: api::Action) {
     let c = core(app);
-    let folders: Vec<String> = c.inner.lock().unwrap().config.folders.iter().map(|f| f.path.clone()).collect();
+    let folders = c.inner.lock().unwrap().folder_paths();
     let guard = Guard::new(&folders);
-    let conversation = action.conversation.as_ref().and_then(|c| c.title.clone()).filter(|t| !t.is_empty());
+    let conv_id = action.conversation.as_ref().and_then(|c| c.id.clone()).filter(|t| !t.is_empty());
     let params = action.params.clone();
     let param = |k: &str| params.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+    let summary = Some(param("summary")).filter(|s| !s.trim().is_empty());
     log(&format!("action {} ({})", action.id, action.kind));
 
-    let (target, outcome) = match action.kind.as_str() {
+    let (target, record): (String, Record) = match action.kind.as_str() {
         "list_folder" => {
             let (g, p) = (guard.clone(), params.clone());
-            (param("path"), blocking(move || actions::list_folder(&g, &p)).await)
+            (param("path"), blocking(move || actions::list_folder(&g, &p)).await.into())
         }
         "read_file" => {
             let (g, p) = (guard.clone(), params.clone());
-            (param("path"), blocking(move || actions::read_file(&g, &p)).await)
+            (param("path"), blocking(move || actions::read_file(&g, &p)).await.into())
         }
-        "write_file" => {
-            let outcome = match actions::prepare_write(&guard, &params) {
-                Err(e) => Outcome::Failed(e),
-                Ok(prep) => {
-                    let (text, cut) = preview(&prep.content);
-                    let view = ApprovalView {
-                        id: action.id.clone(),
-                        kind: action.kind.clone(),
-                        title: "Portia veut écrire un fichier".into(),
-                        conversation: conversation.clone(),
-                        path: Some(display(&prep.path)),
-                        replaces: prep.exists,
-                        preview: Some(text),
-                        preview_truncated: cut,
-                        command: None,
-                        cwd: None,
-                        deadline_ms: 0,
-                    };
-                    match ask_approval(app, view).await {
-                        Err(refusal) => Outcome::Refused(refusal),
-                        Ok(()) => {
-                            let g = guard.clone();
-                            blocking(move || actions::write_file(&g, &prep)).await
-                        }
-                    }
-                }
-            };
-            (param("path"), outcome)
+        "write_file" => (param("path"), run_write(app, generation, &action, &guard, &folders).await),
+        "run_command" => (param("command"), run_command(app, generation, &action, &guard, conv_id).await),
+        "pick_folder" => (String::new(), pick_folder(app).await.into()),
+        "browse" => {
+            let raw = Some(param("path")).filter(|p| !p.is_empty());
+            let target = raw.clone().unwrap_or_default();
+            (target, blocking(move || places::browse(raw.as_deref(), &places::SystemDirs::detect())).await.into())
         }
-        "run_command" => {
-            let outcome = match actions::prepare_command(&guard, &params) {
-                Err(e) => Outcome::Failed(e),
-                Ok(prep) => {
-                    let view = ApprovalView {
-                        id: action.id.clone(),
-                        kind: action.kind.clone(),
-                        title: "Portia veut lancer une commande".into(),
-                        conversation: conversation.clone(),
-                        path: None,
-                        replaces: false,
-                        preview: None,
-                        preview_truncated: false,
-                        command: Some(prep.command.clone()),
-                        cwd: Some(display(&prep.cwd)),
-                        deadline_ms: 0,
-                    };
-                    match ask_approval(app, view).await {
-                        Err(refusal) => Outcome::Refused(refusal),
-                        Ok(()) => from_result(actions::run_command(&prep).await),
-                    }
-                }
-            };
-            (param("command"), outcome)
-        }
-        _ => (action.kind.clone(), Outcome::Failed(MSG_UNKNOWN.into())),
+        "add_folder" => (param("path"), add_folder(app, generation, &action).await.into()),
+        "remove_folder" => (param("path"), remove_folder(app, &param("path")).await.into()),
+        "remove_rule" => (param("path"), remove_rule(app, &param("path")).await.into()),
+        "undo" => (param("action_id"), from_result(undo(app, &param("action_id")).await).into()),
+        "reveal" => (param("path"), from_result(reveal(app, &guard, &param("path"))).into()),
+        _ => (action.kind.clone(), Outcome::Failed(MSG_UNKNOWN.into()).into()),
     };
 
-    record_activity(app, &action.kind, &target, &outcome);
+    record_activity(app, &action, &target, summary, &record);
 
-    let mut body = match &outcome {
+    let mut body = match &record.outcome {
         Outcome::Done(v) => json!({ "status": "done", "output": v }),
         Outcome::Refused(e) => json!({ "status": "refused", "error": e }),
         Outcome::Failed(e) => json!({ "status": "failed", "error": e }),
@@ -572,6 +578,360 @@ async fn handle_action(app: &AppHandle, generation: u64, action: api::Action) {
         body = json!({ "status": "failed", "error": "Le résultat est trop volumineux pour être envoyé." });
     }
     deliver(app, generation, &action.id, &body).await;
+}
+
+async fn run_write(app: &AppHandle, generation: u64, action: &api::Action, guard: &Guard, folders: &[String]) -> Record {
+    let prep = match actions::prepare_write(guard, &action.params) {
+        Ok(p) => p,
+        Err(e) => return Outcome::Failed(e).into(),
+    };
+    let c = core(app);
+    let rules = c.inner.lock().unwrap().config.write_rules.clone();
+    let note = if crate::guard::rule_covers(&rules, folders, &prep.raw_path) {
+        log(&format!("écriture couverte par une règle : {}", action.id));
+        NOTE_RULE
+    } else {
+        match wait_for_decision(app, generation, &action.id, &action.kind, false).await {
+            Err(refusal) => return Outcome::Refused(refusal).into(),
+            Ok(Choice::AlwaysFolder) => {
+                if let Some(folder) = crate::guard::folder_of(folders, &prep.raw_path).cloned() {
+                    let added = {
+                        let mut i = c.inner.lock().unwrap();
+                        let fresh = !i.config.write_rules.iter().any(|r| r.eq_ignore_ascii_case(&folder));
+                        if fresh {
+                            i.config.write_rules.push(folder);
+                            store::save_config(&c.paths, &i.config);
+                        }
+                        fresh
+                    };
+                    if added {
+                        hello_now(app).await;
+                    }
+                }
+                NOTE_PORTIA
+            }
+            Ok(_) => NOTE_PORTIA,
+        }
+    };
+
+    let backup = safe_id(&action.id).then(|| c.paths.backups.join(&action.id));
+    let hash = actions::sha256(prep.content.as_bytes());
+    let g = guard.clone();
+    let b = backup.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || actions::write_file(&g, &prep, b.as_deref()))
+        .await
+        .unwrap_or_else(|_| Err("Une erreur inattendue est survenue sur l'ordinateur.".into()));
+    let backups_dir = c.paths.backups.clone();
+    tauri::async_runtime::spawn_blocking(move || actions::prune_backups(&backups_dir, store::MAX_ACTIVITY));
+    match result {
+        Ok(v) => {
+            let undo = backup.map(|_| store::Undo { created: v["created"].as_bool().unwrap_or(false), hash });
+            Record { outcome: Outcome::Done(v), note: Some(note), undo }
+        }
+        Err(e) => Record { outcome: Outcome::Failed(e), note: Some(note), undo: None },
+    }
+}
+
+async fn run_command(
+    app: &AppHandle,
+    generation: u64,
+    action: &api::Action,
+    guard: &Guard,
+    conversation_id: Option<String>,
+) -> Record {
+    let prep = match actions::prepare_command(guard, &action.params) {
+        Ok(p) => p,
+        Err(e) => return Outcome::Failed(e).into(),
+    };
+    let c = core(app);
+    let granted = conversation_id.as_deref().map(|id| c.inner.lock().unwrap().live_grant(id)).unwrap_or(false);
+    let note = if granted {
+        log(&format!("commande couverte par l'accord de la conversation : {}", action.id));
+        NOTE_RULE
+    } else {
+        match wait_for_decision(app, generation, &action.id, &action.kind, conversation_id.is_some()).await {
+            Err(refusal) => return Outcome::Refused(refusal).into(),
+            Ok(Choice::ConversationHour) => {
+                if let Some(id) = conversation_id {
+                    let mut i = c.inner.lock().unwrap();
+                    i.grants.retain(|g| g.conversation_id != id);
+                    i.grants.push(Grant { conversation_id: id, expires_at_ms: now_ms() + GRANT_MS });
+                }
+                NOTE_PORTIA
+            }
+            Ok(_) => NOTE_PORTIA,
+        }
+    };
+    let mut record: Record = from_result(actions::run_command(&prep).await).into();
+    record.note = Some(note);
+    record
+}
+
+/// Asks Portia for the decision on a gated action every 1.5 s, for up to
+/// 120 s. No window, no notification: the person answers in Portia.
+async fn wait_for_decision(
+    app: &AppHandle,
+    generation: u64,
+    id: &str,
+    kind: &str,
+    has_conversation: bool,
+) -> Result<Choice, String> {
+    if dev_env("PORTIA_COMPANION_AUTO_APPROVE").as_deref() == Some("1") {
+        log(&format!("[test] accord automatique pour {id} (build de développement)"));
+        return Ok(Choice::Approve);
+    }
+    let c = core(app);
+    let deadline = Instant::now() + APPROVAL_TIMEOUT;
+    log(&format!("en attente de la décision dans Portia pour {id}"));
+    while Instant::now() < deadline {
+        tokio::time::sleep(DECISION_POLL).await;
+        if !c.current(generation) {
+            return Err(MSG_REFUSED.into());
+        }
+        let (base, token) = {
+            let i = c.inner.lock().unwrap();
+            match &i.token {
+                Some(t) => (i.config.server_url.clone(), t.clone()),
+                None => return Err(MSG_REFUSED.into()),
+            }
+        };
+        match api::web_decision(&c.http, &base, &token, id).await {
+            Ok(Some(decision)) => match choice_for(kind, &decision, has_conversation) {
+                Some(Choice::Refuse) => {
+                    log(&format!("refusé dans Portia : {id}"));
+                    return Err(MSG_REFUSED.into());
+                }
+                Some(choice) => {
+                    log(&format!("autorisé dans Portia : {id} ({decision})"));
+                    return Ok(choice);
+                }
+                None => {}
+            },
+            Ok(None) => {}
+            // The session loop sees the 401 too and unlinks; stop waiting here.
+            Err(ApiError::Unauthorized) => return Err(MSG_REFUSED.into()),
+            Err(ApiError::Retry(_)) => {}
+        }
+    }
+    log(&format!("sans réponse dans Portia pour {id}"));
+    Err(MSG_NO_ANSWER.into())
+}
+
+/// The only way a folder gets authorized: the person picks it on this
+/// computer. Portia can ask for the picker, never name a path itself.
+async fn pick_folder(app: &AppHandle) -> Outcome {
+    let picked: Option<PathBuf> = if let Some(stub) = dev_env("PORTIA_COMPANION_PICK_STUB") {
+        // Test builds only: the file holds the folder to "pick" (empty = cancel).
+        let answer = std::fs::read_to_string(&stub).unwrap_or_default();
+        log(&format!("[test] sélecteur simulé : « {} »", answer.trim()));
+        Some(answer.trim().to_string()).filter(|s| !s.is_empty()).map(PathBuf::from)
+    } else {
+        native_folder_picker(app).await
+    };
+    let Some(path) = picked else {
+        return Outcome::Refused("Aucun dossier choisi.".into());
+    };
+    match add_folder_path(app, &path) {
+        Ok(folder) => {
+            hello_now(app).await;
+            Outcome::Done(json!({ "path": folder.path, "label": folder.label }))
+        }
+        Err(e) => Outcome::Failed(e),
+    }
+}
+
+async fn native_folder_picker(app: &AppHandle) -> Option<PathBuf> {
+    let window = app.get_webview_window("main");
+    let was_visible = window.as_ref().and_then(|w| w.is_visible().ok()).unwrap_or(false);
+    // Windows keeps background apps from taking the foreground: the status
+    // window is raised above everything and owns the picker, so the picker
+    // shows on top. It goes back to hidden afterwards.
+    if let Some(w) = &window {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_always_on_top(true);
+        let _ = w.set_focus();
+    }
+    let (tx, rx) = oneshot::channel();
+    let mut dialog = app.dialog().file().set_title("Choisir un dossier pour Portia");
+    if let Some(w) = &window {
+        dialog = dialog.set_parent(w);
+    }
+    dialog.pick_folder(move |picked| {
+        let _ = tx.send(picked);
+    });
+    let picked = rx.await.ok().flatten();
+    if let Some(w) = &window {
+        let _ = w.set_always_on_top(false);
+        if !was_visible {
+            let _ = w.hide();
+        }
+    }
+    picked.and_then(|p| p.into_path().ok())
+}
+
+/// A folder chosen in Portia's explorer of this computer. Checked here first
+/// (hard rule, already authorized), then approved in Portia unless the
+/// person clicked it themselves on the « My computers » page (`confirmed`).
+async fn add_folder(app: &AppHandle, generation: u64, action: &api::Action) -> Outcome {
+    let raw = action.params.get("path").and_then(Value::as_str).unwrap_or("");
+    let Some(path) = places::canonical_folder(raw) else {
+        return Outcome::Failed("Ce dossier est introuvable.".into());
+    };
+    if let Err(e) = check_new_folder(app, &path) {
+        return Outcome::Failed(e);
+    }
+    let confirmed = action.params.get("confirmed").and_then(Value::as_bool) == Some(true);
+    if !confirmed {
+        if let Err(refusal) = wait_for_decision(app, generation, &action.id, &action.kind, false).await {
+            return Outcome::Refused(refusal);
+        }
+    }
+    match add_folder_path(app, &path) {
+        Ok(folder) => {
+            hello_now(app).await;
+            Outcome::Done(json!({ "path": folder.path, "label": folder.label }))
+        }
+        Err(e) => Outcome::Failed(e),
+    }
+}
+
+/// The hard local rule, then « already authorized » (same folder, or a
+/// folder inside one that is). `canonical` is a canonical folder path.
+fn check_new_folder(app: &AppHandle, canonical: &std::path::Path) -> Result<(), String> {
+    if places::forbidden(canonical, &places::SystemDirs::detect(), true) {
+        return Err(places::CANNOT_ADD.into());
+    }
+    let folders = core(app).inner.lock().unwrap().folder_paths();
+    if Guard::new(&folders).resolve(&display(canonical)).is_ok() {
+        return Err("Ce dossier est déjà autorisé.".into());
+    }
+    Ok(())
+}
+
+fn add_folder_path(app: &AppHandle, path: &std::path::Path) -> Result<Folder, String> {
+    let canonical = std::fs::canonicalize(path).map_err(|_| "Ce dossier est introuvable.".to_string())?;
+    if !canonical.is_dir() {
+        return Err("Ce chemin n'est pas un dossier.".into());
+    }
+    // Checked again here: also covers pick_folder, and anything that changed
+    // while Portia was deciding.
+    check_new_folder(app, &canonical)?;
+    let shown = display(&canonical);
+    let label = dunce::simplified(&canonical)
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| shown.clone());
+    let c = core(app);
+    let folder = Folder { path: shown, label };
+    {
+        let mut i = c.inner.lock().unwrap();
+        if i.config.folders.iter().any(|f| f.path.to_lowercase() == folder.path.to_lowercase()) {
+            return Err("Ce dossier est déjà autorisé.".into());
+        }
+        i.config.folders.push(folder.clone());
+        store::save_config(&c.paths, &i.config);
+    }
+    log(&format!("dossier autorisé : {}", folder.path));
+    Ok(folder)
+}
+
+/// Same folder for the user: same text ignoring case, or same canonical path.
+fn same_folder(stored: &str, asked: &str) -> bool {
+    if stored.to_lowercase() == asked.to_lowercase() {
+        return true;
+    }
+    match (std::fs::canonicalize(stored), std::fs::canonicalize(asked)) {
+        (Ok(a), Ok(b)) => a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase(),
+        _ => false,
+    }
+}
+
+async fn remove_folder(app: &AppHandle, path: &str) -> Outcome {
+    let c = core(app);
+    let removed = {
+        let mut i = c.inner.lock().unwrap();
+        let before = i.config.folders.len();
+        let gone: Vec<String> = i.config.folders.iter().filter(|f| same_folder(&f.path, path)).map(|f| f.path.clone()).collect();
+        i.config.folders.retain(|f| !gone.contains(&f.path));
+        // Its standing write rule goes with it.
+        i.config.write_rules.retain(|r| !gone.iter().any(|g| g.eq_ignore_ascii_case(r)));
+        store::save_config(&c.paths, &i.config);
+        i.config.folders.len() != before
+    };
+    if removed {
+        log(&format!("dossier retiré : {path}"));
+        hello_now(app).await;
+    }
+    Outcome::Done(json!({ "removed": removed }))
+}
+
+async fn remove_rule(app: &AppHandle, path: &str) -> Outcome {
+    let c = core(app);
+    let removed = {
+        let mut i = c.inner.lock().unwrap();
+        let before = i.config.write_rules.len();
+        i.config.write_rules.retain(|r| !same_folder(r, path));
+        store::save_config(&c.paths, &i.config);
+        i.config.write_rules.len() != before
+    };
+    if removed {
+        log(&format!("règle retirée : {path}"));
+        hello_now(app).await;
+    }
+    Outcome::Done(json!({ "removed": removed }))
+}
+
+/// Puts a file back as it was before one of Portia's writes.
+async fn undo(app: &AppHandle, action_id: &str) -> Result<Value, String> {
+    let c = core(app);
+    let (row, folders) = {
+        let i = c.inner.lock().unwrap();
+        let row = i.activity.iter().find(|a| a.action_id.as_deref() == Some(action_id) && a.kind == "write_file").cloned();
+        (row, i.folder_paths())
+    };
+    let row = row.ok_or_else(|| "Cette écriture n'est plus dans l'historique de cet ordinateur.".to_string())?;
+    if row.undone {
+        return Err("Cette écriture a déjà été annulée.".into());
+    }
+    let (Some(undo), Some(raw)) = (row.undo.clone(), row.path.clone()) else {
+        return Err("Cette écriture ne peut pas être annulée.".into());
+    };
+    if !safe_id(action_id) {
+        return Err("Cette écriture ne peut pas être annulée.".into());
+    }
+    let backup = c.paths.backups.join(action_id);
+    let created = undo.created;
+    tauri::async_runtime::spawn_blocking(move || actions::undo_write(&Guard::new(&folders), &raw, undo.created, &undo.hash, &backup))
+        .await
+        .map_err(|_| "Une erreur inattendue est survenue sur l'ordinateur.".to_string())??;
+    log(&format!("écriture {action_id} annulée"));
+    {
+        let mut i = c.inner.lock().unwrap();
+        if let Some(a) = i.activity.iter_mut().find(|a| a.action_id.as_deref() == Some(action_id)) {
+            a.undone = true;
+        }
+        store::save_activity(&c.paths, &i.activity);
+    }
+    let _ = std::fs::remove_file(c.paths.backups.join(action_id));
+    Ok(json!({ "restored": !created, "deleted": created }))
+}
+
+/// Shows a file or folder in the Explorer, selected. Authorized folders only.
+fn reveal(app: &AppHandle, guard: &Guard, raw: &str) -> Result<Value, String> {
+    let path = guard.resolve(raw)?;
+    if !path.exists() {
+        return Err("Ce fichier ou ce dossier n'existe pas.".into());
+    }
+    let shown = display(&path);
+    if dev_env("PORTIA_COMPANION_STUB_REVEAL").as_deref() == Some("1") {
+        log(&format!("[test] affichage simulé : {shown}"));
+    } else {
+        app.opener()
+            .reveal_item_in_dir(&shown)
+            .map_err(|_| "Windows n'a pas pu l'afficher.".to_string())?;
+    }
+    Ok(json!({ "path": shown }))
 }
 
 async fn deliver(app: &AppHandle, generation: u64, id: &str, body: &Value) {
@@ -608,12 +968,12 @@ async fn deliver(app: &AppHandle, generation: u64, id: &str, body: &Value) {
     log(&format!("résultat de {id} abandonné après plusieurs essais"));
 }
 
-fn record_activity(app: &AppHandle, kind: &str, target: &str, outcome: &Outcome) {
+fn record_activity(app: &AppHandle, action: &api::Action, target: &str, summary: Option<String>, record: &Record) {
     let c = core(app);
-    let (status, detail) = match outcome {
-        Outcome::Done(_) => ("done", None),
-        Outcome::Refused(e) => ("refused", Some(e.clone())),
-        Outcome::Failed(e) => ("failed", Some(e.clone())),
+    let (status, detail, output) = match &record.outcome {
+        Outcome::Done(v) => ("done", None, Some(v)),
+        Outcome::Refused(e) => ("refused", Some(e.clone()), None),
+        Outcome::Failed(e) => ("failed", Some(e.clone()), None),
     };
     let mut target = target.to_string();
     if target.len() > 500 {
@@ -624,71 +984,28 @@ fn record_activity(app: &AppHandle, kind: &str, target: &str, outcome: &Outcome)
         target.truncate(cut);
         target.push('…');
     }
+    let path = output.and_then(|v| v.get("path")).and_then(Value::as_str).map(str::to_string);
     {
         let mut i = c.inner.lock().unwrap();
         i.activity.insert(
             0,
             Activity {
                 time: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
-                kind: kind.into(),
+                kind: action.kind.clone(),
                 target,
                 status: status.into(),
                 detail,
+                action_id: Some(action.id.clone()),
+                summary,
+                note: record.note.filter(|_| status == "done").map(str::to_string),
+                path,
+                is_folder: matches!(action.kind.as_str(), "list_folder" | "pick_folder"),
+                undo: record.undo.clone(),
+                undone: false,
             },
         );
         i.activity.truncate(store::MAX_ACTIVITY);
         store::save_activity(&c.paths, &i.activity);
-    }
-    emit(app);
-}
-
-async fn ask_approval(app: &AppHandle, mut view: ApprovalView) -> Result<(), String> {
-    if cfg!(debug_assertions) && std::env::var("PORTIA_COMPANION_AUTO_APPROVE").as_deref() == Ok("1") {
-        log(&format!("[test] accord automatique pour {} (build de développement)", view.id));
-        return Ok(());
-    }
-    let c = core(app);
-    let (tx, rx) = oneshot::channel();
-    view.deadline_ms = now_ms() + APPROVAL_TIMEOUT.as_millis() as i64;
-    let title = view.title.clone();
-    let id = view.id.clone();
-    *c.pending.lock().unwrap() = Some((id.clone(), tx));
-    c.inner.lock().unwrap().approval = Some(view);
-    emit(app);
-    bring_to_front(app);
-    notify(app, "Portia demande votre accord", &format!("{title}. Ouvrez Portia pour autoriser ou refuser."));
-
-    let answer = tokio::time::timeout(APPROVAL_TIMEOUT, rx).await;
-    {
-        let mut p = c.pending.lock().unwrap();
-        if p.as_ref().map(|(pid, _)| pid == &id).unwrap_or(false) {
-            p.take();
-        }
-    }
-    {
-        let mut i = c.inner.lock().unwrap();
-        if i.approval.as_ref().map(|a| a.id == id).unwrap_or(false) {
-            i.approval = None;
-        }
-    }
-    emit(app);
-    match answer {
-        Ok(Ok(true)) => {
-            log(&format!("accord donné pour {id}"));
-            Ok(())
-        }
-        Ok(Ok(false)) => {
-            log(&format!("refus pour {id}"));
-            Err(MSG_REFUSED.into())
-        }
-        Ok(Err(_)) => {
-            log(&format!("demande annulée pour {id} (ordinateur délié)"));
-            Err(MSG_REFUSED.into())
-        }
-        Err(_) => {
-            log(&format!("sans réponse pour {id}"));
-            Err(MSG_NO_ANSWER.into())
-        }
     }
 }
 
@@ -741,68 +1058,11 @@ fn reopen_verify(app: AppHandle) {
     open_verify_url(&app);
 }
 
+/// « Ouvrir Portia »: the page where this computer is managed.
 #[tauri::command]
-async fn add_folder(app: AppHandle) -> Result<(), String> {
-    let (tx, rx) = oneshot::channel();
-    let mut dialog = app.dialog().file().set_title("Choisir un dossier à autoriser");
-    if let Some(w) = app.get_webview_window("main") {
-        dialog = dialog.set_parent(&w);
-    }
-    dialog.pick_folder(move |picked| {
-        let _ = tx.send(picked);
-    });
-    let Some(picked) = rx.await.ok().flatten() else { return Ok(()) };
-    let path = picked.into_path().map_err(|_| "Ce dossier ne peut pas être utilisé.".to_string())?;
-    let canonical = std::fs::canonicalize(&path).map_err(|_| "Ce dossier est introuvable.".to_string())?;
-    if !canonical.is_dir() {
-        return Err("Ce chemin n'est pas un dossier.".into());
-    }
-    let shown = display(&canonical);
-    let label = dunce::simplified(&canonical)
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| shown.clone());
-    let c = core(&app);
-    {
-        let mut i = c.inner.lock().unwrap();
-        if i.config.folders.iter().any(|f| f.path.eq_ignore_ascii_case(&shown) || f.path.to_lowercase() == shown.to_lowercase()) {
-            return Err("Ce dossier est déjà autorisé.".into());
-        }
-        i.config.folders.push(Folder { path: shown, label });
-        store::save_config(&c.paths, &i.config);
-    }
-    emit(&app);
-    trigger_hello(&app);
-    Ok(())
-}
-
-#[tauri::command]
-fn remove_folder(app: AppHandle, path: String) {
-    let c = core(&app);
-    {
-        let mut i = c.inner.lock().unwrap();
-        i.config.folders.retain(|f| f.path != path);
-        store::save_config(&c.paths, &i.config);
-    }
-    emit(&app);
-    trigger_hello(&app);
-}
-
-#[tauri::command]
-fn answer_approval(app: AppHandle, id: String, approved: bool) {
-    log(&format!("réponse de la fenêtre pour {id} : {}", if approved { "autoriser" } else { "refuser" }));
-    let c = core(&app);
-    let pending = {
-        let mut p = c.pending.lock().unwrap();
-        if p.as_ref().map(|(pid, _)| pid == &id).unwrap_or(false) {
-            p.take()
-        } else {
-            None
-        }
-    };
-    if let Some((_, tx)) = pending {
-        let _ = tx.send(approved);
-    }
+fn open_portia(app: AppHandle) {
+    let base = core(&app).inner.lock().unwrap().config.server_url.clone();
+    open_web(&app, &format!("{base}/app/settings/computers"));
 }
 
 #[tauri::command]
@@ -818,6 +1078,30 @@ async fn unlink(app: AppHandle) {
     }
     log("délié par la personne");
     local_unlink(&app, Some("Cet ordinateur n'est plus relié à Portia."));
+}
+
+/// « Démarrer avec Windows » in the widget (Yves 24/11), the same switch as the tray menu's.
+#[tauri::command]
+fn get_autostart(app: AppHandle) -> bool {
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+#[tauri::command]
+fn set_autostart(app: AppHandle, on: bool) -> bool {
+    let auto = app.autolaunch();
+    let _ = if on { auto.enable() } else { auto.disable() };
+    auto.is_enabled().unwrap_or(on)
+}
+
+/// « Réessayer maintenant » while offline: one hello at once; the session loop keeps retrying anyway.
+#[tauri::command]
+async fn retry_now(app: AppHandle) {
+    let generation = core(&app).generation.load(Ordering::SeqCst);
+    match send_hello(&app).await {
+        Ok(()) => set_online(&app, true),
+        Err(ApiError::Unauthorized) => revoked(&app, generation),
+        Err(ApiError::Retry(_)) => set_online(&app, false),
+    }
 }
 
 #[tauri::command]
@@ -864,15 +1148,31 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
 }
 
 fn data_paths(app: &AppHandle) -> Paths {
-    if cfg!(debug_assertions) {
-        if let Ok(dir) = std::env::var("PORTIA_COMPANION_DATA_DIR") {
-            let dir = std::path::PathBuf::from(dir);
-            return Paths { config: dir.join("config.json"), activity: dir.join("activity.json") };
-        }
+    if let Some(dir) = dev_env("PORTIA_COMPANION_DATA_DIR") {
+        let dir = PathBuf::from(dir);
+        return Paths { config: dir.join("config.json"), activity: dir.join("activity.json"), backups: dir.join("backups") };
     }
     let config_dir = app.path().app_config_dir().unwrap_or_else(|_| std::env::temp_dir().join("Portia"));
     let data_dir = app.path().app_data_dir().unwrap_or_else(|_| config_dir.clone());
-    Paths { config: config_dir.join("config.json"), activity: data_dir.join("activity.json") }
+    Paths {
+        config: config_dir.join("config.json"),
+        activity: data_dir.join("activity.json"),
+        backups: data_dir.join("backups"),
+    }
+}
+
+/// Debug builds get their own identifier: their own single-instance lock and
+/// data folders, so a test run never wakes, blocks or shares anything with an
+/// installed Portia on the same computer.
+fn context() -> tauri::Context<tauri::Wry> {
+    let mut context = tauri::generate_context!();
+    if cfg!(debug_assertions) {
+        context.config_mut().identifier = "com.avatawork.portia.companion.dev".into();
+        if let Some(w) = context.config_mut().app.windows.first_mut() {
+            w.title = "Portia (dev)".into();
+        }
+    }
+    context
 }
 
 pub fn run() {
@@ -880,7 +1180,6 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--minimized"])))
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let handle = app.handle().clone();
@@ -890,7 +1189,7 @@ pub fn run() {
             let token = store::load_token();
             let linked = token.is_some();
             log(&format!("démarrage, réglages dans {}", paths.config.display()));
-            let core = Arc::new(Core {
+            app.manage(Arc::new(Core {
                 inner: Mutex::new(Inner {
                     config,
                     screen: if linked { Screen::Linked } else { Screen::NotLinked },
@@ -900,23 +1199,24 @@ pub fn run() {
                     online: false,
                     message: None,
                     activity,
-                    approval: None,
                     hello_needed: true,
+                    grants: Vec::new(),
                 }),
                 http: api::client(),
                 generation: AtomicU64::new(1),
-                pending: Mutex::new(None),
                 paths,
-            });
-            app.manage(core.clone());
+            }));
             build_tray(&handle)?;
+            emit(&handle);
 
-            if !std::env::args().any(|a| a == "--minimized") {
+            // Linked: start silently in the notification area. Not linked:
+            // show the window, pairing is the one thing done here.
+            if !linked && !std::env::args().any(|a| a == "--minimized") {
                 show_main(&handle);
             }
             if linked {
                 tauri::async_runtime::spawn(session(handle.clone(), 1));
-            } else if cfg!(debug_assertions) && std::env::var("PORTIA_COMPANION_AUTO_PAIR").as_deref() == Ok("1") {
+            } else if dev_env("PORTIA_COMPANION_AUTO_PAIR").as_deref() == Some("1") {
                 tauri::async_runtime::spawn(begin_pairing(handle.clone()));
             }
             Ok(())
@@ -934,12 +1234,62 @@ pub fn run() {
             start_pairing,
             cancel_pairing,
             reopen_verify,
-            add_folder,
-            remove_folder,
-            answer_approval,
+            open_portia,
             unlink,
-            dismiss_message
+            dismiss_message,
+            get_autostart,
+            set_autostart,
+            retry_now
         ])
-        .run(tauri::generate_context!())
+        .run(context())
         .expect("Portia n'a pas pu démarrer");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decisions_map_per_kind() {
+        use Choice::*;
+        assert_eq!(choice_for("write_file", "approved", false), Some(Approve));
+        assert_eq!(choice_for("run_command", "refused", true), Some(Refuse));
+        assert_eq!(choice_for("write_file", "always_folder", false), Some(AlwaysFolder));
+        assert_eq!(choice_for("run_command", "always_folder", true), Some(Approve));
+        assert_eq!(choice_for("run_command", "conversation_hour", true), Some(ConversationHour));
+        assert_eq!(choice_for("run_command", "conversation_hour", false), Some(Approve));
+        assert_eq!(choice_for("write_file", "conversation_hour", true), Some(Approve));
+        assert_eq!(choice_for("write_file", "", false), None);
+        assert_eq!(choice_for("write_file", "maybe", false), None);
+    }
+
+    #[test]
+    fn grants_expire() {
+        let mut i = Inner {
+            config: Config::default(),
+            screen: Screen::Linked,
+            pairing: None,
+            verify_url: None,
+            token: None,
+            online: true,
+            message: None,
+            activity: Vec::new(),
+            hello_needed: false,
+            grants: vec![
+                Grant { conversation_id: "a".into(), expires_at_ms: now_ms() + 60_000 },
+                Grant { conversation_id: "b".into(), expires_at_ms: now_ms() - 1 },
+            ],
+        };
+        assert!(i.live_grant("a"));
+        assert!(!i.live_grant("b"));
+        assert!(!i.live_grant("c"));
+        assert_eq!(i.grants.len(), 1);
+    }
+
+    #[test]
+    fn safe_ids_only() {
+        assert!(safe_id("3f2a-99"));
+        assert!(!safe_id("..\\..\\x"));
+        assert!(!safe_id(""));
+    }
 }

@@ -126,12 +126,13 @@
 		<template x-if="!recording && mentionMatches().length">
 			<div class="relative -mb-4 w-full h-0">
 				<div data-open class="p-1.5 w-80 max-w-[calc(100vw-2rem)] menu menu-tl whitespace-normal" data-testid="{{ composer_testid }}-mentions">
-					<div class="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ __('Call an Agent') }}</div>
+					<div class="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed" x-text="mentionMatches().some(item => item.folder) ? (mentionMatches().every(item => item.folder) ? `{{ __('A folder of my computer')|e('js') }}` : `{{ __('An Agent or a folder')|e('js') }}`) : `{{ __('Call an Agent')|e('js') }}`">{{ __('Call an Agent') }}</div>
 					<ul>
 						<template x-for="(agent, index) in mentionMatches()" :key="agent.id">
 							<li>
 								<button type="button" class="gap-3 py-2 menu-item" :class="mentionPicked()?.id === agent.id && 'bg-intermediate'" @mousedown.prevent @mouseenter="mentionIndex = index" @click="pickMention(agent)">
-									<x-avatar class="rounded-[10px] size-8 shrink-0" :title="agent.name" :src="agent.avatar"></x-avatar>
+									<template x-if="!agent.folder"><x-avatar class="rounded-[10px] size-8 shrink-0" :title="agent.name" :src="agent.avatar"></x-avatar></template>
+									<template x-if="agent.folder"><span class="grid place-items-center rounded-[10px] size-8 shrink-0 bg-line-dimmed text-content-dimmed"><i class="text-base ti ti-device-laptop"></i></span></template>
 									<span class="flex flex-col min-w-0">
 										<span class="font-semibold truncate" x-text="agent.name"></span>
 										<span class="text-xs truncate text-content-dimmed" x-text="agent.role || agent.description || agent.usage"></span>
