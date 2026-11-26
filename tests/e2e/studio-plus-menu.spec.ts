@@ -106,15 +106,19 @@ test.describe.serial('studio plus menu', () => {
         await page.keyboard.press('Escape');
         await expect(projectModal).not.toHaveClass(/open/);
 
-        // Style: its window opens from the menu, where the bench offers styles.
+        // Style: its window opens from the menu where the workspace offers styles; no row otherwise.
         await plus.click();
         const styleRow = menu.getByTestId('studio-plus-style');
-        if (await styleRow.count()) {
+        const stylesOn = await page.evaluate(`${data}.stylesEnabled()`) as boolean;
+        if (stylesOn) {
+            await expect(styleRow).toBeVisible();
             await styleRow.click();
             const stylesModal = page.locator('modal-element[name="styles"]');
             await expect(stylesModal).toHaveClass(/open/);
             await page.keyboard.press('Escape');
             await plus.click();
+        } else {
+            await expect(styleRow).toHaveCount(0);
         }
 
         // A reference from the device: the row opens the zone's file field, the pile shows it, the request carries it.

@@ -32,6 +32,8 @@ $twig->addFunction(new Twig\TwigFunction('__', fn($text) => $text));
 $twig->addFunction(new Twig\TwigFunction('p__', fn($context, $text) => $text));
 echo $twig->render('/snippets/studio-plus-menu.twig', ['project' => true, 'styles' => true, 'plan' => 'video']);
 echo $twig->render('/snippets/composer-attachments.twig', []);
+echo '<!--music-->';
+echo $twig->render('/snippets/studio-plus-menu.twig', ['project' => true, 'plan' => 'composer']);
 `;
 
 const registry = JSON.parse(fs.readFileSync(path.join(root, 'config/registry/base.json'), 'utf8'));
@@ -43,6 +45,7 @@ const services = registry.directory
     .filter(service => service.models.length);
 
 let html;
+let musicHtml;
 
 function useStorage() {
     const items = new Map();
@@ -59,9 +62,11 @@ function useStorage() {
 beforeEach(() => useStorage());
 
 beforeAll(() => {
-    html = execFileSync('php', ['-r', render()], { cwd: root, encoding: 'utf8' });
+    [html, musicHtml] = execFileSync('php', ['-r', render()], { cwd: root, encoding: 'utf8' }).split('<!--music-->');
     window.Alpine = Alpine;
     Alpine.store('studioProject', studioProjectStore());
+    // A studio without zones, as the Music studio holds the bindings: no referenceSlots().
+    Alpine.data('bareStudio', () => ({ ...modelParamBindings() }));
     window.modal = { close: vi.fn(), open: vi.fn() };
     Element.prototype.scrollIntoView = vi.fn();
     videoView();
@@ -93,6 +98,7 @@ async function mount(model = 'bytedance/seedance-2.5') {
 }
 
 const texts = selector => [...document.querySelectorAll(selector)].map(node => node.textContent.replace(/\s+/g, ' ').trim());
+const shown = node => node !== null && node.style.display !== 'none';
 
 describe('the bar\'s « + »', () => {
     it('always opens its menu, never the file dialog straight away, even for one zone', async () => {
@@ -123,6 +129,10 @@ describe('the bar\'s « + »', () => {
 
         const headings = texts('[data-testid="studio-plus-menu"] li[role="presentation"]');
         expect(headings).toEqual(['Add', 'For this creation']);
+        // Zones still take more: the « every zone is full » row stays hidden.
+        expect(shown(document.querySelector('[data-testid="studio-plus-full"]').closest('li'))).toBe(false);
+        const addHeading = document.querySelector('[data-testid="studio-plus-menu"] li[role="presentation"]');
+        expect(shown(addHeading)).toBe(true);
         // « Add » comes before « For this creation » in the menu.
         const menuText = document.querySelector('[data-testid="studio-plus-menu"]').textContent;
         expect(menuText.indexOf('Add')).toBeLessThan(menuText.indexOf('For this creation'));
@@ -142,6 +152,16 @@ describe('the bar\'s « + »', () => {
 
         expect(click).toHaveBeenCalledTimes(1);
         expect(menu.hasAttribute('data-open')).toBe(false);
+    });
+
+    it('reads the project back from the address when the bar mounts, as the folder chip did', async () => {
+        const store = Alpine.store('studioProject');
+        const fromAddress = vi.spyOn(store, 'fromAddress');
+
+        await mount();
+
+        expect(fromAddress).toHaveBeenCalledTimes(1);
+        fromAddress.mockRestore();
     });
 
     it('the Project row says where the creation goes, opens the project window, and lets go of it', async () => {
@@ -212,25 +232,60 @@ describe('the bar\'s « + »', () => {
         expect(studio.style).toBeNull();
     });
 
-    it('a studio without zones (Music) gets no « Add » rows and no full-zones row', () => {
-        const music = { ...modelParamBindings() };
+    it('a studio without zones (Music) shows « For this creation » alone: no « Add » heading, no rows, no full-zones row', async () => {
+        document.body.innerHTML = `<div x-data="bareStudio">${musicHtml}</div>`;
+        await Alpine.nextTick();
+        await Alpine.nextTick();
+        const music = Alpine.$data(document.body.firstElementChild);
 
         expect(music.plusHasZones()).toBe(false);
         expect(music.plusAddActions()).toEqual([]);
         expect(music.plusZonesFull()).toBe(false);
+
+        document.querySelector('[data-testid="studio-plus-button"]').click();
+        await Alpine.nextTick();
+
+        expect(document.querySelector('[data-testid="studio-plus-menu"]').hasAttribute('data-open')).toBe(true);
+        expect(document.querySelectorAll('[data-plus-add]')).toHaveLength(0);
+        const headings = [...document.querySelectorAll('[data-testid="studio-plus-menu"] li[role="presentation"]')];
+        expect(headings.map(node => [node.textContent.trim(), shown(node)])).toEqual([['Add', false], ['For this creation', true]]);
+        expect(shown(document.querySelector('[data-testid="studio-plus-full"]').closest('li'))).toBe(false);
+        expect(document.querySelector('[data-testid="studio-plus-project"]')).not.toBeNull();
+        expect(document.querySelector('[data-testid="studio-plus-style"]')).toBeNull();
     });
 
     it('every zone full: one row that opens the options window', async () => {
         const { studio, plus, row } = await mount();
-        // Every slot refuses more.
-        const slots = studio.referenceSlots().map(slot => ({ ...slot, canAdd: false }));
-        studio.referenceSlots = () => slots;
+        // Every zone filled through the studio's own state, up to its limit.
+        const limits = studio.referenceLimits();
+        const file = name => new File(['x'], name, { type: 'image/png' });
+        const media = { ...studio.media };
+        for (const slot of studio.referenceSlots()) {
+            const limit = limits[slot.key] || 1;
+            if (slot.key === 'frames') {
+                studio.frameItems = Array.from({ length: limit }, (_, i) => ({ source: 'file', file: file(`frame-${i}.png`) }));
+            } else {
+                media[slot.key.replace(/^media:/, '')] = Array.from({ length: limit }, (_, i) => file(`ref-${i}.png`));
+            }
+        }
+        studio.media = media;
+        await Alpine.nextTick();
+        expect(studio.referenceSlots().every(slot => !slot.canAdd)).toBe(true);
+
         plus.click();
         await Alpine.nextTick();
+        // x-show settles its toggle on the next frame.
+        await new Promise(resolve => setTimeout(resolve, 50));
 
+        // The « + » opens its menu, not the options window itself.
+        expect(document.querySelector('[data-testid="studio-plus-menu"]').hasAttribute('data-open')).toBe(true);
+        expect(window.modal.open).not.toHaveBeenCalled();
         expect(studio.plusZonesFull()).toBe(true);
         expect(document.querySelectorAll('[data-plus-add]')).toHaveLength(0);
+        expect(shown(row('studio-plus-full').closest('li'))).toBe(true);
+
         row('studio-plus-full').click();
+        expect(window.modal.open).toHaveBeenCalledTimes(1);
         expect(window.modal.open).toHaveBeenCalledWith('options');
     });
 });
