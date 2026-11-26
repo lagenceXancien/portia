@@ -26,6 +26,7 @@ use Ramsey\Uuid\Uuid;
 #[Middleware(ExceptionMiddleware::class)]
 #[Route(path: '/api/companion/hello', method: RequestMethod::POST)]
 #[Route(path: '/api/companion/actions/next', method: RequestMethod::GET)]
+#[Route(path: '/api/companion/actions/[uuid:id]', method: RequestMethod::GET)]
 #[Route(path: '/api/companion/actions/[uuid:id]/result', method: RequestMethod::POST)]
 #[Route(path: '/api/companion/device', method: RequestMethod::DELETE)]
 final class CompanionDeviceRequestHandler implements RequestHandlerInterface
@@ -35,6 +36,22 @@ final class CompanionDeviceRequestHandler implements RequestHandlerInterface
 
     public function __construct(private CompanionStore $store)
     {
+    }
+
+    /** @return list<array{path:string,label:string}> */
+    private static function paths(mixed $list): array
+    {
+        $paths = [];
+        foreach (is_array($list) ? array_slice($list, 0, 50) : [] as $item) {
+            if (is_array($item) && is_string($item['path'] ?? null) && trim($item['path']) !== '') {
+                $paths[] = [
+                    'path' => mb_substr(trim($item['path']), 0, 500),
+                    'label' => mb_substr(trim(is_string($item['label'] ?? null) ? $item['label'] : basename($item['path'])), 0, 80),
+                ];
+            }
+        }
+
+        return $paths;
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -56,26 +73,28 @@ final class CompanionDeviceRequestHandler implements RequestHandlerInterface
         }
 
         if (str_ends_with($path, '/hello')) {
-            $folders = [];
-            foreach (is_array($body['folders'] ?? null) ? array_slice($body['folders'], 0, 50) : [] as $folder) {
-                if (is_array($folder) && is_string($folder['path'] ?? null) && trim($folder['path']) !== '') {
-                    $folders[] = [
-                        'path' => mb_substr(trim($folder['path']), 0, 500),
-                        'label' => mb_substr(trim(is_string($folder['label'] ?? null) ? $folder['label'] : basename($folder['path'])), 0, 80),
-                    ];
-                }
-            }
             $this->store->hello(
                 $device,
                 is_string($body['name'] ?? null) ? $body['name'] : '',
                 is_string($body['version'] ?? null) ? $body['version'] : '',
-                $folders
+                self::paths($body['folders'] ?? null),
+                self::paths($body['rules'] ?? null),
+                self::paths($body['places'] ?? null),
             );
 
             return new JsonResponse([
                 'device' => ['id' => Uuid::fromBytes($device['id'])->toString(), 'name' => (string) $device['name']],
                 'account' => ['name' => $this->store->accountName($device['user_id'])],
             ], StatusCode::OK, ['Cache-Control' => 'no-store']);
+        }
+
+        // A write's approval given from the Chat; the computer asks while its card is open.
+        if ($request->getMethod() === 'GET' && !str_ends_with($path, '/next')) {
+            return new JsonResponse(
+                ['decision' => $this->store->decisionFor($device, (string) $request->getAttribute('id'))],
+                StatusCode::OK,
+                ['Cache-Control' => 'no-store']
+            );
         }
 
         if (str_ends_with($path, '/next')) {
@@ -89,7 +108,10 @@ final class CompanionDeviceRequestHandler implements RequestHandlerInterface
                         'kind' => (string) $action['kind'],
                         'params' => json_decode((string) $action['params'], true) ?: (object) [],
                         'asked_at' => (new DateTimeImmutable((string) $action['created_at']))->format(DATE_ATOM),
-                        'conversation' => ['title' => (string) $action['conversation_title']],
+                        'conversation' => array_filter(
+                            ['id' => $action['conversation_id'] ?? null, 'title' => (string) $action['conversation_title']],
+                            fn ($value): bool => $value !== null
+                        ),
                     ], StatusCode::OK, ['Cache-Control' => 'no-store']);
                 }
                 usleep(700_000);
