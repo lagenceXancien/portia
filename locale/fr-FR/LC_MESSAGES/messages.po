@@ -51411,6 +51411,34 @@ msgstr "Écrire un texte"
 msgid "Create music"
 msgstr "Créer une musique"
 
+#: resources/assets/js/app/generation-notice.js
+msgid "Image ready"
+msgstr "Image prête"
+
+#: resources/assets/js/app/generation-notice.js
+msgid "Image did not complete"
+msgstr "L'image n'a pas abouti"
+
+#: resources/assets/js/app/generation-notice.js
+msgid "Video ready"
+msgstr "Vidéo prête"
+
+#: resources/assets/js/app/generation-notice.js
+msgid "Video did not complete"
+msgstr "La vidéo n'a pas abouti"
+
+#: resources/assets/js/app/generation-notice.js
+msgid "Creation ready"
+msgstr "Création prête"
+
+#: resources/assets/js/app/generation-notice.js
+msgid "Creation did not complete"
+msgstr "La création n'a pas abouti"
+
+#: resources/assets/js/app/generation-notice.js
+msgid "Elapsed: :time"
+msgstr "Écoulé : :time"
+
 msgid "The ownership is handed over."
 msgstr "La propriété est transférée."
 

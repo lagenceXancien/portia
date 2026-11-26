@@ -17,6 +17,7 @@ import { libraryWorkFolderLinkBindings } from './library-work-folder-link';
 import { reviseNotice, studioModelPickerBindings } from './model-picker';
 import { lastUsed } from './last-used';
 import { isInFlight, isSuccess } from './item-state';
+import { askNoticePermission, noticeGenerationEnd } from './generation-notice';
 import { toolTemplates } from './templates';
 import { promptTools } from './prompt-tools';
 import {
@@ -1081,6 +1082,9 @@ export function imagineView() {
                 return;
             }
 
+            // From the click on Generate, the only moment the browser accepts it.
+            askNoticePermission();
+
             const generatedMask = await this.targetEditMaskFile();
 
             this.isProcessing = true;
@@ -1231,6 +1235,7 @@ export function imagineView() {
                     }
 
                     trackGenerationOutcome(image, 'imagine');
+                    noticeGenerationEnd(image);
                 })
                 .catch(() => {});
         },

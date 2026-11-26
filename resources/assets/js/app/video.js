@@ -17,6 +17,7 @@ import { cinemaBindings } from './studio-cinema';
 import { libraryWorkFolderLinkBindings } from './library-work-folder-link';
 import { lastUsed } from './last-used';
 import { isInFlight, isSuccess } from './item-state';
+import { askNoticePermission, noticeGenerationEnd } from './generation-notice';
 import { toolTemplates } from './templates';
 import { promptTools } from './prompt-tools';
 import { modelParamBindings, releaseReferencePreviewUrl, sendableAttachments } from './model-params';
@@ -1239,6 +1240,9 @@ export function videoView() {
                 return;
             }
 
+            // From the click on Generate, the only moment the browser accepts it.
+            askNoticePermission();
+
             this.isProcessing = true;
             this.$nextTick(() => this.preview = null);
 
@@ -1404,6 +1408,7 @@ export function videoView() {
                     }
 
                     trackGenerationOutcome(video, 'video');
+                    noticeGenerationEnd(video);
                 })
                 .catch(() => {});
         },
