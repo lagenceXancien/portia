@@ -137,13 +137,18 @@ export function adapterFeatures(adapter) {
 }
 
 /**
- * La marque, dérivée de la famille du registre (« Kling O1 » → Kling,
- * « FLUX.1 [pro] » → FLUX, « Nano Banana Pro » → Google). Une famille qui
- * n'est pas une marque — « Background Remover », « Virtual Try-On » — reste
- * un groupe à son nom complet plutôt qu'un premier mot sans sens.
- * ponytail: table locale ; un champ `brand` dans le registre la remplacera.
+ * La marque : le fabricant que nomme le registre (`config.product.brand`,
+ * « Kuaishou » pour Kling). Sans elle, elle se déduit de la famille
+ * (« FLUX.1 [pro] » → FLUX, « Nano Banana Pro » → Google) ; une famille qui
+ * n'est pas une marque — « Background Remover » — reste un groupe à son nom
+ * complet.
  */
 export function adapterBrand(adapter) {
+    const brand = String(adapterProduct(adapter).brand || '').trim();
+    if (brand) {
+        return brand;
+    }
+
     const family = String(adapterProduct(adapter).family || '').trim();
     const provider = String(adapter?.model?.provider?.name || adapter?.model?.provider || adapter?.name || '').trim();
     const first = (family || provider).split(/[\s.]+/)[0]?.toLowerCase() || '';
