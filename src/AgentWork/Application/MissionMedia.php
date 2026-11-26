@@ -10,6 +10,7 @@ use Ai\Application\CommandHandlers\GenerateCompositionCommandHandler;
 use Ai\Application\Commands\{GenerateImageCommand, GenerateSpeechCommand, GenerateVideoCommand};
 use Ai\Domain\Entities\{AbstractLibraryItemEntity, CompositionEntity, ImageEntity, SpeechEntity, VideoEntity};
 use Ai\Domain\Exceptions\ApiException;
+use Ai\Domain\Services\SourceParamPolicy;
 use Ai\Infrastructure\Services\FalAi\CompositionService;
 use Voice\Application\Commands\ListVoicesCommand;
 use Voice\Domain\Entities\VoiceEntity;
@@ -2108,7 +2109,9 @@ final class MissionMedia
     {
         $params = is_array($arguments['params'] ?? null) ? $arguments['params'] : [];
 
-        return array_diff_key($params, array_flip(self::RESERVED_PARAMS));
+        // The derived `source_*` keys (object key, URL, file type) are written by the server from a
+        // checked id; named by the Agent, they would read any stored file (R-A1).
+        return SourceParamPolicy::withoutServerOnly(array_diff_key($params, array_flip(self::RESERVED_PARAMS)));
     }
 
     /**

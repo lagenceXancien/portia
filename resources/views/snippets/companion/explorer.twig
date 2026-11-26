@@ -75,7 +75,8 @@
 			<div class="flex flex-wrap-reverse gap-2 items-center">
 				<button type="button" class="grow button button-outline" @click="close()">{{ p__('button', 'Cancel') }}</button>
 				<button type="button" class="grow button" x-show="step === 'browse'" :disabled="busy || !path" @click="authorize()" data-testid="companion-explorer-add">
-					{{ p__('button', 'Authorize this folder') }}
+					{# Named, so a click while standing in Documents never authorizes Documents by surprise. #}
+					<span class="truncate" x-text="path ? `{{ __('Authorize « :name »')|e('js') }}`.replace(':name', path.split(/[\\/]/).filter(Boolean).pop()) : '{{ p__('button', 'Authorize this folder')|e('js') }}'"></span>
 				</button>
 			</div>
 		</div>

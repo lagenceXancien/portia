@@ -172,7 +172,7 @@ describe('the arrows while a creation is open', () => {
         expect(s.creationStepAvailable(-1)).toBe(true);
     });
 
-    it('leaves the arrows alone while typing, in a modal, or with the box open', () => {
+    it('leaves the arrows alone while typing, in a modal, or with a modifier', () => {
         let modalOpen = false;
         globalThis.document = { querySelector: () => (modalOpen ? {} : null) };
         const s = opened('c2');
@@ -182,9 +182,6 @@ describe('the arrows while a creation is open', () => {
         const page = { closest: () => null };
 
         s.stepCreationByKey(key(field));
-        s.form = true;
-        s.stepCreationByKey(key(page));
-        s.form = false;
         s.stepCreationByKey(key(page, { metaKey: true }));
         modalOpen = true;
         s.stepCreationByKey(key(page));

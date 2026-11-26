@@ -2,6 +2,9 @@
 
 import api from './api';
 
+/** The studio each kind of creation opens in. */
+const CREATION_STUDIOS = { images: 'imagine', videos: 'video', compositions: 'composer' };
+
 /**
  * Template, tab and shelf behaviour shared by the Imagine and Video tools,
  * and -- for the tab strip and the Créations feed only -- by Musique.
@@ -329,7 +332,7 @@ export const toolTemplates = {
     },
 
     stepCreationByKey(event) {
-        if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || !this.preview || this.form) {
+        if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || !this.preview) {
             return;
         }
 
@@ -339,7 +342,7 @@ export const toolTemplates = {
 
         // Typing, a menu or a modal keeps its arrows.
         // The viewer pages with the same keys: the page behind keeps still.
-        const typing = event.target?.closest?.('input, textarea, select, [contenteditable]');
+        const typing = event.target?.closest?.('input, textarea, select, [contenteditable], [role=menu], [role=listbox], [role=slider], [role=separator]');
         if (typing || document.querySelector('modal-element.open, x-preview.open')) {
             return;
         }
@@ -374,8 +377,13 @@ export const toolTemplates = {
 
     /** Opens a generation of the tool's own kind, as a Recents click does. */
     openCreation(item) {
-        if (this.creationKindOf(item) !== this._itemType) {
-            window.location = `app/imagine/${item.id}`;
+        const kind = this.creationKindOf(item);
+        if (kind !== this._itemType) {
+            // Each kind in its own studio: a video opened in Image was lost.
+            // A kind no studio shows opens in the Library, never in « app/undefined ».
+            window.location = CREATION_STUDIOS[kind]
+                ? `app/${CREATION_STUDIOS[kind]}/${item.id}`
+                : 'app/library';
             return;
         }
 
@@ -686,11 +694,8 @@ export const toolTemplates = {
             return;
         }
 
-        // Opening a generation hides the composer behind it (select() drops
-        // `form`). Choosing a template is a request to make something new, so
-        // the composer has to come back with it -- otherwise the template is
-        // selected, the options panel opens over nothing, and there is no way
-        // to act on any of it until New is pressed.
+        // Choosing a template is a request to make something new: leave the
+        // opened generation (and, in Music, bring the composer back).
         if (this.preview) {
             this.actionNew();
         }

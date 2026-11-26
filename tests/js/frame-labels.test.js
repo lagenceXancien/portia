@@ -105,8 +105,8 @@ describe('the screen carries those names', () => {
 
         expect(template).toContain('x-text="item.positionLabel');
         expect(template).toContain('slot.nextLabel || slot.shortLabel');
-        // The full name is the one a tooltip can afford.
-        expect(template).toContain(':title="item.positionTitle || item.name || slot.label"');
+        // The full name is the one a tooltip can afford (a held thumbnail gives its reason instead, #268).
+        expect(template).toContain(':title="item.held ? null : (item.positionTitle || item.name || slot.label)"');
         expect(read('resources/assets/js/app/model-params.js')).toContain('return entry.item.positionLabel');
     });
 

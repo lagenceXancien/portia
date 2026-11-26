@@ -6,6 +6,7 @@ namespace Ai\Infrastructure\Services;
 
 use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Entities\MessageEntity;
+use Ai\Domain\Services\SourceParamPolicy;
 use Ai\Domain\ValueObjects\MessageRole;
 
 /**
@@ -42,6 +43,10 @@ final class StudioBrief
         $params = [];
         foreach (is_array($data['params'] ?? null) ? $data['params'] : [] as $key => $value) {
             if (!is_string($key) || !preg_match('/^[a-z0-9_]{1,40}$/D', $key) || in_array($key, self::RESERVED, true) || str_starts_with($key, 'media_')) { continue; }
+            // Un brief règle le modèle ; il ne désigne jamais un fichier stocké par sa clé (R-A1).
+            if (SourceParamPolicy::isServerOnly($key)) {
+                continue;
+            }
             if (is_scalar($value) || (is_array($value) && array_is_list($value) && array_filter($value, fn ($v) => !is_scalar($v)) === [])) { $params[$key] = $value; }
         }
 
