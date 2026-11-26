@@ -53023,3 +53023,8 @@ msgstr "1 autre version"
 
 msgid ":n other versions"
 msgstr ":n autres versions"
+msgid "Folder access"
+msgstr "Accès au dossier"
+
+msgid "Authorize « :name »"
+msgstr "Autoriser « :name »"
