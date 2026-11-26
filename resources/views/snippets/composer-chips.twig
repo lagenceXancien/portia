@@ -181,11 +181,14 @@
 		</div>
 	</template>
 
-	<button type="button" class="flex relative justify-center items-center rounded-xl shrink-0 size-8 hover:bg-line-dimmed hover:text-content hover:border hover:border-line" x-tooltip.raw="{{ p__('button', 'Show model related options') }}" @click.stop="modal.open('{{ studio_modal_prefix|default('') }}options')" :class="optionsTouched() ? 'text-content' : 'text-content-dimmed'">
+	{# The rest of the settings (#439, new-portia: everything is reached from the bar). A labelled chip, not a bare
+	   gear: it says what it opens. The dot flags an option that no longer reads Auto. #}
+	<button type="button" class="{{ chip_class }} relative" @click.stop="modal.open('{{ studio_modal_prefix|default('') }}options')" :class="optionsTouched() ? 'text-content' : 'text-content-dimmed'" data-testid="studio-more-options">
 		<i class="text-xl ti ti-settings"></i>
+		<span>{{ __('More options') }}</span>
 
 		<template x-if="optionsTouched()">
-			<i class="absolute bottom-1 text-sm end-1 ti ti-point-filled text-failure"></i>
+			<i class="absolute -top-0.5 text-sm -end-0.5 ti ti-point-filled text-failure"></i>
 		</template>
 	</button>
 </div>

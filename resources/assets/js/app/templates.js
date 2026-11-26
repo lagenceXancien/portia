@@ -55,10 +55,6 @@ export const toolTemplates = {
     creationsInProject: true,
     _creationsTimer: null,
 
-    // Avatawork: the workshop mode -- Créations open and the Réglages pane
-    // beside it. Remembered per browser; off, the studio is plain version 5.
-    atelier: false,
-
     /**
      * null | 'templates' | 'community' | 'creations'
      *
@@ -155,11 +151,9 @@ export const toolTemplates = {
             url.searchParams.delete('tab');
             window.history.replaceState({}, '', url);
             this.selectTab(tab);
-        } else if (this.readAtelier()) {
-            this.atelier = true;
-            this.selectTab('creations');
-            this.$nextTick(() => window.sidebar?.open('settings'));
         }
+        // The workshop mode (`studio.atelier` in localStorage) left with #439:
+        // a browser that still remembers it opens the plain studio.
     },
 
     // -- tabs ---------------------------------------------------------------
@@ -501,42 +495,6 @@ export const toolTemplates = {
     stopFollowingCreations() {
         clearTimeout(this._creationsTimer);
         this._creationsTimer = null;
-    },
-
-    readAtelier() {
-        try {
-            return localStorage.getItem('studio.atelier') === '1';
-        } catch {
-            return false;
-        }
-    },
-
-    /** Créations and Réglages together, or back to plain version 5. */
-    toggleAtelier() {
-        this.atelier = !this.atelier;
-
-        try {
-            localStorage.setItem('studio.atelier', this.atelier ? '1' : '0');
-        } catch {
-            // Private mode: the switch still works for this visit.
-        }
-
-        if (this.atelier) {
-            if (this.activeTab !== 'creations') {
-                this.selectTab('creations');
-            }
-
-            window.sidebar?.open('settings');
-            return;
-        }
-
-        if (this.activeTab === 'creations') {
-            this.closeTab();
-        }
-
-        if (window.sidebar?.isOpen('settings')) {
-            window.sidebar.close();
-        }
     },
 
     // -- loading ------------------------------------------------------------

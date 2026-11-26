@@ -1,0 +1,237 @@
+import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
+
+import { expect, test, type Page } from '@playwright/test';
+
+/**
+ * #439: the Studios have no Réglages pane any more. Every setting is reached
+ * from the prompt bar: the essential pickers as chips (format, resolution,
+ * duration...), the rest behind a labelled « More options ». A browser from
+ * before, with the pane and the workshop mode remembered, opens the plain
+ * studio; the result keeps the whole column.
+ *
+ * The generation endpoint answers from here: the bench has no provider, and
+ * what matters is that the choices made in the bar are the ones sent.
+ */
+const outputDir = path.join('test-results', 'studio-settings-pane');
+
+/** The Alpine data of the studio in front. */
+const data = `Alpine.$data(document.querySelector('form [contenteditable]').closest('[x-data]'))`;
+
+const viewports = [
+    { name: 'desktop', width: 1280, height: 800 },
+    { name: 'phone', width: 390, height: 844 },
+];
+
+async function openStudio(page: Page, url: string) {
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('form [contenteditable]').first()).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(800);
+}
+
+/** The pane and the workshop mode, as a browser remembered them before #439. */
+async function rememberTheOldPane(page: Page) {
+    await page.addInitScript(() => {
+        localStorage.setItem('sidebar', 'settings');
+        localStorage.setItem('studio.atelier', '1');
+    });
+}
+
+async function expectNoPane(page: Page) {
+    await expect(page.locator('[data-pane="settings"]')).toHaveCount(0);
+    expect(await page.evaluate(() => 'sidebar' in document.documentElement.dataset), 'the right panel stays closed').toBe(false);
+    expect(await page.evaluate(() => document.getElementById('sidebar')?.dataset.key ?? null)).toBeNull();
+    expect(await page.evaluate(`${data}.activeTab`), 'no Créations tab forced open').toBeNull();
+
+    // The head menu offers the prompt editor at most: no Réglages, no Workshop mode.
+    await page.getByTestId('studio-tools').click();
+    const menu = page.locator('.menu[data-open]').last();
+    await expect(menu.getByRole('menuitemcheckbox')).toHaveCount(0);
+    await expect(menu.getByText(/Workshop mode|Setup|Réglages|Mode atelier/)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+}
+
+/** The chips of the bar, by the key of the setting each one changes. */
+async function chips(page: Page) {
+    const keys = await page.evaluate(`${data}.quickParamsList.map(f => f.key)`) as string[];
+    const result: Record<string, ReturnType<Page['locator']>> = {};
+    for (const key of keys) {
+        const label = await page.evaluate(`${data}.paramName(${data}.quickParamsList.find(f => f.key === ${JSON.stringify(key)}))`) as string;
+        result[key] = page.locator(`form button[aria-label="${label}"]`);
+    }
+    return result;
+}
+
+/** Visible where the page opened: no vertical scroll needed to reach it. */
+async function expectInView(page: Page, locator: ReturnType<Page['locator']>, height: number, what: string) {
+    await expect(locator, what).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY), 'the page did not scroll').toBe(0);
+    const box = await locator.boundingBox();
+    expect(box, what).toBeTruthy();
+    expect(box!.y, `${what} is above the fold`).toBeGreaterThanOrEqual(0);
+    expect(box!.y + box!.height, `${what} is above the fold`).toBeLessThanOrEqual(height);
+}
+
+/** The first choice of a chip, picked from its menu; returns the value sent. */
+async function pickFirst(page: Page, key: string, chip: ReturnType<Page['locator']>) {
+    const option = await page.evaluate(`${data}.paramOptions(${data}.quickParamsList.find(f => f.key === ${JSON.stringify(key)}))[0]`) as { value: string | number, label: string };
+    await chip.click();
+    await page.locator('.menu[data-open="true"]').getByRole('button', { name: option.label, exact: true }).click();
+    await page.keyboard.press('Escape');
+    await page.mouse.click(5, 5);
+    await expect.poll(() => page.evaluate(`${data}.params[${JSON.stringify(key)}]`)).toBe(option.value);
+    return String(option.value);
+}
+
+async function typePrompt(page: Page, prompt: string) {
+    await expect(async () => {
+        if (await page.evaluate(`${data}.prompt`) !== prompt) {
+            await page.evaluate(`${data}.prompt = null`);
+            await page.locator('form [contenteditable]').first().click();
+            await page.keyboard.type(prompt);
+        }
+        expect(await page.evaluate(`${data}.prompt`)).toBe(prompt);
+    }).toPass({ timeout: 20_000 });
+}
+
+/** One multipart field of the request the studio sent. */
+const fieldOf = (body: string, name: string) => body.match(new RegExp(`name="${name}"\\r\\n\\r\\n([^\\r]+)`))?.[1] ?? null;
+
+function stubGeneration(page: Page, kind: 'images' | 'videos', object: 'image' | 'video', sent: string[]) {
+    return Promise.all([
+        page.route(`**/api/ai/${kind}`, async route => {
+            const body = route.request().postData() || '';
+            sent.push(body);
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify({
+                    id: `00000000-0000-4000-8000-${String(sent.length).padStart(12, '0')}`,
+                    object, state: 1, params: { prompt: fieldOf(body, 'prompt') },
+                    output_file: null, output_files: [], created_at: new Date().toISOString(),
+                }),
+            });
+        }),
+        page.route(`**/api/library/${kind}/00000000-0000-4000-8000-*`, async route => {
+            const id = new URL(route.request().url()).pathname.split('/')[4];
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify({ id, object, state: 2, params: {}, meta: {}, input_files: [], output_file: null, output_files: [], created_at: new Date().toISOString() }),
+            });
+        }),
+        page.route('**/api/generation-feedback/00000000-0000-4000-8000-*', route => route.fulfill({
+            status: 200, contentType: 'application/json', body: JSON.stringify({ feedback: null }),
+        })),
+    ]);
+}
+
+test.describe.serial('studio settings pane removed', () => {
+    test.skip(process.env.AVATAWORK_E2E_SHOWCASE !== '1', 'showcase bench only');
+
+    test.beforeAll(async () => {
+        await mkdir(outputDir, { recursive: true });
+    });
+
+    test('Image: no pane, the pickers in the bar, their choices in the request, at 1280 and 390 px', async ({ page }) => {
+        const errors: string[] = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await rememberTheOldPane(page);
+        const sent: string[] = [];
+        await stubGeneration(page, 'images', 'image', sent);
+
+        for (const { name, width, height } of viewports) {
+            await page.setViewportSize({ width, height });
+            await openStudio(page, '/app/imagine');
+            await expectNoPane(page);
+
+            // The bench's image model offers a format and a resolution: both in the bar, nothing to open.
+            const bar = await chips(page);
+            expect(Object.keys(bar), 'the essential pickers').toEqual(['aspect_ratio', 'resolution']);
+            for (const [key, chip] of Object.entries(bar)) {
+                await expectInView(page, chip, height, `the ${key} chip (${name})`);
+            }
+
+            // The rest sits behind a labelled « More options », also in the bar.
+            const more = page.getByTestId('studio-more-options');
+            await expectInView(page, more, height, `More options (${name})`);
+            await more.click();
+            await expect(page.getByText('Number of times').first()).toBeVisible();
+            await page.screenshot({ path: path.join(outputDir, `02-more-options-${name}.png`) });
+            await page.keyboard.press('Escape');
+            await expect(page.getByText('Number of times').first()).toBeHidden();
+
+            // The freed column: the box spans the content, the right panel is off screen.
+            const form = await page.locator('form').first().boundingBox();
+            expect(form!.width, 'the bar uses the column').toBeGreaterThan(width * 0.55);
+            const aside = await page.locator('#sidebar').boundingBox();
+            expect(!aside || aside.x >= width - 1, 'the right panel is not on screen').toBe(true);
+            await page.screenshot({ path: path.join(outputDir, `01-studio-${name}.png`) });
+
+            // Choose from the bar, send: the request carries the choices.
+            const chosen: Record<string, string> = {};
+            for (const [key, chip] of Object.entries(bar)) {
+                chosen[key] = await pickFirst(page, key, chip);
+            }
+            await typePrompt(page, 'A perfume bottle on black sand');
+            await page.evaluate(`Alpine.store('workspace').total_credit_count = 1000000`);
+            const before = sent.length;
+            await page.locator('form button[type="submit"].size-8').click();
+            await expect.poll(() => sent.length, { timeout: 20_000 }).toBe(before + 1);
+            for (const [key, value] of Object.entries(chosen)) {
+                expect(fieldOf(sent[before], key), `${key} sent (${name})`).toBe(value);
+            }
+        }
+
+        expect(errors).toEqual([]);
+    });
+
+    test('Video: resolution, format and duration in the bar, at 1280 and 390 px', async ({ page }) => {
+        const errors: string[] = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await rememberTheOldPane(page);
+        const sent: string[] = [];
+        await stubGeneration(page, 'videos', 'video', sent);
+
+        for (const { name, width, height } of viewports) {
+            await page.setViewportSize({ width, height });
+            await openStudio(page, '/app/video');
+            await expectNoPane(page);
+
+            // Whatever model the bench puts first: every one of resolution, format and duration it declares
+            // with choices is a chip, in that order, and nothing else is.
+            const expected = await page.evaluate(`
+                ['resolution', 'aspect_ratio', 'duration']
+                    .map(key => ${data}.paramsList.find(f => f.key === key))
+                    .filter(f => f && ${data}.paramOptions(f).length > 0)
+                    .map(f => f.key)
+            `) as string[];
+            expect(expected.length, 'the model declares at least two of them').toBeGreaterThanOrEqual(2);
+            const bar = await chips(page);
+            expect(Object.keys(bar)).toEqual(expected);
+            for (const [key, chip] of Object.entries(bar)) {
+                await expectInView(page, chip, height, `the ${key} chip (${name})`);
+            }
+            await expectInView(page, page.getByTestId('studio-more-options'), height, `More options (${name})`);
+            await page.screenshot({ path: path.join(outputDir, `03-video-${name}.png`) });
+
+            const chosen: Record<string, string> = {};
+            for (const [key, chip] of Object.entries(bar)) {
+                chosen[key] = await pickFirst(page, key, chip);
+            }
+            await typePrompt(page, 'Colored circles slowly floating');
+            await page.evaluate(`Alpine.store('workspace').total_credit_count = 1000000`);
+            const before = sent.length;
+            const submit = page.locator('form button[type="submit"].size-8');
+            if (await submit.isEnabled()) {
+                await submit.click();
+                await expect.poll(() => sent.length, { timeout: 20_000 }).toBe(before + 1);
+                for (const [key, value] of Object.entries(chosen)) {
+                    expect(fieldOf(sent[before], key), `${key} sent (${name})`).toBe(value);
+                }
+            }
+        }
+
+        expect(errors).toEqual([]);
+    });
+});

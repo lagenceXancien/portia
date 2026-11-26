@@ -1,10 +1,10 @@
 {# Head bar of the media studios: one button, one menu (Yves, 23/11, « one menu per zone »). It holds the prompt
-   editor, Avatawork's Réglages pane and, where the studio has the Créations tab, the workshop mode that opens
-   both (templates.js, toggleAtelier()); what is open is ticked. #}
+   editor. The Réglages pane and the workshop mode that reopened it left with #439: every setting is reached from
+   the prompt bar (its chips and « More options »), nothing takes the result's column. #}
 <div class="relative shrink-0" x-data="{ studioMenu: false }" @click.outside="studioMenu = false" @keydown.escape.window="studioMenu = false">
 	<button type="button"
 		class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
-		:class="studioMenu || isPaneOpen('settings'){% if studio_atelier|default(false) %} || atelier{% endif %} ? 'bg-intermediate text-content' : ''"
+		:class="studioMenu ? 'bg-intermediate text-content' : ''"
 		aria-haspopup="menu" :aria-expanded="studioMenu.toString()"
 		aria-label="{{ __('Studio tools') }}" x-tooltip.raw="{{ __('Studio tools') }}"
 		data-testid="studio-tools"
@@ -26,20 +26,6 @@
 					} %}
 				</li>
 			</template>
-			<li>
-				<button type="button" class="menu-item" role="menuitemcheckbox" :aria-checked="isPaneOpen('settings').toString()" @click="togglePane('settings')">
-					<i class="ti ti-adjustments"></i>{{ p__('heading', 'Setup') }}
-					<i class="ti ti-check ms-auto" x-show="isPaneOpen('settings')"></i>
-				</button>
-			</li>
-			{% if studio_atelier|default(false) %}
-				<li>
-					<button type="button" class="menu-item" role="menuitemcheckbox" :aria-checked="atelier.toString()" @click="toggleAtelier(); pane = window.sidebar.key" x-tooltip.raw="{{ __('Workshop mode: your creations and every setting') }}">
-						<i class="ti ti-layout-dashboard"></i>{{ p__('button', 'Workshop mode') }}
-						<i class="ti ti-check ms-auto" x-show="atelier"></i>
-					</button>
-				</li>
-			{% endif %}
 		</ul>
 	</div>
 </div>
