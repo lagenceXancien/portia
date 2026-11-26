@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+// templates.js reaches the generation notice (#482), which loads Alpine and the toast element: both need a DOM.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Recette 02/11, A3: a video opened from a studio's Creations landed in the
