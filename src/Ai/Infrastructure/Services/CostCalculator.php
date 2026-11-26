@@ -337,6 +337,10 @@ class CostCalculator
         $seconds = ($found['model']['type'] ?? null) === 'video'
             ? self::seconds($params['duration'] ?? null) ?? self::longest($found['model'])
             : null;
+        // Wan 3.0: fal bills the reference videos' length on top of the output's, at the same rate.
+        if ($seconds !== null && ($found['model']['config']['reference_pricing']['video'] ?? null) === 'output_seconds') {
+            $seconds += self::referenceVideoSeconds($found['model'], $params ?? [], $seconds);
+        }
         if ($seconds !== null) {
             // What fal counts, as fal publishes it -- the seconds asked, or the video's tokens -- before
             // the invoices, which only know the resolutions already billed here (02/10: a 720p Seedance Fast
@@ -438,6 +442,25 @@ class CostCalculator
         }
 
         return 0.0;
+    }
+
+    /**
+     * The length of the reference videos sent, each read from the file; one
+     * whose length cannot be read counts as long as the output, never less.
+     */
+    private static function referenceVideoSeconds(array $model, array $params, float $output): float
+    {
+        $seconds = 0.0;
+        foreach ($model['config']['media_inputs'] ?? [] as $input) {
+            if (explode('/', (string) (($input['mime'] ?? [])[0] ?? ''))[0] !== 'video') {
+                continue;
+            }
+            foreach (self::sentMedia($params, (string) ($input['key'] ?? ''), (int) ($input['limit'] ?? 1)) as $item) {
+                $seconds += MediaDuration::ofInputs(['media_video' => $item]) ?? $output;
+            }
+        }
+
+        return $seconds;
     }
 
     /**

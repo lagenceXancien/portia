@@ -15965,6 +15965,9 @@
                         }
                     ],
                     "config": {
+                        "reference_pricing": {
+                            "video": "output_seconds"
+                        },
                         "endpoint": "/alibaba/wan-3.0-prime/text-to-video",
                         "prompt_length": null,
                         "negative_prompt": false,
@@ -16253,6 +16256,9 @@
                         }
                     ],
                     "config": {
+                        "reference_pricing": {
+                            "video": "output_seconds"
+                        },
                         "endpoint": "/alibaba/wan-3.0/text-to-video",
                         "prompt_length": null,
                         "negative_prompt": false,
