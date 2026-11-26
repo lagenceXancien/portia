@@ -21,7 +21,7 @@
 			{% if workspace is defined and workspace and user is defined and user and workspace.owner_id == user.id %}
 				<a href="app/billing" class="button button-sm button-outline">{{ p__('button', 'See the plans') }}</a>
 			{% endif %}
-			<a href="app/chat" class="button button-sm"><i class="ti ti-message-circle"></i>{{ p__('button', 'Ask the Chat') }}</a>
+			<a href="app/chat" class="button button-sm"><i class="ti ti-message-dots"></i>{{ p__('button', 'Ask the Chat') }}</a>
 		</div>
 	</div>
 {% endblock %}

@@ -32,7 +32,7 @@ const KIND_LABELS = {
 };
 const KIND_ICONS = {
   image: 'photo', video: 'movie', document: 'file-text', transcription: 'file-text', speech: 'microphone',
-  conversation: 'message-circle', isolated_voice: 'wave-sine', classification: 'tags', composition: 'music',
+  conversation: 'message-dots', isolated_voice: 'wave-sine', classification: 'tags', composition: 'music',
 };
 
 /** A search's creations as palette rows: what the search API gives back, the kinds that open somewhere. */

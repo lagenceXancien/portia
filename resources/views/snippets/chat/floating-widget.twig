@@ -80,7 +80,7 @@
 				{% set thread_row %}
 					<li>
 						<button type="button" class="menu-item" :class="entry.id === conversation?.id ? 'bg-intermediate' : null" @click="openThread(entry)">
-							<i class="ti ti-message-circle"></i>
+							<i class="ti ti-message-dots"></i>
 							<span class="min-w-0 grow truncate text-start" x-text="historyLabel(entry)"></span>
 						</button>
 					</li>
