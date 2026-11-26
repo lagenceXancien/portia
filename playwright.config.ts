@@ -75,10 +75,7 @@ if (releaseAuthenticated) {
       // skipped test fails the release reporter, so it joins only then.
       testMatch: process.env.AVATAWORK_E2E_SHOWCASE === '1'
         ? /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|task-assignee|monthly-routines|routine-triggers|processes|project-presentation|agent-gestures|companion|fusion-v5-screens|connectors-screens|v51-screens|studio-batch|generation-notice|share-members|studio-mcp|prompt-tools-undo|video-sound-on-leave|studio-open-creation|studio-keep-references|studio-remix-elsewhere|studio-remix-full|studio-settings-pane|admin-roles|ax-brain-settings|ax-brain-filing|microsoft-switches|video-reference-tags)\.spec\.ts/
-        : /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|admin-roles|task-assignee|monthly-routines|routine-triggers|processes|project-presentation|agent-gestures|companion).spec\.ts/,
-        : /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|ax-brain-settings|ax-brain-filing|task-assignee|monthly-routines|routine-triggers|processes|project-presentation|agent-gestures|companion).spec\.ts/,
-        : /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|microsoft-switches|task-assignee|monthly-routines|routine-triggers|processes|project-presentation|agent-gestures|companion).spec\.ts/,
-        : /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|task-assignee|monthly-routines|routine-triggers|processes|project-presentation|agent-gestures|companion).spec\.ts/,
+        : /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|admin-roles|task-assignee|monthly-routines|routine-triggers|processes|project-presentation|agent-gestures|companion|ax-brain-settings|ax-brain-filing|microsoft-switches).spec\.ts/,
       dependencies: ['release-authenticated-setup'],
       use: {
         ...devices['Desktop Chrome'],

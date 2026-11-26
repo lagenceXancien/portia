@@ -540,20 +540,15 @@ test.describe('Remix from every place it is offered (A3, #229)', () => {
     });
 
     /**
-     * The creations feed, through « Workshop mode »: the way in on every stack,
-     * since the tab strip hides when the Studio has no template and no
-     * community (27a506bd). It sits in the « Studio tools » menu (#598).
+     * The creations feed. The workshop mode left with the Réglages pane (#439), and the bench has no
+     * template, so no tab strip (27a506bd): the feed opens as its tab does. What is tested is the remix.
      */
     async function openFeed(page) {
-        // The page holds a second, hidden « Studio tools » menu (the Chat side panel's): the visible one.
-        const atelier = page.locator('button[\\@click^="toggleAtelier"]:visible');
-        // A click before Alpine has started opens nothing: click until the menu shows.
+        // Before Alpine has started there is no studio to ask: try until the feed is the active tab.
         await expect(async () => {
-            await page.getByTestId('studio-tools').click();
-            await expect(atelier).toBeVisible({ timeout: 2_000 });
+            await page.evaluate(`${page$}.selectTab('creations')`);
+            await page.waitForFunction(`${page$}?.activeTab === 'creations'`, null, { timeout: 2_000 });
         }).toPass({ timeout: 60_000 });
-        await atelier.click();
-        await page.waitForFunction(`${page$}?.activeTab === 'creations'`, null, { timeout: 20_000 });
     }
 
     test('creations feed, Image: the image opened from the feed remixes like its result page', async ({ page }) => {
