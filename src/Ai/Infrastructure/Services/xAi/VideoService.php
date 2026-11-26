@@ -108,22 +108,32 @@ class VideoService extends AbstractBaseService implements VideoServiceInterface
         $duration = max(1, min(15, $duration));
         $body['duration'] = $duration;
 
-        if (
-            isset($params['frames'])
-            && is_array($params['frames'])
-            && count($params['frames']) > 0
-        ) {
-            $frame = $params['frames'][0];
-            if (!$frame instanceof UploadedFileInterface) {
-                throw new DomainException('Invalid video frame upload.');
+        $framesConfig = $this->getModelConfig($model)['config']['frames'] ?? [];
+        $frames = $this->frames($params, $framesConfig);
+        $mode = $this->frameMode($frames, (string) $params['prompt'], $framesConfig);
+        $encoded = array_map(
+            fn (UploadedFileInterface $frame): array => ['url' => $this->provider->encodeFrame($frame)],
+            $frames,
+        );
+
+        if ($mode === 'reference') {
+            // Reference-to-video: the pictures guide the clip without fixing its
+            // first frame.
+            $body['reference_images'] = $encoded;
+            // xAI renders references at 720p at most, and some models shorter.
+            if ($body['resolution'] === '1080p') {
+                $body['resolution'] = '720p';
             }
-            $body['image'] = [
-                'url' => $this->provider->encodeFrame($frame),
-            ];
+            $maxDuration = (int) ($framesConfig['reference_duration_max'] ?? 15);
+            $body['duration'] = min($body['duration'], max(1, $maxDuration));
+        } elseif ($encoded) {
+            $body['image'] = $encoded[0];
         }
 
-        // VideoUploadProcessor reads this to decide how to treat the result.
-        $entity->addMeta('input_image_count', isset($body['image']) ? 1 : 0);
+        // VideoUploadProcessor bills the card's image rate once per picture
+        // counted here, on top of the seconds: each picture sent, start frame or
+        // reference, adds to the bill.
+        $entity->addMeta('input_image_count', count($encoded));
 
         $safeParams = [
             'prompt' => $params['prompt'],
@@ -148,6 +158,53 @@ class VideoService extends AbstractBaseService implements VideoServiceInterface
         $entity->setExternalId(new ExternalId('xai/' . $requestId));
 
         return $entity;
+    }
+
+    /**
+     * The uploaded pictures the card accepts, in the order the composer sent them.
+     *
+     * @return list<UploadedFileInterface>
+     */
+    private function frames(array $params, array $framesConfig): array
+    {
+        if (!isset($params['frames']) || !is_array($params['frames'])) {
+            return [];
+        }
+
+        $limit = max(1, (int) ($framesConfig['limit'] ?? 1));
+        $frames = array_slice(array_values($params['frames']), 0, $limit);
+        foreach ($frames as $frame) {
+            if (!$frame instanceof UploadedFileInterface) {
+                throw new DomainException('Invalid video frame upload.');
+            }
+        }
+
+        return $frames;
+    }
+
+    /**
+     * What the pictures are: a start frame, or references.
+     *
+     * Same rule as the fal cards with reference_auto: an @image tag in the
+     * prompt, or more than the one picture a start frame takes, makes them references.
+     *
+     * @param list<UploadedFileInterface> $frames
+     */
+    private function frameMode(array $frames, string $prompt, array $framesConfig): ?string
+    {
+        $count = count($frames);
+        if ($count === 0) {
+            return null;
+        }
+
+        if (
+            ($framesConfig['reference_auto'] ?? false)
+            && (preg_match('/[@#]image\d+/i', $prompt) === 1 || $count > 1)
+        ) {
+            return 'reference';
+        }
+
+        return 'start';
     }
 
     private function buildSignedUploadUrl(VideoEntity $entity): string
