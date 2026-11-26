@@ -152,6 +152,18 @@ backup() {
     chmod 600 "$BACKUP"/*
 
     printf '[BACKUP_OK] %s\n' "$BACKUP"
+    prune_backups
+}
+
+# Each deployment's backup holds the whole database: only the most recent are kept (18/11, 66 Gio after 404
+# deployments filled the disk). Only the dated folders this script makes go; « manual » and anything else stay.
+prune_backups() {
+    local keep="${AVATAWORK_BACKUPS_KEPT:-20}" old
+    [[ "$keep" =~ ^[0-9]+$ && "$keep" -ge 1 ]] || keep=20
+    while IFS= read -r old; do
+        [[ -n "$old" ]] && rm -rf -- "${BACKUPS:?}/$old"
+    done < <(find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d -regextype posix-extended \
+        -regex '.*/[0-9]{8}T[0-9]{6}Z-[0-9a-f]+' -printf '%f\n' | sort | head -n "-$keep")
 }
 
 record_build_sha() {

@@ -66,6 +66,34 @@ final class CreditConsumption
             $entries[] = self::entry((string) $row['discr'], $row);
         }
 
+        // Web pages imported into a folder, at what they cost to read and index, on the day they were last read.
+        // ponytail: a page read again counts its whole cost on that day; per-read rows if that matters.
+        $rows = $this->db->fetchAllAssociative(
+            "SELECT d.id, d.title, d.user_id, MIN(l.folder_id) work_folder_id, NULL deleted_at, d.used_credit_count credits,
+                    COALESCE(d.updated_at, d.created_at) at
+             FROM data_unit d JOIN work_folder_link l ON l.resource_id = d.id AND l.type = 'source'
+             WHERE d.workspace_id = ? AND d.used_credit_count > 0
+               AND COALESCE(d.updated_at, d.created_at) >= ? AND COALESCE(d.updated_at, d.created_at) < ?
+             GROUP BY d.id, d.title, d.user_id, d.used_credit_count, d.updated_at, d.created_at",
+            [$ws, $fromSql, $toSql], [ParameterType::BINARY]
+        );
+        foreach ($rows as $row) {
+            $entries[] = self::entry('source', $row);
+        }
+
+        // A presentation's first draft, written by the AI from its project (22/11), on the day it was made.
+        $rows = $this->db->fetchAllAssociative(
+            'SELECT id, title, user_id, folder_id work_folder_id, deleted_at, metadata, created_at at
+             FROM client_presentation WHERE workspace_id = ? AND created_at >= ? AND created_at < ?',
+            [$ws, $fromSql, $toSql], [ParameterType::BINARY]
+        );
+        foreach ($rows as $row) {
+            $row['credits'] = (float) ((json_decode((string) $row['metadata'], true) ?: [])['draft_credits'] ?? 0);
+            if ($row['credits'] > 0) {
+                $entries[] = self::entry('presentation', $row);
+            }
+        }
+
         // Agent works (routines included), at what they billed, in the folder they were given or their conversation's.
         $missions = $this->db->fetchAllAssociative(
             "SELECT id, owner_id, payload, created_at FROM agent_work_record
@@ -123,6 +151,7 @@ final class CreditConsumption
             'video' => 'app/video/' . $entry['id'],
             'composition' => 'app/composer/' . $entry['id'],
             'transcription' => 'app/transcriber/' . $entry['id'],
+            'presentation' => 'app/presentations/' . $entry['id'],
             'agent', 'routine' => isset($entry['conversation_id']) ? 'app/chat/' . $entry['conversation_id'] : null,
             default => null,
         };

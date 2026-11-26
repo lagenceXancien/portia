@@ -80,6 +80,15 @@ export function itemActions() {
         // Read state ---------------------------------------------------------
 
         /** Only a finished item has a meaningful read state. */
+        /** An item that says what its reader may do (a folder does): no rename nor delete it would refuse. */
+        canRename(item) {
+            return item?.access?.capabilities?.edit !== false;
+        },
+
+        canRemove(item) {
+            return item?.access?.capabilities?.trash !== false;
+        },
+
         canToggleRead(item) {
             return !!item && isSuccess(item.state);
         },
@@ -243,10 +252,13 @@ export function itemActions() {
                 ? `right:${this.menuX}px;left:auto`
                 : `left:${this.menuX}px;right:auto`;
 
+            // Never taller than the room it opens into (one menu per zone, 24/11): it scrolls within.
+            const room = `max-height:${Math.max(200, window.innerHeight - this.menuY - 16)}px;overflow-y:auto`;
+
             // Above the page's own layers (the chat composer, sticky bars).
             return this.menuUp
-                ? `position:fixed;z-index:50;${x};bottom:${this.menuY}px;top:auto;margin:0 0 0.25rem 0`
-                : `position:fixed;z-index:50;${x};top:${this.menuY}px;margin:0.25rem 0 0 0`;
+                ? `position:fixed;z-index:50;${x};bottom:${this.menuY}px;top:auto;margin:0 0 0.25rem 0;${room}`
+                : `position:fixed;z-index:50;${x};top:${this.menuY}px;margin:0.25rem 0 0 0;${room}`;
         },
 
         // Actions ------------------------------------------------------------
@@ -305,6 +317,7 @@ export function itemActions() {
 
         startRename(item) {
             this.closeMenu();
+            if (!this.canRename(item)) return;
             this.renameValue = item.title || '';
             this.renamingId = item.id;
         },
@@ -346,6 +359,7 @@ export function itemActions() {
 
         confirmRemove(item) {
             this.closeMenu();
+            if (!this.canRemove(item)) return;
             this.pendingDelete = item;
             window.modal.open(this.config.delete_modal || 'recents-delete-modal');
         },

@@ -24,17 +24,19 @@ describe('task card (lot 1, 09/11)', () => {
             priority: 'high',
             due_at: '1794412800',
             remind_at: '',
-            assignee_id: 'u1',
+            assignee_ids: ['u1'],
         });
         expect(modelOf(null).status).toBe('todo');
     });
 
     it('sends back the meeting link with the text, and nobody as null', () => {
         const origin = { label: 'Réunion de lancement', href: '/app/transcriber/abc' };
-        const payload = payloadOf({ ...modelOf(task), assignee_id: '', title: '  Valider  ' }, origin);
+        const payload = payloadOf({ ...modelOf(task), assignee_ids: [], title: '  Valider  ' }, origin);
         expect(payload.title).toBe('Valider');
         expect(payload.description).toBe('[Réunion de lancement](/app/transcriber/abc)\n\nVérifier le budget.');
-        expect(payload.assignee_id).toBeNull();
+        expect(payload.assignee_ids).toEqual([]);
+        // Several people (24/11): everyone who has it, the assignee first.
+        expect(modelOf({ ...task, assignees: [{ id: 'u1' }, { id: 'u2' }] }).assignee_ids).toEqual(['u1', 'u2']);
     });
 
     it('saves nothing when the card is opened: what it read is what it would send', () => {
@@ -70,16 +72,6 @@ describe('task card (lot 1, 09/11)', () => {
     });
 });
 
-describe('folder tab from the address (09/11)', async () => {
-    const { panelFromAddress } = await import('../../resources/assets/js/app/work-folder.js');
-
-    it('opens a known tab, else the folder default', () => {
-        expect(panelFromAddress('overview', '?panel=processes')).toBe('processes');
-        expect(panelFromAddress('overview', '?panel=nope')).toBe('overview');
-        expect(panelFromAddress('tracking', '')).toBe('tracking');
-    });
-});
-
 describe('a run stopped by hand (09/11)', async () => {
     const { stoppedWithRun } = await import('../../resources/assets/js/app/work-folder.js');
 
@@ -91,18 +83,9 @@ describe('a run stopped by hand (09/11)', async () => {
     });
 });
 
-describe('a team in four tabs, a project in three (lot 3 of « Projets », 18/11)', async () => {
-    const { isPastRun, panelFromAddress, runProgress } = await import('../../resources/assets/js/app/work-folder.js');
+describe('a project in three tabs (lot 3 of « Projets », 18/11)', async () => {
+    const { isPastRun, runProgress } = await import('../../resources/assets/js/app/work-folder.js');
     const { projectTabFromAddress } = await import('../../resources/assets/js/app/project-page.js');
-
-    it('opens a team on its overview, and the former tabs where they went', () => {
-        expect(panelFromAddress('overview', '')).toBe('overview');
-        expect(panelFromAddress('overview', '?panel=tracking')).toBe('overview');
-        expect(panelFromAddress('overview', '?panel=consumption')).toBe('overview');
-        expect(panelFromAddress('overview', '?panel=activity')).toBe('processes');
-        expect(panelFromAddress('overview', '?panel=contents')).toBe('documents');
-        expect(panelFromAddress('overview', '?panel=links')).toBe('links');
-    });
 
     it('opens a project on « Tout », and the old addresses of e-mails where their content went', () => {
         expect(projectTabFromAddress('')).toBe('all');
@@ -111,8 +94,10 @@ describe('a team in four tabs, a project in three (lot 3 of « Projets », 18/11
         expect(projectTabFromAddress('?panel=memory')).toBe('know');
         expect(['overview', 'documents', 'canvas', 'links', 'contents'].map((panel) => projectTabFromAddress(`?panel=${panel}`)))
             .toEqual(['all', 'all', 'all', 'all', 'all']);
-        expect(projectTabFromAddress('?panel=processes')).toBe('processes');
-        expect(projectTabFromAddress('?panel=activity')).toBe('processes');
+        // The processes panel left with lot 11.4 of « Projets »: its address leads to « À faire », which says where they advance.
+        expect(projectTabFromAddress('?panel=processes')).toBe('todo');
+        expect(projectTabFromAddress('?tab=processes')).toBe('todo');
+        expect(projectTabFromAddress('?panel=activity')).toBe('todo');
         expect(projectTabFromAddress('?tab=nonsense')).toBe('all');
     });
 

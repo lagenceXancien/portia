@@ -25,6 +25,10 @@ final class DocumentInstructionsTest extends TestCase
             ['id' => 'p', 'type' => 'paragraph', 'data' => ['text' => 'Le script.']],
         ]]);
 
+        // The kit is the project's style: followed only in a page made with « Avec le style du projet » (lot 8).
+        self::assertSame('', (new DocumentInstructions())->of($document)['folder']);
+        $document->addMeta('project_style', true);
+
         $instructions = (new DocumentInstructions())->of($document);
         self::assertSame('Tutoie le lecteur.', $instructions['page']);
         self::assertSame("Ne jamais promettre de prix.\nTone: Chaleureux\nSignature: « Dunia, l’éveil des sens »", $instructions['folder']);

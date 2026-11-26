@@ -823,11 +823,12 @@ final class FalAiPayloadBuilderTest extends TestCase
         self::assertArrayNotHasKey('prompt', $payload);
     }
 
-    public function testVeo31FastTakesTwoFramesAndSendsBothToFirstLastFrame(): void
+    public function testVeo31FastTakesUpToTenImagesAndSendsTwoToFirstLastFrame(): void
     {
         $card = $this->falAiCard('fal-ai/veo3.1/fast');
 
-        self::assertSame(2, $card['config']['frames']['limit']);
+        // fal still serves fast/reference-to-video (checked 26/11): 10, like Veo 3.1.
+        self::assertSame(10, $card['config']['frames']['limit']);
 
         [$endpoint, $payload] = $this->buildVideoPayload($card, [
             'prompt' => 'A slow dolly in',
@@ -854,20 +855,27 @@ final class FalAiPayloadBuilderTest extends TestCase
         self::assertArrayNotHasKey('last_frame_url', $payload);
     }
 
-    public function testVeo31FastRefusesAThirdFrameInsteadOfDroppingItAfterCharging(): void
+    public function testVeo31FastSendsThreeImagesToReferenceToVideo(): void
+    {
+        $card = $this->falAiCard('fal-ai/veo3.1/fast');
+        $urls = ['https://cdn.test/1.png', 'https://cdn.test/2.png', 'https://cdn.test/3.png'];
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, ['prompt' => 'A slow dolly in', 'frame_urls' => $urls]);
+
+        self::assertSame('/fal-ai/veo3.1/fast/reference-to-video', $endpoint);
+        self::assertSame($urls, $payload['image_urls']);
+    }
+
+    public function testVeo31FastRefusesAnEleventhImageInsteadOfDroppingItAfterCharging(): void
     {
         $card = $this->falAiCard('fal-ai/veo3.1/fast');
 
         $this->expectException(\DomainException::class);
-        $this->expectExceptionMessage('at most 2');
+        $this->expectExceptionMessage('at most 10');
 
         $this->buildVideoPayload($card, [
             'prompt' => 'A slow dolly in',
-            'frame_urls' => [
-                'https://cdn.test/1.png',
-                'https://cdn.test/2.png',
-                'https://cdn.test/3.png',
-            ],
+            'frame_urls' => array_map(fn (int $n): string => "https://cdn.test/{$n}.png", range(1, 11)),
         ]);
     }
 
@@ -876,7 +884,7 @@ final class FalAiPayloadBuilderTest extends TestCase
      * as frame_urls (VideoApi refuses those): the refusal must hold there,
      * and before anything is uploaded to fal.
      */
-    public function testVeo31FastRefusesAThirdUploadedFrameBeforeUploadingAny(): void
+    public function testVeo31FastRefusesAnEleventhUploadedImageBeforeUploadingAny(): void
     {
         $card = $this->falAiCard('fal-ai/veo3.1/fast');
         $client = $this->createMock(FalAiClient::class);
@@ -885,15 +893,11 @@ final class FalAiPayloadBuilderTest extends TestCase
         try {
             $this->buildVideoPayload($card, [
                 'prompt' => 'A slow dolly in',
-                'frames' => [
-                    $this->uploadedFile('1.png'),
-                    $this->uploadedFile('2.png'),
-                    $this->uploadedFile('3.png'),
-                ],
+                'frames' => array_map(fn (int $n) => $this->uploadedFile("{$n}.png"), range(1, 11)),
             ], client: $client);
-            self::fail('A third uploaded frame was accepted.');
+            self::fail('An eleventh uploaded image was accepted.');
         } catch (\Ai\Domain\Exceptions\DomainException $e) {
-            self::assertSame('This model accepts at most 2 image(s); 3 were sent.', $e->getMessage());
+            self::assertSame('This model accepts at most 10 image(s); 11 were sent.', $e->getMessage());
         }
     }
 

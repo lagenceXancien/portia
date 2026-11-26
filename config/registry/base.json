@@ -10424,28 +10424,20 @@
                         "prompt_length": null,
                         "negative_prompt": false,
                         "frames": {
+                            "endpoint": "/fal-ai/veo3.1/fast/reference-to-video",
+                            "endpoint_reference": "/fal-ai/veo3.1/fast/reference-to-video",
                             "endpoint_1": "/fal-ai/veo3.1/fast/image-to-video",
                             "endpoint_2": "/fal-ai/veo3.1/fast/first-last-frame-to-video",
                             "required": false,
                             "size": 8388608,
-                            "limit": 2,
+                            "limit": 10,
                             "mime": [
                                 "image/png",
                                 "image/jpeg",
                                 "image/webp"
                             ],
-                            "label": "Images clés",
-                            "short_label": "Images clés",
-                            "labels": [
-                                {
-                                    "label": "Image de départ",
-                                    "short": "Départ"
-                                },
-                                {
-                                    "label": "Image de fin",
-                                    "short": "Fin"
-                                }
-                            ]
+                            "label": "Images",
+                            "short_label": "Images"
                         },
                         "params": [
                             {

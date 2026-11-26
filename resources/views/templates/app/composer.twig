@@ -77,29 +77,27 @@
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {
+	{% include "/snippets/details.twig" with { type: __('Document'), type_icon: 'ti-file-text',
 		ref: 'preview',
 		insights: '/snippets/details/composer.twig',
 	} %}
 
-	{% include "/snippets/studio-settings-pane.twig" with {} %}
+	{% include "/snippets/studio-settings-pane.twig" with {project: true, plan: 'composer'} %}
 {% endblock %}
 
 {% block template %}
 	{# The Créations tab takes over the content column, as in Image and Vidéo. #}
+	{% include "/snippets/studio-project-line.twig" with {sentence: __('Each track is filed in')} %}
 	{% include "/snippets/tool-tab-panes.twig" with {item_url: 'app/composer'} %}
 
 	<div class="flex flex-col gap-4 grow" x-show="!activeTab">
 		<div :class="preview || isProcessing ? '' : 'flex justify-center my-auto'">
 			<template x-if="!preview && !isProcessing">
 				<div class="my-10 text-center md:my-0">
-					<div class="mx-auto w-16 h-16 bg-linear-to-br from-[#FFB36B] to-[#FF6B6B] tool-icon">
-						<div class="bg-linear-to-br from-[#FFB36B] to-[#FF6B6B]"></div>
+					{# Vague 3 (22/11): a line icon on a neutral tile — no gradient (Avatawork's DNA). #}
+					<span class="grid place-items-center mx-auto rounded-[16px] size-14 bg-intermediate text-content-dimmed"><i class="text-3xl ti ti-music"></i></span>
 
-						{% include "snippets/icons/composer.twig" %}
-					</div>
-
-					<h1 class="mt-6">{{ p__('heading', 'Music') }}</h1>
+					<h1 class="mt-6">{{ p__('heading', 'Music studio') }}</h1>
 					<p class="mt-1 text-lg font-light text-content-dimmed">
 						{{ __('Describe a track, a genre or a mood, and the model composes it.') }}</p>
 
