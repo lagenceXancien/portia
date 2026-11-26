@@ -10,7 +10,7 @@
 - Labels: `bug` or `enhancement`, plus `php` / `javascript` / `github_actions` / `documentation` when relevant (the account has no issue types).
 - `Additional Context` ends with `Source: Recette JJ/MM – <id>`.
 - Follow-ups of another wave: a **sub-issue** when the problem only exists because of the parent's feature (its "Retour" names that ticket); a separate issue with `Related to #N` when it already existed on `main`. One parent per issue. Closing a parent does not close its sub-issues.
-- Create with `gh api repos/lagenceX/portia/issues -X POST -f title=… -F body=@file -f 'labels[]=…'` (use Windows paths with Node/PowerShell; a title with quotes must be passed as one argument).
+- Create with `gh api repos/lagenceXancien/portia/issues -X POST -f title=… -F body=@file -f 'labels[]=…'` (use Windows paths with Node/PowerShell; a title with quotes must be passed as one argument).
 - An issue found not legitimate when the ticket is picked up and re-verified is closed as "not planned" with one sentence why.
 
 ## PR bodies (04-pr.md)

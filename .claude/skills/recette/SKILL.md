@@ -20,8 +20,8 @@ A *recette* is one wave of feedback from the acceptance environment, dated (e.g.
   | `05-decisions.md` | decisions for the product owner (format in [references/decisions.md](references/decisions.md)) |
   | `06-tests.md` | where and how to test each ticket |
 
-- **Tickets approved for fix**: one GitHub issue each on `lagenceX/portia` (see [references/issues-and-prs.md](references/issues-and-prs.md)).
-- **Personal copy (optional)**: if an Obsidian connector is available in the session and the user wants it, mirror the notes to their vault (folder they name, e.g. `X/Portia/recette JJ-MM/`) with the `html-to-obsidian` skill or the Obsidian tools. The repo stays the source; skip this step when there is no connector.
+- **Tickets approved for fix**: one GitHub issue each on `lagenceXancien/portia` (see [references/issues-and-prs.md](references/issues-and-prs.md)).
+- **Personal copy (optional)**: if an Obsidian connector is available in the session and the user wants it, mirror the notes to their vault (folder they name, e.g. `X/Portia/recette JJ-MM/`) with the Obsidian tools. The repo stays the source; skip this step when there is no connector.
 
 ## The rules that matter most
 
@@ -30,21 +30,21 @@ A *recette* is one wave of feedback from the acceptance environment, dated (e.g.
 3. **Tests must fail without the feature.** Tests call the real code (mounted Alpine component, rendered Twig, real script, real PHP builder) and assert behaviour. Every test is proven: revert check + at least 6 targeted mutations. Forbidden: assertions on source text or on one's own mocks.
 4. **Author → self-check → external check.** The builder proves its own tests; an independent agent then re-checks without trusting the report (own revert check, own mutations, scope). See [references/agent-briefs.md](references/agent-briefs.md).
 5. **External facts are sourced.** Provider prices, limits, deprecations: quote, URL and date read. Unconfirmed = marked as estimate.
-6. **Nothing goes out without the owner.** Never push, open or merge a PR, create issues or deploy without the user's explicit go. Merging to `main` deploys to production.
+6. **Merging and deploying need the owner.** Pushing a branch, opening a PR and creating issues need no go. Merging into `main` and deploying need the owner's explicit go every time (decision of 26/11). Merging to `main` deploys to the acceptance server (recette); there is no production yet.
 
 ## Steps
 
 1. **Backlog** — turn the raw feedback into tickets in `01-backlog.md` (ids by lot: A1, A2… / B1… by priority).
 2. **Verification** — one agent per lot checks every claim (`02-verification.md`). Correct the backlog where it is wrong.
 3. **Plan** — `03-plan.md`: one branch per ticket (`fix/`, `feat/`, `chore/`) from `origin/main`; stacked branches only when a ticket needs another's code, and say so.
-4. **Issues** — once the owner approves the tickets, one issue per ticket; follow-ups that extend a ticket's feature become sub-issues (closing a parent does not close its sub-issues).
+4. **Issues** — one issue per ticket; follow-ups that extend a ticket's feature become sub-issues (closing a parent does not close its sub-issues).
 5. **Build** — one builder per ticket in its own worktree, then the external check (agent briefs). Run independent tickets in parallel.
 6. **Test audit** — if any doubt on the tests, a test auditor reverts and mutates (`test-auditor` agent or the brief).
 7. **Decisions** — `05-decisions.md` for the owner: only product/money/data decisions, each with options, a recommendation and its ticket sentence; technical choices go in "Je m'en charge"; out-of-ticket items move to a new wave.
 8. **Local test branch** — merge every ticket branch into the owner's local branch (e.g. `sana`) in dependency order, keep both sides on conflicts, regenerate translation catalogs, run the suites and `npm run build`, then an independent verifier checks no commit is lost.
 9. **Tests for the owner** — `06-tests.md`: per ticket, which apps the ticket requires (quoted), where the same code also appears, what to check, and what costs money.
 10. **E2E** — the scenarios a ticket's "C'est fini quand" requires, in `tests/e2e`, gated by an env var, generation intercepted (no paid call), run signed in against the local stack (`AVATAWORK_E2E_EMAIL` / `AVATAWORK_E2E_PASSWORD` in `.env`, never printed or committed).
-11. **PRs** — on the owner's go: rebase on `main`, push, open the PR with the body from `04-pr.md` (`Closes #N` / `Refs #N`).
+11. **PRs** — bring the branch up to date with `main`, push, open the PR with the body from `04-pr.md` (`Closes #N` / `Refs #N`). Merging waits for the owner's go.
 
 ## Environment notes (this repo)
 
