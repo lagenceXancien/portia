@@ -50,6 +50,9 @@ try {
     const fal = registry.directory.find(service => service.key === 'falai');
     const image = fal?.models.find(model => model.key === 'fal-ai/nano-banana-pro');
     if (image) image.enabled = true;
+    // Video studio, #442: Seedance 2.5 draws the reference videos; the e2e intercepts the request.
+    const video = fal?.models.find(model => model.key === 'bytedance/seedance-2.5');
+    if (video) video.enabled = true;
   }
   await writeFile(registryPath, JSON.stringify(registry));
   await rm(storageState, { force: true });

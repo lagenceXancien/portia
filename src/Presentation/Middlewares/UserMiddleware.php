@@ -26,7 +26,7 @@ use Shared\Infrastructure\CommandBus\Exception\NoHandlerFoundException;
 use Throwable;
 use User\Application\Commands\ReadUserCommand;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 use User\Domain\Exceptions\UserNotFoundException;
 use User\Domain\ValueObjects\ApiKey;
 use User\Infrastructure\Presence\UserPresenceRecorder;
@@ -96,7 +96,7 @@ class UserMiddleware implements MiddlewareInterface
 
             if (
                 $workspace instanceof WorkspaceEntity
-                && ($workspace->hasUser($user) || $user->getRole() === Role::ADMIN)
+                && ($workspace->hasUser($user) || $user->canAdmin(AdminPermission::CONTENT_BYPASS))
             ) {
                 $request = $request->withAttribute(
                     WorkspaceEntity::class,

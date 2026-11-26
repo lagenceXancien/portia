@@ -1,0 +1,30 @@
+{% extends "/layouts/main.twig" %}
+
+{# A page the admin role does not open (custom admin roles, lot 2): 403 in
+   the admin layout, the menu showing only what the role opens. #}
+
+{% block title p__('title', 'Access denied')|title %}
+
+{% block template %}
+	<section class="box" data-density="comfortable">
+		<div class="flex flex-col items-start gap-3">
+			<div class="flex flex-col gap-1">
+				<h1>{{ p__('heading', 'Access denied') }}</h1>
+				<p class="text-sm text-content-dimmed">{{ __('You do not have access to this page.') }}</p>
+
+				{% if missing_permission %}
+					<p class="text-sm text-content-dimmed">
+						{{ __('Your admin role does not include this right:') }}
+						<code class="text-content">{{ missing_permission }}</code>
+					</p>
+				{% endif %}
+
+				<p class="text-sm text-content-dimmed">{{ __('Ask a super administrator to change your role if you need it.') }}</p>
+			</div>
+
+			{% if admin_can_open('/admin') %}
+				<a href="admin" class="button button-outline button-sm">{{ p__('button', 'Back to the dashboard') }}</a>
+			{% endif %}
+		</div>
+	</section>
+{% endblock %}

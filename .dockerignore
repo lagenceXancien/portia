@@ -1,6 +1,9 @@
 .git
 .github
 .githooks
+# Local Claude Code state: agents' worktrees (full repo copies with their own
+# node_modules and vendor) and settings. Nothing in the image reads it.
+.claude
 .env
 .env.local
 node_modules

@@ -5,7 +5,7 @@ use AgentWork\Domain\MissionException;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use AgentWork\Infrastructure\OpenAi\{AgentsClient, SessionConfiguration};
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 
 /** Durable rotation/removal of mission-only gateway credentials. No secrets enter the UI. */
 final class MissionVaultOperations
@@ -13,7 +13,9 @@ final class MissionVaultOperations
     public function __construct(private MissionStore $store, private AgentsClient $client, private SessionConfiguration $configuration, private ?\AgentWork\Infrastructure\Anthropic\ManagedAgentsClient $claude = null) {}
     public function request(UserEntity $user, array $input, string $key): array
     {
-        if ($user->getRole() !== Role::ADMIN) { throw new MissionException('platform_administrator_required', 403); }
+        if (!$user->canAdmin(AdminPermission::AGENTS_MANAGE)) {
+            throw new MissionException('platform_administrator_required', 403);
+        }
         if (!in_array($input['operation'] ?? '', ['rotate', 'revoke', 'delete', 'reconcile_creation', 'reconcile_credential'], true) || ($input['reviewed'] ?? false) !== true) { throw new MissionException('vault_review_required', 422); }
         return $this->store->transaction(function () use ($user, $input, $key) {
             $vault = $this->store->get((string) ($input['vault_id'] ?? ''));

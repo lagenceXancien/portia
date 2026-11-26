@@ -10,6 +10,7 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 use Shared\Infrastructure\I18n\LocaleSettings;
 use User\Application\CommandHandlers\CreateUserCommandHandler;
 use User\Application\Commands\CreateUserCommand;
+use User\Domain\Repositories\AdminRoleRepositoryInterface;
 use User\Domain\Repositories\UserRepositoryInterface;
 use User\Infrastructure\Services\EmailChecker;
 
@@ -40,6 +41,7 @@ final class CreateUserLanguageTest extends TestCase
             $this->createMock(AffiliateRepositoryInterface::class),
             $this->createMock(EventDispatcherInterface::class),
             $checker,
+            $this->createMock(AdminRoleRepositoryInterface::class),
             new LocaleSettings(
                 [['code' => 'en-US', 'enabled' => true], ['code' => 'fr-FR', 'enabled' => true]],
                 'fr-FR',

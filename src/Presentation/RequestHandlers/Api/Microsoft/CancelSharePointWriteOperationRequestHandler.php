@@ -33,7 +33,13 @@ final class CancelSharePointWriteOperationRequestHandler extends MicrosoftWorksp
         if ($operation === null) {
             throw new NotFoundException();
         }
-        $this->access->denyUnlessGranted(Permission::WORK_FOLDER_EDIT, $actor, $operation->getBinding()->getWorkFolder());
+        $binding = $operation->getBinding();
+        if ($binding !== null) {
+            $this->access->denyUnlessGranted(Permission::WORK_FOLDER_EDIT, $actor, $binding->getWorkFolder());
+        } elseif ($operation->getActor()?->getId()->equals($actor->getId()) !== true) {
+            // A write to a chosen folder (« Ranger dans SharePoint ») belongs to the person who sent it.
+            throw new NotFoundException();
+        }
         $this->writes->cancel($actor, $operation);
         return new JsonResponse(['state' => $operation->getState()->value], headers: ['Cache-Control' => 'no-store']);
     }

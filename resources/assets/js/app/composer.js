@@ -11,6 +11,7 @@ import { __ } from '../base/translate';
 import { onBrainstormApply } from './brainstorm';
 import { lastUsed } from './last-used';
 import { modelParamBindings } from './model-params';
+import { studioModelPickerBindings } from './model-picker';
 import { studioBatchBindings } from './studio-batch';
 import { libraryWorkFolderLinkBindings } from './library-work-folder-link';
 import {
@@ -33,6 +34,7 @@ export function composerView() {
     // `embedded` (t24): the box inside another page (the edit editor), which takes no hand-over.
     Alpine.data('composer', (model, services = [], composition = null, { embedded = false } = {}) => ({
         ...modelParamBindings(),
+        ...studioModelPickerBindings(),
         ...studioBatchBindings(),
         // Its creations' menu offers « Ranger dans un projet », like Image and Video (it called a window missing here).
         ...libraryWorkFolderLinkBindings(),

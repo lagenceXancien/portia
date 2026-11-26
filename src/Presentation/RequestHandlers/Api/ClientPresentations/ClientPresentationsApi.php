@@ -24,7 +24,7 @@ use Presentation\Validation\ValidationException;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Domain\ValueObjects\SortDirection;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role as PlatformRole;
+use User\Domain\ValueObjects\AdminPermission;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 #[\Easy\Router\Attributes\Path('/presentations')]
@@ -47,7 +47,7 @@ abstract class ClientPresentationsApi extends Api
 
         if (AccessPolicyMode::current() === AccessPolicyMode::ENFORCE) {
             if (
-                $user->getRole() !== PlatformRole::ADMIN
+                !$user->canAdmin(AdminPermission::CONTENT_BYPASS)
                 && !$presentation->getWorkspace()->getId()->equals($workspace->getId())
             ) {
                 throw new NotFoundException();
@@ -65,7 +65,7 @@ abstract class ClientPresentationsApi extends Api
                 throw new HttpException(statusCode: StatusCode::FORBIDDEN);
             }
         } elseif (
-            $user->getRole() !== PlatformRole::ADMIN
+            !$user->canAdmin(AdminPermission::CONTENT_BYPASS)
             && (!$presentation->getWorkspace()->getId()->equals($workspace->getId())
                 || !$presentation->getUser()->getId()->equals($user->getId()))
         ) {

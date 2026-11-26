@@ -89,9 +89,11 @@ final class StudioMcpRequestHandlerTest extends TestCase
     {
         $found = json_decode($this->rpc('tools/call', ['name' => 'find_data', 'arguments' => ['query' => 'work folders']])['result']['content'][0]['text'], true);
 
-        self::assertNotEmpty($found);
-        foreach ($found as $entry) {
-            self::assertStringStartsWith('/api/work-folders', $entry['path']);
+        // Words match the path too: "work" also finds the workspaces' folder addresses (SharePoint filing).
+        $paths = array_column($found, 'path');
+        self::assertContains('/api/work-folders', $paths);
+        foreach ($paths as $path) {
+            self::assertStringContainsString('folders', $path);
         }
     }
 
