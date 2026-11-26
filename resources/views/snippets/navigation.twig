@@ -56,7 +56,7 @@
 {% set active_menu = active_menu ?? null %}
 {# Design system V2 (chantier 2): 34 px rows, 13 px text, a line icon; the
    active entry sits on white with a soft shadow (navigation.css). #}
-{% set cls = 'flex items-center gap-1.5 px-1.5 min-h-[34px] rounded-[9px] text-[13px] font-semibold text-content transition hover:bg-intermediate lg:hover:bg-main hover:text-intermediate-content lg:hover:text-content lg:dark:hover:bg-[#040505]' %}
+{% set cls = 'flex items-center gap-1.5 px-1.5 min-h-[34px] rounded-[9px] text-sm font-semibold text-content transition hover:bg-intermediate lg:hover:bg-main hover:text-intermediate-content lg:hover:text-content lg:dark:hover:bg-[#040505]' %}
 {% set active = 'bg-main no-underline text-content font-semibold dark:bg-[#040505]' %}
 {% set line_icons = {} %}
 {% set lock = '' %}
@@ -227,7 +227,7 @@
 				<template x-for="project in projects" :key="project.id">
 					<li>
 						<a :href="`app/work-folders/${project.id}`" class="flex gap-2 items-center p-1 text-sm rounded-lg hover:bg-intermediate lg:hover:bg-main hover:no-underline" :class="isCurrent(project) ? 'bg-main text-content' : ''">
-							<i class="text-lg ti ti-folder text-intermediate-content-dimmed"></i>
+							<i class="text-lg ti ti-folders text-intermediate-content-dimmed"></i>
 							<span class="truncate" x-text="project.name"></span>
 						</a>
 					</li>

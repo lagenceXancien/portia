@@ -395,21 +395,70 @@ export function chat() {
             return matches[Math.min(this.mentionIndex, matches.length - 1)];
         },
 
-        /** « @Rap » en fin de saisie propose les Agents, comme chez Atoms (25/09). */
+        /**
+         * « @Rap » en fin de saisie propose les Agents, comme chez Atoms (25/09), puis les dossiers de mon ordinateur
+         * rangés dans le projet de la conversation (24/11) : le Chat les connaît déjà, la mention dit lequel.
+         */
         mentionMatches() {
-            if (!this.showsAgentControls()) return [];
-            const typed = /(?:^|\s)@([\p{L}\p{N}_-]*)$/u.exec(this.prompt || '');
-            if (!typed) return [];
-            const query = typed[1].toLocaleLowerCase();
-            return this.agents.filter(agent => agent.name.toLocaleLowerCase().includes(query)).slice(0, 6);
+            const query = this.mentionQuery();
+            if (query === null) return [];
+            const lower = query.toLocaleLowerCase();
+            // In a project its folders come first (25/11): « @Ess » meant the folder « Essai Portia ».
+            const folders = this.projectLocalFolders()
+                .filter(folder => folder.available && folder.label.toLocaleLowerCase().includes(lower))
+                .map(folder => ({ id: 'local-' + folder.id, name: folder.label, role: folder.device_name, folder }));
+            // A space only goes on inside a folder's name (« @Essai P »); an Agent's mention stops at it.
+            const agents = this.showsAgentControls() && !/\s/.test(query)
+                ? this.agents.filter(agent => agent.name.toLocaleLowerCase().includes(lower)).slice(0, 6)
+                : [];
+            return [...folders, ...agents].slice(0, 8);
         },
 
-        /** La mention choisit l'Agent, comme le menu, et s'efface du texte. */
-        pickMention(agent) {
-            this.chooseAgent(agent.id);
+        /** What follows the last « @ » typed at the end (spaces allowed, one line, 40 signs), or null. */
+        mentionQuery() {
+            const typed = /(?:^|\s)@([^\n@]{0,40})$/u.exec(this.prompt || '');
+            if (!typed) return null;
+            if (/\s/.test(typed[1]) && !this.projectLocalFolders().length) return null;
+            return typed[1];
+        },
+
+        /** The project's folders on my computers, read once per project (24/11). */
+        localFolders: [],
+        localFoldersFor: null,
+
+        projectLocalFolders() {
+            const projectId = this.workFolderId || this.conversation?.meta?.work_folder_id || null;
+            if (projectId !== this.localFoldersFor) {
+                this.localFoldersFor = projectId;
+                this.localFolders = [];
+                if (projectId) {
+                    api.get(`/companion/projects/${projectId}/local-folders`, {}, { errorHandler: false })
+                        .then(response => { if (this.localFoldersFor === projectId) this.localFolders = response.data?.data || []; })
+                        .catch(() => {});
+                }
+            }
+            return this.localFolders;
+        },
+
+        /** La mention choisit l'Agent, comme le menu, et s'efface du texte ; un dossier reste écrit, « @DOSSIER TEST ». */
+        pickMention(item) {
             this.mentionIndex = 0;
-            this.prompt = (this.prompt || '').replace(/@[\p{L}\p{N}_-]*$/u, '');
-            this.$nextTick(() => this.$refs.prompt?.focus());
+            if (item.folder) {
+                this.prompt = (this.prompt || '').replace(/@[^\n@]{0,40}$/u, '@' + item.folder.label + ' ');
+            } else {
+                this.chooseAgent(item.id);
+                this.prompt = (this.prompt || '').replace(/@[^\n@]{0,40}$/u, '');
+            }
+            // The caret after the mention, not at the start: what is typed next follows it (24/11, « @Essai Portia »
+            // went to the end of the message).
+            // Picked with the mouse, $refs is the list's, not the composer's: the composer keeps the focus, find it there.
+            const input = this.$refs.prompt || document.activeElement?.closest?.('x-composer-input');
+            this.$nextTick(() => {
+                if (input?.setValueAndFocus) input.setValueAndFocus(this.prompt);
+                else input?.focus();
+                // Once the click is over, the caret at the end again.
+                setTimeout(() => input?.caretToEnd?.(), 120);
+            });
         },
 
         /** Le menu Agent du composeur (25/09) : les modes permis, à choisir plutôt qu'à faire défiler. */
