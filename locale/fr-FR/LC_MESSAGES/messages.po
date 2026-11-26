@@ -52807,6 +52807,48 @@ msgstr "Seulement les personnes ci-dessus"
 msgid "Only the people listed above can open it."
 msgstr "Seules les personnes listées ci-dessus peuvent l’ouvrir."
 
+msgid "No one else sees this team yet. Add its members."
+msgstr "Personne d’autre ne voit encore cette équipe. Ajoutez ses membres."
+
+# Microsoft : interrupteurs dans l'admin (22/10).
+msgid "Provider is disabled"
+msgstr "Le fournisseur est désactivé"
+
+msgid "Each switch is saved as shown. Turning one off no longer comes back on at the next save."
+msgstr "Chaque interrupteur est enregistré tel quel. En couper un ne le rallume plus à l'enregistrement suivant."
+
+msgid "Microsoft sign-in"
+msgstr "Connexion Microsoft"
+
+msgid "People of the organization sign in with their Microsoft account."
+msgstr "Les personnes de l'organisation se connectent avec leur compte Microsoft."
+
+msgid "Button on the sign-in page"
+msgstr "Bouton sur la page de connexion"
+
+msgid "Shows “Continue with Microsoft” on sign-in, sign-up and in the account."
+msgstr "Affiche « Continuer avec Microsoft » sur la connexion, l'inscription et dans le compte."
+
+msgid "Browsing and import of the authorized SharePoint sites. Needs the three apps."
+msgstr "Parcours et import des sites SharePoint autorisés. Demande les trois apps."
+
+msgctxt "heading"
+msgid "Turn Microsoft sign-in off?"
+msgstr "Couper la connexion Microsoft ?"
+
+msgid ":count account(s) can only sign in with Microsoft. They will no longer be able to sign in."
+msgstr ":count compte(s) ne peuvent se connecter qu'avec Microsoft. Ils ne pourront plus se connecter."
+
+msgctxt "button"
+msgid "Turn off and save"
+msgstr "Couper et enregistrer"
+
+msgid "The Microsoft sign-in app needs its Application (client) ID."
+msgstr "L'app de connexion Microsoft a besoin de son Application (client) ID."
+
+msgid "Set a password on your account before turning Microsoft sign-in off."
+msgstr "Ajoutez un mot de passe à votre compte avant de couper la connexion Microsoft."
+
 msgid "On your computer"
 msgstr "Sur votre ordinateur"
 
@@ -52962,7 +53004,6 @@ msgstr "Seuls les premiers fichiers sont affichés."
 
 msgid "Only you see this folder: it is on your computer. Ask the Chat of the project to read or write in it."
 msgstr "Vous seul voyez ce dossier : il est sur votre ordinateur. Demandez au Chat du projet d’y lire ou d’y écrire."
-
 
 msgid "An Agent or a folder"
 msgstr "Un Agent ou un dossier"
