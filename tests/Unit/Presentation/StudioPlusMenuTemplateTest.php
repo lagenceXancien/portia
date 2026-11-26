@@ -58,6 +58,7 @@ final class StudioPlusMenuTemplateTest extends TestCase
         self::assertSame(1, substr_count($html, 'data-testid="studio-plus-button"'));
         $menu = $this->menu($html);
         self::assertStringContainsString('>For this creation<', $menu);
+        self::assertStringContainsString('x-show="true || false"', $menu);
         self::assertStringContainsString('data-testid="studio-plus-project"', $menu);
         // No zone, no project style, no rendering style in Music.
         self::assertStringNotContainsString('data-testid="studio-plus-project-style"', $menu);
@@ -75,6 +76,8 @@ final class StudioPlusMenuTemplateTest extends TestCase
         self::assertStringContainsString('data-testid="studio-plus-style"', $menu);
         self::assertStringContainsString("openStyles('tl-studio-styles')", $menu);
         self::assertStringContainsString("modal.open('tl-studio-options')", $menu);
+        // No project here: the « For this creation » heading shows only where styles are on.
+        self::assertStringContainsString('x-show="false || stylesEnabled()"', $menu);
         self::assertStringNotContainsString("openParam === 'style'", $html, 'no second Style chip beside the « + »');
     }
 
