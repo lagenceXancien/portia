@@ -35385,6 +35385,12 @@ msgstr "Écrivez une invite"
 msgid "Add: :label"
 msgstr "Ajoutez : :label"
 
+msgid "Keep :count references at most"
+msgstr "Gardez :count références au plus"
+
+msgid "Use key frames or references, not both"
+msgstr "Utilisez les images clés ou les références, pas les deux"
+
 msgid "Backdrop"
 msgstr "Fond"
 
@@ -38594,6 +38600,18 @@ msgstr "Autres"
 
 msgid "Refs"
 msgstr "Réfs"
+
+msgid "Refs :count"
+msgstr "Réfs :count"
+
+msgid "No refs"
+msgstr "Sans réf."
+
+msgid "Previous versions (:n)"
+msgstr "Versions précédentes (:n)"
+
+msgid "Pinned models"
+msgstr "Modèles épinglés"
 
 msgid "Created with :model, which is no longer available. Its settings carry over to :chosen."
 msgstr "Créée avec :model, qui n’est plus proposé. Les réglages sont repris avec :chosen."
@@ -48976,6 +48994,33 @@ msgstr "Chaque semaine à partir du :date"
 msgid "Every month from :date"
 msgstr "Chaque mois à partir du :date"
 
+msgid "This model accepts :n references: only the first :n will be sent."
+msgstr "Ce modèle accepte :n références : seules les :n premières seront envoyées."
+
+msgid "This model accepts 1 reference: only the first will be sent."
+msgstr "Ce modèle accepte 1 référence : seule la première sera envoyée."
+
+msgid "This model uses no reference: they are kept for another model."
+msgstr "Ce modèle n’utilise pas de référence : elles sont gardées pour un autre modèle."
+
+msgid "The references of this generation were not kept."
+msgstr "Les références de cette génération n’ont pas été conservées."
+
+msgid "Source audio"
+msgstr "Audio source"
+
+msgid "Not sent"
+msgstr "Non envoyée"
+
+msgid "This model accepts 1 reference: this one will not be sent, it is kept for another model."
+msgstr "Ce modèle accepte 1 référence : celle-ci ne sera pas envoyée, elle est gardée pour un autre modèle."
+
+msgid "This model accepts :n references: this one will not be sent, it is kept for another model."
+msgstr "Ce modèle accepte :n références : celle-ci ne sera pas envoyée, elle est gardée pour un autre modèle."
+
+msgid "This model does not use this reference: it is kept for another model."
+msgstr "Ce modèle n’utilise pas cette référence : elle est gardée pour un autre modèle."
+
 msgctxt "heading"
 msgid "Remove the block"
 msgstr "Retirer le bloc"
@@ -51375,6 +51420,34 @@ msgstr "Écrire un texte"
 msgid "Create music"
 msgstr "Créer une musique"
 
+#: resources/assets/js/app/generation-notice.js
+msgid "Image ready"
+msgstr "Image prête"
+
+#: resources/assets/js/app/generation-notice.js
+msgid "Image did not complete"
+msgstr "L'image n'a pas abouti"
+
+#: resources/assets/js/app/generation-notice.js
+msgid "Video ready"
+msgstr "Vidéo prête"
+
+#: resources/assets/js/app/generation-notice.js
+msgid "Video did not complete"
+msgstr "La vidéo n'a pas abouti"
+
+#: resources/assets/js/app/generation-notice.js
+msgid "Creation ready"
+msgstr "Création prête"
+
+#: resources/assets/js/app/generation-notice.js
+msgid "Creation did not complete"
+msgstr "La création n'a pas abouti"
+
+#: resources/assets/js/app/generation-notice.js
+msgid "Elapsed: :time"
+msgstr "Écoulé : :time"
+
 msgid "The ownership is handed over."
 msgstr "La propriété est transférée."
 
@@ -52919,6 +52992,101 @@ msgstr "Dossier ajouté"
 msgid "Filter the folders"
 msgstr "Filtrer les dossiers"
 
+# Studios : fenêtre « Choisir un modèle », Design V2 (25/11).
+msgid "Up to :count images"
+msgstr "Jusqu'à :count images"
+
+msgid "Up to :count reference files"
+msgstr "Jusqu'à :count fichiers de référence"
+
+msgid "From a video"
+msgstr "Depuis une vidéo"
+
+msgid "From an image"
+msgstr "Depuis une image"
+
+msgid "Sound included"
+msgstr "Son intégré"
+
+msgid "Up to :count s"
+msgstr "Jusqu'à :count s"
+
+msgid "Up to 4K"
+msgstr "Jusqu'en 4K"
+
+msgid "Brush editing"
+msgstr "Retouche au pinceau"
+
+msgid "From a text"
+msgstr "Depuis un texte"
+
+msgid "With references"
+msgstr "Avec des références"
+
+msgid "With sound"
+msgstr "Avec le son"
+
+msgid "A text"
+msgstr "Un texte"
+
+msgid "A text, then up to :count files (:kinds)"
+msgstr "Un texte, puis jusqu'à :count fichiers (:kinds)"
+
+msgid "Up to :count seconds"
+msgstr "Jusqu'à :count secondes"
+
+msgid "1 previous version"
+msgstr "1 version précédente"
+
+msgid ":n previous versions"
+msgstr ":n versions précédentes"
+
+msgid ":count models"
+msgstr ":count modèles"
+
+msgid "Search a model or a maker"
+msgstr "Rechercher un modèle ou une marque"
+
+msgid "No model matches. Try another word or filter."
+msgstr "Aucun modèle ne correspond. Essayez un autre mot ou un autre filtre."
+
+msgid "Model preview"
+msgstr "Aperçu du modèle"
+
+msgid "Accepts"
+msgstr "Accepte"
+
+msgid "made with the picture"
+msgstr "créé avec l'image"
+
+msgid "from"
+msgstr "dès"
+
+msgid "Choose :name"
+msgstr "Choisir :name"
+
+msgid "See the plans"
+msgstr "Voir les forfaits"
+
+msgid "The owner of the workspace can change the plan to add it."
+msgstr "Le propriétaire de l'espace peut changer de forfait pour l'ajouter."
+
+msgid "Shown first in the studios' model window, three at most per studio"
+msgstr "Affiché en tête de la fenêtre des modèles des studios, trois au plus par studio"
+
+# Studios : fenêtre « Choisir un modèle », Design V2 (25/11).
+msgid "A text, or a text and an image"
+msgstr "Un texte, ou un texte et une image"
+
+msgid "A text, then up to :count images"
+msgstr "Un texte, puis jusqu'à :count images"
+
+# Studios : fenêtre « Choisir un modèle », Design V2 (25/11).
+msgid "1 other version"
+msgstr "1 autre version"
+
+msgid ":n other versions"
+msgstr ":n autres versions"
 msgid "Folder access"
 msgstr "Accès au dossier"
 
