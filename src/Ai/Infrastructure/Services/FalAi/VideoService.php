@@ -304,6 +304,7 @@ class VideoService implements VideoServiceInterface
             throw new DomainException('The source audio couldn’t be prepared.');
         }
 
+        $mediaCount = 0;
         foreach ($card['config']['media_inputs'] ?? [] as $input) {
             $urls = $this->resolveMediaInputUrls(
                 $params,
@@ -320,6 +321,7 @@ class VideoService implements VideoServiceInterface
             }
 
             $this->assignMediaUrls($body, $urls, $input);
+            $mediaCount += count($urls);
 
             if (isset($input['endpoint'])) {
                 $endpoint = $input['endpoint'];
@@ -336,6 +338,8 @@ class VideoService implements VideoServiceInterface
             $body[$referenceImageField] = $body[$startField];
             unset($body[$startField]);
         }
+
+        $this->assertMediaInputsFit($card['config'], $count ?? 0, $mediaCount);
 
         if ($workspace && $user) {
             $voiceId = $this->klingVoiceService->resolveVoiceId($card, $params, $workspace, $user);
@@ -391,6 +395,29 @@ class VideoService implements VideoServiceInterface
         }
 
         return $frameType === '' ? 'auto' : $frameType;
+    }
+
+    /**
+     * What a card's references endpoint refuses, said before the call (09/11).
+     *
+     * MiniMax H3 takes 9 images, 3 videos and 3 sounds but 12 files in all, and
+     * its references endpoint has no start or end frame: fal would reject the
+     * first and silently drop the second.
+     */
+    private function assertMediaInputsFit(array $config, int $frameCount, int $mediaCount): void
+    {
+        $limit = $config['media_inputs_limit'] ?? null;
+        if ($limit !== null && $mediaCount > (int) $limit) {
+            throw new DomainException(
+                sprintf('This model takes at most %d reference files in all.', (int) $limit)
+            );
+        }
+
+        if ($frameCount > 0 && $mediaCount > 0 && ($config['frames']['excludes_media_inputs'] ?? false)) {
+            throw new DomainException(
+                'This model can’t combine key frames with references: keep one or the other.'
+            );
+        }
     }
 
     private function hasReferenceMedia(array $params, array $card, array $framesConfig): bool
@@ -744,9 +771,8 @@ class VideoService implements VideoServiceInterface
             );
         }
 
-        if (isset($params[$key])) {
-            $urls = array_merge($urls, $this->normalizeUrlList($params[$key]));
-        }
+        // No `$params[$key]` branch: a URL a client puts on the input key was never checked against
+        // a workspace. Inputs are uploads (`media_<key>`) or the server-resolved source above (R-A1).
 
         return array_slice(array_values(array_unique($urls)), 0, $limit);
     }
