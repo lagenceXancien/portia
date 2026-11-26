@@ -352,6 +352,17 @@ export class ComposerInputElement extends HTMLElement {
     /** Put the caret at the end of what is written (after a mention picked with the mouse, 25/11). */
     caretToEnd() {
         this._editor?.update(() => this._lex.$getRoot().selectEnd());
+        // The page's own caret too: without the window's focus the editor keeps its selection to itself, and
+        // the next letters went at the start (25/11).
+        const editable = this._editable;
+        const selection = window.getSelection?.();
+        if (editable && selection) {
+            const range = document.createRange();
+            range.selectNodeContents(editable);
+            range.collapse(false);
+            selection.removeAllRanges();
+            selection.addRange(range);
+        }
     }
 
     /** Replace the content and leave the caret at the end. */
