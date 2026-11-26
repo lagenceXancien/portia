@@ -29,6 +29,7 @@ use User\Application\Commands\UpdatePasswordCommand;
 use User\Domain\Entities\UserEntity;
 use User\Domain\Events\UserPasswordUpdatedEvent;
 use User\Domain\Exceptions\EmailTakenException;
+use User\Domain\Repositories\AdminRoleRepositoryInterface;
 use User\Domain\Repositories\UserRepositoryInterface;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\Password;
@@ -215,6 +216,7 @@ final class SignupAndPasswordChangeTest extends TestCase
             $this->createStub(AffiliateRepositoryInterface::class),
             $this->createStub(EventDispatcherInterface::class),
             $checker,
+            $this->createStub(AdminRoleRepositoryInterface::class),
         );
         $dispatcher = $this->createMock(Dispatcher::class);
         $dispatcher->method('dispatch')->willReturnCallback(static function (object $command) use ($handler): mixed {

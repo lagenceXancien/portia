@@ -7,42 +7,22 @@ namespace Presentation\RequestHandlers\App\Workspace;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use Presentation\Response\RedirectResponse;
-use Presentation\Response\ViewResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use Presentation\AccessControls\Permission;
-use Presentation\AccessControls\WorkspaceAccessControl;
-use Rag\Application\Services\WorkspaceKnowledgePolicyService;
-use User\Domain\Entities\UserEntity;
-use Workspace\Domain\Entities\WorkspaceEntity;
 
+/**
+ * The Microsoft 365 setup moved into AX Brain › Settings (lot 1). The old
+ * address stays for bookmarks and for the Microsoft callbacks, which come
+ * back here with their outcome in the query string.
+ */
 #[Route(path: '/microsoft', method: RequestMethod::GET)]
-final class MicrosoftWorkspaceView extends WorkspaceView implements
-    RequestHandlerInterface
+final class MicrosoftWorkspaceView extends WorkspaceView implements RequestHandlerInterface
 {
-    public function __construct(
-        private WorkspaceAccessControl $access,
-        private WorkspaceKnowledgePolicyService $policy,
-    ) {}
-
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        /** @var UserEntity $actor */
-        $actor = $request->getAttribute(UserEntity::class);
-        /** @var WorkspaceEntity $workspace */
-        $workspace = $request->getAttribute(WorkspaceEntity::class);
+        $query = $request->getUri()->getQuery();
 
-        $this->access->denyUnlessGranted(Permission::WORKSPACE_OWNER, $actor, $workspace);
-
-        if ($workspace->isPersonal()) {
-            return new RedirectResponse('/app/workspace?knowledge=personal-unavailable');
-        }
-
-        if ($this->policy->workspaceReason($workspace) !== null) {
-            return new RedirectResponse('/app/workspace?knowledge=unavailable#microsoft-365');
-        }
-
-        return new ViewResponse('/templates/app/workspace/microsoft-setup.twig');
+        return new RedirectResponse('/app/workspace/ax-brain' . ($query === '' ? '' : '?' . $query));
     }
 }

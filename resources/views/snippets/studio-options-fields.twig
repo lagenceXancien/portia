@@ -107,7 +107,7 @@
 					</div>
 
 					<span class="flex absolute bottom-2 flex-col px-1.5 py-0.5 text-xs font-semibold rounded pointer-events-none start-2 bg-main/90 text-content">
-						<span x-text="item.positionLabel || (slot.orderable ? (slot.referenceTag ? `@${slot.referenceTag}${index + 1}` : `${index + 1}`) : slot.shortLabel)"></span>
+						<span x-text="item.positionLabel || (slot.referenceTag ? `@${slot.referenceTag}${index + 1}` : (slot.orderable ? `${index + 1}` : slot.shortLabel))"></span>
 
 						<template x-if="item.held">
 							<span class="whitespace-nowrap" role="note" :aria-label="referenceHeldReason(slot)">{{ __('Not sent') }}</span>

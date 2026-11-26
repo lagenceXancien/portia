@@ -15,6 +15,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use User\Application\Commands\ReadUserCommand;
 use User\Domain\Exceptions\UserNotFoundException;
+use User\Domain\Repositories\AdminRoleRepositoryInterface;
 
 #[Route(path: '/users/[uuid:id]', method: RequestMethod::GET)]
 #[Route(path: '/users/new', method: RequestMethod::GET)]
@@ -22,7 +23,8 @@ class UserRequestHandler extends AbstractAdminViewRequestHandler implements
     RequestHandlerInterface
 {
     public function __construct(
-        private Dispatcher $dispatcher
+        private Dispatcher $dispatcher,
+        private ?AdminRoleRepositoryInterface $roles = null,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -44,6 +46,12 @@ class UserRequestHandler extends AbstractAdminViewRequestHandler implements
                 $user,
                 ['workspace', 'affiliate', 'ref']
             );
+        }
+
+        // The choices of the « Back-office access » field (admin roles, lot 3).
+        $data['admin_roles'] = [];
+        foreach ($this->roles?->all() ?? [] as $role) {
+            $data['admin_roles'][] = ['id' => (string) $role->getId(), 'name' => $role->getName()];
         }
 
         return new ViewResponse(

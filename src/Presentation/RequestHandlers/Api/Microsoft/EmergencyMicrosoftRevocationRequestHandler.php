@@ -22,7 +22,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 
 #[Route(path: '/emergency-revocations', method: RequestMethod::POST)]
 final class EmergencyMicrosoftRevocationRequestHandler extends MicrosoftWorkspaceApi implements
@@ -95,7 +95,7 @@ final class EmergencyMicrosoftRevocationRequestHandler extends MicrosoftWorkspac
             in_array($payload->scope, ['identity', 'platform'], true)
             && $targetId !== null
         ) {
-            if ($payload->scope === 'platform' && $actor->getRole() !== Role::ADMIN) {
+            if ($payload->scope === 'platform' && !$actor->canAdmin(AdminPermission::SETTINGS_SECRETS)) {
                 throw new HttpException(statusCode: StatusCode::FORBIDDEN);
             }
             $identity = $this->identities->findForWorkspaceAndId(

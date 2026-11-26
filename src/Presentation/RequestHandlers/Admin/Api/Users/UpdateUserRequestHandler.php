@@ -17,6 +17,8 @@ use Presentation\Resources\Admin\Api\UserResource;
 use Presentation\Validation\ValidationException;
 use Presentation\Validation\Validator;
 use User\Application\Commands\UpdateUserCommand;
+use User\Domain\Exceptions\AdminRoleNotFoundException;
+use User\Domain\Exceptions\AdminRoleRequiredException;
 use User\Domain\Exceptions\UserNotFoundException;
 use User\Domain\ValueObjects\Role;
 use User\Domain\ValueObjects\Status;
@@ -37,6 +39,7 @@ class UpdateUserRequestHandler extends UserApi implements
         private Validator $validator,
         private Dispatcher $dispatcher,
         private ?SecurityAuditTrail $audit = null,
+        private ?BackOfficeAccessCheck $access = null,
     ) {
     }
 
@@ -82,9 +85,11 @@ class UpdateUserRequestHandler extends UserApi implements
             $cmd->setStatus((int) $payload->status);
         }
 
-        if (property_exists($payload, 'role')) {
-            $cmd->setRole((int) $payload->role);
-        }
+        $this->readBackOfficeAccess($cmd, $payload);
+
+        // The guardrails of the admin roles (lot 3): roles.manage, own role, last super administrator.
+        $actor = $this->actorOf($request);
+        $change = $this->access?->before($actor, (string) $request->getAttribute('id'), $payload);
 
         try {
             $user = $this->dispatcher->dispatch($cmd);
@@ -93,14 +98,19 @@ class UpdateUserRequestHandler extends UserApi implements
                 param: 'id',
                 previous: $th
             );
+        } catch (AdminRoleNotFoundException | AdminRoleRequiredException $th) {
+            throw $this->adminRoleRefused($th);
+        }
+
+        if ($change !== null) {
+            $this->access?->after($actor, $user, $change[1]);
         }
 
         if (
             property_exists($payload, 'role')
+            || property_exists($payload, 'admin_role_id')
             || property_exists($payload, 'status')
         ) {
-            /** @var UserEntity|null $actor */
-            $actor = $request->getAttribute(UserEntity::class);
             $this->audit?->recordBestEffort(
                 'admin.account_change',
                 'success',
@@ -115,6 +125,8 @@ class UpdateUserRequestHandler extends UserApi implements
                     'new_role' => property_exists($payload, 'role')
                         ? (int) $payload->role
                         : null,
+                    'admin_role_changed' => property_exists($payload, 'admin_role_id'),
+                    'new_admin_role_id' => $user->getAdminRole()?->getId()->getValue()->toString(),
                     'new_status' => property_exists($payload, 'status')
                         ? (int) $payload->status
                         : null,
@@ -125,6 +137,20 @@ class UpdateUserRequestHandler extends UserApi implements
         return new JsonResponse(
             new UserResource($user, ['workspace'])
         );
+    }
+
+    /** The ADMIN flag and the back-office role travel together (admin roles, lot 1). */
+    private function readBackOfficeAccess(UpdateUserCommand $cmd, object $payload): void
+    {
+        // The role names the access when it is sent; the flag then follows it (lot 3).
+        if (property_exists($payload, 'admin_role_id')) {
+            $cmd->setAdminRoleId($payload->admin_role_id ?: null);
+            return;
+        }
+
+        if (property_exists($payload, 'role')) {
+            $cmd->setRole((int) $payload->role);
+        }
     }
 
     /**
@@ -146,7 +172,8 @@ class UpdateUserRequestHandler extends UserApi implements
             'role' => 'integer|in:' . implode(",", array_map(
                 fn(Role $type) => $type->value,
                 Role::cases()
-            ))
+            )),
+            'admin_role_id' => 'nullable|uuid',
         ]);
     }
 }
