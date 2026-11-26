@@ -11015,6 +11015,8 @@
                         "prompt_length": null,
                         "negative_prompt": false,
                         "frames": {
+                            "endpoint": "/fal-ai/veo3.1/fast/reference-to-video",
+                            "endpoint_reference": "/fal-ai/veo3.1/fast/reference-to-video",
                             "endpoint_1": "/fal-ai/veo3.1/fast/image-to-video",
                             "endpoint_2": "/fal-ai/veo3.1/fast/first-last-frame-to-video",
                             "required": false,
