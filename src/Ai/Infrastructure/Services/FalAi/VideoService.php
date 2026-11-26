@@ -7,6 +7,7 @@ namespace Ai\Infrastructure\Services\FalAi;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\Entities\VideoEntity;
 use Ai\Domain\Exceptions\DomainException;
+use Ai\Domain\Exceptions\FrameLimitExceededException;
 use Ai\Domain\Exceptions\InsufficientCreditsException;
 use Ai\Domain\ValueObjects\RequestParams;
 use Ai\Domain\ValueObjects\State;
@@ -60,6 +61,14 @@ class VideoService implements VideoServiceInterface
         $card = $this->models[$model->value] ?? null;
         if (!$card) {
             throw new DomainException('Unsupported model: ' . $model->value);
+        }
+
+        // Refused before the reservation: nothing is held for a request that cannot run.
+        if (isset($card['config']['frames'])) {
+            $this->assertWithinFrameLimit(
+                $this->countFrames($params),
+                (int) ($card['config']['frames']['limit'] ?? 1)
+            );
         }
 
         $requiresPrompt = ($card['config']['prompt'] ?? true) !== false;
@@ -244,10 +253,7 @@ class VideoService implements VideoServiceInterface
 
             if ($frameUrls) {
                 $count = count($frameUrls);
-                if ($count > $limit) {
-                    $count = $limit;
-                    $frameUrls = array_slice($frameUrls, 0, $limit);
-                }
+                $this->assertWithinFrameLimit($count, $limit);
 
                 foreach ($frameUrls as $url) {
                     $urls[] = $url;
@@ -256,10 +262,7 @@ class VideoService implements VideoServiceInterface
                 }
             } else {
                 $count = count($params['frames']);
-                if ($count > $limit) {
-                    $count = $limit;
-                    $params['frames'] = array_slice($params['frames'], 0, $limit);
-                }
+                $this->assertWithinFrameLimit($count, $limit);
 
                 /** @var UploadedFileInterface $frame */
                 foreach ($params['frames'] as $frame) {
@@ -438,6 +441,17 @@ class VideoService implements VideoServiceInterface
         }
 
         return false;
+    }
+
+    /**
+     * Extra frames used to be cut off silently while the generation was still
+     * charged; the card says how many it takes, so more is refused.
+     */
+    private function assertWithinFrameLimit(int $count, int $limit): void
+    {
+        if ($count > $limit) {
+            throw new FrameLimitExceededException($count, $limit);
+        }
     }
 
     private function countFrames(array $params): int
