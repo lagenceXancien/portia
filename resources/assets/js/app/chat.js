@@ -451,12 +451,12 @@ export function chat() {
             }
             // The caret after the mention, not at the start: what is typed next follows it (24/11, « @Essai Portia »
             // went to the end of the message).
+            // Picked with the mouse, $refs is the list's, not the composer's: the composer keeps the focus, find it there.
+            const input = this.$refs.prompt || document.activeElement?.closest?.('x-composer-input');
             this.$nextTick(() => {
-                const input = this.$refs.prompt;
                 if (input?.setValueAndFocus) input.setValueAndFocus(this.prompt);
                 else input?.focus();
-                // Picked with the mouse, the editor put its old caret back after the focus: once more, at the end.
-                // A click's own end (the menu leaving the page) puts it back at the start: after it, once more.
+                // Once the click is over, the caret at the end again.
                 setTimeout(() => input?.caretToEnd?.(), 120);
             });
         },
