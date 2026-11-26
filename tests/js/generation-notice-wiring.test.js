@@ -107,6 +107,19 @@ describe('the watcher stops', () => {
     });
 });
 
+describe('the watcher reads the right library', () => {
+    it('follows a video on the videos endpoint, and says the video is ready', async () => {
+        vi.useFakeTimers();
+        get.mockResolvedValue(respond({ id: 'v9', object: 'video', state: DONE }));
+
+        notice.watchGenerations([{ id: 'v9', object: 'video', state: RUNNING }]);
+        await vi.advanceTimersByTimeAsync(10000);
+
+        expect(get).toHaveBeenCalledWith('/library/videos/v9', {}, { errorHandler: false });
+        expect(notifications.map(n => n.title)).toEqual(['Video ready']);
+    });
+});
+
 describe('a batch is followed with the Créations tab closed', () => {
     it('showBatch hands the running items to the watcher', async () => {
         vi.useFakeTimers();
