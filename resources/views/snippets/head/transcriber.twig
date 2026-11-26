@@ -1,89 +1,148 @@
-{# Extra "…" entries for the transcriber head bar. The old in-document dropdowns
-   (download formats, Avatawork's transcription actions, work folders, editor)
-   flatten into this menu. #}
-<li>
-	<a :href="item.input_file.url" target="_blank" download class="menu-item" @click="closeMenu()">
-		<i class="ti ti-music"></i>
-		{{ p__('button', 'Download file') }}
-	</a>
-</li>
+{# The transcriber's "…" menu (one menu per zone, Yves 24/11): the usual gestures first, then sub-menus with a way
+   back, as the project's « Create » (#599). The old in-document dropdowns (download formats, transcription actions,
+   work folders, editor) and the transcript panel live here; the one main button is in head/transcriber-buttons.twig. #}
+{% set sub = 'flex items-center gap-2 w-full menu-item' %}
+{% set back = 'menu-item font-semibold' %}
+<li x-data="{ sub: null }">
+	<ul x-show="!sub">
+		<template x-if="kind() === 'meeting'">
+			<li>
+				<button type="button" class="menu-item" data-testid="transcriber-menu-panel" @click="closeMenu(); toggleMeetingPanel()">
+					<i class="ti ti-layout-sidebar-right"></i>
+					<span x-text="meetingPanelOpen ? `{{ p__('button', 'Hide the transcript')|e('js') }}` : `{{ p__('button', 'Show the transcript')|e('js') }}`"></span>
+				</button>
+			</li>
+		</template>
+		<li>
+			<button type="button" class="menu-item" @click="closeMenu(); openWorkFolderLinkModal(item)">
+				<i class="ti ti-folders"></i>
+				{{ p__('button', 'File in a project') }}
+			</button>
+		</li>
+		<li class="my-1 border-t border-line-super-dimmed" role="presentation"></li>
+		<template x-if="kind() === 'meeting'">
+			<li><button type="button" class="{{ sub }}" aria-haspopup="menu" @click.stop="sub = 'report'" data-testid="transcriber-menu-report"><i class="ti ti-file-text"></i>{{ p__('heading', 'Meeting report') }}<i class="ti ti-chevron-right ms-auto opacity-60"></i></button></li>
+		</template>
+		<li><button type="button" class="{{ sub }}" aria-haspopup="menu" @click.stop="sub = 'transcript'" data-testid="transcriber-menu-transcript"><i class="ti ti-text-recognition"></i>{{ __('Transcript') }}<i class="ti ti-chevron-right ms-auto opacity-60"></i></button></li>
+		<li><button type="button" class="{{ sub }}" aria-haspopup="menu" @click.stop="sub = 'download'" data-testid="transcriber-menu-download"><i class="ti ti-download"></i>{{ p__('heading', 'Download') }}<i class="ti ti-chevron-right ms-auto opacity-60"></i></button></li>
+		<li><button type="button" class="{{ sub }}" aria-haspopup="menu" @click.stop="sub = 'this'" data-testid="transcriber-menu-this"><i class="ti ti-microphone"></i>{{ p__('heading', 'This recording') }}<i class="ti ti-chevron-right ms-auto opacity-60"></i></button></li>
+	</ul>
 
-<li>
-	<button type="button" class="menu-item" @click="closeMenu(); download(item, 'vtt')">
-		<span class="text-xs text-content-super-dimmed">.vtt</span>
-		{{ p__('button', 'WebVTT') }}
-	</button>
-</li>
+	<ul x-show="sub === 'report'" x-cloak>
+		<li><button type="button" class="{{ back }}" @click.stop="sub = null"><i class="ti ti-chevron-left"></i>{{ p__('heading', 'Meeting report') }}</button></li>
+		<template x-if="report">
+			<li>
+				<button type="button" class="menu-item" @click="closeMenu(); window.modal.open('rewrite-report-modal')">
+					<i class="ti ti-refresh"></i>
+					{{ p__('button', 'Write the report again') }}
+				</button>
+			</li>
+		</template>
+		<li>
+			<button type="button" class="menu-item" @click="closeMenu(); runTranscriptionAction(item, 'follow_up_email')" :disabled="activeTranscriptionAction !== null" :processing="activeTranscriptionAction === 'follow_up_email'">
+				{% include "/snippets/spinner.twig" with { size: '16px' } %}
+				<i class="ti ti-mail-forward" x-show="activeTranscriptionAction !== 'follow_up_email'"></i>
+				{{ p__('button', 'Follow-up email') }}
+			</button>
+		</li>
+		<li>
+			<button type="button" class="menu-item" @click="closeMenu(); openWorkFolderMemoryModal(item)" :processing="isSavingWorkFolderMemory">
+				{% include "/snippets/spinner.twig" with { size: '16px' } %}
+				<i class="ti ti-notes" x-show="!isSavingWorkFolderMemory"></i>
+				{{ p__('button', 'Summarize for the project') }}
+			</button>
+		</li>
+	</ul>
 
-<li>
-	<button type="button" class="menu-item" @click="closeMenu(); download(item, 'srt')">
-		<span class="text-xs text-content-super-dimmed">.srt</span>
-		{{ p__('button', 'SRT') }}
-	</button>
-</li>
+	<ul x-show="sub === 'transcript'" x-cloak>
+		<li><button type="button" class="{{ back }}" @click.stop="sub = null"><i class="ti ti-chevron-left"></i>{{ __('Transcript') }}</button></li>
+		{% for action in [
+			{key: 'summary', icon: 'ti-notes', label: p__('button', 'Summarize')},
+			{key: 'action_items', icon: 'ti-list-check', label: p__('button', 'Action items')},
+			{key: 'meeting_notes', icon: 'ti-clipboard-text', label: p__('button', 'Minutes')},
+			{key: 'follow_up_email', icon: 'ti-mail-forward', label: p__('button', 'Follow-up email')},
+		] %}
+			{# A meeting shows these in its report and its Actions tab (30/10). #}
+			<li x-show="kind() !== 'meeting'">
+				<button type="button" class="menu-item" @click="closeMenu(); runTranscriptionAction(item, '{{ action.key }}')" :disabled="activeTranscriptionAction !== null" :processing="activeTranscriptionAction === '{{ action.key }}'">
+					{% include "/snippets/spinner.twig" with { size: '16px' } %}
+					<i class="ti {{ action.icon }}" x-show="activeTranscriptionAction !== '{{ action.key }}'"></i>
+					{{ action.label }}
+				</button>
+			</li>
+		{% endfor %}
+		<template x-if="kind() === 'dictation'">
+			<li>
+				<button type="button" class="menu-item" @click="closeMenu(); runTranscriptionAction(item, 'clean_text')" :disabled="activeTranscriptionAction !== null" :processing="activeTranscriptionAction === 'clean_text'">
+					{% include "/snippets/spinner.twig" with { size: '16px' } %}
+					<i class="ti ti-text-recognition" x-show="activeTranscriptionAction !== 'clean_text'"></i>
+					{{ p__('button', 'Clean text') }}
+				</button>
+			</li>
+		</template>
+		<li>
+			<button type="button" class="menu-item" @click="closeMenu(); openInEditor(item)" :disabled="isOpeningEditor">
+				<i class="ti ti-file-text-spark"></i>
+				{{ p__('button', 'Open the transcript in the editor') }}
+			</button>
+		</li>
+	</ul>
 
-<li>
-	<button type="button" class="menu-item" @click="closeMenu(); download(item, 'text')">
-		<span class="text-xs text-content-super-dimmed">.txt</span>
-		{{ p__('button', 'Text') }}
-	</button>
-</li>
+	<ul x-show="sub === 'download'" x-cloak>
+		<li><button type="button" class="{{ back }}" @click.stop="sub = null"><i class="ti ti-chevron-left"></i>{{ p__('heading', 'Download') }}</button></li>
+		<li>
+			<a :href="item.input_file.url" target="_blank" download class="menu-item" @click="closeMenu()">
+				<i class="ti ti-music"></i>
+				{{ p__('button', 'Download file') }}
+			</a>
+		</li>
+		{% for format in [
+			{key: 'vtt', label: p__('button', 'WebVTT')},
+			{key: 'srt', label: p__('button', 'SRT')},
+			{key: 'text', label: p__('button', 'Text'), ext: 'txt'},
+		] %}
+		<li>
+			<button type="button" class="menu-item" @click="closeMenu(); download(item, '{{ format.key }}')">
+				<span class="text-xs text-content-super-dimmed">.{{ format.ext|default(format.key) }}</span>
+				{{ format.label }}
+			</button>
+		</li>
+		{% endfor %}
+	</ul>
 
-<li><hr class="my-1 border-line-dimmed"></li>
-
-{% for action in [
-	{key: 'summary', icon: 'ti-notes', label: p__('button', 'Summarize'), not_meeting: true},
-	{key: 'action_items', icon: 'ti-list-check', label: p__('button', 'Action items'), not_meeting: true},
-	{key: 'meeting_notes', icon: 'ti-clipboard-text', label: p__('button', 'Minutes'), not_meeting: true},
-	{key: 'follow_up_email', icon: 'ti-mail-forward', label: p__('button', 'Follow-up email')},
-] %}
-	{# A meeting shows these in its report and its Actions tab (30/10). #}
-	<li{% if action.not_meeting|default(false) %} x-show="kind() !== 'meeting'"{% endif %}>
-		<button type="button" class="menu-item" @click="closeMenu(); runTranscriptionAction(item, '{{ action.key }}')" :disabled="activeTranscriptionAction !== null" :processing="activeTranscriptionAction === '{{ action.key }}'">
-			{% include "/snippets/spinner.twig" with { size: '16px' } %}
-			<i class="ti {{ action.icon }}" x-show="activeTranscriptionAction !== '{{ action.key }}'"></i>
-			{{ action.label }}
-		</button>
-	</li>
-{% endfor %}
-
-<template x-if="report">
-	<li>
-		<button type="button" class="menu-item" @click="closeMenu(); window.modal.open('rewrite-report-modal')">
-			<i class="ti ti-refresh"></i>
-			{{ p__('button', 'Write the report again') }}
-		</button>
-	</li>
-</template>
-
-<template x-if="kind() === 'dictation'">
-	<li>
-		<button type="button" class="menu-item" @click="closeMenu(); runTranscriptionAction(item, 'clean_text')" :disabled="activeTranscriptionAction !== null" :processing="activeTranscriptionAction === 'clean_text'">
-			{% include "/snippets/spinner.twig" with { size: '16px' } %}
-			<i class="ti ti-text-recognition" x-show="activeTranscriptionAction !== 'clean_text'"></i>
-			{{ p__('button', 'Clean text') }}
-		</button>
-	</li>
-</template>
-
-<li>
-	<button type="button" class="menu-item" @click="closeMenu(); openInEditor(item)" :disabled="isOpeningEditor">
-		<i class="ti ti-file-text-spark"></i>
-		{{ p__('button', 'Open the transcript in the editor') }}
-	</button>
-</li>
-
-<li>
-	<button type="button" class="menu-item" @click="closeMenu(); openWorkFolderLink(item)">
-		<i class="ti ti-folder"></i>
-		{{ p__('button', 'Link to a folder') }}
-	</button>
-</li>
-
-<li>
-	<button type="button" class="menu-item" @click="closeMenu(); openWorkFolderMemoryModal(item)" :processing="isSavingWorkFolderMemory">
-		{% include "/snippets/spinner.twig" with { size: '16px' } %}
-		<i class="ti ti-notes" x-show="!isSavingWorkFolderMemory"></i>
-		{{ p__('button', 'Summarize to memory') }}
-	</button>
+	<ul x-show="sub === 'this'" x-cloak>
+		<li><button type="button" class="{{ back }}" @click.stop="sub = null"><i class="ti ti-chevron-left"></i>{{ p__('heading', 'This recording') }}</button></li>
+		<li>
+			<button type="button" class="menu-item" @click="togglePane('details')">
+				<i class="ti ti-info-circle"></i>
+				{{ p__('button', 'Details') }}
+				<kbd dir="ltr" x-text="shortcuts.hint('toggle_panel')"></kbd>
+			</button>
+		</li>
+		<template x-if="canRename(menu)">
+			<li>
+				<button type="button" class="menu-item" @click="startRename(menu)">
+					<i class="ti ti-pencil"></i>
+					{{ p__('button', 'Rename') }}
+					<kbd dir="ltr" x-text="shortcuts.hint('item_rename')"></kbd>
+				</button>
+			</li>
+		</template>
+		<template x-if="!menu.is_temporary">
+			<li>
+				<button type="button" class="menu-item" @click="share(menu)">
+					<i class="ti ti-user-plus"></i>
+					{{ __('Share with the team') }}
+				</button>
+			</li>
+		</template>
+		<li>
+			<button type="button" class="menu-item" @click="openInNewTab(menu)">
+				<i class="ti ti-arrow-up-right"></i>
+				{{ p__('button', 'Open in new tab') }}
+				<kbd dir="ltr" x-text="shortcuts.hint('item_new_tab')"></kbd>
+			</button>
+		</li>
+		{% include "/snippets/head/item-tail.twig" %}
+	</ul>
 </li>

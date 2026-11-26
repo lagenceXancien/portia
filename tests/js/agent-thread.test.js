@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({ data: vi.fn(), post: vi.fn(), get: vi.fn(), st
 vi.mock('alpinejs', () => ({ default: { data: mocks.data, store: mocks.store } }));
 vi.mock('../../resources/assets/js/app/api.js', () => ({ default: { post: mocks.post, get: mocks.get } }));
 vi.mock('../../resources/assets/js/app/api', () => ({ default: { post: mocks.post, get: mocks.get } }));
-vi.mock('../../resources/assets/js/base/translate', () => ({ __: text => text }));
+vi.mock('../../resources/assets/js/base/translate', () => ({ __: text => text, p__: (context, text) => text }));
 
 import { agentThread } from '../../resources/assets/js/app/agent-thread.js';
 
@@ -34,6 +34,50 @@ describe('agent call card in a chat answer', () => {
         vi.stubGlobal('CustomEvent', class { constructor(type, init) { this.type = type; this.detail = init.detail; } });
     });
     afterEach(() => vi.unstubAllGlobals());
+
+    // Chat V2 (23/11): the calm card shows one gesture, the one the Agent waits for, and only to whom may make it.
+    it('offers the gesture the Agent waits for, and only to the person who may make it', () => {
+        const view = card({ status: 'started', mission_id: 'mis-1', agent: 'Rédactrice' });
+        view.missionId = 'mis-1';
+        const thread = { mission: { status: 'running' }, canAnswer: () => true, canSteer: () => true, resumable: () => true, planReady: () => false };
+        view.thread = () => thread;
+        const at = phase => { view.phase = () => phase; return view.cardAction(); };
+        expect(at('waiting_approval')).toBe('approve');
+        expect(at('waiting_user')).toBe('answer');
+        expect(at('waiting_budget')).toBe('credits');
+        expect(at('failed')).toBe('resume');
+        expect(at('running')).toBe(null);
+        expect(at('succeeded')).toBe(null);
+        // A project member who did not launch it reads « Waits for … to answer » and only sees « See ».
+        thread.canAnswer = () => false; thread.canSteer = () => false;
+        expect(at('waiting_user')).toBe(null);
+        expect(at('failed')).toBe(null);
+    });
+
+    it('keeps its details folded once the work runs, open while a decision is made right there', () => {
+        const view = card({ status: 'started', mission_id: 'mis-1', agent: 'Rédactrice' });
+        const thread = { planReady: () => false };
+        view.thread = () => thread;
+        expect(view.detailsOpen()).toBe(true); // not launched yet: the brief and Start stay in view
+        view.missionId = 'mis-1';
+        expect(view.detailsOpen()).toBe(false);
+        thread.planReady = () => true;
+        expect(view.detailsOpen()).toBe(true);
+        view.toggleDetails();
+        expect(view.detailsOpen()).toBe(false);
+    });
+
+    it('says in one line what it waits for, does, or how it ended', () => {
+        const view = card({ status: 'started', mission_id: 'mis-1', agent: 'Rédactrice' });
+        view.stateLine = () => '';
+        view.phase = () => 'succeeded';
+        expect(view.cardLine()).toBe('Done');
+        view.phase = () => 'failed';
+        expect(view.cardLine()).toBe('Did not finish');
+        view.stateLine = () => 'Waits for your answer to go on.';
+        expect(view.cardLine()).toBe('Waits for your answer to go on.');
+        expect(card({ status: 'started' }, { id: 'm-2' }).title()).toBe('Rédiger le rapport.');
+    });
 
     it('binds a work the chat already started to its message', async () => {
         const view = card({ status: 'started', mission_id: 'mis-1', agent: 'Rapports' });
@@ -148,11 +192,24 @@ describe('agent call card in a chat answer', () => {
 
     it('finds a launched work after its proposal expired', async () => {
         mocks.get.mockImplementation(url => url.startsWith('/missions/preparations/')
-            ? Promise.reject(new Error('gone'))
+            ? Promise.reject(Object.assign(new Error('gone'), { response: { status: 404 } }))
             : Promise.resolve({ data: { data: [{ id: 'mis-3', preparation_id: 'prep-3' }] } }));
         const view = card({ status: 'awaiting_confirmation', preparation_id: 'prep-3' });
         await view.resolve();
         expect(events).toContainEqual({ messageId: 'm-1', missionId: 'mis-3' });
+    });
+
+    it('tells a network failure apart from an expired proposal, and tries again', async () => {
+        mocks.get.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+        const view = card({ status: 'awaiting_confirmation', preparation_id: 'prep-4' });
+        await view.resolve();
+        expect(view.expired).toBe(false);
+        expect(view.phase()).toBe('load_failed');
+
+        mocks.get.mockResolvedValueOnce({ data: { id: 'prep-4', mission_id: null, status: 'active', credit_cap: 5 } });
+        view.loadFailed = false;
+        await view.resolve();
+        expect(view.pending).toBe(true);
     });
 });
 
@@ -275,6 +332,17 @@ describe('agent turn inside the conversation', () => {
 
         view.mission = { id: 'mission-1', status: 'reconciliation', execution_status: 'succeeded', error: 'usage_pending' };
         expect(view.isRunning()).toBe(false);
+    });
+
+    it('ends a check the engine refused for good, so it can be resumed (A.1.5)', () => {
+        const view = panel();
+        view.mission = { id: 'mission-1', status: 'reconciliation', execution_status: 'reconciliation', error: 'provider_resource_configuration_changed' };
+        expect(view.stalled()).toBe(true);
+        expect(view.isRunning()).toBe(false);
+        view.mission = { id: 'mission-1', status: 'reconciliation', error: 'anthropic_http_400' };
+        expect(view.stalled()).toBe(true);
+        view.mission = { id: 'mission-1', status: 'reconciliation', error: 'anthropic_http_503' };
+        expect(view.stalled()).toBe(false);
     });
 
     it('explains an unavailable agent instead of answering as a plain chat', () => {
@@ -778,6 +846,12 @@ describe('automation proposed in a chat answer', () => {
         expect(mocks.post).not.toHaveBeenCalled();
         expect(view.state()).toBe('To enable');
         expect(view.rhythm()).toContain('Every week');
+        // « En semaine » and « Une seule fois » had no label: the card showed nothing.
+        view.proposal = { ...proposal, every: 'weekdays' };
+        expect(view.rhythm()).toContain('Weekdays');
+        view.proposal = { ...proposal, every: 'once' };
+        expect(view.rhythm()).toContain('Once');
+        view.proposal = proposal;
         expect(view.budget).toBe(12);
 
         // Sans budget valable, rien ne s'active.
@@ -792,7 +866,7 @@ describe('automation proposed in a chat answer', () => {
         expect(path).toBe('/missions/schedules/sch-1/accept');
         expect(body.timezone).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
         expect(body.credit_cap).toBe(25);
-        expect(view.state()).toBe('Enabled');
+        expect(view.state()).toBe('Turned on');
     });
 });
 

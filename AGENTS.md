@@ -46,7 +46,7 @@ PHPStan runs at level 5 over `src/` but **excludes `src/Presentation`** entirely
 
 ## Architecture
 
-**Modular DDD.** Each module in `src/<Module>/` (Ai, Workspace, User, Billing, WorkFolder, ClientPresentation, AgentWork, Rag, Microsoft, Watch, …) has `Domain` (entities, value objects, repository interfaces), `Application` (use cases), `Infrastructure` (Doctrine repos, provider adapters). `src/Presentation` is the cross-cutting HTTP/UI adapter. Keep business rules in the owning module, not in handlers; the domain depends on interfaces, never on a provider SDK.
+**Modular DDD.** Each module in `src/<Module>/` (Ai, Workspace, User, Billing, WorkFolder, ClientPresentation, AgentWork, Rag, Microsoft, Mcp, Access, …) has `Domain` (entities, value objects, repository interfaces), `Application` (use cases), `Infrastructure` (Doctrine repos, provider adapters). `src/Presentation` is the cross-cutting HTTP/UI adapter. Keep business rules in the owning module, not in handlers; the domain depends on interfaces, never on a provider SDK.
 
 **Boot.** `bootstrap/autoload.php` → `bootstrap/container.php` (loads `.env`, validates security invariants — production refuses to boot with `DEBUG` on, cache off, short `JWT_TOKEN`, bad audit HMAC keyring or BYOK init failure) → `bootstrap/app.php` registers `config/providers.php` then runs module bootstrappers from `config/bootstrappers.php`. **Bootstrapper order is a real dependency**; moving one can break services another module needs at boot. A module not listed there is inactive (e.g. `Publication`). New services/listeners are registered in the module's bootstrapper.
 

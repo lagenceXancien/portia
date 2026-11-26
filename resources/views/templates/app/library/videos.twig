@@ -51,7 +51,7 @@ list("library/videos",
 
 		{# The « Montages » tab is a place, not a search: no « matching your search », no reset (r28). #}
 		<div class="hidden group-data-[state=empty]/list:block" x-show="!params.montages">
-			{% include "sections/empty.twig" with { title: p__('heading', 'Empty result set'), message: __('There are no video yet.'), reset: __('There are no video matching your search.') } %}
+			{% include "sections/empty.twig" with { title: p__('heading', 'Empty result set'), action: { href: 'app/video' }, message: __('There are no video yet.'), reset: __('There are no video matching your search.') } %}
 		</div>
 
 		<div class="hidden group-data-[state=empty]/list:block" x-show="params.montages">
@@ -123,9 +123,10 @@ list("library/videos",
 		</div>
 
 		<template x-if="hasMore">
-			<div class="group-data-[state=initial]/list:hidden flex justify-center" :class="isLoading ? 'animate-pulse' : null">
-				<button type="button" @click="retrieveResources()" class="font-semibold hover:underline text-sm disabled:pointer-events-none disabled:opacity-50" :disabled="isLoading">
-					{{ p__('button', 'Load more') }}
+			<div class="group-data-[state=initial]/list:hidden flex justify-center" >
+				<button type="button" class="px-4 rounded-full button button-sm button-outline" :processing="isLoading" :disabled="isLoading" @click="retrieveResources()">
+					{% include "/snippets/spinner.twig" %}
+					<i class="ti ti-chevron-down" aria-hidden="true"></i>{{ p__('button', 'Load more') }}
 				</button>
 			</div>
 		</template>

@@ -123,6 +123,33 @@ final class AgentAudienceTest extends TestCase
         self::assertFalse($bare->allows($this->workspace, $this->member, self::AGENT));
     }
 
+    /** 11/11: a person may hold several positions; an Agent opened to any of them reaches them. */
+    public function testAPersonMayHoldSeveralPositions(): void
+    {
+        $second = '1c8f3b5d-7d2a-4e8f-8b62-3a4d9e0f2b21';
+        $memberId = (string) $this->member->getId();
+        $ownerId = (string) $this->owner->getId();
+        $saved = $this->audience->save($this->workspace, $this->owner, [
+            'positions' => [
+                ['id' => self::POSITION, 'name' => 'Media buyer', 'description' => 'Achète les espaces.'],
+                ['id' => $second, 'name' => 'Direction', 'description' => 'Arbitre.'],
+            ],
+            'members' => [$memberId => [$second, self::POSITION], $ownerId => $second],
+            'agents' => [self::AGENT => ['positions' => [self::POSITION]]],
+        ], [self::AGENT]);
+
+        self::assertSame([$second, self::POSITION], $saved['members'][$memberId]);
+        self::assertSame($second, $saved['members'][$ownerId]);
+        self::assertSame([$second], AgentAudience::held($saved['members'], $ownerId));
+        self::assertTrue($this->audience->allows($this->workspace, $this->member, self::AGENT));
+        self::assertSame(
+            ['name' => 'Media buyer · Direction', 'description' => "Achète les espaces.
+Arbitre."],
+            $this->audience->positionOf($this->workspace, $this->member),
+        );
+        self::assertStringContainsString('« Direction » : Arbitre. — Bob Media, Alice Owner', $this->audience->directory($this->workspace));
+    }
+
     public function testOnlyTheOwnerSetsPositions(): void
     {
         $this->expectExceptionObject(new MissionException('workspace_owner_required', 403));
@@ -136,6 +163,21 @@ final class AgentAudienceTest extends TestCase
     }
 
     /** @param array<string,mixed> $audience */
+    /** 20/11: the owner alone makes the processes, and opens that right to whoever they want. */
+    public function testOnlyTheOwnerMakesProcessesUntilTheyOpenItToSomeone(): void
+    {
+        self::assertTrue($this->audience->makesProcesses($this->workspace, $this->owner));
+        self::assertFalse($this->audience->makesProcesses($this->workspace, $this->member));
+
+        $this->audience->save($this->workspace, $this->owner, [
+            'positions' => [], 'members' => [],
+            'agents' => [AgentAudience::PROCESS_MAKERS => ['users' => [(string) $this->member->getId()]]],
+        ], [self::AGENT]);
+
+        self::assertTrue($this->audience->makesProcesses($this->workspace, $this->member));
+        self::assertFalse($this->audience->allows($this->workspace, $this->member, self::AGENT), 'an Agent stays closed');
+    }
+
     private function save(array $audience, ?array $members = null): void
     {
         $this->audience->save($this->workspace, $this->owner, [

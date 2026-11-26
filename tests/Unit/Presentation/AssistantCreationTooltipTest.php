@@ -27,8 +27,8 @@ final class AssistantCreationTooltipTest extends TestCase
     public function testSecondaryGuidanceUsesTheV5InfoList(): void
     {
         self::assertGreaterThanOrEqual(4, substr_count($this->template, '<ul class="info mt-2">'));
-        self::assertStringContainsString('The description will be visible to anyone who uses this assistant.', $this->template);
-        self::assertStringContainsString('Provide clear instructions for the assistant.', $this->template);
+        self::assertStringContainsString("__('Seen by the people who use it.')", $this->template);
+        self::assertStringContainsString("__('What it does, how it speaks, what it must avoid.')", $this->template);
         self::assertStringContainsString('<template x-if="model.visibility == 2">', $this->template);
         self::assertStringContainsString('Users can always switch to a different model through the chat settings.', $this->template);
         self::assertStringNotContainsString('ti-info-square-rounded-filled', $this->template);

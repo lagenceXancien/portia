@@ -121,7 +121,6 @@ $config->set('dirs', [
     'webroot' => $webroot,
     'cache' => $runtimeDir . '/cache',
     'log' => $runtimeDir . '/log/',
-    'watch_workflows' => $runtimeDir . '/watch-workflows',
     'src' => $rootDir . '/src',
     'views' => $rootDir . '/resources/views',
     'uploads' => $authenticatedHarness ? $runtimeDir . '/uploads' : $webroot . '/uploads',
@@ -146,10 +145,6 @@ $config->set('performance', [
         1.0,
         $rumSampleRate === false ? ($environment === 'prod' ? 0.10 : 1.0) : (float) $rumSampleRate,
     )),
-    'work_folder_overview_enabled' => EnvironmentBoolean::read(
-        'WORK_FOLDER_OVERVIEW_ENABLED',
-        true,
-    ),
 ]);
 $config->set('security', [
     // Critical integration surfaces remain fail-closed until their dedicated

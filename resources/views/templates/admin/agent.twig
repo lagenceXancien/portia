@@ -118,9 +118,70 @@
 					<p class="text-xs text-content-dimmed">{{ __('With approval, each change waits for the person’s answer in the chat; in a routine, where no one answers, the change is refused.') }}</p>
 				</div>
 
+				{# Lot 1 of « Processus par consigne » (Yves 14/11): what it may do with the team in a work's folder, ticked one by one; none by default. #}
+				<div class="flex flex-col gap-3" data-testid="agent-gestures">
+					<div><div class="flex gap-3 justify-between items-baseline"><h3>{{ __('Gestures in folders') }}</h3><span class="text-xs text-content-dimmed" x-text="'{{ __(':selected of :total')|e('js') }}'.replace(':selected', form.gestures.length).replace(':total', 4)"></span></div><p class="mt-1 text-sm text-content-dimmed">{{ __('What this agent may do with the team when its work has a folder. None is allowed until you tick it.') }}</p></div>
+					<div class="grid gap-2 md:grid-cols-2">
+						{% for gesture in [
+							{name: 'folder_give_task', label: __('Give a task'), hint: __('To a person or a position, with a due date: it shows in My tasks and in the folder.')},
+							{name: 'folder_request_approval', label: __('Ask for an approval'), hint: __('A person approves or refuses, with a reason.')},
+							{name: 'folder_notify', label: __('Notify someone'), hint: __('By the bell and by e-mail, with a link to the folder.')},
+							{name: 'folder_create_subfolders', label: __('Create sub-folders'), hint: __('Projects inside the work’s folder.')},
+						] %}
+							<div class="flex flex-col gap-2 box"><label class="label" for="gesture-{{ gesture.name }}">{{ gesture.label }}</label><p class="text-sm font-normal text-content-dimmed">{{ gesture.hint }}</p><select id="gesture-{{ gesture.name }}" class="input" :value="gestureMode('{{ gesture.name }}')" @change="setGestureMode('{{ gesture.name }}', $event.target.value)"><option value="off">{{ p__('gesture', 'No') }}</option><option value="on">{{ p__('gesture', 'Yes') }}</option><option value="ask">{{ p__('gesture', 'Yes, with my approval each time') }}</option></select></div>
+						{% endfor %}
+					</div>
+					{# Lot 4: what one run may spend, all its wake-ups included; the team sees it on the Agent's card in the folder. #}
+					<div class="flex flex-col gap-2 box">
+						<label class="label" for="agent-run-budget">{{ __('Credits per run') }}</label>
+						<p class="text-sm font-normal text-content-dimmed">{{ __('What one run of this agent may spend, waits and wake-ups included. Past it, the agent does not resume on its own. Empty: 2,000.') }}</p>
+						<input id="agent-run-budget" type="number" min="1" step="1" class="input md:w-48" placeholder="2000" x-model.number="form.run_budget">
+					</div>
+					<p class="text-xs text-content-dimmed" x-show="form.portia_access.folders !== 'write'">{{ __('They follow the access to folders above: closed with it, and asked first when it asks for approval.') }}</p>
+				</div>
+
 				<div class="flex flex-col gap-3">
 					<div><div class="flex gap-3 justify-between items-baseline"><h3>{{ __('Connectors') }}</h3></div><p class="mt-1 text-sm text-content-dimmed">{{ __('The person’s tools (Gmail, Calendar, Slack…) this agent can use in their routines. Each person then chooses among them, with their own connections.') }}</p></div>
 					{% include "/snippets/connector-picker.twig" with { choices: 'connectorChoices()', model: 'form.connectors', id: 'agent-connectors', empty: __('No tools are enabled. Enable some in Settings › Composio.') } only %}
+					{# 14/11: the actions of each chosen connector. Each one ticked is read again by every work of the agent:
+					   Outlook's twenty were half of what a « Nouveau prospect » work cost. #}
+					<template x-for="toolkit in form.connectors" :key="toolkit">
+						{# V5 primitives (14/11): a .box with a button that folds the list, the settings-toggle check, .tabs for the shortcuts. #}
+						<div class="flex flex-col gap-3 box" data-testid="agent-connector-actions" x-data="{ open: false }">
+							<div class="flex gap-4 justify-between items-center">
+								<div class="min-w-0">
+									<div class="label" x-text="connectorActionsLabel(toolkit)"></div>
+									<p class="text-xs text-content-dimmed">{{ __('Untick what this agent never needs: it is lighter, and cheaper, at every run.') }}</p>
+								</div>
+								<button type="button" class="button button-xs button-outline shrink-0" @click="open = !open; open && loadConnectorActions(toolkit)" :aria-expanded="open">{{ __('Choose its actions') }}</button>
+							</div>
+							<template x-if="open">
+								<div class="flex flex-col gap-3">
+									<div class="w-full h-16 loading" x-show="!connectorActions[toolkit]"></div>
+									<div class="flex flex-wrap gap-2 items-center" x-show="connectorActions[toolkit]?.length">
+										<input type="search" class="input input-sm grow" :aria-label="'{{ __('Search an action')|e('js') }}'" placeholder="{{ __('Search an action') }}" x-model="connectorActionsQuery[toolkit]">
+										<div class="tabs tabs-sm">
+											<button type="button" @click="setConnectorActions(toolkit, 'all')">{{ p__('actions', 'All') }}</button>
+											<button type="button" @click="setConnectorActions(toolkit, 'reads')">{{ __('Reads only') }}</button>
+											<button type="button" @click="setConnectorActions(toolkit, 'none')">{{ p__('actions', 'None') }}</button>
+										</div>
+									</div>
+									<div class="grid overflow-y-auto gap-3 max-h-80 scrollbar">
+										<template x-for="action in shownConnectorActions(toolkit)" :key="action.slug">
+											<label class="flex gap-2 items-start cursor-pointer">
+												<input type="checkbox" class="sr-only peer" :checked="connectorActionOn(toolkit, action.slug)" @change="toggleConnectorAction(toolkit, action.slug, $event.target.checked)">
+												<i class="text-2xl ti ti-square-rounded text-content-dimmed peer-checked:hidden"></i><i class="hidden text-2xl ti ti-square-rounded-check-filled text-success peer-checked:block"></i>
+												<span class="grid min-w-0">
+													<span class="font-normal" x-text="action.slug"></span>
+													<span class="text-xs font-normal text-content-dimmed line-clamp-1" x-text="(action.read_only ? '{{ __('Reads')|e('js') }}' : '{{ __('Writes')|e('js') }}') + (action.description ? ' · ' + action.description : '')"></span>
+												</span>
+											</label>
+										</template>
+									</div>
+								</div>
+							</template>
+						</div>
+					</template>
 				</div>
 
 				<div class="flex flex-col gap-3">
@@ -193,6 +254,14 @@
 						<label class="flex gap-4 items-center cursor-pointer">
 							<span class="min-w-0 grow"><span class="block text-sm font-semibold">{{ __('Ask for a budget before working') }}</span><span class="block mt-1 max-w-prose text-xs text-content-dimmed">{{ __('In “Ask for approval” mode, the chat shows a card with a budget and a “Start” button. Turned off, the Agent starts right away: capped at the amount given in the request, otherwise its budget grows within the workspace balance. It still asks before touching the person’s documents, connectors or credits.') }}</span></span>
 							<input type="checkbox" class="hidden peer" x-model="form.asks_budget" aria-label="{{ __('Ask for a budget before working') }}"><span class="block relative w-9 h-5 rounded-full transition-colors shrink-0 bg-line peer-checked:bg-success after:size-4 after:top-0.5 after:absolute after:left-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-[1.125rem]" aria-hidden="true"></span>
+						</label>
+					</div>
+
+					{# 11/11: a starting model for the Agents the owners of shared workspaces make. #}
+					<div class="py-6">
+						<label class="flex gap-4 items-center cursor-pointer">
+							<span class="min-w-0 grow"><span class="block text-sm font-semibold">{{ __('Starting model for workspace owners') }}</span><span class="block mt-1 max-w-prose text-xs text-content-dimmed">{{ __('The owners of shared workspaces make their own Agents from it: they choose a name, a role, their instructions and its actions. Its engine, its model, its resources and these instructions stay yours.') }}</span></span>
+							<input type="checkbox" class="hidden peer" x-model="form.client_template" data-testid="agent-client-template" aria-label="{{ __('Starting model for workspace owners') }}"><span class="block relative w-9 h-5 rounded-full transition-colors shrink-0 bg-line peer-checked:bg-success after:size-4 after:top-0.5 after:absolute after:left-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-[1.125rem]" aria-hidden="true"></span>
 						</label>
 					</div>
 

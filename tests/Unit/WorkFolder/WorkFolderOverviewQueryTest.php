@@ -11,7 +11,6 @@ use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Shared\Domain\ValueObjects\Id;
 use Tests\Support\Fixtures;
-use Tests\Support\InMemoryWorkFolderContactRepository;
 use Tests\Support\InMemoryWorkFolderItemRepository;
 use Tests\Support\InMemoryWorkFolderRepository;
 use Tests\Support\InMemoryWorkFolderTaskRepository;
@@ -30,7 +29,7 @@ final class WorkFolderOverviewQueryTest extends TestCase
     public function testChildTaskCountsAndOpenTasksAreLoadedInBatches(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
-        $client = new WorkFolderEntity($workspace, WorkFolderType::CLIENT, 'Acme', $user);
+        $client = new WorkFolderEntity($workspace, WorkFolderType::TEAM, 'Acme', $user);
         $first = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Alpha', $user);
         $second = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Beta', $user);
         $first->setParent($client);
@@ -176,7 +175,6 @@ final class WorkFolderOverviewQueryTest extends TestCase
             $folders,
             new InMemoryWorkFolderItemRepository(),
             $links,
-            new InMemoryWorkFolderContactRepository(),
             $tasks,
             $projects,
             $entityManager,

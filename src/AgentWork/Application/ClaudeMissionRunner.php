@@ -478,6 +478,11 @@ final class ClaudeMissionRunner
         if ($name === MissionTools::TRACKING) {
             return MissionTools::TRACKING_LABEL;
         }
+        if ($name === MissionTools::FOLDER_DOCUMENTS) {
+            return MissionTools::FOLDER_DOCUMENTS_LABEL;
+        }
+        if (isset(MissionTools::DOOR_LABELS[$name])) { return MissionTools::DOOR_LABELS[$name]; }
+        if (isset(MissionGestures::LABELS[$name])) { return MissionGestures::LABELS[$name]; }
         $label = $mission['payload']['configuration']['profile']['tools'][$name]['label'] ?? null;
         return is_string($label) && $label !== '' ? $label : null;
     }
