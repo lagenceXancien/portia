@@ -85,7 +85,6 @@ test.describe('Seedance 2.5 edits a video', () => {
 
         // The source video, as the Edit action of an open creation sets it; it lands in the edit zone.
         await page.evaluate(`${data}.sourceVideo = { id: '${SOURCE_ID}', url: 'https://cdn.test/source.mp4', poster: null, title: 'Source video', origin: 'generated' }`);
-        await page.evaluate(`${data}.syncSourceVideoCompatibility()`);
         expect(await page.evaluate(`${data}.sourceVideo?.id`)).toBe(SOURCE_ID);
         expect(await page.evaluate(`${data}.sourceVideoTarget()`)).toBe('media:video');
         await expect(page.getByText('Source video').first()).toBeVisible();
