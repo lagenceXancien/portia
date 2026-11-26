@@ -103,6 +103,11 @@ class UpdateModelApi extends ModelsApi implements
             $model['attributes']['deprecated'] = (bool) $payload->attributes->deprecated;
         }
 
+        // Recommandé : en tête de la fenêtre « Choisir un modèle » des studios (Design V2, 25/11).
+        if (isset($payload->attributes->recommended)) {
+            $model['attributes']['recommended'] = (bool) $payload->attributes->recommended;
+        }
+
         if ($model['custom'] ?? false) {
             if (property_exists($payload->provider ?? new \stdClass(), 'name')) {
                 $providerName = $this->optionalString($payload->provider->name);
@@ -254,6 +259,7 @@ class UpdateModelApi extends ModelsApi implements
             'specs.max_output_tokens' => 'sometimes|nullable|integer|min:0',
             'attributes' => 'array',
             'attributes.deprecated' => 'boolean',
+            'attributes.recommended' => 'boolean',
             'attributes.preview' => 'boolean',
             'attributes.turbo' => 'boolean',
             'enabled' => 'boolean',
