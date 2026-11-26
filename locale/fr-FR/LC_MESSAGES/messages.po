@@ -48985,6 +48985,33 @@ msgstr "Chaque semaine à partir du :date"
 msgid "Every month from :date"
 msgstr "Chaque mois à partir du :date"
 
+msgid "This model accepts :n references: only the first :n will be sent."
+msgstr "Ce modèle accepte :n références : seules les :n premières seront envoyées."
+
+msgid "This model accepts 1 reference: only the first will be sent."
+msgstr "Ce modèle accepte 1 référence : seule la première sera envoyée."
+
+msgid "This model uses no reference: they are kept for another model."
+msgstr "Ce modèle n’utilise pas de référence : elles sont gardées pour un autre modèle."
+
+msgid "The references of this generation were not kept."
+msgstr "Les références de cette génération n’ont pas été conservées."
+
+msgid "Source audio"
+msgstr "Audio source"
+
+msgid "Not sent"
+msgstr "Non envoyée"
+
+msgid "This model accepts 1 reference: this one will not be sent, it is kept for another model."
+msgstr "Ce modèle accepte 1 référence : celle-ci ne sera pas envoyée, elle est gardée pour un autre modèle."
+
+msgid "This model accepts :n references: this one will not be sent, it is kept for another model."
+msgstr "Ce modèle accepte :n références : celle-ci ne sera pas envoyée, elle est gardée pour un autre modèle."
+
+msgid "This model does not use this reference: it is kept for another model."
+msgstr "Ce modèle n’utilise pas cette référence : elle est gardée pour un autre modèle."
+
 msgctxt "heading"
 msgid "Remove the block"
 msgstr "Retirer le bloc"
