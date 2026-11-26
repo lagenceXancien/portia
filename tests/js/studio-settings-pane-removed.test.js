@@ -60,10 +60,12 @@ describe('a browser that still remembers the workshop mode', () => {
         delete window.sidebar;
     });
 
-    it('opens the plain studio: no Créations tab forced, no pane asked for', () => {
+    it('opens the plain studio: no Créations tab forced, no pane asked for', async () => {
         const s = studio();
 
         s.initTemplates({ presetType: 'image', itemType: 'images' });
+        // Nothing deferred either.
+        await new Promise(resolve => setTimeout(resolve));
 
         expect(s.activeTab).toBeNull();
         expect(window.sidebar.open).not.toHaveBeenCalled();
@@ -150,6 +152,20 @@ describe('the essential pickers of the bar, on real models of the registry', () 
 
         expect(quickModelParams(fields, imageKeys).map(f => f.key))
             .toEqual(['num_images', 'aspect_ratio', 'resolution', 'quality']);
+    });
+
+    it('Image: nor do the other names a model gives that count', () => {
+        for (const count of ['num_results', 'num_samples']) {
+            const fields = [
+                { key: count, type: 'integer', min: 1, max: 4 },
+                { key: 'size', options: [{ value: 'a' }, { value: 'b' }] },
+                { key: 'aspect_ratio', options: [{ value: '1:1' }, { value: '16:9' }] },
+                { key: 'quality', options: [{ value: 'low' }, { value: 'high' }] },
+            ];
+
+            expect(quickModelParams(fields, imageKeys).map(f => f.key), count)
+                .toEqual([count, 'size', 'aspect_ratio', 'quality']);
+        }
     });
 
     it('keeps three settings at most, in the studio order', () => {

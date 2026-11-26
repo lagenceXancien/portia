@@ -62,14 +62,25 @@ async function chips(page: Page) {
     return result;
 }
 
-/** Visible where the page opened: no vertical scroll needed to reach it. */
-async function expectInView(page: Page, locator: ReturnType<Page['locator']>, height: number, what: string) {
+/**
+ * Visible where the page opened: no vertical scroll needed to reach it, and
+ * on screen sideways too unless `sideways` is false. On a phone the chips are
+ * one row that scrolls sideways (vague 3, lot 6; new-portia: the parameters
+ * scroll sideways rather than grow the field): the pickers are a swipe away,
+ * never behind a pane. Measured on the bench at 390 px: the format chip starts
+ * past the edge, after the +, the project, the tool and the model.
+ */
+async function expectInView(page: Page, locator: ReturnType<Page['locator']>, { width, height }: { width: number, height: number }, what: string, sideways = true) {
     await expect(locator, what).toBeVisible();
     expect(await page.evaluate(() => window.scrollY), 'the page did not scroll').toBe(0);
     const box = await locator.boundingBox();
     expect(box, what).toBeTruthy();
     expect(box!.y, `${what} is above the fold`).toBeGreaterThanOrEqual(0);
     expect(box!.y + box!.height, `${what} is above the fold`).toBeLessThanOrEqual(height);
+    if (sideways) {
+        expect(box!.x, `${what} is on screen`).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width, `${what} is on screen`).toBeLessThanOrEqual(width);
+    }
 }
 
 /** The first choice of a chip, picked from its menu; returns the value sent. */
@@ -148,13 +159,14 @@ test.describe.serial('studio settings pane removed', () => {
             // The bench's image model offers a format and a resolution: both in the bar, nothing to open.
             const bar = await chips(page);
             expect(Object.keys(bar), 'the essential pickers').toEqual(['aspect_ratio', 'resolution']);
-            for (const [key, chip] of Object.entries(bar)) {
-                await expectInView(page, chip, height, `the ${key} chip (${name})`);
+            for (const [index, [key, chip]] of Object.entries(bar).entries()) {
+                await expectInView(page, chip, { width, height }, `the ${key} chip (${name})`, name === 'desktop');
             }
 
-            // The rest sits behind a labelled « More options », also in the bar.
+            // The rest sits behind a labelled « More options », also in the bar (a swipe away on a phone).
             const more = page.getByTestId('studio-more-options');
-            await expectInView(page, more, height, `More options (${name})`);
+            await expectInView(page, more, { width, height }, `More options (${name})`, name === 'desktop');
+            await expect(more, 'a labelled chip, not a bare gear').toHaveText(/More options|Plus d.options/);
             await more.click();
             await expect(page.getByText('Number of times').first()).toBeVisible();
             await page.screenshot({ path: path.join(outputDir, `02-more-options-${name}.png`) });
@@ -162,7 +174,8 @@ test.describe.serial('studio settings pane removed', () => {
             await expect(page.getByText('Number of times').first()).toBeHidden();
 
             // The freed column: the box spans the content, the right panel is off screen.
-            const form = await page.locator('form').first().boundingBox();
+            // The studio's box, not the first form of the page (the search field of the left bar).
+            const form = await page.locator('form:has([contenteditable])').first().boundingBox();
             expect(form!.width, 'the bar uses the column').toBeGreaterThan(width * 0.55);
             const aside = await page.locator('#sidebar').boundingBox();
             expect(!aside || aside.x >= width - 1, 'the right panel is not on screen').toBe(true);
@@ -198,22 +211,28 @@ test.describe.serial('studio settings pane removed', () => {
             await openStudio(page, '/app/video');
             await expectNoPane(page);
 
-            // Whatever model the bench puts first: every one of resolution, format and duration it declares
-            // with choices is a chip, in that order, and nothing else is.
+            // Seedance 2.5 (enabled on the bench): text to video, so nothing but the prompt is required, and it
+            // declares the three settings.
+            await page.evaluate(`${data}.selectModel('bytedance/seedance-2.5')`);
+            await expect.poll(() => page.evaluate(`${data}.adapter?.model?.key`)).toBe('bytedance/seedance-2.5');
+            await page.waitForTimeout(300);
+
+            // Every one of resolution, format and duration the model declares with choices is a chip, in that
+            // order, and nothing else is.
             const expected = await page.evaluate(`
                 ['resolution', 'aspect_ratio', 'duration']
                     .map(key => ${data}.paramsList.find(f => f.key === key))
                     .filter(f => f && ${data}.paramOptions(f).length > 0)
                     .map(f => f.key)
             `) as string[];
-            expect(expected.length, 'the model declares at least two of them').toBeGreaterThanOrEqual(2);
+            expect(expected, 'Seedance 2.5 declares the three').toEqual(['resolution', 'aspect_ratio', 'duration']);
+            await page.screenshot({ path: path.join(outputDir, `03-video-${name}.png`) });
             const bar = await chips(page);
             expect(Object.keys(bar)).toEqual(expected);
-            for (const [key, chip] of Object.entries(bar)) {
-                await expectInView(page, chip, height, `the ${key} chip (${name})`);
+            for (const [index, [key, chip]] of Object.entries(bar).entries()) {
+                await expectInView(page, chip, { width, height }, `the ${key} chip (${name})`, name === 'desktop');
             }
-            await expectInView(page, page.getByTestId('studio-more-options'), height, `More options (${name})`);
-            await page.screenshot({ path: path.join(outputDir, `03-video-${name}.png`) });
+            await expectInView(page, page.getByTestId('studio-more-options'), { width, height }, `More options (${name})`, name === 'desktop');
 
             const chosen: Record<string, string> = {};
             for (const [key, chip] of Object.entries(bar)) {
@@ -223,12 +242,11 @@ test.describe.serial('studio settings pane removed', () => {
             await page.evaluate(`Alpine.store('workspace').total_credit_count = 1000000`);
             const before = sent.length;
             const submit = page.locator('form button[type="submit"].size-8');
-            if (await submit.isEnabled()) {
-                await submit.click();
-                await expect.poll(() => sent.length, { timeout: 20_000 }).toBe(before + 1);
-                for (const [key, value] of Object.entries(chosen)) {
-                    expect(fieldOf(sent[before], key), `${key} sent (${name})`).toBe(value);
-                }
+            await expect(submit, 'a prompt is all Seedance needs').toBeEnabled();
+            await submit.click();
+            await expect.poll(() => sent.length, { timeout: 20_000 }).toBe(before + 1);
+            for (const [key, value] of Object.entries(chosen)) {
+                expect(fieldOf(sent[before], key), `${key} sent (${name})`).toBe(value);
             }
         }
 

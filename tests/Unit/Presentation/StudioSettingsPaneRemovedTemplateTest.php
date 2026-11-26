@@ -33,6 +33,7 @@ final class StudioSettingsPaneRemovedTemplateTest extends TestCase
         self::assertStringContainsString('data-pane="details"', $html);
         self::assertStringNotContainsString('data-pane="settings"', $html);
         self::assertStringNotContainsString('studio-settings', $html, $studio . ' still includes the pane');
+        self::assertSame(1, substr_count($html, 'data-pane='), $studio . ' has a pane besides Details');
     }
 
     public function testTheMusicPageHasOnlyTheDetailsPane(): void
@@ -46,6 +47,7 @@ final class StudioSettingsPaneRemovedTemplateTest extends TestCase
 
         self::assertStringContainsString('data-pane="details"', $html);
         self::assertStringNotContainsString('data-pane="settings"', $html);
+        self::assertSame(1, substr_count($html, 'data-pane='), 'Music has a pane besides Details');
     }
 
     public function testTheHeadMenuNoLongerOffersTheSettingsPaneNorTheWorkshopMode(): void
@@ -61,6 +63,10 @@ final class StudioSettingsPaneRemovedTemplateTest extends TestCase
         self::assertStringNotContainsString('toggleAtelier', $html);
         self::assertStringNotContainsString('Workshop mode', $html);
         self::assertStringNotContainsString('Setup', $html);
+        // No other way to the pane either: no toggled entry, no mention of its key.
+        self::assertStringNotContainsString('menuitemcheckbox', $html);
+        self::assertStringNotContainsString("'settings'", $html);
+        self::assertStringNotContainsString('sidebar.open', $html);
     }
 
     public function testTheBarOpensTheRestOfTheSettingsThroughALabelledChip(): void
@@ -75,7 +81,12 @@ final class StudioSettingsPaneRemovedTemplateTest extends TestCase
             '/data-testid="studio-more-options"[^>]*>/',
             $html
         );
-        self::assertStringContainsString("modal.open('options')", $this->buttonOf($html, 'studio-more-options'));
+        $button = $this->buttonOf($html, 'studio-more-options');
+        self::assertStringContainsString("modal.open('options')", $button);
+        // A chip of the bar like the others (chip_class), and one that works.
+        self::assertStringContainsString('px-2 h-8 text-sm rounded-xl', $button);
+        self::assertStringNotContainsString('disabled', $button);
+        self::assertStringNotContainsString('size-8', $button);
         // The gear alone, with its tooltip for a name, is gone.
         self::assertStringNotContainsString('Show model related options', $html);
     }
