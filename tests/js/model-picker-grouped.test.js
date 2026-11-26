@@ -177,7 +177,8 @@ describe('the rows of the picker', () => {
         // Kling 4.0's frames and reference images both fill `image_urls`, of 10.
         expect(refs(videos, 'kling/v4', 'video.create', 'video')).toBe('Refs 10');
         expect(refs(videos, 'kling/v4', 'video.reference', 'video')).toBe('Refs 15');
-        expect(refs(videos, 'fal-ai/kling-video/v3/4k', 'video.create', 'video')).toBe('Refs 2');
+        // Kling 3.0 4K: a start, an end and two elements (#290).
+        expect(refs(videos, 'fal-ai/kling-video/v3/4k', 'video.create', 'video')).toBe('Refs 4');
         expect(refs(images, 'fal-ai/flux-pro/v1.1', 'image.create', 'image')).toBe('Refs 1');
         expect(refs(images, 'fal-ai/flux/dev', 'image.create', 'image')).toBe('No refs');
         // Under « All », only the zones one tool sends together add up: Kling O1's
