@@ -7,10 +7,12 @@
 {% block template %}
 	<h1>{{ p__('heading', 'Settings') }}</h1>
 
-	<div>
+	{# Hidden when the role opens none of its cards (admin roles, lot 2). #}
+	<div class="hidden has-[a]:block">
 		<h2>{{ p__('heading', 'Common') }}</h2>
 
 		<div class="grid gap-2 mt-4 sm:grid-cols-2">
+			{% if admin_can_open('admin/settings/general') %}
 			<a href="admin/settings/general" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="settings"></x-avatar>
 
@@ -21,7 +23,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/languages') %}
 			<a href="admin/settings/languages" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="language"></x-avatar>
 
@@ -32,7 +36,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/public-details') %}
 			<a href="admin/settings/public-details" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="circles-relation"></x-avatar>
 
@@ -43,7 +49,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/policies') %}
 			<a href="admin/settings/policies" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="shield-check"></x-avatar>
 
@@ -54,7 +62,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/pwa') %}
 			<a href="admin/settings/pwa" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="bolt"></x-avatar>
 
@@ -65,7 +75,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/features') %}
 			<a href="admin/settings/features" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="apps"></x-avatar>
 
@@ -76,7 +88,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/models') %}
 			<a href="admin/settings/models" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="cpu"></x-avatar>
 
@@ -87,7 +101,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/agents') %}
 			<a href="admin/settings/agents" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="robot"></x-avatar>
 
@@ -98,7 +114,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/seeds') %}
 			<a href="admin/settings/seeds" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="package-import"></x-avatar>
 
@@ -109,9 +127,10 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
 
-			{% for item in nav.admin.settings.common.items|default([]) %}
+			{% for item in nav.admin.settings.common.items|default([])|filter(item => admin_can_open(item.url)) %}
 				<a href="{{ item.url }}" class="flex gap-4 items-center box hover:border-line">
 					{% if item.icon %}
 						<x-avatar icon="{{ item.icon }}"></x-avatar>
@@ -140,10 +159,12 @@
 		</div>
 	</div>
 
-	<div>
+	{# Hidden when the role opens none of its cards (admin roles, lot 2). #}
+	<div class="hidden has-[a]:block">
 		<h2>{{ p__('heading', 'Branding') }}</h2>
 
 		<div class="grid gap-2 mt-4 sm:grid-cols-2">
+			{% if admin_can_open('admin/settings/logo') %}
 			<a href="admin/settings/logo" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="brand-abstract"></x-avatar>
 
@@ -154,7 +175,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/appearance') %}
 			<a href="admin/settings/appearance" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="brush"></x-avatar>
 
@@ -165,13 +188,16 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 		</div>
 	</div>
 
-	<div>
+	{# Hidden when the role opens none of its cards (admin roles, lot 2). #}
+	<div class="hidden has-[a]:block">
 		<h2>{{ p__('heading', 'Finance') }}</h2>
 
 		<div class="grid gap-2 mt-4 sm:grid-cols-2">
+			{% if admin_can_open('admin/settings/billing') %}
 			<a href="admin/settings/billing" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="file-invoice"></x-avatar>
 
@@ -182,7 +208,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/payments') %}
 			<a href="admin/settings/payments" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="cash"></x-avatar>
 
@@ -193,7 +221,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/credits') %}
 			<a href="admin/settings/credits" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="decimal"></x-avatar>
 
@@ -204,7 +234,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/provider-balances') %}
 			<a href="admin/settings/provider-balances" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="battery-2"></x-avatar>
 
@@ -215,7 +247,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/rate-providers') %}
 			<a href="admin/settings/rate-providers" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="exchange"></x-avatar>
 
@@ -226,7 +260,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/tax-engines') %}
 			<a href="admin/settings/tax-engines" class="flex gap-4 items-center box hover:border-line">
 				<span class="avatar">
 					<i class="ti ti-tax"></i>
@@ -239,7 +275,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/affiliates') %}
 			<a href="admin/settings/affiliates" class="flex gap-4 items-center box hover:border-line">
 				<span class="avatar">
 					<i class="ti ti-affiliate"></i>
@@ -252,13 +290,16 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 		</div>
 	</div>
 
-	<div>
+	{# Hidden when the role opens none of its cards (admin roles, lot 2). #}
+	<div class="hidden has-[a]:block">
 		<h2>{{ p__('heading', 'Email') }}</h2>
 
 		<div class="grid gap-2 mt-4 sm:grid-cols-2">
+			{% if admin_can_open('admin/settings/mail') %}
 			<a href="admin/settings/mail" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="at"></x-avatar>
 
@@ -269,7 +310,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/smtp') %}
 			<a href="admin/settings/smtp" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="server-cog"></x-avatar>
 
@@ -280,13 +323,16 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 		</div>
 	</div>
 
-	<div>
+	{# Hidden when the role opens none of its cards (admin roles, lot 2). #}
+	<div class="hidden has-[a]:block">
 		<h2>{{ p__('heading', 'User accounts') }}</h2>
 
 		<div class="grid gap-2 mt-4 sm:grid-cols-2">
+			{% if admin_can_open('admin/settings/accounts') %}
 			<a href="admin/settings/accounts" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="user-cog"></x-avatar>
 
@@ -297,7 +343,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/identity-providers') %}
 			<a href="admin/settings/identity-providers" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="fingerprint"></x-avatar>
 
@@ -308,7 +356,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/recaptcha') %}
 			<a href="admin/settings/recaptcha" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="scan"></x-avatar>
 
@@ -319,13 +369,16 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 		</div>
 	</div>
 
-	<div>
+	{# Hidden when the role opens none of its cards (admin roles, lot 2). #}
+	<div class="hidden has-[a]:block">
 		<h2>{{ p__('heading', 'Storage') }}</h2>
 
 		<div class="grid gap-2 mt-4 sm:grid-cols-2">
+			{% if admin_can_open('admin/settings/storage') %}
 			<a href="admin/settings/storage" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="file-stack"></x-avatar>
 
@@ -336,7 +389,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/cdn') %}
 			<a href="admin/settings/cdn" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="cloud-upload"></x-avatar>
 
@@ -347,7 +402,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/embeddings') %}
 			<a href="admin/settings/embeddings" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="vector"></x-avatar>
 
@@ -358,7 +415,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/vector-databases') %}
 			<a href="admin/settings/vector-databases" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="database"></x-avatar>
 
@@ -369,13 +428,16 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 		</div>
 	</div>
 
-	<div>
+	{# Hidden when the role opens none of its cards (admin roles, lot 2). #}
+	<div class="hidden has-[a]:block">
 		<h2>{{ p__('heading', 'Integrations') }}</h2>
 
 		<div class="grid gap-2 mt-4 sm:grid-cols-2">
+			{% if admin_can_open('admin/settings/microsoft') %}
 			<a href="admin/settings/microsoft" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="brand-windows"></x-avatar>
 
@@ -386,7 +448,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/pinecone') %}
 			<a href="admin/settings/pinecone" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="bulb"></x-avatar>
 
@@ -395,7 +459,9 @@
 					<p class="mt-1 text-sm text-content-dimmed">{{ __('Local status, circuit breaker, Assistants and usage') }}</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/openai') %}
 			<a href="admin/settings/openai" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="brand-openai"></x-avatar>
 
@@ -406,7 +472,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/cohere') %}
 			<a href="admin/settings/cohere" class="flex gap-4 items-center box hover:border-line">
 				<span class="avatar">
 					<svg xmlns="http://www.w3.org/2000/svg" width="218" height="224" viewbox="0 0 218 224">
@@ -423,7 +491,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/anthropic') %}
 			<a href="admin/settings/anthropic" class="flex gap-4 items-center box hover:border-line">
 				<span class="avatar">
 					<svg viewbox="0 0 256 176" version="1.1" xmlns="http://www.w3.org/2000/svg" preserveaspectratio="xMidYMid">
@@ -441,7 +511,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/xai') %}
 			<a href="admin/settings/xai" class="flex gap-4 items-center box hover:border-line">
 				<span class="avatar">
 					<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewbox="0 0 24 24" aria-hidden="true" class="w-6 h-6" focusable="false" style="fill:currentColor">
@@ -456,7 +528,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/elevenlabs') %}
 			<a href="admin/settings/elevenlabs" class="flex gap-4 items-center box hover:border-line">
 				<span class="avatar">
 					II
@@ -469,7 +543,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/speechify') %}
 			<a href="admin/settings/speechify" class="flex gap-4 items-center box hover:border-line">
 				<span class="avatar">
 					<svg xmlns="http://www.w3.org/2000/svg" width="38" height="23" viewbox="0 0 38 23" fill="none">
@@ -484,7 +560,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/gcp') %}
 			<a href="admin/settings/gcp" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="brand-google"></x-avatar>
 
@@ -495,7 +573,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/azure') %}
 			<a href="admin/settings/azure" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="brand-azure"></x-avatar>
 
@@ -506,7 +586,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/falai') %}
 			<a href="admin/settings/falai" class="flex gap-4 items-center box hover:border-line">
 				<span class="avatar">
 					<svg width="40" height="40" viewbox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -544,7 +626,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/luma') %}
 			<a href="admin/settings/luma" class="flex gap-4 items-center box hover:border-line">
 				<span class="avatar">
 					<svg width="100%" height="100%" viewbox="0 0 121 141" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -565,7 +649,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/stabilityai') %}
 			<a href="admin/settings/stabilityai" class="flex gap-4 items-center box hover:border-line">
 				<span class="avatar">
 					S.
@@ -578,7 +664,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/clipdrop') %}
 			<a href="admin/settings/clipdrop" class="flex gap-4 items-center box hover:border-line">
 				<span class="avatar">
 					CD
@@ -591,7 +679,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/onesignal') %}
 			<a href="admin/settings/onesignal" class="flex gap-4 items-center box hover:border-line">
 				<span class="avatar">
 					<svg width="32" height="32" viewbox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -606,7 +696,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/serper') %}
 			<a href="admin/settings/serper" class="flex gap-4 items-center box hover:border-line">
 				<span class="avatar">
 					<svg viewbox="0 0 70 70" xmlns="http://www.w3.org/2000/svg">
@@ -622,7 +714,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/web-research') %}
 			<a href="admin/settings/web-research" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="world-search"></x-avatar>
 
@@ -633,7 +727,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/composio') %}
 			<a href="admin/settings/composio" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="plug-connected"></x-avatar>
 
@@ -644,7 +740,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/searchapi') %}
 			<a href="admin/settings/searchapi" class="flex gap-4 items-center box hover:border-line">
 				<span class="avatar">
 					<svg width="76" height="64" viewbox="0 0 76 64" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -660,7 +758,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
+			{% if admin_can_open('admin/settings/script-tags') %}
 			<a href="admin/settings/script-tags" class="flex gap-4 items-center box hover:border-line">
 				<x-avatar icon="code"></x-avatar>
 
@@ -671,13 +771,15 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 		</div>
 	</div>
 
-	<div x-data="llm">
+	<div x-data="llm" class="hidden has-[a]:block">
 		<h2>{{ p__('heading', 'Custom LLM Servers') }}</h2>
 
 		<div class="grid gap-2 mt-4 sm:grid-cols-2">
+			{% if admin_can_open('admin/settings/ollama') %}
 			<a href="admin/settings/ollama" class="flex gap-4 items-center box hover:border-line">
 				<span class="avatar">
 					<svg width="646" height="854" viewbox="0 0 646 854" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -700,8 +802,9 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 
-			{% for llm in config.model.registry.directory|filter(llm => llm.custom ?? false and llm.key != 'ollama') %}
+			{% for llm in admin_can_open('admin/settings/llms') ? config.model.registry.directory|filter(llm => llm.custom ?? false and llm.key != 'ollama') : [] %}
 				<div class="flex gap-4 items-center box hover:border-line group" x-ref="llm-{{ llm.key }}">
 					<a href="admin/settings/llms/{{ llm.key }}" class="flex gap-4 items-center grow">
 						<x-avatar title="{{ llm.name ?? __('Untitled') }}"></x-avatar>
@@ -722,6 +825,7 @@
 				</div>
 			{% endfor %}
 
+			{% if admin_can_open('admin/settings/llms') %}
 			<a href="admin/settings/llms" class="flex relative gap-4 items-center border-transparent box hover:border-line group">
 				<svg class="absolute top-0 left-0 w-full h-full rounded-lg stroke-2 stroke-line text-line group-hover:hidden" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">
 					<rect cx="56" width="100%" height="100%" stroke-dasharray="4 4" rx="8" ry="8"/>
@@ -742,6 +846,7 @@
 					</p>
 				</div>
 			</a>
+			{% endif %}
 		</div>
 
 		{% include "sections/delete-modal.twig" with {

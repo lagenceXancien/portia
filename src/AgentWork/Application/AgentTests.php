@@ -8,7 +8,7 @@ use AgentWork\Domain\MissionException;
 use AgentWork\Infrastructure\Chat\AutomationThread;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -79,7 +79,7 @@ final class AgentTests
     /** L'historique des essais d'un Agent, du plus récent au plus ancien. */
     public function history(UserEntity $user, string $agentId): array
     {
-        self::admin($user);
+        self::admin($user, AdminPermission::AGENTS_VIEW);
         $tests = [];
         foreach ($this->store->all(self::KIND, self::SCOPE, $agentId) as $row) {
             $p = $row['payload'];
@@ -103,8 +103,9 @@ final class AgentTests
         return $mode === 'automatise' && $max !== null ? min($cap, $max) : $cap;
     }
 
-    private static function admin(UserEntity $user): void
+    /** Reading needs admin.agents.view, running a test needs admin.agents.manage (admin roles, lot 4). */
+    private static function admin(UserEntity $user, AdminPermission $right = AdminPermission::AGENTS_MANAGE): void
     {
-        if ($user->getRole() !== Role::ADMIN) { throw new MissionException('platform_administrator_required', 403); }
+        if (!$user->canAdmin($right)) { throw new MissionException('platform_administrator_required', 403); }
     }
 }

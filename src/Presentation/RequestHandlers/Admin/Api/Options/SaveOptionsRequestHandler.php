@@ -13,6 +13,7 @@ use Easy\Router\Attributes\Route;
 use InvalidArgumentException;
 use Option\Application\Commands\SaveOptionCommand;
 use Option\Application\SmtpOptionSecretPreserver;
+use Presentation\Exceptions\ForbiddenException;
 use Presentation\Exceptions\UnprocessableEntityException;
 use Presentation\Response\EmptyResponse;
 use Psr\Http\Message\ServerRequestInterface;
@@ -22,6 +23,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\Helpers\ImageUploadHelper;
+use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\AdminPermission;
 
 #[Route(path: '/', method: RequestMethod::POST)]
 class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInterface
@@ -43,6 +46,8 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        $this->assertSecretsAllowed($request);
+
         try {
             $payloadValues = $this->secretPreserver->preserve(
                 (array) $request->getParsedBody()
@@ -78,6 +83,23 @@ class SaveOptionsRequestHandler extends OptionsApi implements RequestHandlerInte
         }
 
         return new EmptyResponse();
+    }
+
+    /**
+     * One call saves several groups: every key sent is looked at, and a
+     * group that carries secrets asks for its own right (admin roles, lot 1).
+     */
+    private function assertSecretsAllowed(ServerRequestInterface $request): void
+    {
+        $groups = array_map('strval', array_keys((array) $request->getParsedBody()));
+        $secret = array_intersect($groups, AdminPermission::SECRET_OPTION_GROUPS);
+        if ($secret === []) {
+            return;
+        }
+        $actor = $request->getAttribute(UserEntity::class);
+        if (!$actor instanceof UserEntity || !$actor->canAdmin(AdminPermission::SETTINGS_SECRETS)) {
+            throw new ForbiddenException(AdminPermission::SETTINGS_SECRETS);
+        }
     }
 
     private function saveEnvOptions(object $payload): void

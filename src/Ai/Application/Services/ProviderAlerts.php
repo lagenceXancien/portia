@@ -9,6 +9,7 @@ use Presentation\Security\CanonicalPublicUrl;
 use Ramsey\Uuid\Uuid;
 use Shared\Infrastructure\Email\EmailService;
 use User\Domain\Repositories\UserRepositoryInterface;
+use User\Domain\ValueObjects\AdminPermission;
 use User\Domain\ValueObjects\Role;
 
 /**
@@ -96,7 +97,8 @@ final class ProviderAlerts
                 'balance' => isset($state['balance']) ? $state['balance'] . ' ' . (($state['unit'] ?? '') !== '' ? __((string) $state['unit']) : '') : null,
                 'detail' => $state['detail'] ?? '', 'url' => $this->urls->forPath('/admin/settings/provider-balances')];
             foreach ($this->users->filterByRole(Role::ADMIN) as $admin) {
-                $address = $admin->getEmail()?->value;
+                // Only the admins whose role receives the alerts (admin roles, lot 4).
+                $address = $admin->canAdmin(AdminPermission::ALERTS_RECEIVE) ? $admin->getEmail()?->value : null;
                 if ($address) { $this->email->sendTemplate($address, '@emails/provider-balance.twig', $data); }
             }
         } catch (\Throwable $error) {

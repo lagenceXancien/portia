@@ -111,6 +111,8 @@ class SchemeApi extends InstallationApi implements
             'Migrations\\Sqlite\\Version46950',
             'Migrations\\Sqlite\\Version46970',
             'Migrations\\Sqlite\\Version46980',
+            // The admin roles are rows, not schema: the first account needs the system role.
+            'Migrations\\Sqlite\\Version47100',
         ];
 
         foreach ($df->getMigrationRepository()->getMigrations()->getItems() as $migration) {

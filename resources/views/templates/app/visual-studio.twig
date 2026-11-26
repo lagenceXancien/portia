@@ -21,7 +21,7 @@ visualStudio({
     name: user.name|default(''),
     email: user.email|default(''),
     avatar: user.avatar|default(''),
-    is_admin: user.role == 'admin'
+    is_admin: admin_can('admin.catalog.manage')
   }|json_encode|raw }},
   capabilities: {{ capabilities|json_encode|raw }},
   imageServices: {{ image_services|json_encode|raw }},

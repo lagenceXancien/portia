@@ -57,7 +57,8 @@
 	{# The switches (22/10): what the form saves is what is checked here, nothing is forced back on. #}
 	<div x-data="microsoftSettings({ sso: {{ microsoft.sso_enabled ? 'true' : 'false' }}, login: {{ microsoft.login_v2_enabled ? 'true' : 'false' }}, graph: {{ microsoft.graph_enabled ? 'true' : 'false' }}, lockedOut: {{ microsoft.microsoft_only_accounts }} })">
 	<x-form>
-		<form id="microsoft-settings-form" class="flex flex-col gap-8" @submit.prevent="needsConfirmation() ? modal.open('microsoft-sign-in-off') : submit($event)" x-ref="form" data-reload="true">
+		<form id="microsoft-settings-form" class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}needsConfirmation() ? modal.open('microsoft-sign-in-off') : submit($event){% endif %}" x-ref="form" data-reload="true">
+			{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
 			<div class="flex flex-col gap-2">
 			<section class="flex flex-col gap-6 box" data-density="comfortable">
 				<div>
@@ -207,14 +208,16 @@
 
 			<div class="flex gap-4 justify-end">
 				<a href="/app/workspace/microsoft" class="button button-outline"><i class="ti ti-arrow-up-right"></i> {{ __('Open the cockpit') }}</a>
+				{% if admin_can_write() %}
 				<button type="submit" class="button button-accent" :processing="isProcessing">{% include "/snippets/spinner.twig" %}{{ p__('button', 'Save changes') }}</button>
+				{% endif %}
 			</div>
 		</form>
 	</x-form>
 
 	{# Turning sign-in off locks out the accounts that only have Microsoft: asked first. #}
 	<modal-element name="microsoft-sign-in-off">
-		<form class="flex flex-col gap-6 modal" @submit.prevent="confirmSignInOff()">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="{% if admin_can_write() %}confirmSignInOff(){% endif %}">
 			<div class="flex flex-col gap-2">
 				<h2 class="text-xl">{{ p__('heading', 'Turn Microsoft sign-in off?') }}</h2>
 				<p class="text-content-dimmed">
@@ -223,14 +226,17 @@
 			</div>
 			<div class="flex flex-wrap-reverse gap-2 items-center">
 				<button type="button" class="grow button button-outline" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
+				{% if admin_can_write() %}
 				<button type="submit" class="grow button button-failure">{{ p__('button', 'Turn off and save') }}</button>
+				{% endif %}
 			</div>
 		</form>
 	</modal-element>
 	</div>
 
 	<x-form>
-		<form class="flex flex-col gap-8" @submit.prevent="submit" x-ref="form" data-reload="true">
+		<form class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}submit{% endif %}" x-ref="form" data-reload="true">
+			{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
 			<section class="flex flex-col gap-6 box" data-density="comfortable">
 				<div>
 					<h2>{{ __('SharePoint imports') }}</h2>
@@ -254,7 +260,9 @@
 				</div>
 			</section>
 			<div class="flex gap-4 justify-end">
+				{% if admin_can_write() %}
 				<button type="submit" class="button button-accent" :processing="isProcessing">{% include "/snippets/spinner.twig" %}{{ p__('button', 'Save changes') }}</button>
+				{% endif %}
 			</div>
 		</form>
 	</x-form>

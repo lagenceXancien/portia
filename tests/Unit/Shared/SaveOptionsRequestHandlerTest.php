@@ -18,6 +18,7 @@ use Presentation\RequestHandlers\Admin\Api\Options\MicrosoftOptions;
 use Presentation\RequestHandlers\Admin\Api\Options\SaveOptionsRequestHandler;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\Helpers\ImageUploadHelper;
+use User\Domain\Entities\AdminRoleEntity;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
@@ -293,8 +294,11 @@ final class SaveOptionsRequestHandlerTest extends TestCase
         try {
             $this->expectException(UnprocessableEntityException::class);
 
+            // Writing SMTP asks for the secrets right (admin roles, lot 1).
+            $actor = new UserEntity(new Email('root@example.test'), new FirstName('Root'), new LastName('Admin'));
+            $actor->setAdminRole(AdminRoleEntity::superAdministrator());
             $handler->handle(
-                (new ServerRequest())->withParsedBody([
+                (new ServerRequest())->withAttribute(UserEntity::class, $actor)->withParsedBody([
                     'smtp' => [
                         'host' => 'smtp.attacker.example',
                         'port' => 587,
@@ -434,6 +438,7 @@ final class SaveOptionsRequestHandlerTest extends TestCase
     public function testAnAdminWithoutAPasswordCannotTurnMicrosoftSignInOff(): void
     {
         $admin = new UserEntity(new Email('admin@example.test'), new FirstName('Ada'), new LastName('Min'));
+        $admin->setAdminRole(AdminRoleEntity::superAdministrator());
 
         try {
             $this->saveMicrosoft(['sso' => ['is_enabled' => '0']], new MicrosoftOptions(true), $admin);
@@ -474,9 +479,13 @@ final class SaveOptionsRequestHandlerTest extends TestCase
         );
         $request = (new ServerRequest([], [], 'https://portia.example.test/admin/api/options', 'POST'))
             ->withParsedBody(['microsoft' => $microsoft]);
-        if ($actor !== null) {
-            $request = $request->withAttribute(UserEntity::class, $actor);
+        // The microsoft group carries secrets: saving it takes that right (admin roles, #634).
+        if ($actor === null) {
+            $actor = new UserEntity(new Email('root@example.test'), new FirstName('Root'), new LastName('Admin'));
+            $actor->setAdminRole(AdminRoleEntity::superAdministrator());
+            $actor->setPassword(new Password('Correct-Horse-Battery-42'));
         }
+        $request = $request->withAttribute(UserEntity::class, $actor);
 
         self::assertSame(204, $handler->handle($request)->getStatusCode());
         foreach ($dispatched as $command) {
