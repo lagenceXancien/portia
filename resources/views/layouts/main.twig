@@ -118,6 +118,10 @@
 			{% include "snippets/chat/floating-widget.twig" %}
 		{% endif %}
 
+		{% if ax_brain.active|default(false) %}
+			{% include "snippets/sharepoint-filing-modal.twig" %}
+		{% endif %}
+
 		{% include "snippets/private-off-modal.twig" %}
 		{% if private_mode_excluded|default(false) %}
 			{% include "snippets/private-excluded-note.twig" %}

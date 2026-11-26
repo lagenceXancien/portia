@@ -400,16 +400,26 @@ export function chat() {
          * rangés dans le projet de la conversation (24/11) : le Chat les connaît déjà, la mention dit lequel.
          */
         mentionMatches() {
-            const typed = /(?:^|\s)@([\p{L}\p{N}_-]*)$/u.exec(this.prompt || '');
-            if (!typed) return [];
-            const query = typed[1].toLocaleLowerCase();
-            const agents = this.showsAgentControls()
-                ? this.agents.filter(agent => agent.name.toLocaleLowerCase().includes(query)).slice(0, 6)
-                : [];
+            const query = this.mentionQuery();
+            if (query === null) return [];
+            const lower = query.toLocaleLowerCase();
+            // In a project its folders come first (25/11): « @Ess » meant the folder « Essai Portia ».
             const folders = this.projectLocalFolders()
-                .filter(folder => folder.available && folder.label.toLocaleLowerCase().includes(query))
+                .filter(folder => folder.available && folder.label.toLocaleLowerCase().includes(lower))
                 .map(folder => ({ id: 'local-' + folder.id, name: folder.label, role: folder.device_name, folder }));
-            return [...agents, ...folders].slice(0, 8);
+            // A space only goes on inside a folder's name (« @Essai P »); an Agent's mention stops at it.
+            const agents = this.showsAgentControls() && !/\s/.test(query)
+                ? this.agents.filter(agent => agent.name.toLocaleLowerCase().includes(lower)).slice(0, 6)
+                : [];
+            return [...folders, ...agents].slice(0, 8);
+        },
+
+        /** What follows the last « @ » typed at the end (spaces allowed, one line, 40 signs), or null. */
+        mentionQuery() {
+            const typed = /(?:^|\s)@([^\n@]{0,40})$/u.exec(this.prompt || '');
+            if (!typed) return null;
+            if (/\s/.test(typed[1]) && !this.projectLocalFolders().length) return null;
+            return typed[1];
         },
 
         /** The project's folders on my computers, read once per project (24/11). */
@@ -434,12 +444,21 @@ export function chat() {
         pickMention(item) {
             this.mentionIndex = 0;
             if (item.folder) {
-                this.prompt = (this.prompt || '').replace(/@[\p{L}\p{N}_-]*$/u, '@' + item.folder.label + ' ');
+                this.prompt = (this.prompt || '').replace(/@[^\n@]{0,40}$/u, '@' + item.folder.label + ' ');
             } else {
                 this.chooseAgent(item.id);
-                this.prompt = (this.prompt || '').replace(/@[\p{L}\p{N}_-]*$/u, '');
+                this.prompt = (this.prompt || '').replace(/@[^\n@]{0,40}$/u, '');
             }
-            this.$nextTick(() => this.$refs.prompt?.focus());
+            // The caret after the mention, not at the start: what is typed next follows it (24/11, « @Essai Portia »
+            // went to the end of the message).
+            // Picked with the mouse, $refs is the list's, not the composer's: the composer keeps the focus, find it there.
+            const input = this.$refs.prompt || document.activeElement?.closest?.('x-composer-input');
+            this.$nextTick(() => {
+                if (input?.setValueAndFocus) input.setValueAndFocus(this.prompt);
+                else input?.focus();
+                // Once the click is over, the caret at the end again.
+                setTimeout(() => input?.caretToEnd?.(), 120);
+            });
         },
 
         /** Le menu Agent du composeur (25/09) : les modes permis, à choisir plutôt qu'à faire défiler. */

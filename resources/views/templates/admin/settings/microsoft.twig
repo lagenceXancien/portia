@@ -16,10 +16,14 @@
 				<p class="text-sm text-content-dimmed">{{ __('Set up the three Microsoft apps, then connect the authorized workspaces.') }}</p>
 			</div>
 
+			{% if not microsoft.sso_enabled and not microsoft.graph_enabled %}
+			<span class="badge shrink-0"><i class="ti ti-circle-off"></i>{{ __('Disabled') }}</span>
+			{% else %}
 			<span class="badge {{ microsoft.readiness.ready ? 'badge-success' : 'badge-alert' }} shrink-0">
 				<i class="ti {{ microsoft.readiness.ready ? 'ti-circle-check' : 'ti-progress-alert' }}"></i>
 				{{ microsoft.readiness.ready ? __('Setup ready') : __('Setup to finish') }}
 			</span>
+			{% endif %}
 		</div>
 	</div>
 
@@ -50,10 +54,55 @@
 		</div>
 	</section>
 
+	{# The switches (22/10): what the form saves is what is checked here, nothing is forced back on. #}
+	<div x-data="microsoftSettings({ sso: {{ microsoft.sso_enabled ? 'true' : 'false' }}, login: {{ microsoft.login_v2_enabled ? 'true' : 'false' }}, graph: {{ microsoft.graph_enabled ? 'true' : 'false' }}, lockedOut: {{ microsoft.microsoft_only_accounts }} })">
 	<x-form>
-		<form class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}submit{% endif %}" x-ref="form" data-reload="true">
+		<form id="microsoft-settings-form" class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}needsConfirmation() ? modal.open('microsoft-sign-in-off') : submit($event){% endif %}" x-ref="form" data-reload="true">
 			{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
 			<div class="flex flex-col gap-2">
+			<section class="flex flex-col gap-6 box" data-density="comfortable">
+				<div>
+					<h2>{{ __('Activation') }}</h2>
+					<p class="mt-1 text-sm text-content-dimmed">{{ __('Each switch is saved as shown. Turning one off no longer comes back on at the next save.') }}</p>
+				</div>
+
+				<input type="hidden" name="microsoft[sso][is_enabled]" value="0">
+				<label class="flex gap-4 justify-between items-center p-3 rounded-lg cursor-pointer bg-intermediate">
+					<span class="min-w-0">
+						<span class="block">{{ __('Microsoft sign-in') }}</span>
+						<span class="block text-xs font-normal text-content-dimmed">{{ __('People of the organization sign in with their Microsoft account.') }}</span>
+					</span>
+					<span class="flex relative shrink-0">
+						<input type="checkbox" class="peer sr-only" name="microsoft[sso][is_enabled]" value="1" x-model="sso">
+						<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+					</span>
+				</label>
+
+				<input type="hidden" name="microsoft[sso][login_v2_enabled]" value="0">
+				<label class="flex gap-4 justify-between items-center p-3 ms-6 rounded-lg cursor-pointer bg-intermediate" :class="sso ? '' : 'opacity-50 cursor-not-allowed'">
+					<span class="min-w-0">
+						<span class="block">{{ __('Button on the sign-in page') }}</span>
+						<span class="block text-xs font-normal text-content-dimmed">{{ __('Shows “Continue with Microsoft” on sign-in, sign-up and in the account.') }}</span>
+					</span>
+					<span class="flex relative shrink-0">
+						<input type="checkbox" class="peer sr-only" name="microsoft[sso][login_v2_enabled]" value="1" x-model="login" :disabled="!sso">
+						<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+					</span>
+				</label>
+
+				<input type="hidden" name="microsoft[graph][is_enabled]" value="0">
+				<label class="flex gap-4 justify-between items-center p-3 rounded-lg cursor-pointer bg-intermediate">
+					<span class="min-w-0">
+						<span class="block">SharePoint</span>
+						<span class="block text-xs font-normal text-content-dimmed">{{ __('Browsing and import of the authorized SharePoint sites. Needs the three apps.') }}</span>
+					</span>
+					<span class="flex relative shrink-0">
+						<input type="checkbox" class="peer sr-only" name="microsoft[graph][is_enabled]" value="1" x-model="graph">
+						<span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+					</span>
+				</label>
+			</section>
+
 			<section class="flex flex-col gap-6 box" data-density="comfortable">
 				<div class="flex items-start gap-3">
 					<div>
@@ -84,7 +133,7 @@
 						</div>
 						<div class="min-w-0">
 							<label for="microsoft-sso-client-id" class="block">Application (client) ID</label>
-							<input id="microsoft-sso-client-id" class="mt-2 input w-full" required autocomplete="off" spellcheck="false" name="microsoft[sso][client_id]" value="{{ option.microsoft.sso.client_id ?? '' }}" placeholder="00000000-0000-0000-0000-000000000000">
+							<input id="microsoft-sso-client-id" class="mt-2 input w-full" :required="sso || graph" autocomplete="off" spellcheck="false" name="microsoft[sso][client_id]" value="{{ option.microsoft.sso.client_id ?? '' }}" placeholder="00000000-0000-0000-0000-000000000000">
 						</div>
 					</article>
 
@@ -106,7 +155,7 @@
 						</div>
 						<div class="min-w-0">
 							<label for="microsoft-delegated-client-id" class="block">Application (client) ID</label>
-							<input id="microsoft-delegated-client-id" class="mt-2 input w-full" required autocomplete="off" spellcheck="false" name="microsoft[graph][delegated][client_id]" value="{{ option.microsoft.graph.delegated.client_id ?? '' }}" placeholder="00000000-0000-0000-0000-000000000000">
+							<input id="microsoft-delegated-client-id" class="mt-2 input w-full" :required="graph" autocomplete="off" spellcheck="false" name="microsoft[graph][delegated][client_id]" value="{{ option.microsoft.graph.delegated.client_id ?? '' }}" placeholder="00000000-0000-0000-0000-000000000000">
 						</div>
 					</article>
 
@@ -128,16 +177,11 @@
 						</div>
 						<div class="min-w-0">
 							<label for="microsoft-service-client-id" class="block">Application (client) ID</label>
-							<input id="microsoft-service-client-id" class="mt-2 input w-full" required autocomplete="off" spellcheck="false" name="microsoft[graph][service][client_id]" value="{{ option.microsoft.graph.service.client_id ?? '' }}" placeholder="00000000-0000-0000-0000-000000000000">
+							<input id="microsoft-service-client-id" class="mt-2 input w-full" :required="graph" autocomplete="off" spellcheck="false" name="microsoft[graph][service][client_id]" value="{{ option.microsoft.graph.service.client_id ?? '' }}" placeholder="00000000-0000-0000-0000-000000000000">
 						</div>
 					</article>
 				</div>
 
-				<input type="hidden" name="microsoft[sso][is_enabled]" value="1">
-				<input type="hidden" name="microsoft[sso][login_v2_enabled]" value="1">
-				<input type="hidden" name="microsoft[sso][workspace_session_legacy]" value="{{ option.microsoft.sso.workspace_session_legacy|default(true) ? '1' : '0' }}">
-				<input type="hidden" name="microsoft[graph][is_enabled]" value="1">
-				<input type="hidden" name="microsoft[graph][delegated][redirect_uri]" value="{{ microsoft.delegated_redirect_uri }}">
 			</section>
 
 			<section class="flex flex-col gap-6 box" data-density="comfortable">
@@ -162,19 +206,33 @@
 
 			</div>
 
-			{# V5 settings footer. Saving also switches the integration on; the
-			   workspace connections follow in the next step. #}
-			<div class="flex flex-col gap-2 items-end">
-				<div class="flex gap-4 justify-end">
-					<a href="/app/workspace/microsoft" class="button button-outline"><i class="ti ti-arrow-up-right"></i> {{ __('Open the cockpit') }}</a>
-					{% if admin_can_write() %}
-					<button type="submit" class="button button-accent" :processing="isProcessing">{% include "/snippets/spinner.twig" %}{{ __('Save and enable') }}</button>
-					{% endif %}
-				</div>
-				<p class="text-xs text-content-dimmed">{{ __('Workspace Microsoft connections will be enabled in the next step.') }}</p>
+			<div class="flex gap-4 justify-end">
+				<a href="/app/workspace/microsoft" class="button button-outline"><i class="ti ti-arrow-up-right"></i> {{ __('Open the cockpit') }}</a>
+				{% if admin_can_write() %}
+				<button type="submit" class="button button-accent" :processing="isProcessing">{% include "/snippets/spinner.twig" %}{{ p__('button', 'Save changes') }}</button>
+				{% endif %}
 			</div>
 		</form>
 	</x-form>
+
+	{# Turning sign-in off locks out the accounts that only have Microsoft: asked first. #}
+	<modal-element name="microsoft-sign-in-off">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="{% if admin_can_write() %}confirmSignInOff(){% endif %}">
+			<div class="flex flex-col gap-2">
+				<h2 class="text-xl">{{ p__('heading', 'Turn Microsoft sign-in off?') }}</h2>
+				<p class="text-content-dimmed">
+					{{ __(':count account(s) can only sign in with Microsoft. They will no longer be able to sign in.')|replace({':count': microsoft.microsoft_only_accounts}) }}
+				</p>
+			</div>
+			<div class="flex flex-wrap-reverse gap-2 items-center">
+				<button type="button" class="grow button button-outline" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
+				{% if admin_can_write() %}
+				<button type="submit" class="grow button button-failure">{{ p__('button', 'Turn off and save') }}</button>
+				{% endif %}
+			</div>
+		</form>
+	</modal-element>
+	</div>
 
 	<x-form>
 		<form class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}submit{% endif %}" x-ref="form" data-reload="true">
