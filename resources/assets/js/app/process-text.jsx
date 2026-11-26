@@ -40,6 +40,7 @@ export function words() {
         every: p__('process-tag', 'every'),
         late: p__('process-tag', 'if late'),
         silent: p__('process-tag', 'if no answer'),
+        from: p__('process-tag', 'from'),
         subfolders: p__('process-tag', 'subfolders'),
         questions: p__('process-tag', 'questions'),
         template: p__('process-tag', 'model'),
@@ -188,6 +189,7 @@ export function toText(process, choices, agents) {
         // Reminder, lateness and people forbidden (06/11).
         if (config.remind_days) parts.push(`${w.remind} : ${w.every} ${w.days(config.remind_days)}` + (config.remind_who ? ` → ${named(config.remind_who)}` : ''));
         if (config.late_who && config.due_days) parts.push(`${w.late} : → ${named(config.late_who)}`);
+        if (node.type === 'client' && config.from) parts.push(`${w.from} : ${config.from}`);
         if (node.type === 'client' && config.due_days && config.silent) parts.push(`${w.silent} : ${w.silentWays[config.silent]}`);
         if (config.forbidden?.length) parts.push(`${w.forbidden} : ${config.forbidden.map(named).join(', ')}`);
         if (node.type === 'agent') {

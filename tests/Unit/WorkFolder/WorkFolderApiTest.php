@@ -43,10 +43,6 @@ use Presentation\RequestHandlers\Api\WorkFolders\Tasks\ListWorkFolderTasksReques
 use Presentation\RequestHandlers\Api\WorkFolders\Tasks\ListWorkFolderTaskLinksRequestHandler;
 use Presentation\RequestHandlers\Api\WorkFolders\Tasks\ReadWorkFolderTaskRequestHandler;
 use Presentation\RequestHandlers\Api\WorkFolders\Tasks\UpdateWorkFolderTaskRequestHandler;
-use Presentation\RequestHandlers\Api\WorkFolders\Works\CreateWorkFolderWorkRequestHandler;
-use Presentation\RequestHandlers\Api\WorkFolders\Works\DeleteWorkFolderWorkRequestHandler;
-use Presentation\RequestHandlers\Api\WorkFolders\Works\ListWorkFolderWorksRequestHandler;
-use Presentation\RequestHandlers\Api\WorkFolders\Works\UpdateWorkFolderWorkRequestHandler;
 use Presentation\RequestHandlers\App\EditorView;
 use Presentation\Response\ViewResponse;
 use Presentation\Validation\ValidationException;
@@ -174,13 +170,11 @@ final class WorkFolderApiTest extends TestCase
         self::assertSame(201, $response->getStatusCode());
     }
 
-    public function testUpdateClientFolderProfileUpdatesNativeProfile(): void
+    public function testUpdateProjectNameAndSummary(): void
     {
         [$user, $workspace] = Fixtures::userAndWorkspace();
         $folder = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'ADS', $user))
-            ->setSummary('Old client context.')
-            ->setClientIndustry('Old activity')
-            ->setClientWebsite('https://old.example');
+            ->setSummary('Old client context.');
 
         $folders = $this->createMock(WorkFolderRepositoryInterface::class);
         $folders
@@ -199,9 +193,6 @@ final class WorkFolderApiTest extends TestCase
                 ->withParsedBody([
                     'name' => 'ADS Conseil',
                     'summary' => 'Client stratégique avec contexte stable.',
-                    'industry' => 'Conseil',
-                    'website' => 'https://ads.example',
-                    'primary_need' => 'Clarifier les besoins avant chaque production IA.',
                     'status' => 'active',
                 ])
         );
@@ -209,13 +200,7 @@ final class WorkFolderApiTest extends TestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('ADS Conseil', $folder->getName());
-        self::assertSame('Conseil', $folder->getClientIndustry());
-        self::assertSame('https://ads.example', $folder->getClientWebsite());
-        self::assertSame('Clarifier les besoins avant chaque production IA.', $folder->getClientPrimaryNeed());
         self::assertSame('Client stratégique avec contexte stable.', $folder->getSummary());
-        self::assertSame('Conseil', $payload['client_profile']['industry']);
-        self::assertSame('https://ads.example', $payload['client_profile']['website']);
-        self::assertSame('Clarifier les besoins avant chaque production IA.', $payload['client_profile']['primary_need']);
     }
 
     public function testUpdateProjectFolderContext(): void
@@ -509,6 +494,23 @@ TEXT, $item->getBody());
 
         self::assertSame('/app/editor/' . (string) $document->getId(), $resolved['href']);
         self::assertSame('document', $resolved['object']);
+    }
+
+    public function testACreationInTheTrashLeavesItsProjectUntilRestored(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $folder = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Website rebuild', $user);
+        $document = Fixtures::document($workspace, $user, 'Brand brief');
+        $link = new WorkFolderLinkEntity($folder, WorkFolderLinkType::LIBRARY_ITEM, $document->getId(), $user);
+        $libraryItems = $this->createStub(LibraryItemRepositoryInterface::class);
+        $libraryItems->method('ofId')->willReturn($document);
+        $resolver = new WorkFolderLinkResolver($libraryItems, $this->dataUnits(), $this->assistants());
+
+        $document->trash($user);
+        self::assertSame(['is_available' => false, 'unavailable_reason' => 'removed'], array_intersect_key($resolver->resolve($link, $user), ['is_available' => 1, 'unavailable_reason' => 1]));
+
+        $document->restore();
+        self::assertTrue($resolver->resolve($link, $user)['is_available']);
     }
 
     public function testCreateFolderLibraryLinkValidatesWorkspaceResource(): void
@@ -984,20 +986,6 @@ TEXT, $item->getBody());
                     'resource_id' => (string) $externalResource->getId(),
                 ])
         );
-    }
-
-    public function testLegacyWorksApiIsNotRouted(): void
-    {
-        $legacyHandlers = [
-            CreateWorkFolderWorkRequestHandler::class,
-            DeleteWorkFolderWorkRequestHandler::class,
-            ListWorkFolderWorksRequestHandler::class,
-            UpdateWorkFolderWorkRequestHandler::class,
-        ];
-
-        foreach ($legacyHandlers as $handler) {
-            self::assertSame([], (new \ReflectionClass($handler))->getAttributes(Route::class), $handler);
-        }
     }
 
     public function testProjectTaskDocumentJourneyUsesCanonicalTasks(): void

@@ -108,7 +108,7 @@ export function imagineView() {
         workflow: null,
 
         /** The params surfaced as composer chips, in display order (V5). */
-        quickKeys: ['num_images', 'num_results', 'num_samples', 'size', 'resolution', 'aspect_ratio', 'background', 'quality', 'style_preset'],
+        quickKeys: ['num_images', 'num_results', 'num_samples', 'size', 'aspect_ratio', 'background', 'quality', 'style_preset'],
         // Getters: labels are translated when shown, once the catalogue has loaded.
         workflowTabs: [
             { key: 'image.create', get label() { return __('Create'); }, icon: 'ti-photo-spark', get description() { return __('Create an image from a prompt.'); } },
@@ -1022,7 +1022,7 @@ export function imagineView() {
 
             return this.sourceImage
                 ? __('Describe the change to make to this image')
-                : __('Type a prompt here...');
+                : __('Describe the image to create');
         },
 
         async submit() {
@@ -1080,6 +1080,13 @@ export function imagineView() {
                     body.append('source_image_ids[]', reference.id);
                     body.append('source_image_targets[]', target);
                 }
+            }
+
+            // « Style du projet » (lot 8 of « Projets »): its logo as one more reference.
+            const logo = this.projectStyleLogo();
+            if (logo) {
+                body.append('source_image_ids[]', logo);
+                body.append('source_image_targets[]', 'images');
             }
 
             for (let image of this.images) {
@@ -1266,6 +1273,18 @@ export function imagineView() {
                 origin: 'generated',
                 target,
             };
+        },
+
+        /** The project's logo when « Style du projet » is on and the model takes one more reference image. */
+        projectStyleLogo() {
+            const store = Alpine.store('studioProject');
+            const logo = store?.withStyle ? store.style?.logo : null;
+            const images = (this.activeModelConfig() || {}).images;
+            if (!logo || !images || (this.libraryReferences.images || []).some((reference) => reference.id === logo)) {
+                return null;
+            }
+
+            return (images.limit || 1) > this.imageInputCount() ? logo : null;
         },
 
         libraryReferenceItems(target) {

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// #238: Remix of a video made with Pika 2.2 or Veo 3.1 Lite, once both are out
+// #238: Remix of a video made with Pika 2.2, once fal.ai took it down (Veo 3.1 Lite stays live)
 // of the catalogue. Drives the real video studio's actionRemix().
 vi.mock('alpinejs', () => ({ default: { data: vi.fn() } }));
 vi.mock('../../resources/assets/js/app/api.js', () => ({
@@ -45,9 +45,8 @@ describe('Remix of a video made with a model fal.ai retired (#238)', () => {
     beforeEach(() => show.mockReset());
 
     it.each([
-        ['fal-ai/pika/v2.2', 'Pika 2.2', false],
-        ['fal-ai/veo3.1/lite', 'Veo 3.1 Lite', true],
-    ])('%s: keeps the current model and says the old one is gone', (key, name, suggestsFast) => {
+        ['fal-ai/pika/v2.2', 'Pika 2.2'],
+    ])('%s: keeps the current model and says the old one is gone', (key, name) => {
         const s = studio();
         const current = s.adapter;
         s.preview = { id: 'v1', model: key, params: { prompt: 'Un phare', duration: '5' }, input_files: [] };
@@ -60,9 +59,8 @@ describe('Remix of a video made with a model fal.ai retired (#238)', () => {
         const notice = show.mock.calls[0][0];
         expect(notice).toContain(name);
         expect(notice).toContain('no longer available');
-        // Independent of any saved catalogue: Veo 3.1 Fast is suggested for Lite, nothing for Pika.
-        expect(notice.includes('suggested alternative')).toBe(suggestsFast);
-        expect(notice.includes('Veo 3.1 (Fast) is the suggested alternative')).toBe(suggestsFast);
+        // Pika has no successor: nothing is suggested.
+        expect(notice).not.toContain('suggested alternative');
         expect(notice).toContain(s.adapterDisplayName());
     });
 

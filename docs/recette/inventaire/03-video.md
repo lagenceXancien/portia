@@ -33,7 +33,7 @@ Le catalogue de la plateforme en déclare 65 ; l'administrateur choisit ceux qui
   - Kling 3.0 Turbo Pro / Turbo Standard : 3 à 15 s ; 16:9, 9:16, 1:1 ; image de départ ; marqués rapides.
   - Kling O1 Pro / O1 Standard : image de départ obligatoire (et de fin) ; 5 ou 10 s ; 16:9, 9:16, 1:1 ; « Garder l'audio ». Ils servent aussi en Référence (jusqu'à 7 images) et en Modifier (vidéo source).
   - Kling 2.6 Pro, 2.5 Pro (rapide, départ et fin), 2.1 Master, 2 Master, 1.6 Pro (départ et fin), 1.6 : 5 ou 10 s (1.6 : 5 à 10 s) ; 1:1, 16:9, 9:16 ; invite négative.
-  - Veo 3.1 (Google) : 8 s ; 16:9 ou 9:16 ; son ; jusqu'à 10 images, avec un réglage « Auto / Référence » pour leur rôle. Veo 3.1 (Fast) : 8 s, son, 10 images. Veo 3.1 (Lite) et Pika 2.2 ont été retirés le 17/11/2026 (fal.ai).
+  - Veo 3.1 (Google) : 8 s ; 16:9 ou 9:16 ; son ; jusqu'à 10 images, avec un réglage « Auto / Référence » pour leur rôle. Veo 3.1 (Fast) : 8 s, son, 10 images. Pika 2.2 a été retiré (sa page fal.ai n'existe plus) ; Veo 3.1 (Lite) reste actif chez fal.ai (vérifié le 26/11/2026).
   - Gemini Omni Flash 1.1 (Google) : 3 à 10 s ; 16:9 ou 9:16 ; 360p à 4K ; 10 images de référence.
   - Grok Video 1.5, Grok Video 1.5 Lite (xAI) : 1 à 15 s ; sept formats ; 480p à 1080p ; image de départ. Grok Video : idem, 480p ou 720p.
   - FLUX 3 (Black Forest Labs) : Auto ou 5 à 20 s ; huit formats dont 2:1 ; 720p ou 1080p ; son ; image de départ.

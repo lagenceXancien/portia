@@ -44,7 +44,8 @@ plugins({{ strings|json_encode|raw }},
 	</div>
 
 	{# Filters #}
-	{% include "/snippets/filters.twig" with { 
+	{% include "/snippets/filters.twig" with {
+	search_placeholder: p__('placeholder', 'Search a theme'),
 	total: __('Total :count themes')
 } %}
 

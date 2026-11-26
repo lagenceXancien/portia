@@ -1,0 +1,203 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AgentWork\Infrastructure\Chat;
+
+use Access\Domain\ValueObjects\AccessPolicyMode;
+use Ai\Domain\Embedding\VectorSearchContextInterface;
+use Ai\Domain\Entities\{ConversationEntity, MessageEntity};
+use Ai\Infrastructure\Services\Tools\{CallResponse, ToolInterface};
+use Billing\Domain\ValueObjects\CreditCount;
+use Presentation\AccessControls\Permission;
+use Presentation\AccessControls\WorkFolderAccessControl;
+use Presentation\Services\{ProcessRuns, ProcessTemplates};
+use Presentation\Validation\ValidationException;
+use Throwable;
+use User\Domain\Entities\UserEntity;
+use WorkFolder\Domain\Entities\WorkFolderEntity;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * A workflow (a published process) launched, followed and stopped from the Chat (lot 11.1 of « Projets »): a project
+ * starts nothing, the conversation does. It works in the conversation's project, with the same rights as the
+ * project's own page, and the run keeps the conversation it was launched from.
+ */
+final class WorkflowTool implements ToolInterface
+{
+    public const KEY = 'workflow';
+
+    public function __construct(private ProcessRuns $runs, private ProcessTemplates $templates)
+    {
+    }
+
+    public function isEnabled(): bool
+    {
+        return true;
+    }
+
+    public function getDescription(): string
+    {
+        return 'Launches and follows the workspace\'s workflows (its published processes) in the conversation\'s project. '
+            . 'action "list": the workflows the person may launch, with the questions each asks at launch, and those under '
+            . 'way in the project. action "launch": starts one (process_id, and answers keyed by question label; ask the '
+            . 'missing answers first with the questions card). action "status": where the runs of the project stand. '
+            . 'action "stop": stops a run (run_id), only once the person has said yes to stopping it. A workflow needs '
+            . 'the conversation to be in a project: if it is not, say to choose one with the project button under the '
+            . 'message box. Never invent a workflow that the list does not give. To the person, a workflow is a '
+            . '« process » (« processus » in French, as the Processes page names it): never say « workflow ».';
+    }
+
+    public function getDefinitions(): array
+    {
+        return [
+            'type' => 'object',
+            'properties' => [
+                'action' => ['type' => 'string', 'enum' => ['list', 'launch', 'status', 'stop']],
+                'process_id' => ['type' => 'string', 'description' => 'For "launch": the workflow\'s id, as "list" gives it.'],
+                'answers' => [
+                    'type' => 'object',
+                    'description' => 'For "launch": the answers to its launch questions, by question label.',
+                    'additionalProperties' => ['type' => 'string'],
+                ],
+                'run_id' => ['type' => 'string', 'description' => 'For "stop": the run, as "status" gives it.'],
+            ],
+            'required' => ['action'],
+        ];
+    }
+
+    public function call(
+        ConversationEntity $conversation,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        ?VectorSearchContextInterface $assistant = null,
+        ?array $params = null,
+    ): CallResponse {
+        $action = (string) ($params['action'] ?? 'list');
+        $folder = $conversation->getWorkFolder();
+        // A conversation filed in a folder works for its project: a run starts on a project or a team.
+        $project = $folder?->getRootProject() ?? $folder;
+        try {
+            $answer = match ($action) {
+                'launch' => $this->launch($project, $conversation, $workspace, $user, $params ?? []),
+                'status' => $this->status($project, $user),
+                'stop' => $this->stop((string) ($params['run_id'] ?? ''), $project, $workspace, $user),
+                default => $this->list($project, $workspace, $user),
+            };
+        } catch (ValidationException $error) {
+            $answer = ['error' => $error->getMessage()];
+        } catch (Throwable $error) {
+            error_log('workflow tool ' . $action . ': ' . $error->getMessage());
+            $answer = ['error' => 'The workflow could not be reached. Nothing changed.'];
+        }
+
+        return new CallResponse((string) json_encode($answer, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), new CreditCount(0));
+    }
+
+    public function getSystemInstructions(?MessageEntity $message = null): ?string
+    {
+        return null;
+    }
+
+    /** @return array<string, mixed> */
+    private function list(?WorkFolderEntity $project, WorkspaceEntity $workspace, UserEntity $user): array
+    {
+        $workflows = [];
+        foreach ($this->templates->all((string) $workspace->getId()) as $process) {
+            if ($project !== null && !$this->runs->mayLaunch($process, $project, $user)) {
+                continue;
+            }
+            $workflows[] = [
+                'id' => $process['id'], 'name' => $process['name'],
+                'about' => (string) ($process['description'] ?? ''),
+                'asks_at_launch' => array_map(
+                    static fn (array $question): array => array_filter([
+                        'label' => $question['label'] ?? '', 'type' => $question['type'] ?? 'text',
+                        'options' => $question['options'] ?? null,
+                    ]),
+                    array_values(array_filter((array) ($process['ask'] ?? []), 'is_array')),
+                ),
+            ];
+        }
+
+        return ['project' => $project?->getName(), 'workflows' => $workflows]
+            + ($project === null ? ['note' => 'This conversation is in no project: one must be chosen before a launch.'] : [])
+            + ($project !== null && $this->may(Permission::WORK_FOLDER_READ, $user, $project) ? $this->status($project, $user) : []);
+    }
+
+    /** @return array<string, mixed> */
+    private function launch(
+        ?WorkFolderEntity $project,
+        ConversationEntity $conversation,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        array $params,
+    ): array {
+        if ($project === null) {
+            return ['error' => 'This conversation is in no project. Ask the person to choose one with the project button under the message box, then launch.'];
+        }
+        if (!$project->getWorkspace()->getId()->equals($workspace->getId()) || !$this->may(Permission::WORK_FOLDER_EDIT, $user, $project)) {
+            return ['error' => 'The person cannot work in this project, so cannot launch a workflow in it.'];
+        }
+        $answers = array_map('strval', array_filter((array) ($params['answers'] ?? []), 'is_scalar'));
+        $run = $this->runs->launch(
+            (string) ($params['process_id'] ?? ''),
+            $project,
+            $user,
+            answers: $answers,
+            conversationId: (string) $conversation->getId(),
+        );
+
+        return ['status' => 'launched', 'run' => ['id' => $run['id'], 'name' => $run['payload']['name'],
+            'folder_id' => (string) $project->getId(), 'project' => $project->getName()]];
+    }
+
+    /** @return array<string, mixed> */
+    private function status(?WorkFolderEntity $project, UserEntity $user): array
+    {
+        if ($project === null || !$this->may(Permission::WORK_FOLDER_READ, $user, $project)) {
+            return ['runs' => []];
+        }
+        $runs = [];
+        foreach ($this->runs->ofFolder($project) as $run) {
+            $steps = [];
+            foreach ($run['nodes'] as $node) {
+                if (in_array($node['type'], ['start', 'end'], true)) {
+                    continue;
+                }
+                $step = (array) (((array) $run['steps'])[$node['id']] ?? []);
+                $steps[] = array_filter([
+                    'label' => (string) ($node['label'] ?? $node['type']),
+                    'status' => (string) ($step['status'] ?? 'not reached'),
+                    'with' => $step['assignee_name'] ?? null,
+                ]);
+            }
+            $runs[] = ['id' => $run['id'], 'name' => $run['name'], 'status' => $run['status'], 'steps' => $steps];
+        }
+
+        return ['runs' => array_slice($runs, 0, 10)];
+    }
+
+    /** @return array<string, mixed> */
+    private function stop(string $runId, ?WorkFolderEntity $project, WorkspaceEntity $workspace, UserEntity $user): array
+    {
+        $run = $this->runs->get($runId, (string) $workspace->getId());
+        if ($project === null || ($run['payload']['folder_id'] ?? '') !== (string) $project->getId()
+            || !$this->may(Permission::WORK_FOLDER_EDIT, $user, $project)) {
+            return ['error' => 'This run is not one the person may stop from this conversation.'];
+        }
+        $run = $this->runs->cancel($run);
+
+        return ['status' => $run['status'] === 'cancelled' ? 'stopped' : $run['status'], 'run_id' => $run['id']];
+    }
+
+    /** The project page's own rule (AuthorizesWorkFolderAccess): the shared access when it is enforced. */
+    private function may(Permission $permission, UserEntity $user, WorkFolderEntity $folder): bool
+    {
+        $access = AccessPolicyMode::current() === AccessPolicyMode::ENFORCE
+            ? \Application::make(WorkFolderAccessControl::class)
+            : new WorkFolderAccessControl();
+
+        return $access->isGranted($permission, $user, $folder);
+    }
+}

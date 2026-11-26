@@ -10404,7 +10404,7 @@
                     "type": "video",
                     "key": "fal-ai/veo3.1/fast",
                     "name": "Veo 3.1 (Fast)",
-                    "description": "Version plus rapide et économique de Veo 3.1 pour itérer sur des idées vidéo. Alternative à Veo 3.1 Lite, retiré par fal.ai.",
+                    "description": "Version plus rapide et économique de Veo 3.1 pour itérer sur des idées vidéo.",
                     "provider": {
                         "name": "Google",
                         "icon": "/assets/icons/monochrome/google.svg"
@@ -10502,6 +10502,117 @@
                             "rank": 100
                         },
                         "endpoint": "/fal-ai/veo3.1/fast"
+                    }
+                },
+                {
+                    "type": "video",
+                    "key": "fal-ai/veo3.1/lite",
+                    "name": "Veo 3.1 (Lite)",
+                    "description": "The most affordable Veo 3.1 tier, with native audio and first/last frame control.",
+                    "provider": {
+                        "name": "Google",
+                        "icon": "/assets/icons/monochrome/google.svg"
+                    },
+                    "multiplier": 8,
+                    "rates": [
+                        {
+                            "key": "fal-ai/veo3.1/lite",
+                            "type": null,
+                            "unit": "seconds"
+                        }
+                    ],
+                    "attributes": {
+                        "turbo": true
+                    },
+                    "config": {
+                        "prompt_length": null,
+                        "negative_prompt": true,
+                        "frames": {
+                            "endpoint_1": "/fal-ai/veo3.1/lite/image-to-video",
+                            "endpoint_2": "/fal-ai/veo3.1/lite/first-last-frame-to-video",
+                            "required": false,
+                            "size": 8388608,
+                            "limit": 2,
+                            "mime": [
+                                "image/png",
+                                "image/jpeg",
+                                "image/webp"
+                            ],
+                            "label": "Images clés",
+                            "short_label": "Images clés",
+                            "labels": [
+                                {
+                                    "label": "Image de départ",
+                                    "short": "Départ"
+                                },
+                                {
+                                    "label": "Image de fin",
+                                    "short": "Fin"
+                                }
+                            ]
+                        },
+                        "params": [
+                            {
+                                "key": "aspect_ratio",
+                                "label": "Aspect Ratio",
+                                "options": [
+                                    {
+                                        "value": "16:9",
+                                        "label": "16:9"
+                                    },
+                                    {
+                                        "value": "9:16",
+                                        "label": "9:16"
+                                    }
+                                ]
+                            },
+                            {
+                                "key": "resolution",
+                                "label": "Resolution",
+                                "options": [
+                                    {
+                                        "value": "720p",
+                                        "label": "720p"
+                                    },
+                                    {
+                                        "value": "1080p",
+                                        "label": "1080p"
+                                    }
+                                ]
+                            },
+                            {
+                                "key": "duration",
+                                "label": "Duration",
+                                "options": [
+                                    {
+                                        "value": "4s",
+                                        "label": "4s"
+                                    },
+                                    {
+                                        "value": "6s",
+                                        "label": "6s"
+                                    },
+                                    {
+                                        "value": "8s",
+                                        "label": "8s"
+                                    }
+                                ]
+                            },
+                            {
+                                "key": "generate_audio",
+                                "label": "With audio",
+                                "options": [
+                                    {
+                                        "value": 1,
+                                        "label": "True"
+                                    },
+                                    {
+                                        "value": 0,
+                                        "label": "False"
+                                    }
+                                ]
+                            }
+                        ]
                     }
                 },
                 {

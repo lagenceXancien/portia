@@ -88,19 +88,19 @@ final class RetiredModelPolicyTest extends TestCase
         self::assertSame('sora-2', (new Model('sora-2'))->jsonSerialize());
     }
 
-    public function testPikaAndVeoLiteAreRetiredButVeoAndVeoFastAreNot(): void
+    public function testPikaIsRetiredButEveryVeo31TierIsNot(): void
     {
-        foreach (['fal-ai/pika/v2.2', 'fal-ai/pika/v2.2/text-to-video', 'fal-ai/veo3.1/lite', 'fal-ai/veo3.1/lite/image-to-video'] as $key) {
+        foreach (['fal-ai/pika/v2.2', 'fal-ai/pika/v2.2/text-to-video'] as $key) {
             self::assertTrue(RetiredModelPolicy::isRetired($key), $key);
         }
-        foreach (['fal-ai/veo3.1', 'fal-ai/veo3.1/fast', 'fal-ai/veo3.1/fast/image-to-video'] as $key) {
+        foreach (['fal-ai/veo3.1', 'fal-ai/veo3.1/fast', 'fal-ai/veo3.1/fast/image-to-video', 'fal-ai/veo3.1/lite', 'fal-ai/veo3.1/lite/image-to-video'] as $key) {
             self::assertFalse(RetiredModelPolicy::isRetired($key), $key);
         }
     }
 
-    public function testFactoryRejectsPikaAndVeoLiteBeforeCallingFal(): void
+    public function testFactoryRejectsPikaBeforeCallingFal(): void
     {
-        foreach (['fal-ai/pika/v2.2', 'fal-ai/veo3.1/lite'] as $key) {
+        foreach (['fal-ai/pika/v2.2'] as $key) {
             $container = $this->createMock(ContainerInterface::class);
             $container->expects(self::never())->method('get');
             $factory = new AiServiceFactory($container);

@@ -8,7 +8,6 @@ use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
 use Presentation\AccessControls\Permission;
-use Presentation\AccessControls\WorkspaceAccessControl;
 use Presentation\Exceptions\HttpException;
 use Presentation\Response\JsonResponse;
 use Presentation\Services\ProcessDryRun;
@@ -30,7 +29,7 @@ final class DryRunProcessRequestHandler extends ProcessesApi implements RequestH
 {
     public function __construct(
         private ProcessDryRun $trials,
-        private WorkspaceAccessControl $access,
+        private \AgentWork\Application\AgentAudience $audience,
         private WorkFolderRepositoryInterface $folders,
     ) {
     }
@@ -41,7 +40,7 @@ final class DryRunProcessRequestHandler extends ProcessesApi implements RequestH
         $workspace = $request->getAttribute(WorkspaceEntity::class);
         /** @var UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
-        if (!$this->access->canManageWorkspace($user, $workspace)) {
+        if (!$this->audience->makesProcesses($workspace, $user)) {
             throw new HttpException(statusCode: StatusCode::FORBIDDEN);
         }
         $trialId = $request->getAttribute('trialId');

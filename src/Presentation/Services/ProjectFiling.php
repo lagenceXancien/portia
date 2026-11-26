@@ -36,6 +36,8 @@ final class ProjectFiling
     use AuthorizesWorkFolderAccess;
 
     public const FIELD = 'work_folder_id';
+    /** « Avec le style du projet » (lot 8): sent by a Studio when it is on. */
+    public const STYLE_FIELD = 'project_style';
 
     public function __construct(
         private WorkFolderRepositoryInterface $folders,
@@ -75,6 +77,30 @@ final class ProjectFiling
         $this->denyUnlessWorkFolderGranted(Permission::WORK_FOLDER_EDIT, $request, $folder);
 
         return $folder;
+    }
+
+    /**
+     * The prompt with the project's style when « Avec le style du projet » is on (lot 8 of « Projets »): its colours and
+     * tone, and its logo when the request carries it as a reference image. As typed otherwise.
+     */
+    public function styledPrompt(ServerRequestInterface $request, ?WorkFolderEntity $folder, string $prompt): string
+    {
+        $body = $request->getParsedBody();
+        $body = is_object($body) ? (array) $body : (is_array($body) ? $body : []);
+        if ($folder === null || !filter_var($body[self::STYLE_FIELD] ?? false, FILTER_VALIDATE_BOOL)) {
+            return $prompt;
+        }
+
+        $kit = ($folder->getRootProject() ?? $folder)->getBrandKit();
+        $logo = \WorkFolder\Domain\ValueObjects\WorkFolderBrandKit::logoId($kit);
+        $references = $body['source_image_ids'] ?? $body['source_image_ids[]'] ?? [];
+        $style = \WorkFolder\Domain\ValueObjects\WorkFolderBrandKit::forPicture($kit, $logo !== null && in_array($logo, (array) $references, true));
+        if ($style === '') {
+            return $prompt;
+        }
+        $prompt = trim($prompt);
+
+        return $prompt === '' ? $style : rtrim($prompt, ". \n") . '. ' . $style;
     }
 
     /** A new creation goes in the project, as one made in the project's chat. */
