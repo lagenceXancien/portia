@@ -7,6 +7,7 @@ namespace Presentation\RequestHandlers\Api\Ai;
 use Ai\Application\Commands\GenerateImageCommand;
 use Ai\Domain\Entities\ImageEntity;
 use Ai\Domain\Exceptions\ApiException;
+use Ai\Domain\Services\SourceParamPolicy;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
@@ -94,6 +95,13 @@ class ImagesApi extends AiServicesApi implements
                 continue;
             }
 
+            // Object keys, URLs and file types of a source are written by
+            // resolveSource*() below, from an id it has checked. Sent by the
+            // client, they would point the provider at any stored file (R-A1).
+            if (SourceParamPolicy::isServerOnly($key)) {
+                continue;
+            }
+
             $cmd->param($key, $value);
         }
 
@@ -117,7 +125,7 @@ class ImagesApi extends AiServicesApi implements
 
         unset($libraryImages['images']);
         foreach (array_unique(array_merge(array_keys($uploaded), array_keys($libraryImages))) as $key) {
-            if ($key === 'images') {
+            if ($key === 'images' || SourceParamPolicy::isServerOnly($key)) {
                 continue;
             }
 

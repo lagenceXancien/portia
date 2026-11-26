@@ -125,7 +125,33 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "OpenAI",
+                            "family": "GPT Image 2.5",
+                            "version": "2.5 Sunburst",
+                            "released": "2026-09",
+                            "variant_label": "",
+                            "studios": [
+                                "image",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "image.create",
+                                "image.edit"
+                            ],
+                            "features": [
+                                "text-to-image",
+                                "image-edit"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "image"
+                            ],
+                            "badges": []
+                        }
                     }
                 },
                 {
@@ -244,7 +270,33 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "OpenAI",
+                            "family": "GPT Image 2.5",
+                            "version": "2.5 Flare",
+                            "released": "2026-09",
+                            "variant_label": "",
+                            "studios": [
+                                "image",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "image.create",
+                                "image.edit"
+                            ],
+                            "features": [
+                                "text-to-image",
+                                "image-edit"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "image"
+                            ],
+                            "badges": []
+                        }
                     }
                 },
                 {
@@ -351,7 +403,33 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "OpenAI",
+                            "family": "GPT Image 2",
+                            "version": "2",
+                            "released": "2026-04",
+                            "variant_label": "",
+                            "studios": [
+                                "image",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "image.create",
+                                "image.edit"
+                            ],
+                            "features": [
+                                "text-to-image",
+                                "image-edit"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "image"
+                            ],
+                            "badges": []
+                        }
                     }
                 },
                 {
@@ -687,14 +765,40 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "xAI",
+                            "family": "Grok Image 2.0",
+                            "version": "2.0",
+                            "released": "2026-08",
+                            "variant_label": "",
+                            "studios": [
+                                "image",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "image.create",
+                                "image.edit"
+                            ],
+                            "features": [
+                                "text-to-image",
+                                "image-edit"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "image"
+                            ],
+                            "badges": []
+                        }
                     }
                 },
                 {
                     "type": "image",
                     "key": "grok-imagine-image",
                     "name": "Grok Image",
-                    "description": "Mod?le image xAI pour cr?er rapidement des visuels depuis une description.",
+                    "description": "Modèle image xAI pour créer rapidement des visuels depuis une description.",
                     "modalities": {
                         "input": [
                             "text",
@@ -824,7 +928,32 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "xAI",
+                            "family": "Grok Image",
+                            "released": "2026-01",
+                            "variant_label": "",
+                            "studios": [
+                                "image",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "image.create",
+                                "image.edit"
+                            ],
+                            "features": [
+                                "text-to-image",
+                                "image-edit"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "image"
+                            ],
+                            "badges": []
+                        }
                     }
                 },
                 {
@@ -1004,7 +1133,33 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "xAI",
+                            "family": "Grok Video 1.5",
+                            "version": "1.5",
+                            "released": "2026-06",
+                            "variant_label": "",
+                            "studios": [
+                                "video",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "video.create",
+                                "video.reference"
+                            ],
+                            "features": [
+                                "text-to-video",
+                                "image-to-video"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "start_image"
+                            ],
+                            "badges": []
+                        }
                     }
                 },
                 {
@@ -1163,14 +1318,40 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "xAI",
+                            "family": "Grok Video 1.5",
+                            "version": "1.5 Lite",
+                            "released": "2026-10",
+                            "variant_label": "",
+                            "studios": [
+                                "video",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "video.create",
+                                "video.reference"
+                            ],
+                            "features": [
+                                "text-to-video",
+                                "image-to-video"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "start_image"
+                            ],
+                            "badges": []
+                        }
                     }
                 },
                 {
                     "type": "video",
                     "key": "grok-imagine-video",
                     "name": "Grok Video",
-                    "description": "Mod?le xAI pour g?n?rer des vid?os, animer des images ou transformer une vid?o existante.",
+                    "description": "Modèle xAI pour générer des vidéos à partir d’un texte ou animer des images.",
                     "multiplier": 15,
                     "rates": [
                         {
@@ -1319,7 +1500,32 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "xAI",
+                            "family": "Grok Video",
+                            "released": "2026-01",
+                            "variant_label": "",
+                            "studios": [
+                                "video",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "video.create",
+                                "video.reference"
+                            ],
+                            "features": [
+                                "text-to-video",
+                                "image-to-video"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "start_image"
+                            ],
+                            "badges": []
+                        }
                     }
                 }
             ]
@@ -1435,6 +1641,9 @@
                 {
                     "type": "image",
                     "key": "google/nano-banana-2.1",
+                    "attributes": {
+                        "recommended": true
+                    },
                     "name": "Nano Banana 2.1",
                     "description": "Google's latest image generation and editing model: up to 14 reference images, 1K to 4K output.",
                     "provider": {
@@ -1578,7 +1787,34 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "Google",
+                            "family": "Nano Banana 2.1",
+                            "released": "2026-10",
+                            "version": "2.1",
+                            "variant_label": "",
+                            "studios": [
+                                "image",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "image.create",
+                                "image.edit"
+                            ],
+                            "features": [
+                                "text-to-image",
+                                "image-edit"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "image"
+                            ],
+                            "badges": [],
+                            "rank": 100
+                        }
                     }
                 },
                 {
@@ -1709,7 +1945,34 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "Google",
+                            "family": "Nano Banana 2",
+                            "version": "2",
+                            "released": "2026-02",
+                            "variant_label": "",
+                            "studios": [
+                                "image",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "image.create",
+                                "image.edit"
+                            ],
+                            "features": [
+                                "text-to-image",
+                                "image-edit"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "image"
+                            ],
+                            "badges": [],
+                            "rank": 100
+                        }
                     }
                 },
                 {
@@ -1822,7 +2085,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Google",
                             "family": "Nano Banana Pro",
+                            "version": "Pro",
+                            "released": "2025-11",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -1931,7 +2197,9 @@
                             }
                         ],
                         "product": {
+                            "brand": "Google",
                             "family": "Nano Banana",
+                            "released": "2025-08",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -1959,6 +2227,9 @@
                 {
                     "type": "image",
                     "key": "blackforestlabs/flux-3/text-to-image",
+                    "attributes": {
+                        "recommended": true
+                    },
                     "name": "FLUX 3",
                     "description": "Black Forest Labs' newest image model: native 2K and 4K, layout control, sharper text, up to 10 reference images.",
                     "provider": {
@@ -2101,7 +2372,34 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "Black Forest Labs",
+                            "family": "FLUX 3",
+                            "version": "3",
+                            "released": "2026-10",
+                            "variant_label": "",
+                            "studios": [
+                                "image",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "image.create",
+                                "image.edit"
+                            ],
+                            "features": [
+                                "text-to-image",
+                                "image-edit"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "image",
+                                "output_format"
+                            ],
+                            "badges": []
+                        }
                     }
                 },
                 {
@@ -2166,7 +2464,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Black Forest Labs",
                             "family": "FLUX.2 [pro]",
+                            "version": "2 [pro]",
+                            "released": "2025-11",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -2255,7 +2556,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Black Forest Labs",
                             "family": "FLUX.2 [flex]",
+                            "version": "2 [flex]",
+                            "released": "2025-11",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -2362,7 +2666,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Black Forest Labs",
                             "family": "FLUX.2 [dev]",
+                            "version": "2 [dev]",
+                            "released": "2025-11",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -2459,7 +2766,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Black Forest Labs",
                             "family": "FLUX.2 [dev]",
+                            "released": "2025-11",
+                            "version": "2 [dev]",
                             "variant_label": "LoRA",
                             "studios": [
                                 "image",
@@ -2568,7 +2878,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Black Forest Labs",
                             "family": "FLUX.1 Kontext [max]",
+                            "version": "1 Kontext [max]",
+                            "released": "2025-05",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -2669,7 +2982,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Black Forest Labs",
                             "family": "FLUX.1 Kontext [pro]",
+                            "version": "1 Kontext [pro]",
+                            "released": "2025-05",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -2757,7 +3073,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Black Forest Labs",
                             "family": "FLUX 1.1 [pro]",
+                            "version": "1.1 [pro]",
+                            "released": "2024-10",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -2872,7 +3191,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Black Forest Labs",
                             "family": "FLUX 1.1 [pro/ultra]",
+                            "version": "1.1 [pro/ultra]",
+                            "released": "2024-11",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -2960,7 +3282,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Black Forest Labs",
                             "family": "FLUX.1 [pro]",
+                            "version": "1 [pro]",
+                            "released": "2024-08",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -3039,7 +3364,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Black Forest Labs",
                             "family": "FLUX.1 [dev]",
+                            "version": "1 [dev]",
+                            "released": "2024-08",
                             "variant_label": "Dev",
                             "studios": [
                                 "image",
@@ -3115,7 +3443,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Black Forest Labs",
                             "family": "FLUX.1 [schnell]",
+                            "version": "1 [schnell]",
+                            "released": "2024-08",
                             "variant_label": "Schnell",
                             "studios": [
                                 "image",
@@ -3222,7 +3553,9 @@
                             }
                         ],
                         "product": {
+                            "brand": "fal.ai",
                             "family": "AuraSR",
+                            "released": "2024-06",
                             "variant_label": "Upscale",
                             "studios": [
                                 "image",
@@ -3416,7 +3749,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "ByteDance",
                             "family": "Seedance 1.0",
+                            "version": "1.0 Pro",
+                            "released": "2025-06",
                             "studios": [
                                 "video",
                                 "visual"
@@ -3449,6 +3785,9 @@
                 {
                     "type": "video",
                     "key": "bytedance/seedance-2.5",
+                    "attributes": {
+                        "recommended": true
+                    },
                     "name": "Seedance 2.5",
                     "description": "ByteDance's latest video model with native audio, up to 30-second clips and multi-image reference support.",
                     "provider": {
@@ -3693,12 +4032,45 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "ByteDance",
+                            "family": "Seedance 2.5",
+                            "version": "2.5",
+                            "released": "2026-07",
+                            "variant_label": "",
+                            "studios": [
+                                "video",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "video.create",
+                                "video.reference"
+                            ],
+                            "features": [
+                                "text-to-video",
+                                "image-to-video",
+                                "reference-to-video"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "start_image",
+                                "end_image",
+                                "reference_images",
+                                "reference_videos"
+                            ],
+                            "badges": []
+                        }
                     }
                 },
                 {
                     "type": "image",
                     "key": "bytedance/seedream/v5/pro",
+                    "attributes": {
+                        "recommended": true
+                    },
                     "name": "Seedream 5.0 Pro",
                     "description": "ByteDance's highest-quality Seedream model for detailed text-to-image generation and multi-image editing.",
                     "provider": {
@@ -3774,7 +4146,34 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "ByteDance",
+                            "family": "Seedream 5",
+                            "version": "5.0 Pro",
+                            "released": "2026-07",
+                            "variant_label": "",
+                            "studios": [
+                                "image",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "image.create",
+                                "image.edit"
+                            ],
+                            "features": [
+                                "text-to-image",
+                                "image-edit"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "image",
+                                "size"
+                            ],
+                            "badges": []
+                        }
                     }
                 },
                 {
@@ -3936,7 +4335,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "ByteDance",
                             "family": "Seedance 2.0",
+                            "version": "2.0",
+                            "released": "2026-02",
                             "studios": [
                                 "video",
                                 "visual"
@@ -4173,7 +4575,10 @@
                             ]
                         },
                         "product": {
+                            "brand": "ByteDance",
                             "family": "Seedance 2.0",
+                            "version": "2.0",
+                            "released": "2026-02",
                             "studios": [
                                 "video",
                                 "visual"
@@ -4380,7 +4785,10 @@
                             "short_label": "Images"
                         },
                         "product": {
+                            "brand": "ByteDance",
                             "family": "Seedance 2.0",
+                            "version": "2.0",
+                            "released": "2026-02",
                             "studios": [
                                 "video",
                                 "visual"
@@ -4563,7 +4971,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "ByteDance",
                             "family": "Seedance 2.0",
+                            "released": "2026-04",
+                            "version": "2.0 Fast",
                             "studios": [
                                 "video",
                                 "visual"
@@ -4782,7 +5193,10 @@
                             ]
                         },
                         "product": {
+                            "brand": "ByteDance",
                             "family": "Seedance 2.0",
+                            "released": "2026-04",
+                            "version": "2.0 Fast",
                             "studios": [
                                 "video",
                                 "visual"
@@ -4978,7 +5392,10 @@
                             "short_label": "Images"
                         },
                         "product": {
+                            "brand": "ByteDance",
                             "family": "Seedance 2.0",
+                            "released": "2026-04",
+                            "version": "2.0 Fast",
                             "studios": [
                                 "video",
                                 "visual"
@@ -5255,7 +5672,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "OpenAI",
                             "family": "GPT Image 2",
+                            "version": "2",
+                            "released": "2026-04",
                             "studios": [
                                 "image",
                                 "visual"
@@ -5591,7 +6011,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "OpenAI",
                             "family": "GPT Image 2",
+                            "version": "2",
+                            "released": "2026-04",
                             "studios": [
                                 "image",
                                 "visual"
@@ -5753,7 +6176,37 @@
                                 "max": 2147483647,
                                 "placeholder": null
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "Ideogram",
+                            "family": "Ideogram 4.5",
+                            "version": "4.5",
+                            "released": "2026-09",
+                            "variant_label": "",
+                            "studios": [
+                                "image",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "image.create",
+                                "image.edit"
+                            ],
+                            "features": [
+                                "text-to-image",
+                                "image-edit"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "image",
+                                "size",
+                                "quality",
+                                "num_images",
+                                "seed"
+                            ],
+                            "badges": []
+                        }
                     }
                 },
                 {
@@ -5945,7 +6398,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Ideogram",
                             "family": "Ideogram 4",
+                            "version": "4",
+                            "released": "2026-06",
                             "studios": [
                                 "image",
                                 "visual"
@@ -6193,7 +6649,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Ideogram",
                             "family": "Ideogram 4",
+                            "version": "4",
+                            "released": "2026-06",
                             "studios": [
                                 "image",
                                 "visual"
@@ -6413,7 +6872,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Ideogram",
                             "family": "Ideogram 4",
+                            "released": "2026-06",
+                            "version": "4",
                             "studios": [
                                 "image",
                                 "visual"
@@ -6649,7 +7111,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Ideogram",
                             "family": "Ideogram 4",
+                            "released": "2026-06",
+                            "version": "4",
                             "studios": [
                                 "image",
                                 "visual"
@@ -6894,7 +7359,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Ideogram",
                             "family": "Ideogram 4",
+                            "released": "2026-06",
+                            "version": "4",
                             "studios": [
                                 "image",
                                 "visual"
@@ -7147,7 +7615,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Ideogram",
                             "family": "Ideogram 4",
+                            "released": "2026-06",
+                            "version": "4",
                             "studios": [
                                 "image",
                                 "visual"
@@ -7318,7 +7789,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Krea",
                             "family": "Krea 2",
+                            "version": "2 Large",
+                            "released": "2026-05",
                             "studios": [
                                 "image",
                                 "visual"
@@ -7482,7 +7956,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Krea",
                             "family": "Krea 2",
+                            "released": "2026-05",
+                            "version": "2 Medium",
                             "studios": [
                                 "image",
                                 "visual"
@@ -7649,7 +8126,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Krea",
                             "family": "Krea 2",
+                            "released": "2026-06",
+                            "version": "2 Medium Turbo",
                             "studios": [
                                 "image",
                                 "visual"
@@ -7775,7 +8255,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "ByteDance",
                             "family": "Seedream 5",
+                            "version": "5 Lite",
+                            "released": "2026-02",
                             "studios": [
                                 "image",
                                 "visual"
@@ -7934,7 +8417,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "ByteDance",
                             "family": "Seedream 5",
+                            "version": "5 Lite",
+                            "released": "2026-02",
                             "studios": [
                                 "image",
                                 "visual"
@@ -8047,7 +8533,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling Image 3",
+                            "version": "3",
+                            "released": "2026-02",
                             "studios": [
                                 "image",
                                 "visual"
@@ -8179,7 +8668,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling Image 3",
+                            "version": "3",
+                            "released": "2026-02",
                             "studios": [
                                 "image",
                                 "visual"
@@ -8358,7 +8850,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling O1",
+                            "version": "O1",
+                            "released": "2025-12",
                             "studios": [
                                 "image",
                                 "visual"
@@ -8460,7 +8955,34 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "ByteDance",
+                            "family": "Seedream 5",
+                            "version": "5.0 Lite",
+                            "released": "2026-02",
+                            "variant_label": "",
+                            "studios": [
+                                "image",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "image.create",
+                                "image.edit"
+                            ],
+                            "features": [
+                                "text-to-image",
+                                "image-edit"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "image",
+                                "size"
+                            ],
+                            "badges": []
+                        }
                     }
                 },
                 {
@@ -8538,7 +9060,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "ByteDance",
                             "family": "Seedream 4.5",
+                            "released": "2025-12",
+                            "version": "4.5",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -8639,7 +9164,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "ByteDance",
                             "family": "Seedream 4",
+                            "version": "4",
+                            "released": "2025-09",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -8756,7 +9284,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Recraft",
                             "family": "Recraft 4.1",
+                            "version": "4.1 Pro",
+                            "released": "2026-05",
                             "studios": [
                                 "image",
                                 "visual"
@@ -8878,7 +9409,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Recraft",
                             "family": "Recraft 4.1",
+                            "version": "4.1 Pro",
+                            "released": "2026-05",
                             "studios": [
                                 "image",
                                 "visual"
@@ -9001,7 +9535,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Recraft",
                             "family": "Recraft 4.1",
+                            "version": "4.1",
+                            "released": "2026-05",
                             "studios": [
                                 "image",
                                 "visual"
@@ -9120,7 +9657,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Recraft",
                             "family": "Recraft 4.1",
+                            "version": "4.1",
+                            "released": "2026-05",
                             "studios": [
                                 "image",
                                 "visual"
@@ -9245,7 +9785,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Recraft",
                             "family": "Recraft 4.1",
+                            "released": "2026-05",
+                            "version": "4.1 Pro",
                             "studios": [
                                 "image",
                                 "visual"
@@ -9365,7 +9908,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Recraft",
                             "family": "Recraft 4.1",
+                            "released": "2026-05",
+                            "version": "4.1",
                             "studios": [
                                 "image",
                                 "visual"
@@ -9626,6 +10172,7 @@
                             }
                         ],
                         "product": {
+                            "brand": "Topaz",
                             "family": "Topaz",
                             "studios": [
                                 "image",
@@ -9843,7 +10390,9 @@
                             }
                         ],
                         "product": {
+                            "brand": "Topaz",
                             "family": "Topaz",
+                            "released": "2025-03",
                             "studios": [
                                 "video",
                                 "visual"
@@ -9951,7 +10500,9 @@
                             }
                         ],
                         "product": {
+                            "brand": "Black Forest Labs",
                             "family": "FLUX",
+                            "released": "2026-08",
                             "studios": [
                                 "video",
                                 "visual"
@@ -10030,7 +10581,10 @@
                             "preserve_audio": true
                         },
                         "product": {
+                            "brand": "Bria",
                             "family": "Bria",
+                            "released": "2026-06",
+                            "version": "3",
                             "studios": [
                                 "video"
                             ],
@@ -10129,7 +10683,9 @@
                             }
                         ],
                         "product": {
+                            "brand": "Reve",
                             "family": "Reve",
+                            "released": "2025-03",
                             "variant_label": "",
                             "studios": [
                                 "image",
@@ -10277,12 +10833,44 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "Google",
+                            "family": "Gemini Omni",
+                            "version": "Flash 1.1",
+                            "released": "2026-08",
+                            "variant_label": "",
+                            "studios": [
+                                "video",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "video.create",
+                                "video.reference"
+                            ],
+                            "features": [
+                                "text-to-video",
+                                "image-to-video",
+                                "reference-to-video"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "start_image",
+                                "end_image",
+                                "reference_images"
+                            ],
+                            "badges": []
+                        }
                     }
                 },
                 {
                     "type": "video",
                     "key": "fal-ai/veo3.1",
+                    "attributes": {
+                        "recommended": true
+                    },
                     "name": "Veo 3.1",
                     "description": "Modèle vidéo Google haut de gamme pour scènes réalistes, mouvement naturel et rendu cinématique avec son.",
                     "provider": {
@@ -10371,7 +10959,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Google",
                             "family": "Veo 3.1",
+                            "version": "3.1",
+                            "released": "2025-10",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -10478,7 +11069,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Google",
                             "family": "Veo 3.1",
+                            "version": "3.1 Fast",
+                            "released": "2025-10",
                             "variant_label": "Fast",
                             "studios": [
                                 "video",
@@ -10612,7 +11206,34 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "Google",
+                            "family": "Veo 3.1",
+                            "version": "3.1 Lite",
+                            "released": "2026-03",
+                            "variant_label": "",
+                            "studios": [
+                                "video",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "video.create",
+                                "video.reference"
+                            ],
+                            "features": [
+                                "text-to-video",
+                                "image-to-video"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "start_image",
+                                "end_image"
+                            ],
+                            "badges": []
+                        }
                     }
                 },
                 {
@@ -10795,7 +11416,33 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "Black Forest Labs",
+                            "family": "FLUX 3",
+                            "version": "3",
+                            "released": "2026-07",
+                            "variant_label": "",
+                            "studios": [
+                                "video",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "video.create",
+                                "video.reference"
+                            ],
+                            "features": [
+                                "text-to-video",
+                                "image-to-video"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "start_image"
+                            ],
+                            "badges": []
+                        }
                     }
                 },
                 {
@@ -11001,7 +11648,34 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "Black Forest Labs",
+                            "family": "FLUX 3",
+                            "version": "3 Max",
+                            "released": "2026-10",
+                            "variant_label": "",
+                            "studios": [
+                                "video",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "video.create",
+                                "video.reference"
+                            ],
+                            "features": [
+                                "text-to-video",
+                                "image-to-video"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "start_image",
+                                "end_image"
+                            ],
+                            "badges": []
+                        }
                     }
                 },
                 {
@@ -11123,7 +11797,33 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "Kuaishou",
+                            "family": "Kling 3.0",
+                            "version": "3.0 Turbo Pro",
+                            "released": "2026-06",
+                            "variant_label": "",
+                            "studios": [
+                                "video",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "video.create",
+                                "video.reference"
+                            ],
+                            "features": [
+                                "text-to-video",
+                                "image-to-video"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "start_image"
+                            ],
+                            "badges": []
+                        }
                     }
                 },
                 {
@@ -11245,12 +11945,41 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "Kuaishou",
+                            "family": "Kling 3.0",
+                            "version": "3.0 Turbo Standard",
+                            "released": "2026-06",
+                            "variant_label": "",
+                            "studios": [
+                                "video",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "video.create",
+                                "video.reference"
+                            ],
+                            "features": [
+                                "text-to-video",
+                                "image-to-video"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "start_image"
+                            ],
+                            "badges": []
+                        }
                     }
                 },
                 {
                     "type": "video",
                     "key": "kling/v4",
+                    "attributes": {
+                        "recommended": true
+                    },
                     "name": "Kling 4.0",
                     "description": "Kling's latest video model: 3 to 30-second clips in 720p or 1080p, multi-shot, from text, start/end frames, or up to 10 image and 5 video references.",
                     "provider": {
@@ -11510,7 +12239,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling 4.0",
+                            "version": "4.0",
+                            "released": "2026-10",
                             "studios": [
                                 "video",
                                 "visual"
@@ -11638,7 +12370,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling 4.0",
+                            "released": "2026-10",
+                            "version": "4.0",
                             "studios": [
                                 "video",
                                 "visual"
@@ -11793,7 +12528,10 @@
                             "short_label": "Images de référence"
                         },
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling 3.0",
+                            "version": "3.0 Standard",
+                            "released": "2026-02",
                             "studios": [
                                 "video",
                                 "visual"
@@ -11947,7 +12685,10 @@
                             "short_label": "Images de référence"
                         },
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling 3.0",
+                            "version": "3.0 Pro",
+                            "released": "2026-02",
                             "studios": [
                                 "video",
                                 "visual"
@@ -12104,7 +12845,10 @@
                             ]
                         },
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling 3.0",
+                            "released": "2026-04",
+                            "version": "3.0 4K",
                             "studios": [
                                 "video",
                                 "visual"
@@ -12268,7 +13012,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling 3.0",
+                            "released": "2026-03",
+                            "version": "3.0 Pro",
                             "studios": [
                                 "video",
                                 "visual"
@@ -12398,13 +13145,13 @@
                                 "key": "multi_prompt",
                                 "label": "Multi Prompt",
                                 "type": "json",
-                                "placeholder": "[{\"timestamp\":0,\"prompt\":\"Opening shot\"},{\"timestamp\":3,\"prompt\":\"Close-up\"}]"
+                                "placeholder": "[{\"prompt\":\"Opening shot\",\"duration\":\"3\"},{\"prompt\":\"Close-up\",\"duration\":\"3\"}]"
                             },
                             {
                                 "key": "elements",
                                 "label": "Elements",
                                 "type": "json",
-                                "placeholder": "[{\"image_url\":\"https://example.com/character.png\",\"text\":\"main character\"}]"
+                                "placeholder": "[{\"frontal_image_url\":\"https://example.com/character.png\",\"reference_image_urls\":[\"https://example.com/character-side.png\"]}]"
                             }
                         ],
                         "frames": {
@@ -12448,7 +13195,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling O3",
+                            "version": "O3 Standard",
+                            "released": "2026-02",
                             "studios": [
                                 "video",
                                 "visual"
@@ -12580,13 +13330,13 @@
                                 "key": "multi_prompt",
                                 "label": "Multi Prompt",
                                 "type": "json",
-                                "placeholder": "[{\"timestamp\":0,\"prompt\":\"Opening shot\"},{\"timestamp\":3,\"prompt\":\"Close-up\"}]"
+                                "placeholder": "[{\"prompt\":\"Opening shot\",\"duration\":\"3\"},{\"prompt\":\"Close-up\",\"duration\":\"3\"}]"
                             },
                             {
                                 "key": "elements",
                                 "label": "Elements",
                                 "type": "json",
-                                "placeholder": "[{\"image_url\":\"https://example.com/character.png\",\"text\":\"main character\"}]"
+                                "placeholder": "[{\"frontal_image_url\":\"https://example.com/character.png\",\"reference_image_urls\":[\"https://example.com/character-side.png\"]}]"
                             }
                         ],
                         "frames": {
@@ -12630,7 +13380,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling O3",
+                            "version": "O3 Pro",
+                            "released": "2026-02",
                             "studios": [
                                 "video",
                                 "visual"
@@ -12762,7 +13515,7 @@
                                 "key": "multi_prompt",
                                 "label": "Multi Prompt",
                                 "type": "json",
-                                "placeholder": "[{\"timestamp\":0,\"prompt\":\"Opening shot\"},{\"timestamp\":3,\"prompt\":\"Close-up\"}]"
+                                "placeholder": "[{\"prompt\":\"Opening shot\",\"duration\":\"3\"},{\"prompt\":\"Close-up\",\"duration\":\"3\"}]"
                             }
                         ],
                         "frames": {
@@ -12792,7 +13545,10 @@
                             ]
                         },
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling O3",
+                            "released": "2026-04",
+                            "version": "O3 4K",
                             "studios": [
                                 "video",
                                 "visual"
@@ -12931,7 +13687,10 @@
                             ]
                         },
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling O1",
+                            "version": "O1 Pro",
+                            "released": "2025-12",
                             "studios": [
                                 "video",
                                 "visual"
@@ -13152,7 +13911,10 @@
                             ]
                         },
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling O1",
+                            "version": "O1 Standard",
+                            "released": "2025-12",
                             "studios": [
                                 "video",
                                 "visual"
@@ -13379,7 +14141,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling O1",
+                            "version": "O1 Pro",
+                            "released": "2025-12",
                             "studios": [
                                 "video",
                                 "visual"
@@ -13525,7 +14290,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling O1",
+                            "version": "O1 Standard",
+                            "released": "2025-12",
                             "studios": [
                                 "video",
                                 "visual"
@@ -13637,7 +14405,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling O1",
+                            "version": "O1 Pro",
+                            "released": "2025-12",
                             "studios": [
                                 "video",
                                 "visual"
@@ -13753,7 +14524,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling O1",
+                            "version": "O1 Standard",
+                            "released": "2025-12",
                             "studios": [
                                 "video",
                                 "visual"
@@ -13929,7 +14703,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling O1",
+                            "version": "O1 Pro",
+                            "released": "2025-12",
                             "studios": [
                                 "video",
                                 "visual"
@@ -14105,7 +14882,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling O1",
+                            "version": "O1 Standard",
+                            "released": "2025-12",
                             "studios": [
                                 "video",
                                 "visual"
@@ -14214,7 +14994,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling 2.6 Pro",
+                            "version": "2.6 Pro",
+                            "released": "2025-12",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -14319,7 +15102,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling 2.5 Pro",
+                            "version": "2.5 Turbo Pro",
+                            "released": "2025-09",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -14418,7 +15204,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling 2.1 Master",
+                            "version": "2.1 Master",
+                            "released": "2025-05",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -14516,7 +15305,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling 2 Master",
+                            "version": "2.0 Master",
+                            "released": "2025-04",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -14618,7 +15410,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling 1.6 Pro",
+                            "version": "1.6 Pro",
+                            "released": "2024-12",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -14733,7 +15528,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Kling 1.6",
+                            "version": "1.6 Standard",
+                            "released": "2024-12",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -14861,7 +15659,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Pika",
                             "family": "Pika 2.2",
+                            "version": "2.2",
+                            "released": "2025-02",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -15030,7 +15831,34 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "MiniMax",
+                            "family": "Hailuo H3",
+                            "version": "H3 Max",
+                            "released": "2026-08",
+                            "variant_label": "",
+                            "studios": [
+                                "video",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "video.create",
+                                "video.reference"
+                            ],
+                            "features": [
+                                "text-to-video",
+                                "image-to-video"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "start_image",
+                                "end_image"
+                            ],
+                            "badges": []
+                        }
                     }
                 },
                 {
@@ -15181,7 +16009,34 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "MiniMax",
+                            "family": "Hailuo H3",
+                            "version": "H3",
+                            "released": "2026-07",
+                            "variant_label": "",
+                            "studios": [
+                                "video",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "video.create",
+                                "video.reference"
+                            ],
+                            "features": [
+                                "text-to-video",
+                                "image-to-video"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "start_image",
+                                "end_image"
+                            ],
+                            "badges": []
+                        }
                     }
                 },
                 {
@@ -15277,7 +16132,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Luma",
                             "family": "Ray 3.2",
+                            "version": "3.2",
+                            "released": "2026-06",
                             "studios": [
                                 "video",
                                 "visual"
@@ -15409,7 +16267,10 @@
                             ]
                         },
                         "product": {
+                            "brand": "Luma",
                             "family": "Ray 3.2",
+                            "version": "3.2",
+                            "released": "2026-06",
                             "studios": [
                                 "video",
                                 "visual"
@@ -15492,7 +16353,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Moonvalley",
                             "family": "Marey",
+                            "version": "1.5",
+                            "released": "2025-07",
                             "studios": [
                                 "video",
                                 "visual"
@@ -15593,7 +16457,10 @@
                             ]
                         },
                         "product": {
+                            "brand": "Moonvalley",
                             "family": "Marey",
+                            "version": "1.5",
+                            "released": "2025-07",
                             "studios": [
                                 "video",
                                 "visual"
@@ -15651,7 +16518,10 @@
                         },
                         "params": [],
                         "product": {
+                            "brand": "MiniMax",
                             "family": "Minimax",
+                            "version": "01",
+                            "released": "2024-08",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -15715,7 +16585,10 @@
                         },
                         "params": [],
                         "product": {
+                            "brand": "MiniMax",
                             "family": "Minimax Director",
+                            "released": "2025-02",
+                            "version": "01 Director",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -15779,7 +16652,10 @@
                         },
                         "params": [],
                         "product": {
+                            "brand": "MiniMax",
                             "family": "Minimax Live",
+                            "released": "2024-12",
+                            "version": "01 Live",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -16039,7 +16915,34 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "Alibaba",
+                            "family": "Wan 3.0",
+                            "version": "3.0 Prime",
+                            "released": "2026-08",
+                            "variant_label": "",
+                            "studios": [
+                                "video",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "video.create",
+                                "video.reference"
+                            ],
+                            "features": [
+                                "text-to-video",
+                                "image-to-video"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "start_image",
+                                "end_image"
+                            ],
+                            "badges": []
+                        }
                     }
                 },
                 {
@@ -16277,7 +17180,34 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "Alibaba",
+                            "family": "Wan 3.0",
+                            "version": "3.0",
+                            "released": "2026-08",
+                            "variant_label": "",
+                            "studios": [
+                                "video",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "video.create",
+                                "video.reference"
+                            ],
+                            "features": [
+                                "text-to-video",
+                                "image-to-video"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "start_image",
+                                "end_image"
+                            ],
+                            "badges": []
+                        }
                     }
                 },
                 {
@@ -16320,7 +17250,10 @@
                         },
                         "params": [],
                         "product": {
+                            "brand": "Alibaba",
                             "family": "Wan 2.2",
+                            "version": "2.2 5B",
+                            "released": "2025-07",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -16384,7 +17317,10 @@
                         },
                         "params": [],
                         "product": {
+                            "brand": "Alibaba",
                             "family": "Wan 2.1 Pro",
+                            "released": "2025-03",
+                            "version": "2.1 Pro",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -16541,7 +17477,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Alibaba",
                             "family": "Wan 2.1",
+                            "version": "2.1",
+                            "released": "2025-02",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -16619,7 +17558,9 @@
                             }
                         ],
                         "product": {
+                            "brand": "Tencent",
                             "family": "Hunyuan Video",
+                            "released": "2024-12",
                             "variant_label": "",
                             "studios": [
                                 "video",
@@ -17543,7 +18484,9 @@
                             }
                         ],
                         "product": {
+                            "brand": "ByteDance",
                             "family": "Lip Sync",
+                            "released": "2025-03",
                             "variant_label": "LatentSync",
                             "studios": [
                                 "video",
@@ -17682,7 +18625,10 @@
                             }
                         ],
                         "product": {
+                            "brand": "Sync",
                             "family": "Lip Sync",
+                            "released": "2025-04",
+                            "version": "2.0",
                             "variant_label": "Sync 2.0",
                             "studios": [
                                 "video",
@@ -17775,7 +18721,9 @@
                             }
                         ],
                         "product": {
+                            "brand": "Kuaishou",
                             "family": "Lip Sync",
+                            "released": "2025-03",
                             "variant_label": "Kling",
                             "studios": [
                                 "video",
@@ -17838,7 +18786,10 @@
                         "endpoint": "/fal-ai/sync-lipsync/v3",
                         "prompt": false,
                         "product": {
+                            "brand": "Sync",
                             "family": "Sync Lipsync",
+                            "released": "2026-04",
+                            "version": "3",
                             "variant_label": "3",
                             "studios": [
                                 "video",
@@ -17972,7 +18923,9 @@
                         "endpoint": "/fal-ai/musetalk",
                         "prompt": false,
                         "product": {
+                            "brand": "Tencent",
                             "family": "MuseTalk",
+                            "released": "2024-04",
                             "variant_label": "Lip Sync",
                             "studios": [
                                 "video",
@@ -18074,7 +19027,9 @@
                         "endpoint": "/veed/lipsync",
                         "prompt": false,
                         "product": {
+                            "brand": "VEED",
                             "family": "VEED",
+                            "released": "2025-05",
                             "variant_label": "Lip Sync",
                             "studios": [
                                 "video",
@@ -18175,7 +19130,9 @@
                         "endpoint": "/fal-ai/imageutils/rembg",
                         "prompt": false,
                         "product": {
+                            "brand": "fal.ai",
                             "family": "Background Remover",
+                            "released": "2023-10",
                             "variant_label": "Fast",
                             "studios": [
                                 "image",
@@ -18257,7 +19214,10 @@
                         "endpoint": "/fal-ai/bria/background/remove",
                         "prompt": false,
                         "product": {
+                            "brand": "Bria",
                             "family": "Background Remover",
+                            "version": "2.0",
+                            "released": "2024-12",
                             "variant_label": "Bria",
                             "studios": [
                                 "image",
@@ -18331,7 +19291,9 @@
                         "prompt": true,
                         "mask_replaces_prompt": true,
                         "product": {
+                            "brand": "fal.ai",
                             "family": "Object Removal",
+                            "released": "2025-06",
                             "variant_label": "Prompt",
                             "studios": [
                                 "image",
@@ -18461,7 +19423,9 @@
                         "endpoint": "/fal-ai/bria/product-shot",
                         "prompt": true,
                         "product": {
+                            "brand": "Bria",
                             "family": "Product Shot",
+                            "released": "2024-12",
                             "variant_label": "Bria",
                             "studios": [
                                 "image",
@@ -18668,7 +19632,9 @@
                         "endpoint": "/fal-ai/image-editing/face-enhancement",
                         "prompt": false,
                         "product": {
+                            "brand": "fal.ai",
                             "family": "Face Enhance",
+                            "released": "2025-05",
                             "variant_label": "Pro",
                             "studios": [
                                 "image",
@@ -18876,7 +19842,9 @@
                         "endpoint": "/fal-ai/retoucher",
                         "prompt": false,
                         "product": {
+                            "brand": "fal.ai",
                             "family": "Face Enhance",
+                            "released": "2024-02",
                             "variant_label": "Retoucher",
                             "studios": [
                                 "image",
@@ -18963,7 +19931,10 @@
                         "endpoint": "/fal-ai/fashn/tryon/v1.5",
                         "prompt": false,
                         "product": {
+                            "brand": "FASHN",
                             "family": "Virtual Try-On",
+                            "version": "1.5",
+                            "released": "2025-04",
                             "variant_label": "FASHN 1.5",
                             "studios": [
                                 "image",
@@ -19195,7 +20166,9 @@
                         "endpoint": "/fal-ai/pixverse/swap",
                         "prompt": false,
                         "product": {
+                            "brand": "PixVerse",
                             "family": "PixVerse",
+                            "released": "2025-11",
                             "variant_label": "Swap",
                             "studios": [
                                 "video",
@@ -19351,7 +20324,9 @@
                         "endpoint": "/fal-ai/pixverse/sound-effects",
                         "prompt": true,
                         "product": {
+                            "brand": "PixVerse",
                             "family": "PixVerse",
+                            "released": "2025-07",
                             "variant_label": "Effets sonores",
                             "studios": [
                                 "video",
@@ -19457,7 +20432,29 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "Stability AI",
+                            "family": "Stable Image",
+                            "version": "Ultra",
+                            "released": "2024-06",
+                            "variant_label": "",
+                            "studios": [
+                                "image",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "image.create"
+                            ],
+                            "features": [
+                                "text-to-image"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [],
+                            "badges": []
+                        }
                     }
                 },
                 {
@@ -19579,7 +20576,29 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "Stability AI",
+                            "family": "Stable Image",
+                            "version": "Core",
+                            "released": "2024-03",
+                            "variant_label": "",
+                            "studios": [
+                                "image",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "image.create"
+                            ],
+                            "features": [
+                                "text-to-image"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [],
+                            "badges": []
+                        }
                     }
                 },
                 {
@@ -19793,7 +20812,29 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "Stability AI",
+                            "family": "Stable Diffusion XL",
+                            "version": "1.0",
+                            "released": "2023-07",
+                            "variant_label": "",
+                            "studios": [
+                                "image",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "image.create"
+                            ],
+                            "features": [
+                                "text-to-image"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [],
+                            "badges": []
+                        }
                     }
                 }
             ]
@@ -19828,7 +20869,28 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "ClipDrop",
+                            "family": "ClipDrop",
+                            "released": "2022-12",
+                            "variant_label": "",
+                            "studios": [
+                                "image",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "image.create"
+                            ],
+                            "features": [
+                                "text-to-image"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [],
+                            "badges": []
+                        }
                     }
                 }
             ]
@@ -19842,7 +20904,7 @@
                     "type": "image",
                     "key": "luma/photon-1",
                     "name": "Photon 1",
-                    "description": "Mod?le image Luma orient? cr?ativit?, personnalisation et rendu haute qualit?.",
+                    "description": "Modèle image Luma orienté créativité, personnalisation et rendu haute qualité.",
                     "rates": [
                         {
                             "key": "luma/photon-1",
@@ -19897,14 +20959,40 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "Luma",
+                            "family": "Photon",
+                            "version": "1",
+                            "released": "2024-11",
+                            "variant_label": "",
+                            "studios": [
+                                "image",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "image.create",
+                                "image.edit"
+                            ],
+                            "features": [
+                                "text-to-image",
+                                "image-edit"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "image"
+                            ],
+                            "badges": []
+                        }
                     }
                 },
                 {
                     "type": "image",
                     "key": "luma/photon-flash-1",
                     "name": "Photon Flash 1",
-                    "description": "Version rapide de Photon pour explorer des id?es visuelles avec un bon rendu et moins d?attente.",
+                    "description": "Version rapide de Photon pour explorer des idées visuelles avec un bon rendu et moins d’attente.",
                     "rates": [
                         {
                             "key": "luma/photon-flash-1",
@@ -19962,7 +21050,33 @@
                                     }
                                 ]
                             }
-                        ]
+                        ],
+                        "product": {
+                            "brand": "Luma",
+                            "family": "Photon",
+                            "version": "Flash 1",
+                            "released": "2024-11",
+                            "variant_label": "",
+                            "studios": [
+                                "image",
+                                "visual"
+                            ],
+                            "workflows": [
+                                "image.create",
+                                "image.edit"
+                            ],
+                            "features": [
+                                "text-to-image",
+                                "image-edit"
+                            ],
+                            "required_inputs": [
+                                "prompt"
+                            ],
+                            "optional_inputs": [
+                                "image"
+                            ],
+                            "badges": []
+                        }
                     }
                 }
             ]
