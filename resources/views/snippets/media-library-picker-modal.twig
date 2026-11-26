@@ -52,14 +52,6 @@
 					{{ p__('button', 'Upload') }}
 				</button>
 			</div>
-
-			<template x-if="libraryPicker.tab === 'upload'">
-				<button type="button" class="flex flex-col gap-2 justify-center items-center px-6 py-16 w-full rounded-2xl border-2 border-dashed border-line text-content-dimmed hover:border-content hover:text-content" @click="choosePickerFiles()" @dragover.prevent @drop.prevent="dropOnPicker($event)" data-testid="reference-picker-drop">
-					<i class="text-3xl ti ti-cloud-upload"></i>
-					<span class="text-base font-semibold text-content">{{ p__('heading', 'Drop files here') }}</span>
-					<span class="text-sm">{{ p__('info', 'Drop files here or click to browse.') }}</span>
-				</button>
-			</template>
 		{% endif %}
 
 		{# Le chat choisit aussi des vidéos et des sons (library-attachments.js) ; les Studios, des images seulement. #}
@@ -74,7 +66,20 @@
 			</div>
 		{% endif %}
 
-		<div class="scroll-area"{% if picker_upload %} x-show="libraryPicker.tab !== 'upload'"{% endif %}>
+		{% if picker_upload %}
+			{# One body of a fixed height for both tabs, the submit row included: switching tabs moves nothing. #}
+			<div class="flex flex-col h-[min(30rem,60dvh)]" data-testid="reference-picker-body">
+				<template x-if="libraryPicker.tab === 'upload'">
+					<button type="button" class="flex flex-col gap-2 justify-center items-center px-6 w-full h-full rounded-2xl border-2 border-dashed border-line text-content-dimmed hover:border-content hover:text-content" @click="choosePickerFiles()" @dragover.prevent @drop.prevent="dropOnPicker($event)" data-testid="reference-picker-drop">
+						<i class="text-3xl ti ti-cloud-upload"></i>
+						<span class="text-base font-semibold text-content">{{ p__('heading', 'Drop files here') }}</span>
+						<span class="text-sm">{{ p__('info', 'Drop files here or click to browse.') }}</span>
+					</button>
+				</template>
+
+				<div class="flex flex-col gap-6 h-full min-h-0" x-show="libraryPicker.tab !== 'upload'">
+		{% endif %}
+		<div class="scroll-area{% if picker_upload %} grow min-h-0 overflow-y-auto{% endif %}">
 			<div class="grid grid-cols-3 gap-1" role="listbox" :aria-multiselectable="libraryPicker.multiple" :aria-label="libraryPicker.label">
 				<template x-for="resource in libraryPicker.items" :key="resource.id">
 					<button type="button" class="overflow-hidden relative rounded-lg aspect-square bg-line-dimmed group" role="option" :aria-selected="isReferenceLibrarySelected(resource)" @click="toggleReferenceLibraryItem(resource)">
@@ -124,7 +129,7 @@
 			</template>
 		</div>
 
-		<div{% if picker_upload %} x-show="libraryPicker.tab !== 'upload'"{% endif %}>
+		<div{% if picker_upload %} class="shrink-0"{% endif %}>
 			<button type="submit" class="w-full button" :disabled="libraryPicker.selected.length === 0">
 				{% if picker_submit is defined %}
 					{{ picker_submit }}
@@ -133,5 +138,9 @@
 				{% endif %}
 			</button>
 		</div>
+		{% if picker_upload %}
+				</div>
+			</div>
+		{% endif %}
 	</form>
 </modal-element>

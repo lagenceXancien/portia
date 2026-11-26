@@ -92,6 +92,10 @@ final class StudioPlusMenuTemplateTest extends TestCase
         self::assertStringContainsString('data-testid="reference-picker-tab-upload"', $withTabs);
         self::assertStringContainsString('@click="choosePickerFiles()"', $withTabs);
         self::assertStringContainsString('@drop.prevent="dropOnPicker($event)"', $withTabs);
+        // Both tabs share one body of a fixed height, the submit row inside it: no jump between them.
+        self::assertStringContainsString('data-testid="reference-picker-body"', $withTabs);
+        self::assertGreaterThan(strpos($withTabs, 'data-testid="reference-picker-body"'), strpos($withTabs, 'type="submit"'));
+        self::assertStringNotContainsString('data-testid="reference-picker-body"', $this->twig()->render('snippets/media-library-picker-modal.twig', []));
         self::assertMatchesRegularExpression('/data-testid="reference-picker-tab-library">\s*<i[^>]*><\/i>\s*Library\s*<\/button>/', $withTabs);
         self::assertMatchesRegularExpression('/data-testid="reference-picker-tab-upload">\s*<i[^>]*><\/i>\s*Upload\s*<\/button>/', $withTabs);
 

@@ -132,9 +132,15 @@ test.describe.serial('studio plus menu', () => {
         await expect(picker.getByText('Use this image')).toBeVisible();
         await page.screenshot({ path: path.join(outputDir, `04-picker-library-desktop.png`) });
 
+        const card = picker.locator('form.modal');
+        const sizeOnLibrary = await card.boundingBox();
         await picker.getByTestId('reference-picker-tab-upload').click();
         await expect(picker.getByTestId('reference-picker-drop')).toBeVisible();
         await expect(picker.getByText('Use this image')).toBeHidden();
+        // The window keeps its size from one tab to the other: nothing jumps.
+        const sizeOnUpload = await card.boundingBox();
+        expect(Math.abs(sizeOnUpload!.height - sizeOnLibrary!.height), 'same height on both tabs').toBeLessThanOrEqual(1);
+        expect(Math.abs(sizeOnUpload!.y - sizeOnLibrary!.y), 'same place on both tabs').toBeLessThanOrEqual(1);
         await page.screenshot({ path: path.join(outputDir, `05-picker-upload-desktop.png`) });
         const chooser = page.waitForEvent('filechooser');
         await picker.getByTestId('reference-picker-drop').click();
