@@ -14,7 +14,7 @@ import { generationFeedbackBindings } from './generation-feedback';
 import { PRODUCT_EVENTS, trackGenerationOutcome, trackProductEvent } from './product-events';
 import { studioStylesBindings } from './studio-styles';
 import { libraryWorkFolderLinkBindings } from './library-work-folder-link';
-import { reviseNotice } from './model-picker';
+import { reviseNotice, studioModelPickerBindings } from './model-picker';
 import { lastUsed } from './last-used';
 import { isInFlight, isSuccess } from './item-state';
 import { toolTemplates } from './templates';
@@ -98,6 +98,7 @@ export function imagineView() {
         ...toolTemplates,
         ...promptTools,
         ...modelParamBindings(),
+        ...studioModelPickerBindings(),
         ...studioBatchBindings(),
         ...generationFeedbackBindings('imagine'),
         ...studioStylesBindings(),

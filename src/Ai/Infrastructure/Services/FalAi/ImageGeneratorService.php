@@ -409,9 +409,8 @@ class ImageGeneratorService implements ImageServiceInterface
             );
         }
 
-        if (isset($params[$key])) {
-            $urls = array_merge($urls, $this->normalizeUrlList($params[$key]));
-        }
+        // No `$params[$key]` branch: a URL a client puts on the input key was never checked against
+        // a workspace. Inputs are uploads (`media_<key>`) or the server-resolved source above (R-A1).
 
         return array_slice(array_values(array_unique($urls)), 0, $limit);
     }
