@@ -104,7 +104,7 @@ final class OperationGatewayTest extends TestCase
     }
     public function testImportFromTheProviderConsoleOnlyPrefillsNameInstructionsAndModel(): void
     {
-        [, $owner] = $this->access->identities($this->mission); $owner->setRole(\User\Domain\ValueObjects\Role::ADMIN);
+        [, $owner] = $this->access->identities($this->mission); $owner->setAdminRole(\User\Domain\Entities\AdminRoleEntity::superAdministrator());
         $calls = 0; $http = new \Symfony\Component\HttpClient\MockHttpClient(function ($method, $url) use (&$calls) {
             ++$calls; self::assertSame('GET', $method); self::assertStringEndsWith('/agents/agent_test', $url);
             return new \Symfony\Component\HttpClient\Response\MockResponse(MissionStore::json(['model' => 'test', 'name' => 'Import', 'instructions' => 'Consigne', 'tools' => [['secret' => 'must-not-import']]]));
@@ -328,7 +328,7 @@ final class OperationGatewayTest extends TestCase
         $service = new \AgentWork\Application\MissionConfigurations($this->store, $this->access, $profile);
         // Le cycle brouillon / publier / retirer ne sert plus qu'aux versions
         // qu'un administrateur publie pour tous les espaces.
-        $owner->setRole(\User\Domain\ValueObjects\Role::ADMIN);
+        $owner->setAdminRole(\User\Domain\Entities\AdminRoleEntity::superAdministrator());
         $draft = $service->draft($workspace, $owner, ['scope' => 'platform', 'title' => 'Original', 'definition' => ['model' => 'test', 'instructions' => 'Une consigne', 'tools' => [], 'sources' => []]], 'draft');
         $published = $service->transition($draft['id'], $workspace, $owner, 'publish', 'publish');
         self::assertSame('test', $published['payload']['execution_profile']['model']);

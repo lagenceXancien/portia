@@ -28,6 +28,12 @@ final class MicrosoftSettingsView extends AbstractAdminViewRequestHandler implem
         private ?string $serviceClientId = null,
         #[Inject('option.microsoft.graph.delegated.redirect_uri')]
         private ?string $delegatedRedirectUri = null,
+        #[Inject('option.microsoft.sso.is_enabled')]
+        private ?bool $ssoEnabled = null,
+        #[Inject('option.microsoft.sso.login_v2_enabled')]
+        private ?bool $loginV2Enabled = null,
+        #[Inject('option.microsoft.graph.is_enabled')]
+        private ?bool $graphEnabled = null,
     ) {
     }
 
@@ -48,6 +54,11 @@ final class MicrosoftSettingsView extends AbstractAdminViewRequestHandler implem
                 'delegated_redirect_uri' => $baseUrl . '/microsoft/graph/callback',
                 'readiness' => $readiness,
                 'steps' => $this->steps($readiness),
+                // The switches (22/10) and who would be locked out if sign-in went off.
+                'sso_enabled' => $this->ssoEnabled === true,
+                'login_v2_enabled' => $this->loginV2Enabled === true,
+                'graph_enabled' => $this->graphEnabled === true,
+                'microsoft_only_accounts' => $this->microsoftOnlyAccounts(),
             ],
             // What applies when an admin field is left empty (t03, lot 3).
             'server_settings' => [
@@ -57,6 +68,22 @@ final class MicrosoftSettingsView extends AbstractAdminViewRequestHandler implem
             ],
         ]);
     }
+    /**
+     * Accounts that can only sign in with Microsoft: no password, and
+     * Microsoft as their only linked identity. The same rule as removing
+     * the Microsoft sign-in method from one's account.
+     */
+    private function microsoftOnlyAccounts(): int
+    {
+        return (int) $this->em->getConnection()->fetchOne(
+            'SELECT COUNT(*) FROM user u WHERE u.password_hash IS NULL AND u.erased_at IS NULL'
+            . ' AND EXISTS (SELECT 1 FROM federated_identity m'
+            . " WHERE m.user_id = u.id AND m.provider = 'microsoft')"
+            . ' AND NOT EXISTS (SELECT 1 FROM federated_identity o'
+            . " WHERE o.user_id = u.id AND o.provider <> 'microsoft')",
+        );
+    }
+
     /**
      * What has to be done in Microsoft, each step with what Avatawork can
      * observe of it.

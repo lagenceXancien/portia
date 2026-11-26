@@ -99,8 +99,10 @@ class LibraryItemRepository extends AbstractRepository implements
         ExternalId $externalId
     ): AbstractLibraryItemEntity {
         try {
+            // andWhere: a filter set before (workspace, type) keeps its clause
+            // and its bound parameter; "where" would drop the clause only.
             $object = $this->query()
-                ->where(self::ALIAS . '.externalId.value = :externalId')
+                ->andWhere(self::ALIAS . '.externalId.value = :externalId')
                 ->setParameter(':externalId', $externalId->value)
                 ->getQuery()
                 ->getSingleResult();

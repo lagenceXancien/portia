@@ -21,6 +21,7 @@ use Presentation\RequestHandlers\Health\ReadinessRequestHandler;
 use Presentation\RequestHandlers\Health\StorageProbe;
 use Presentation\RequestHandlers\Health\VersionRequestHandler;
 use Psr\Http\Message\ResponseInterface;
+use User\Domain\Entities\AdminRoleEntity;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
@@ -355,7 +356,7 @@ final class HealthRequestHandlersTest extends TestCase
             new FirstName('Ops'),
             new LastName('User'),
         );
-        $user->setRole($role);
+        $user->setAdminRole($role === Role::ADMIN ? AdminRoleEntity::superAdministrator() : null);
         $user->setStatus($status);
 
         return $user;

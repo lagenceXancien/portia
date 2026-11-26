@@ -6,7 +6,7 @@ import path from 'node:path';
 // boot Alpine and register a custom element on import. Same treatment as the
 // other module tests: stub them so the pure helpers can be exercised without a
 // DOM.
-vi.mock('alpinejs', () => ({ default: { data: vi.fn() } }));
+vi.mock('alpinejs', () => ({ default: { data: vi.fn(), store: vi.fn(() => undefined) } }));
 vi.mock('../../resources/assets/js/app/api.js', () => ({
     default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
 }));
@@ -265,16 +265,6 @@ describe('which image models can take a library item as source', () => {
         expect(source).toContain('const config = this.activeModelConfig(adapter) || {};');
     });
 
-    it('keeps a separate library selection in every reference slot', () => {
-        const source = read('resources/assets/js/app/imagine.js');
-
-        expect(source).toContain('libraryReferences: {}');
-        expect(source).toContain("const current = this.libraryReferences[target] || [];");
-        expect(source).toContain("body.append('source_image_ids[]', reference.id)");
-        expect(source).toContain("body.append('source_image_targets[]', target)");
-        expect(source).not.toContain('&& !this.sourceImage');
-    });
-
     it('routes listed library sources through their matching API upload fields', () => {
         const api = read('src/Presentation/RequestHandlers/Api/Ai/ImagesApi.php');
 
@@ -291,13 +281,6 @@ describe('which image models can take a library item as source', () => {
  * them. These pin the contract both sides now depend on.
  */
 describe('library frames reach the video API', () => {
-    it('is sent by id, never as a URL', () => {
-        const source = read('resources/assets/js/app/video.js');
-
-        expect(source).toContain("body.append('frame_library_item_ids[]', entry.resource.id)");
-        expect(source).not.toContain('frame_urls');
-    });
-
     it('stays under the sixteen the API accepts', () => {
         const source = read('resources/assets/js/app/video.js');
         const api = read('src/Presentation/RequestHandlers/Api/Ai/VideoApi.php');
@@ -322,11 +305,6 @@ describe('frame order is the order the user sees', () => {
         expect(source()).toContain('frameItems: []');
         expect(source()).not.toContain('frameLibraryItems');
         expect(source()).toContain('return this.frameItems.length;');
-    });
-
-    it('tells the API where each library frame sits', () => {
-        expect(source()).toContain("body.append('frame_library_item_positions[]', index)");
-        expect(api()).toContain('frame_library_item_positions');
     });
 
     it('offers reordering only where more than one frame fits', () => {

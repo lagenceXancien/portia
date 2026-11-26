@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Workspace;
 
+use User\Domain\Entities\AdminRoleEntity;
+use User\Domain\ValueObjects\AdminPermission;
 use Billing\Domain\Entities\PlanEntity;
 use Billing\Domain\Entities\SubscriptionEntity;
 use Billing\Domain\ValueObjects\BillingCycle;
@@ -13,7 +15,6 @@ use Billing\Domain\ValueObjects\Title;
 use PHPUnit\Framework\TestCase;
 use Workspace\Domain\ValueObjects\Email;
 use Tests\Support\Fixtures;
-use User\Domain\ValueObjects\Role;
 use User\Domain\ValueObjects\WorkspaceCap;
 use Workspace\Application\SharedWorkspaceAllowance;
 use Workspace\Domain\Exceptions\PersonalWorkspaceMembersException;
@@ -70,10 +71,17 @@ final class SharedWorkspaceAllowanceTest extends TestCase
         $user->setWorkspaceCap(new WorkspaceCap(4));
         self::assertSame(3, SharedWorkspaceAllowance::left($user));
 
-        // A platform administrator is not held to a plan.
+        // An administrator whose role lifts the plan limits is not held to a plan (the super administrator has it).
         [$admin] = $this->onPlan(['shared_workspaces' => 0]);
-        $admin->setRole(Role::ADMIN);
+        $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         self::assertNull(SharedWorkspaceAllowance::left($admin));
+
+        // Any other back-office role stays held to the plan (decision of 24/11).
+        [$support] = $this->onPlan(['shared_workspaces' => 0]);
+        $support->setAdminRole(new AdminRoleEntity('Support', null, [AdminPermission::USERS_VIEW]));
+        self::assertSame(0, SharedWorkspaceAllowance::left($support));
+        $support->setAdminRole(new AdminRoleEntity('Support +', null, [AdminPermission::USERS_VIEW, AdminPermission::LIMITS_BYPASS]));
+        self::assertNull(SharedWorkspaceAllowance::left($support));
     }
 
     public function testAPersonalWorkspaceHoldsNobodyElse(): void

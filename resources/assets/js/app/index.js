@@ -4,6 +4,7 @@ import Alpine from 'alpinejs';
 import Tooltip from '@ryangjchandler/alpine-tooltip';
 import { initState } from './state.js';
 import { initItemState } from './item-state.js';
+import { initGenerationClock } from './generation-notice.js';
 import { initStudioHandoff } from './studio-handoff.js';
 import { initInsights } from './insights.js';
 import mask from '@alpinejs/mask';
@@ -28,6 +29,8 @@ import { waitingStore } from './chat-home.js';
 import { montageFrom, montagePick } from './montage.js';
 import { studioProjectStore } from './studio-project.js';
 import { sharePointSources, sharePointSourcePicker } from './sharepoint-sources.js';
+import { axBrainSettings } from './ax-brain.js';
+import { fileIntoSharePoint, sharePointFilingModal } from './sharepoint-filing.js';
 import {
     collectAlpineUsage,
     componentNamesInMarkup,
@@ -52,6 +55,9 @@ window.workspaceKnowledgeCard = workspaceKnowledgeCard;
 window.adminAccessLog = adminAccessLog;
 window.montageFrom = montageFrom;
 window.workspaceKnowledgePresentation = workspaceKnowledgePresentation;
+window.axBrainSettings = axBrainSettings;
+window.fileIntoSharePoint = fileIntoSharePoint;
+window.sharePointFilingModal = sharePointFilingModal;
 window.sharePointSources = sharePointSources;
 window.sharePointSourcePicker = sharePointSourcePicker;
 
@@ -59,6 +65,7 @@ initPerformanceMonitoring();
 
 initState();
 initItemState();
+initGenerationClock();
 initStudioHandoff();
 initInsights();
 navSectionView();
