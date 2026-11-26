@@ -73,7 +73,7 @@ final class FileLibraryItemRequestHandler extends MicrosoftWorkspaceApi implemen
             $operation = $this->filing->file($actor, $item, $drive, $body->folder_item_id, $body->idempotency_key);
         } catch (SharePointFilingRefusedException $exception) {
             throw new HttpException(
-                $exception->getMessage(),
+                SharePointFilingRefusedException::messageFor($exception->reason),
                 StatusCode::CONFLICT,
                 'folder_item_id',
                 $exception,

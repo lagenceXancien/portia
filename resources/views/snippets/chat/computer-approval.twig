@@ -37,7 +37,7 @@
 						<span x-text="item.kind === 'write_file' ? '{{ __('See the content')|e('js') }}' : '{{ __('See the command')|e('js') }}'"></span>
 					</button>
 
-					<pre x-show="open" class="overflow-auto p-3 mt-2 max-h-64 text-xs whitespace-pre-wrap break-words rounded-lg bg-intermediate text-intermediate-content" x-text="item.preview || item.command"></pre>
+					<pre x-show="open" class="overflow-auto p-3 mt-2 max-h-40 text-xs whitespace-pre-wrap break-words rounded-lg bg-intermediate text-intermediate-content" x-text="item.preview || item.command"></pre>
 				</div>
 			</template>
 
@@ -52,7 +52,7 @@
 				</template>
 
 				<button type="button" class="button button-sm" :class="!item.standing && 'ms-auto'" :disabled="busy" @click="decide(item, 'approved')" data-testid="computer-approve">
-					{{ p__('button', 'Allow once') }}
+					<span x-text="item.kind === 'add_folder' ? '{{ p__('button', 'Allow')|e('js') }}' : '{{ p__('button', 'Allow once')|e('js') }}'"></span>
 				</button>
 			</div>
 		</div>

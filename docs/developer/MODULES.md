@@ -343,17 +343,22 @@ Points de vigilance :
 ## 10. Import
 
 **Rôle.** Importer des conversations exportées d'autres assistants, depuis
-une archive téléversée.
+une archive déposée dans le stockage privé.
 
-**État : coquille.** Aucun adaptateur d'import n'existe dans le dépôt,
-aucune route ne crée de travail d'import. Le module attend une extension.
+**État : un adaptateur, ChatGPT.** Les conversations exportées de ChatGPT
+par l'extension ChatVault sont recréées dans l'historique du chat avec leurs
+dates, leur chaînage et leurs images, par la commande
+`app:import:conversations` et la tâche planifiée du module. Aucune route
+ne crée de travail d'import : l'import est une opération d'exploitation,
+décrite dans [IMPORT-CHATGPT.md](IMPORT-CHATGPT.md).
 
 | | |
 | --- | --- |
-| Taille | 11 fichiers |
+| Taille | 24 fichiers |
 | Données | `import_job` |
-| Tâche planifiée | `ProcessImportJobs`, inscrite, sans rien à traiter |
-| Tests | aucun |
+| Tâche planifiée | `ProcessImportJobs`, inscrite ; traite les travaux par lots de 100 |
+| Adaptateurs | `chatgpt` (`Infrastructure/Adapters/ChatGpt/`), inscrit dans la collection de services |
+| Tests | `tests/Unit/Import/`, 12 tests : lecture et nettoyage de l'export, recréation, doublons, commande |
 
 | Point | Où |
 | --- | --- |

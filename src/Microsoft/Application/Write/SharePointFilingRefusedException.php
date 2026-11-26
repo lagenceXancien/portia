@@ -16,11 +16,17 @@ final class SharePointFilingRefusedException extends DomainException
 
     public function __construct(public readonly string $reason)
     {
-        parent::__construct(match ($reason) {
+        parent::__construct(self::messageFor($reason));
+    }
+
+    /** The fixed sentence shown for a reason: never anything Graph sent. */
+    public static function messageFor(string $reason): string
+    {
+        return match ($reason) {
             self::DELEGATED_IDENTITY_REQUIRED => 'Link your Microsoft account in this workspace first.',
             self::ITEM_HAS_NO_FILE => 'This item has no file to send yet.',
             self::LIBRARY_UNAVAILABLE => 'This SharePoint library is not available for filing.',
             default => 'SharePoint refused the write: check the site allows writing and your Microsoft account.',
-        });
+        };
     }
 }
