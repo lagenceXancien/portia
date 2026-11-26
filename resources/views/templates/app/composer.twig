@@ -29,7 +29,7 @@
         name: model.name,
         short_name: model.name,
         description: model.description,
-        icon: model.icon,
+        icon: model.icon ?? null,
         provider: model.provider,
         config: model.config,
         estimation: model.multiplier|default(0),
