@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\AgentWork;
 
+use User\Domain\Entities\AdminRoleEntity;
 use AgentWork\Application\{AgentComposition, AgentDefinitions, MissionGestures, PortiaAccess, ToolArguments};
 use AgentWork\Domain\{MissionException, Provider};
 use AgentWork\Infrastructure\Persistence\{AgentWorkSchema, MissionStore};
@@ -148,7 +149,7 @@ final class MissionGesturesTest extends TestCase
         foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
         $store = new MissionStore($db);
         [$admin] = Fixtures::userAndWorkspace();
-        $admin->setRole(Role::ADMIN);
+        $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $profile = ['provider' => Provider::OPENAI, 'qualified' => true, 'instructions' => 'Recette.', 'tools' => [],
             'environment' => ['type' => 'none'], 'credits' => ['input' => 1, 'cached_input' => 1, 'output' => 1, 'sandbox' => 0, 'web_search' => 0]];
         $profile['qualification'] = ['kind' => 'real', 'passed' => true, 'evidence' => 'fixture', 'fingerprint' => RuntimeProfile::combination('gpt-agent', $profile)];

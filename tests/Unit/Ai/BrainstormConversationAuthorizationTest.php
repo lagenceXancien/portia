@@ -25,11 +25,11 @@ use Presentation\Services\ChatFeatureGate;
 use Presentation\Validation\ValidationException;
 use Tests\Support\Fixtures;
 use Tests\Support\InMemoryLibraryItemRepository;
+use User\Domain\Entities\AdminRoleEntity;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
 use User\Domain\ValueObjects\LastName;
-use User\Domain\ValueObjects\Role;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use WorkFolder\Domain\ValueObjects\WorkFolderType;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -188,7 +188,7 @@ final class BrainstormConversationAuthorizationTest extends TestCase
             new FirstName('Brainstorm'),
             new LastName('Admin'),
         );
-        $admin->setRole(Role::ADMIN);
+        $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $source = Fixtures::conversation($workspace, $owner);
         $items = (new InMemoryLibraryItemRepository())->add($source);
         $handler = $this->handler($items);

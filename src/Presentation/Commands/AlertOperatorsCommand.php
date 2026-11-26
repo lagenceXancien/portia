@@ -10,6 +10,8 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
+use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\AdminPermission;
 use User\Domain\ValueObjects\Role;
 use User\Domain\ValueObjects\Status;
 
@@ -35,10 +37,16 @@ final class AlertOperatorsCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $recipients = array_map('strval', $this->em->getConnection()->fetchFirstColumn(
-            'SELECT email FROM user WHERE role = ? AND status = ?',
-            [Role::ADMIN->value, Status::ACTIVE->value]
-        ));
+        // Only the active admins whose role receives the alerts (admin roles, lot 4).
+        $recipients = [];
+        $admins = $this->em->getRepository(UserEntity::class)
+            ->findBy(['role' => Role::ADMIN, 'status' => Status::ACTIVE]);
+        foreach ($admins as $admin) {
+            $address = $admin->getEmail()?->value;
+            if ($address !== null && $admin->canAdmin(AdminPermission::ALERTS_RECEIVE)) {
+                $recipients[] = $address;
+            }
+        }
         foreach (explode(',', (string) env('OPS_ALERT_EMAIL', '')) as $extra) {
             if (filter_var(trim($extra), FILTER_VALIDATE_EMAIL)) {
                 $recipients[] = trim($extra);

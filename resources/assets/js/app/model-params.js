@@ -16,6 +16,47 @@ export function chosenPrice(model, params = {}) {
     const price = table.prices?.[values.join('|')];
     return price === undefined ? null : Number(price);
 }
+
+/**
+ * What the references past those a model includes add to its price (CostCalculator::referenceExtra,
+ * 10/11): Hailuo H3, each picture past the fifth; H3 Max, each 1,000 reference tokens past 4,096.
+ * The studio cannot read a file's shape or length before sending it: a picture counts the square
+ * figure, a sound fal's longest, 15 s. `media` maps a zone to its files; `frames` counts the key frames.
+ */
+export function referenceExtra(model, media = {}, frames = 0, params = {}) {
+    const pricing = model?.config?.reference_pricing;
+    const rate = Number(model?.reference_rate || 0);
+    if (!pricing || !rate) return 0;
+
+    // A clip counts its tokens per second for the whole output, the most fal counts of it.
+    const videoFigures = pricing.video_per_second || {};
+    const perVideoSecond = Number(videoFigures[String(params?.resolution || '').toUpperCase()] ?? Math.max(0, ...Object.values(videoFigures).map(Number)));
+    const durations = (model.config.params || []).find(field => field.key === 'duration')?.options?.map(option => parseFloat(option.value)) || [];
+    const outputSeconds = parseFloat(params?.duration) || (durations.length ? Math.max(...durations) : 15);
+
+    let units = 0;
+    let sent = false;
+    for (const input of model.config.media_inputs || []) {
+        const count = Math.min((media?.[input.key] || []).length, input.limit || 1);
+        if (!count) continue;
+        sent = true;
+        const kind = String(input.mime?.[0] || '').split('/')[0];
+        units += count * (kind === 'image' ? Number(pricing.image ?? 1)
+            : kind === 'audio' ? Number(pricing.audio_per_second || 0) * 15
+            : kind === 'video' ? perVideoSecond * outputSeconds : 0);
+    }
+    if (!sent) return 0;
+
+    if (pricing.frame === 'canvas' && frames > 0) {
+        const heights = (model.config.params || []).find(field => field.key === 'resolution')?.options?.map(option => parseInt(String(option.value).replace(/\D/g, ''), 10)) || [];
+        const short = parseInt(String(params?.resolution || '').replace(/\D/g, ''), 10) || (heights.length ? Math.max(...heights) : 720);
+        const [w, h] = /^\d+:\d+$/.test(String(params?.aspect_ratio || '')) ? String(params.aspect_ratio).split(':').map(Number) : [16, 9];
+        const long = short * Math.max(w, h) / Math.min(w, h);
+        units += Math.min(frames, model.config.frames?.limit || 0) * (short / 32) * (long / 32);
+    }
+
+    return Math.max(0, units - Number(pricing.free || 0)) / Math.max(1, Number(pricing.per || 1)) * rate;
+}
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
 
@@ -1213,7 +1254,10 @@ export function modelParamBindings() {
 
         /** One run. The model's own image count is not offered: a batch is the count (studio-batch.js). */
         runEstimate(params) {
-            return Number(chosenPrice(this.adapter?.model, params) ?? this.adapter?.model?.estimation ?? 0) * imageOutputCount(this.modelConfig());
+            const model = this.adapter?.model;
+
+            return Number(chosenPrice(model, params) ?? model?.estimation ?? 0) * imageOutputCount(this.modelConfig())
+                + referenceExtra(model, this.media, this.frameItems?.length || 0, params);
         },
 
         /**

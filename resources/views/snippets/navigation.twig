@@ -80,7 +80,17 @@
 	{% endif %}
 {% elseif view_namespace == 'admin' %}
 	{% set sections = nav.admin|filter((section,key) => key not in ['account', 'settings']) %}
+
+	{# Admin roles (lot 2): the entries the role cannot open are left out; a
+	   section left empty disappears below. The server refuses them anyway. #}
 	{% set hidden_urls = [] %}
+	{% for section in sections %}
+		{% for item in section.items|default([]) %}
+			{% if not admin_can_open(item.url) %}
+				{% set hidden_urls = hidden_urls|merge([item.url]) %}
+			{% endif %}
+		{% endfor %}
+	{% endfor %}
 {% else %}
 	{% if user.is_email_verified == false and option.site.email_verification_policy is defined and option.site.email_verification_policy == 'strict' %}
 		{% set cls = cls ~ " opacity-50 hover:opacity-100 group grayscale hover:grayscale-0" %}

@@ -221,7 +221,7 @@ assistant(
 							<label for="visibility">{{ p__('label', 'Visibility') }}</label>
 
 							<select class="mt-2 input" id="visibility" x-model="model.visibility">
-								{% if user.role == 'admin' %}<option value="2">{{ p__('input-value', 'Public') }}</option>{% endif %}
+								{% if admin_can('admin.assistants.manage') %}<option value="2">{{ p__('input-value', 'Public') }}</option>{% endif %}
 								<option value="1">{{ p__('input-value', 'Workspace') }}</option>
 								<option value="0">{{ p__('input-value', 'Only me') }}</option>
 							</select>
