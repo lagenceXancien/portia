@@ -167,6 +167,7 @@ chiffrées. Deux rôles seulement : propriétaire et membre.
 | Utilisé par | tous les modules |
 | Configuration | `BYOK_KEK_*` ; `option.site.workspace_cap` |
 | Commande | `app:security:migrate-byok` |
+| SharePoint et AX Brain | [AX-BRAIN-SHAREPOINT.md](AX-BRAIN-SHAREPOINT.md) : les deux interrupteurs, la page AX Brain › Réglages, les états des sites, l'accord Microsoft |
 | Tests | 3 fichiers, tous sur les clés chiffrées ; couverture 58,2 % |
 
 Flux principaux :

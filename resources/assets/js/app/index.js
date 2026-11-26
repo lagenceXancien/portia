@@ -29,6 +29,8 @@ import { waitingStore } from './chat-home.js';
 import { montageFrom, montagePick } from './montage.js';
 import { studioProjectStore } from './studio-project.js';
 import { sharePointSources, sharePointSourcePicker } from './sharepoint-sources.js';
+import { axBrainSettings } from './ax-brain.js';
+import { fileIntoSharePoint, sharePointFilingModal } from './sharepoint-filing.js';
 import {
     collectAlpineUsage,
     componentNamesInMarkup,
@@ -53,6 +55,9 @@ window.workspaceKnowledgeCard = workspaceKnowledgeCard;
 window.adminAccessLog = adminAccessLog;
 window.montageFrom = montageFrom;
 window.workspaceKnowledgePresentation = workspaceKnowledgePresentation;
+window.axBrainSettings = axBrainSettings;
+window.fileIntoSharePoint = fileIntoSharePoint;
+window.sharePointFilingModal = sharePointFilingModal;
 window.sharePointSources = sharePointSources;
 window.sharePointSourcePicker = sharePointSourcePicker;
 

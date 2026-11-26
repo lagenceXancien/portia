@@ -23,8 +23,23 @@ final class SharePointDriveSelectionRepository implements SharePointDriveSelecti
     {
         return $this->em->getRepository(SharePointDriveSelectionEntity::class)->findOneBy(['workspace' => $workspaceId, 'id.value' => $id]);
     }
-    public function findForWorkspaceSite(Id $workspaceId, SharePointSiteConnectionEntity $site): ?SharePointDriveSelectionEntity
+    public function listForWorkspaceSite(Id $workspaceId, SharePointSiteConnectionEntity $site): array
     {
-        return $this->em->getRepository(SharePointDriveSelectionEntity::class)->findOneBy(['workspace' => $workspaceId, 'site' => $site]);
+        return $this->em->getRepository(SharePointDriveSelectionEntity::class)
+            ->findBy(['workspace' => $workspaceId, 'site' => $site], ['displayName' => 'ASC']);
+    }
+
+    public function findForWorkspaceSiteAndDrive(
+        Id $workspaceId,
+        SharePointSiteConnectionEntity $site,
+        string $driveId,
+    ): ?SharePointDriveSelectionEntity {
+        return $this->em->getRepository(SharePointDriveSelectionEntity::class)
+            ->findOneBy(['workspace' => $workspaceId, 'site' => $site, 'driveId' => $driveId]);
+    }
+
+    public function remove(SharePointDriveSelectionEntity $drive): void
+    {
+        $this->em->remove($drive);
     }
 }
