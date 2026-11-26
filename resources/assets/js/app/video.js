@@ -9,7 +9,7 @@ import { toast } from '../base/toast';
 import { __ } from '../base/translate';
 import { pins } from '../base/pin';
 import { onBrainstormApply } from './brainstorm';
-import { reviseNotice } from './model-picker';
+import { reviseNotice, studioModelPickerBindings } from './model-picker';
 import { generationFeedbackBindings } from './generation-feedback';
 import { PRODUCT_EVENTS, trackGenerationOutcome, trackProductEvent } from './product-events';
 import { studioStylesBindings } from './studio-styles';
@@ -51,6 +51,7 @@ export function videoView() {
         promptTool: 'video',
 
         ...modelParamBindings(),
+        ...studioModelPickerBindings(),
         ...studioBatchBindings(),
         ...generationFeedbackBindings('video'),
         ...studioStylesBindings(),
