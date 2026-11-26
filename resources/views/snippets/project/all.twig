@@ -39,6 +39,9 @@
 		</div>
 	</template>
 
+	{# My computers' folders filed in this project, personal (24/11); above the empty project's picture, else unseen (25/11). #}
+	{% include "/snippets/project/local-folders.twig" %}
+
 	<template x-if="!loading.links && projectIsEmpty()">
 		{% include "/snippets/project/empty.twig" %}
 	</template>
@@ -58,8 +61,6 @@
 		</template>
 	</ul>
 
-	{# My computers' folders filed in this project, personal (24/11). #}
-	{% include "/snippets/project/local-folders.twig" %}
 
 	<ul class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5" x-show="creationCards().length > 0">
 		<template x-for="card in creationCards()" :key="card.key">
