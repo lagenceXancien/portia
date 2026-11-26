@@ -60,8 +60,8 @@
 		{ key: 'music', url: '/app/composer', enabled: plan.composer.is_enabled ?? true, label: __('Music'), link: 'app/composer' },
 		{ key: 'voiceover', url: '/app/voiceover', enabled: true, label: __('Voice-over'), link: 'app/voiceover' },
 		{ key: 'meeting', url: '/app/transcriber', enabled: plan.transcriber.is_enabled ?? true, label: __('Meeting'), link: 'app/transcriber' },
-		{ key: 'folder', url: '/app/work-folders', enabled: true, label: __('Project'), link: 'app/work-folders?create=1', icon: 'ti-folder' },
-		{ key: 'routine', url: '/app/routines', enabled: agents_enabled(workspace.id ?? null), label: __('Routine'), link: 'app/routines?new', icon: 'ti-clock-play' },
+		{ key: 'folder', url: '/app/work-folders', enabled: true, label: __('Project'), link: 'app/work-folders?create=1', icon: 'ti-folders' },
+		{ key: 'routine', url: '/app/routines', enabled: agents_enabled(workspace.id ?? null), label: __('Routine'), link: 'app/routines?new', icon: 'ti-repeat' },
 	]|filter(offer => offer.enabled and (offer.url is null or nav_items[offer.url] is defined)) %}
 	{# The page's own « new » (a chat, a track, a program…) first, when the menu does not hold it already. #}
 	{% if nb and nb.link not in offers|map(offer => offer.link) %}
@@ -105,7 +105,7 @@
 			{% if chat_item %}
 				<div data-new-offer="{{ nb and nb.link == 'app/chat' ? 'here' : 'chat' }}">
 					<a href="app/chat" class="flex gap-2.5 items-center p-2.5 rounded-tile bg-intermediate hover:bg-line-dimmed" @click="open = false">
-						<span class="grid place-items-center rounded-[10px] size-[34px] bg-button text-button-content shrink-0"><i class="text-lg ti ti-message-circle"></i></span>
+						<span class="grid place-items-center rounded-[10px] size-[34px] bg-button text-button-content shrink-0"><i class="text-lg ti ti-message-dots"></i></span>
 						<span class="min-w-0">
 							<span class="block text-[13.5px] font-semibold leading-[18px]">{{ p__('button', 'New chat') }}</span>
 							<span class="block text-xs truncate text-content-dimmed">{{ __('Ask, create: Portia takes care of the rest') }}</span>
@@ -128,7 +128,7 @@
 					{% set off = item.url in plan_off %}
 					{% set key = {'/app/imagine': 'image', '/app/video': 'video', '/app/composer': 'music', '/app/voiceover': 'voiceover', '/app/transcriber': 'meeting'}[item.url] ?? item.url|split('/')|last %}
 					<a href="{{ item.url|trim('/', 'left') }}" data-new-offer="{{ key }}" class="flex flex-col gap-[7px] items-center px-1 pt-2.5 pb-[9px] text-xs leading-tight text-center rounded-tile hover:bg-intermediate {{ off ? 'opacity-40' : '' }}" @click="avataNewOffer('{{ key }}', $event) || (open = false)"{% if off %} x-tooltip.raw="{{ __('Not included in your plan') }}"{% endif %}>
-						<span class="grid place-items-center text-white rounded-[11px] size-[38px] bg-black from-black to-black bg-linear-to-br" style="--tw-gradient-from: {{ item.from ?? item.to ?? '#3f4246' }}; --tw-gradient-to: {{ item.to ?? item.from ?? '#3f4246' }}">
+						<span class="grid place-items-center rounded-[11px] size-[38px] bg-intermediate text-content">
 							{% if item.iconType.value == 'include' %}{% include item.icon %}{% elseif item.iconType.value == 'ti' %}<i class="text-[19px] ti ti-{{ item.icon }}"></i>{% elseif item.iconType.value == 'src' %}<img src="{{ item.icon }}" alt="" class="size-5">{% endif %}
 						</span>
 						<span>{{ p__('nav', item.label) }}</span>
@@ -136,7 +136,7 @@
 				{% endfor %}
 				{% if writer_on %}
 					<a href="app/editor" data-new-offer="document" class="flex flex-col gap-[7px] items-center px-1 pt-2.5 pb-[9px] text-xs leading-tight text-center rounded-tile hover:bg-intermediate" @click="avataNewOffer('document', $event) || (open = false)">
-						<span class="grid place-items-center rounded-[11px] size-[38px] bg-button text-button-content"><i class="text-[19px] ti ti-file-text"></i></span>
+						<span class="grid place-items-center rounded-[11px] size-[38px] bg-intermediate text-content"><i class="text-[19px] ti ti-file-text"></i></span>
 						<span>{{ p__('button', 'Document') }}</span>
 					</a>
 				{% endif %}
@@ -145,11 +145,11 @@
 			<div class="mx-1 my-2 h-px bg-line-dimmed"></div>
 
 			<a href="app/work-folders?create=1" data-new-offer="folder" class="flex gap-2.5 items-center px-2.5 h-9 text-[13px] font-medium rounded-[10px] hover:bg-intermediate" @click="avataNewOffer('folder', $event) || (open = false)">
-				<i class="text-[17px] ti ti-folder text-content-dimmed"></i>{{ __('Project') }}
+				<i class="text-[17px] ti ti-folders text-content-dimmed"></i>{{ __('Project') }}
 			</a>
 			{% if agents_enabled(workspace.id ?? null) and nav_items['/app/routines'] is defined %}
 				<a href="app/routines?new" data-new-offer="routine" class="flex gap-2.5 items-center px-2.5 h-9 text-[13px] font-medium rounded-[10px] hover:bg-intermediate" @click="avataNewOffer('routine', $event) || (open = false)">
-					<i class="text-[17px] ti ti-clock-play text-content-dimmed"></i>{{ __('Routine') }}
+					<i class="text-[17px] ti ti-repeat text-content-dimmed"></i>{{ __('Routine') }}
 				</a>
 			{% endif %}
 		</div>
