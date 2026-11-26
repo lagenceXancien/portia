@@ -99,6 +99,8 @@
 								{{ __('This may take a while. You can leave this page.') }}</p>
 						</template>
 
+						<p class="text-sm tabular-nums text-content-dimmed" x-text="$elapsed(preview.created_at)"></p>
+
 						<template x-if="preview.progress">
 							{% set progress %}
 							<span x-text="`${preview.progress}%`"></span>

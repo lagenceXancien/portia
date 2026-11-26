@@ -99,6 +99,8 @@
 								{{ __('This may take a while. You can leave this page.') }}</p>
 						</template>
 
+						<p class="text-sm tabular-nums text-content-dimmed" x-text="$elapsed(preview.created_at)"></p>
+
 						<template x-if="preview.progress">
 							{% set progress %}
 							<span x-text="`${preview.progress}%`"></span>
@@ -158,7 +160,7 @@
 					<template x-for="file in (preview.output_file ? [preview.output_file] : [])" :key="preview.id + ':' + file.url">
 						{# Whole on the screen, centred; its own full screen, or large in the viewer (28/10). #}
 						<div class="overflow-hidden relative mx-auto max-w-full rounded-3xl border-2 w-fit border-line-dimmed group/creation">
-							<video controls autoplay class="block w-auto h-auto max-w-full max-h-[calc(100dvh-11rem)]" :src="preview.output_file.url" :poster="preview.cover_image?.url" :width="preview.cover_image?.width" :height="preview.cover_image?.height"></video>
+							<video controls autoplay data-creation-player class="block w-auto h-auto max-w-full max-h-[calc(100dvh-11rem)]" :src="preview.output_file.url" :poster="preview.cover_image?.url" :width="preview.cover_image?.width" :height="preview.cover_image?.height"></video>
 
 							<button type="button" x-tooltip.raw="{{ __('Open in full size') }}" aria-label="{{ __('Open in full size') }}" class="flex absolute top-3 end-3 z-10 justify-center items-center rounded-full shadow-sm backdrop-blur-md opacity-80 transition-all duration-200 size-9 bg-main/60 text-content ring-1 ring-line-dimmed hover:opacity-100 hover:bg-main/90 group-hover/creation:opacity-100" @click="viewCreation()">
 								<i class="text-lg ti ti-arrows-maximize"></i>
@@ -246,11 +248,12 @@
 			{% include "/snippets/template-shelf.twig" %}
 
 			{# A source video or voice the next generation will use: V5's
-			   strip above the composer. #}
-			<template x-if="form && (sourceVideo || sourceAudio)">
+			   strip above the composer. Greyed when this model takes none: kept
+			   for another model, not sent (recette 02/11). #}
+			<template x-if="sourceVideo || sourceAudio">
 				<div class="flex flex-col gap-2 px-4 pt-3 pb-7 -mb-4 text-sm rounded-t-3xl border border-b-0 border-line bg-line-dimmed">
 					<template x-if="sourceVideo">
-						<div class="flex gap-2 items-center">
+						<div class="flex gap-2 items-center" :class="!sourceVideoInUse() && 'opacity-50'">
 							<i class="text-base ti ti-video text-content-dimmed"></i>
 							<span class="truncate grow" x-text="sourceVideo.title"></span>
 							<button type="button" class="flex justify-center items-center rounded-lg size-6 text-content-dimmed hover:text-content" @click="removeSourceVideo()" x-tooltip.raw="{{ __('Remove source') }}">
@@ -260,7 +263,7 @@
 					</template>
 
 					<template x-if="sourceAudio">
-						<div class="flex gap-2 items-center">
+						<div class="flex gap-2 items-center" :class="!sourceAudioInUse() && 'opacity-50'">
 							<i class="text-base ti ti-microphone text-content-dimmed"></i>
 							<span class="truncate grow" x-text="sourceAudio.title"></span>
 							<button type="button" class="flex justify-center items-center rounded-lg size-6 text-content-dimmed hover:text-content" @click="removeSourceAudio()" x-tooltip.raw="{{ __('Remove source') }}">
