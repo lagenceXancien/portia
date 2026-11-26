@@ -823,7 +823,7 @@ La conversion des balises dépend seulement de `reference_mode`, `reference_tag`
 #### Ce qu'il faut faire
 
 1. Registre : ajouter aux deux cartes H3 un réglage de forme de balise, par exemple `config.reference_prompt_style: "spaced"` (valeurs : `at` pour « @Image1 », `spaced` pour « Image 1 »). Vérifier que `schema.json` l'accepte, régénérer le registre fusionné.
-2. Serveur : dans `normalizeReferenceTags`, lire ce réglage (en passant la carte, ou à l'appel ligne 216). Avec `spaced`, remplacer `/[@#](image|video|audio)\s*(\d+)/i` par `ucfirst(strtolower($1)) . ' ' . $2` avec `preg_replace_callback`. Les autres modèles ne changent pas.
+2. Serveur : dans `normalizeReferenceTags`, lire ce réglage (en passant la carte, ou à l'appel ligne 216). Avec `spaced`, remplacer `/(@|#)(image|video|audio)\s*(\d+)/i` par `ucfirst(strtolower($1)) . ' ' . $2` avec `preg_replace_callback`. Les autres modèles ne changent pas.
 3. Studio : dans `tagNames()` et le texte d'aide de `video.js`, reconnaître ce style pour H3, et afficher par exemple `__('Use @image1, @video1 or @audio1 to reference the added files')`. Garder vrai le commentaire « Mirrors FalAi\VideoService::normalizeReferenceTags ». En option, donner un `referenceTag` aux slots media H3 dans `referenceItemLabel`.
 4. Agent : dans `MissionMedia.php:1248`, préciser que @image1/@video1/@audio1 sont acceptés et convertis selon le modèle.
 5. Tests PHPUnit à côté de `testMiniMaxH3RoutesReferencesToReferenceToVideo`, et un test Vitest de `tagNames()` pour H3.
