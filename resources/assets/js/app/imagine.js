@@ -1193,7 +1193,6 @@ export function imagineView() {
             this.closeTab();
 
             this.preview = image;
-            this.form = false;
             this.loadGenerationFeedback(image);
 
             let url = new URL(window.location.href);

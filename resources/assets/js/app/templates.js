@@ -318,7 +318,7 @@ export const toolTemplates = {
     },
 
     stepCreationByKey(event) {
-        if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || !this.preview || this.form) {
+        if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || !this.preview) {
             return;
         }
 
@@ -328,7 +328,7 @@ export const toolTemplates = {
 
         // Typing, a menu or a modal keeps its arrows.
         // The viewer pages with the same keys: the page behind keeps still.
-        const typing = event.target?.closest?.('input, textarea, select, [contenteditable]');
+        const typing = event.target?.closest?.('input, textarea, select, [contenteditable], [role=menu], [role=listbox], [role=slider], [role=separator]');
         if (typing || document.querySelector('modal-element.open, x-preview.open')) {
             return;
         }
@@ -680,11 +680,8 @@ export const toolTemplates = {
             return;
         }
 
-        // Opening a generation hides the composer behind it (select() drops
-        // `form`). Choosing a template is a request to make something new, so
-        // the composer has to come back with it -- otherwise the template is
-        // selected, the options panel opens over nothing, and there is no way
-        // to act on any of it until New is pressed.
+        // Choosing a template is a request to make something new: leave the
+        // opened generation (and, in Music, bring the composer back).
         if (this.preview) {
             this.actionNew();
         }
