@@ -166,6 +166,15 @@ test.describe.serial('studio settings pane removed', () => {
             await expect(more, 'a labelled chip, not a bare gear').toHaveText(/More options|Plus d.options/);
             await more.click();
             await expect(page.getByText('Number of times').first()).toBeVisible();
+            // The window's head stays put while its list scrolls: the cross is where it was.
+            const head = page.getByTestId('studio-options-head');
+            const headBefore = await head.boundingBox();
+            const body = page.getByTestId('studio-options-body');
+            await body.evaluate(node => { node.scrollTop = node.scrollHeight; });
+            await page.waitForTimeout(200);
+            expect(await body.evaluate(node => node.scrollTop), 'the list is long enough to scroll').toBeGreaterThan(0);
+            expect(await head.boundingBox(), 'the head did not move').toEqual(headBefore);
+            await expect(head.getByRole('button').last(), 'the cross is still on screen').toBeInViewport();
             await page.screenshot({ path: path.join(outputDir, `02-more-options-${name}.png`) });
             await page.keyboard.press('Escape');
             await expect(page.getByText('Number of times').first()).toBeHidden();
