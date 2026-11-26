@@ -1564,6 +1564,24 @@ final class FalAiPayloadBuilderTest extends TestCase
         self::assertArrayNotHasKey('elements', $payload);
     }
 
+    public function testKlingO34kKeepsItsStartFrameWhenReferencesGoToTheReferenceEndpoint(): void
+    {
+        $card = $this->falAiCard('fal-ai/kling-video/o3/4k');
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'From this shot to that one, with the hero',
+            'frame_urls' => ['https://cdn.test/start.png', 'https://cdn.test/end.png'],
+            'references' => ['https://cdn.test/hero.png'],
+        ]);
+
+        // fal's o3/4k reference-to-video names the start start_image_url (checked 26/11): image_url would be dropped.
+        self::assertSame('/fal-ai/kling-video/o3/4k/reference-to-video', $endpoint);
+        self::assertSame('https://cdn.test/start.png', $payload['start_image_url']);
+        self::assertSame('https://cdn.test/end.png', $payload['end_image_url']);
+        self::assertSame(['https://cdn.test/hero.png'], $payload['image_urls']);
+        self::assertArrayNotHasKey('image_url', $payload);
+    }
+
     public function testKlingO34kTakesTaggedPicturesAsReferencesAndTwoPlainOnesAsFrames(): void
     {
         $card = $this->falAiCard('fal-ai/kling-video/o3/4k');

@@ -12770,6 +12770,7 @@
                             "first_field": "image_url",
                             "last_field": "end_image_url",
                             "endpoint_reference": "/fal-ai/kling-video/o3/4k/reference-to-video",
+                            "reference_image_field": "start_image_url",
                             "image_field": "image_url",
                             "end_image_field": "end_image_url",
                             "reference_mode": "image_urls",

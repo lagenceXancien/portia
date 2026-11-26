@@ -326,6 +326,17 @@ class VideoService implements VideoServiceInterface
             }
         }
 
+        // A start frame sent to the reference endpoint has that endpoint's own
+        // field name: Kling O3 4K takes image_url on image-to-video but
+        // start_image_url on reference-to-video, and would drop the other.
+        $referenceImageField = $framesConfig['reference_image_field'] ?? null;
+        $startField = $framesConfig['image_field'] ?? 'image_url';
+        if ($referenceImageField !== null && $referenceImageField !== $startField
+            && $endpoint === ($framesConfig['endpoint_reference'] ?? null) && isset($body[$startField])) {
+            $body[$referenceImageField] = $body[$startField];
+            unset($body[$startField]);
+        }
+
         if ($workspace && $user) {
             $voiceId = $this->klingVoiceService->resolveVoiceId($card, $params, $workspace, $user);
             if ($voiceId !== null) {
