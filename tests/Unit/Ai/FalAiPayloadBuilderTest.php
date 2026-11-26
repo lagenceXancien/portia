@@ -1370,17 +1370,13 @@ final class FalAiPayloadBuilderTest extends TestCase
                 new Model('fal-ai/veo3.1/fast'),
                 [
                     'prompt' => 'A slow dolly in',
-                    'frames' => [
-                        $this->uploadedFile('1.png'),
-                        $this->uploadedFile('2.png'),
-                        $this->uploadedFile('3.png'),
-                    ],
+                    'frames' => array_map(fn (int $n) => $this->uploadedFile("{$n}.png"), range(1, 11)),
                 ]
             );
-            self::fail('Three frames on a two-frame model must be refused.');
+            self::fail('Eleven images on a ten-image model must be refused.');
         } catch (\Ai\Domain\Exceptions\FrameLimitExceededException $error) {
-            self::assertSame(3, $error->sent);
-            self::assertSame(2, $error->limit);
+            self::assertSame(11, $error->sent);
+            self::assertSame(10, $error->limit);
         }
     }
 
