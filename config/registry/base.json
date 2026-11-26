@@ -16712,11 +16712,64 @@
                         }
                     ],
                     "config": {
+                        "reference_pricing": {
+                            "video": "output_seconds"
+                        },
                         "endpoint": "/alibaba/wan-3.0-prime/text-to-video",
                         "prompt_length": null,
                         "negative_prompt": false,
+                        "media_inputs": [
+                            {
+                                "key": "reference_images",
+                                "label": "Images de référence",
+                                "short_label": "Références",
+                                "field": "reference_image_urls",
+                                "multiple": true,
+                                "limit": 10,
+                                "endpoint": "/alibaba/wan-3.0-prime/reference-to-video",
+                                "mime": [
+                                    "image/png",
+                                    "image/jpeg",
+                                    "image/webp"
+                                ]
+                            },
+                            {
+                                "key": "reference_videos",
+                                "label": "Vidéos de référence",
+                                "short_label": "Vidéos",
+                                "field": "reference_video_urls",
+                                "multiple": true,
+                                "limit": 5,
+                                "endpoint": "/alibaba/wan-3.0-prime/reference-to-video",
+                                "mime": [
+                                    "video/mp4",
+                                    "video/quicktime",
+                                    "video/webm",
+                                    "video/x-m4v"
+                                ]
+                            },
+                            {
+                                "key": "reference_audios",
+                                "label": "Sons de référence",
+                                "short_label": "Sons",
+                                "field": "reference_audio_urls",
+                                "multiple": true,
+                                "limit": 5,
+                                "endpoint": "/alibaba/wan-3.0-prime/reference-to-video",
+                                "mime": [
+                                    "audio/mpeg",
+                                    "audio/mp3",
+                                    "audio/wav",
+                                    "audio/x-wav",
+                                    "audio/m4a",
+                                    "audio/aac",
+                                    "audio/ogg"
+                                ]
+                            }
+                        ],
                         "frames": {
                             "endpoint": "/alibaba/wan-3.0-prime/image-to-video",
+                            "excludes_media_inputs": true,
                             "required": false,
                             "limit": 2,
                             "mime": [
@@ -16977,11 +17030,64 @@
                         }
                     ],
                     "config": {
+                        "reference_pricing": {
+                            "video": "output_seconds"
+                        },
                         "endpoint": "/alibaba/wan-3.0/text-to-video",
                         "prompt_length": null,
                         "negative_prompt": false,
+                        "media_inputs": [
+                            {
+                                "key": "reference_images",
+                                "label": "Images de référence",
+                                "short_label": "Références",
+                                "field": "reference_image_urls",
+                                "multiple": true,
+                                "limit": 10,
+                                "endpoint": "/alibaba/wan-3.0/reference-to-video",
+                                "mime": [
+                                    "image/png",
+                                    "image/jpeg",
+                                    "image/webp"
+                                ]
+                            },
+                            {
+                                "key": "reference_videos",
+                                "label": "Vidéos de référence",
+                                "short_label": "Vidéos",
+                                "field": "reference_video_urls",
+                                "multiple": true,
+                                "limit": 5,
+                                "endpoint": "/alibaba/wan-3.0/reference-to-video",
+                                "mime": [
+                                    "video/mp4",
+                                    "video/quicktime",
+                                    "video/webm",
+                                    "video/x-m4v"
+                                ]
+                            },
+                            {
+                                "key": "reference_audios",
+                                "label": "Sons de référence",
+                                "short_label": "Sons",
+                                "field": "reference_audio_urls",
+                                "multiple": true,
+                                "limit": 5,
+                                "endpoint": "/alibaba/wan-3.0/reference-to-video",
+                                "mime": [
+                                    "audio/mpeg",
+                                    "audio/mp3",
+                                    "audio/wav",
+                                    "audio/x-wav",
+                                    "audio/m4a",
+                                    "audio/aac",
+                                    "audio/ogg"
+                                ]
+                            }
+                        ],
                         "frames": {
                             "endpoint": "/alibaba/wan-3.0/image-to-video",
+                            "excludes_media_inputs": true,
                             "required": false,
                             "limit": 2,
                             "mime": [
