@@ -130,12 +130,12 @@ test.describe.serial('studio plus menu', () => {
         await expect(picker).toHaveClass(/open/);
         await expect(picker.getByTestId('reference-picker-tab-library')).toHaveAttribute('aria-selected', 'true');
         await expect(picker.getByText('Use this image')).toBeVisible();
-        await page.screenshot({ path: path.join(outputDir, `04-picker-library-${name}.png`) });
+        await page.screenshot({ path: path.join(outputDir, `04-picker-library-desktop.png`) });
 
         await picker.getByTestId('reference-picker-tab-upload').click();
         await expect(picker.getByTestId('reference-picker-drop')).toBeVisible();
         await expect(picker.getByText('Use this image')).toBeHidden();
-        await page.screenshot({ path: path.join(outputDir, `05-picker-upload-${name}.png`) });
+        await page.screenshot({ path: path.join(outputDir, `05-picker-upload-desktop.png`) });
         const chooser = page.waitForEvent('filechooser');
         await picker.getByTestId('reference-picker-drop').click();
         await (await chooser).setFiles({ name: 'pixel.png', mimeType: 'image/png', buffer: PIXEL });
