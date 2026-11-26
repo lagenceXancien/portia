@@ -68,13 +68,13 @@ Pendant la fenêtre d’observation, revenir à `shadow` est le rollback applica
 
 ## 5. Exploitation courante
 
-Planifier quotidiennement :
+La tâche planifiée de l'application (`cron.php`) vide la corbeille à chaque passage. Pour un passage à la main :
 
 ```shell
 php bin/console app:access:purge-trash
 ```
 
-La commande purge les ressources dont `purge_at` est atteint, après 30 jours par défaut. Elle journalise le total et nettoie grants, contenus de dossier et origines de liens.
+La purge supprime les ressources dont `purge_at` est atteint, après 30 jours par défaut. Les éléments de la Bibliothèque partent par leur commande de suppression, avec leurs fichiers et leurs vecteurs, 50 par passage. Elle journalise le total et nettoie grants, contenus de dossier et origines de liens.
 
 Utiliser `app:access:reconcile-links` après toute réparation manuelle des grants et `app:access:rebuild-folder-closure [workspace_id]` après toute réparation manuelle de hiérarchie. Toujours finir par l’audit en lecture seule.
 
