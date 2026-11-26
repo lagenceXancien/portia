@@ -35517,6 +35517,9 @@ msgstr "Utilisez @element1 pour citer les images ajoutées"
 msgid "Use @image1 to reference the added images"
 msgstr "Utilisez @image1 pour citer les images ajoutées"
 
+msgid "Use :tags to refer to the added files"
+msgstr "Utilisez :tags pour citer les fichiers ajoutés"
+
 msgid "Video deleted."
 msgstr "Vidéo supprimée avec succès."
 

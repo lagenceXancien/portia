@@ -3838,6 +3838,7 @@
                                 "field": "video_urls",
                                 "multiple": true,
                                 "limit": 10,
+                                "reference_tag": "Video",
                                 "endpoint": "/bytedance/seedance-2.5/reference-to-video",
                                 "mime": ["video/mp4", "video/quicktime"]
                             }
@@ -12223,6 +12224,7 @@
                                 "field": "video_urls",
                                 "multiple": true,
                                 "limit": 5,
+                                "reference_tag": "Video",
                                 "endpoint": "/kling/v4/reference-to-video",
                                 "mime": [
                                     "video/mp4",
