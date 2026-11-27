@@ -14,6 +14,7 @@
 	                  wrappers here become `contents`, so the chips flow after the « + » and the pile and the
 	                  row wraps chip by chip, never the whole block under a « + » left alone on its line
 	  tool    false where the tool sits in a row of tabs above the box (media-composer.twig, #439)
+	  model   false where the model sits on the line under a Studio's box (media-composer.twig, 27/11)
 
 	Expects the studio component: adapter, workflow, workflowTabs,
 	visibleWorkflowTabs(), selectWorkflow(), adapterDisplayName(),
@@ -68,15 +69,10 @@
 	</template>
 	{% endif %}
 
-	<template x-if="adapter?.model && !isTemplateLocked()">
-		<button type="button" class="flex gap-1 justify-center items-center px-2 h-8 text-sm font-bold rounded-xl border border-transparent shrink-0 hover:bg-line-dimmed hover:border-line" @click="modal.open('{{ studio_modal_prefix|default('') }}models')">
-			<x-avatar :mask="adapter.model.icon || adapter.model.provider?.icon || adapter.icon" :icon="!adapter.model.icon && !adapter.model.provider?.icon && !adapter.icon ? 'cpu' : null" class="bg-transparent contain avatar-sm"></x-avatar>
-
-			{# A long model name ends in an ellipsis (#648): the row stays one line. #}
-			<span class="truncate max-w-[11rem]" x-text="adapterDisplayName()" :title="adapterDisplayName()"></span>
-			<i class="text-xs ti ti-caret-up-down-filled"></i>
-		</button>
-	</template>
+	{# The model: in this row, or on the line under a Studio's box (model: false, 27/11). #}
+	{% if model is not defined or model %}
+		{% include "/snippets/studio-model-button.twig" %}
+	{% endif %}
 
 	{# On every screen since the phone row scrolls (vague 3, lot 6): the mockup shows Number and Style there too. #}
 	<template x-if="!selectedTemplate">

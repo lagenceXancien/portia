@@ -1,5 +1,3 @@
 <footer class="py-4 text-xs text-center text-content-dimmed bg-main">
-  {{ __('All rights reserved.') }}
-  {{ __('&copy; %s', 'now'|date('Y'))|raw }}
-  {{ option.site.name ?? '' }} | {{ __('Version %s', version) }}
+  {% include "/sections/copyright.twig" %}
 </footer>

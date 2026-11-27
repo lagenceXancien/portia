@@ -12,6 +12,8 @@
 	  brush       true for the brush button (imagine)
 	  styles      true for the style chip
 	  cinema      true for the list of the cinema settings kept (cinemaBindings())
+	  footer_line true on a Studio page (27/11): the « + », the project, the model and the cost leave the box for
+	              the line under it, around the copyright; the page then drops its own footer
 
 	Another page that hosts the box (the edit editor, t24) sends it elsewhere:
 	  enter       Alpine expression for Enter in the prompt (default: the studio's enter)
@@ -29,6 +31,22 @@
 {% set prompt_tools_on = (option.features.prompt_composer.surprise_enabled|default(false) or option.features.prompt_composer.enhance_enabled|default(false)) and plan != 'composer' %}
 
 <template x-if="form && adapter?.model">
+{# The cost, shown before the send button or on the line under a Studio's box. #}
+{% set cost_chip %}
+{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
+		<template x-if="{{ cost_shown }}">
+			<span class="flex gap-1 items-center text-xs font-semibold text-content-dimmed" :class="{{ shortfall }} ? 'text-failure' : ''" x-tooltip="batchSize() > 1 ? '{{ __(':times times × :formats formats, each priced in its own format')|e('js') }}'.replace(':times', batchTimes).replace(':formats', Math.max(1, chosenFormats().length)) : '{{ __('Minimum credits required to use this model')|e('js') }}'">
+				<i class="text-base ti ti-coins"></i>
+				<x-credit data-empty-label="—" :data-value="((value) => value == null || value === '' ? value : Math.ceil(Number(value)))({{ cost|default('generationEstimate()') }})" fraction="false" compact="false" format="{{ __(":count credits") }}"></x-credit>
+				<template x-if="batchSize() > 1">
+					<span class="font-normal" x-text="'· {{ __(':count creations')|e('js') }}'.replace(':count', batchSize())"></span>
+				</template>
+			</span>
+		</template>
+{% endif %}
+{% endset %}
+{% set plus_on = attachments|default(false) or project|default(false) %}
+{% set footer_on = footer_line|default(false) %}
 	<form @submit.prevent="{% if prompt_tools_on %}clearPromptUndo(); {% endif %}{{ plan_enabled ? submit : '' }}">
 		{# The tool (#439, Yves 27/11): a row of tabs over the box, no longer a chip in it -- what the next
 		   generation does, which narrows the models. selectWorkflow() stays its only source; on a phone the
@@ -118,8 +136,7 @@
 				{# One « + » for the bar (#648): what is added (the zones), then what frames this creation (the project,
 				   its style, the rendering style). On the Studio's own page the project rows show; a host (Chat, editor,
 				   timeline) files in its own place and gets the zones alone. #}
-				{% set plus_on = attachments|default(false) or project|default(false) %}
-				{% if plus_on %}
+				{% if plus_on and not footer_on %}
 					{% include "/snippets/studio-plus-menu.twig" with {project: project|default(false), styles: styles|default(false), plan: plan|default('')} %}
 				{% endif %}
 				{% if attachments|default(false) %}
@@ -138,7 +155,7 @@
 				{# The model and its params step aside while the attachments are
 				   opened out: the row needs the width. #}
 				<template x-if="!attachmentsExpanded">
-					{% include "/snippets/composer-chips.twig" with {styles: styles|default(false), tool: false, styles_in_plus: plus_on and styles|default(false), chips_inline: true} %}
+					{% include "/snippets/composer-chips.twig" with {styles: styles|default(false), tool: false, styles_in_plus: plus_on and styles|default(false), chips_inline: true, model: not footer_on} %}
 				</template>
 					{# More to see on the right (reviews of #557, #560): a « › » at the edge that scrolls the row, gone at its end.
 					   A pointer aid only, out of the accessibility tree: the row scrolls by touch and by focus, and « More
@@ -147,17 +164,7 @@
 				</div>
 
 				<div class="flex gap-2 items-center ms-auto shrink-0">
-					{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
-						<template x-if="{{ cost_shown }}">
-							<span class="flex gap-1 items-center text-xs font-semibold text-content-dimmed" :class="{{ shortfall }} ? 'text-failure' : ''" x-tooltip="batchSize() > 1 ? '{{ __(':times times × :formats formats, each priced in its own format')|e('js') }}'.replace(':times', batchTimes).replace(':formats', Math.max(1, chosenFormats().length)) : '{{ __('Minimum credits required to use this model')|e('js') }}'">
-								<i class="text-base ti ti-coins"></i>
-								<x-credit data-empty-label="—" :data-value="((value) => value == null || value === '' ? value : Math.ceil(Number(value)))({{ cost|default('generationEstimate()') }})" fraction="false" compact="false" format="{{ __(":count credits") }}"></x-credit>
-								<template x-if="batchSize() > 1">
-									<span class="font-normal" x-text="'· {{ __(':count creations')|e('js') }}'.replace(':count', batchSize())"></span>
-								</template>
-							</span>
-						</template>
-					{% endif %}
+					{% if not footer_on %}{{ cost_chip }}{% endif %}
 
 					{% if plan_enabled %}
 						{# Wrapped, because a disabled button receives no pointer
@@ -187,5 +194,30 @@
 				</div>
 			</div>
 		</div>
+
+		{% if footer_on %}
+			{# The line under the box (27/11, after a chat composer's): what frames the creation on the left (the « + »,
+			   the project), the copyright in the middle, the model and its cost on the right. The box keeps the
+			   prompt, the settings and the send button. On a phone the copyright steps aside. #}
+			<div class="grid grid-cols-[1fr_auto_1fr] gap-2 items-center px-1 pt-1.5 pb-2 text-xs text-content-dimmed max-sm:grid-cols-[auto_1fr]" data-testid="studio-footer-line">
+				<div class="flex gap-1 items-center min-w-0" data-testid="studio-footer-start">
+					{% if plus_on %}
+						{% include "/snippets/studio-plus-menu.twig" with {project: project|default(false), styles: styles|default(false), plan: plan|default('')} %}
+					{% endif %}
+					{% if project|default(false) %}
+						{% include "/snippets/studio-project-chip.twig" %}
+					{% endif %}
+				</div>
+
+				<div class="text-center whitespace-nowrap max-sm:hidden" data-testid="studio-footer-copyright">
+					{% include "/sections/copyright.twig" %}
+				</div>
+
+				<div class="flex gap-2 justify-end items-center min-w-0" data-testid="studio-footer-end">
+					{% include "/snippets/studio-model-button.twig" %}
+					{{ cost_chip }}
+				</div>
+			</div>
+		{% endif %}
 	</form>
 </template>

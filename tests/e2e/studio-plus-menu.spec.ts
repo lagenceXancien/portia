@@ -29,13 +29,10 @@ async function openStudio(page: Page, url: string) {
 /** The bar's own form, not the first form of the page (the search field). */
 const bar = (page: Page) => page.locator('form:has([contenteditable])').first();
 
-/** The chips of the row, left to right, as the user sees them. */
+/** The settings of the box's row, left to right: the « + » and the model sit on the line under the box (27/11). */
 async function rowItems(page: Page) {
     const form = bar(page);
     const items = [
-        form.getByTestId('studio-plus-button'),
-        form.getByRole('button', { name: 'Tool' }),
-        form.locator('button:has(x-avatar)').first(),
         form.getByRole('button', { name: 'Number of times' }),
         form.getByTestId('studio-more-options').or(form.locator('button:has(i.ti-settings)')).first(),
     ];
@@ -72,9 +69,30 @@ test.describe.serial('studio plus menu', () => {
         await page.setViewportSize({ width: 1280, height: 800 });
         await openStudio(page, '/app/imagine');
 
-        // No folder chip, no project-style switch, no Style chip in the row any more.
-        await expect(bar(page).getByTestId('studio-project-open')).toHaveCount(0);
-        await expect(bar(page).getByTestId('studio-project-chip')).toHaveCount(0);
+        // The line under the box (27/11, after a chat composer's): the « + » and the project folder on the left,
+        // the copyright in the middle, the model and its cost on the right; each once on the page.
+        const line = page.getByTestId('studio-footer-line');
+        const parts = [
+            line.getByTestId('studio-plus-button'),
+            line.getByTestId('studio-project-open'),
+            line.getByTestId('studio-footer-copyright'),
+            line.locator('button:has(x-avatar)'),
+        ];
+        const boxes = [];
+        for (const part of parts) {
+            await expect(part).toBeVisible();
+            boxes.push((await part.boundingBox())!);
+        }
+        expect(boxes.map(b => Math.round(b.x)), 'left to right: « + », folder, copyright, model').toEqual([...boxes.map(b => Math.round(b.x))].sort((a, b) => a - b));
+        const middles = boxes.map(b => b.y + b.height / 2);
+        expect(Math.max(...middles) - Math.min(...middles), `one line: ${middles.join(', ')}`).toBeLessThanOrEqual(6);
+        await expect(line).toContainText('All rights reserved.');
+        const send = (await bar(page).locator('button[type="submit"].size-8').boundingBox())!;
+        expect(Math.min(...boxes.map(b => b.y)), 'the line sits under the box').toBeGreaterThanOrEqual(send.y + send.height);
+        await expect(page.getByTestId('studio-plus-button')).toHaveCount(1);
+        await expect(bar(page).locator('button:has(x-avatar)')).toHaveCount(1);
+        await expect(page.locator('footer')).toHaveCount(0);
+        // No project-style switch, no Style chip any more: they live in the « + ».
         await expect(bar(page).getByTestId('studio-style-chip')).toHaveCount(0);
         await expect(bar(page).getByRole('button', { name: 'Style', exact: true })).toHaveCount(0);
 
@@ -84,7 +102,7 @@ test.describe.serial('studio plus menu', () => {
             await expect(item).toBeVisible();
             tops.push(Math.round((await item.boundingBox())!.y));
         }
-        expect(tops.length).toBeGreaterThanOrEqual(6);
+        expect(tops.length).toBeGreaterThanOrEqual(3);
         expect(Math.max(...tops) - Math.min(...tops), `one line: ${tops.join(', ')}`).toBeLessThanOrEqual(4);
         await page.screenshot({ path: path.join(outputDir, '01-row-desktop.png') });
 
@@ -103,10 +121,6 @@ test.describe.serial('studio plus menu', () => {
             topsAfter.push(Math.round((await item.boundingBox())!.y));
         }
         expect(Math.max(...topsAfter) - Math.min(...topsAfter), `still one line with « ${longest.label} »: ${topsAfter.join(', ')}`).toBeLessThanOrEqual(4);
-        expect(await bar(page).locator('[data-testid="studio-plus-button"]').evaluate(node => {
-            const row = node.closest('.overflow-x-auto');
-            return row ? getComputedStyle(row).flexWrap : 'none';
-        }), 'the row never wraps').toBe('nowrap');
         await page.screenshot({ path: path.join(outputDir, '01b-row-long-value-desktop.png') });
         await page.evaluate(`delete ${data}.params[${JSON.stringify(firstKey)}]`);
 
@@ -206,6 +220,9 @@ test.describe.serial('studio plus menu', () => {
         expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(390);
         expect(menuBox.y).toBeGreaterThanOrEqual(0);
         await expect(menu.getByText('For this creation', { exact: true })).toBeVisible();
+        // On a phone the copyright steps aside; the « + », the folder and the model stay on the line.
+        await expect(page.getByTestId('studio-footer-copyright')).toBeHidden();
+        await expect(page.getByTestId('studio-footer-line').locator('button:has(x-avatar)')).toBeVisible();
         await page.screenshot({ path: path.join(outputDir, '03-menu-phone.png') });
 
         expect(errors).toEqual([]);
