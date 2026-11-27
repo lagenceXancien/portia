@@ -290,7 +290,7 @@ class StudioMcpRequestHandler extends Api implements RequestHandlerInterface
             ['name' => 'create_image', 'description' => 'Create an image in the Image studio. Spends credits. Returns its id and, once ready, its URL.',
                 'inputSchema' => $creation('Ids of library images to use as references.')],
             ['name' => 'create_video', 'description' => 'Create a video in the Video studio. Spends credits. Made in the background: follow it with get_creation.',
-                'inputSchema' => $creation('Ids of library images to use as frames, in order (first = start image).')],
+                'inputSchema' => $creation('Ids of library images to use as frames, in order. No role can be given here, the model decides: usually the first is the start image and a second one the end image, but with three or more images, or @image1 in the prompt, some models (Seedance 2.5) take them all as references and the start image is lost.')],
             ['name' => 'list_creations', 'description' => 'The images or videos of the library, newest first, optionally searched by words. Gives their ids, to reuse in image_ids.',
                 'annotations' => ['readOnlyHint' => true],
                 'inputSchema' => ['type' => 'object', 'required' => ['type'], 'properties' => [

@@ -9,6 +9,7 @@ use Ai\Domain\Entities\VideoEntity;
 use Ai\Domain\Exceptions\DomainException;
 use Ai\Domain\Exceptions\FrameLimitExceededException;
 use Ai\Domain\Exceptions\InsufficientCreditsException;
+use Ai\Domain\Exceptions\InvalidFrameRolesException;
 use Ai\Domain\ValueObjects\RequestParams;
 use Ai\Domain\ValueObjects\State;
 use Ai\Domain\Video\VideoServiceInterface;
@@ -71,6 +72,13 @@ class VideoService implements VideoServiceInterface
             );
         }
 
+        // Same refusal for roles the card cannot honour, before the reservation (#443). The
+        // normalized roles are what gets stored with the item.
+        $roles = $this->resolveFrameRoles($params, $card, checkMedia: true);
+        if ($roles !== null) {
+            $params['frame_roles'] = $roles['roles'];
+        }
+
         $requiresPrompt = ($card['config']['prompt'] ?? true) !== false;
         if ($requiresPrompt && !$this->hasPromptInput($params)) {
             throw new DomainException('A prompt is required.');
@@ -111,6 +119,11 @@ class VideoService implements VideoServiceInterface
         } catch (Throwable $th) {
             $workspace->unallocate($estimate);
             throw $th;
+        }
+
+        $framePath = $this->framePath($card, $params, $endpoint, $body);
+        if ($framePath !== null) {
+            $entity->addMeta('frame_path', $framePath);
         }
 
         $query = [];
@@ -234,6 +247,14 @@ class VideoService implements VideoServiceInterface
         if (!isset($framesConfig['mode']) && $this->hasReferenceMedia($params, $card, $framesConfig)) {
             $frameType = 'reference';
         }
+
+        // The roles the user gave decide in place of the deduction above (#443). Without
+        // them nothing changes: this branch is skipped and the deduction stands.
+        $roles = $this->resolveFrameRoles($params, $card);
+        if ($roles !== null) {
+            $frameType = $roles['frame_type'];
+            $params = $this->reorderFrames($params, $roles['order']);
+        }
         $frameUrls = $this->normalizeFrameUrls($params['frame_urls'] ?? []);
         $count = null;
         $urls = [];
@@ -337,6 +358,19 @@ class VideoService implements VideoServiceInterface
             }
         }
 
+        // Backstop of the check made before the reservation: a start or end frame never leaves
+        // with reference files, which would send it to the reference endpoint and lose the frame.
+        if (
+            $roles !== null
+            && $roles['frame_type'] !== 'reference'
+            && $mediaCount > 0
+            && ($framesConfig['roles_exclusive'] ?? false)
+        ) {
+            throw new InvalidFrameRolesException(
+                'A start or end image can’t be combined with reference videos or sounds: keep one or the other.'
+            );
+        }
+
         // A start frame sent to the reference endpoint has that endpoint's own
         // field name: Kling O3 4K takes image_url on image-to-video but
         // start_image_url on reference-to-video, and would drop the other.
@@ -404,6 +438,152 @@ class VideoService implements VideoServiceInterface
         }
 
         return $frameType === '' ? 'auto' : $frameType;
+    }
+
+    /**
+     * The role the user gave to each image, checked against the card (#443).
+     *
+     * Null when no roles came: the deduction of resolveFrameType() then stands, untouched.
+     * Otherwise the roles decide, and what cannot be honoured is refused here, before any
+     * reservation or provider call, so a wrong or doubly billed request cannot leave:
+     * a role the card does not list, a count that differs from the images, more than one start
+     * or end image, an end image without a start image, a start or end image next to reference
+     * images (the provider takes one or the other), or next to reference videos or sounds when
+     * the card says it excludes them (`roles_exclusive`).
+     *
+     * @return array{roles:list<string>,frame_type:string,order:list<int>}|null `order` lists, for each
+     *         slot sent to the provider, the index of the image in the request (start before end).
+     */
+    private function resolveFrameRoles(array $params, array $card, bool $checkMedia = false): ?array
+    {
+        $raw = $params['frame_roles'] ?? null;
+        if ($raw === null || $raw === '' || $raw === []) {
+            return null;
+        }
+
+        $framesConfig = $card['config']['frames'] ?? [];
+        $allowed = $framesConfig['roles'] ?? [];
+        if (!is_array($raw) || !array_is_list($raw)) {
+            throw new InvalidFrameRolesException('The image roles must be a list, one per image.');
+        }
+        if ($allowed === []) {
+            throw new InvalidFrameRolesException('This model does not take a role for each image.');
+        }
+
+        $roles = [];
+        foreach ($raw as $role) {
+            $role = is_string($role) ? strtolower(trim($role)) : '';
+            if (!in_array($role, $allowed, true)) {
+                throw new InvalidFrameRolesException(
+                    sprintf('This model takes the image roles: %s.', implode(', ', $allowed))
+                );
+            }
+            $roles[] = $role;
+        }
+
+        if (count($roles) !== $this->countFrames($params)) {
+            throw new InvalidFrameRolesException('Send one role per image, in the order of the images.');
+        }
+
+        $counts = array_count_values($roles);
+        $start = $counts['start'] ?? 0;
+        $end = $counts['end'] ?? 0;
+        $reference = $counts['reference'] ?? 0;
+        if ($start > 1 || $end > 1) {
+            throw new InvalidFrameRolesException('Only one image can be the start and one the end.');
+        }
+        if ($end === 1 && $start === 0) {
+            throw new InvalidFrameRolesException('An end image needs a start image.');
+        }
+        if ($start + $end > 0 && $reference > 0) {
+            throw new InvalidFrameRolesException(
+                'A start or end image can’t be combined with reference images: keep one or the other.'
+            );
+        }
+
+        $keyFrames = $start + $end > 0;
+        if ($keyFrames && $checkMedia && ($framesConfig['roles_exclusive'] ?? false) && $this->hasAnyMediaInput($params, $card)) {
+            throw new InvalidFrameRolesException(
+                'A start or end image can’t be combined with reference videos or sounds: keep one or the other.'
+            );
+        }
+
+        $order = array_keys($roles);
+        if ($keyFrames) {
+            $order = array_values(array_filter([
+                array_search('start', $roles, true),
+                array_search('end', $roles, true),
+            ], 'is_int'));
+        }
+
+        return ['roles' => $roles, 'frame_type' => $keyFrames ? 'auto' : 'reference', 'order' => $order];
+    }
+
+    /** Reference videos or sounds, or a video to edit, given with the request. */
+    private function hasAnyMediaInput(array $params, array $card): bool
+    {
+        if ($this->hasSourceVideoParams($params) || $this->hasSourceAudioParams($params)) {
+            return true;
+        }
+
+        foreach ($card['config']['media_inputs'] ?? [] as $input) {
+            $key = $input['key'] ?? '';
+            if ($key !== '' && (!empty($params[$key]) || !empty($params['media_' . $key]))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Puts the frames of a request in the order of `$order` (start before end).
+     *
+     * @param list<int> $order
+     */
+    private function reorderFrames(array $params, array $order): array
+    {
+        $urls = $this->normalizeFrameUrls($params['frame_urls'] ?? []);
+        if ($urls) {
+            $params['frame_urls'] = array_map(static fn (int $i) => $urls[$i], $order);
+
+            return $params;
+        }
+
+        if (is_array($params['frames'] ?? null)) {
+            $frames = array_values($params['frames']);
+            $params['frames'] = array_map(static fn (int $i) => $frames[$i], $order);
+        }
+
+        return $params;
+    }
+
+    /**
+     * The path really taken, stored with the item so its details can show it (#443): the endpoint
+     * called and the role of each image, in the order they were sent. The roles are the user's when
+     * given, else those the server deduced; recorded only for a card that has roles.
+     *
+     * @return array{endpoint:string,source:string,roles?:list<string>}|null
+     */
+    private function framePath(array $card, array $params, string $endpoint, array $body): ?array
+    {
+        $count = $this->countFrames($params);
+        if ($count === 0 || !isset($card['config']['frames'])) {
+            return null;
+        }
+
+        $path = ['endpoint' => $endpoint, 'source' => 'deduced'];
+        $given = $params['frame_roles'] ?? null;
+        if (is_array($given) && $given !== []) {
+            $path['source'] = 'user';
+            $path['roles'] = array_values($given);
+        } elseif (($card['config']['frames']['roles'] ?? []) !== []) {
+            $path['roles'] = isset($body['image_urls'])
+                ? array_fill(0, $count, 'reference')
+                : ($count === 1 ? ['start'] : ['start', 'end']);
+        }
+
+        return $path;
     }
 
     /**

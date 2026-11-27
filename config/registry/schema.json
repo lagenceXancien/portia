@@ -294,6 +294,30 @@
                                                 }
                                             },
                                             "additionalProperties": true
+                                        },
+                                        "frames": {
+                                            "type": "object",
+                                            "properties": {
+                                                "roles": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "start",
+                                                            "end",
+                                                            "reference"
+                                                        ]
+                                                    },
+                                                    "uniqueItems": true,
+                                                    "minItems": 1,
+                                                    "description": "The roles a user may give each image of a video card: start frame, end frame, reference. A card without it takes no roles. At most one start and one end image; an end image needs a start image."
+                                                },
+                                                "roles_exclusive": {
+                                                    "type": "boolean",
+                                                    "description": "True when the provider cannot combine a start or end frame with reference images, videos or sounds: such a request is refused with a 422, never sent."
+                                                }
+                                            },
+                                            "additionalProperties": true
                                         }
                                     },
                                     "additionalProperties": true

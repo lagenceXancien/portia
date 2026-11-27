@@ -14,6 +14,7 @@ use Ai\Domain\Services\SourceParamPolicy;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\Exceptions\DomainException;
 use Ai\Domain\Exceptions\InsufficientCreditsException;
+use Ai\Domain\Exceptions\InvalidFrameRolesException;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
@@ -106,7 +107,8 @@ class VideoApi extends AiServicesApi implements
             // `images` and `frames` are uploads, and arrive through
             // getUploadedFiles() below. A client echoing a stored value back
             // would otherwise land a string where a list of files is expected.
-            if (in_array($key, ['images', 'frames', 'preset', 'work_folder_id', 'project_style'], true)) {
+            // `frame_roles` is validated and set below, once the frames are in their final order.
+            if (in_array($key, ['images', 'frames', 'preset', 'work_folder_id', 'project_style', 'frame_roles', 'frame_roles[]'], true)) {
                 continue;
             }
 
@@ -139,8 +141,14 @@ class VideoApi extends AiServicesApi implements
         $libraryFrames = $this->resolveFrameLibraryItems($payload, $ws, $user);
         $uploadedFrames = array_values($request->getUploadedFiles()['frames'] ?? []);
 
-        foreach ($this->orderFrames($libraryFrames, $uploadedFrames, $payload) as $frame) {
+        $orderedFrames = $this->orderFrames($libraryFrames, $uploadedFrames, $payload);
+        foreach ($orderedFrames as $frame) {
             $cmd->frame($frame);
+        }
+
+        $roles = $this->frameRoles($payload, count($orderedFrames));
+        if ($roles !== null) {
+            $cmd->param('frame_roles', $roles);
         }
 
         foreach ($request->getUploadedFiles() as $key => $files) {
@@ -183,6 +191,8 @@ class VideoApi extends AiServicesApi implements
                 'frames',
                 $th
             );
+        } catch (InvalidFrameRolesException $th) {
+            throw new UnprocessableEntityException($th->getMessage(), 'frame_roles', $th);
         } catch (ApiException | DomainException $th) {
             throw new AiProviderException($th);
         } catch (ClientExceptionInterface $th) {
@@ -192,6 +202,41 @@ class VideoApi extends AiServicesApi implements
         $this->filing?->file($folder, $video, $user);
 
         return new JsonResponse(new VideoResource($video));
+    }
+
+    /**
+     * The role of each image (`frame_roles`: start, end or reference), one per frame in the final
+     * order. Null when none were sent, which leaves the server's own deduction untouched. Which
+     * roles a model takes, and which combinations, is the model card's to say: VideoService
+     * refuses the rest with the same 422 before reserving anything.
+     *
+     * @return list<string>|null
+     */
+    private function frameRoles(object $payload, int $frameCount): ?array
+    {
+        $raw = $payload->frame_roles ?? ($payload->{'frame_roles[]'} ?? null);
+        if ($raw === null || $raw === '' || $raw === []) {
+            return null;
+        }
+
+        $roles = is_array($raw) ? array_values($raw) : [$raw];
+        foreach ($roles as $role) {
+            if (!is_string($role) || !in_array(strtolower(trim($role)), ['start', 'end', 'reference'], true)) {
+                throw new UnprocessableEntityException(
+                    'An image role is start, end or reference.',
+                    'frame_roles',
+                );
+            }
+        }
+
+        if (count($roles) !== $frameCount) {
+            throw new UnprocessableEntityException(
+                'Send one role per image, in the order of the images.',
+                'frame_roles',
+            );
+        }
+
+        return array_map(static fn (string $role): string => strtolower(trim($role)), $roles);
     }
 
     private function validateRequest(ServerRequestInterface $req): void
