@@ -40,10 +40,10 @@ class LibraryItemFavorites
             return false;
         }
 
-        $this->repository->add(new LibraryItemFavoriteEntity($user, $item));
+        $added = $this->repository->add(new LibraryItemFavoriteEntity($user, $item));
         $this->remember($user, $item, true);
 
-        return true;
+        return $added;
     }
 
     /** @return bool Whether a star was removed now (false: there was none). */

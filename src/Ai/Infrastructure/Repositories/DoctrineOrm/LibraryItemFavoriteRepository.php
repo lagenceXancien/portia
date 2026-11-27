@@ -8,6 +8,8 @@ use Ai\Domain\Entities\AbstractLibraryItemEntity;
 use Ai\Domain\Entities\LibraryItemFavoriteEntity;
 use Ai\Domain\Repositories\LibraryItemFavoriteRepositoryInterface;
 use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Override;
@@ -21,9 +23,32 @@ class LibraryItemFavoriteRepository implements LibraryItemFavoriteRepositoryInte
     }
 
     #[Override]
-    public function add(LibraryItemFavoriteEntity $favorite): void
+    public function add(LibraryItemFavoriteEntity $favorite): bool
     {
-        $this->em->persist($favorite);
+        // Two requests can both find no star and both add one. Left to the flush, the second would
+        // break the unique index there, close the entity manager and answer 500. Written here, it is
+        // caught: the star exists, which is all that was asked.
+        $connection = $this->em->getConnection();
+        try {
+            $connection->insert('library_item_favorite', [
+                'id' => $favorite->getId()->getValue()->getBytes(),
+                'user_id' => $favorite->getUser()->getId()->getValue()->getBytes(),
+                'library_item_id' => $favorite->getLibraryItem()->getId()->getValue()->getBytes(),
+                'workspace_id' => $favorite->getWorkspace()->getId()->getValue()->getBytes(),
+                'created_at' => $favorite->getCreatedAt()->format(
+                    $connection->getDatabasePlatform()->getDateTimeFormatString()
+                ),
+            ], [
+                'id' => ParameterType::BINARY,
+                'user_id' => ParameterType::BINARY,
+                'library_item_id' => ParameterType::BINARY,
+                'workspace_id' => ParameterType::BINARY,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            return false;
+        }
+
+        return true;
     }
 
     #[Override]

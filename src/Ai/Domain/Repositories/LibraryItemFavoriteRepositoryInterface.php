@@ -10,7 +10,12 @@ use User\Domain\Entities\UserEntity;
 
 interface LibraryItemFavoriteRepositoryInterface
 {
-    public function add(LibraryItemFavoriteEntity $favorite): void;
+    /**
+     * Writes the star now, not at the next flush.
+     *
+     * @return bool False when the member already starred this item (two requests at once): nothing is written.
+     */
+    public function add(LibraryItemFavoriteEntity $favorite): bool;
 
     public function remove(LibraryItemFavoriteEntity $favorite): void;
 

@@ -481,6 +481,146 @@ final class LibraryItemFavoritesTest extends TestCase
         self::assertSame(6, $this->queries->count('library_item_favorite'));
     }
 
+    public function testTwoStarsAtOnceLeaveOneStarAndNoError(): void
+    {
+        [$owner, , $workspace] = $this->team();
+        $image = $this->image($workspace, $owner);
+        // The other request wrote its star after this one looked for it.
+        $this->star($owner, $image);
+        $real = new LibraryItemFavoriteRepository($this->em);
+        $late = new class ($real) implements LibraryItemFavoriteRepositoryInterface {
+            public function __construct(private LibraryItemFavoriteRepositoryInterface $real)
+            {
+            }
+
+            public function add(LibraryItemFavoriteEntity $favorite): bool
+            {
+                return $this->real->add($favorite);
+            }
+
+            public function remove(LibraryItemFavoriteEntity $favorite): void
+            {
+                $this->real->remove($favorite);
+            }
+
+            public function ofUserAndItem(UserEntity $user, AbstractLibraryItemEntity $item): ?LibraryItemFavoriteEntity
+            {
+                return null;
+            }
+
+            public function starredAmong(UserEntity $user, array $itemIds): array
+            {
+                return $this->real->starredAmong($user, $itemIds);
+            }
+        };
+
+        $response = $this->favorite(RequestMethod::PUT, $owner, $workspace, $image, [], $late);
+        // What the response finalizer does after the handler: it must not meet the unique index.
+        $this->em->flush();
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertTrue(json_decode((string) $response->getBody(), true)['is_favorite']);
+        self::assertTrue($this->em->isOpen());
+        self::assertSame(1, $this->starCount());
+        self::assertFalse((new LibraryItemFavorites($late))->star($owner, $image));
+    }
+
+    public function testAStarIsWrittenAtOnceAndCanBeRemovedInTheSameBreath(): void
+    {
+        [$owner, , $workspace] = $this->team();
+        $image = $this->image($workspace, $owner);
+        $favorites = new LibraryItemFavorites(new LibraryItemFavoriteRepository($this->em));
+
+        self::assertTrue($favorites->star($owner, $image));
+        self::assertSame(1, $this->starCount());
+        self::assertTrue($favorites->unstar($owner, $image));
+        $this->em->flush();
+        self::assertSame(0, $this->starCount());
+        self::assertFalse($favorites->isFavorite($owner, $image));
+    }
+
+    /** @dataProvider methods */
+    public function testWithoutAWorkspaceNothingIsFoundNorWritten(RequestMethod $method): void
+    {
+        [$owner, , $workspace] = $this->team();
+        $image = $this->image($workspace, $owner);
+        $this->star($owner, $image);
+
+        try {
+            $this->favorite($method, $owner, null, $image);
+            self::fail('No workspace on the request: the item is not found.');
+        } catch (NotFoundException) {
+            $this->em->flush();
+            self::assertSame(1, $this->starCount());
+        }
+    }
+
+    /** @return array<string,array{RequestMethod}> */
+    public static function methods(): array
+    {
+        return ['star' => [RequestMethod::PUT], 'unstar' => [RequestMethod::DELETE]];
+    }
+
+    /** @dataProvider modes */
+    public function testUnstarringAlsoNeedsToReadTheItemHere(string $mode): void
+    {
+        $_ENV['ACCESS_POLICY_MODE'] = $mode;
+        [$owner, $colleague, $workspace] = $this->team();
+        [$stranger, , $elsewhere] = $this->team('elsewhere');
+        $private = $this->image($workspace, $owner, Visibility::PRIVATE);
+        $foreign = $this->image($elsewhere, $stranger, Visibility::PUBLIC);
+
+        $refused = 0;
+        foreach ([$private, $foreign] as $item) {
+            try {
+                $this->favorite(RequestMethod::DELETE, $colleague, $workspace, $item);
+            } catch (NotFoundException) {
+                $refused++;
+            }
+        }
+        self::assertSame(2, $refused, 'Unstarring answers with the item: it must be readable here.');
+    }
+
+    /** @dataProvider modes */
+    public function testAnUnreadableDocumentIsNotFoundRatherThanRefusedForItsType(string $mode): void
+    {
+        $_ENV['ACCESS_POLICY_MODE'] = $mode;
+        [$owner, $colleague, $workspace] = $this->team();
+        [, , $elsewhere] = $this->team('elsewhere');
+        // 422 would tell the colleague that this id exists and is a document.
+        $document = \Tests\Support\Fixtures::document($workspace, $owner, 'A private document');
+        $this->em->persist($document);
+        $this->em->flush();
+
+        $notFound = 0;
+        foreach ([[$colleague, $workspace], [$owner, $elsewhere], [$owner, null]] as [$user, $in]) {
+            try {
+                $this->favorite(RequestMethod::PUT, $user, $in, $document);
+            } catch (NotFoundException) {
+                $notFound++;
+            }
+        }
+        self::assertSame(3, $notFound, 'Not readable here: not found, whatever its type.');
+    }
+
+    public function testTheFilterListsNothingWithoutAMemberOrAWorkspace(): void
+    {
+        [$owner, , $workspace] = $this->team();
+        $this->star($owner, $this->image($workspace, $owner, Visibility::PUBLIC));
+        $list = fn(ListLibraryItemsCommand $cmd): array => iterator_to_array($this->listHandler()->handle($cmd), false);
+        self::assertCount(1, $list($this->favoritesCommand($owner, $workspace)));
+
+        $noWorkspace = new ListLibraryItemsCommand();
+        $noWorkspace->user = $owner;
+        $noWorkspace->favorites = true;
+        self::assertSame([], $list($noWorkspace));
+
+        $nobody = new ListLibraryItemsCommand();
+        $nobody->workspace = $workspace;
+        $nobody->favorites = true;
+        self::assertSame([], $list($nobody));
+    }
+
     public function testApiKeyAndSessionRequestsResolveTheSameMember(): void
     {
         // Both end in UserEntity::class on the request: the handler reads nothing else of the caller.
@@ -502,14 +642,18 @@ final class LibraryItemFavoritesTest extends TestCase
     private function favorite(
         RequestMethod $method,
         UserEntity $user,
-        WorkspaceEntity $workspace,
+        ?WorkspaceEntity $workspace,
         AbstractLibraryItemEntity $item,
         array $headers = [],
+        ?LibraryItemFavoriteRepositoryInterface $stars = null,
     ): \Psr\Http\Message\ResponseInterface {
         $request = (new ServerRequest([], [], null, $method->value, 'php://input', $headers))
             ->withAttribute('id', $item->getId()->getValue()->toString())
-            ->withAttribute(UserEntity::class, $user)
-            ->withAttribute(WorkspaceEntity::class, $workspace);
+            ->withAttribute(UserEntity::class, $user);
+        if ($workspace !== null) {
+            // UserMiddleware leaves the attribute out when the member has no workspace to act in.
+            $request = $request->withAttribute(WorkspaceEntity::class, $workspace);
+        }
         AccessSerializationContext::set($user);
 
         $grants = new ResourceAccessGrantRepository($this->em);
@@ -519,7 +663,7 @@ final class LibraryItemFavoritesTest extends TestCase
             new AccessDecisionService($grants, new AccessResourceDescriptorFactory()),
         );
         // The resources read the stars from the container's service, the handler's own, as in the app.
-        $favorites = new LibraryItemFavorites(new LibraryItemFavoriteRepository($this->em));
+        $favorites = new LibraryItemFavorites($stars ?? new LibraryItemFavoriteRepository($this->em));
         $this->container->set(LibraryItemFavorites::class, $favorites);
         $handler = new FavoriteItemRequestHandler(new LibraryItemRepository($this->em), $access, $favorites);
 
