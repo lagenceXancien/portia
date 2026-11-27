@@ -23,12 +23,7 @@ final class StudioSettingsPanelTemplateTest extends TestCase
 
         self::assertSame(1, substr_count($html, 'data-testid="studio-settings-chip"'));
         self::assertSame(1, substr_count($html, 'data-testid="studio-settings-panel"'));
-        self::assertStringContainsString('x-for="part in settingsSummary()"', $html);
-        // Plain text: the chosen values, « Options » while there is none, no frame and no icon on the chip.
-        self::assertStringContainsString('<span x-show="!settingsSummary().length" data-settings-empty>Options</span>', $html);
-        self::assertStringNotContainsString('ti-adjustments-horizontal', $html);
-        self::assertMatchesRegularExpression('/<button type="button" class="flex relative gap-2 items-center px-1\.5 h-8 [^"]*text-content-dimmed[^"]*"[^>]*data-testid="studio-settings-chip"/', $html);
-        self::assertDoesNotMatchRegularExpression('/<button type="button" class="[^"]*border[^"]*"[^>]*data-testid="studio-settings-chip"/', $html);
+        self::assertStringContainsString('x-for="(part, index) in settingsSummary()"', $html);
         self::assertStringContainsString(':aria-label="settingsSummaryLabel()"', $html);
         self::assertStringContainsString('data-testid="studio-settings-dot"', $html);
         // The panel holds the fields list, the model row left out, the zones and the cinema in.
@@ -58,14 +53,14 @@ final class StudioSettingsPanelTemplateTest extends TestCase
 
     public function testThePanelAloneCarriesTheZonesAndIsAnchored(): void
     {
-        $panel = $this->twig()->render('snippets/studio-settings-panel.twig', ['references' => true, 'cinema' => false]);
+        $panel = $this->twig()->render('snippets/studio-settings-panel.twig', ['references' => true, 'cinema' => false, 'chip_class' => 'chip']);
 
         self::assertStringContainsString('x-for="slot in referenceSlots()"', $panel);
         self::assertMatchesRegularExpression('/<div class="menu [^"]*" x-anchored [^>]*role="dialog" aria-label="Options" data-testid="studio-settings-panel">/', $panel);
         self::assertStringContainsString('aria-haspopup="dialog"', $panel);
         self::assertStringContainsString('data-testid="studio-settings-close"', $panel);
 
-        $noZones = $this->twig()->render('snippets/studio-settings-panel.twig', ['references' => false, 'cinema' => false]);
+        $noZones = $this->twig()->render('snippets/studio-settings-panel.twig', ['references' => false, 'cinema' => false, 'chip_class' => 'chip']);
         self::assertStringNotContainsString('x-for="slot in referenceSlots()"', $noZones);
     }
 

@@ -79,7 +79,7 @@ export function referenceExtra(model, media = {}, frames = 0, params = {}) {
     return Math.max(0, units - Number(pricing.free || 0)) / Math.max(1, Number(pricing.per || 1)) * rate;
 }
 import { toast } from '../base/toast';
-import { __, n__, p__ } from '../base/translate';
+import { __, n__ } from '../base/translate';
 
 /**
  * Product presentation layer for model parameters.
@@ -1513,24 +1513,27 @@ export function modelParamBindings() {
         },
 
         /**
-         * The summary's parts (#652): the value in short of each essential
-         * picker that has one, then the count of runs when above one. Nothing
-         * chosen, no part: the bar reads « Options ».
+         * The summary chip's parts (#652): each essential picker's value in
+         * short, or its name greyed when nothing is chosen, then the count of
+         * runs where the studio offers it.
          */
         settingsSummary() {
-            const parts = (this.quickParamsList || [])
-                .filter(field => ![undefined, null, ''].includes(this.params?.[field.key]))
-                .map(field => ({ key: field.key, text: this.paramChipLabel(field) }));
+            const parts = (this.quickParamsList || []).map(field => {
+                const value = this.params?.[field.key];
+                const set = value !== undefined && value !== null && value !== '';
 
-            if (this.batchOffered && this.batchTimes > 1) {
-                parts.push({ key: 'batch', text: `${this.batchTimes}×` });
+                return { key: field.key, text: set ? this.paramChipLabel(field) : this.paramName(field), set };
+            });
+
+            if (this.batchOffered) {
+                parts.push({ key: 'batch', text: `${this.batchTimes}×`, set: this.batchTimes > 1 });
             }
 
             return parts;
         },
 
         settingsSummaryLabel() {
-            return [p__('heading', 'Options'), ...this.settingsSummary().map(part => part.text)].join(' · ');
+            return [__('Options'), ...this.settingsSummary().map(part => part.text)].join(' · ');
         },
 
         /** An option set beyond what the chip shows: a rare setting, or the cinema. */
