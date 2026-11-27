@@ -376,7 +376,8 @@ describe('the studios explain themselves', () => {
                 .toContain("return this.canSubmit() ? '' : (this.submitBlockers()[0] || '');");
         }
 
-        expect(read('resources/views/snippets/media-composer.twig')).toContain('x-tooltip="{{ shortfall }} || submitHint()"');
+        // #648: the estimate and the credits left ride on the same tooltip, after the blockers.
+        expect(read('resources/views/snippets/media-composer.twig')).toContain('x-tooltip="{{ shortfall }} || submitHint() || {{ cost_hint }}"');
     });
 });
 
