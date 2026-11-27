@@ -13,6 +13,7 @@ use Cron\Infrastructure\Listeners\EndCancelledSubscriptions;
 use Cron\Infrastructure\Listeners\EndFailedGenerations;
 use Cron\Infrastructure\Listeners\PruneCache;
 use Cron\Infrastructure\Listeners\PruneSecurityRateLimits;
+use Cron\Infrastructure\Listeners\PurgeTrash;
 use Cron\Infrastructure\Listeners\ProcessPrivacyErasureRequests;
 use Cron\Infrastructure\Listeners\RenewSubscriptions;
 use Cron\Infrastructure\Listeners\ReleaseExpiredCreditReservations;
@@ -33,6 +34,7 @@ use Mcp\Infrastructure\Listeners\RefreshConnectorTools;
 #[Listener(PruneSecurityRateLimits::class)]
 #[Listener(ProcessPrivacyErasureRequests::class)]
 #[Listener(PurgeExpiredLibraryItems::class)]
+#[Listener(PurgeTrash::class)]
 #[Listener(BackfillMessageParts::class)]
 #[Listener(ReleaseExpiredCreditReservations::class)]
 #[Listener(SweepLumaTemporaryInputs::class)]
