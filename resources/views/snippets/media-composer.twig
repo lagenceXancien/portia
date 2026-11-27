@@ -99,7 +99,7 @@
 			   the cost and the send button fixed on the right; their menus are x-anchored, so the row does not cut
 			   them. A long model name or a long chosen value never breaks the row into two lines. #}
 			<div class="flex gap-1 items-center cursor-text flex-nowrap [&>*]:cursor-auto" @click.self="$refs.prompt.focus()">
-				<div class="flex flex-nowrap gap-1 items-center min-w-0 grow overflow-x-auto [scrollbar-width:none] [&>*]:shrink-0" x-data="{ more: false, look() { this.more = this.$el.scrollLeft + this.$el.clientWidth < this.$el.scrollWidth - 2 } }" x-init="$nextTick(() => look())" @scroll.passive="look()" @resize.window.debounce="look()" @click="$nextTick(() => look())" @click.self="$refs.prompt.focus()">
+				<div class="flex flex-nowrap gap-1 items-center min-w-0 grow overflow-x-auto [scrollbar-width:none] [&>*]:shrink-0" x-data="{ more: false, look() { this.more = this.$el.scrollLeft + this.$el.clientWidth < this.$el.scrollWidth - 2 } }" x-init="$nextTick(() => look())" x-effect="void [adapter?.model?.key, quickParamsList, JSON.stringify(params), referenceItems?.()?.length]; $nextTick(() => look())" @scroll.passive="look()" @resize.window.debounce="look()" @click="$nextTick(() => look())" @click.self="$refs.prompt.focus()">
 				{# One « + » for the bar (#648): what is added (the zones), then what frames this creation (the project,
 				   its style, the rendering style). On the Studio's own page the project rows show; a host (Chat, editor,
 				   timeline) files in its own place and gets the zones alone. #}
