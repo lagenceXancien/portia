@@ -20597,6 +20597,16 @@
                     "config": {
                         "prompt_length": null,
                         "negative_prompt": true,
+                        "images": {
+                            "required": false,
+                            "limit": 1,
+                            "size": 10240,
+                            "mime": [
+                                "image/png",
+                                "image/jpeg",
+                                "image/webp"
+                            ]
+                        },
                         "params": [
                             {
                                 "key": "aspect_ratio",
@@ -20627,6 +20637,18 @@
                                         "label": "4:5"
                                     }
                                 ]
+                            },
+                            {
+                                "key": "strength",
+                                "label": "Image Strength",
+                                "type": "number",
+                                "min": 0,
+                                "max": 1,
+                                "step": "0.05",
+                                "placeholder": "0.5",
+                                "workflows": [
+                                    "image.edit"
+                                ]
                             }
                         ],
                         "product": {
@@ -20640,15 +20662,19 @@
                                 "visual"
                             ],
                             "workflows": [
-                                "image.create"
+                                "image.create",
+                                "image.edit"
                             ],
                             "features": [
-                                "text-to-image"
+                                "text-to-image",
+                                "image-edit"
                             ],
                             "required_inputs": [
                                 "prompt"
                             ],
-                            "optional_inputs": [],
+                            "optional_inputs": [
+                                "image"
+                            ],
                             "badges": []
                         }
                     }

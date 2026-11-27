@@ -12,6 +12,7 @@ use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\RequestParams;
 use Ai\Domain\ValueObjects\State;
 use Ai\Infrastructure\Services\CostCalculator;
+use Ai\Infrastructure\Services\ProviderNetwork\ProviderImageUpload;
 use Billing\Domain\Services\BillingService;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Container\Attributes\Inject;
@@ -24,6 +25,7 @@ use File\Domain\ValueObjects\Url;
 use File\Domain\ValueObjects\Width;
 use File\Infrastructure\BlurhashGenerator;
 use Override;
+use Psr\Http\Message\UploadedFileInterface;
 use Shared\Infrastructure\FileSystem\CdnInterface;
 use Shared\Infrastructure\Services\ModelRegistry;
 use Traversable;
@@ -32,6 +34,12 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 
 class ImageGeneratorService implements ImageServiceInterface
 {
+    /** Stability docs: one `image` per Ultra request (read 2026-11-27). */
+    private const MAX_REFERENCE_IMAGES = 1;
+
+    /** Required by the provider as soon as an image is sent. */
+    private const DEFAULT_STRENGTH = 0.5;
+
     private array $models = [
         'sd-ultra',
         'sd-core',
@@ -110,13 +118,28 @@ class ImageGeneratorService implements ImageServiceInterface
             throw new DomainException('Missing parameter: prompt');
         }
 
+        // Checked before the credits are reserved, like the xAI adapter.
+        $reference = $this->referenceImage($model, $params);
+        unset($params['images']);
+        if ($reference !== null) {
+            $params['strength'] = $this->strength($params['strength'] ?? null);
+        } else {
+            unset($params['strength']);
+        }
+
         $estimate = $this->calc->estimate($model, params: $params);
         $this->billing->reserve($workspace, $estimate, $model);
         $this->em->flush(); // Save the workspace with the allocated credits
 
         try {
             if (in_array($model->value, ['sd-ultra', 'sd-core'])) {
-                return $this->ultra($workspace, $user, $model, $params);
+                return $this->ultra(
+                    $workspace,
+                    $user,
+                    $model,
+                    $params,
+                    $reference,
+                );
             }
 
             if (in_array($model->value, ['sd3-large', 'sd3-large-turbo', 'sd3-medium'])) {
@@ -129,15 +152,71 @@ class ImageGeneratorService implements ImageServiceInterface
         }
     }
 
+    /**
+     * The one starting image Stable Image Ultra takes (docs read 2026-11-27),
+     * or null. Only sd-ultra reads an image; the other models ignore it as
+     * they always did.
+     */
+    private function referenceImage(Model $model, array $params): ?ProviderImageUpload
+    {
+        if ($model->value !== 'sd-ultra') {
+            return null;
+        }
+
+        $images = $params['images'] ?? [];
+        if (!is_array($images)) {
+            throw new DomainException('Invalid Stability AI image uploads.');
+        }
+
+        if (count($images) > self::MAX_REFERENCE_IMAGES) {
+            throw new DomainException(
+                'Stability AI accepts at most ' . self::MAX_REFERENCE_IMAGES
+                    . ' reference image.',
+            );
+        }
+
+        foreach ($images as $image) {
+            if (!$image instanceof UploadedFileInterface) {
+                throw new DomainException('Invalid Stability AI image upload.');
+            }
+
+            return new ProviderImageUpload($image);
+        }
+
+        return null;
+    }
+
+    /** `strength` is required with an image, between 0 and 1. */
+    private function strength(mixed $value): float
+    {
+        if ($value === null || $value === '') {
+            return self::DEFAULT_STRENGTH;
+        }
+
+        if (!is_numeric($value) || $value < 0 || $value > 1) {
+            throw new DomainException(
+                'The image strength must be between 0 and 1.',
+            );
+        }
+
+        return (float) $value;
+    }
+
     private function ultra(
         WorkspaceEntity $workspace,
         UserEntity $user,
         Model $model,
-        ?array $params = null
+        ?array $params = null,
+        ?ProviderImageUpload $reference = null,
     ): ImageEntity {
         $data = [
             'prompt' => $params['prompt']
         ];
+
+        if ($reference !== null) {
+            $data['image'] = $reference;
+            $data['strength'] = (string) $params['strength'];
+        }
 
         if (array_key_exists('negative_prompt', $params)) {
             $data['negative_prompt'] = $params['negative_prompt'];
