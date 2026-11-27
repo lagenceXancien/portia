@@ -163,6 +163,22 @@ final class MediaFilenameTest extends TestCase
         self::assertSame('Mon-Espace_a-b-c-d-e-f-g-h-i-j-k-l_2026-11-11.png', $this->name($image));
     }
 
+    public function testAnInvisibleFormatCharacterSeparatesWordsAndCannotReverseTheName(): void
+    {
+        // A right-to-left override would show « photo.exe » as « photo.gnp »; a zero-width joiner hides a word break.
+        $image = $this->image("photo\u{202E}gnp.exe a\u{200D}b\u{FEFF}c");
+
+        self::assertSame('Mon-Espace_photo-gnp.exe-a-b-c_2026-11-11.png', $this->name($image));
+    }
+
+    public function testTheDateIsYearMonthDayAsStored(): void
+    {
+        $image = $this->image('Affiche');
+        $image->setOriginalDates(new DateTimeImmutable('2026-03-07 23:30:00', new \DateTimeZone('UTC')));
+
+        self::assertSame('Mon-Espace_Affiche_2026-03-07.png', $this->name($image));
+    }
+
     public function testDecomposedAccentsAreComposed(): void
     {
         $image = $this->image("e\u{0301}te\u{0301}");
