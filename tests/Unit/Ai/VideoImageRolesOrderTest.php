@@ -161,11 +161,13 @@ final class VideoImageRolesOrderTest extends TestCase
 
     public function testMalformedRolesAreRefusedByTheApiBeforeTheService(): void
     {
-        foreach ([
+        foreach (
+            [
             'nested lists' => [['start'], ['end']],
             'a very long list' => array_fill(0, 500, 'reference'),
             'a scalar for two images' => 'start',
-        ] as $name => $roles) {
+            ] as $name => $roles
+        ) {
             $this->sent = null;
             try {
                 $this->post(['frame_roles' => $roles], null, [$this->png(1), $this->png(2)]);
