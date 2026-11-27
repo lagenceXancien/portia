@@ -55,7 +55,7 @@ const options = () => renderTwig(
     '{% if references|default(false) %}',
     '{% endif %}',
 );
-const composer = () => renderTwig('resources/views/snippets/composer-attachments.twig');
+const composer = () => renderTwig('resources/views/snippets/composer-reference-cards.twig');
 
 const services = () => [{
     key: 'svc',
@@ -129,34 +129,12 @@ describe('a reference the model will not send is bordered in amber', () => {
         expect(host.textContent).toContain('This model accepts 1 reference: only the first will be sent.');
     });
 
-    it('in the composer pile, collapsed', async () => {
+    it('on the composer cards', async () => {
         const { host, studio } = await mount(composer());
         studio.images = [png('sent.png'), png('held.png')];
         await settle();
 
-        const [sent, held] = [...host.querySelectorAll('button > span')];
-
-        expect(held.querySelector('img').getAttribute('src')).toBe('blob:held.png');
-        expect(held.classList).toContain('border-alert');
-        // Greyed inside its border. The pile draws no « Not sent » label, too
-        // small for it, and gives the reason on the chip's tooltip (A1, #227).
-        expect(held.textContent).not.toContain('Not sent');
-        expect(held.firstElementChild.classList).toContain('opacity-50');
-        expect(held.firstElementChild.contains(held.querySelector('img'))).toBe(true);
-        expect(held.classList).not.toContain('border-line');
-        expect(sent.querySelector('img').getAttribute('src')).toBe('blob:sent.png');
-        expect(sent.firstElementChild.classList).not.toContain('opacity-50');
-        expect(sent.classList).toContain('border-line');
-        expect(sent.classList).not.toContain('border-alert');
-    });
-
-    it('in the composer row, expanded', async () => {
-        const { host, studio } = await mount(composer());
-        studio.images = [png('sent.png'), png('held.png')];
-        studio.attachmentsExpanded = true;
-        await settle();
-
-        const [sent, held] = [...host.querySelectorAll('div > span')];
+        const [sent, held] = [...host.querySelectorAll('[data-reference-card]')];
 
         expect(held.querySelector('img').getAttribute('src')).toBe('blob:held.png');
         expect(held.classList).toContain('border-alert');
@@ -197,11 +175,11 @@ describe('a reference the model will not send is bordered in amber', () => {
         expect(sent.classList).not.toContain('border-alert');
         expect(panel.host.textContent).toContain('This model accepts 1 reference: only the first will be sent.');
 
-        const pile = await mount(composer(), 'video', videoServices());
-        pile.studio.frameItems = frames();
+        const cards = await mount(composer(), 'video', videoServices());
+        cards.studio.frameItems = frames();
         await settle();
 
-        const [sentChip, heldChip] = [...pile.host.querySelectorAll('button > span')];
+        const [sentChip, heldChip] = [...cards.host.querySelectorAll('[data-reference-card]')];
         expect(heldChip.querySelector('img').getAttribute('src')).toBe('blob:end.png');
         expect(heldChip.classList).toContain('border-alert');
         expect(sentChip.classList).toContain('border-line');
