@@ -92,7 +92,7 @@ final class VideoImageRolesApiTest extends TestCase
     public function testARefusalOfTheServiceIsAnUnprocessableEntityOnTheRolesField(): void
     {
         $dispatcher = $this->createMock(Dispatcher::class);
-        $dispatcher->method('dispatch')->willThrowException(new InvalidFrameRolesException('An end image needs a start image.'));
+        $dispatcher->method('dispatch')->willThrowException(new InvalidFrameRolesException(InvalidFrameRolesException::END_WITHOUT_START, 'internal wording'));
 
         try {
             $this->handler($dispatcher)->handle($this->request(['model' => 'bytedance/seedance-2.5', 'frame_roles' => ['end']], 1));

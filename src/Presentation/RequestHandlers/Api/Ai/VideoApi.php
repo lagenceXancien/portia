@@ -108,7 +108,10 @@ class VideoApi extends AiServicesApi implements
             // getUploadedFiles() below. A client echoing a stored value back
             // would otherwise land a string where a list of files is expected.
             // `frame_roles` is validated and set below, once the frames are in their final order.
-            if (in_array($key, ['images', 'frames', 'preset', 'work_folder_id', 'project_style', 'frame_roles', 'frame_roles[]'], true)) {
+            $skipped = [
+                'images', 'frames', 'preset', 'work_folder_id', 'project_style', 'frame_roles', 'frame_roles[]',
+            ];
+            if (in_array($key, $skipped, true)) {
                 continue;
             }
 
@@ -192,7 +195,7 @@ class VideoApi extends AiServicesApi implements
                 $th
             );
         } catch (InvalidFrameRolesException $th) {
-            throw new UnprocessableEntityException($th->getMessage(), 'frame_roles', $th);
+            throw new UnprocessableEntityException($this->frameRolesMessage($th), 'frame_roles', $th);
         } catch (ApiException | DomainException $th) {
             throw new AiProviderException($th);
         } catch (ClientExceptionInterface $th) {
@@ -223,7 +226,7 @@ class VideoApi extends AiServicesApi implements
         foreach ($roles as $role) {
             if (!is_string($role) || !in_array(strtolower(trim($role)), ['start', 'end', 'reference'], true)) {
                 throw new UnprocessableEntityException(
-                    'An image role is start, end or reference.',
+                    __('An image role is start, end or reference.'),
                     'frame_roles',
                 );
             }
@@ -231,12 +234,31 @@ class VideoApi extends AiServicesApi implements
 
         if (count($roles) !== $frameCount) {
             throw new UnprocessableEntityException(
-                'Send one role per image, in the order of the images.',
+                __('Send one role per image, in the order of the images.'),
                 'frame_roles',
             );
         }
 
         return array_map(static fn (string $role): string => strtolower(trim($role)), $roles);
+    }
+
+    private function frameRolesMessage(InvalidFrameRolesException $error): string
+    {
+        return match ($error->reason) {
+            InvalidFrameRolesException::NOT_A_LIST => __('The image roles must be a list, one per image.'),
+            InvalidFrameRolesException::NO_ROLES => __('This model does not take a role for each image.'),
+            InvalidFrameRolesException::UNKNOWN_ROLE => __(
+                'This model takes the image roles: :roles.',
+                [':roles' => implode(', ', $error->allowed)]
+            ),
+            InvalidFrameRolesException::COUNT => __('Send one role per image, in the order of the images.'),
+            InvalidFrameRolesException::TOO_MANY => __('Only one image can be the start and one the end.'),
+            InvalidFrameRolesException::END_WITHOUT_START => __('An end image needs a start image.'),
+            InvalidFrameRolesException::MIXED_WITH_REFERENCES =>
+                __('A start or end image can’t be combined with reference images: keep one or the other.'),
+            default =>
+                __('A start or end image can’t be combined with reference videos or sounds: keep one or the other.'),
+        };
     }
 
     private function validateRequest(ServerRequestInterface $req): void

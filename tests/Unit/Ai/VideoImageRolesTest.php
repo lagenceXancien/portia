@@ -116,6 +116,7 @@ final class VideoImageRolesTest extends TestCase
         $this->assertRefusedBeforeAnyReservation(
             ['frame_urls' => [self::A], 'frame_roles' => ['start'], 'media_reference_videos' => [$this->mp4()]],
             'reference videos or sounds',
+            InvalidFrameRolesException::MIXED_WITH_MEDIA,
         );
     }
 
@@ -127,29 +128,29 @@ final class VideoImageRolesTest extends TestCase
             'source_video_id' => 'generated-video',
             'source_video_url' => 'https://cdn.test/generated.mp4',
             'source_video_target' => 'media:video',
-        ], 'reference videos or sounds');
+        ], 'reference videos or sounds', InvalidFrameRolesException::MIXED_WITH_MEDIA);
     }
 
     /**
      * @dataProvider impossibleRoles
      */
-    public function testWhatTheProviderCannotDoIsRefusedBeforeAnythingIsReservedOrSent(array $params, string $message): void
+    public function testWhatTheProviderCannotDoIsRefusedBeforeAnythingIsReservedOrSent(array $params, string $message, string $reason): void
     {
-        $this->assertRefusedBeforeAnyReservation($params, $message);
+        $this->assertRefusedBeforeAnyReservation($params, $message, $reason);
     }
 
     public static function impossibleRoles(): iterable
     {
-        yield 'two start images' => [['frame_urls' => [self::A, self::B], 'frame_roles' => ['start', 'start']], 'one image can be the start'];
-        yield 'two end images' => [['frame_urls' => [self::A, self::B, self::C], 'frame_roles' => ['start', 'end', 'end']], 'one image can be the start'];
-        yield 'an end image without a start' => [['frame_urls' => [self::A], 'frame_roles' => ['end']], 'needs a start image'];
-        yield 'a start next to references' => [['frame_urls' => [self::A, self::B], 'frame_roles' => ['start', 'reference']], 'reference images'];
-        yield 'an end next to references' => [['frame_urls' => [self::A, self::B, self::C], 'frame_roles' => ['start', 'end', 'reference']], 'reference images'];
-        yield 'a role the card does not list' => [['frame_urls' => [self::A], 'frame_roles' => ['middle']], 'takes the image roles: start, end, reference'];
-        yield 'fewer roles than images' => [['frame_urls' => [self::A, self::B], 'frame_roles' => ['start']], 'one role per image'];
-        yield 'more roles than images' => [['frame_urls' => [self::A], 'frame_roles' => ['start', 'end']], 'one role per image'];
-        yield 'roles without images' => [['frame_roles' => ['start']], 'one role per image'];
-        yield 'roles that are not a list' => [['frame_urls' => [self::A], 'frame_roles' => ['a' => 'start']], 'must be a list'];
+        yield 'two start images' => [['frame_urls' => [self::A, self::B], 'frame_roles' => ['start', 'start']], 'one image can be the start', InvalidFrameRolesException::TOO_MANY];
+        yield 'two end images' => [['frame_urls' => [self::A, self::B, self::C], 'frame_roles' => ['start', 'end', 'end']], 'one image can be the start', InvalidFrameRolesException::TOO_MANY];
+        yield 'an end image without a start' => [['frame_urls' => [self::A], 'frame_roles' => ['end']], 'needs a start image', InvalidFrameRolesException::END_WITHOUT_START];
+        yield 'a start next to references' => [['frame_urls' => [self::A, self::B], 'frame_roles' => ['start', 'reference']], 'reference images', InvalidFrameRolesException::MIXED_WITH_REFERENCES];
+        yield 'an end next to references' => [['frame_urls' => [self::A, self::B, self::C], 'frame_roles' => ['start', 'end', 'reference']], 'reference images', InvalidFrameRolesException::MIXED_WITH_REFERENCES];
+        yield 'a role the card does not list' => [['frame_urls' => [self::A], 'frame_roles' => ['middle']], 'takes the image roles: start, end, reference', InvalidFrameRolesException::UNKNOWN_ROLE];
+        yield 'fewer roles than images' => [['frame_urls' => [self::A, self::B], 'frame_roles' => ['start']], 'one role per image', InvalidFrameRolesException::COUNT];
+        yield 'more roles than images' => [['frame_urls' => [self::A], 'frame_roles' => ['start', 'end']], 'one role per image', InvalidFrameRolesException::COUNT];
+        yield 'roles without images' => [['frame_roles' => ['start']], 'one role per image', InvalidFrameRolesException::COUNT];
+        yield 'roles that are not a list' => [['frame_urls' => [self::A], 'frame_roles' => ['a' => 'start']], 'must be a list', InvalidFrameRolesException::NOT_A_LIST];
     }
 
     public function testACardWithoutRolesRefusesThem(): void
@@ -157,6 +158,7 @@ final class VideoImageRolesTest extends TestCase
         $this->assertRefusedBeforeAnyReservation(
             ['frame_urls' => [self::A], 'frame_roles' => ['start']],
             'does not take a role',
+            InvalidFrameRolesException::NO_ROLES,
             'fal-ai/veo3.1/fast',
         );
     }
@@ -250,7 +252,7 @@ final class VideoImageRolesTest extends TestCase
         return [$result['endpoint'], $result['body']];
     }
 
-    private function assertRefusedBeforeAnyReservation(array $params, string $message, string $model = self::MODEL): void
+    private function assertRefusedBeforeAnyReservation(array $params, string $message, string $reason, string $model = self::MODEL): void
     {
         $workspace = $this->createMock(WorkspaceEntity::class);
         $workspace->expects(self::never())->method('allocate');
@@ -263,6 +265,7 @@ final class VideoImageRolesTest extends TestCase
             self::fail('The roles must be refused.');
         } catch (InvalidFrameRolesException $error) {
             self::assertStringContainsString($message, $error->getMessage());
+            self::assertSame($reason, $error->reason);
         }
     }
 

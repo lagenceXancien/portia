@@ -367,6 +367,7 @@ class VideoService implements VideoServiceInterface
             && ($framesConfig['roles_exclusive'] ?? false)
         ) {
             throw new InvalidFrameRolesException(
+                InvalidFrameRolesException::MIXED_WITH_MEDIA,
                 'A start or end image can’t be combined with reference videos or sounds: keep one or the other.'
             );
         }
@@ -464,10 +465,16 @@ class VideoService implements VideoServiceInterface
         $framesConfig = $card['config']['frames'] ?? [];
         $allowed = $framesConfig['roles'] ?? [];
         if (!is_array($raw) || !array_is_list($raw)) {
-            throw new InvalidFrameRolesException('The image roles must be a list, one per image.');
+            throw new InvalidFrameRolesException(
+                InvalidFrameRolesException::NOT_A_LIST,
+                'The image roles must be a list, one per image.'
+            );
         }
         if ($allowed === []) {
-            throw new InvalidFrameRolesException('This model does not take a role for each image.');
+            throw new InvalidFrameRolesException(
+                InvalidFrameRolesException::NO_ROLES,
+                'This model does not take a role for each image.'
+            );
         }
 
         $roles = [];
@@ -475,14 +482,19 @@ class VideoService implements VideoServiceInterface
             $role = is_string($role) ? strtolower(trim($role)) : '';
             if (!in_array($role, $allowed, true)) {
                 throw new InvalidFrameRolesException(
-                    sprintf('This model takes the image roles: %s.', implode(', ', $allowed))
+                    InvalidFrameRolesException::UNKNOWN_ROLE,
+                    sprintf('This model takes the image roles: %s.', implode(', ', $allowed)),
+                    array_values($allowed),
                 );
             }
             $roles[] = $role;
         }
 
         if (count($roles) !== $this->countFrames($params)) {
-            throw new InvalidFrameRolesException('Send one role per image, in the order of the images.');
+            throw new InvalidFrameRolesException(
+                InvalidFrameRolesException::COUNT,
+                'Send one role per image, in the order of the images.'
+            );
         }
 
         $counts = array_count_values($roles);
@@ -490,20 +502,29 @@ class VideoService implements VideoServiceInterface
         $end = $counts['end'] ?? 0;
         $reference = $counts['reference'] ?? 0;
         if ($start > 1 || $end > 1) {
-            throw new InvalidFrameRolesException('Only one image can be the start and one the end.');
+            throw new InvalidFrameRolesException(
+                InvalidFrameRolesException::TOO_MANY,
+                'Only one image can be the start and one the end.'
+            );
         }
         if ($end === 1 && $start === 0) {
-            throw new InvalidFrameRolesException('An end image needs a start image.');
+            throw new InvalidFrameRolesException(
+                InvalidFrameRolesException::END_WITHOUT_START,
+                'An end image needs a start image.'
+            );
         }
         if ($start + $end > 0 && $reference > 0) {
             throw new InvalidFrameRolesException(
+                InvalidFrameRolesException::MIXED_WITH_REFERENCES,
                 'A start or end image can’t be combined with reference images: keep one or the other.'
             );
         }
 
         $keyFrames = $start + $end > 0;
-        if ($keyFrames && $checkMedia && ($framesConfig['roles_exclusive'] ?? false) && $this->hasAnyMediaInput($params, $card)) {
+        $excludesMedia = $framesConfig['roles_exclusive'] ?? false;
+        if ($keyFrames && $checkMedia && $excludesMedia && $this->hasAnyMediaInput($params, $card)) {
             throw new InvalidFrameRolesException(
+                InvalidFrameRolesException::MIXED_WITH_MEDIA,
                 'A start or end image can’t be combined with reference videos or sounds: keep one or the other.'
             );
         }
