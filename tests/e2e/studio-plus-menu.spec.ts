@@ -106,6 +106,9 @@ test.describe.serial('studio plus menu', () => {
             const size = (await icon.boundingBox())!;
             expect([Math.round(size.width), Math.round(size.height)], 'an icon of the line, box included').toEqual([24, 24]);
         }
+        // Little room under the box's buttons: 8 px of padding and the border.
+        const under = await bar(page).locator('.studio-box').evaluate(box => Math.round(box.getBoundingClientRect().bottom - box.querySelector('button[type="submit"]')!.getBoundingClientRect().bottom));
+        expect(under, 'room under the send button').toBeLessThanOrEqual(9);
         // The same inside the box: the settings in 13 px, their icons 24 × 24.
         for (const chip of await rowItems(page)) {
             expect(await fontSize(chip.locator('span').first()), 'a setting of the box').toBe('13px');

@@ -8,7 +8,12 @@
     model, the cost) in 13 px; each icon takes 24 × 24, its box included.
   - The same for the settings inside the box (Resolution, Aspect Ratio,
     Duration, the count, More options): 13 px, icons 24 × 24.
+  - Little room under the box's buttons: 8 px.
 */
+.studio-box {
+  padding-bottom: 8px;
+}
+
 .studio-prompt .composer-input-editable {
   font-size: 15px;
   line-height: 22px;

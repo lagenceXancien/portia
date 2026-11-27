@@ -54,6 +54,8 @@ final class StudioFooterLineTemplateTest extends TestCase
         // The sizes' hooks (27/11, studio-bar.css): the prompt, the line, the model, the cost.
         self::assertStringContainsString('me-[0.875rem] studio-prompt"', $box);
         self::assertStringContainsString('grow studio-settings-row max-sm:flex-nowrap', $box);
+        self::assertStringContainsString('<div class="bg-main relative p-4 rounded-3xl border border-line studio-box', $box);
+        self::assertMatchesRegularExpression('/\.studio-box \{\s*padding-bottom: 8px;/', (string) file_get_contents(dirname(__DIR__, 3) . '/resources/assets/css/studio-bar.css'));
         self::assertStringContainsString('studio-footer-line max-sm:grid-cols-[auto_1fr]" data-testid="studio-footer-line"', $html);
         self::assertStringContainsString('data-studio-model', $right);
         self::assertStringContainsString('data-studio-cost', $right);
@@ -74,6 +76,7 @@ final class StudioFooterLineTemplateTest extends TestCase
         self::assertStringNotContainsString('All rights reserved.', $html);
         self::assertStringNotContainsString('studio-prompt', $html, 'a hosted box keeps its prompt size');
         self::assertStringNotContainsString('studio-settings-row', $html, 'and its settings size');
+        self::assertStringNotContainsString('studio-box', $html, 'and its padding');
     }
 
     public function testTheStudioPagesAskForTheLineAndDropTheirFooter(): void
