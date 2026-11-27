@@ -206,6 +206,69 @@ describe('the video of the Library, moved to a reference video', () => {
     });
 });
 
+describe('the video of the Library and a zone priced per reference', () => {
+    const source = { id: 'vid-1', url: 'https://cdn.test/v.mp4', title: 'Library clip', origin: 'library' };
+    const send = async (studio) => {
+        studio.isProcessing = false;
+        await studio.submit();
+
+        return studio.postBatch.mock.calls.at(-1)[1];
+    };
+    const lines = host => [...host.querySelectorAll('p')].map(p => p.textContent.trim()).filter(Boolean);
+
+    it('stays held with H3 Max: not sent, not priced, and the missing-zone notice says so', async () => {
+        const { host, studio, use } = await mount('video', [KLING, H3MAX]);
+        await use('video.create', H3MAX);
+        const alone = studio.generationEstimate();
+
+        await use('video.edit', KLING);
+        studio.sourceVideo = source;
+        await use('video.create', H3MAX);
+
+        expect(studio.referencePlan()['media:reference_videos']).toBeUndefined();
+        expect(studio.sourceVideoSent()).toBe(false);
+        expect(studio.referenceMovedNotices()).toEqual([]);
+        expect(lines(host)).toContain('1 video will not be sent with this model.');
+        expect(studio.generationEstimate()).toBeCloseTo(alone, 6);
+
+        const body = await send(studio);
+        expect(body.get('source_video_id')).toBeNull();
+        expect(body.get('source_video_target')).toBeNull();
+        expect(body.getAll('media_reference_videos[]')).toEqual([]);
+
+        // Back in « Modifier », it is the video to edit again.
+        await use('video.edit', KLING);
+        expect(lines(host)).not.toContain('1 video will not be sent with this model.');
+        expect((await send(studio)).get('source_video_target')).toBe('media:video');
+    });
+
+    it('still moves to Seedance 2.5, whose reference videos are not priced per reference', async () => {
+        const { host, studio, use } = await mount('video', [KLING, SEEDANCE]);
+        await use('video.edit', KLING);
+        studio.sourceVideo = source;
+        await use('video.create', SEEDANCE);
+
+        expect(lines(host)).toContain('1 video is used in “Vidéos de référence”.');
+        expect(lines(host)).not.toContain('1 video will not be sent with this model.');
+        const body = await send(studio);
+        expect(body.get('source_video_id')).toBe('vid-1');
+        expect(body.get('source_video_target')).toBe('media:reference_videos');
+    });
+
+    it('an uploaded clip still moves to H3 Max, sent and priced', async () => {
+        const { studio, use } = await mount('video', [KLING, H3MAX]);
+        await use('video.create', H3MAX);
+        const alone = studio.generationEstimate();
+        await use('video.edit', KLING);
+        studio.media = { video: [mp4('clip.mp4')] };
+        await use('video.create', H3MAX);
+
+        expect(studio.generationEstimate()).toBeGreaterThan(alone);
+        const body = await send(studio);
+        expect(body.getAll('media_reference_videos[]').map(file => file.name)).toEqual(['clip.mp4']);
+    });
+});
+
 describe('Image Studio', () => {
     it('renders the options panel with no moved-file sentence and no expression error', async () => {
         const warn = vi.spyOn(console, 'warn');
