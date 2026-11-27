@@ -59,6 +59,8 @@ final class OpenAiImageReferencesTest extends TestCase
         self::assertStringStartsWith('multipart/form-data', $request->getHeaderLine('Content-Type'));
         $body = (string) $request->getBody();
         self::assertSame($count, substr_count($body, 'name="image[]"'));
+        // Each part carries the picture itself, not a stringified handle.
+        self::assertSame($count, substr_count($body, self::png()));
         self::assertSame(1, substr_count($body, 'name="prompt"'));
         self::assertSame(1, substr_count($body, 'name="model"'));
     }
