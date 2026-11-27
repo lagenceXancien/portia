@@ -19,11 +19,11 @@ use Psr\Log\LoggerInterface;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use Tests\Support\Fixtures;
+use User\Domain\Entities\AdminRoleEntity;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
 use User\Domain\ValueObjects\LastName;
-use User\Domain\ValueObjects\Role as PlatformRole;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 /**
@@ -42,7 +42,7 @@ final class AdminOverrideAuditTest extends TestCase
     public function testAnAdminReadingTheirOwnResourceIsNotAnOverride(): void
     {
         [$admin, $workspace] = Fixtures::userAndWorkspace();
-        $admin->setRole(PlatformRole::ADMIN);
+        $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $document = Fixtures::document($workspace, $admin, 'Owned by the admin');
 
         $decision = $this->service([])->decide(
@@ -61,7 +61,7 @@ final class AdminOverrideAuditTest extends TestCase
     {
         [$owner, $workspace] = Fixtures::userAndWorkspace();
         $admin = $this->member('override-admin@example.test', $workspace);
-        $admin->setRole(PlatformRole::ADMIN);
+        $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $document = Fixtures::document($workspace, $owner, 'Owned by someone else');
 
         $this->service([])->decide($admin, $document, null, AccessCapability::READ);
@@ -75,7 +75,7 @@ final class AdminOverrideAuditTest extends TestCase
     {
         [$owner, $workspace] = Fixtures::userAndWorkspace();
         $admin = $this->member('granted-admin@example.test', $workspace);
-        $admin->setRole(PlatformRole::ADMIN);
+        $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $document = Fixtures::document($workspace, $owner, 'Explicitly shared');
 
         $grant = $this->grant($workspace, $document, $admin, AccessRole::EDITOR, $owner);
@@ -89,7 +89,7 @@ final class AdminOverrideAuditTest extends TestCase
     {
         [$owner, $workspace] = Fixtures::userAndWorkspace();
         $admin = $this->member('weak-grant-admin@example.test', $workspace);
-        $admin->setRole(PlatformRole::ADMIN);
+        $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $document = Fixtures::document($workspace, $owner, 'Read-only share');
 
         // VIEWER covers READ but not EDIT; asking to edit is a real bypass.
@@ -125,7 +125,7 @@ final class AdminOverrideAuditTest extends TestCase
     {
         // The shape that produced the volume: one decide() per row.
         [$admin, $workspace] = Fixtures::userAndWorkspace();
-        $admin->setRole(PlatformRole::ADMIN);
+        $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $service = $this->service([]);
 
         for ($i = 0; $i < 40; $i++) {

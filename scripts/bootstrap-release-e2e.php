@@ -202,12 +202,6 @@ $plan->setConfig(new PlanConfig([
         'is_enabled' => true,
         'temporary_chat' => false,
     ],
-    'watch' => [
-        'is_enabled' => true,
-        'active_watch_cap' => 10,
-        'monthly_provider_credit_cap' => 5,
-        'max_sources_per_run' => 10,
-    ],
     'memory' => [
         'is_enabled' => true,
         'max_memories_per_user' => 50,
@@ -237,8 +231,14 @@ $user = new UserEntity(
     new LastName('Validation')
 );
 $user->setPassword(new Password($password));
+// An administrator holds a role since the admin roles (lot 1): the system one, created by the migrations.
+$superAdministrator = $entityManager->getRepository(\User\Domain\Entities\AdminRoleEntity::class)->findOneBy(['isSystem' => true]);
+if (!$superAdministrator instanceof \User\Domain\Entities\AdminRoleEntity) {
+    fwrite(STDERR, "The admin roles migration has not run.\n");
+    exit(1);
+}
 if ($showcase) {
-    $user->setRole(\User\Domain\ValueObjects\Role::ADMIN);
+    $user->setAdminRole($superAdministrator);
 }
 $user->verifyEmail($user->getEmailVerificationToken());
 $entityManager->persist($user);
@@ -259,7 +259,7 @@ foreach (['member', 'outsider', 'administrator'] as $role) {
     $participant->setPassword(new Password($password));
     $participant->verifyEmail($participant->getEmailVerificationToken());
     $entityManager->persist($participant);
-    if ($role === 'administrator') { $participant->setRole(\User\Domain\ValueObjects\Role::ADMIN); }
+    if ($role === 'administrator') { $participant->setAdminRole($superAdministrator); }
     if ($role === 'member') {
         $workspace->addUser($participant);
         $participant->setCurrentWorkspace($workspace);

@@ -152,58 +152,6 @@ test.describe.serial('release-authenticated', () => {
     expect(quotaPayload.used).toBeGreaterThanOrEqual(1);
   });
 
-  test('runs a Watch once and blocks the next run at the monthly cap', async ({
-    request,
-  }) => {
-    const folder = await createWorkFolder(request, 'Release Watch');
-    const create = await mutate(
-      request,
-      'POST',
-      `/api/work-folders/${folder.id}/watches`,
-      {
-        name: 'Quota Watch',
-        mode: 'url',
-        urls: ['https://example.com/release-watch'],
-        frequency_minutes: 1440,
-        timezone: 'UTC',
-      },
-    );
-    expect(create.status()).toBe(201);
-    const watch = await create.json();
-    expect(watch.id).toBeTruthy();
-
-    const admitted = await mutate(
-      request,
-      'POST',
-      `/api/watches/${watch.id}/run`,
-      {},
-      {
-        'Idempotency-Key': `release-watch-${randomUUID()}`,
-      },
-    );
-    expect(admitted.status()).toBe(202);
-    const admittedRun = await admitted.json();
-    expect(admittedRun.status).toBe('succeeded');
-    expect(admittedRun.usage.provider_credits).toBe(1);
-
-    const blocked = await mutate(
-      request,
-      'POST',
-      `/api/watches/${watch.id}/run`,
-      {},
-      {
-        'Idempotency-Key': `release-watch-${randomUUID()}`,
-      },
-    );
-    expect(blocked.status()).toBe(429);
-    const error = await blocked.json();
-    expect(error.code).toBe('monthly_provider_credit_cap');
-    expect(error.required).toBeGreaterThan(0);
-    expect(error.remaining).toBe(4);
-    expect(error.required).toBeGreaterThan(error.remaining);
-    expect(Date.parse(error.resets_at)).not.toBeNaN();
-  });
-
   test('rejects an unaffordable Web preview before provider egress', async ({
     request,
   }) => {

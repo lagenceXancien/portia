@@ -1,0 +1,148 @@
+{% extends "/layouts/main.twig" %}
+
+{# A role (custom admin roles, lot 3): name, description, a table per
+   section of the admin menu with « View » and « Manage », the sensitive
+   actions, and the accounts holding it. The system role is read only. #}
+
+{% set active_menu = '/admin/roles' %}
+
+{% set xdata %}
+role({{ (role is defined ? role : {})|json_encode|raw }})
+{% endset %}
+
+{% block title (role is defined ? p__('title', 'Edit role') : p__('title', 'New role'))|title %}
+
+{% block template %}
+	<x-form>
+		<form class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}save{% endif %}">
+			{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
+			<div class="flex flex-col items-start gap-2">
+				<a href="admin/roles" class="flex items-center text-xs font-semibold text-content-dimmed hover:text-content">
+					<span>{{ p__('button', 'Roles') }}</span>
+					<i class="ti ti-chevron-right"></i>
+				</a>
+
+				<div class="flex flex-wrap gap-2 items-center">
+					<h1>
+						<span x-show="!role.id">{{ p__('title', 'New role') }}</span>
+						<span x-show="role.id" x-text="role.name"></span>
+					</h1>
+					<span class="badge" x-show="role.is_system" x-cloak>{{ __('System') }}</span>
+				</div>
+
+				<p class="text-sm text-content-dimmed" x-show="role.is_system" x-cloak>{{ __('The super administrator role holds every right, those added later included. It cannot be changed or deleted.') }}</p>
+			</div>
+
+			<section class="flex flex-col gap-6 box" data-density="comfortable">
+				<div>
+					<label for="role-name">{{ p__('label', 'Name') }}</label>
+					<input type="text" id="role-name" class="mt-2 input" maxlength="64" required autocomplete="off" x-model="model.name" :disabled="role.is_system"/>
+				</div>
+
+				<div>
+					<label for="role-description">{{ p__('label', 'Description') }}</label>
+					<textarea id="role-description" class="mt-2 input" rows="2" maxlength="255" x-model="model.description" :disabled="role.is_system"></textarea>
+				</div>
+			</section>
+
+			<section class="flex flex-col gap-4 box" data-density="comfortable">
+				<div>
+					<h2>{{ p__('heading', 'Pages of the back-office') }}</h2>
+					<p class="mt-1 text-sm text-content-dimmed">{{ __('View opens the pages and their data. Manage also allows to change them, and checks View.') }}</p>
+				</div>
+
+				{% for section in catalogue.sections %}
+					<div class="flex flex-col gap-1">
+						<h3 class="text-xs font-medium text-content-dimmed">{{ p__('nav', section.label) }}</h3>
+
+						<div class="grid grid-cols-12 gap-2 items-center px-3 text-xs text-content-dimmed">
+							<div class="col-span-8"></div>
+							<div class="col-span-2 justify-self-center">{{ p__('label', 'View') }}</div>
+							<div class="col-span-2 justify-self-center">{{ p__('label', 'Manage') }}</div>
+						</div>
+
+						{% for module in section.modules %}
+							<div class="grid grid-cols-12 gap-2 items-center p-3 rounded-lg bg-intermediate">
+								<div class="col-span-8 text-sm">{{ p__('admin-permission', module.label) }}</div>
+								<label class="col-span-2 justify-self-center">
+									<span class="sr-only">{{ p__('label', 'View') }}</span>
+									<input type="checkbox" class="checkbox" value="{{ module.view }}" :checked="has('{{ module.view }}')" :disabled="role.is_system || has('{{ module.manage }}')" @change="toggle('{{ module.view }}', $event.target.checked)">
+								</label>
+								<label class="col-span-2 justify-self-center">
+									<span class="sr-only">{{ p__('label', 'Manage') }}</span>
+									<input type="checkbox" class="checkbox" value="{{ module.manage }}" :checked="has('{{ module.manage }}')" :disabled="role.is_system" @change="toggle('{{ module.manage }}', $event.target.checked, '{{ module.view }}')">
+								</label>
+							</div>
+						{% endfor %}
+					</div>
+				{% endfor %}
+			</section>
+
+			<section class="flex flex-col gap-4 box" data-density="comfortable">
+				<div>
+					<h2>{{ p__('heading', 'Sensitive actions') }}</h2>
+					<p class="mt-1 text-sm text-content-dimmed">{{ __('Each one is given on its own: none comes with Manage.') }}</p>
+				</div>
+
+				{% for action in catalogue.sensitive %}
+					<label class="flex gap-3 items-start p-3 rounded-lg cursor-pointer bg-intermediate">
+						<input type="checkbox" class="mt-0.5 checkbox" value="{{ action.key }}" :checked="has('{{ action.key }}')" :disabled="role.is_system" @change="toggle('{{ action.key }}', $event.target.checked)">
+						<span>
+							<span class="block text-sm font-medium">{{ p__('admin-permission', action.label) }}</span>
+							<span class="block mt-0.5 text-xs text-content-dimmed">{{ __(action.help) }}</span>
+						</span>
+					</label>
+				{% endfor %}
+			</section>
+
+			<template x-if="role.id">
+				<section class="flex flex-col gap-3 box" data-density="comfortable">
+					<h2>{{ p__('heading', 'Accounts with this role') }}</h2>
+
+					<template x-if="members === null">
+						<div class="h-10 loading"></div>
+					</template>
+
+					<p class="text-sm text-content-dimmed" x-show="members !== null && members.length === 0">{{ __('No account holds this role.') }}</p>
+
+					<ul class="flex flex-col gap-1">
+						<template x-for="member in members || []" :key="member.id">
+							<li>
+								<a :href="`admin/users/${member.id}`" class="flex gap-2 items-center p-2 text-sm rounded-lg hover:bg-intermediate">
+									<x-avatar :title="`${member.first_name} ${member.last_name}`"></x-avatar>
+									<span x-text="`${member.first_name} ${member.last_name}`"></span>
+									<span class="text-xs text-content-dimmed" x-show="member.status == 0">{{ p__('status', 'Inactive') }}</span>
+								</a>
+							</li>
+						</template>
+					</ul>
+				</section>
+			</template>
+
+			<div class="flex gap-4 justify-end" x-show="!role.is_system">
+				<a href="admin/roles" class="button button-outline">{{ p__('button', 'Cancel') }}</a>
+
+				{% if admin_can_write() %}
+				<button type="submit" class="button button-accent" :processing="isProcessing">
+					{% include "/snippets/spinner.twig" %}
+					<span x-show="!role.id">{{ p__('button', 'Create role') }}</span>
+					<span x-show="role.id">{{ p__('button', 'Save changes') }}</span>
+				</button>
+				{% endif %}
+			</div>
+		</form>
+	</x-form>
+
+	{# Before taking rights back from accounts that hold the role. #}
+	{% include "sections/delete-modal.twig" with {
+		heading: p__('heading', 'Take rights back'),
+		name: 'role-loss-modal',
+		resource: false,
+		action: 'confirmSave()',
+		processing: 'isProcessing',
+		message: ':title',
+		details: __('Accounts holding this role will lose access to what is unchecked.'),
+		title: 'lossSummary',
+		confirm_label: p__('button', 'Save changes')
+	} %}
+{% endblock %}

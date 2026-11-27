@@ -45,11 +45,14 @@ try {
   const registryPath = join(scratch, 'config/registry/base.json');
   const registry = JSON.parse(await readFile(registryPath, 'utf8'));
   registry.directory[0].models.push({ key: 'avatawork-e2e-agent', name: 'Fournisseur simulé local', type: 'llm', enabled: true });
-  // Showcase: one image model to draw the Image studio with; its key is a dummy and no test lets it call out.
+  // Showcase: one image model to draw the Image studio with, and two video models for the Video studio's
+  // Edit tool (Kling O1 Pro beside Seedance 2.5, #444); their keys are dummies and no test lets them call out.
   if (process.env.AVATAWORK_E2E_SHOWCASE === '1') {
     const fal = registry.directory.find(service => service.key === 'falai');
-    const image = fal?.models.find(model => model.key === 'fal-ai/nano-banana-pro');
-    if (image) image.enabled = true;
+    for (const key of ['fal-ai/nano-banana-pro', 'fal-ai/kling-video/o1/image-to-video', 'bytedance/seedance-2.5']) {
+      const model = fal?.models.find(candidate => candidate.key === key);
+      if (model) model.enabled = true;
+    }
   }
   await writeFile(registryPath, JSON.stringify(registry));
   await rm(storageState, { force: true });
@@ -161,8 +164,6 @@ try {
     AVATAWORK_E2E_DETERMINISTIC_AGENTS: '1',
     ACCESS_POLICY_MODE: 'enforce',
     AVATAWORK_E2E_DETERMINISTIC_AI: '1',
-    AVATAWORK_E2E_DETERMINISTIC_WATCH: '1',
-    WATCH_ORCHESTRATOR: 'local',
     JWT_TOKEN: jwtToken,
     BYOK_KEK_KEYRING: JSON.stringify({ 1: encryptionKey }),
     BYOK_KEK_CURRENT_VERSION: '1',
@@ -350,12 +351,14 @@ function runPlaywright(playwrightCli, project, environment) {
     child.stdout.on('data', chunk => { testOutput.push(String(chunk)); process.stdout.write(chunk); });
     child.stderr.on('data', chunk => { testOutput.push(String(chunk)); process.stderr.write(chunk); });
     let error;
+    // Ten minutes for a release; a longer replay of one file (AVATAWORK_E2E_GREP) may ask for more.
+    const limitMinutes = Number(process.env.AVATAWORK_E2E_PROJECT_MINUTES) || 10;
     const timeout = setTimeout(() => {
       error = new Error(
-        `Playwright project "${project}" exceeded the 10 minute timeout.`,
+        `Playwright project "${project}" exceeded the ${limitMinutes} minute timeout.`,
       );
       child.kill();
-    }, 600_000);
+    }, limitMinutes * 60_000);
 
     child.once('error', (spawnError) => {
       error = spawnError;

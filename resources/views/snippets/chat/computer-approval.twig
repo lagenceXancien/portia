@@ -1,0 +1,60 @@
+{# Portia waits for the person's computer (on_my_computer). Every approval is given here since 24/11, writes and
+   commands alike (Yves: « le pilotage complet dans Portia »); the Portia app on the computer shows no window.
+   Same card as a connector's approval (cards/connector-approval.twig), so the Chat asks one way: Yves, 24/11,
+   « les cartes actuelles vont être réutilisées pour avoir une expérience unique ». Behaviour: companion-approval.js. #}
+<div x-data="companionApproval" class="flex flex-col gap-2 w-full max-w-2xl" data-testid="computer-approval">
+	<template x-if="waiting.length === 0">
+		<p class="flex gap-2 items-center py-1 text-sm text-content-dimmed shimmer">
+			<i class="ti ti-device-laptop"></i>{{ __('Waiting for your computer...') }}
+		</p>
+	</template>
+
+	<template x-for="item in waiting" :key="item.id">
+		<div class="box flex flex-col gap-4 w-full" data-testid="computer-approval-item">
+			<div class="flex gap-3 items-start">
+				<span class="flex justify-center items-center w-8 h-8 rounded-lg shrink-0 bg-intermediate text-intermediate-content">
+					<i class="text-lg ti ti-device-laptop"></i>
+				</span>
+
+				<div class="min-w-0 grow">
+					<div class="text-sm font-bold" x-text="{
+						write_file: '{{ __('Allow this write on your computer?')|e('js') }}',
+						run_command: '{{ __('Allow this command on your computer?')|e('js') }}',
+						add_folder: '{{ __('Let Portia work in this folder?')|e('js') }}',
+					}[item.kind]"></div>
+					<div class="text-sm" x-text="item.summary"></div>
+					<div class="text-xs text-content-dimmed truncate font-mono" x-text="item.path"></div>
+				</div>
+
+				<span class="shrink-0 text-xs tabular-nums text-content-dimmed" x-text="Math.floor(remaining(item) / 60) + ':' + String(remaining(item) % 60).padStart(2, '0')"
+					x-tooltip.raw="{{ __('Without an answer within 2 minutes, it is refused.') }}"></span>
+			</div>
+
+			<template x-if="item.preview || item.command">
+				<div x-data="{ open: !item.summary }">
+					<button type="button" class="flex gap-1 items-center text-xs text-content-dimmed hover:text-content" @click="open = !open">
+						<i class="ti ti-chevron-right transition-transform" :class="open && 'rotate-90'"></i>
+						<span x-text="item.kind === 'write_file' ? '{{ __('See the content')|e('js') }}' : '{{ __('See the command')|e('js') }}'"></span>
+					</button>
+
+					<pre x-show="open" class="overflow-auto p-3 mt-2 max-h-40 text-xs whitespace-pre-wrap break-words rounded-lg bg-intermediate text-intermediate-content" x-text="item.preview || item.command"></pre>
+				</div>
+			</template>
+
+			<div class="flex flex-wrap gap-2 items-center">
+				<button type="button" class="button button-outline button-sm" :disabled="busy" @click="decide(item, 'refused')">
+					{{ p__('button', 'Deny') }}
+				</button>
+
+				<template x-if="item.standing">
+					<button type="button" class="button button-outline button-sm ms-auto" :disabled="busy" @click="decide(item, item.standing)"
+						x-text="item.standing === 'always_folder' ? '{{ p__('button', 'Always for this folder')|e('js') }}' : '{{ p__('button', 'For this conversation (1 h)')|e('js') }}'"></button>
+				</template>
+
+				<button type="button" class="button button-sm" :class="!item.standing && 'ms-auto'" :disabled="busy" @click="decide(item, 'approved')" data-testid="computer-approve">
+					<span x-text="item.kind === 'add_folder' ? '{{ p__('button', 'Allow')|e('js') }}' : '{{ p__('button', 'Allow once')|e('js') }}'"></span>
+				</button>
+			</div>
+		</div>
+	</template>
+</div>

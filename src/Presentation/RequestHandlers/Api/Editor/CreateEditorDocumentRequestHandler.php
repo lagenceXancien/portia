@@ -103,6 +103,10 @@ class CreateEditorDocumentRequestHandler extends EditorApi implements RequestHan
             }
 
             $document->setWorkFolder($folder)->addMeta('work_folder_name', $folder->getName());
+            // Created with « Avec le style du projet » (lot 8 of « Projets »): the AI follows its style in this page.
+            if (filter_var($payload->project_style ?? false, FILTER_VALIDATE_BOOL)) {
+                $document->addMeta('project_style', true);
+            }
             if ($folder->getParent()) {
                 $document
                     ->addMeta('work_folder_parent_id', (string) $folder->getParent()->getId())

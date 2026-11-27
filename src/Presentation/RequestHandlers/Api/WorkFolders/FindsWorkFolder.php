@@ -13,7 +13,7 @@ use WorkFolder\Domain\Exceptions\WorkFolderNotFoundException;
 use WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 
 trait FindsWorkFolder
 {
@@ -35,7 +35,7 @@ trait FindsWorkFolder
 
         $user = $request->getAttribute(UserEntity::class);
         if (
-            (!$user instanceof UserEntity || $user->getRole() !== Role::ADMIN)
+            (!$user instanceof UserEntity || !$user->canAdmin(AdminPermission::CONTENT_BYPASS))
             && !$folder->getWorkspace()->getId()->equals($workspace->getId())
         ) {
             throw new NotFoundException(param: $attribute ?? 'id');

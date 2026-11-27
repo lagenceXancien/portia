@@ -28,6 +28,7 @@ URL.createObjectURL = vi.fn(file => `blob:${file.name}`);
 URL.revokeObjectURL = vi.fn();
 
 import Alpine from 'alpinejs';
+import { studioProjectStore } from '../../resources/assets/js/app/studio-project.js';
 import { imagineView } from '../../resources/assets/js/app/imagine.js';
 import { videoView } from '../../resources/assets/js/app/video.js';
 
@@ -77,6 +78,8 @@ const videoServices = () => [{
 async function mount(html, studioName = 'imagine', catalog = services()) {
     if (!started) {
         window.Alpine = Alpine;
+        // As app/index.js does: the studio reads the page's project when it sends.
+        Alpine.store('studioProject', studioProjectStore());
         imagineView();
         videoView();
         Alpine.start();

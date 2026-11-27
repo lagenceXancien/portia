@@ -4,10 +4,18 @@ select[dir='rtl'] {
 }
 
 .input {
-  @apply bg-transparent w-full rounded-xl border border-line h-12 px-3 py-0 appearance-none font-normal text-base flex items-center placeholder:text-content-super-dimmed;
+  /* Design system V2: no hard border, a light shadow; 36 px like a button.
+     16 px type on phones, or iOS zooms in on focus. No outline on click: the
+     shadow deepens instead. */
+  @apply bg-main w-full rounded-control border-0 shadow-field h-control px-3 py-0 appearance-none font-normal text-base sm:text-sm flex items-center transition-shadow placeholder:text-content-super-dimmed;
+
+  &:focus,
+  &:focus-visible {
+    @apply shadow-field-focus outline-none ring-0;
+  }
 
   &:disabled {
-    @apply bg-line-dimmed cursor-not-allowed opacity-50;
+    @apply bg-line-dimmed shadow-none cursor-not-allowed opacity-50;
   }
 }
 
@@ -17,7 +25,7 @@ select.input {
 
 /* Textarea */
 textarea.input {
-  @apply min-h-[48px] resize-y h-auto py-3;
+  @apply min-h-control resize-y h-auto py-2;
 }
 
 .autogrow-textarea {
@@ -92,17 +100,22 @@ input[type='radio'].radio-button {
 
 /* Styles */
 .input-dimmed {
-  @apply bg-button-dimmed text-button-dimmed-content;
+  @apply bg-button-dimmed text-button-dimmed-content shadow-none;
+
+  &:focus,
+  &:focus-visible {
+    @apply bg-main;
+  }
 }
 
 /* Sizes */
 .input-sm,
 .input-xs {
-  @apply h-9 px-3 text-sm rounded-lg;
+  @apply h-control-sm px-2.5 text-[13px] rounded-[9px];
 }
 
 .input-xs {
-  @apply h-6 px-1.5;
+  @apply h-control-xs px-2 rounded-lg;
 }
 
 /*
@@ -148,64 +161,6 @@ x-composer-input {
   @apply text-content-dimmed pointer-events-none absolute;
 }
 
-/*
-  …unless the host supplies its own placeholder row, which carries the same
-  text plus something after it. Drawing both would double the text.
-*/
-x-composer-input[data-has-overlay] .composer-input-editable.composer-input-empty::before {
-  content: none;
-}
-
-/*
-  A host-supplied placeholder row: the placeholder text, and inline after it
-  whatever the composer wants to offer while the field is empty. Laid out as a
-  wrapping flex line so a long placeholder pushes that button onto the next
-  line rather than colliding with it.
-
-  Shown only while the field is empty, driven by the element's own emptiness
-  rather than host state, so it can never lag a keystroke behind.
-*/
-.composer-input-overlay {
-  @apply absolute inset-x-0 top-0 flex flex-wrap items-center gap-2
-    text-content-dimmed pointer-events-none;
-
-  /* Above the editable, which is positioned and comes later in the DOM, so
-     would otherwise paint over this row and swallow clicks meant for the
-     button in it. The row stays pointer-events-none, so only that button
-     takes the click and everything else still falls through to focus the
-     field. */
-  @apply z-10;
-}
-
-x-composer-input:not([data-empty]) .composer-input-overlay {
-  @apply hidden;
-}
-
-/* The text is decoration; only what the host puts after it is clickable. */
-.composer-input-overlay [data-placeholder-action] {
-  @apply pointer-events-auto;
-}
-
-/*
-  The trailing action — the Enhance button — parked at the end of whatever is
-  typed. Same slot the placeholder row's button occupies while the field is
-  empty; the two are never wanted at once, so they read as one affordance that
-  swaps.
-
-  Only once there is a prompt worth acting on *and* typing has stopped for a
-  beat: anchored to the end of the text it would otherwise sit under the caret
-  and chase every keystroke. The element positions it and sets both flags --
-  [data-has-prompt] is a stricter test than [data-empty], so a lone space or a
-  single stray character does not offer to be enhanced.
-*/
-.composer-input-trailing {
-  @apply absolute z-10 hidden;
-}
-
-x-composer-input[data-idle][data-has-prompt] .composer-input-trailing {
-  @apply flex items-center;
-}
-
 .composer-input-paragraph {
   @apply m-0;
 }
@@ -247,8 +202,8 @@ x-markdown a[href^="#open:"] {
   min-width: 6rem;
   height: 2.25rem;
   --range-progress: 0%;
-  --range-track-height: 0.75rem;
-  --range-thumb-size: 1.45rem;
+  --range-track-height: 4px;
+  --range-thumb-size: 18px;
 }
 
 .range-control-track,
@@ -263,10 +218,8 @@ x-markdown a[href^="#open:"] {
 .range-control-track {
   inset-inline: 0;
   height: var(--range-track-height);
-  border: 1px solid var(--color-line);
   border-radius: 999px;
-  background: var(--color-main);
-  box-shadow: inset 0 1px 2px color-mix(in oklab, var(--color-content) 10%, transparent);
+  background: var(--color-line);
 }
 
 .range-control-fill {
@@ -275,20 +228,22 @@ x-markdown a[href^="#open:"] {
   height: var(--range-track-height);
   border-radius: 999px;
   background: var(--color-button);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-button-content) 18%, transparent);
 }
 
 .range-control-thumb {
   inset-inline-start: var(--range-progress);
   width: var(--range-thumb-size);
   height: var(--range-thumb-size);
-  border: 2px solid var(--color-button);
-  border-radius: 999px;
+  border-radius: 6px;
   background: var(--color-main);
-  box-shadow:
-    0 0 0 1px var(--color-line),
-    0 6px 14px color-mix(in oklab, var(--color-content) 20%, transparent);
+  /* Design system V2: a rounded square, like every other control. */
+  box-shadow: 0 0 0 1.5px var(--color-button), 0 1px 3px rgba(0, 0, 0, 0.18);
   transform: translate(-50%, -50%);
+  transition: transform 0.12s;
+}
+
+.range-control:hover .range-control-thumb {
+  transform: translate(-50%, -50%) scale(1.08);
 }
 
 .range-input {
@@ -341,7 +296,7 @@ x-markdown a[href^="#open:"] {
 }
 
 .range-control:focus-within .range-control-thumb {
-  box-shadow: 0 0 0 2px var(--color-main), 0 0 0 4px var(--color-button);
+  box-shadow: 0 0 0 1.5px var(--color-button), 0 0 0 4px var(--color-field-ring-focus);
 }
 
 .range-control:has(.range-input:disabled) {
@@ -553,7 +508,7 @@ input[type='checkbox'].checkbox {
 }
 
 input[type='radio'].radio-option {
-  @apply appearance-none shrink-0 m-0 w-5 h-5 rounded-full border border-line bg-transparent cursor-pointer;
+  @apply appearance-none shrink-0 m-0 w-5 h-5 rounded-md border border-line bg-transparent cursor-pointer;
   &:checked {
     border: 6px solid var(--color-button);
     background: var(--color-button-content);

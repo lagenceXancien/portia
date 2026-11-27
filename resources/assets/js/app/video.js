@@ -3,12 +3,13 @@
 import '../../css/studio-cinema.css';
 import { takeStudioPrompt } from './studio-handoff.js';
 import Alpine from 'alpinejs';
+import { studioProjectField } from './studio-project.js';
 import api from './api';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
 import { pins } from '../base/pin';
 import { onBrainstormApply } from './brainstorm';
-import { reviseNotice } from './model-picker';
+import { reviseNotice, studioModelPickerBindings } from './model-picker';
 import { generationFeedbackBindings } from './generation-feedback';
 import { PRODUCT_EVENTS, trackGenerationOutcome, trackProductEvent } from './product-events';
 import { studioStylesBindings } from './studio-styles';
@@ -16,6 +17,7 @@ import { cinemaBindings } from './studio-cinema';
 import { libraryWorkFolderLinkBindings } from './library-work-folder-link';
 import { lastUsed } from './last-used';
 import { isInFlight, isSuccess } from './item-state';
+import { askNoticePermission, noticeGenerationEnd } from './generation-notice';
 import { toolTemplates } from './templates';
 import { promptTools } from './prompt-tools';
 import { modelParamBindings, releaseReferencePreviewUrl, sendableAttachments } from './model-params';
@@ -53,6 +55,7 @@ export function videoView() {
         promptTool: 'video',
 
         ...modelParamBindings(),
+        ...studioModelPickerBindings(),
         ...studioBatchBindings(),
         ...generationFeedbackBindings('video'),
         ...studioStylesBindings(),
@@ -64,7 +67,7 @@ export function videoView() {
         query: '',
         workflow: null,
 
-        /** The params surfaced as composer chips, in display order (V5). */
+        /** The params surfaced as composer chips, in display order (V5): resolution, format, duration (#439). */
         quickKeys: ['resolution', 'aspect_ratio', 'duration'],
 
         // Getters: labels are translated when shown, once the catalogue has loaded.
@@ -104,6 +107,8 @@ export function videoView() {
 
         media: {},
         sourceVideo: null,
+        // The video to edit's length, read by the browser: Seedance 2.5's edit is priced on it (#444).
+        sourceSeconds: null,
         sourceAudio: null,
 
         libraryPicker: {
@@ -177,6 +182,16 @@ export function videoView() {
             this.workflow = this.findInitialWorkflow();
             this.selectModel(this.findModel());
 
+            this.$watch('sourceVideo', (video) => {
+                this.sourceSeconds = null;
+                if (!video?.url) return;
+                const probe = document.createElement('video');
+                probe.preload = 'metadata';
+                probe.onloadedmetadata = () => {
+                    if (this.sourceVideo === video && Number.isFinite(probe.duration)) this.sourceSeconds = probe.duration;
+                };
+                probe.src = video.url;
+            });
             this.$watch('preview', (value) => {
                 if (value) {
                     if (!templates.embedded) this.$store.recents?.upsert(value);
@@ -391,7 +406,8 @@ export function videoView() {
         /**
          * Which reference tag names the selected model accepts (V5).
          *
-         * Mirrors FalAi\VideoService::normalizeReferenceTags -- if the two
+         * Follows FalAi\VideoService::normalizeReferenceTags for models that declare a
+         * frames.reference_tag (without one it returns no tag at all). If the two
          * disagree, the composer styles a tag the backend will not honour, or
          * leaves a working one looking like plain text.
          */
@@ -406,7 +422,7 @@ export function videoView() {
             const also = !!frames.elements_also;
             const names = [];
 
-            if (mode === 'image_urls' || frames.reference_tag === 'Image' || also) {
+            if (this.rewritesMediaTags(frames)) {
                 names.push('image');
             }
 
@@ -420,7 +436,34 @@ export function videoView() {
                 }
             }
 
+            for (const name of this.mediaTagNames()) {
+                if (!names.includes(name)) {
+                    names.push(name);
+                }
+            }
+
             return names;
+        },
+
+        /**
+         * The rewrite condition of VideoService::normalizeReferenceTags: @image1 and the tag
+         * of a media zone (@video1) are rewritten in the image_urls family only.
+         */
+        rewritesMediaTags(frames) {
+            return frames?.reference_mode === 'image_urls'
+                || frames?.reference_tag === 'Image'
+                || !!frames?.elements_also;
+        },
+
+        /** Lower-cased tag names of the active media zones that carry a `reference_tag`, where the server rewrites them. */
+        mediaTagNames() {
+            if (!this.rewritesMediaTags(this.activeFramesConfig())) {
+                return [];
+            }
+
+            return this.activeMediaInputs()
+                .map(input => String(input.reference_tag || '').toLowerCase())
+                .filter((name, index, all) => name && all.indexOf(name) === index);
         },
 
         /** The `@image1` tag pattern as a regex source for <x-composer-input>. */
@@ -743,7 +786,9 @@ export function videoView() {
                     // media leave as media_<key>[], with no id-based route.
                     supportsLibrary: this.takesLibraryVideo(input) && !this.sourceVideo && items.length < limit,
                     orderable: false,
-                    referenceTag: null,
+                    referenceTag: this.mediaTagNames().includes(String(input.reference_tag || '').toLowerCase())
+                        ? input.reference_tag
+                        : null,
                     heldCount: items.filter(item => item.held).length,
                     items,
                 });
@@ -1057,7 +1102,7 @@ export function videoView() {
                         this.frameItems = [
                             { source: 'library', resource },
                             ...this.frameItems.filter(entry => entry.resource?.id !== resource.id),
-                        ];
+                        ].slice(0, this.activeFramesConfig()?.limit || 1);
 
                         toast.show(
                             switched
@@ -1107,6 +1152,7 @@ export function videoView() {
             return (!requiresPrompt || !!this.prompt || !!this.params.multi_prompt)
                 && !!this.adapter?.model?.granted
                 && !this.hasMissingRequiredInputs()
+                && this.referenceConflicts().length === 0
                 && this.inputsMissing(this.inputCount()) === 0;
         },
 
@@ -1157,6 +1203,30 @@ export function videoView() {
         },
 
         /**
+         * What the references endpoint would refuse (09/11, MiniMax H3): more
+         * files than it takes in all, or key frames next to references.
+         * VideoService says the same if a request gets past this.
+         */
+        referenceConflicts() {
+            const config = this.activeModelConfig() || {};
+            const conflicts = [];
+            const mediaCount = (config.media_inputs || []).reduce((total, input) => total
+                + this.mediaInputFiles(input).length
+                + (this.sourceVideoMatchesInput(input) ? 1 : 0)
+                + (this.sourceAudioMatchesInput(input) ? 1 : 0), 0);
+
+            if (config.media_inputs_limit && mediaCount > config.media_inputs_limit) {
+                conflicts.push(__('Keep :count references at most', { ':count': config.media_inputs_limit }));
+            }
+
+            if (config.frames?.excludes_media_inputs && mediaCount > 0 && this.frameCount() > 0) {
+                conflicts.push(__('Use key frames or references, not both'));
+            }
+
+            return conflicts;
+        },
+
+        /**
          * Why the generation cannot start yet, in the user's words.
          *
          * Same conditions `canSubmit()` applies — one source, so the button and
@@ -1173,6 +1243,8 @@ export function videoView() {
             for (const label of this.missingRequiredInputs()) {
                 blockers.push(__('Add: :label', { ':label': label }));
             }
+
+            blockers.push(...this.referenceConflicts());
 
             const templateHint = this.templateInputsHint(this.inputsMissing(this.inputCount()));
             if (templateHint) {
@@ -1198,7 +1270,13 @@ export function videoView() {
             const frames = this.activeFramesConfig();
 
             if (!frames?.reference_tag) {
-                return __('Type a prompt here...');
+                return __('Describe the video to create');
+            }
+
+            if (this.mediaTagNames().length) {
+                const tags = this.tagNames().map(name => `@${name}1`).join(', ');
+
+                return __('Use :tags to refer to the added files', { ':tags': tags });
             }
 
             if (frames.elements_also) {
@@ -1237,6 +1315,17 @@ export function videoView() {
                 return;
             }
 
+            // The send button and Enter already hold back what the references
+            // endpoint refuses; any other caller of submit() gets the same hint.
+            const conflicts = this.referenceConflicts();
+            if (conflicts.length > 0) {
+                toast.error(conflicts[0]);
+                return;
+            }
+
+            // From the click on Generate, the only moment the browser accepts it.
+            askNoticePermission();
+
             this.isProcessing = true;
             this.$nextTick(() => this.preview = null);
 
@@ -1246,6 +1335,8 @@ export function videoView() {
                 prompt: this.cinemaPrompt(this.styledPrompt(this.prompt)),
                 negative_prompt: this.negativePrompt,
                 model: this.adapter.model.key || null,
+                // The project chosen on the page (lot 2 of « Projets »).
+                ...studioProjectField(Alpine.store('studioProject')),
             };
 
             // A source the model has no input for stays on screen, not in the request.
@@ -1363,7 +1454,6 @@ export function videoView() {
             this.closeTab();
 
             this.preview = video;
-            this.form = false;
             this.loadGenerationFeedback(video);
 
             let url = new URL(window.location.href);
@@ -1401,6 +1491,7 @@ export function videoView() {
                     }
 
                     trackGenerationOutcome(video, 'video');
+                    noticeGenerationEnd(video);
                 })
                 .catch(() => {});
         },
@@ -1433,6 +1524,29 @@ export function videoView() {
             }).then((resp) => {
                 this.$store.recents?.upsert(resp.data);
             });
+        },
+
+        /**
+         * A remix puts back every picture the old generation was made from, but
+         * the model now chosen may take fewer (Veo 3.1 Fast went from ten to
+         * two). Keep the first ones and say how many were left out.
+         */
+        capRestoredFrames(files) {
+            const limit = this.activeFramesConfig()?.limit || 1;
+
+            if (files.length <= limit) {
+                return files;
+            }
+
+            toast.show(
+                __('This model takes :count image(s) at most: :left were left out.', {
+                    ':count': limit,
+                    ':left': files.length - limit,
+                }),
+                'ti ti-alert-square-rounded'
+            );
+
+            return files.slice(0, limit);
         },
 
         addFrame($event) {
@@ -1667,8 +1781,9 @@ export function videoView() {
         },
 
         /**
-         * Restores the whole recipe -- prompt, model, params and the frames --
-         * so the user can adjust and run it again (V5 Remix).
+         * Restores the whole generation -- prompt, model, params, every file
+         * it was made from and the video or voice it worked on -- so the user
+         * can adjust and run it again (V5 Remix, recette 02/11).
          */
         actionRemix() {
             trackProductEvent(PRODUCT_EVENTS.RESULT_REUSED, 'revise', 'video');
@@ -1677,68 +1792,19 @@ export function videoView() {
             // quelle, elle partirait deux fois.
             this.prompt = this.cinemaRestoreFromPrompt(this.preview.params?.prompt || '') || null;
             this.negativePrompt = this.preview.params?.negative_prompt || null;
-            this.clearAttachments();
-            this.sourceVideo = null;
-            this.sourceAudio = null;
 
-            // V5: input_files carries the original frames with their names;
-            // older records only stored bare URLs under params.frames. Only
-            // images come back as frames -- a source video or voice is not one.
-            const preview = this.preview;
-            const sources = (this.preview.input_files || []).length
-                ? []
-                : (this.preview.params.frames || []).map(url => ({ url }));
-
-            // Each picture back in its zone: the model's own ones, then frames (27/10).
-            if ((preview.input_files || []).length) {
-                this.$nextTick(() => this.restoreInputFiles(preview).then(frames => {
-                    this.frameItems = frames.map(file => ({ source: 'file', file }));
-                }));
-            }
-
-            let framePromises = sources.map((frame, index) => {
-                return new Promise((resolve) => {
-                    this.fileFromUrl(frame.url, frame.meta?.name || frame.url, (file) => {
-                        resolve({ file, index });
-                    });
-                });
-            });
-
-            Promise.all(framePromises).then(results => {
-                // Sort by original index and extract just the files
-                this.frameItems = results
-                    .filter(result => this.isImageFile(result.file))
-                    .sort((a, b) => a.index - b.index)
-                    .map(result => ({ source: 'file', file: result.file }));
-            });
-
-            let params = { ...this.preview.params };
-            delete params.prompt;
-            delete params.negative_prompt;
-            delete params.frames;
             // A remix is a new creation, not one more of the old batch.
-            delete params.batch;
-            Object.keys(params)
-                .filter(key => key.startsWith('media_'))
-                .forEach(key => delete params[key]);
-            Object.keys(params)
-                .filter(key => key.startsWith('source_video_'))
-                .forEach(key => delete params[key]);
-            Object.keys(params)
-                .filter(key => key.startsWith('source_audio_'))
-                .forEach(key => delete params[key]);
-
-            this.selectModel(this.preview.model);
+            // The model now chosen may take fewer pictures than the old
+            // generation sent (Veo 3.1 Fast, #433): keep the first ones.
+            const restoring = this.restoreGeneration(this.preview).then(() => {
+                this.frameItems = this.capRestoredFrames(this.frameItems);
+            });
 
             const notice = reviseNotice(this.findAdapter(this.preview.model), this.preview.model, this.adapterDisplayName());
             if (notice) {
                 toast.show(notice, 'ti ti-info-square-rounded');
             }
             this.form = true;
-
-            this.$nextTick(() => {
-                this.params = params;
-            });
 
             if (!templates.embedded) {
                 let url = new URL(window.location.href);
@@ -1749,6 +1815,8 @@ export function videoView() {
             this.$nextTick(() => {
                 this.$refs.prompt?.focus();
             });
+
+            return restoring;
         },
 
         // Whether the clamped prompt is actually hiding anything (V5).
@@ -1772,9 +1840,11 @@ export function videoView() {
                 return;
             }
 
+            // Kling first, as before; Seedance 2.5 (25/11) when the plan gives no Kling O1.
             const adapter = this.preferredWorkflowAdapter('video.edit', [
                 'fal-ai/kling-video/o1/image-to-video',
                 'fal-ai/kling-video/o1/standard/image-to-video',
+                'bytedance/seedance-2.5',
             ]);
 
             if (!adapter) {

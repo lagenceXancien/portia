@@ -12,7 +12,7 @@ final class AiProviderException extends HttpException
     public function __construct(?Throwable $previous = null)
     {
         parent::__construct(
-            message: 'The AI provider could not complete this request.',
+            message: __('The AI provider could not complete this request.'),
             statusCode: StatusCode::UNPROCESSABLE_ENTITY,
             previous: $previous,
             errorCode: 'ai_provider_error',

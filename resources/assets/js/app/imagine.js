@@ -3,6 +3,7 @@
 import { copyGeneratedImage } from './copy-generated-image';
 import { applyStudioAnnotations, takeStudioAnnotations, takeStudioPrompt } from './studio-handoff.js';
 import Alpine from 'alpinejs';
+import { studioProjectField } from './studio-project.js';
 import api from './api';
 import { toast } from '../base/toast';
 import { studioBatchBindings } from './studio-batch';
@@ -13,9 +14,10 @@ import { generationFeedbackBindings } from './generation-feedback';
 import { PRODUCT_EVENTS, trackGenerationOutcome, trackProductEvent } from './product-events';
 import { studioStylesBindings } from './studio-styles';
 import { libraryWorkFolderLinkBindings } from './library-work-folder-link';
-import { reviseNotice } from './model-picker';
+import { reviseNotice, studioModelPickerBindings } from './model-picker';
 import { lastUsed } from './last-used';
 import { isInFlight, isSuccess } from './item-state';
+import { askNoticePermission, noticeGenerationEnd } from './generation-notice';
 import { toolTemplates } from './templates';
 import { promptTools } from './prompt-tools';
 import {
@@ -97,6 +99,7 @@ export function imagineView() {
         ...toolTemplates,
         ...promptTools,
         ...modelParamBindings(),
+        ...studioModelPickerBindings(),
         ...studioBatchBindings(),
         ...generationFeedbackBindings('imagine'),
         ...studioStylesBindings(),
@@ -107,8 +110,8 @@ export function imagineView() {
         query: '',
         workflow: null,
 
-        /** The params surfaced as composer chips, in display order (V5). */
-        quickKeys: ['num_images', 'num_results', 'num_samples', 'size', 'resolution', 'aspect_ratio', 'background', 'quality', 'style_preset'],
+        /** The params surfaced as composer chips, in display order (V5): the count, then format, resolution, quality (#439). */
+        quickKeys: ['num_images', 'num_results', 'num_samples', 'size', 'aspect_ratio', 'resolution', 'quality', 'background', 'style_preset'],
         // Getters: labels are translated when shown, once the catalogue has loaded.
         workflowTabs: [
             { key: 'image.create', get label() { return __('Create'); }, icon: 'ti-photo-spark', get description() { return __('Create an image from a prompt.'); } },
@@ -1071,13 +1074,16 @@ export function imagineView() {
 
             return this.sourceImage
                 ? __('Describe the change to make to this image')
-                : __('Type a prompt here...');
+                : __('Describe the image to create');
         },
 
         async submit() {
             if (this.isProcessing) {
                 return;
             }
+
+            // From the click on Generate, the only moment the browser accepts it.
+            askNoticePermission();
 
             const generatedMask = await this.targetEditMaskFile();
 
@@ -1090,6 +1096,8 @@ export function imagineView() {
                 prompt: this.styledPrompt(this.prompt),
                 negative_prompt: this.negativePrompt,
                 model: this.adapter.model.key || null,
+                // The project chosen on the page (lot 2 of « Projets »).
+                ...studioProjectField(Alpine.store('studioProject')),
             };
 
             if (this.sourceImage?.id) {
@@ -1135,10 +1143,19 @@ export function imagineView() {
                 }
             }
 
-            if (generatedMask) {
-                const input = this.maskMediaInput();
-                const key = input?.key || input?.field || 'mask';
-                body.append(`media_${key}[]`, generatedMask);
+            // « Style du projet » (lot 8 of « Projets »): its logo as one more reference.
+            const logo = this.projectStyleLogo();
+            if (logo) {
+                body.append('source_image_ids[]', logo);
+                body.append('source_image_targets[]', 'images');
+            }
+
+            // The mask drawn, or else the one a Remix put back (recette 02/11).
+            const maskInput = this.maskMediaInput();
+            const maskKey = maskInput?.key || maskInput?.field || 'mask';
+            const masks = generatedMask ? [generatedMask] : (maskInput ? this.media[maskKey] || [] : []);
+            for (const mask of masks) {
+                body.append(`media_${maskKey}[]`, mask);
             }
 
             if (!this.isTemplateLocked()) {
@@ -1180,7 +1197,6 @@ export function imagineView() {
             this.closeTab();
 
             this.preview = image;
-            this.form = false;
             this.loadGenerationFeedback(image);
 
             let url = new URL(window.location.href);
@@ -1219,6 +1235,7 @@ export function imagineView() {
                     }
 
                     trackGenerationOutcome(image, 'imagine');
+                    noticeGenerationEnd(image);
                 })
                 .catch(() => {});
         },
@@ -1308,6 +1325,18 @@ export function imagineView() {
                 origin: 'generated',
                 target,
             };
+        },
+
+        /** The project's logo when « Style du projet » is on and the model takes one more reference image. */
+        projectStyleLogo() {
+            const store = Alpine.store('studioProject');
+            const logo = store?.withStyle ? store.style?.logo : null;
+            const images = (this.activeModelConfig() || {}).images;
+            if (!logo || !images || (this.libraryReferences.images || []).some((reference) => reference.id === logo)) {
+                return null;
+            }
+
+            return (images.limit || 1) > this.imageInputCount() ? logo : null;
         },
 
         libraryReferenceItems(target) {
@@ -1617,43 +1646,24 @@ export function imagineView() {
         },
 
         /**
-         * Restores the whole recipe -- prompt, model, params and the reference
-         * images -- so the user can adjust and run it again (V5 Remix).
+         * Restores the whole generation -- prompt, model, params, every file
+         * it was made from and the image it edited -- so the user can adjust
+         * and run it again (V5 Remix, recette 02/11).
          */
         actionRemix() {
             trackProductEvent(PRODUCT_EVENTS.RESULT_REUSED, 'revise', 'imagine');
 
             this.prompt = this.preview.params?.prompt || null;
             this.negativePrompt = this.preview.params?.negative_prompt || null;
-            this.clearAttachments();
-            this.sourceImage = null;
-            this.resetTargetEditMask();
-            this.closeTargetEdit();
-            this.targetEditPendingOpen = false;
 
-            let params = { ...this.preview.params };
-            delete params.prompt;
-            delete params.negative_prompt;
-            delete params.images;
             // A remix is a new creation, not one more of the old batch.
-            delete params.batch;
-            Object.keys(params)
-                .filter(key => key.startsWith('media_'))
-                .forEach(key => delete params[key]);
-
-            this.selectModel(this.preview.model);
+            const restoring = this.restoreGeneration(this.preview);
 
             const notice = reviseNotice(this.findAdapter(this.preview.model), this.preview.model, this.adapterDisplayName());
             if (notice) {
                 toast.show(notice, 'ti ti-info-square-rounded');
             }
             this.form = true;
-
-            this.$nextTick(() => {
-                this.params = params;
-            });
-
-            this.restoreReferenceImages(this.preview);
 
             if (!templates.embedded) {
                 let url = new URL(window.location.href);
@@ -1664,23 +1674,8 @@ export function imagineView() {
             this.$nextTick(() => {
                 this.$refs.prompt?.focus();
             });
-        },
 
-        /**
-         * V5: the reference images a generation was made from come back with
-         * its recipe, refetched and re-attached as uploads -- after the model
-         * switch above has reset the attachments, and never past the limit.
-         */
-        restoreReferenceImages(resource) {
-            this.restoreInputFiles(resource).then(images => {
-                const config = this.activeImagesConfig();
-                if (!config || !images.length) {
-                    return;
-                }
-
-                const remaining = Math.max(0, (config.limit || 1) - this.imageInputCount());
-                this.images = [...this.images, ...images.slice(0, remaining)];
-            });
+            return restoring;
         },
 
         canEditWithPrompt() {
@@ -2006,6 +2001,13 @@ export function imagineView() {
             this.targetEditLastPoint = null;
             this.targetEditHistory = [];
             this.targetEditHistoryIndex = -1;
+
+            // The mask a Remix put back is the selection too: it goes with it.
+            const maskInput = this.maskMediaInput();
+            const maskKey = maskInput?.key || maskInput?.field || 'mask';
+            if (this.media?.[maskKey]) {
+                this.media = { ...this.media, [maskKey]: [] };
+            }
 
             const canvas = this.$refs?.targetEditMaskCanvas;
             if (canvas) {

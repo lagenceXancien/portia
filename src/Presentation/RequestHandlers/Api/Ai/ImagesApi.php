@@ -7,6 +7,7 @@ namespace Presentation\RequestHandlers\Api\Ai;
 use Ai\Application\Commands\GenerateImageCommand;
 use Ai\Domain\Entities\ImageEntity;
 use Ai\Domain\Exceptions\ApiException;
+use Ai\Domain\Services\SourceParamPolicy;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
@@ -61,6 +62,7 @@ class ImagesApi extends AiServicesApi implements
         private PresetAccessControl $presets,
         private PresetRequestComposer $composer,
         private ?\Presentation\Services\StudioFeatureGate $features = null,
+        private ?\Presentation\Services\ProjectFiling $filing = null,
     ) {
     }
 
@@ -75,6 +77,8 @@ class ImagesApi extends AiServicesApi implements
         $this->features?->assert($ws, 'imagine');
 
         $this->validateRequest($request);
+        // The project chosen on the Studio's page, checked before anything is generated (lot 2 of « Projets »).
+        $folder = $this->filing?->folder($request);
         $payload = (object) $request->getParsedBody();
 
         $cmd = new GenerateImageCommand(
@@ -87,11 +91,23 @@ class ImagesApi extends AiServicesApi implements
             // `images` and `frames` are uploads, and arrive through
             // getUploadedFiles() below. A client echoing a stored value back
             // would otherwise land a string where a list of files is expected.
-            if (in_array($key, ['images', 'frames', 'preset'], true)) {
+            if (in_array($key, ['images', 'frames', 'preset', 'work_folder_id', 'project_style'], true)) {
+                continue;
+            }
+
+            // Object keys, URLs and file types of a source are written by
+            // resolveSource*() below, from an id it has checked. Sent by the
+            // client, they would point the provider at any stored file (R-A1).
+            if (SourceParamPolicy::isServerOnly($key)) {
                 continue;
             }
 
             $cmd->param($key, $value);
+        }
+
+        // « Avec le style du projet » (lot 8 of « Projets »): its colours, tone and logo join the prompt.
+        if ($this->filing !== null && is_string($cmd->params['prompt'] ?? null)) {
+            $cmd->param('prompt', $this->filing->styledPrompt($request, $folder, $cmd->params['prompt']));
         }
 
         $this->resolveSourceImage($cmd, $payload, $ws, $user);
@@ -109,7 +125,7 @@ class ImagesApi extends AiServicesApi implements
 
         unset($libraryImages['images']);
         foreach (array_unique(array_merge(array_keys($uploaded), array_keys($libraryImages))) as $key) {
-            if ($key === 'images') {
+            if ($key === 'images' || SourceParamPolicy::isServerOnly($key)) {
                 continue;
             }
 
@@ -150,6 +166,8 @@ class ImagesApi extends AiServicesApi implements
         } catch (ClientExceptionInterface $th) {
             throw new AiProviderUnreachableException($th);
         }
+
+        $this->filing?->file($folder, $image, $user);
 
         return new JsonResponse(
             new ImageResource($image)

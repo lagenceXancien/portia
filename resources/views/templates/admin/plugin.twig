@@ -7,7 +7,8 @@
 {% block title p__('title', 'Install plugin / theme')|title %}
 
 {% block template %}
-	<form class="flex flex-col gap-8" @submit.prevent="submit">
+	<form class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}submit{% endif %}">
+		{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
 		<div class="flex flex-col items-start gap-2">
 			<a href="{{ type == 'themes' ? 'admin/themes' : 'admin/plugins' }}" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
 				<span>{{ type == 'themes' ? p__('button', 'Themes') : p__('button', 'Plugins') }}</span>
@@ -57,12 +58,14 @@
 				<button type="button" class="ms-auto button button-outline button-sm" @click="$refs.file.click()" :disabled="isProcessing" x-text="file ? `{{ p__('button', 'Change file') }}` : `{{ p__('button', 'Choose file') }}`"></button>
 
 				<template x-if="file">
+					{% if admin_can_write() %}
 					<button type="submit" class="button button-sm button-accent" :processing="isProcessing" :disabled="isProcessing">
 
 						{% include "/snippets/spinner.twig" %}
 						<span x-text="isProcessing ? `{{ p__('button', 'Installing...') }}` : `{{ p__('button', 'Install') }}`"></span>
 
 					</button>
+					{% endif %}
 				</template>
 
 				<input type="file" @change="file = $refs.file.files[0]; error = null;" class="hidden" accept="application/zip, application/x-zip-compressed, multipart/x-zip" x-ref="file">

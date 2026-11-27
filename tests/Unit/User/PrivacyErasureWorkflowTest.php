@@ -22,11 +22,11 @@ use Shared\Infrastructure\FileSystem\PrivateStorageInterface;
 use User\Application\Privacy\PrivacyErasureStatus;
 use User\Application\Privacy\PrivacyErasureStep;
 use User\Application\Privacy\PrivacyErasureOrchestrator;
+use User\Domain\Entities\AdminRoleEntity;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
 use User\Domain\ValueObjects\LastName;
-use User\Domain\ValueObjects\Role;
 use User\Infrastructure\Privacy\PrivacyAssetPlan;
 use User\Infrastructure\Privacy\PrivacyAssetRevalidator;
 use User\Infrastructure\Privacy\PrivacyDatabaseEraser;
@@ -361,7 +361,7 @@ final class PrivacyErasureWorkflowTest extends TestCase
             new FirstName('Privacy'),
             new LastName('Admin')
         );
-        $actor->setRole(Role::ADMIN);
+        $actor->setAdminRole(AdminRoleEntity::superAdministrator());
         $holds = new PrivacyLegalHoldService(
             $this->connection,
             $this->hasher,
@@ -426,7 +426,7 @@ final class PrivacyErasureWorkflowTest extends TestCase
             new FirstName('Hold'),
             new LastName('Admin')
         );
-        $actor->setRole(Role::ADMIN);
+        $actor->setAdminRole(AdminRoleEntity::superAdministrator());
         $holds = new PrivacyLegalHoldService(
             $this->connection,
             $this->hasher,

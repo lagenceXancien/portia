@@ -17,7 +17,6 @@ use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\CommandBus\Exception\NoHandlerFoundException;
 use User\Application\Commands\DeleteUserCommand;
 use User\Application\Commands\ReadUserCommand;
-use User\Domain\Entities\UserEntity;
 use User\Domain\Exceptions\UserNotFoundException;
 
 #[Route(path: '/[uuid:id]', method: RequestMethod::DELETE)]
@@ -29,7 +28,8 @@ class DeleteUserRequestHandler extends UserApi implements
      * @return void
      */
     public function __construct(
-        private Dispatcher $dispatcher
+        private Dispatcher $dispatcher,
+        private ?BackOfficeAccessCheck $access = null,
     ) {
     }
 
@@ -54,11 +54,14 @@ class DeleteUserRequestHandler extends UserApi implements
             );
         }
 
-        $authUser = $request->getAttribute(UserEntity::class);
+        $authUser = $this->actorOf($request);
 
-        if ($user->getId() == $authUser->getId()) {
+        if ($user->getId() == $authUser?->getId()) {
             throw new HttpException(statusCode: StatusCode::FORBIDDEN);
         }
+
+        // The last active super administrator stays (admin roles, lot 3).
+        $this->access?->beforeDeletion($user);
 
         try {
             $receipt = $this->dispatcher->dispatch(

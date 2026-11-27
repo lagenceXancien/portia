@@ -21,6 +21,7 @@ use Doctrine\DBAL\Schema\Schema;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Shared\Infrastructure\Services\WorkspaceModelAccessService;
+use User\Domain\Entities\AdminRoleEntity;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\{Email, FirstName, LastName, Role};
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -49,7 +50,7 @@ final class AgentChatToolTest extends TestCase
         $this->store = new MissionStore($db);
 
         $this->owner = new UserEntity(new Email('owner@example.test'), new FirstName('Alice'), new LastName('Owner'));
-        $this->owner->setRole(Role::ADMIN);
+        $this->owner->setAdminRole(AdminRoleEntity::superAdministrator());
         // The scenarios are a French-speaking agency's: its routines ask their Agent in French (r07).
         $this->owner->setLanguage(new \User\Domain\ValueObjects\Language('fr-FR'));
         $this->workspace = $this->owner->getCurrentWorkspace();
@@ -257,7 +258,8 @@ final class AgentChatToolTest extends TestCase
         $this->definitions()->save($this->owner, ['status' => false, 'revision' => $this->store->get($this->agentId, 'platform')['revision']]
             + $this->store->get($this->agentId, 'platform')['payload'], 'off', $this->agentId);
 
-        self::assertSame([], iterator_to_array($this->provider()->getToolsForMessage($this->message('Bonjour'))));
+        // No Agent to call; a savoir-faire can still be written for the Agents to come (lot 7, 15/11).
+        self::assertSame([\AgentWork\Infrastructure\Chat\SavoirFaireSheetTool::KEY], array_keys(iterator_to_array($this->provider()->getToolsForMessage($this->message('Bonjour')))));
     }
 
     public function testMemoryWorkOnlyGoesToAClaudeAgentThatAllowsIt(): void

@@ -11,6 +11,7 @@ Avatawork (product name in recent work: "Portia") is a multi-workspace AI SaaS: 
 - Any other production action happens only on explicit request.
 - Commit message style in recent history: `Area: plain sentence describing the behaviour` (e.g. `Audio: seek by time, a recording has no length until decoded`); `ci:`/`fix:`/`feat:` prefixes are also used.
 - PR descriptions state what changes, why, how it was verified, and risks. If a check could not be run, say so.
+- Acceptance-testing waves (« retours de recette »): follow `.claude/skills/recette/SKILL.md` — verify ticket claims in the code first, one PR per ticket, tests that fail without the feature, an independent check of each branch. Notes go in `docs/recette/retours/AAAA-MM-JJ/`.
 
 ## Commands
 
@@ -45,7 +46,7 @@ PHPStan runs at level 5 over `src/` but **excludes `src/Presentation`** entirely
 
 ## Architecture
 
-**Modular DDD.** Each module in `src/<Module>/` (Ai, Workspace, User, Billing, WorkFolder, ClientPresentation, AgentWork, Rag, Microsoft, Watch, …) has `Domain` (entities, value objects, repository interfaces), `Application` (use cases), `Infrastructure` (Doctrine repos, provider adapters). `src/Presentation` is the cross-cutting HTTP/UI adapter. Keep business rules in the owning module, not in handlers; the domain depends on interfaces, never on a provider SDK.
+**Modular DDD.** Each module in `src/<Module>/` (Ai, Workspace, User, Billing, WorkFolder, ClientPresentation, AgentWork, Rag, Microsoft, Mcp, Access, …) has `Domain` (entities, value objects, repository interfaces), `Application` (use cases), `Infrastructure` (Doctrine repos, provider adapters). `src/Presentation` is the cross-cutting HTTP/UI adapter. Keep business rules in the owning module, not in handlers; the domain depends on interfaces, never on a provider SDK.
 
 **Boot.** `bootstrap/autoload.php` → `bootstrap/container.php` (loads `.env`, validates security invariants — production refuses to boot with `DEBUG` on, cache off, short `JWT_TOKEN`, bad audit HMAC keyring or BYOK init failure) → `bootstrap/app.php` registers `config/providers.php` then runs module bootstrappers from `config/bootstrappers.php`. **Bootstrapper order is a real dependency**; moving one can break services another module needs at boot. A module not listed there is inactive (e.g. `Publication`). New services/listeners are registered in the module's bootstrapper.
 

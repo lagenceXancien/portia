@@ -27,7 +27,8 @@
 		{% endif %}
 
 		{# data-studio-page: the Studios' layout rule in components.css. #}
-		<div class="w-full {{ embedded|default(false) ? 'h-screen' : 'h-[calc(100dvh-4rem)] lg:h-screen' }} flex flex-col overflow-y-auto scrollbar" id="content"{{ studio_shell_key is defined ? ' data-studio-page' : '' }}>
+		{% set phone_bar = not embedded|default(false) and view_namespace == 'app' %}
+		<div class="w-full {{ embedded|default(false) ? 'h-screen' : (phone_bar ? 'h-[calc(100dvh-8rem-env(safe-area-inset-bottom))] lg:h-screen' : 'h-[calc(100dvh-4rem)] lg:h-screen') }} flex flex-col overflow-y-auto scrollbar" id="content"{{ studio_shell_key is defined ? ' data-studio-page' : '' }}>
 			{% block context_bar %}{% endblock %}
 			{% if not embedded|default(false) %}{% include "/sections/topbar.twig" %}{% endif %}
 
@@ -48,6 +49,8 @@
 				</div>
 			</div>
 		</div>
+
+		{% if phone_bar %}{% include "/sections/bottom-bar.twig" %}{% endif %}
 
 		{# Right panel host. One shell, several panes: `data-key` on the element
 		   says which one is showing, so Details and Files in chat share this
@@ -100,6 +103,7 @@
 	{% if view_namespace == 'app' %}
 		{% include "snippets/usage-credits.twig" %}
 		{% include "snippets/access/share-panel.twig" only %}
+		{% include "snippets/palette.twig" only %}
 
 		{#
 			The floating brainstorm panel, mounted once per page that opts in by
@@ -112,6 +116,10 @@
 			and option.features.chat.is_enabled|default(false)
 			and workspace.subscription.plan.config.chat.is_enabled|default(false) %}
 			{% include "snippets/chat/floating-widget.twig" %}
+		{% endif %}
+
+		{% if ax_brain.active|default(false) %}
+			{% include "snippets/sharepoint-filing-modal.twig" %}
 		{% endif %}
 
 		{% include "snippets/private-off-modal.twig" %}

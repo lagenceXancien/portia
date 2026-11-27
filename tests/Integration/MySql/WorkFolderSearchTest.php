@@ -23,10 +23,10 @@ final class WorkFolderSearchTest extends MySqlTestCase
 
         $folders = new WorkFolderRepository($em);
         $service = new WorkFolderService($folders, new WorkFolderClosureService($em->getConnection()));
-        $client = $service->create($workspace, WorkFolderType::CLIENT, 'Orange Côte d\'Ivoire', $user);
+        $client = $service->create($workspace, WorkFolderType::PROJECT, 'Orange Côte d\'Ivoire', $user);
         $campaign = $service->create($workspace, WorkFolderType::PROJECT, 'Tabaski', $user, parent: $client);
         $shoot = $service->create($workspace, WorkFolderType::PROJECT, 'Tournage', $user, parent: $campaign);
-        $other = $service->create($workspace, WorkFolderType::CLIENT, 'Autre client', $user);
+        $other = $service->create($workspace, WorkFolderType::PROJECT, 'Autre client', $user);
         $em->clear();
 
         $names = static fn(iterable $found): array => array_map(

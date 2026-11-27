@@ -160,7 +160,9 @@ test.describe.serial('studio keeps the references across a model switch (A1, #22
         // Sign in when the bench gives credentials; otherwise the storage state must.
         const email = process.env.AVATAWORK_E2E_EMAIL;
         const password = process.env.AVATAWORK_E2E_PASSWORD;
-        if (email && password) {
+        // Already signed in by the bench's storage state: a second sign-in without its CSRF token is refused (403).
+        const signedIn = (await page.request.get('/api/account')).status() === 200;
+        if (email && password && !signedIn) {
             const response = await page.request.post('/api/auth/basic', {
                 headers: { Origin: process.env.AVATAWORK_E2E_BASE_URL ?? '' },
                 data: { email, password, locale: 'fr-FR' },

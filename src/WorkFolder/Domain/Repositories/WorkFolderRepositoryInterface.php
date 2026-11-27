@@ -37,6 +37,14 @@ interface WorkFolderRepositoryInterface extends RepositoryInterface
 
     public function filterRoot(): static;
 
+    /**
+     * The top of what someone sees (lot 5 of « Projets »): a folder at the root, or one whose parent is not among
+     * the given ids — a folder shared alone, inside a project its guest does not see.
+     *
+     * @param list<Id> $visibleIds
+     */
+    public function filterVisibleRoots(array $visibleIds): static;
+
     public function filterNotTrashed(): static;
 
     public function filterTrashed(): static;

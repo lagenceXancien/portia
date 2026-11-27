@@ -39,7 +39,6 @@ class WorkFolderContextPackBuilder
                 'task_attached_objects' => $taskAttachedObjects,
                 'total_linked_objects' => $projectLinkedObjects + $taskAttachedObjects,
                 'tasks' => (int) ($context['tasks']['count'] ?? 0),
-                'client_contacts' => (int) ($client['contacts']['count'] ?? 0),
             ],
             'object_scopes' => [
                 'project_linked_objects' => [
@@ -53,8 +52,6 @@ class WorkFolderContextPackBuilder
             ],
             'client_context' => $client ? [
                 'company' => $client['company'] ?? null,
-                'primary_contact' => $client['contacts']['primary'] ?? null,
-                'contacts_preview' => array_slice($client['contacts']['items'] ?? [], 0, 4),
             ] : null,
             'signals' => $context['signals'] ?? [],
         ];

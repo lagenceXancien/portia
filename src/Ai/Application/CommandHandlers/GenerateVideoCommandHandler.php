@@ -58,6 +58,7 @@ class GenerateVideoCommandHandler
             ? $cmd->user
             : $this->userRepo->ofId($cmd->user);
 
+        \Ai\Domain\Services\SourceParamPolicy::assertDerivedKeysHaveTheirId($cmd->params);
         $this->assertSourceIsReadable(
             $cmd->params['source_video_id'] ?? null,
             VideoEntity::class,
