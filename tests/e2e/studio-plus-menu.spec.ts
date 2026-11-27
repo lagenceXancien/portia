@@ -109,7 +109,8 @@ test.describe.serial('studio plus menu', () => {
         expect(await firstChip.locator('span[title]').getAttribute('title')).toBe(longest.label);
         // The cost is not in the row (it rides on the send button's tooltip with the credits left).
         await expect(bar(page).getByTestId('studio-cost-shortfall')).toHaveCount(0);
-        expect(await bar(page).getByTestId('studio-send').getAttribute('x-tooltip')).toContain('Estimated cost');
+        // The sentence sits in the attribute through the JS escaper (  for a space).
+        expect(await bar(page).getByTestId('studio-send').getAttribute('x-tooltip')).toMatch(/Estimated.{1,8}cost/);
         await page.screenshot({ path: path.join(outputDir, '01b-row-long-value-desktop.png') });
         await page.evaluate(`delete ${data}.params[${JSON.stringify(firstKey)}]`);
 
