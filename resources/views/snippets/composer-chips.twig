@@ -19,7 +19,8 @@
 	visibleWorkflowTabs(), selectWorkflow(), adapterDisplayName(),
 	modelParamBindings() and toolTemplates when a shelf exists.
 #}
-{% set chip_class = 'flex gap-1 items-center px-2 h-8 text-sm rounded-xl border border-transparent hover:bg-line-dimmed hover:border-line peer-data-open:text-content peer-data-open:bg-line-dimmed' %}
+{# Smaller text and icons since #648: the row has to hold everything on one line without a scroll. #}
+{% set chip_class = 'flex gap-1 items-center px-2 h-8 text-xs rounded-xl border border-transparent hover:bg-line-dimmed hover:border-line peer-data-open:text-content peer-data-open:bg-line-dimmed' %}
 
 {% set chips_inline = chips_inline|default(false) %}
 <div class="{{ chips_inline ? 'contents [&>*]:shrink-0' : 'flex flex-wrap gap-1 items-center' }}">
@@ -60,7 +61,7 @@
 			</div>
 
 			<button type="button" class="{{ chip_class }} text-content" @click="openParam = openParam === 'workflow' ? null : 'workflow'" aria-label="{{ __('Tool') }}">
-				<i class="text-xl ti" :class="(workflowTabs.find(tab => tab.key === workflow) || {}).icon || 'ti-sparkles'"></i>
+				<i class="text-base ti" :class="(workflowTabs.find(tab => tab.key === workflow) || {}).icon || 'ti-sparkles'"></i>
 				<span class="truncate max-w-[8rem]" x-text="(workflowTabs.find(tab => tab.key === workflow) || {}).label || ''"></span>
 				<i class="text-xs ti ti-chevron-down"></i>
 			</button>
@@ -69,11 +70,11 @@
 	{% endif %}
 
 	<template x-if="adapter?.model && !isTemplateLocked()">
-		<button type="button" class="flex gap-1 justify-center items-center px-2 h-8 text-sm font-bold rounded-xl border border-transparent shrink-0 hover:bg-line-dimmed hover:border-line" @click="modal.open('{{ studio_modal_prefix|default('') }}models')">
+		<button type="button" class="flex gap-1 justify-center items-center px-2 h-8 text-xs font-semibold rounded-xl border border-transparent shrink-0 hover:bg-line-dimmed hover:border-line" @click="modal.open('{{ studio_modal_prefix|default('') }}models')">
 			<x-avatar :mask="adapter.model.icon || adapter.model.provider?.icon || adapter.icon" :icon="!adapter.model.icon && !adapter.model.provider?.icon && !adapter.icon ? 'cpu' : null" class="bg-transparent contain avatar-sm"></x-avatar>
 
 			{# A long model name ends in an ellipsis (#648): the row stays one line. #}
-			<span class="truncate max-w-[11rem]" x-text="adapterDisplayName()" :title="adapterDisplayName()"></span>
+			<span class="truncate max-w-[10rem]" x-text="adapterDisplayName()" :title="adapterDisplayName()"></span>
 			<i class="text-xs ti ti-caret-up-down-filled"></i>
 		</button>
 	</template>
@@ -111,8 +112,9 @@
 					</div>
 
 					<button type="button" class="{{ chip_class }}" :class="params[f.key] !== undefined ? 'text-content' : 'text-content-dimmed'" @click="openParam = openParam === f.key ? null : f.key" :aria-label="paramName(f)">
-						<i class="text-xl ti" :class="paramIcon(f.key)"></i>
-						<span class="truncate max-w-[9rem]" x-text="paramLabel(f)" :title="paramLabel(f)"></span>
+						<i class="text-base ti" :class="paramIcon(f.key)"></i>
+						{# The figures alone (« 16:9 »); the wording in the tooltip and the menu. #}
+						<span class="truncate max-w-[7rem]" x-text="paramChipLabel(f)" :title="paramLabel(f)"></span>
 						<i class="text-xs ti ti-chevron-down"></i>
 					</button>
 				</div>
@@ -135,7 +137,7 @@
 				</div>
 
 				<button type="button" class="{{ chip_class }}" :class="batchTimes > 1 ? 'text-content' : 'text-content-dimmed'" @click="openParam = openParam === 'batch' ? null : 'batch'" aria-label="{{ __('Number of times') }}">
-					<i class="text-xl ti ti-stack-2"></i>
+					<i class="text-base ti ti-stack-2"></i>
 					<span x-text="batchTimes + '×'"></span>
 					<i class="text-xs ti ti-chevron-down"></i>
 				</button>
@@ -179,7 +181,7 @@
 						</div>
 
 						<button type="button" class="{{ chip_class }}" :class="style ? 'text-content' : 'text-content-dimmed'" @click="openParam = openParam === 'style' ? null : 'style'" aria-label="{{ p__('label', 'Style') }}">
-							<i class="text-xl ti ti-palette"></i>
+							<i class="text-base ti ti-palette"></i>
 							<span x-text="style ? styleLabel(style) : '{{ p__('label', 'Style')|e('js') }}'"></span>
 							<i class="text-xs ti ti-chevron-down"></i>
 						</button>
@@ -193,7 +195,7 @@
 	{# The rest of the settings (#439, new-portia: everything is reached from the bar). A labelled chip, not a bare
 	   gear: it says what it opens. The dot flags an option that no longer reads Auto. #}
 	<button type="button" class="{{ chip_class }} relative" @click.stop="modal.open('{{ studio_modal_prefix|default('') }}options')" :class="optionsTouched() ? 'text-content' : 'text-content-dimmed'" data-testid="studio-more-options">
-		<i class="text-xl ti ti-settings"></i>
+		<i class="text-base ti ti-settings"></i>
 		<span>{{ __('More options') }}</span>
 
 		<template x-if="optionsTouched()">

@@ -103,10 +103,13 @@ test.describe.serial('studio plus menu', () => {
             topsAfter.push(Math.round((await item.boundingBox())!.y));
         }
         expect(Math.max(...topsAfter) - Math.min(...topsAfter), `still one line with « ${longest.label} »: ${topsAfter.join(', ')}`).toBeLessThanOrEqual(4);
-        expect(await bar(page).locator('[data-testid="studio-plus-button"]').evaluate(node => {
-            const row = node.closest('.overflow-x-auto');
-            return row ? getComputedStyle(row).flexWrap : 'none';
-        }), 'the row never wraps').toBe('nowrap');
+        // The chip shows the figures alone, its tooltip the full wording.
+        const chipText = (await firstChip.textContent() || '').trim();
+        expect(chipText.length, `short value in the chip: « ${chipText} »`).toBeLessThanOrEqual(longest.label.length);
+        expect(await firstChip.locator('span[title]').getAttribute('title')).toBe(longest.label);
+        // The cost is not in the row (it rides on the send button's tooltip with the credits left).
+        await expect(bar(page).getByTestId('studio-cost-shortfall')).toHaveCount(0);
+        expect(await bar(page).getByTestId('studio-send').getAttribute('x-tooltip')).toContain('Estimated cost');
         await page.screenshot({ path: path.join(outputDir, '01b-row-long-value-desktop.png') });
         await page.evaluate(`delete ${data}.params[${JSON.stringify(firstKey)}]`);
 
