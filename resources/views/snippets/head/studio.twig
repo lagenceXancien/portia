@@ -1,45 +1,14 @@
-{# Head bar of the media studios: one button, one menu (Yves, 23/11, « one menu per zone »). It holds the prompt
-   editor, Avatawork's Réglages pane and, where the studio has the Créations tab, the workshop mode that opens
-   both (templates.js, toggleAtelier()); what is open is ticked. #}
-<div class="relative shrink-0" x-data="{ studioMenu: false }" @click.outside="studioMenu = false" @keydown.escape.window="studioMenu = false">
-	<button type="button"
-		class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
-		:class="studioMenu || isPaneOpen('settings'){% if studio_atelier|default(false) %} || atelier{% endif %} ? 'bg-intermediate text-content' : ''"
-		aria-haspopup="menu" :aria-expanded="studioMenu.toString()"
-		aria-label="{{ __('Studio tools') }}" x-tooltip.raw="{{ __('Studio tools') }}"
-		data-testid="studio-tools"
-		@click="studioMenu = !studioMenu">
-		<i class="text-xl ti ti-adjustments-horizontal"></i>
-	</button>
-
-	<div class="z-30 menu min-w-64 end-0 start-auto" role="menu" :data-open="studioMenu ? '' : null" @click="studioMenu = false">
-		<ul>
-			<template x-if="form">
-				<li>
-					{% include "snippets/chat/brainstorm-trigger.twig" with {
-						brainstorm_target: 'prompt',
-						brainstorm_label: __('Prompt editor'),
-						brainstorm_seed: 'prompt',
-						brainstorm_icon: 'ti-message-plus',
-						brainstorm_text: __('Prompt editor'),
-						brainstorm_button_class: 'menu-item',
-					} %}
-				</li>
-			</template>
-			<li>
-				<button type="button" class="menu-item" role="menuitemcheckbox" :aria-checked="isPaneOpen('settings').toString()" @click="togglePane('settings')">
-					<i class="ti ti-adjustments"></i>{{ p__('heading', 'Setup') }}
-					<i class="ti ti-check ms-auto" x-show="isPaneOpen('settings')"></i>
-				</button>
-			</li>
-			{% if studio_atelier|default(false) %}
-				<li>
-					<button type="button" class="menu-item" role="menuitemcheckbox" :aria-checked="atelier.toString()" @click="toggleAtelier(); pane = window.sidebar.key" x-tooltip.raw="{{ __('Workshop mode: your creations and every setting') }}">
-						<i class="ti ti-layout-dashboard"></i>{{ p__('button', 'Workshop mode') }}
-						<i class="ti ti-check ms-auto" x-show="atelier"></i>
-					</button>
-				</li>
-			{% endif %}
-		</ul>
+{# Head bar of the media studios. The « Studio tools » menu (Yves, 23/11, « one menu per zone ») held the prompt
+   editor, Avatawork's Réglages pane and the workshop mode that reopened it. The pane and the mode left with #439:
+   every setting is reached from the prompt bar (its chips and « More options »), nothing takes the result's column,
+   and the head bar keeps the prompt editor alone, as a button, where the page opted into the brainstorm panel. #}
+<template x-if="form">
+	<div class="shrink-0" data-testid="studio-prompt-editor">
+		{% include "snippets/chat/brainstorm-trigger.twig" with {
+			brainstorm_target: 'prompt',
+			brainstorm_label: __('Prompt editor'),
+			brainstorm_seed: 'prompt',
+			brainstorm_icon: 'ti-message-plus',
+		} %}
 	</div>
-</div>
+</template>

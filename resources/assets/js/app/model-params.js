@@ -691,19 +691,30 @@ export function paramOptions(field) {
     }));
 }
 
+/** How many results one run makes: a count, not a setting of the result itself. */
+const COUNT_PARAM_KEYS = ['num_images', 'num_results', 'num_samples'];
+
 /**
- * The composer chips: three fields at most that read as a short menu, as in
- * V5. `keys` is the studio's own list in display order (V5's quickKeys);
- * without one, the essential order. The rest stays behind the settings button.
+ * The composer chips: the fields that read as a short menu, as in V5. `keys`
+ * is the studio's own list in display order (V5's quickKeys); without one, the
+ * essential order. The rest stays behind « More options ».
+ *
+ * `limit` caps the settings of the result (format, resolution, quality,
+ * duration...) at three; a count of results sits beside them without taking
+ * one of the three places (#439): with it counted, « 4 images » pushed the
+ * quality, or the resolution, out of the bar.
  */
 export function quickModelParams(fields, keys = null, limit = 3) {
     const candidates = keys
         ? keys.map(key => (fields || []).find(field => field.key === key)).filter(Boolean)
         : essentialModelParams(fields);
 
-    return candidates
-        .filter(field => paramOptions(field).length > 0)
+    const offered = candidates.filter(field => paramOptions(field).length > 0);
+    const settings = offered
+        .filter(field => !COUNT_PARAM_KEYS.includes(field.key))
         .slice(0, limit);
+
+    return offered.filter(field => COUNT_PARAM_KEYS.includes(field.key) || settings.includes(field));
 }
 
 /**
