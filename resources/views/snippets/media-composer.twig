@@ -31,6 +31,7 @@
 {% set prompt_tools_on = (option.features.prompt_composer.surprise_enabled|default(false) or option.features.prompt_composer.enhance_enabled|default(false)) and plan != 'composer' %}
 
 <template x-if="form && adapter?.model">
+	<form @submit.prevent="{% if prompt_tools_on %}clearPromptUndo(); {% endif %}{{ plan_enabled ? submit : '' }}">
 {# The cost, shown before the send button or on the line under a Studio's box. #}
 {% set cost_chip %}
 {% if (option.billing.usage_mode|default('unpaced') != 'session') %}
@@ -47,7 +48,6 @@
 {% endset %}
 {% set plus_on = attachments|default(false) or project|default(false) %}
 {% set footer_on = footer_line|default(false) %}
-	<form @submit.prevent="{% if prompt_tools_on %}clearPromptUndo(); {% endif %}{{ plan_enabled ? submit : '' }}">
 		{# The tool (#439, Yves 27/11): a row of tabs over the box, no longer a chip in it -- what the next
 		   generation does, which narrows the models. selectWorkflow() stays its only source; on a phone the
 		   row slides sideways. #}
