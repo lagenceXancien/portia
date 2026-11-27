@@ -105,11 +105,16 @@ test.describe.serial('studio batch', () => {
         await page.locator('.menu[data-open="true"]').getByRole('button', { name: '4 times' }).click();
         // The count of creations rides on the send button's tooltip since #648 (the cost left the row).
         expect(await page.evaluate(`${data}.batchSize()`)).toBe(8);
-        expect(await page.getByTestId('studio-send').getAttribute('x-tooltip')).toMatch(/8.{1,8}creations/);
+        // The attribute holds the expression; the text shown is the one tippy holds once Alpine evaluated it.
+        // A shortfall comes first in it: with enough credits it reads the cost and the count of creations.
+        const sendTip = () => page.getByTestId('studio-send').evaluate(el => String((el as HTMLElement & { _tippy?: { props: { content: unknown } } })._tippy?.props.content ?? ''));
+        await page.evaluate(`Alpine.store('workspace').total_credit_count = 1000000`);
+        await expect.poll(sendTip).toMatch(/8 creations/);
 
         // The bench workspace holds one credit: the batch does not start.
         await page.evaluate(`Alpine.store('workspace').total_credit_count = 1`);
         await expect(page.locator('form button[type="submit"].size-8')).toBeDisabled();
+        await expect.poll(sendTip).toMatch(/Not enough credits/);
         await page.screenshot({ path: path.join(outputDir, '02-refused-desktop.png') });
         expect(sent).toEqual([]);
 
