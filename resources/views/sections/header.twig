@@ -99,7 +99,7 @@
 						{% for locale in locales %}
 							{% if locale.enabled %}
 								<li>
-									<a href="/{{ locale.code }}" class="menu-item" @click.prevent="document.cookie = `locale={{locale.code}}; expires=${new Date(new Date().getTime()+1000*60*60*24*365).toGMTString()}; path=/`; window.location.reload();">
+									<a href="/{{ locale.code }}" class="menu-item" @click.prevent="window.document.cookie = `locale={{locale.code}}; expires=${new Date(new Date().getTime()+1000*60*60*24*365).toGMTString()}; path=/`; window.location.reload();">
 										{{ locale.label }}
 									</a>
 								</li>
