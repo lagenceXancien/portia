@@ -50,6 +50,17 @@ final class StudioFooterLineTemplateTest extends TestCase
         self::assertStringContainsString('type="submit"', $box);
         self::assertSame(1, substr_count($html, 'data-testid="studio-plus-button"'));
         self::assertSame(1, substr_count($html, "modal.open('models')"));
+
+        // The sizes' hooks (27/11, studio-bar.css): the prompt, the line, the model, the cost.
+        self::assertStringContainsString('me-[0.875rem] studio-prompt"', $box);
+        self::assertStringContainsString('grow studio-settings-row max-sm:flex-nowrap', $box);
+        self::assertStringContainsString('studio-footer-line max-sm:grid-cols-[auto_1fr]" data-testid="studio-footer-line"', $html);
+        self::assertStringContainsString('data-studio-model', $right);
+        self::assertStringContainsString('data-studio-cost', $right);
+        $css = (string) file_get_contents(dirname(__DIR__, 3) . '/resources/assets/css/studio-bar.css');
+        self::assertMatchesRegularExpression('/\.studio-prompt \.composer-input-editable \{\s*font-size: 15px;/', $css);
+        self::assertMatchesRegularExpression('/\.studio-footer-line \{\s*font-size: 13px;/', $css);
+        self::assertStringContainsString("@import './studio-bar.css';", (string) file_get_contents(dirname(__DIR__, 3) . '/resources/assets/css/index.css'));
     }
 
     public function testAHostedBoxKeepsItsRowAndHasNoLine(): void
@@ -61,6 +72,8 @@ final class StudioFooterLineTemplateTest extends TestCase
         self::assertStringContainsString("modal.open('tl-studio-models')", $html);
         self::assertStringContainsString('<x-credit', $html);
         self::assertStringNotContainsString('All rights reserved.', $html);
+        self::assertStringNotContainsString('studio-prompt', $html, 'a hosted box keeps its prompt size');
+        self::assertStringNotContainsString('studio-settings-row', $html, 'and its settings size');
     }
 
     public function testTheStudioPagesAskForTheLineAndDropTheirFooter(): void

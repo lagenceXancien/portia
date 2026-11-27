@@ -35,7 +35,7 @@
 {% set cost_chip %}
 {% if (option.billing.usage_mode|default('unpaced') != 'session') %}
 		<template x-if="{{ cost_shown }}">
-			<span class="flex gap-1 items-center text-xs font-semibold text-content-dimmed" :class="{{ shortfall }} ? 'text-failure' : ''" x-tooltip="batchSize() > 1 ? '{{ __(':times times × :formats formats, each priced in its own format')|e('js') }}'.replace(':times', batchTimes).replace(':formats', Math.max(1, chosenFormats().length)) : '{{ __('Minimum credits required to use this model')|e('js') }}'">
+			<span class="flex gap-1 items-center text-xs font-semibold text-content-dimmed" data-studio-cost :class="{{ shortfall }} ? 'text-failure' : ''" x-tooltip="batchSize() > 1 ? '{{ __(':times times × :formats formats, each priced in its own format')|e('js') }}'.replace(':times', batchTimes).replace(':formats', Math.max(1, chosenFormats().length)) : '{{ __('Minimum credits required to use this model')|e('js') }}'">
 				<i class="text-base ti ti-coins"></i>
 				<x-credit data-empty-label="—" :data-value="((value) => value == null || value === '' ? value : Math.ceil(Number(value)))({{ cost|default('generationEstimate()') }})" fraction="false" compact="false" format="{{ __(":count credits") }}"></x-credit>
 				<template x-if="batchSize() > 1">
@@ -63,7 +63,7 @@
 		</template>
 
 		<div class="bg-main relative p-4 rounded-3xl border border-line has-[[contenteditable]:focus]:shadow-lg has-[[contenteditable]:focus]:shadow-content/10 flex flex-col gap-4 shadow-xs min-h-[7.625rem] transition-all duration-300"{% if attachments|default(false) %} @dragover.prevent @drop.prevent="dropOnReferences($event)"{% endif %}>
-			<div class="overflow-y-auto max-h-36 scrollbar text-content grow cursor-text me-[0.875rem]" @click="$refs.prompt.focus()">
+			<div class="overflow-y-auto max-h-36 scrollbar text-content grow cursor-text me-[0.875rem]{{ footer_on ? ' studio-prompt' : '' }}" @click="$refs.prompt.focus()">
 				<x-composer-input
 					x-ref="prompt"
 					:value="prompt"
@@ -132,7 +132,7 @@
 			   must be allowed to shrink for its own row to wrap (#439: with three pickers, « More options » was cut
 			   at the edge of the box at 1280 px). #}
 			<div class="flex gap-1 items-center cursor-text max-sm:flex-nowrap flex-wrap [&>*]:cursor-auto" @click.self="$refs.prompt.focus()">
-				<div class="flex flex-wrap gap-1 items-center min-w-0 grow max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&>*]:shrink-0" x-data="{ more: false, look() { this.more = this.$el.scrollLeft + this.$el.clientWidth < this.$el.scrollWidth - 2 } }" x-init="$nextTick(() => look())" x-effect="void [adapter?.model?.key, quickParamsList, JSON.stringify(params), referenceItems?.()?.length]; $nextTick(() => look())" @scroll.passive="look()" @resize.window.debounce="look()" @click="$nextTick(() => look())" @click.self="$refs.prompt.focus()">
+				<div class="flex flex-wrap gap-1 items-center min-w-0 grow{{ footer_on ? ' studio-settings-row' : '' }} max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&>*]:shrink-0" x-data="{ more: false, look() { this.more = this.$el.scrollLeft + this.$el.clientWidth < this.$el.scrollWidth - 2 } }" x-init="$nextTick(() => look())" x-effect="void [adapter?.model?.key, quickParamsList, JSON.stringify(params), referenceItems?.()?.length]; $nextTick(() => look())" @scroll.passive="look()" @resize.window.debounce="look()" @click="$nextTick(() => look())" @click.self="$refs.prompt.focus()">
 				{# One « + » for the bar (#648): what is added (the zones), then what frames this creation (the project,
 				   its style, the rendering style). On the Studio's own page the project rows show; a host (Chat, editor,
 				   timeline) files in its own place and gets the zones alone. #}
@@ -199,7 +199,7 @@
 			{# The line under the box (27/11, after a chat composer's): what frames the creation on the left (the « + »,
 			   the project), the copyright in the middle, the model and its cost on the right. The box keeps the
 			   prompt, the settings and the send button. On a phone the copyright steps aside. #}
-			<div class="grid grid-cols-[1fr_auto_1fr] gap-2 items-center px-1 pt-1.5 pb-2 text-xs text-content-dimmed max-sm:grid-cols-[auto_1fr]" data-testid="studio-footer-line">
+			<div class="grid grid-cols-[1fr_auto_1fr] gap-2 items-center px-1 pt-1.5 pb-2 text-content-dimmed studio-footer-line max-sm:grid-cols-[auto_1fr]" data-testid="studio-footer-line">
 				<div class="flex gap-1 items-center min-w-0" data-testid="studio-footer-start">
 					{% if plus_on %}
 						{% include "/snippets/studio-plus-menu.twig" with {project: project|default(false), styles: styles|default(false), plan: plan|default('')} %}

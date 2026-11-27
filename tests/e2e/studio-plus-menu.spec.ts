@@ -92,6 +92,26 @@ test.describe.serial('studio plus menu', () => {
         await expect(page.getByTestId('studio-plus-button')).toHaveCount(1);
         await expect(bar(page).locator('button:has(x-avatar)')).toHaveCount(1);
         await expect(page.locator('footer')).toHaveCount(0);
+        // Sizes (27/11): the prompt in 15 px, the line in 13 px, each icon of the line 24 × 24 with its box.
+        const fontSize = (locator: ReturnType<Page['locator']>) => locator.evaluate(el => getComputedStyle(el).fontSize);
+        expect(await fontSize(bar(page).locator('.composer-input-editable').first()), 'prompt').toBe('15px');
+        expect(await fontSize(line.getByTestId('studio-footer-copyright')), 'copyright').toBe('13px');
+        expect(await fontSize(line.locator('[data-studio-model] span').first()), 'model name').toBe('13px');
+        const icons = [line.getByTestId('studio-plus-button'), line.getByTestId('studio-project-open'), line.locator('[data-studio-model] x-avatar')];
+        if (await line.locator('[data-studio-cost]').count()) {
+            icons.push(line.locator('[data-studio-cost] > i'));
+            expect(await fontSize(line.locator('[data-studio-cost]')), 'cost').toBe('13px');
+        }
+        for (const icon of icons) {
+            const size = (await icon.boundingBox())!;
+            expect([Math.round(size.width), Math.round(size.height)], 'an icon of the line, box included').toEqual([24, 24]);
+        }
+        // The same inside the box: the settings in 13 px, their icons 24 × 24.
+        for (const chip of await rowItems(page)) {
+            expect(await fontSize(chip.locator('span').first()), 'a setting of the box').toBe('13px');
+            const size = (await chip.locator('i').first().boundingBox())!;
+            expect([Math.round(size.width), Math.round(size.height)], 'the icon of a setting, box included').toEqual([24, 24]);
+        }
         // No project-style switch, no Style chip any more: they live in the « + ».
         await expect(bar(page).getByTestId('studio-style-chip')).toHaveCount(0);
         await expect(bar(page).getByRole('button', { name: 'Style', exact: true })).toHaveCount(0);

@@ -1,6 +1,6 @@
 {# The model and the way to change it: the chips row (composer-chips.twig) or the line under a Studio's box. #}
 <template x-if="adapter?.model && !isTemplateLocked()">
-	<button type="button" class="flex gap-1 justify-center items-center px-2 h-8 text-sm font-bold rounded-xl border border-transparent shrink-0 hover:bg-line-dimmed hover:border-line" @click="modal.open('{{ studio_modal_prefix|default('') }}models')">
+	<button type="button" class="flex gap-1 justify-center items-center px-2 h-8 text-sm font-bold rounded-xl border border-transparent shrink-0 hover:bg-line-dimmed hover:border-line" @click="modal.open('{{ studio_modal_prefix|default('') }}models')" data-studio-model>
 		<x-avatar :mask="adapter.model.icon || adapter.model.provider?.icon || adapter.icon" :icon="!adapter.model.icon && !adapter.model.provider?.icon && !adapter.icon ? 'cpu' : null" class="bg-transparent contain avatar-sm"></x-avatar>
 
 		{# A long model name ends in an ellipsis (#648): the row stays one line. #}
