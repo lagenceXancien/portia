@@ -1,4 +1,4 @@
-<nav x-data x-ref="menu" @keydown.escape.window="delete document.documentElement.dataset.mobileMenu">
+<nav x-data x-ref="menu" @keydown.escape.window="delete window.document.documentElement.dataset.mobileMenu">
 	<div class="flex justify-between items-center p-4">
 		<div class="flex gap-4 items-center">
 			<a href="{{ view_namespace == 'admin' ? 'admin' : 'app' }}">
@@ -12,13 +12,13 @@
 
 			{# Theme is chosen on the General settings page now. #}
 
-			<button @click="document.documentElement.dataset.mobileMenu !== 'account' ? document.documentElement.dataset.mobileMenu='account' : delete document.documentElement.dataset.mobileMenu">
+			<button @click="window.document.documentElement.dataset.mobileMenu !== 'account' ? window.document.documentElement.dataset.mobileMenu='account' : delete window.document.documentElement.dataset.mobileMenu">
 				<x-avatar class="w-8 h-8 group-data-[mobile-menu=account]/html:outline-offset-2 group-data-[mobile-menu=account]/html:outline-1 group-data-[mobile-menu=account]/html:outline-line" title="{{ user.first_name ~ " " ~ user.last_name }}" src="{{ user.avatar }}"></x-avatar>
 			</button>
 
 {# In the app the phone bar's « Menu » opens the navigation (lot 2.4): one menu, not two (vague 1, 22/11). #}
 			{% if view_namespace != 'app' %}
-						<button data-testid="mobile-nav-toggle" class="text-content-dimmed group-data-[mobile-menu=nav]/html:text-content ms-2" @click=" document.documentElement.dataset.mobileMenu !=='nav' ? document.documentElement.dataset.mobileMenu='nav' : delete document.documentElement.dataset.mobileMenu">
+						<button data-testid="mobile-nav-toggle" class="text-content-dimmed group-data-[mobile-menu=nav]/html:text-content ms-2" @click=" window.document.documentElement.dataset.mobileMenu !=='nav' ? window.document.documentElement.dataset.mobileMenu='nav' : delete window.document.documentElement.dataset.mobileMenu">
 				<i class="text-2xl ti ti-menu-deep group-data-[mobile-menu=nav]/html:hidden rotate-180 block"></i>
 				<i class="hidden text-2xl ti ti-x group-data-[mobile-menu=nav]/html:inline"></i>
 			</button>
@@ -33,7 +33,7 @@
 		{# The panel covers the phone bar and its « Menu »: it closes itself (review of #534). #}
 		<div class="flex justify-between items-center px-4 pb-2">
 			<span class="text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('button', 'Menu') }}</span>
-			<button type="button" class="grid place-items-center rounded-lg size-9 text-content-dimmed hover:text-content hover:bg-intermediate" aria-label="{{ p__('button', 'Close') }}" data-testid="mobile-nav-close" @click="delete document.documentElement.dataset.mobileMenu">
+			<button type="button" class="grid place-items-center rounded-lg size-9 text-content-dimmed hover:text-content hover:bg-intermediate" aria-label="{{ p__('button', 'Close') }}" data-testid="mobile-nav-close" @click="delete window.document.documentElement.dataset.mobileMenu">
 				<i class="text-xl ti ti-x"></i>
 			</button>
 		</div>
