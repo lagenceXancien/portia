@@ -213,6 +213,18 @@ describe('the hover card, expanded row', () => {
         expect(card(host)).toBeNull();
     });
 
+    it('Escape closes a card opened by the pointer, with the focus elsewhere', async () => {
+        const { host } = await expanded();
+
+        await fire(thumb(host, 'a.png'), 'mouseenter');
+        await settle(250);
+        expect(card(host)).not.toBeNull();
+
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await settle();
+        expect(card(host)).toBeNull();
+    });
+
     it('closes when focus leaves', async () => {
         const { host } = await expanded();
 

@@ -40,7 +40,7 @@
 </template>
 
 <template x-if="referenceItems().length > 0">
-	<div class="shrink-0" @keydown.escape="hideReferenceHover()">
+	<div class="shrink-0" @keydown.escape.window="hideReferenceHover()">
 		<template x-if="!attachmentsExpanded">
 			<button type="button" class="flex relative items-center p-1 rounded-xl transition-all hover:bg-line-dimmed group" @click="attachmentsExpanded = true" @focus="showReferenceHover(referenceItems()[referenceItems().length - 1], $el, 0)" @blur="hideReferenceHover()" @mouseleave="hideReferenceHover()" x-tooltip.raw="{{ __('Images') }}">
 				<template x-for="entry in referenceItems().slice(referenceItems().length > 3 ? -2 : 0)" :key="entry.item.key">
