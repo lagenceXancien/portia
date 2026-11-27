@@ -1746,7 +1746,7 @@ export function modelParamBindings() {
             this.hideReferenceHover();
 
             const gallery = this.referenceGallery();
-            const index = gallery.findIndex(found => found.entry.item === entry.item);
+            const index = gallery.findIndex(found => found.entry.item.key === entry.item.key);
 
             if (index < 0) {
                 return;
