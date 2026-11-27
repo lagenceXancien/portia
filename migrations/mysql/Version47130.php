@@ -13,7 +13,7 @@ use Doctrine\Migrations\AbstractMigration;
  * 0.0045 $/min. A plan that offers an old model offers its replacement. A price already set in the admin
  * and a plan already deciding are left as they are. Both stay off until the admin enables them.
  */
-final class Version46990 extends AbstractMigration
+final class Version47130 extends AbstractMigration
 {
     public const RATES = [
         'scribe_v2' => 0.0672,       // 0.22 $/h
