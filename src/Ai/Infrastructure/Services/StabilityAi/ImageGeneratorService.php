@@ -163,6 +163,17 @@ class ImageGeneratorService implements ImageServiceInterface
             return null;
         }
 
+        // SD Ultra is not an edit model: a library source image (the Edit
+        // action: `source_image_id`, turned into these fields by ImagesApi)
+        // would be dropped and a paid text-to-image run instead.
+        foreach (['source_image_url', 'source_image_object_key'] as $key) {
+            if (($params[$key] ?? '') !== '') {
+                throw new DomainException(
+                    'SD Ultra cannot edit an existing image; attach it as a reference instead.',
+                );
+            }
+        }
+
         $images = $params['images'] ?? [];
         if (!is_array($images)) {
             throw new DomainException('Invalid Stability AI image uploads.');

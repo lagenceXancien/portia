@@ -20645,10 +20645,7 @@
                                 "min": 0,
                                 "max": 1,
                                 "step": "0.05",
-                                "placeholder": "0.5",
-                                "workflows": [
-                                    "image.edit"
-                                ]
+                                "placeholder": "0.5"
                             }
                         ],
                         "product": {
@@ -20662,19 +20659,15 @@
                                 "visual"
                             ],
                             "workflows": [
-                                "image.create",
-                                "image.edit"
+                                "image.create"
                             ],
                             "features": [
-                                "text-to-image",
-                                "image-edit"
+                                "text-to-image"
                             ],
                             "required_inputs": [
                                 "prompt"
                             ],
-                            "optional_inputs": [
-                                "image"
-                            ],
+                            "optional_inputs": [],
                             "badges": []
                         }
                     }
