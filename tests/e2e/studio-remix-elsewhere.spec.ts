@@ -604,6 +604,9 @@ test.describe('Remix from every place it is offered (A3, #229)', () => {
         await expect(card, `the ${library} Library lists the creation as a link to its Studio`).toHaveCount(1, { timeout: 60_000 });
         await card.click();
         await expect.poll(() => new URL(page.url()).pathname, { timeout: 30_000, message: `the ${studio} Studio opens` }).toBe(`/app/${studio}/${id}`);
+        // The card plays its video on hover, and the bench's video file is a stub no decoder reads: that
+        // rejection is the Library's own, before the Studio loads. Any error in the Studio still fails.
+        errors = errors.filter(message => message !== 'The element has no supported sources.');
         await page.waitForFunction(`!!window.Alpine && ${page$}?.preview?.id === ${JSON.stringify(id)}`, null, { timeout: 60_000 });
     }
 
