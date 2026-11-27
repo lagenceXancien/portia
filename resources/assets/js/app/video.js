@@ -804,6 +804,24 @@ export function videoView() {
             return notices;
         },
 
+        /**
+         * The uploads that leave, per input, and the count of key frames: what the price reads, as
+         * CostCalculator::referenceExtra reads the request (#440). The video of the Library leaves by id,
+         * which the server does not price as a reference upload either.
+         */
+        sentReferenceFiles() {
+            const plan = this.referencePlan();
+            const media = {};
+
+            for (const [zone, { sent }] of Object.entries(plan)) {
+                if (zone.startsWith('media:')) {
+                    media[zone.slice('media:'.length)] = sent.filter(item => !item.isSourceVideo).map(item => item.file);
+                }
+            }
+
+            return { media, frames: plan.frames?.sent.length || 0 };
+        },
+
         /** Whether the video from the Library is sent: as the video to edit, or moved to a reference video. */
         sourceVideoSent() {
             return this.sourceVideoInUse()

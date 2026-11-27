@@ -1310,9 +1310,13 @@ export function modelParamBindings() {
         /** One run. The model's own image count is not offered: a batch is the count (studio-batch.js). */
         runEstimate(params) {
             const model = this.adapter?.model;
+            // The video studio prices what leaves, the files moved to another zone included (#440).
+            const { media, frames } = typeof this.sentReferenceFiles === 'function'
+                ? this.sentReferenceFiles()
+                : { media: this.media, frames: this.frameItems?.length || 0 };
 
             return sourcePriced(model, this.workflow, Number(chosenPrice(model, params) ?? model?.estimation ?? 0), this.sourceSeconds) * imageOutputCount(this.modelConfig())
-                + referenceExtra(model, this.media, this.frameItems?.length || 0, params);
+                + referenceExtra(model, media, frames, params);
         },
 
         /**
