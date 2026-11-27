@@ -1789,6 +1789,17 @@ export function modelParamBindings() {
             return referencePreviewUrl(item?.file);
         },
 
+        /**
+         * Whether the card can draw the reference: a picture or a video, not a
+         * sound or a document, whose object URL in an <img> showed a broken
+         * image. Those get their icon and their name (#450).
+         */
+        referenceItemHasPicture(item) {
+            const type = String(item?.file?.type || '').split('/')[0];
+
+            return !!this.referenceItemUrl(item) && (!type || type === 'image' || type === 'video');
+        },
+
         /** 23/10: a video reference drawn in an <img> showed a broken image. */
         referenceItemIsVideo(item) {
             return String(item?.file?.type || '').startsWith('video/')
