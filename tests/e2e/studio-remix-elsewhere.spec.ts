@@ -593,6 +593,54 @@ test.describe('Remix from every place it is offered (A3, #229)', () => {
         await expectVideoSentAgain(page, '', sent, recipe, frames);
     });
 
+    /**
+     * The Library (« la galerie », #441): its card is a link to the creation's own Studio page. The
+     * Library page is the stack's own, listing only the fixture; the click is a real navigation.
+     */
+    async function openFromLibrary(page: Page, library: 'images' | 'videos', studio: 'imagine' | 'video', id: string) {
+        const response = await page.goto(`/app/library/${library}`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
+        expect(response?.status(), `GET /app/library/${library} serves the Library`).toBeLessThan(400);
+        const card = page.locator(`a[href="app/${studio}/${id}"]`);
+        await expect(card, `the ${library} Library lists the creation as a link to its Studio`).toHaveCount(1, { timeout: 60_000 });
+        await card.click();
+        await expect.poll(() => new URL(page.url()).pathname, { timeout: 30_000, message: `the ${studio} Studio opens` }).toBe(`/app/${studio}/${id}`);
+        await page.waitForFunction(`!!window.Alpine && ${page$}?.preview?.id === ${JSON.stringify(id)}`, null, { timeout: 60_000 });
+    }
+
+    test('Library, Image: the image opened from the Library remixes like its result page', async ({ page }) => {
+        const recipe = await imageRecipe(page);
+        const item = imageItem(recipe);
+        const sent = await stubbed(page, { images: [item] });
+        await resultPage(page, 'imagine', item);
+
+        await openFromLibrary(page, 'images', 'imagine', IMAGE_ID);
+        expect(await page.evaluate(`Array.isArray(${page$}.images)`), 'it is the Image Studio').toBe(true);
+        // #437: the prompt bar is on the opened creation, the Studio's form is there to remix into.
+        await expect(page.locator('form [contenteditable]').first(), 'the prompt bar is on the opened creation').toBeVisible({ timeout: 20_000 });
+
+        await remix(page);
+        await expectImageRecipe(page, page$, recipe);
+        expect(new URL(page.url()).pathname).toBe('/app/imagine/');
+        await expectImageSentAgain(page, '', sent, recipe);
+    });
+
+    test('Library, Video: the video opened from the Library opens the Video Studio, and remixes there', async ({ page }) => {
+        const recipe = await videoRecipe(page);
+        const frames = await framesFor(page, page$, recipe);
+        const item = videoItemFor(recipe, frames);
+        const sent = await stubbed(page, { videos: [item] });
+        await resultPage(page, 'video', item);
+
+        await openFromLibrary(page, 'videos', 'video', VIDEO_ID);
+        expect(await page.evaluate(`Array.isArray(${page$}.frameItems)`), 'it is the Video Studio').toBe(true);
+        await expect(page.locator('form [contenteditable]').first(), 'the prompt bar is on the opened creation').toBeVisible({ timeout: 20_000 });
+
+        await remix(page);
+        await expectVideoRecipe(page, page$, recipe, frames);
+        expect(new URL(page.url()).pathname).toBe('/app/video/');
+        await expectVideoSentAgain(page, '', sent, recipe, frames);
+    });
+
     test('document editor, image: Remix from the card\'s menu fills the Image Studio of the page', async ({ page }) => {
         const recipe = await imageRecipe(page);
         const item = imageItem(recipe);
