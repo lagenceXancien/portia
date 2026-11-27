@@ -303,6 +303,8 @@ describe('a click opens the viewer on the whole set, in send order', () => {
 
         expect(studio.referenceGallery().map(found => found.options.name)).toEqual(['a.png', 'b.png', 'c.png']);
 
+        await fire(thumb(host, 'a.png'), 'focus');
+        expect(card(host)).not.toBeNull();
         thumb(host, 'a.png').click();
         await settle();
         expect(titles(viewerEl)).toBe('a.png');
@@ -334,15 +336,16 @@ describe('a click opens the viewer on the whole set, in send order', () => {
 
     it('a reference the viewer cannot show does not shift the index', async () => {
         const { host, studio, viewerEl } = await mount('imagine', imageServices(4));
-        studio.images = [png('a.png'), new File(['x'], 'notes.pdf', { type: 'application/pdf' }), png('c.png')];
+        studio.images = [new File(['x'], 'notes.pdf', { type: 'application/pdf' }), png('a.png'), png('c.png')];
         studio.attachmentsExpanded = true;
         await settle();
 
-        thumb(host, 'c.png').click();
+        thumb(host, 'a.png').click();
         await settle();
 
         expect(viewer.items).toHaveLength(2);
-        expect(titles(viewerEl)).toBe('c.png');
+        expect(viewer.index).toBe(0);
+        expect(titles(viewerEl)).toBe('a.png');
     });
 
 });
