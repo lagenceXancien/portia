@@ -32,12 +32,12 @@
 	<form @submit.prevent="{% if prompt_tools_on %}clearPromptUndo(); {% endif %}{{ plan_enabled ? submit : '' }}">
 		{# The tool (#439, Yves 27/11): a row of tabs over the box, no longer a chip in it -- what the next
 		   generation does, which narrows the models. selectWorkflow() stays its only source; on a phone the
-		   row slides sideways. #}
+		   row slides sideways. Small text, a short gap under it (27/11): the row must not cost the box its room. #}
 		<template x-if="visibleWorkflowTabs().length > 1 && !isTemplateLocked()">
-			<div class="flex overflow-x-auto gap-1 items-center px-1 mb-2 [scrollbar-width:none]" role="tablist" aria-label="{{ __('Tool') }}" data-testid="studio-tools-row">
+			<div class="flex overflow-x-auto gap-0.5 items-center px-1 mb-1 [scrollbar-width:none]" role="tablist" aria-label="{{ __('Tool') }}" data-testid="studio-tools-row">
 				<template x-for="tab in visibleWorkflowTabs()" :key="tab.key">
-					<button type="button" role="tab" class="flex gap-1.5 items-center px-3 h-8 text-sm whitespace-nowrap rounded-xl border transition-colors shrink-0" :class="workflow === tab.key ? 'bg-main border-line text-content font-medium shadow-xs' : 'border-transparent text-content-dimmed hover:text-content hover:bg-line-dimmed'" :aria-selected="workflow === tab.key" @click="selectWorkflow(tab.key)">
-						<i class="text-base ti" :class="tab.icon"></i>
+					<button type="button" role="tab" class="flex gap-1 items-center px-2.5 h-7 text-xs whitespace-nowrap rounded-lg border transition-colors shrink-0" :class="workflow === tab.key ? 'bg-main border-line text-content font-medium shadow-xs' : 'border-transparent text-content-dimmed hover:text-content hover:bg-line-dimmed'" :aria-selected="workflow === tab.key" @click="selectWorkflow(tab.key)">
+						<i class="text-sm ti" :class="tab.icon"></i>
 						<span x-text="tab.label"></span>
 					</button>
 				</template>
