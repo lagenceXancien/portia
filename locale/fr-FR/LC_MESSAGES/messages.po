@@ -53922,3 +53922,64 @@ msgstr "Accès au dossier"
 
 msgid "Authorize « :name »"
 msgstr "Autoriser « :name »"
+
+#: resources/views/snippets/creation-compare.twig
+msgid "1 creation picked to compare"
+msgstr "1 création choisie pour comparer"
+
+#: resources/views/snippets/creation-compare.twig
+msgid "2 creations picked to compare"
+msgstr "2 créations choisies pour comparer"
+
+#: resources/views/snippets/creation-compare.twig resources/views/snippets/creation-compare-row.twig
+msgctxt "button"
+msgid "Compare"
+msgstr "Comparer"
+
+#: resources/views/snippets/creation-compare.twig
+msgctxt "heading"
+msgid "Compare"
+msgstr "Comparer"
+
+#: resources/views/snippets/creation-compare.twig
+msgctxt "button"
+msgid "Clear the comparison"
+msgstr "Vider la comparaison"
+
+#: resources/views/snippets/creation-compare.twig
+msgctxt "button"
+msgid "Close the comparison"
+msgstr "Fermer la comparaison"
+
+#: resources/views/snippets/creation-compare.twig
+msgid "← → move both sides, Tab changes the active side, Escape closes."
+msgstr "← → font avancer les deux côtés, Tab change de côté actif, Échap ferme."
+
+#: resources/views/snippets/creation-compare.twig
+msgid "Left creation"
+msgstr "Création de gauche"
+
+#: resources/views/snippets/creation-compare.twig
+msgid "Right creation"
+msgstr "Création de droite"
+
+#: resources/views/snippets/creation-compare.twig
+msgid ":position of :total"
+msgstr ":position sur :total"
+
+#: resources/views/snippets/creation-compare.twig
+msgctxt "button"
+msgid "Previous"
+msgstr "Précédent"
+
+#: resources/views/snippets/creation-compare-pick.twig
+msgid "Pick to compare"
+msgstr "Choisir pour comparer"
+
+#: resources/assets/js/app/creation-compare.js
+msgid "Pick two creations of the same type to compare them."
+msgstr "Choisissez deux créations du même type pour les comparer."
+
+#: resources/assets/js/app/creation-compare.js
+msgid "Only images can be compared for now."
+msgstr "Seules les images se comparent pour l'instant."

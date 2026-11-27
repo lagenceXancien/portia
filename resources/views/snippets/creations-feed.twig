@@ -55,6 +55,7 @@
 
 	{# Under the filter rather than at the window's foot, where the prompt bar is. #}
 	{% include "/snippets/montage-pick-bar.twig" with {place: 'sticky top-2 self-center'} %}
+	{% include "/snippets/creation-compare.twig" %}
 
 	<template x-if="!creationsLoading && creationsLoaded && creations.length === 0">
 		<p class="py-20 text-center text-content-dimmed" x-text="creationsQuery.trim() ? '{{ __('No creations match this search.')|e('js') }}' : '{{ __('Your creations will appear here.')|e('js') }}'"></p>
@@ -91,6 +92,8 @@
 					<template x-if="row.items.length > 1">
 						<span class="badge" x-text="'{{ __(':count creations')|e('js') }}'.replace(':count', row.items.length)"></span>
 					</template>
+
+					{% include "/snippets/creation-compare-row.twig" %}
 
 					<template x-if="row.items.some(item => $itemState.inFlight(item.state))">
 						<span class="text-xs text-content-dimmed shimmer">{{ __('Generating...') }}</span>
@@ -152,6 +155,7 @@
 									</button>
 
 									{% include "snippets/montage-pick.twig" with {id: "item.id", ready: "['image', 'video'].includes(item.object) && item.output_file && $itemState.success(item.state)"} %}
+									{% include "snippets/creation-compare-pick.twig" with {item: "item", ready: "item.object === 'image' && item.output_file && $itemState.success(item.state)"} %}
 
 									{# The library tiles' own hover control (V5). #}
 									<template x-if="!$itemState.inFlight(item.state)">

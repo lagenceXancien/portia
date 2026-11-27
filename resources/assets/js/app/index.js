@@ -27,6 +27,7 @@ import { processSheetCard, processSheetPane } from './process-sheet.js';
 import { workflowCard } from './process-runs.js';
 import { waitingStore } from './chat-home.js';
 import { montageFrom, montagePick } from './montage.js';
+import { creationCompare } from './creation-compare.js';
 import { studioProjectStore } from './studio-project.js';
 import { sharePointSources, sharePointSourcePicker } from './sharepoint-sources.js';
 import { axBrainSettings } from './ax-brain.js';
@@ -361,6 +362,7 @@ async function bootstrap() {
     Alpine.data('workflowCard', workflowCard);
     Alpine.data('savoirFaireList', savoirFaireList);
     montagePick();
+    creationCompare();
     Alpine.start();
     window.Alpine = Alpine;
     // Markup fetched later (the floating chat, 23/11): its on-demand components load first, then it goes in.
