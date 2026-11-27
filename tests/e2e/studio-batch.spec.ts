@@ -159,7 +159,9 @@ test.describe.serial('studio batch', () => {
         expect(box && box.y + box.height).toBeLessThanOrEqual(900);
         await page.screenshot({ path: path.join(outputDir, '06-arrows-desktop.png') });
         await picture.click();
-        await expect(page.locator('x-preview.open')).toBeVisible();
+        // The viewer loads on its first opening; the bench's single php -S queues its file behind the
+        // studio's own calls (6 s each seen on 27/11), so the 5 s default gave up before it came.
+        await expect(page.locator('x-preview.open')).toBeVisible({ timeout: 30_000 });
         await page.screenshot({ path: path.join(outputDir, '07-viewer-desktop.png') });
 
         // Zoom as far as one wants (28/10), and the page behind keeps still.
