@@ -92,7 +92,12 @@
 					<canvas is="x-orb" data-state="composing" data-size="64"></canvas>
 
 					<div class="flex flex-col gap-1">
-						<h1>{{ p__('heading', 'Generating image...') }}</h1>
+						{# Remix next to the status, visible without scrolling (recette 02/11). #}
+						<div class="flex flex-wrap gap-2 justify-between items-center">
+							<h1>{{ p__('heading', 'Generating image...') }}</h1>
+
+							{% include "/snippets/remix-button.twig" with {remix_tooltip: __('Reuse this prompt, model and settings')} %}
+						</div>
 
 						<template x-if="!preview.progress">
 							<p class="text-lg font-light text-content-dimmed">
@@ -124,6 +129,7 @@
 
 					{% include "/snippets/generation-actions.twig" with {
 						align: 'start',
+						remix: false,
 						new_tooltip: __('Generate a new image from scratch'),
 						remix_tooltip: __('Reuse this prompt, model and settings')
 					} %}
@@ -132,6 +138,11 @@
 
 			<template x-if="preview && !isProcessing && $itemState.terminal(preview.state)">
 				<div class="flex flex-col gap-4">
+					{# Above the result, visible without scrolling (recette 02/11). #}
+					<div class="flex flex-wrap gap-2 justify-end items-center px-4">
+						{% include "/snippets/remix-button.twig" with {remix_tooltip: __('Reuse this prompt, model and settings')} %}
+					</div>
+
 					<template x-if="$itemState.failed(preview.state)">
 						<div class="flex flex-col gap-4 pt-20">
 							<div class="size-16 flex items-center justify-center text-content-dimmed">
@@ -237,6 +248,7 @@
 
 						{% include "/snippets/generation-actions.twig" with {
 							align: 'start',
+							remix: false,
 							edit_with_prompt: true,
 							animate: true,
 							feedback: true,

@@ -1,0 +1,11 @@
+{#
+	The Remix button. In the action row, and next to a studio's title so it
+	is visible without scrolling (recette 02/11).
+
+	Parameters:
+		remix_tooltip - tooltip of the button
+#}
+<button type="button" class="inline-flex gap-2 items-center px-2.5 py-2 rounded-[10px] border transition-colors cursor-pointer bg-main border-line hover:bg-line-super-dimmed" x-tooltip.raw.html="{{ remix_tooltip }}" @click="actionRemix">
+	<i class="text-xl ti ti-blend-mode"></i>
+	<span class="text-sm font-medium">{{ __('Remix') }}</span>
+</button>
