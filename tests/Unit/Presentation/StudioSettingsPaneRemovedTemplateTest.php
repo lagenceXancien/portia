@@ -95,7 +95,7 @@ final class StudioSettingsPaneRemovedTemplateTest extends TestCase
         $button = $this->buttonOf($html, 'studio-more-options');
         self::assertStringContainsString("modal.open('options')", $button);
         // A chip of the bar like the others (chip_class), and one that works.
-        self::assertStringContainsString('px-2 h-8 text-sm rounded-xl', $button);
+        self::assertStringContainsString('px-2 h-8 text-xs rounded-xl', $button);
         self::assertStringNotContainsString('disabled', $button);
         self::assertStringNotContainsString('size-8', $button);
         // The gear alone, with its tooltip for a name, is gone.
