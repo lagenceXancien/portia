@@ -138,6 +138,11 @@
 		</div>
 	</template>
 
+	{# Kept in a zone this model lacks, while it has others (#255). #}
+	<template x-for="notice in referenceMissingZoneNotices()" :key="notice">
+		<p class="text-xs text-content-dimmed" x-text="notice"></p>
+	</template>
+
 	{# A model with no zone at all while references are kept for another. #}
 	<template x-if="referenceSlots().length === 0 && referenceNotice()">
 		<p class="text-xs text-content-dimmed" x-text="referenceNotice()"></p>

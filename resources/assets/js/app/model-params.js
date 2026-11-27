@@ -79,7 +79,7 @@ export function referenceExtra(model, media = {}, frames = 0, params = {}) {
     return Math.max(0, units - Number(pricing.free || 0)) / Math.max(1, Number(pricing.per || 1)) * rate;
 }
 import { toast } from '../base/toast';
-import { __ } from '../base/translate';
+import { __, n__ } from '../base/translate';
 
 /**
  * Product presentation layer for model parameters.
@@ -849,6 +849,29 @@ export function sendableAttachments(zones = {}, limits = {}) {
     return plan;
 }
 
+/** What a kept reference is: from its file, else from the zone it sits in. */
+export function referenceMediaKind(item, zoneKey = '') {
+    const type = String(item?.file?.type || item?.mime || '').split('/')[0];
+
+    if (type === 'image' || type === 'video') {
+        return type;
+    }
+
+    if (type === 'audio') {
+        return 'sound';
+    }
+
+    if (zoneKey === 'frames' || zoneKey === 'images' || item?.source === 'library-reference') {
+        return 'image';
+    }
+
+    if (/video/i.test(zoneKey)) {
+        return 'video';
+    }
+
+    return /audio|voice|sound|music/i.test(zoneKey) ? 'sound' : 'file';
+}
+
 export function randomSeed(field = {}) {
     const min = Number.isFinite(Number(field.min)) ? Number(field.min) : 0;
     const max = Number.isFinite(Number(field.max)) ? Number(field.max) : 2147483647;
@@ -1553,6 +1576,41 @@ export function modelParamBindings() {
             return this.referenceSlots().length === 0 && kept
                 ? __('This model uses no reference: they are kept for another model.')
                 : '';
+        },
+
+        /**
+         * Kept references in a zone the model lacks, while it has others
+         * (#255): their zone is not shown, so nothing else says they stay
+         * home. One sentence per kind of media, the count in the plural form
+         * of the page's language. A model with no zone at all is
+         * referenceNotice()'s case.
+         */
+        referenceMissingZoneNotices() {
+            if (typeof this.referencePlan !== 'function' || this.referenceSlots().length === 0) {
+                return [];
+            }
+
+            const counts = {};
+
+            for (const [key, zone] of Object.entries(this.referencePlan())) {
+                const input = key.startsWith('media:') ? { key: key.slice(6) } : { key };
+
+                if (zone.present || isMaskReferenceInput(input)) {
+                    continue;
+                }
+
+                for (const item of zone.held.filter(held => !held.isSource)) {
+                    const kind = referenceMediaKind(item, key);
+                    counts[kind] = (counts[kind] || 0) + 1;
+                }
+            }
+
+            return Object.entries(counts).map(([kind, count]) => ({
+                video: () => n__(':n video will not be sent with this model.', ':n videos will not be sent with this model.', count, { ':n': count }),
+                sound: () => n__(':n sound will not be sent with this model.', ':n sounds will not be sent with this model.', count, { ':n': count }),
+                file: () => n__(':n file will not be sent with this model.', ':n files will not be sent with this model.', count, { ':n': count }),
+                image: () => n__(':n image will not be sent with this model.', ':n images will not be sent with this model.', count, { ':n': count }),
+            }[kind]()));
         },
 
         /** What a reference is for: its position, its @tag, or its role. */
