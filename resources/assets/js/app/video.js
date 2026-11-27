@@ -889,6 +889,9 @@ export function videoView() {
                     // placeholders a prompt can address. Only worth a control
                     // where more than one frame fits.
                     orderable: limit > 1,
+                    // The frames loaded here, first in the zone: the arrows reorder them only.
+                    // A file moved in from another zone stays in its own order (#440).
+                    ownCount: items.filter(item => !item.home).length,
                     referenceTag: framesConfig.reference_tag || null,
                     // La tuile d'ajout annonce la frame qu'elle attend : on
                     // ajoute « une image de fin », pas « une image » de plus.
