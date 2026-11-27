@@ -110,4 +110,121 @@ test.describe('Seedance 2.5 edits a video', () => {
         expect(body).not.toMatch(/name="aspect_ratio"/);
         expect(errors).toEqual([]);
     });
+    /**
+     * #440 (recette 02/11, feedback 5): a video and 2 images loaded in « Modifier » with Kling O1 Pro
+     * follow to « Créer » with Seedance 2.5, are sent from there, and are back in their zones.
+     */
+    test('tool switch: the video and the images follow to Créer, are sent, and come back to Modifier', async ({ page }) => {
+        const errors: string[] = [];
+        page.on('pageerror', error => errors.push(error.message));
+
+        const sent: string[] = [];
+        await page.route('**/api/ai/videos', async route => {
+            sent.push(route.request().postDataBuffer()?.toString('latin1') || '');
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify({
+                    id: CREATION_ID, object: 'video', state: 1, params: { prompt: 'Make the sky stormy' },
+                    output_file: null, cover_image: null, created_at: new Date().toISOString(),
+                }),
+            });
+        });
+        await page.route(`**/api/library/videos/${CREATION_ID}`, route => route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+                id: CREATION_ID, object: 'video', state: 3, params: { prompt: 'Make the sky stormy' }, meta: {},
+                input_files: [], output_file: null, cover_image: null, created_at: new Date().toISOString(),
+            }),
+        }));
+        await page.route(`**/api/generation-feedback/${CREATION_ID}`, route => route.fulfill({
+            status: 200, contentType: 'application/json', body: JSON.stringify({ feedback: null }),
+        }));
+
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await studio(page);
+
+        const use = async (workflow: string, key: string) => {
+            await page.evaluate(`${data}.selectWorkflow('${workflow}')`);
+            await page.evaluate(`${data}.selectModel('${key}', { keepWorkflow: true })`);
+            await page.waitForTimeout(300);
+            expect(await page.evaluate(`${data}.workflow`)).toBe(workflow);
+            expect(await page.evaluate(`${data}.adapter?.model?.key`)).toBe(key);
+        };
+        const zones = () => page.evaluate(`${data}.referenceSlots().filter(slot => slot.items.length).map(slot => ({
+            key: slot.key, sent: slot.items.filter(item => !item.held).map(item => item.name), held: slot.items.filter(item => item.held).length,
+        }))`);
+        const submit = async () => {
+            await expect.poll(() => page.evaluate(`${data}.isProcessing`), { timeout: 20_000 }).toBe(false);
+            const before = sent.length;
+            await page.evaluate(`${data}.submit()`);
+            await expect.poll(() => sent.length, { timeout: 20_000 }).toBe(before + 1);
+
+            return sent[before];
+        };
+        /** The file names a multipart field carries, in order. */
+        const files = (body: string, field: string) => [...body.matchAll(/name="([^"]+)"; filename="([^"]*)"/g)]
+            .filter(match => match[1] === field)
+            .map(match => match[2]);
+
+        await use('video.edit', 'fal-ai/kling-video/o1/image-to-video');
+
+        // Loaded the way a user does: through the zones' file fields.
+        await page.setInputFiles('[id="reference-input-media:video"]', { name: 'clip.mp4', mimeType: 'video/mp4', buffer: Buffer.from('video') });
+        await page.setInputFiles('[id="reference-input-media:references_v2v"]', [
+            { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('a') },
+            { name: 'b.png', mimeType: 'image/png', buffer: Buffer.from('b') },
+        ]);
+        await expect(async () => {
+            if (await page.evaluate(`${data}.prompt`) !== 'Make the sky stormy') {
+                await page.evaluate(`${data}.prompt = null`);
+                await page.locator('form [contenteditable]').first().click();
+                await page.keyboard.type('Make the sky stormy');
+            }
+            expect(await page.evaluate(`${data}.prompt`)).toBe('Make the sky stormy');
+        }).toPass({ timeout: 20_000 });
+        expect(await zones()).toEqual([
+            { key: 'media:video', sent: ['clip.mp4'], held: 0 },
+            { key: 'media:references_v2v', sent: ['a.png', 'b.png'], held: 0 },
+        ]);
+
+        // « Créer » with Seedance 2.5: the images are key frames, the video a reference video.
+        await use('video.create', 'bytedance/seedance-2.5');
+        expect(await zones()).toEqual([
+            { key: 'frames', sent: ['a.png', 'b.png'], held: 0 },
+            { key: 'media:reference_videos', sent: ['clip.mp4'], held: 0 },
+        ]);
+        expect(await page.evaluate(`${data}.referenceMovedNotices()`)).toEqual([
+            '2 images are used in “Images de référence”.',
+            '1 video is used in “Vidéos de référence”.',
+        ]);
+        expect(await page.evaluate(`${data}.referenceMissingZoneNotices()`)).toEqual([]);
+        expect(await page.evaluate(`${data}.prompt`)).toBe('Make the sky stormy');
+
+        const create = await submit();
+        expect(create).toMatch(/name="model"\r\n\r\nbytedance\/seedance-2\.5\r\n/);
+        expect(create).toMatch(/name="prompt"\r\n\r\nMake the sky stormy\r\n/);
+        expect(files(create, 'frames[]')).toEqual(['a.png', 'b.png']);
+        expect(files(create, 'media_reference_videos[]')).toEqual(['clip.mp4']);
+        expect(files(create, 'media_video[]')).toEqual([]);
+        expect(create).not.toMatch(/name="source_video_id"/);
+
+        // Back in « Modifier »: everything is in its first place, and sent from there.
+        await use('video.edit', 'fal-ai/kling-video/o1/image-to-video');
+        expect(await zones()).toEqual([
+            { key: 'media:video', sent: ['clip.mp4'], held: 0 },
+            { key: 'media:references_v2v', sent: ['a.png', 'b.png'], held: 0 },
+        ]);
+        expect(await page.evaluate(`${data}.frameItems.length`)).toBe(0);
+        expect(await page.evaluate(`${data}.prompt`)).toBe('Make the sky stormy');
+
+        const edit = await submit();
+        expect(edit).toMatch(/name="model"\r\n\r\nfal-ai\/kling-video\/o1\/image-to-video\r\n/);
+        expect(edit).toMatch(/name="prompt"\r\n\r\nMake the sky stormy\r\n/);
+        expect(files(edit, 'media_video[]')).toEqual(['clip.mp4']);
+        expect(files(edit, 'media_references_v2v[]')).toEqual(['a.png', 'b.png']);
+        expect(files(edit, 'frames[]')).toEqual([]);
+        expect(errors).toEqual([]);
+    });
 });
