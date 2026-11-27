@@ -120,7 +120,7 @@ describe('a reference the model will not send is bordered in amber', () => {
         expect(held.classList).toContain('opacity-50');
         expect(held.classList).not.toContain('border-line');
 
-        expect(sent.getAttribute('title')).toBe('sent.png');
+        expect(sent.getAttribute('title')).toBe('Reference · sent.png');
         expect(sent.classList).toContain('border-line');
         expect(sent.classList).not.toContain('border-alert');
         expect(sent.classList).not.toContain('opacity-50');
@@ -178,7 +178,7 @@ describe('a reference the model will not send is bordered in amber', () => {
         await settle();
 
         const thumbs = [thumb(host, 'sent.png'), thumb(host, 'held.png')];
-        expect(thumbs.map(el => el.getAttribute('title'))).toEqual(['sent.png', 'held.png']);
+        expect(thumbs.map(el => el.getAttribute('title'))).toEqual(['Reference · sent.png', 'Reference · held.png']);
         thumbs.forEach(el => expect(el.classList).not.toContain('border-alert'));
     });
 
