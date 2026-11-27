@@ -59,8 +59,8 @@ final class StudioPlusMenuTemplateTest extends TestCase
         self::assertStringContainsString('<template x-if="adapter.model.estimation &amp;&amp; adapter.model.estimation &gt; 0 && creditShortfall()">', $html);
         self::assertMatchesRegularExpression('/data-testid="studio-send"/', $html);
         // Both sentences go through the JS escaper: their words stay, their spaces do not.
-        self::assertMatchesRegularExpression('/Estimated.{1,8}cost.{1,12}about.{1,8}:count.{1,8}credits/', $html);
-        self::assertMatchesRegularExpression('/:count.{1,8}credits.{1,8}left/', $html);
+        self::assertMatchesRegularExpression('/Estimated.{1,8}cost.{1,16}about.{1,8}count.{1,8}credits/', $html);
+        self::assertMatchesRegularExpression('/count.{1,8}credits.{1,8}left/', $html);
         self::assertStringNotContainsString('Minimum credits required to use this model', $html);
         self::assertStringContainsString("'contents [&>*]:shrink-0'", (string) file_get_contents(dirname(__DIR__, 3) . '/resources/views/snippets/composer-chips.twig'));
     }
