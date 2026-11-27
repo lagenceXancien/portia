@@ -47,9 +47,11 @@ try {
   registry.directory[0].models.push({ key: 'avatawork-e2e-agent', name: 'Fournisseur simulé local', type: 'llm', enabled: true });
   // Showcase: one image model to draw the Image studio with, and two video models for the Video studio's
   // Edit tool (Kling O1 Pro beside Seedance 2.5, #444); their keys are dummies and no test lets them call out.
+  // FLUX 3 is the second image model: a Remix can only be seen to bring a model back when the Studio
+  // stands on another one (#441). It comes after Nano Banana Pro, which stays the one the Studio opens on.
   if (process.env.AVATAWORK_E2E_SHOWCASE === '1') {
     const fal = registry.directory.find(service => service.key === 'falai');
-    for (const key of ['fal-ai/nano-banana-pro', 'fal-ai/kling-video/o1/image-to-video', 'bytedance/seedance-2.5']) {
+    for (const key of ['fal-ai/nano-banana-pro', 'blackforestlabs/flux-3/text-to-image', 'fal-ai/kling-video/o1/image-to-video', 'bytedance/seedance-2.5']) {
       const model = fal?.models.find(candidate => candidate.key === key);
       if (model) model.enabled = true;
     }
