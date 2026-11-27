@@ -103,8 +103,9 @@ test.describe.serial('studio batch', () => {
         // Four times.
         await page.getByRole('button', { name: 'Number of times' }).click();
         await page.locator('.menu[data-open="true"]').getByRole('button', { name: '4 times' }).click();
-        await expect(page.getByText('· 8 creations')).toBeVisible();
+        // The count of creations rides on the send button's tooltip since #648 (the cost left the row).
         expect(await page.evaluate(`${data}.batchSize()`)).toBe(8);
+        expect(await page.getByTestId('studio-send').getAttribute('x-tooltip')).toMatch(/8.{1,8}creations/);
 
         // The bench workspace holds one credit: the batch does not start.
         await page.evaluate(`Alpine.store('workspace').total_credit_count = 1`);
