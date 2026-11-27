@@ -850,7 +850,7 @@
                         "negative_prompt": false,
                         "images": {
                             "required": false,
-                            "limit": 10,
+                            "limit": 5,
                             "size": 25600,
                             "mime": [
                                 "image/png",
