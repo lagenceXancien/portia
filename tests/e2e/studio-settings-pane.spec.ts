@@ -48,13 +48,12 @@ async function expectNoPane(page: Page) {
     await expect(page.getByRole('menuitemcheckbox', { name: /Workshop mode|Setup|Réglages|Mode atelier/ })).toHaveCount(0);
 }
 
-/** The chips of the bar, by the key of the setting each one changes. */
+/** The settings chip of the bar (#652): one chip for every picker, its parts keyed by setting. */
 async function chips(page: Page) {
     const keys = await page.evaluate(`${data}.quickParamsList.map(f => f.key)`) as string[];
     const result: Record<string, ReturnType<Page['locator']>> = {};
     for (const key of keys) {
-        const label = await page.evaluate(`${data}.paramName(${data}.quickParamsList.find(f => f.key === ${JSON.stringify(key)}))`) as string;
-        result[key] = page.locator(`form button[aria-label="${label}"]`);
+        result[key] = page.getByTestId('studio-settings-chip').locator(`[data-settings-part="${key}"]`);
     }
     return result;
 }
@@ -80,14 +79,17 @@ async function expectInView(page: Page, locator: ReturnType<Page['locator']>, { 
     }
 }
 
-/** The first choice of a chip, picked from its menu; returns the value sent. */
-async function pickFirst(page: Page, key: string, chip: ReturnType<Page['locator']>) {
+/** The first choice of a setting, picked in the panel; returns the value sent. */
+async function pickFirst(page: Page, key: string, part: ReturnType<Page['locator']>) {
     const option = await page.evaluate(`${data}.paramOptions(${data}.quickParamsList.find(f => f.key === ${JSON.stringify(key)}))[0]`) as { value: string | number, label: string };
-    await chip.click();
-    await page.locator('.menu[data-open="true"]').getByRole('button', { name: option.label, exact: true }).click();
+    const panel = page.getByTestId('studio-settings-panel');
+    await page.getByTestId('studio-settings-chip').click();
+    await expect(panel).toBeVisible();
+    await panel.getByRole('button', { name: option.label, exact: true }).click();
     await page.keyboard.press('Escape');
-    await page.mouse.click(5, 5);
+    await expect(panel).toBeHidden();
     await expect.poll(() => page.evaluate(`${data}.params[${JSON.stringify(key)}]`)).toBe(option.value);
+    await expect(part).not.toHaveText(await page.evaluate(`${data}.paramName(${data}.quickParamsList.find(f => f.key === ${JSON.stringify(key)}))`) as string);
     return String(option.value);
 }
 
@@ -177,25 +179,17 @@ test.describe.serial('studio settings pane removed', () => {
                 await expectInView(page, chip, { width, height }, `the ${key} chip (${name})`, name === 'desktop');
             }
 
-            // The rest sits behind a labelled « More options », also in the bar (a swipe away on a phone).
-            const more = page.getByTestId('studio-more-options');
-            await expectInView(page, more, { width, height }, `More options (${name})`, name === 'desktop');
-            await expect(more, 'a labelled chip, not a bare gear').toHaveText(/More options|Plus d.options/);
+            // The settings: one chip, a panel anchored on the bar with every picker and the rest (#652).
+            const more = page.getByTestId('studio-settings-chip');
+            await expectInView(page, more, { width, height }, `the settings chip (${name})`, name === 'desktop');
+            await expect(bar(page).getByTestId('studio-more-options')).toHaveCount(0);
             await more.click();
-            await expect(page.getByText('Number of times').first()).toBeVisible();
-            // The window's head stays put while its list scrolls: the cross is where it was.
-            const head = page.getByTestId('studio-options-head');
-            // Measured once the window's opening animation (a slight scale) has settled.
-            const headBefore = await settledBox(page, head);
-            const body = page.getByTestId('studio-options-body');
-            await body.evaluate(node => { node.scrollTop = node.scrollHeight; });
-            await page.waitForTimeout(200);
-            expect(await body.evaluate(node => node.scrollTop), 'the list is long enough to scroll').toBeGreaterThan(0);
-            expect(await settledBox(page, head), 'the head did not move').toEqual(headBefore);
-            await expect(head.getByRole('button').last(), 'the cross is still on screen').toBeInViewport();
-            await page.screenshot({ path: path.join(outputDir, `02-more-options-${name}.png`) });
+            const settingsPanel = page.getByTestId('studio-settings-panel');
+            await expect(settingsPanel).toBeVisible();
+            await expect(settingsPanel.getByText('Number of times').first()).toBeVisible();
+            await page.screenshot({ path: path.join(outputDir, `02-settings-panel-${name}.png`) });
             await page.keyboard.press('Escape');
-            await expect(page.getByText('Number of times').first()).toBeHidden();
+            await expect(settingsPanel).toBeHidden();
 
             // The freed column: the box spans the content, the right panel is off screen.
             // The studio's box, not the first form of the page (the search field of the left bar).
@@ -256,7 +250,7 @@ test.describe.serial('studio settings pane removed', () => {
             for (const [index, [key, chip]] of Object.entries(bar).entries()) {
                 await expectInView(page, chip, { width, height }, `the ${key} chip (${name})`, name === 'desktop');
             }
-            await expectInView(page, page.getByTestId('studio-more-options'), { width, height }, `More options (${name})`, name === 'desktop');
+            await expectInView(page, page.getByTestId('studio-settings-chip'), { width, height }, `the settings chip (${name})`, name === 'desktop');
 
             const chosen: Record<string, string> = {};
             for (const [key, chip] of Object.entries(bar)) {

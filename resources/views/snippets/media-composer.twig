@@ -96,7 +96,7 @@
 							<li class="flex gap-1.5 items-center min-w-0">
 								<i class="text-base ti text-content-dimmed" :class="c.group.icon"></i>
 
-								<button type="button" class="flex gap-1.5 items-center min-w-0 text-start hover:text-content" @click="{{ settings_panel|default(false) ? 'openStudioSettings()' : "modal.open('" ~ studio_modal_prefix|default('') ~ "options')" }}">
+								<button type="button" class="flex gap-1.5 items-center min-w-0 text-start hover:text-content" @click="{% if settings_panel|default(false) %}openStudioSettings(){% else %}modal.open('{{ studio_modal_prefix|default('') }}options'){% endif %}">
 									<span class="text-content-dimmed shrink-0" x-text="c.group.label"></span>
 									<span class="font-medium truncate" x-text="c.option.label"></span>
 								</button>

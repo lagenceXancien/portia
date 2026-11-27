@@ -87,22 +87,21 @@ test.describe.serial('studio batch', () => {
             expect(await page.evaluate(`${data}.prompt`)).toBe('A perfume bottle on black sand');
         }).toPass({ timeout: 20_000 });
 
-        // Two formats from the format chip, whose menu stays open.
-        const chip = page.locator(`form button[aria-label="${await page.evaluate(`${data}.paramName(${data}.formatField())`)}"]`);
-        await chip.click();
-        const menu = page.locator('.menu[data-open="true"]');
+        // Two formats from the settings panel on the bar (#652), which stays open while they add up.
+        await page.getByTestId('studio-settings-chip').click();
+        const panel = page.getByTestId('studio-settings-panel');
+        await expect(panel).toBeVisible();
         for (const value of options) {
             const label = await page.evaluate(`${data}.paramOptions(${data}.formatField()).find(o => o.value == ${JSON.stringify(value)}).label`) as string;
-            await menu.getByRole('button', { name: label, exact: true }).click();
+            await panel.getByRole('button', { name: label, exact: true }).click();
         }
-        await expect(menu).toBeVisible();
+        await expect(panel).toBeVisible();
         await page.screenshot({ path: path.join(outputDir, '01-formats-desktop.png') });
-        await page.keyboard.press('Escape');
-        await page.mouse.click(10, 10);
 
-        // Four times.
-        await page.getByRole('button', { name: 'Number of times' }).click();
-        await page.locator('.menu[data-open="true"]').getByRole('button', { name: '4 times' }).click();
+        // Four times, in the same panel.
+        await panel.getByRole('button', { name: '4×', exact: true }).click();
+        await page.keyboard.press('Escape');
+        await expect(panel).toBeHidden();
         await expect(page.getByText('· 8 creations')).toBeVisible();
         expect(await page.evaluate(`${data}.batchSize()`)).toBe(8);
 
@@ -181,10 +180,10 @@ test.describe.serial('studio batch', () => {
         await next.click();
         await expect.poll(() => page.url()).not.toBe(before);
 
-        // On a phone the same choices sit behind « More options » too (#439: the bar is the only way in).
+        // On a phone the same choices sit in the settings panel too (#652: the bar is the only way in).
         await page.setViewportSize({ width: 412, height: 915 });
         await studio(page);
-        await page.getByTestId('studio-more-options').first().click();
+        await page.getByTestId('studio-settings-chip').first().click();
         await expect(page.getByText('Number of times').first()).toBeVisible();
         await expect(page.getByText('One or more formats').first()).toBeVisible();
         await page.screenshot({ path: path.join(outputDir, '04-settings-phone.png') });

@@ -83,10 +83,9 @@
 	</template>
 
 	{% if settings_panel|default(false) %}
-		{# #652: the settings in one chip and its panel; nothing else of the row can grow with a model's settings. #}
-		<template x-if="!selectedTemplate">
-			{% include "/snippets/studio-settings-panel.twig" with {references: references|default(false), cinema: cinema|default(false), chip_class: chip_class} %}
-		</template>
+		{# #652: the settings in one chip and its panel; nothing else of the row can grow with a model's settings.
+		   Whatever template is chosen: its pinned values and its zones live there (the fields read isTemplateLocked()). #}
+		{% include "/snippets/studio-settings-panel.twig" with {references: references|default(false), cinema: cinema|default(false), chip_class: chip_class} %}
 	{% else %}
 	{# On every screen since the phone row scrolls (vague 3, lot 6): the mockup shows Number and Style there too. #}
 	<template x-if="!selectedTemplate">

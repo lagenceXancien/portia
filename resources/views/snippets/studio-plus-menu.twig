@@ -45,7 +45,7 @@
 
 			{# Every zone full: the options window still shows them, to swap one. #}
 			<li x-show="plusZonesFull()">
-				<button type="button" class="menu-item" role="menuitem" @click="referenceMenuOpen = false; typeof openStudioSettings === 'function' && {{ plus_settings_panel|default(false) ? 'true' : 'false' }} ? openStudioSettings() : modal.open('{{ plus_prefix }}options')" data-testid="studio-plus-full">
+				<button type="button" class="menu-item" role="menuitem" @click="referenceMenuOpen = false; {% if plus_settings_panel %}openStudioSettings(){% else %}modal.open('{{ plus_prefix }}options'){% endif %}" data-testid="studio-plus-full">
 					<i class="text-base ti ti-photo-check" aria-hidden="true"></i>
 					<span class="flex flex-col min-w-0">
 						<span>{{ __('Images') }}</span>

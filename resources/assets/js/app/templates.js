@@ -807,7 +807,7 @@ export const toolTemplates = {
         }
 
         // On a Studio page the settings are a panel on the bar (#652); a hosted box keeps its window.
-        if (typeof this.openStudioSettings === 'function' && this.settingsPanelOpen !== undefined && document.querySelector('[data-testid="studio-settings-panel"]')) {
+        if (this.$root?.querySelector?.('[data-testid="studio-settings-panel"]')) {
             this.openStudioSettings();
         } else {
             window.modal.open('options');

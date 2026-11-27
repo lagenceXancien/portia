@@ -37,11 +37,18 @@ final class StudioSettingsPanelTemplateTest extends TestCase
         self::assertStringNotContainsString('data-testid="studio-more-options"', $html);
         // A click outside closes it unless it lands in a window; Escape closes it; the cinema row opens it.
         self::assertStringContainsString('@click.outside="settingsPanelOutside($event)"', $html);
-        self::assertStringContainsString('@keydown.escape.window="settingsPanelOpen && (settingsPanelOpen = false)"', $html);
         self::assertStringContainsString('@click="openStudioSettings()"', $html);
-        // No chip opens the window any more (the « + »'s full-zones row keeps it as a fallback only).
-        self::assertStringNotContainsString("@click.stop=\"modal.open('options')\"", $html);
-        self::assertStringContainsString("&& true ? openStudioSettings() : modal.open('options')", $html);
+        // Nothing on the page opens the window any more.
+        self::assertStringNotContainsString("modal.open('options')", $html);
+        // The chip and the panel stay whatever template is chosen: outside the template's x-if.
+        $chip = strpos($html, 'data-testid="studio-settings"');
+        $templateIf = strpos($html, '<template x-if="!selectedTemplate">');
+        self::assertNotFalse($chip);
+        self::assertTrue($templateIf === false || $chip < $templateIf, 'the settings chip sits before any !selectedTemplate block');
+        // Focus: Escape asks the handler that leaves a window in front alone; the cross and the chip carry refs.
+        self::assertStringContainsString('@keydown.escape.window="settingsPanelEscape()"', $html);
+        self::assertStringContainsString('x-ref="settingsClose"', $html);
+        self::assertStringContainsString('x-ref="settingsChip"', $html);
     }
 
     public function testTheMusicBarHasThePanelToo(): void
@@ -80,10 +87,12 @@ final class StudioSettingsPanelTemplateTest extends TestCase
     public function testThePlusMenuFullRowOpensThePanelOnAStudioPage(): void
     {
         $withPanel = $this->twig()->render('snippets/studio-plus-menu.twig', ['project' => true, 'plan' => 'imagine', 'settings_panel' => true]);
-        self::assertStringContainsString("typeof openStudioSettings === 'function' && true ? openStudioSettings() : modal.open('options')", $withPanel);
+        self::assertStringContainsString('@click="referenceMenuOpen = false; openStudioSettings()"', $withPanel);
+        self::assertStringNotContainsString("modal.open('options')", $withPanel);
 
         $hosted = $this->twig()->render('snippets/studio-plus-menu.twig', ['plan' => 'imagine', 'studio_modal_prefix' => 'tl-studio-']);
-        self::assertStringContainsString("&& false ? openStudioSettings() : modal.open('tl-studio-options')", $hosted);
+        self::assertStringContainsString("@click=\"referenceMenuOpen = false; modal.open('tl-studio-options')\"", $hosted);
+        self::assertStringNotContainsString('openStudioSettings', $hosted);
     }
 
     /** @param array<string,mixed> $extra */

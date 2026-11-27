@@ -1459,9 +1459,25 @@ export function modelParamBindings() {
         // The settings panel anchored on the bar (#652): open or not.
         settingsPanelOpen: false,
 
-        /** What « More options » and the full-zones row open on a Studio page: the panel. */
+        /** What « More options » and the full-zones row open on a Studio page: the panel, the focus on its close button. */
         openStudioSettings() {
             this.settingsPanelOpen = true;
+            this.$nextTick?.(() => this.$refs?.settingsClose?.focus?.());
+        },
+
+        /** Escape and the cross close it and give the focus back to the chip. */
+        closeStudioSettings() {
+            this.settingsPanelOpen = false;
+            this.$nextTick?.(() => this.$refs?.settingsChip?.focus?.());
+        },
+
+        /** Escape closes the panel, unless a window (library, styles) is in front: that one takes the key. */
+        settingsPanelEscape() {
+            if (!this.settingsPanelOpen || document.querySelector('modal-element.open')) {
+                return;
+            }
+
+            this.closeStudioSettings();
         },
 
         /** A click outside closes the panel, unless it lands in a window the panel opened (library, styles). */

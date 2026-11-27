@@ -376,7 +376,8 @@ describe('the studios explain themselves', () => {
                 .toContain("return this.canSubmit() ? '' : (this.submitBlockers()[0] || '');");
         }
 
-        expect(read('resources/views/snippets/media-composer.twig')).toContain('x-tooltip="{{ shortfall }} || submitHint()"');
+        // #648: the estimate and the credits left ride on the same tooltip, after the blockers.
+        expect(read('resources/views/snippets/media-composer.twig')).toContain('x-tooltip="{{ shortfall }} || submitHint() || {{ cost_hint }}"');
     });
 });
 
@@ -483,7 +484,9 @@ describe('the studios render the shared reference and parameter primitives', () 
             const template = read(studio);
 
             expect(template).toContain('snippets/media-composer.twig');
-            expect(template).toContain('snippets/studio-options-modal.twig');
+            // #652: the settings are a panel on the bar, the page has no options window.
+            expect(template).toContain('settings_panel: true');
+            expect(template).not.toContain('snippets/studio-options-modal.twig');
             expect(template).toContain('snippets/media-library-picker-modal.twig');
             expect(template).toContain('snippets/tool-tab-panes.twig');
         });

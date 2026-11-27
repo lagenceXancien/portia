@@ -151,6 +151,49 @@ describe('the bar\'s settings chip and panel', () => {
         expect(panel.hasAttribute('data-open')).toBe(false);
     });
 
+    it('stays whatever template is chosen, and a template that needs images opens it', async () => {
+        const { studio, chip, panel } = await mount();
+
+        studio.selectedTemplate = { id: 't1', title: 'Mini moi', inputs: { min: 1 } };
+        await Alpine.nextTick();
+        expect(document.querySelector('[data-testid="studio-settings-chip"]'), 'the chip stays with a template').not.toBeNull();
+        expect(document.querySelector('[data-testid="studio-settings-panel"]')).not.toBeNull();
+
+        // A template that needs a photo and has none: the panel opens, not a window the page no longer has.
+        studio.inputsRequired = () => true;
+        studio.inputCount = () => 0;
+        studio.promptForInputs();
+        await Alpine.nextTick();
+        expect(panel.hasAttribute('data-open')).toBe(true);
+        expect(window.modal.open).not.toHaveBeenCalledWith('options');
+        expect(chip.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('moves the focus into the panel and back to the chip, and leaves Escape to a window in front', async () => {
+        const { studio, chip, panel } = await mount();
+
+        chip.click();
+        await Alpine.nextTick();
+        await settle();
+        expect(panel.hasAttribute('data-open')).toBe(true);
+        expect(document.activeElement).toBe(document.querySelector('[data-testid="studio-settings-close"]'));
+
+        // A window in front (the library picker) takes Escape: the panel stays.
+        const modal = document.createElement('modal-element');
+        modal.className = 'open';
+        document.body.appendChild(modal);
+        studio.settingsPanelEscape();
+        await Alpine.nextTick();
+        expect(panel.hasAttribute('data-open')).toBe(true);
+
+        modal.remove();
+        studio.settingsPanelEscape();
+        await Alpine.nextTick();
+        await settle();
+        expect(panel.hasAttribute('data-open')).toBe(false);
+        expect(document.activeElement).toBe(chip);
+    });
+
     it('stays open while a window it opened is in front, closes on any other click outside', async () => {
         const { studio, panel } = await mount();
         studio.openStudioSettings();

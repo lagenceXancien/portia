@@ -19,7 +19,7 @@
 	settingsSummary(), settingsSummaryLabel(), settingsBeyondSummary(); and
 	what studio-options-fields.twig expects.
 #}
-<div class="relative shrink-0" @click.outside="settingsPanelOutside($event)" @keydown.escape.window="settingsPanelOpen && (settingsPanelOpen = false)" data-testid="studio-settings">
+<div class="relative shrink-0" @click.outside="settingsPanelOutside($event)" @keydown.escape.window="settingsPanelEscape()" data-testid="studio-settings">
 	{# Anchored, so a phone's scrolling row does not cut it; a panel, not a window: the result stays in view behind it. #}
 	<div class="menu menu-tl peer p-4 w-[26rem] max-w-[calc(100vw-1rem)] max-h-[min(70vh,calc(100dvh-8rem))] overflow-y-auto overscroll-contain whitespace-normal scrollbar" x-anchored :data-open="settingsPanelOpen ? '' : null" role="dialog" aria-label="{{ p__('heading', 'Options') }}" data-testid="studio-settings-panel">
 		<template x-if="adapter">
@@ -35,7 +35,7 @@
 						</template>
 					</div>
 
-					<button type="button" class="flex justify-center items-center rounded-lg size-8 text-content-dimmed hover:bg-intermediate hover:text-content" @click="settingsPanelOpen = false" aria-label="{{ p__('button', 'Close') }}" data-testid="studio-settings-close">
+					<button type="button" class="flex justify-center items-center rounded-lg size-8 text-content-dimmed hover:bg-intermediate hover:text-content" @click="closeStudioSettings()" aria-label="{{ p__('button', 'Close') }}" x-ref="settingsClose" data-testid="studio-settings-close">
 						<i class="text-lg ti ti-x"></i>
 					</button>
 				</div>
@@ -46,7 +46,7 @@
 		</template>
 	</div>
 
-	<button type="button" class="{{ chip_class }} relative max-w-[20rem]" @click="settingsPanelOpen = !settingsPanelOpen" aria-haspopup="dialog" :aria-expanded="settingsPanelOpen ? 'true' : 'false'" :aria-label="settingsSummaryLabel()" data-testid="studio-settings-chip">
+	<button type="button" class="{{ chip_class }} relative max-w-[20rem]" @click="settingsPanelOpen ? closeStudioSettings() : openStudioSettings()" aria-haspopup="dialog" :aria-expanded="settingsPanelOpen ? 'true' : 'false'" :aria-label="settingsSummaryLabel()" x-ref="settingsChip" data-testid="studio-settings-chip">
 		<i class="text-base ti ti-adjustments-horizontal"></i>
 		<span class="flex gap-1 items-center min-w-0 truncate">
 			<template x-for="(part, index) in settingsSummary()" :key="part.key">

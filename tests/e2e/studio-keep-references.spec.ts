@@ -246,9 +246,9 @@ test.describe.serial('studio keeps the references across a model switch (A1, #22
         expect(pileBorder, 'the held border is not the plain one').not.toBe(plainBorder);
         await page.screenshot({ path: path.join(outputDir, '02-one-reference-pile.png') });
 
-        // The options window: the warning, and the same marks on the thumbnails.
-        await page.evaluate(`modal.open('options')`);
-        const options = page.locator('modal-element[name="options"]');
+        // The settings panel on the bar (#652): the warning, and the same marks on the thumbnails.
+        await page.evaluate(`${'Alpine.$data(document.querySelector(\'form [contenteditable]\').closest(\'[x-data]\'))'}.openStudioSettings()`);
+        const options = page.getByTestId('studio-settings-panel');
         await expect(options.getByText(/^(Ce modèle accepte 1 référence : seule la première sera envoyée\.|This model accepts 1 reference: only the first will be sent\.)$/)).toBeVisible();
         const thumbs = options.locator('div.w-28.h-36');
         await expect(thumbs).toHaveCount(4);
@@ -295,12 +295,12 @@ test.describe.serial('studio keeps the references across a model switch (A1, #22
         expect(await heldNames(page), 'none held on FLUX 3').toEqual([]);
         await expect(composer.locator('span.border-alert')).toHaveCount(0);
         await expect(composer.locator('span[role="note"]')).toHaveCount(0);
-        await page.evaluate(`modal.open('options')`);
-        const back = page.locator('modal-element[name="options"] div.w-28.h-36');
+        await page.evaluate(`${'Alpine.$data(document.querySelector(\'form [contenteditable]\').closest(\'[x-data]\'))'}.openStudioSettings()`);
+        const back = page.getByTestId('studio-settings-panel').locator('div.w-28.h-36');
         await expect(back).toHaveCount(4);
         expect(await back.locator('img').evaluateAll(imgs => imgs.map(img => img.getAttribute('alt'))), 'thumbnails in order on FLUX 3').toEqual(NAMES);
-        await expect(page.locator('modal-element[name="options"] div.w-28.h-36.border-alert')).toHaveCount(0);
-        await expect(page.locator('modal-element[name="options"]').getByText(/(seule la première sera envoyée|only the first will be sent)/)).toHaveCount(0);
+        await expect(page.getByTestId('studio-settings-panel').locator('div.w-28.h-36.border-alert')).toHaveCount(0);
+        await expect(page.getByTestId('studio-settings-panel').getByText(/(seule la première sera envoyée|only the first will be sent)/)).toHaveCount(0);
         await page.screenshot({ path: path.join(outputDir, '04-back-on-flux3.png') });
         await page.evaluate(`modal.close()`);
 
