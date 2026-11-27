@@ -382,16 +382,23 @@ final class LibraryItemFavoritesTest extends TestCase
             return array_column(json_decode((string) $handler->handle($request)->getBody(), true)['data'], 'is_favorite', 'id');
         };
 
+        // A plain page carries the flag, read for the whole page in one query (three items, one read).
+        $this->image($workspace, $owner);
+        $this->container->set(
+            LibraryItemFavorites::class,
+            new LibraryItemFavorites(new LibraryItemFavoriteRepository($this->em)),
+        );
+        $this->queries->reset();
+        $all = $call([]);
+        self::assertCount(3, $all);
+        self::assertTrue($all[$starred->getId()->getValue()->toString()]);
+        self::assertFalse($all[$plain->getId()->getValue()->toString()]);
+        self::assertSame(1, $this->queries->count('library_item_favorite'));
+
         self::assertSame(
             [$starred->getId()->getValue()->toString() => true],
             $call(['favorite' => '1'])
         );
-        // A plain page carries the flag, read for the whole page in one query.
-        $this->queries->reset();
-        $all = $call([]);
-        self::assertTrue($all[$starred->getId()->getValue()->toString()]);
-        self::assertFalse($all[$plain->getId()->getValue()->toString()]);
-        self::assertSame(1, $this->queries->count('library_item_favorite'));
     }
 
     public function testTheRepositoryFilterIsOfThisMemberAndThisWorkspace(): void
