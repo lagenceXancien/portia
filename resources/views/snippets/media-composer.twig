@@ -147,16 +147,9 @@
 				</div>
 
 				<div class="flex gap-2 items-center ms-auto shrink-0">
-					{# The cost (#648): a figure alone said little, the balance being on the billing pages only. It now rides
-					   on the send button's tooltip with the credits left, and shows in the row, in red, only when the
-					   batch costs more than the credits left. #}
-					{% set credits_paced = option.billing.usage_mode|default('unpaced') != 'session' %}
-					{% set cost_hint = credits_paced
-						? "((" ~ cost_shown ~ ") ? ['" ~ __('Estimated cost: about :count credits')|e('js') ~ "'.replace(':count', Math.ceil(Number(" ~ cost|default('generationEstimate()') ~ ") || 0))].concat(batchSize() > 1 ? ['" ~ __(':count creations')|e('js') ~ "'.replace(':count', batchSize())] : []).concat($store.workspace?.total_credit_count != null ? ['" ~ __(':count credits left')|e('js') ~ "'.replace(':count', $store.workspace.total_credit_count)] : []).join(' · ') : '')"
-						: "''" %}
-					{% if credits_paced %}
-						<template x-if="{{ cost_shown }} && {{ shortfall }}">
-							<span class="flex gap-1 items-center text-xs font-semibold text-failure" x-tooltip="{{ shortfall }}" data-testid="studio-cost-shortfall">
+					{% if (option.billing.usage_mode|default('unpaced') != 'session') %}
+						<template x-if="{{ cost_shown }}">
+							<span class="flex gap-1 items-center text-xs font-semibold text-content-dimmed" :class="{{ shortfall }} ? 'text-failure' : ''" x-tooltip="batchSize() > 1 ? '{{ __(':times times × :formats formats, each priced in its own format')|e('js') }}'.replace(':times', batchTimes).replace(':formats', Math.max(1, chosenFormats().length)) : '{{ __('Minimum credits required to use this model')|e('js') }}'">
 								<i class="text-base ti ti-coins"></i>
 								<x-credit data-empty-label="—" :data-value="((value) => value == null || value === '' ? value : Math.ceil(Number(value)))({{ cost|default('generationEstimate()') }})" fraction="false" compact="false" format="{{ __(":count credits") }}"></x-credit>
 								<template x-if="batchSize() > 1">
@@ -170,7 +163,7 @@
 						{# Wrapped, because a disabled button receives no pointer
 						   events and so can never show why it is disabled. #}
 						<template x-if="adapter.model.granted">
-							<span class="inline-flex" x-tooltip="{{ shortfall }} || submitHint() || {{ cost_hint }}" data-testid="studio-send">
+							<span class="inline-flex" x-tooltip="{{ shortfall }} || submitHint()">
 								<button type="submit" class="p-0 rounded-xl size-8 button" :disabled="!({{ ready|default('canSubmit()') }}) || {{ busy }} || !!{{ shortfall }}" :processing="{{ busy }}">
 									{% include "/snippets/spinner.twig" %}
 

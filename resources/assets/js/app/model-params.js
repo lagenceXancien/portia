@@ -924,23 +924,6 @@ export function sizeOptionMeta(value) {
     return { label: null, ratio: null };
 }
 
-/** « 16:9 » or « 1024×768 » for a raw ratio or size; null for a named preset, which keeps its label. */
-export function sizeOptionShort(value) {
-    const raw = String(value ?? '').trim();
-
-    if (SIZE_OPTION_META[raw.toLowerCase()]) {
-        return null;
-    }
-
-    if (/^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.test(raw)) {
-        return raw;
-    }
-
-    const pixels = raw.match(/^(\d+)\s*[x×]\s*(\d+)$/i);
-
-    return pixels ? `${pixels[1]}×${pixels[2]}` : null;
-}
-
 function orientationLabel(width, height) {
     if (!width || !height || width === height) {
         return __('Square');
@@ -1474,36 +1457,6 @@ export function modelParamBindings() {
 
             if (value === undefined || value === null || value === '') {
                 return this.paramName(field);
-            }
-
-            return paramValueLabel(field, value) ?? this.paramName(field);
-        },
-
-        /**
-         * The chip's own text (#648, the row stays one line): a ratio or a
-         * size reads as its figures (« 16:9 », « 1024×768 »), several formats
-         * as their count; the full wording stays in the chip's tooltip and
-         * in its menu. A named preset (« Square HD ») keeps its short name.
-         */
-        paramChipLabel(field) {
-            if (this.isFormatField?.(field) && this.chosenFormats().length > 1) {
-                return __(':count formats', { ':count': this.chosenFormats().length });
-            }
-
-            const value = this.params?.[field.key];
-
-            if (value === undefined || value === null || value === '') {
-                return this.paramName(field);
-            }
-
-            const meta = describeModelParam(field);
-
-            if (meta.control === 'size' || meta.control === 'ratio') {
-                const short = sizeOptionShort(value);
-
-                if (short) {
-                    return short;
-                }
             }
 
             return paramValueLabel(field, value) ?? this.paramName(field);

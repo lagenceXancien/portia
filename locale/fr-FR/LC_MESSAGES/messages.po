@@ -52785,9 +52785,6 @@ msgstr "Toutes les zones sont pleines"
 msgid "From the library or your device"
 msgstr "Depuis la bibliothèque ou votre appareil"
 
-msgid ":count formats"
-msgstr ":count formats"
-
 msgid "Tip: type :key to call an Agent"
 msgstr "Astuce : tapez :key pour appeler un Agent"
 

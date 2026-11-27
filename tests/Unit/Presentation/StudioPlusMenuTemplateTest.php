@@ -48,20 +48,8 @@ final class StudioPlusMenuTemplateTest extends TestCase
         self::assertMatchesRegularExpression('/<div class="flex flex-wrap gap-1 items-center min-w-0 grow max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:\[scrollbar-width:none\] max-sm:\[&>\*\]:shrink-0"/', $html);
         // The « › » at the phone row's edge follows a model, a value or a reference changed by code, not only a scroll or a click.
         self::assertStringContainsString('x-effect="void [adapter?.model?.key, quickParamsList, JSON.stringify(params), referenceItems?.()?.length]; $nextTick(() => look())"', $html);
-        self::assertStringContainsString('class="truncate max-w-[10rem]" x-text="adapterDisplayName()"', $html);
-        // The chip shows the short value, its tooltip the full wording; the text and the icons are small.
-        self::assertStringContainsString('class="truncate max-w-[7rem]" x-text="paramChipLabel(f)" :title="paramLabel(f)"', $html);
-        self::assertStringContainsString("h-8 text-xs rounded-xl", $html);
-        self::assertStringNotContainsString('<i class="text-xl ti" :class="paramIcon(f.key)"></i>', $html);
-        // The cost rides on the send button's tooltip with the credits left; in the row only when the credits fall short.
-        self::assertStringContainsString('data-testid="studio-cost-shortfall"', $html);
-        // Twig escapes the attribute; the browser reads it back as `estimation > 0 && creditShortfall()`.
-        self::assertStringContainsString('<template x-if="adapter.model.estimation &amp;&amp; adapter.model.estimation &gt; 0 && creditShortfall()">', $html);
-        self::assertMatchesRegularExpression('/data-testid="studio-send"/', $html);
-        // Both sentences go through the JS escaper: their words stay, their spaces do not.
-        self::assertMatchesRegularExpression('/Estimated.{1,8}cost.{1,16}about.{1,16}count.{1,8}credits/', $html);
-        self::assertMatchesRegularExpression('/count.{1,16}credits.{1,8}left/', $html);
-        self::assertStringNotContainsString('Minimum credits required to use this model', $html);
+        self::assertStringContainsString('class="truncate max-w-[11rem]" x-text="adapterDisplayName()"', $html);
+        self::assertStringContainsString('class="truncate max-w-[9rem]" x-text="paramLabel(f)"', $html);
         self::assertStringContainsString("'contents [&>*]:shrink-0'", (string) file_get_contents(dirname(__DIR__, 3) . '/resources/views/snippets/composer-chips.twig'));
     }
 
