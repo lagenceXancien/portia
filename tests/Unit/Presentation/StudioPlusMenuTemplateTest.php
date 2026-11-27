@@ -44,10 +44,9 @@ final class StudioPlusMenuTemplateTest extends TestCase
         self::assertStringContainsString('reference-input-${slot.key}', $html);
         self::assertStringContainsString('attachmentsExpanded = true', $html);
 
-        // One line on every screen: the row never wraps, it scrolls sideways; the long labels end in an ellipsis.
-        self::assertMatchesRegularExpression('/<div class="flex flex-nowrap gap-1 items-center min-w-0 grow overflow-x-auto \[scrollbar-width:none\] \[&>\*\]:shrink-0"/', $html);
-        self::assertStringNotContainsString('max-sm:flex-nowrap', $html);
-        // The « › » at the row's edge follows a model, a value or a reference changed by code, not only a scroll or a click.
+        // The row wraps from sm up and scrolls on a phone (main, #439); the long labels end in an ellipsis.
+        self::assertMatchesRegularExpression('/<div class="flex flex-wrap gap-1 items-center min-w-0 grow max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:\[scrollbar-width:none\] max-sm:\[&>\*\]:shrink-0"/', $html);
+        // The « › » at the phone row's edge follows a model, a value or a reference changed by code, not only a scroll or a click.
         self::assertStringContainsString('x-effect="void [adapter?.model?.key, quickParamsList, JSON.stringify(params), referenceItems?.()?.length]; $nextTick(() => look())"', $html);
         self::assertStringContainsString('class="truncate max-w-[11rem]" x-text="adapterDisplayName()"', $html);
         self::assertStringContainsString('class="truncate max-w-[9rem]" x-text="paramLabel(f)"', $html);

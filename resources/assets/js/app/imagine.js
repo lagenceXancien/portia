@@ -110,8 +110,8 @@ export function imagineView() {
         query: '',
         workflow: null,
 
-        /** The params surfaced as composer chips, in display order (V5). */
-        quickKeys: ['num_images', 'num_results', 'num_samples', 'size', 'aspect_ratio', 'background', 'quality', 'style_preset'],
+        /** The params surfaced as composer chips, in display order (V5): the count, then format, resolution, quality (#439). */
+        quickKeys: ['num_images', 'num_results', 'num_samples', 'size', 'aspect_ratio', 'resolution', 'quality', 'background', 'style_preset'],
         // Getters: labels are translated when shown, once the catalogue has loaded.
         workflowTabs: [
             { key: 'image.create', get label() { return __('Create'); }, icon: 'ti-photo-spark', get description() { return __('Create an image from a prompt.'); } },

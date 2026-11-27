@@ -91,8 +91,8 @@ final class PromptToolsTemplateTest extends TestCase
         $html = $this->renderComposer('imagine', true, true, ['attachments' => true]);
         $open = strpos($html, '<template x-if="!attachmentsExpanded">');
         self::assertNotFalse($open);
-        // The block runs up to the "more options" arrow that follows it.
-        $close = strpos($html, 'aria-label="More options"', $open);
+        // The block runs up to the scroll arrow that follows it (#439: « More options » is the chip's name).
+        $close = strpos($html, 'data-composer-scroll', $open);
         self::assertNotFalse($close);
         $hidden = substr($html, $open, $close - $open);
 

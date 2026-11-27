@@ -67,8 +67,8 @@ export function videoView() {
         query: '',
         workflow: null,
 
-        /** The params surfaced as composer chips, in display order (V5). */
-        quickKeys: ['aspect_ratio', 'duration'],
+        /** The params surfaced as composer chips, in display order (V5): resolution, format, duration (#439). */
+        quickKeys: ['resolution', 'aspect_ratio', 'duration'],
 
         // Getters: labels are translated when shown, once the catalogue has loaded.
         workflowTabs: [
@@ -107,6 +107,8 @@ export function videoView() {
 
         media: {},
         sourceVideo: null,
+        // The video to edit's length, read by the browser: Seedance 2.5's edit is priced on it (#444).
+        sourceSeconds: null,
         sourceAudio: null,
 
         libraryPicker: {
@@ -180,6 +182,16 @@ export function videoView() {
             this.workflow = this.findInitialWorkflow();
             this.selectModel(this.findModel());
 
+            this.$watch('sourceVideo', (video) => {
+                this.sourceSeconds = null;
+                if (!video?.url) return;
+                const probe = document.createElement('video');
+                probe.preload = 'metadata';
+                probe.onloadedmetadata = () => {
+                    if (this.sourceVideo === video && Number.isFinite(probe.duration)) this.sourceSeconds = probe.duration;
+                };
+                probe.src = video.url;
+            });
             this.$watch('preview', (value) => {
                 if (value) {
                     if (!templates.embedded) this.$store.recents?.upsert(value);
@@ -1828,9 +1840,11 @@ export function videoView() {
                 return;
             }
 
+            // Kling first, as before; Seedance 2.5 (25/11) when the plan gives no Kling O1.
             const adapter = this.preferredWorkflowAdapter('video.edit', [
                 'fal-ai/kling-video/o1/image-to-video',
                 'fal-ai/kling-video/o1/standard/image-to-video',
+                'bytedance/seedance-2.5',
             ]);
 
             if (!adapter) {
