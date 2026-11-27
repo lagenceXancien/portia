@@ -311,7 +311,7 @@ export const toolTemplates = {
         window.preview?.open({ items, index });
     },
 
-    /** The pictures of an image creation, in order; one for any other kind. */
+    /** The pictures of an image creation, in order; none for any other kind. */
     creationImages(item) {
         return item?.object === 'image' ? imageOutputFiles(item) : [];
     },

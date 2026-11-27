@@ -313,6 +313,59 @@ describe('the arrows through a creation with several pictures', () => {
         expect(shown(s)).toBe('a2');
         delete globalThis.document;
     });
+
+    it('lights ‹ › towards the neighbouring creation from the last or first picture', () => {
+        const s = feed('a');
+        s.preview = { ...s.preview, output_file: file('a3') };
+        expect(s.creationStepAvailable(1)).toBe(true);
+
+        const last = feed('c');
+        expect(last.creationStepAvailable(-1)).toBe(true);
+    });
+
+    it('changes only the shown picture: the open creation keeps the rest, the feed its rows', async () => {
+        const s = feed('a');
+        s.preview = { ...s.preview, params: { prompt: 'vase' }, state: 3 };
+
+        await s.stepCreation(1);
+
+        expect(s.preview).toMatchObject({ id: 'a', title: 'a', params: { prompt: 'vase' }, state: 3 });
+        expect(s.preview.output_files.map(f => f.id)).toEqual(['a1', 'a2', 'a3']);
+        expect(s.creations.map(c => c.output_file.id)).toEqual(['a1', 'b1', 'c1']);
+    });
+
+    it('sends the open creation as it is shown to the viewer, not its older row in the feed', () => {
+        const s = feed('b');
+        s.preview = { ...s.preview, output_file: file('b2'), output_files: [file('b1'), file('b2'), file('b3')] };
+        globalThis.window = { preview: { open: vi.fn() } };
+        globalThis.document = { querySelectorAll: () => [] };
+
+        s.viewCreation();
+
+        const { items, index } = window.preview.open.mock.calls[0][0];
+        expect(items.map(item => item.src.split('/').pop())).toEqual(['a1.png', 'a2.png', 'a3.png', 'b1.png', 'b2.png', 'b3.png', 'c1.png', 'c2.png']);
+        expect(index).toBe(4);
+        delete globalThis.window;
+        delete globalThis.document;
+    });
+
+    it('keeps one page per video in the viewer', () => {
+        const s = feed('a');
+        const video = (id) => ({ id, object: 'video', output_file: { id, url: `https://cdn.test/${id}.mp4` }, output_files: [] });
+        s.creations.push(video('v1'), video('v2'));
+        s.preview = s.creations[4];
+        globalThis.window = { preview: { open: vi.fn() } };
+        globalThis.document = { querySelectorAll: () => [] };
+
+        s.viewCreation();
+
+        const { items, index } = window.preview.open.mock.calls[0][0];
+        expect(items.map(item => item.src)).toEqual(['https://cdn.test/v1.mp4', 'https://cdn.test/v2.mp4']);
+        expect(items.every(item => item.type === 'video')).toBe(true);
+        expect(index).toBe(1);
+        delete globalThis.window;
+        delete globalThis.document;
+    });
 });
 
 describe('the page player while leaving it', () => {
