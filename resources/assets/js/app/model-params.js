@@ -1456,6 +1456,57 @@ export function modelParamBindings() {
             return paramValueLabel(field, value) ?? this.paramName(field);
         },
 
+        // The settings panel anchored on the bar (#652): open or not.
+        settingsPanelOpen: false,
+
+        /** What « More options » and the full-zones row open on a Studio page: the panel. */
+        openStudioSettings() {
+            this.settingsPanelOpen = true;
+        },
+
+        /** A click outside closes the panel, unless it lands in a window the panel opened (library, styles). */
+        settingsPanelOutside(event) {
+            if (event?.target?.closest?.('modal-element')) {
+                return;
+            }
+
+            this.settingsPanelOpen = false;
+        },
+
+        /**
+         * The summary chip's parts (#652): each essential picker's value in
+         * short, or its name greyed when nothing is chosen, then the count of
+         * runs where the studio offers it.
+         */
+        settingsSummary() {
+            const parts = (this.quickParamsList || []).map(field => {
+                const value = this.params?.[field.key];
+                const set = value !== undefined && value !== null && value !== '';
+
+                return { key: field.key, text: set ? this.paramChipLabel(field) : this.paramName(field), set };
+            });
+
+            if (this.batchOffered) {
+                parts.push({ key: 'batch', text: `${this.batchTimes}×`, set: this.batchTimes > 1 });
+            }
+
+            return parts;
+        },
+
+        settingsSummaryLabel() {
+            return [__('Options'), ...this.settingsSummary().map(part => part.text)].join(' · ');
+        },
+
+        /** An option set beyond what the chip shows: a rare setting, or the cinema. */
+        settingsBeyondSummary() {
+            const shown = new Set((this.quickParamsList || []).map(field => field.key));
+            const changed = Object.keys(this.params || {}).filter(key => (
+                !shown.has(key) && JSON.stringify(this.params[key]) !== JSON.stringify(this.original?.[key])
+            ));
+
+            return changed.length > 0 || !!this.cinema?.on;
+        },
+
         /**
          * The chip's own text (#648, the row stays one line): a ratio or a
          * size reads as its figures (« 16:9 », « 1024×768 »), several formats

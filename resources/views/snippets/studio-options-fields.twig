@@ -8,7 +8,8 @@
 	  references  true to list the reference zones (referenceSlots())
 	  cinema      true for the cinema section (cinemaBindings())
 #}
-{# A locked template runs on the model its author pinned. #}
+{# A locked template runs on the model its author pinned. The bar's panel (#652) has the model chip beside it: no row. #}
+{% if fields_model is not defined or fields_model %}
 <template x-if="!isTemplateLocked()">
 	<button type="button" class="flex gap-2 items-center w-full box text-start" @click="modal.open('{{ studio_modal_prefix|default('') }}models')">
 		<x-avatar :mask="adapter.model.icon || adapter.model.provider?.icon || adapter.icon" :icon="!adapter.model.icon && !adapter.model.provider?.icon && !adapter.icon ? 'cpu' : null" class="contain avatar-outline"></x-avatar>
@@ -21,6 +22,7 @@
 		<i class="text-base ti ti-caret-up-down-filled ms-auto"></i>
 	</button>
 </template>
+{% endif %}
 
 {# How many times the prompt runs, each run its own creation (studio-batch.js). #}
 <div class="flex flex-col gap-2" x-show="batchOffered">

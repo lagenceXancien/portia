@@ -14,6 +14,9 @@
 	                  wrappers here become `contents`, so the chips flow after the « + » and the pile and the
 	                  row wraps chip by chip, never the whole block under a « + » left alone on its line
 	  tool    false where the tool sits in a row of tabs above the box (media-composer.twig, #439)
+	  settings_panel  true on a Studio page (#652): the pickers, the count and « More options » give way to one
+	                  summary chip and the panel anchored on the bar (studio-settings-panel.twig); references
+	                  and cinema go with it, as the options window took them
 
 	Expects the studio component: adapter, workflow, workflowTabs,
 	visibleWorkflowTabs(), selectWorkflow(), adapterDisplayName(),
@@ -79,6 +82,12 @@
 		</button>
 	</template>
 
+	{% if settings_panel|default(false) %}
+		{# #652: the settings in one chip and its panel; nothing else of the row can grow with a model's settings. #}
+		<template x-if="!selectedTemplate">
+			{% include "/snippets/studio-settings-panel.twig" with {references: references|default(false), cinema: cinema|default(false), chip_class: chip_class} %}
+		</template>
+	{% else %}
 	{# On every screen since the phone row scrolls (vague 3, lot 6): the mockup shows Number and Style there too. #}
 	<template x-if="!selectedTemplate">
 		<div class="{{ chips_inline ? 'contents [&>*]:shrink-0' : 'flex flex-wrap gap-1 items-center max-sm:flex-nowrap' }}">
@@ -202,4 +211,5 @@
 			<i class="absolute -top-0.5 text-sm -end-0.5 ti ti-point-filled text-failure"></i>
 		</template>
 	</button>
+	{% endif %}
 </div>

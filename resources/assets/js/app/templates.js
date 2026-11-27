@@ -806,7 +806,12 @@ export const toolTemplates = {
             return;
         }
 
-        window.modal.open('options');
+        // On a Studio page the settings are a panel on the bar (#652); a hosted box keeps its window.
+        if (typeof this.openStudioSettings === 'function' && this.settingsPanelOpen !== undefined && document.querySelector('[data-testid="studio-settings-panel"]')) {
+            this.openStudioSettings();
+        } else {
+            window.modal.open('options');
+        }
 
         // Still inside the activation from the click that chose the template,
         // so the browser lets us ask for the picker.

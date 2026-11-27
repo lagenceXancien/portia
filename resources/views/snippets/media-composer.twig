@@ -12,6 +12,8 @@
 	  brush       true for the brush button (imagine)
 	  styles      true for the style chip
 	  cinema      true for the list of the cinema settings kept (cinemaBindings())
+	  settings_panel  true on a Studio page (#652): the pickers and « More options » become one summary chip and
+	                  a panel anchored on the bar; the page then has no options window
 
 	Another page that hosts the box (the edit editor, t24) sends it elsewhere:
 	  enter       Alpine expression for Enter in the prompt (default: the studio's enter)
@@ -94,7 +96,7 @@
 							<li class="flex gap-1.5 items-center min-w-0">
 								<i class="text-base ti text-content-dimmed" :class="c.group.icon"></i>
 
-								<button type="button" class="flex gap-1.5 items-center min-w-0 text-start hover:text-content" @click="modal.open('{{ studio_modal_prefix|default('') }}options')">
+								<button type="button" class="flex gap-1.5 items-center min-w-0 text-start hover:text-content" @click="{{ settings_panel|default(false) ? 'openStudioSettings()' : "modal.open('" ~ studio_modal_prefix|default('') ~ "options')" }}">
 									<span class="text-content-dimmed shrink-0" x-text="c.group.label"></span>
 									<span class="font-medium truncate" x-text="c.option.label"></span>
 								</button>
@@ -120,7 +122,7 @@
 				   timeline) files in its own place and gets the zones alone. #}
 				{% set plus_on = attachments|default(false) or project|default(false) %}
 				{% if plus_on %}
-					{% include "/snippets/studio-plus-menu.twig" with {project: project|default(false), styles: styles|default(false), plan: plan|default('')} %}
+					{% include "/snippets/studio-plus-menu.twig" with {project: project|default(false), styles: styles|default(false), plan: plan|default(''), settings_panel: settings_panel|default(false)} %}
 				{% endif %}
 				{% if attachments|default(false) %}
 					{% include "/snippets/composer-attachments.twig" %}
@@ -138,7 +140,7 @@
 				{# The model and its params step aside while the attachments are
 				   opened out: the row needs the width. #}
 				<template x-if="!attachmentsExpanded">
-					{% include "/snippets/composer-chips.twig" with {styles: styles|default(false), tool: false, styles_in_plus: plus_on and styles|default(false), chips_inline: true} %}
+					{% include "/snippets/composer-chips.twig" with {styles: styles|default(false), tool: false, styles_in_plus: plus_on and styles|default(false), chips_inline: true, settings_panel: settings_panel|default(false), references: attachments|default(false), cinema: cinema|default(false)} %}
 				</template>
 					{# More to see on the right (reviews of #557, #560): a « › » at the edge that scrolls the row, gone at its end.
 					   A pointer aid only, out of the accessibility tree: the row scrolls by touch and by focus, and « More

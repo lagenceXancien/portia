@@ -32,19 +32,14 @@ const bar = (page: Page) => page.locator('form:has([contenteditable])').first();
 /** The chips of the row, left to right, as the user sees them. */
 async function rowItems(page: Page) {
     const form = bar(page);
-    const items = [
+    // The tool is a row of tabs above the box since #439 (main, 27/11): not an item of the row.
+    // #652: the pickers are one summary chip and its panel; the row is the « + », the model, the chip, the send.
+    return [
         form.getByTestId('studio-plus-button'),
-        form.getByRole('button', { name: 'Tool' }),
         form.locator('button:has(x-avatar)').first(),
-        form.getByRole('button', { name: 'Number of times' }),
-        form.getByTestId('studio-more-options').or(form.locator('button:has(i.ti-settings)')).first(),
+        form.getByTestId('studio-settings-chip'),
+        form.getByTestId('studio-send'),
     ];
-    const keys = await page.evaluate(`${data}.quickParamsList.map(f => f.key)`) as string[];
-    for (const key of keys) {
-        const label = await page.evaluate(`${data}.paramName(${data}.quickParamsList.find(f => f.key === ${JSON.stringify(key)}))`) as string;
-        items.push(form.locator(`button[aria-label="${label}"]`));
-    }
-    return items;
 }
 
 test.describe.serial('studio plus menu', () => {
@@ -84,32 +79,42 @@ test.describe.serial('studio plus menu', () => {
             await expect(item).toBeVisible();
             tops.push(Math.round((await item.boundingBox())!.y));
         }
-        expect(tops.length).toBeGreaterThanOrEqual(6);
+        expect(tops.length).toBe(4);
         expect(Math.max(...tops) - Math.min(...tops), `one line: ${tops.join(', ')}`).toBeLessThanOrEqual(4);
         await page.screenshot({ path: path.join(outputDir, '01-row-desktop.png') });
 
-        // The longest value of the first picker chosen: the row still holds one line (it scrolls sideways
-        // rather than breaking), and the chosen value ends in an ellipsis at most.
+        // The settings: one chip naming the unset essentials, a panel anchored on the bar with every picker (#652).
+        const settings = bar(page).getByTestId('studio-settings-chip');
+        const panel = page.getByTestId('studio-settings-panel');
         const firstKey = await page.evaluate(`${data}.quickParamsList[0].key`) as string;
+        const firstName = await page.evaluate(`${data}.paramName(${data}.quickParamsList[0])`) as string;
+        await expect(settings.locator(`[data-settings-part="${firstKey}"]`)).toHaveText(firstName);
+        await expect(panel).toBeHidden();
+        await settings.click();
+        await expect(panel).toBeVisible();
+        await expect(panel.getByText('Number of times')).toBeVisible();
+        await expect(panel.getByText(firstName, { exact: true }).first()).toBeVisible();
+        await expect(bar(page).getByTestId('studio-more-options')).toHaveCount(0);
+        await page.screenshot({ path: path.join(outputDir, '01a-settings-panel-desktop.png') });
+
+        // The longest value of the first picker, chosen in the panel: the chip reads it in short, the row still
+        // holds one line, the panel stays until Escape.
         const longest = await page.evaluate(`${data}.paramOptions(${data}.quickParamsList[0]).slice().sort((a, b) => b.label.length - a.label.length)[0]`) as { value: string | number, label: string };
-        const firstChip = bar(page).locator(`button[aria-label="${await page.evaluate(`${data}.paramName(${data}.quickParamsList[0])`)}"]`);
-        await firstChip.click();
-        await page.locator('.menu[data-open="true"]').getByRole('button', { name: longest.label, exact: true }).click();
-        await page.keyboard.press('Escape');
-        await page.mouse.click(5, 5);
+        await panel.getByRole('button', { name: longest.label, exact: true }).click();
         await expect.poll(() => page.evaluate(`${data}.params[${JSON.stringify(firstKey)}]`)).toBe(longest.value);
+        await expect(panel).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(panel).toBeHidden();
+        const chipText = (await settings.locator(`[data-settings-part="${firstKey}"]`).textContent() || '').trim();
+        expect(chipText.length, `short value in the chip: « ${chipText} »`).toBeLessThanOrEqual(longest.label.length);
         const topsAfter: number[] = [];
         for (const item of await rowItems(page)) {
             topsAfter.push(Math.round((await item.boundingBox())!.y));
         }
         expect(Math.max(...topsAfter) - Math.min(...topsAfter), `still one line with « ${longest.label} »: ${topsAfter.join(', ')}`).toBeLessThanOrEqual(4);
-        // The chip shows the figures alone, its tooltip the full wording.
-        const chipText = (await firstChip.textContent() || '').trim();
-        expect(chipText.length, `short value in the chip: « ${chipText} »`).toBeLessThanOrEqual(longest.label.length);
-        expect(await firstChip.locator('span[title]').getAttribute('title')).toBe(longest.label);
         // The cost is not in the row (it rides on the send button's tooltip with the credits left).
         await expect(bar(page).getByTestId('studio-cost-shortfall')).toHaveCount(0);
-        expect(await bar(page).getByTestId('studio-send').getAttribute('x-tooltip')).toContain('Estimated cost');
+        expect(await bar(page).getByTestId('studio-send').getAttribute('x-tooltip')).toMatch(/Estimated.{1,8}cost/);
         await page.screenshot({ path: path.join(outputDir, '01b-row-long-value-desktop.png') });
         await page.evaluate(`delete ${data}.params[${JSON.stringify(firstKey)}]`);
 

@@ -165,7 +165,6 @@
 	</div>
 
 	{% include "/snippets/studio-models-modal.twig" %}
-	{% include "/snippets/studio-options-modal.twig" %}
 	{% include "/snippets/audience.twig" with {ref: 'preview', with_chip: false} %}
 
 	{% include "sections/delete-modal.twig" with {
@@ -184,6 +183,7 @@
 
 		<div class="bg-main">
 			{% include "/snippets/media-composer.twig" with {
+			settings_panel: true,
 				plan: 'composer',
 				submit: 'submit()',
 				placeholder: 'promptPlaceholder()',

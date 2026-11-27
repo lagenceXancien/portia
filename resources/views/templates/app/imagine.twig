@@ -252,7 +252,6 @@
 	{% include "/snippets/image-mask-editor.twig" %}
 
 	{% include "/snippets/studio-models-modal.twig" %}
-	{% include "/snippets/studio-options-modal.twig" with {references: true} %}
 	{% include "/snippets/media-library-picker-modal.twig" with {picker_upload: true} %}
 	{% include "/snippets/generation-feedback-modal.twig" %}
 	{% include "/snippets/studio-styles-modal.twig" %}
@@ -275,6 +274,7 @@
 		{% include "/snippets/template-shelf.twig" %}
 
 		{% include "/snippets/media-composer.twig" with {
+			settings_panel: true,
 			plan: 'imagine',
 			submit: 'submit()',
 			placeholder: 'promptPlaceholder()',

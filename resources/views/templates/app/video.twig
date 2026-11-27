@@ -222,7 +222,6 @@
 	</div>
 
 	{% include "/snippets/studio-models-modal.twig" %}
-	{% include "/snippets/studio-options-modal.twig" with {references: true, cinema: true} %}
 	{% include "/snippets/media-library-picker-modal.twig" with {picker_upload: true} %}
 	{% include "/snippets/generation-feedback-modal.twig" %}
 	{% include "/snippets/studio-styles-modal.twig" %}
@@ -275,6 +274,7 @@
 			</template>
 
 			{% include "/snippets/media-composer.twig" with {
+			settings_panel: true,
 				plan: 'video',
 				submit: 'submit($el)',
 				placeholder: 'promptPlaceholder()',
