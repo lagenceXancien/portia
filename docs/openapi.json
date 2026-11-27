@@ -12013,7 +12013,7 @@
         "/library/{type}/{itemId}/files/{fileId}/content": {
             "get": {
                 "summary": "Download Library File",
-                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "description": "Streams one file of a library item as an attachment. For images and videos, `fileId` is the id of an output file (`output_files[].id` of an image, `output_file.id` of a video; input files and covers answer 404) and the file name is the item's `download_name` (project, title, date and, in an image batch, rank). Same read rights as the item; a creation of another workspace answers 404.",
                 "operationId": "route-dda7f1a6539419f9",
                 "tags": [
                     "Route inventory"
@@ -12031,7 +12031,15 @@
                         "in": "path",
                         "required": true,
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "enum": [
+                                "conversations",
+                                "transcriptions",
+                                "isolated-voices",
+                                "documents",
+                                "images",
+                                "videos"
+                            ]
                         }
                     },
                     {
@@ -27696,6 +27704,13 @@
                     "output_file": {
                         "$ref": "#/components/schemas/ImageFileResource"
                     },
+                    "download_name": {
+                        "description": "File name to download the creation under: project_title_date_rank.ext (project only for members of the workspace, rank only in a batch). Null until an output exists. Follows a rename. Videos carry the same field.",
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "user": {
                         "$ref": "#/components/schemas/UserResource"
                     }
@@ -27709,6 +27724,7 @@
                     "updated_at",
                     "params",
                     "output_file",
+                    "download_name",
                     "user"
                 ],
                 "required": [
@@ -28554,6 +28570,10 @@
                     },
                     "extension": {
                         "type": "string"
+                    },
+                    "download_name": {
+                        "description": "Only on the output files of an image: the file name to download this file under (its rank in the batch included).",
+                        "type": "string"
                     }
                 },
                 "x-apidog-orders": [
@@ -28567,7 +28587,8 @@
                     "width",
                     "height",
                     "blur_hash",
-                    "extension"
+                    "extension",
+                    "download_name"
                 ],
                 "required": [
                     "id",
