@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Presentation\Resources\Api;
 
 use Ai\Domain\Entities\ImageEntity;
-use Ai\Domain\Services\MediaFilename;
 use JsonSerializable;
 use Override;
 use Presentation\Resources\DateTimeResource;
@@ -31,7 +30,7 @@ class ImageResource implements JsonSerializable
         // Only a batch has ranks: image 2 of 4 ends in _2, a single image has none.
         $names = [];
         foreach ($outputs as $index => $file) {
-            $names[$index] = MediaFilename::forItem($i, $file, count($outputs) > 1 ? $index + 1 : null, $viewer);
+            $names[$index] = MediaDownloadName::of($i, $file, count($outputs) > 1 ? $index + 1 : null, $viewer);
         }
 
         return [

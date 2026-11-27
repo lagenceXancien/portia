@@ -33,19 +33,22 @@ final class MediaFilename
      * @param ?UserEntity $viewer Who the name is for. The project part
      *   (a workspace or folder name) is only shown to the workspace's own
      *   people: a creation read across workspaces does not tell whose it is.
+     * @param bool $folderVisible Whether the viewer may open the item's work
+     *   folder: a creation shared on its own does not name the folder it is in.
      */
     public static function forItem(
         AbstractLibraryItemEntity $item,
         AbstractFileEntity $file,
         ?int $rank = null,
         ?UserEntity $viewer = null,
+        bool $folderVisible = false,
     ): string {
-        $inWorkspace = $viewer !== null
-            && $viewer->getCurrentWorkspace()->getId()->equals($item->getWorkspace()->getId());
+        // An account left without a workspace (SET NULL) reads as a stranger.
+        $inWorkspace = $viewer?->getCurrentWorkspace()?->getId()->equals($item->getWorkspace()->getId()) === true;
 
         $project = '';
         if ($inWorkspace) {
-            $folder = $item->getWorkFolder();
+            $folder = $folderVisible ? $item->getWorkFolder() : null;
             $project = $folder !== null && trim($folder->getName()) !== ''
                 ? $folder->getName()
                 : (string) $item->getWorkspace()->getName()->value;

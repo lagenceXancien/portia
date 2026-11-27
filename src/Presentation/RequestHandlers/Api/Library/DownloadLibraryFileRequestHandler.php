@@ -10,7 +10,6 @@ use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Entities\ImageEntity;
 use Ai\Domain\Entities\IsolatedVoiceEntity;
 use Ai\Domain\Entities\VideoEntity;
-use Ai\Domain\Services\MediaFilename;
 use Ai\Domain\Entities\TranscriptionEntity;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Easy\Http\Message\RequestMethod;
@@ -19,6 +18,8 @@ use File\Domain\Entities\AbstractFileEntity;
 use File\Infrastructure\FileService;
 use Presentation\AccessControls\LibraryItemAccessControl;
 use Presentation\AccessControls\Permission;
+use Presentation\AccessControls\WorkFolderAccessControl;
+use Presentation\Resources\Api\MediaDownloadName;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\RequestHandlers\Api\Api;
 use Presentation\Response\PrivateFileResponse;
@@ -40,6 +41,7 @@ final class DownloadLibraryFileRequestHandler extends Api implements
         private Dispatcher $dispatcher,
         private LibraryItemAccessControl $access,
         private FileService $files,
+        private ?WorkFolderAccessControl $folders = null,
     ) {
     }
 
@@ -86,11 +88,12 @@ final class DownloadLibraryFileRequestHandler extends Api implements
 
             return new PrivateFileResponse(
                 $this->files->getFileStream($file),
-                MediaFilename::forItem(
+                MediaDownloadName::of(
                     $item,
                     $file,
                     $item instanceof ImageEntity && count($outputs) > 1 ? $rank + 1 : null,
                     $user,
+                    $this->folders,
                 ),
                 false,
             );

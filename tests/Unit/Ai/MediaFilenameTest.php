@@ -55,9 +55,9 @@ final class MediaFilenameTest extends TestCase
         return new FileEntity(new Storage('local'), new ObjectKey($key), new Url('https://cdn.test/x'), new Size(1));
     }
 
-    private function name(ImageEntity $item, ?int $rank = null, string $key = 'abc/def.png', bool $member = true): string
+    private function name(ImageEntity $item, ?int $rank = null, string $key = 'abc/def.png', bool $member = true, bool $folderVisible = true): string
     {
-        return MediaFilename::forItem($item, $this->file($key), $rank, $member ? $this->user : null);
+        return MediaFilename::forItem($item, $this->file($key), $rank, $member ? $this->user : null, $folderVisible);
     }
 
     public function testTheTitleOfAWorkspaceCreationKeepsItsAccents(): void
@@ -74,6 +74,9 @@ final class MediaFilenameTest extends TestCase
         $image->setWorkFolder(new WorkFolderEntity($this->workspace, WorkFolderType::PROJECT, 'Campagne été', $this->user));
 
         self::assertSame('Campagne-été_Affiche_2026-11-11.png', $this->name($image));
+        // A folder its viewer may not open is not named: the workspace stands in.
+        self::assertSame('Mon-Espace_Affiche_2026-11-11.png', $this->name($image, folderVisible: false));
+        self::assertSame('Mon-Espace_Affiche_2026-11-11.png', MediaFilename::forItem($image, $this->file(), null, $this->user));
     }
 
     public function testWithoutTitleTheFirstWordsOfThePromptAreUsed(): void

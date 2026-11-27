@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Presentation\Resources\Api;
 
 use Ai\Domain\Entities\VideoEntity;
-use Ai\Domain\Services\MediaFilename;
 use JsonSerializable;
 use Override;
 use Presentation\Resources\DateTimeResource;
@@ -50,7 +49,7 @@ class VideoResource implements JsonSerializable
             'output_file' => $v->getOutputFile() ? new FileResource($v->getOutputFile()) : null,
             // No rank: the position of a video in its batch is not recorded.
             'download_name' => $v->getOutputFile()
-                ? MediaFilename::forItem($v, $v->getOutputFile(), null, AccessSerializationContext::viewer())
+                ? MediaDownloadName::of($v, $v->getOutputFile(), null, AccessSerializationContext::viewer())
                 : null,
             'cover_image' => $v->getCoverImage() ? new ImageFileResource($v->getCoverImage()) : null,
             'user' => new UserResource($v->getUser()),
