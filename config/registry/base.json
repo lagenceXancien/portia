@@ -483,6 +483,31 @@
                     ]
                 },
                 {
+                    "type": "transcription",
+                    "key": "gpt-transcribe",
+                    "name": "GPT Transcribe",
+                    "description": "Speech to text, text only (dictation); replaces Whisper",
+                    "modalities": {
+                        "input": [
+                            "audio"
+                        ],
+                        "output": [
+                            "text"
+                        ]
+                    },
+                    "specs": {
+                        "performance": 3,
+                        "speed": 3
+                    },
+                    "rates": [
+                        {
+                            "key": "gpt-transcribe",
+                            "type": null,
+                            "unit": "seconds"
+                        }
+                    ]
+                },
+                {
                     "type": "tts",
                     "key": "tts-1",
                     "name": "TTS 1",
@@ -1536,6 +1561,31 @@
                 }
             ],
             "models": [
+                {
+                    "type": "transcription",
+                    "key": "scribe_v2",
+                    "name": "Scribe v2",
+                    "description": "Meetings and subtitles: tells the speakers apart, times every word",
+                    "modalities": {
+                        "input": [
+                            "audio"
+                        ],
+                        "output": [
+                            "text"
+                        ]
+                    },
+                    "specs": {
+                        "performance": 4,
+                        "speed": 4
+                    },
+                    "rates": [
+                        {
+                            "key": "scribe_v2",
+                            "type": null,
+                            "unit": "seconds"
+                        }
+                    ]
+                },
                 {
                     "type": "tts",
                     "key": "eleven_multilingual_v2",

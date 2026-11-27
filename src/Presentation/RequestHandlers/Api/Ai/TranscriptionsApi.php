@@ -33,6 +33,7 @@ class TranscriptionsApi extends AiServicesApi implements
         private Validator $validator,
         private Dispatcher $dispatcher,
         private ?\Presentation\Services\StudioFeatureGate $features = null,
+        private ?\Ai\Application\Services\ModelGate $gate = null,
         private ?\Presentation\Services\ProjectFiling $filing = null,
     ) {
     }
@@ -57,7 +58,10 @@ class TranscriptionsApi extends AiServicesApi implements
         $file = $request->getUploadedFiles()['file'];
         $payload = (object) ($request->getParsedBody() ?: []);
         // Réunions tells the speakers apart by default (t05, 28/09).
-        $model = trim((string) ($payload->model ?? '')) ?: \Ai\Infrastructure\Services\OpenAi\TranscriptionService::DIARIZE;
+        // Scribe v2 once the admin enables it, the OpenAI model until then (10/11).
+        $model = trim((string) ($payload->model ?? ''))
+            ?: ($this->gate?->firstUsable(...\Ai\Application\Services\AudioTranscriptionService::MEETING_MODELS)->value
+                ?? \Ai\Infrastructure\Services\OpenAi\TranscriptionService::DIARIZE);
 
         $cmd = new GenerateTranscriptionCommand(
             $ws,
