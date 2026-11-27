@@ -707,8 +707,11 @@ export function videoView() {
          * to the first image input shown. The target takes only what its
          * accept list allows, and a Library frame stays home where the zone
          * is files-only. Moved files come after the zone's own ones, so the
-         * limit holds back the moved ones, never the user's own; the video of
-         * the Library comes first, where the server puts it.
+         * limit holds back the moved ones first. The video of the Library is
+         * the exception: it comes first, where the server puts it, and can
+         * hold back the zone's last own file. It never moves to a zone the
+         * card prices per reference: the server would not price a video sent
+         * by id, so it stays held there, with the missing-zone notice.
          *
          * @return {{zones: Object, moved: string[]}} `moved` lists the keys of the items moved.
          */
@@ -759,6 +762,21 @@ export function videoView() {
             // The video of the Library an edit works on, left over by a tool that takes reference videos. It
             // goes first: the server puts it first in the input, whose files follow it.
             if (this.sourceVideo && REFERENCE_VIDEO_WORKFLOWS.includes(this.workflow) && targets.video) {
+                // Priced as referenceExtra() and sourcePriced() see it: the card's reference_pricing, or the input's pricing.
+                const priced = !!(this.activeModelConfig()?.reference_pricing || videoInput.pricing);
+                if (priced) {
+                    zones['source-video'] = [{
+                        key: `source-video:${this.sourceVideo.id}`,
+                        name: this.sourceVideo.title,
+                        url: this.sourceVideo.url,
+                        kind: 'video',
+                        source: 'library',
+                        resource: this.sourceVideo,
+                    }];
+
+                    return { zones, moved };
+                }
+
                 (zones[targets.video.key] = zones[targets.video.key] || []).unshift({
                     key: `source-video:${this.sourceVideo.id}`,
                     name: this.sourceVideo.title,
