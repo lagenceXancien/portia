@@ -40,6 +40,9 @@ const LIBRARY_PICK_ID = '00000000-0000-4000-8000-0000000a3005';
 const IMAGE_PROMPT = 'A3 recipe: a glass perfume bottle on black sand, three references';
 const VIDEO_PROMPT = 'A3 recipe: the bottle turns slowly, two key frames';
 const MUSIC_PROMPT = 'A3 recipe: a slow piano theme over soft rain';
+/** What the recipe asked to leave out: it comes back, and leaves again, with the prompt. */
+const IMAGE_NEGATIVE = 'A3 recipe: no label, no reflection';
+const VIDEO_NEGATIVE = 'A3 recipe: no camera shake';
 
 const FLUX_3 = 'blackforestlabs/flux-3/text-to-image';
 const REFERENCES = ['a3-ref-1.png', 'a3-ref-2.png', 'a3-ref-3.png'];
@@ -93,7 +96,8 @@ function wav(): Buffer {
 }
 
 type Setting = { key: string, value: unknown } | null;
-type Recipe = { model: string, setting: Setting };
+/** `tool`: the tab of the Studio the model belongs to (Create, Edit…), where a Remix leaves the Studio. */
+type Recipe = { model: string, setting: Setting, tool?: string | null };
 
 function keptFile(name: string, slot: string, position: number) {
     return { url: `/e2e-remix/${name}`, meta: { slot, position, name, mime: 'image/png' } };
@@ -103,7 +107,7 @@ function imageItem(recipe: Recipe) {
     return {
         id: IMAGE_ID, object: 'image', state: 3, model: recipe.model, progress: null, title: null,
         params: {
-            prompt: IMAGE_PROMPT, ...(recipe.setting ? { [recipe.setting.key]: recipe.setting.value } : {}),
+            prompt: IMAGE_PROMPT, negative_prompt: IMAGE_NEGATIVE, ...(recipe.setting ? { [recipe.setting.key]: recipe.setting.value } : {}),
             // One of the three was picked from the library: the server kept its
             // file with the others, and its id in the recipe.
             source_image_ids: [LIBRARY_PICK_ID], source_image_targets: ['images'],
@@ -120,7 +124,7 @@ function videoItem(recipe: Recipe) {
     return {
         id: VIDEO_ID, object: 'video', state: 3, model: recipe.model, progress: null, title: null,
         params: {
-            prompt: VIDEO_PROMPT, ...(recipe.setting ? { [recipe.setting.key]: recipe.setting.value } : {}),
+            prompt: VIDEO_PROMPT, negative_prompt: VIDEO_NEGATIVE, ...(recipe.setting ? { [recipe.setting.key]: recipe.setting.value } : {}),
             // The first key frame was picked from the library.
             frame_library_item_ids: [LIBRARY_PICK_ID], frame_library_item_positions: [0],
         },
@@ -287,6 +291,7 @@ function expectSameSetting(request: Sent, recipe: Recipe) {
 async function expectImageSentAgain(page: Page, root: string, sent: Sent[], recipe: Recipe) {
     const request = await generateAgain(page, root, sent, '/api/ai/images');
     expect(request.fields.prompt, 'the same prompt is sent').toEqual([IMAGE_PROMPT]);
+    expect(request.fields.negative_prompt, 'the same negative prompt is sent').toEqual([IMAGE_NEGATIVE]);
     expect(request.fields.model, 'the same model is sent').toEqual([recipe.model]);
     expectSameSetting(request, recipe);
     expect(request.files['images[]'], 'the three references are sent as references, in the order sent').toEqual(REFERENCES);
@@ -298,6 +303,7 @@ async function expectImageSentAgain(page: Page, root: string, sent: Sent[], reci
 async function expectVideoSentAgain(page: Page, root: string, sent: Sent[], recipe: Recipe, frames: string[]) {
     const request = await generateAgain(page, root, sent, '/api/ai/videos');
     expect(request.fields.prompt, 'the same prompt is sent').toEqual([VIDEO_PROMPT]);
+    expect(request.fields.negative_prompt, 'the same negative prompt is sent').toEqual([VIDEO_NEGATIVE]);
     expect(request.fields.model, 'the same model is sent').toEqual([recipe.model]);
     expectSameSetting(request, recipe);
     expect(request.files['frames[]'], 'the key frames are sent as key frames, in the order sent').toEqual(frames);
@@ -363,6 +369,7 @@ async function pickRecipe(page: Page, scope: string, pick: string): Promise<Reci
         const options = field ? studio.paramOptions(field) : [];
         return {
             model: adapter.model.key,
+            tool: studio.findWorkflowForAdapter?.(adapter) || null,
             // The last option: not the default, so it can only come from the recipe.
             setting: field ? { key: field.key, value: options[options.length - 1].value } : null,
         };
@@ -403,7 +410,9 @@ async function expectAnotherModelStanding(page: Page, scope: string, recipe: Rec
 
 async function expectImageRecipe(page: Page, scope: string, recipe: Recipe) {
     await expect.poll(() => page.evaluate(`${scope}.prompt`), { message: 'same prompt' }).toBe(IMAGE_PROMPT);
+    await expect.poll(() => page.evaluate(`${scope}.negativePrompt`), { message: 'same negative prompt' }).toBe(IMAGE_NEGATIVE);
     await expect.poll(() => page.evaluate(`${scope}.adapter?.model?.key`), { message: 'same model' }).toBe(recipe.model);
+    if (recipe.tool) expect(await page.evaluate(`${scope}.workflow`), 'in the tool of that model').toBe(recipe.tool);
     await expect.poll(() => page.evaluate(`${scope}.images.map(file => file.name)`), { message: 'the three references, in the order sent' })
         .toEqual(REFERENCES);
     const setting = recipe.setting;
@@ -416,7 +425,9 @@ async function expectImageRecipe(page: Page, scope: string, recipe: Recipe) {
 
 async function expectVideoRecipe(page: Page, scope: string, recipe: Recipe, frames: string[]) {
     await expect.poll(() => page.evaluate(`${scope}.prompt`), { message: 'same prompt' }).toBe(VIDEO_PROMPT);
+    await expect.poll(() => page.evaluate(`${scope}.negativePrompt`), { message: 'same negative prompt' }).toBe(VIDEO_NEGATIVE);
     await expect.poll(() => page.evaluate(`${scope}.adapter?.model?.key`), { message: 'same model' }).toBe(recipe.model);
+    if (recipe.tool) expect(await page.evaluate(`${scope}.workflow`), 'in the tool of that model').toBe(recipe.tool);
     await expect.poll(() => page.evaluate(`${scope}.frameItems.map(entry => entry.file?.name)`), { message: 'the key frames, in the order sent' })
         .toEqual(frames);
     const setting = recipe.setting;
