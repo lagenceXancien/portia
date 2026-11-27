@@ -174,14 +174,15 @@ final class MediaFilenameTest extends TestCase
 
     public function testAVeryLongMultiByteTitleIsCutOnACharacterAndKeepsDateRankAndExtension(): void
     {
-        $image = $this->image(str_repeat('été à Noël ', 40));
+        // Both parities of the room left, so one of them lands inside a two-byte character.
+        foreach (['é', 'aé', 'été à Noël '] as $unit) {
+            $name = $this->name($this->image(str_repeat($unit, 200)), 3);
 
-        $name = $this->name($image, 3);
-
-        self::assertLessThanOrEqual(120, strlen($name));
-        self::assertTrue(mb_check_encoding($name, 'UTF-8'));
-        self::assertMatchesRegularExpression('/^Mon-Espace_[^_]+_2026-11-11_3\.png$/u', $name);
-        self::assertSame($name, MediaFilename::safe($name));
+            self::assertLessThanOrEqual(120, strlen($name));
+            self::assertTrue(mb_check_encoding($name, 'UTF-8'));
+            self::assertMatchesRegularExpression('/^Mon-Espace_[^_]{20,}_2026-11-11_3\.png$/u', $name);
+            self::assertSame($name, MediaFilename::safe($name));
+        }
     }
 
     public function testAHugeProjectNameCannotCrowdOutTheRest(): void
