@@ -1020,6 +1020,59 @@ final class FalAiPayloadBuilderTest extends TestCase
         self::assertSame('The woman of @Image1 dances like in @Video1', $payload['prompt']);
     }
 
+    public function testSeedance25EditsTheVideoToModifyOnItsReferenceEndpointWithTaskEditing(): void
+    {
+        // #444 (recette 10/11, feedback 12): « Modifier » used to remake the video through « Créer ».
+        // fal has no editing endpoint: reference-to-video with `task: editing` retouches the video given.
+        $card = $this->falAiCard('bytedance/seedance-2.5');
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'Turn the sky to dusk',
+            'source_video_id' => 'generated-video',
+            'source_video_url' => 'https://cdn.test/generated.mp4',
+            'source_video_target' => 'media:video',
+        ]);
+
+        self::assertSame('/bytedance/seedance-2.5/reference-to-video', $endpoint);
+        self::assertSame(['https://cdn.test/generated.mp4'], $payload['video_urls']);
+        self::assertSame('editing', $payload['task']);
+        self::assertSame('Turn the sky to dusk', $payload['prompt']);
+        self::assertArrayNotHasKey('source_video_id', $payload);
+        self::assertArrayNotHasKey('source_video_url', $payload);
+        self::assertArrayNotHasKey('source_video_target', $payload);
+    }
+
+    public function testSeedance25NeverSaysEditingWithoutAVideoToModify(): void
+    {
+        $card = $this->falAiCard('bytedance/seedance-2.5');
+
+        // « Créer » : text-to-video, no task.
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'A lighthouse in a storm',
+            'duration' => '5',
+        ]);
+        self::assertSame('/bytedance/seedance-2.5/text-to-video', $endpoint);
+        self::assertArrayNotHasKey('task', $payload);
+        self::assertSame('5', $payload['duration']);
+
+        // A reference video remakes the video: the reference endpoint, still without task.
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'Dance like @video1',
+            'reference_videos' => ['https://cdn.test/dance.mp4'],
+        ]);
+        self::assertSame('/bytedance/seedance-2.5/reference-to-video', $endpoint);
+        self::assertSame(['https://cdn.test/dance.mp4'], $payload['video_urls']);
+        self::assertArrayNotHasKey('task', $payload);
+
+        // The edit zone targeted but empty: nothing says editing, and no video goes.
+        [, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'Turn the sky to dusk',
+            'source_video_target' => 'media:video',
+        ]);
+        self::assertArrayNotHasKey('task', $payload);
+        self::assertArrayNotHasKey('video_urls', $payload);
+    }
+
     public function testMiniMaxH3RoutesReferencesToReferenceToVideo(): void
     {
         // 09/11: Hailuo H3 and H3 Max take pictures, clips and sounds on their reference-to-video endpoint.
