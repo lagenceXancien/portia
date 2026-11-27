@@ -1259,6 +1259,11 @@ function announcesReferences(params = {}) {
  * Shared Alpine bindings for the Image and Video studios. Spread into the
  * component data object; methods operate on `this.params`.
  */
+const REFERENCE_HOVER_DELAY = 150;
+const REFERENCE_HOVER_WIDTH = 240;
+// See referenceHoverPlaysVideo.
+const REFERENCE_HOVER_PLAYS_VIDEO = false;
+
 export function modelParamBindings() {
     return {
         // The V5 contract (imagine.js / video.js): plain arrays rebuilt by
@@ -1625,11 +1630,89 @@ export function modelParamBindings() {
          * same box (#268). The tooltip keeps line breaks (whitespace-pre-line).
          */
         referenceItemTooltip(entry) {
-            const label = this.referenceItemLabel(entry);
+            const title = this.referenceItemTitle(entry);
 
             return entry.item.held
-                ? [label, __('Not sent'), this.referenceHeldReason(entry.slot)].join('\n')
-                : label;
+                ? [title, __('Not sent'), this.referenceHeldReason(entry.slot)].join('\n')
+                : title;
+        },
+
+        /**
+         * "role · name" ("@image2 · logo.png", "Start frame · file.jpg"): the
+         * name is what tells two references of one role apart (#450). With no
+         * name, or when the name is the role itself, the role alone.
+         */
+        referenceItemTitle(entry) {
+            const role = entry.item.positionTitle || this.referenceItemLabel(entry);
+            const name = String(entry.item.name || '').trim();
+
+            return name && name !== role ? `${role} · ${name}` : role;
+        },
+
+        // The floating card of the reference under the pointer or focus (#450):
+        // { entry, left, bottom } or null. Set referenceHoverBlocked while
+        // something else owns the pointer (a drag, #447): no card then.
+        referenceHover: null,
+        referenceHoverBlocked: false,
+        referenceHoverTimer: null,
+
+        // The ticket's open question: a reference video on hover is a still
+        // image (false) or plays muted (true). The card reads only this.
+        referenceHoverPlaysVideo: REFERENCE_HOVER_PLAYS_VIDEO,
+
+        /** Opens the card on `entry`, above `anchor`, after a short rest. */
+        showReferenceHover(entry, anchor, delay = REFERENCE_HOVER_DELAY) {
+            this.hideReferenceHover();
+
+            if (this.referenceHoverBlocked || !entry || !anchor) {
+                return;
+            }
+
+            const open = () => {
+                const rect = anchor.getBoundingClientRect();
+                const left = Math.min(
+                    Math.max(8, rect.left + rect.width / 2 - REFERENCE_HOVER_WIDTH / 2),
+                    Math.max(8, window.innerWidth - REFERENCE_HOVER_WIDTH - 8),
+                );
+
+                this.referenceHover = { entry, left, bottom: window.innerHeight - rect.top + 8 };
+            };
+
+            if (delay > 0) {
+                this.referenceHoverTimer = setTimeout(open, delay);
+            } else {
+                open();
+            }
+        },
+
+        hideReferenceHover() {
+            clearTimeout(this.referenceHoverTimer);
+            this.referenceHoverTimer = null;
+            this.referenceHover = null;
+        },
+
+        /** Every reference in send order, with what the viewer shows for it. */
+        referenceGallery() {
+            return this.referenceItems()
+                .map(entry => ({ entry, options: this.referenceViewerItem(entry) }))
+                .filter(({ options }) => options);
+        },
+
+        /** One viewer item, or null when the viewer cannot show it. */
+        referenceViewerItem(entry) {
+            const file = entry.item.file;
+
+            if (file) {
+                return /^(image|video)\//.test(String(file.type || '')) ? file : null;
+            }
+
+            const src = this.referenceItemUrl(entry.item);
+
+            return src ? {
+                src,
+                title: entry.item.name || entry.slot.label,
+                type: this.referenceItemIsVideo(entry.item) ? 'video' : 'image',
+            } : null;
         },
 
         /**
@@ -1658,12 +1741,18 @@ export function modelParamBindings() {
             }
         },
 
+        /** Opens the viewer on this reference, with every one in send order: the arrows page through them. */
         previewReference(entry) {
-            window.preview?.open(entry.item.file || {
-                src: this.referenceItemUrl(entry.item),
-                title: entry.item.name || entry.slot.label,
-                type: this.referenceItemIsVideo(entry.item) ? 'video' : 'image',
-            });
+            this.hideReferenceHover();
+
+            const gallery = this.referenceGallery();
+            const index = gallery.findIndex(found => found.entry.item === entry.item);
+
+            if (index < 0) {
+                return;
+            }
+
+            window.preview?.open({ items: gallery.map(found => found.options), index });
         },
 
         referencePreview(file) {

@@ -40,12 +40,12 @@
 </template>
 
 <template x-if="referenceItems().length > 0">
-	<div class="shrink-0">
+	<div class="shrink-0" @keydown.escape="hideReferenceHover()">
 		<template x-if="!attachmentsExpanded">
-			<button type="button" class="flex relative items-center p-1 rounded-xl transition-all hover:bg-line-dimmed group" @click="attachmentsExpanded = true" x-tooltip.raw="{{ __('Images') }}">
+			<button type="button" class="flex relative items-center p-1 rounded-xl transition-all hover:bg-line-dimmed group" @click="attachmentsExpanded = true" @focus="showReferenceHover(referenceItems()[referenceItems().length - 1], $el, 0)" @blur="hideReferenceHover()" @mouseleave="hideReferenceHover()" x-tooltip.raw="{{ __('Images') }}">
 				<template x-for="entry in referenceItems().slice(referenceItems().length > 3 ? -2 : 0)" :key="entry.item.key">
 					{# The pile's chips are too small for the « Not sent » text: a held one keeps its amber border and its grey, and gives the reason on its tooltip and aria-label; while the pointer is on it, the pile's « Images » steps aside so one tooltip shows (A1, #227, #268). #}
-					<span :class="entry.item.held ? 'border-alert' : 'border-line'" class="size-6 border rounded-[0.625rem] flex items-center justify-center text-content-dimmed bg-main relative me-0 transition-all nth-last-of-type-3:size-4 nth-last-of-type-3:-me-3 group-hover:nth-last-of-type-3:-me-2.5 nth-last-of-type-3:rounded-md nth-last-of-type-2:size-5 nth-last-of-type-2:-me-4 group-hover:nth-last-of-type-2:-me-3.5 nth-last-of-type-2:rounded-lg">
+					<span @mouseenter="showReferenceHover(entry, $el)" :class="entry.item.held ? 'border-alert' : 'border-line'" class="size-6 border rounded-[0.625rem] flex items-center justify-center text-content-dimmed bg-main relative me-0 transition-all nth-last-of-type-3:size-4 nth-last-of-type-3:-me-3 group-hover:nth-last-of-type-3:-me-2.5 nth-last-of-type-3:rounded-md nth-last-of-type-2:size-5 nth-last-of-type-2:-me-4 group-hover:nth-last-of-type-2:-me-3.5 nth-last-of-type-2:rounded-lg">
 						<span class="flex overflow-hidden justify-center items-center size-full rounded-[inherit]" :class="entry.item.held && 'opacity-50'">
 							<template x-if="referenceItemUrl(entry.item) && !referenceItemIsVideo(entry.item)">
 								<img :src="referenceItemUrl(entry.item)" alt="" class="object-cover object-center size-full"/>
@@ -76,7 +76,7 @@
 			<div class="flex relative flex-wrap gap-1 items-center p-1 rounded-xl transition-all hover:bg-line-dimmed">
 				<template x-for="(entry, index) in referenceItems()" :key="entry.item.key">
 					<span :class="entry.item.held ? 'border-alert' : 'border-line'" class="size-3 opacity-0 border rounded-[0.625rem] flex items-center justify-center text-content-dimmed bg-main relative transition-all group hover:z-1 hover:scale-150" x-init="setTimeout(() => { $el.classList.remove('opacity-0', 'size-3'); $el.classList.add('size-6'); }, 50*index)">
-						<button type="button" @click.stop="previewReference(entry)" class="size-full rounded-[0.5625rem] overflow-hidden cursor-pointer flex items-center justify-center" :class="entry.item.held && 'opacity-50'" x-tooltip.placement.bottom.delay.500-0="referenceItemTooltip(entry)">
+						<button type="button" @click.stop="previewReference(entry)" :aria-label="referenceItemTitle(entry)" @mouseenter="showReferenceHover(entry, $el)" @focus="showReferenceHover(entry, $el, 0)" @mouseleave="hideReferenceHover()" @blur="hideReferenceHover()" class="size-full rounded-[0.5625rem] overflow-hidden cursor-pointer flex items-center justify-center" :class="entry.item.held && 'opacity-50'" x-tooltip.placement.bottom.delay.500-0="referenceItemTooltip(entry)">
 							<template x-if="referenceItemUrl(entry.item) && !referenceItemIsVideo(entry.item)">
 								<img :src="referenceItemUrl(entry.item)" alt="" class="object-cover object-center size-full"/>
 							</template>
@@ -104,6 +104,34 @@
 				<button type="button" @click="attachmentsExpanded = false" class="flex justify-center items-center text-content-dimmed hover:text-content" x-tooltip.raw="{{ __('Close') }}">
 					<i class="text-xl ti ti-x"></i>
 				</button>
+			</div>
+		</template>
+
+		{# The enlarged reference under the pointer or focus (#450). One box, driven by referenceHover; set referenceHoverBlocked to keep it away (a drag). A video is a still unless referenceHoverPlaysVideo says otherwise. #}
+		<template x-if="referenceHover">
+			<div role="tooltip" data-reference-hover class="fixed z-50 flex flex-col gap-2 p-2 w-60 rounded-xl border shadow-lg pointer-events-none bg-main border-line" :style="`left:${referenceHover.left}px;bottom:${referenceHover.bottom}px`">
+				<div class="flex overflow-hidden justify-center items-center rounded-lg bg-line-dimmed min-h-24" :class="referenceHover.entry.item.held && 'opacity-50'">
+					<template x-if="referenceItemUrl(referenceHover.entry.item) && !referenceItemIsVideo(referenceHover.entry.item)">
+						<img :src="referenceItemUrl(referenceHover.entry.item)" alt="" class="object-contain w-full max-h-60"/>
+					</template>
+
+					<template x-if="referenceItemUrl(referenceHover.entry.item) && referenceItemIsVideo(referenceHover.entry.item)">
+						<video :src="referenceItemUrl(referenceHover.entry.item)" muted playsinline loop preload="metadata" :autoplay="referenceHoverPlaysVideo" class="object-contain w-full max-h-60"></video>
+					</template>
+
+					<template x-if="!referenceItemUrl(referenceHover.entry.item)">
+						<i class="text-3xl ti" :class="referenceHover.entry.slot.icon"></i>
+					</template>
+				</div>
+
+				<span class="text-sm font-medium break-all" x-text="referenceItemTitle(referenceHover.entry)"></span>
+
+				<template x-if="referenceHover.entry.item.held">
+					<span class="text-xs text-content-dimmed">
+						<span class="font-medium text-alert">{{ __('Not sent') }}</span>
+						<span x-text="referenceHeldReason(referenceHover.entry.slot)"></span>
+					</span>
+				</template>
 			</div>
 		</template>
 	</div>

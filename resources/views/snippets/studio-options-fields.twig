@@ -68,7 +68,7 @@
 				<template x-for="(item, index) in slot.items" :key="item.key">
 					{# One caption box: a held reference adds « Not sent » under its name, in the same box. The box sits beside the greyed thumbnail, not in it, so it stays readable; the reason's tooltip covers the whole thumbnail, which then drops its title so only one tooltip shows (A1, #227, #268). #}
 					<div class="relative">
-					<div class="overflow-hidden relative w-28 h-36 rounded-lg border group bg-line-dimmed" :class="item.held ? 'opacity-50 border-2 border-alert' : 'border-line'" :title="item.held ? null : (item.positionTitle || item.name || slot.label)">
+					<div class="overflow-hidden relative w-28 h-36 rounded-lg border group bg-line-dimmed" :class="item.held ? 'opacity-50 border-2 border-alert' : 'border-line'" :title="item.held ? null : referenceItemTitle({ slot, item, index })">
 						<template x-if="referenceItemUrl(item) && !referenceItemIsVideo(item)">
 							<img :src="referenceItemUrl(item)" :alt="item.name || slot.label" class="object-cover w-full h-full rounded-lg transition-all duration-1000 group-hover:scale-105">
 						</template>
