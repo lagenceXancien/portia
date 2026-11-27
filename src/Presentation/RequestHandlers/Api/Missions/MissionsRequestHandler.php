@@ -21,6 +21,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\AdminPermission;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 #[Route('/missions', RequestMethod::GET)]
@@ -182,7 +183,7 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                         fn ($agent) => $agent + ['mcp_connections' => ($agent['mcp']['accepts'] ?? false) === true && $this->mcp
                             ? $this->mcp->namesForAgent($ws, (string) $user->getId(), $agent['id']) : []],
                         $this->agentDefinitions?->availableFor($workspace, $user) ?? []) : [],
-                    'can_publish_platform' => $user->getRole() === \User\Domain\ValueObjects\Role::ADMIN,
+                    'can_publish_platform' => $user->canAdmin(AdminPermission::AGENTS_MANAGE),
                     'can_review_privacy' => $workspace->getOwner()->getId()->equals($user->getId()),
                 ]);
             }

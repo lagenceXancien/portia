@@ -15,14 +15,15 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'sharepoint_drive_selection')]
-#[ORM\UniqueConstraint(name: 'UNIQ_SP_DRIVE_SITE', columns: ['site_connection_id'])]
+#[ORM\UniqueConstraint(name: 'UNIQ_SP_DRIVE_SITE_DRIVE', columns: ['site_connection_id', 'drive_id'])]
+#[ORM\Index(name: 'IDX_SP_DRIVE_SITE', columns: ['site_connection_id'])]
 class SharePointDriveSelectionEntity
 {
     #[ORM\Embedded(class: Id::class, columnPrefix: false)] private Id $id;
     #[ORM\ManyToOne(targetEntity: WorkspaceEntity::class)]
     #[ORM\JoinColumn(name: 'workspace_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
     private WorkspaceEntity $workspace;
-    #[ORM\OneToOne(targetEntity: SharePointSiteConnectionEntity::class)]
+    #[ORM\ManyToOne(targetEntity: SharePointSiteConnectionEntity::class)]
     #[ORM\JoinColumn(name: 'site_connection_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
     private SharePointSiteConnectionEntity $site;
     #[ORM\Column(name: 'drive_id', type: Types::STRING, length: 255)] private string $driveId;

@@ -36,6 +36,31 @@ final class ModelGate
         return false;
     }
 
+    /**
+     * The first of these models the admin has switched on and priced, else the last one: a new model
+     * takes over the day it is enabled (the transcription models of 26/02/2027), the old one until then.
+     */
+    public function firstUsable(string ...$keys): Model
+    {
+        foreach ($keys as $key) {
+            if ($this->isUsable(new Model($key))) {
+                return new Model($key);
+            }
+        }
+
+        return new Model(end($keys));
+    }
+
+    public function isUsable(Model $model): bool
+    {
+        try {
+            $this->assertUsable($model);
+            return true;
+        } catch (ModelNotAccessibleException) {
+            return false;
+        }
+    }
+
     /** @throws ModelNotAccessibleException */
     public function assertUsable(Model $model): void
     {

@@ -412,7 +412,7 @@ export function routinesView() {
           hint: __('In the routine’s folder or one below it. The document received is attached to the run.') },
         { id: 'meeting.transcribed', label: __('Meeting transcript filed'), icon: 'microphone', needsFolder: true,
           hint: __('A transcript filed in the routine’s folder or one below it. It is attached to the run.') },
-        { id: 'task.completed', label: __('A task is completed'), icon: 'checkbox', needsFolder: true,
+        { id: 'task.completed', label: __('A task is completed'), icon: 'circle-check', needsFolder: true,
           hint: __('A task of the routine’s folder or one below it. Its document is attached to the run.') },
         { id: 'project.created', label: __('A project is created'), icon: 'folder-star', needsFolder: true,
           hint: __('A project created in the routine’s team. It is attached to the run.') },

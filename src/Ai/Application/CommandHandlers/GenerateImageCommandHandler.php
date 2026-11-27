@@ -57,6 +57,7 @@ class GenerateImageCommandHandler
             ? $cmd->user
             : $this->userRepo->ofId($cmd->user);
 
+        \Ai\Domain\Services\SourceParamPolicy::assertDerivedKeysHaveTheirId($cmd->params);
         $this->assertSourceImageIsReadable($cmd, $ws, $user);
 
         if (!$ws->isModelGranted($cmd->model)) {

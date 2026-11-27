@@ -7,7 +7,7 @@
 		<template x-for="entry in currentRuns().map((run) => ({ run, state: progress(run) }))" :key="entry.run.id">
 			<a class="flex gap-3 items-center px-4 py-3 text-sm box hover:border-line hover:no-underline" data-testid="folder-overview-run"
 				:href="chatHref(entry.run)">
-				<i class="text-lg ti ti-sitemap text-content-dimmed"></i>
+				<i class="text-lg ti ti-route text-content-dimmed"></i>
 				<span class="min-w-0 truncate grow">
 					<span x-text="`{{ __('The process :name advances in the Chat')|e('js') }}`.replace(':name', entry.run.name)"></span>
 					<span class="text-content-dimmed" x-text="' · ' + `{{ __(':done of :total')|e('js') }}`.replace(':done', entry.state.done).replace(':total', entry.state.total)"></span>

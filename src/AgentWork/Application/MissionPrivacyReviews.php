@@ -8,7 +8,7 @@ use Ai\Domain\ValueObjects\Visibility;
 use Doctrine\ORM\EntityManagerInterface;
 use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Presentation\AccessControls\{LibraryItemAccessControl, Permission};
 
@@ -52,7 +52,10 @@ final class MissionPrivacyReviews
     }
     public function pending(UserEntity $user): array
     {
-        if ($user->getRole() !== Role::ADMIN) { throw new MissionException('platform_administrator_required', 403); }
+        // The documents under review are the users' content (admin roles, lot 4).
+        if (!$user->canAdmin(AdminPermission::CONTENT_BYPASS)) {
+            throw new MissionException('platform_administrator_required', 403);
+        }
         $result = [];
         foreach ($this->em->getConnection()->fetchFirstColumn("SELECT id FROM agent_work_record WHERE kind = 'privacy_review' AND status = 'awaiting_platform' ORDER BY created_at, id LIMIT 100") as $id) {
             $review = $this->store->get($id);
@@ -68,7 +71,9 @@ final class MissionPrivacyReviews
     }
     public function cleanupIssues(UserEntity $user): array
     {
-        if ($user->getRole() !== Role::ADMIN) { throw new MissionException('platform_administrator_required', 403); }
+        if (!$user->canAdmin(AdminPermission::AGENTS_VIEW)) {
+            throw new MissionException('platform_administrator_required', 403);
+        }
         $result = [];
         foreach ($this->em->getConnection()->fetchFirstColumn("SELECT id FROM agent_work_record WHERE kind IN ('cleanup','privacy_document_delete','retention','accounting_retention') AND status IN ('pending','active','blocked') ORDER BY updated_at, id LIMIT 100") as $id) {
             $row = $this->store->get($id);
@@ -82,7 +87,9 @@ final class MissionPrivacyReviews
     }
     public function retryCleanup(UserEntity $user, string $id, string $key): array
     {
-        if ($user->getRole() !== Role::ADMIN) { throw new MissionException('platform_administrator_required', 403); }
+        if (!$user->canAdmin(AdminPermission::AGENTS_MANAGE)) {
+            throw new MissionException('platform_administrator_required', 403);
+        }
         return $this->store->transaction(function () use ($user, $id, $key) {
             $job = $this->store->get($id);
             if (!in_array($job['kind'], ['cleanup', 'privacy_document_delete'], true)) { throw new MissionException('cleanup_job_not_found', 404); }
@@ -124,7 +131,9 @@ final class MissionPrivacyReviews
     }
     public function decide(UserEntity $user, array $input, string $key): array
     {
-        if ($user->getRole() !== Role::ADMIN) { throw new MissionException('platform_administrator_required', 403); }
+        if (!$user->canAdmin(AdminPermission::CONTENT_BYPASS)) {
+            throw new MissionException('platform_administrator_required', 403);
+        }
         return $this->store->transaction(function () use ($user, $input, $key) {
             $review = $this->store->get((string) ($input['review_id'] ?? ''));
             if ($review['kind'] !== 'privacy_review') { throw new MissionException('privacy_review_not_found', 404); }

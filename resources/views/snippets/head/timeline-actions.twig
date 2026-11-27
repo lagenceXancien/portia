@@ -1,84 +1,151 @@
-{# The "…" entries of an open edit (head.twig with `library: false`, t24). The
-   actions are the timelineEditor component's. #}
-<template x-if="data?.film">
-	<li>
-		<button type="button" class="menu-item" @click="closeMenu(); watchFilm()">
-			<i class="ti ti-player-play"></i>
-			{{ __('Watch the rendered film') }}
-		</button>
-	</li>
-</template>
+{# The "…" menu of an open edit (head.twig with `library: false`, t24; one menu per zone, Yves 24/11): the usual
+   gestures first, then sub-menus with a way back, as the project's « Create » (#599). The actions are the
+   timelineEditor component's; Ctrl Z, Ctrl Shift Z and Ctrl S still work. #}
+{% set sub = 'flex items-center gap-2 w-full menu-item' %}
+{% set back = 'menu-item font-semibold' %}
+<li x-data="{ sub: null }">
+	<ul x-show="!sub">
+		<template x-if="can('edit')">
+			<li>
+				<button type="button" class="menu-item" data-testid="timeline-menu-undo" :disabled="!canUndo()" @click="closeMenu(); undo()">
+					<i class="ti ti-arrow-back-up"></i>
+					{{ __('Undo') }}
+					<kbd dir="ltr">Ctrl Z</kbd>
+				</button>
+			</li>
+		</template>
+		<template x-if="can('edit')">
+			<li>
+				<button type="button" class="menu-item" :disabled="!canRedo()" @click="closeMenu(); redo()">
+					<i class="ti ti-arrow-forward-up"></i>
+					{{ __('Redo') }}
+					<kbd dir="ltr">Ctrl ⇧ Z</kbd>
+				</button>
+			</li>
+		</template>
+		{# The draft (t30): kept by itself a few seconds after a change; this keeps it now. #}
+		<template x-if="can('edit') && draftable">
+			<li>
+				<button type="button" class="menu-item" :disabled="!pending || draftState === 'saving'" @click="closeMenu(); saveDraft({ announce: true })">
+					<i class="ti" :class="draftState === 'saving' ? 'ti-loader-2 animate-spin' : 'ti-device-floppy'"></i>
+					{{ __('Save the draft') }}
+					<kbd dir="ltr">Ctrl S</kbd>
+				</button>
+			</li>
+		</template>
+		<template x-if="can('edit')">
+			<li>
+				<button type="button" class="menu-item" :disabled="previewing" @click="closeMenu(); preview()">
+					<i class="ti" :class="previewing ? 'ti-loader-2 animate-spin' : 'ti-eye'"></i>
+					{{ __('Exact preview') }}
+				</button>
+			</li>
+		</template>
+		<template x-if="data?.film">
+			<li>
+				<button type="button" class="menu-item" @click="closeMenu(); watchFilm()">
+					<i class="ti ti-player-play"></i>
+					{{ __('Watch the rendered film') }}
+				</button>
+			</li>
+		</template>
+		<li class="my-1 border-t border-line-super-dimmed" role="presentation"></li>
+		<li><button type="button" class="{{ sub }}" aria-haspopup="menu" @click.stop="sub = 'versions'" data-testid="timeline-menu-versions"><i class="ti ti-history"></i>{{ p__('heading', 'Versions') }}<i class="ti ti-chevron-right ms-auto opacity-60"></i></button></li>
+		<li><button type="button" class="{{ sub }}" aria-haspopup="menu" @click.stop="sub = 'deliver'" data-testid="timeline-menu-deliver"><i class="ti ti-package-export"></i>{{ p__('heading', 'Deliver') }}<i class="ti ti-chevron-right ms-auto opacity-60"></i></button></li>
+		<li><button type="button" class="{{ sub }}" aria-haspopup="menu" @click.stop="sub = 'this'" data-testid="timeline-menu-this"><i class="ti ti-movie"></i>{{ p__('heading', 'This edit') }}<i class="ti ti-chevron-right ms-auto opacity-60"></i></button></li>
+	</ul>
 
-{# Sur un téléphone, le sélecteur de version de la barre laisse la place au titre : les versions sont ici. #}
-<template x-for="version in (data?.versions || []).length > 1 ? data.versions : []" :key="version.id">
-	<li class="sm:hidden">
-		<button type="button" class="menu-item" @click="closeMenu(); openVersion(version.id)">
-			<i class="ti" :class="version.id === timelineId ? 'ti-circle-check-filled' : 'ti-history'"></i>
-			<span x-text="'{{ __('Version')|e('js') }} ' + version.revision"></span>
-		</button>
-	</li>
-</template>
+	<ul x-show="sub === 'versions'" x-cloak>
+		<li><button type="button" class="{{ back }}" @click.stop="sub = null"><i class="ti ti-chevron-left"></i>{{ p__('heading', 'Versions') }}</button></li>
+		<template x-for="version in data?.versions || []" :key="version.id">
+			<li>
+				<button type="button" class="menu-item" @click="closeMenu(); openVersion(version.id)">
+					<i class="ti" :class="version.id === timelineId ? 'ti-circle-check-filled' : 'ti-history'"></i>
+					<span x-text="'{{ __('Version')|e('js') }} ' + version.revision"></span>
+				</button>
+			</li>
+		</template>
+		<template x-if="dirty && can('edit')">
+			<li>
+				<button type="button" class="menu-item" @click="closeMenu(); revert()">
+					<i class="ti ti-restore"></i>
+					{{ __('Back to the version shown') }}
+				</button>
+			</li>
+		</template>
+	</ul>
 
-<template x-if="dirty && can('edit')">
-	<li>
-		<button type="button" class="menu-item" @click="closeMenu(); revert()">
-			<i class="ti ti-restore"></i>
-			{{ __('Back to the version shown') }}
-		</button>
-	</li>
-</template>
+	<ul x-show="sub === 'deliver'" x-cloak>
+		<li><button type="button" class="{{ back }}" @click.stop="sub = null"><i class="ti ti-chevron-left"></i>{{ p__('heading', 'Deliver') }}</button></li>
+		<li>
+			<button type="button" class="menu-item" @click="closeMenu(); exportForEditor()" :disabled="exporting">
+				<i class="ti" :class="exporting ? 'ti-loader-2 animate-spin' : 'ti-file-zip'"></i>
+				{{ __('Export for an editor') }}
+			</button>
+		</li>
+		<template x-if="(!data?.upscale || data.upscale.status === 'failed') && can('edit') && can('video')">
+			<li>
+				<button type="button" class="menu-item" @click="closeMenu(); openUpscale()">
+					<i class="ti ti-arrows-maximize"></i>
+					{{ __('Deliver in 4K') }}
+				</button>
+			</li>
+		</template>
+		<template x-if="data?.upscale?.status === 'pending'">
+			<li>
+				<button type="button" class="menu-item" disabled>
+					<i class="ti ti-loader-2 animate-spin"></i>
+					{{ __('4K being made…') }}
+				</button>
+			</li>
+		</template>
+		<template x-if="data?.upscale?.status === 'ready'">
+			<li>
+				<a class="menu-item" :href="data.upscale.url" target="_blank" rel="noopener" @click="closeMenu()">
+					<i class="ti ti-download"></i>
+					{{ __('4K film') }}
+				</a>
+			</li>
+		</template>
+		{# « Ranger dans SharePoint »: the finished 4K film goes to a folder the person picks. #}
+		{% if ax_brain.active|default(false) %}
+		<template x-if="data?.upscale?.status === 'ready' && data.upscale.take_id">
+			<li>
+				<button type="button" class="menu-item" @click="closeMenu(); fileIntoSharePoint({ id: data.upscale.take_id })">
+					<i class="ti ti-brand-office"></i>
+					{{ p__('button', 'File the film into SharePoint') }}
+				</button>
+			</li>
+		</template>
+		{% endif %}
+		<li x-show="can('edit')">
+			<button type="button" class="menu-item" @click="closeMenu(); openVariant()">
+				<i class="ti ti-aspect-ratio"></i>
+				{{ __('Another format') }}
+			</button>
+		</li>
+	</ul>
 
-<li>
-	<button type="button" class="menu-item" @click="closeMenu(); exportForEditor()" :disabled="exporting">
-		<i class="ti" :class="exporting ? 'ti-loader-2 animate-spin' : 'ti-file-zip'"></i>
-		{{ __('Export for an editor') }}
-	</button>
-</li>
-
-<template x-if="(!data?.upscale || data.upscale.status === 'failed') && can('edit') && can('video')">
-	<li>
-		<button type="button" class="menu-item" @click="closeMenu(); openUpscale()">
-			<i class="ti ti-arrows-maximize"></i>
-			{{ __('Deliver in 4K') }}
-		</button>
-	</li>
-</template>
-
-<template x-if="data?.upscale?.status === 'pending'">
-	<li>
-		<button type="button" class="menu-item" disabled>
-			<i class="ti ti-loader-2 animate-spin"></i>
-			{{ __('4K being made…') }}
-		</button>
-	</li>
-</template>
-
-<template x-if="data?.upscale?.status === 'ready'">
-	<li>
-		<a class="menu-item" :href="data.upscale.url" target="_blank" rel="noopener" @click="closeMenu()">
-			<i class="ti ti-download"></i>
-			{{ __('4K film') }}
-		</a>
-	</li>
-</template>
-
-<li x-show="can('edit')">
-	<button type="button" class="menu-item" @click="closeMenu(); openVariant()">
-		<i class="ti ti-aspect-ratio"></i>
-		{{ __('Another format') }}
-	</button>
-</li>
-
-<li>
-	<button type="button" class="menu-item" @click="closeMenu(); modal.open('timeline-keys')">
-		<i class="ti ti-keyboard"></i>
-		{{ __('Keyboard shortcuts') }}
-	</button>
-</li>
-
-<li x-show="!data?.standalone">
-	<a class="menu-item" :href="'app/missions?mission_id=' + missionId" @click="closeMenu()">
-		<i class="ti ti-arrow-back-up"></i>
-		{{ __('Back to the work') }}
-	</a>
+	<ul x-show="sub === 'this'" x-cloak>
+		<li><button type="button" class="{{ back }}" @click.stop="sub = null"><i class="ti ti-chevron-left"></i>{{ p__('heading', 'This edit') }}</button></li>
+		<li>
+			<button type="button" class="menu-item" @click="togglePane('details')">
+				<i class="ti ti-info-circle"></i>
+				{{ p__('button', 'Details') }}
+				<kbd dir="ltr" x-text="shortcuts.hint('toggle_panel')"></kbd>
+			</button>
+		</li>
+		<li>
+			<button type="button" class="menu-item" @click="closeMenu(); modal.open('timeline-keys')">
+				<i class="ti ti-keyboard"></i>
+				{{ __('Keyboard shortcuts') }}
+			</button>
+		</li>
+		<li x-show="!data?.standalone">
+			<a class="menu-item" :href="'app/missions?mission_id=' + missionId" @click="closeMenu()">
+				<i class="ti ti-arrow-back-up"></i>
+				{{ __('Back to the work') }}
+			</a>
+		</li>
+	</ul>
 </li>

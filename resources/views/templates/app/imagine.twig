@@ -2,7 +2,6 @@
 {% set new_button = { label: p__('button', 'New image'), link: 'app/imagine' } %}
 
 {% set active_menu = '/app/imagine' %}
-{% set studio_atelier = true %}
 {% set head = {
 	tabs: '/snippets/tool-tabs.twig',
 	delete_modal: 'delete-modal',
@@ -49,8 +48,6 @@
 		ref: 'preview',
 		insights: '/snippets/details/imagine.twig',
 	} %}
-
-	{% include "/snippets/studio-settings-pane.twig" with {references: true, styles: true, project: true, plan: 'imagine'} %}
 {% endblock %}
 
 {% block template %}
@@ -106,6 +103,8 @@
 							<p class="text-lg font-light text-content-dimmed">
 								{{ __('This may take a while. You can leave this page.') }}</p>
 						</template>
+
+						<p class="text-sm tabular-nums text-content-dimmed" x-text="$elapsed(preview.created_at)"></p>
 
 						<template x-if="preview.progress">
 							{% set progress %}

@@ -9,13 +9,15 @@ use User\Application\Commands\UpdateUserCommand;
 use User\Domain\Entities\UserEntity;
 use User\Domain\Events\UserUpdatedEvent;
 use User\Domain\Exceptions\UserNotFoundException;
+use User\Domain\Repositories\AdminRoleRepositoryInterface;
 use User\Domain\Repositories\UserRepositoryInterface;
 
 class UpdateUserCommandHandler
 {
     public function __construct(
         private UserRepositoryInterface $repo,
-        private EventDispatcherInterface $dispatcher
+        private EventDispatcherInterface $dispatcher,
+        private AdminRoleRepositoryInterface $roles,
     ) {}
 
     /**
@@ -41,6 +43,11 @@ class UpdateUserCommandHandler
 
         if ($cmd->language) {
             $user->setLanguage($cmd->language);
+        }
+
+        // The back-office role first, then the flag: ADMIN without a role is refused.
+        if ($cmd->adminRoleId !== false) {
+            $user->setAdminRole($cmd->adminRoleId === null ? null : $this->roles->ofId($cmd->adminRoleId));
         }
 
         if ($cmd->role) {

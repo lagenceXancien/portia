@@ -25,7 +25,7 @@ class Helper
 
         // No Home item: the logo already links to /app, so a nav entry for it
         // was a second control for the same destination.
-        $item = new Item('/app/library', p__('nav', 'Library'), 'library');
+        $item = new Item('/app/library', p__('nav', 'Library'), 'photo-video');
         $r->item('app.primary', $item);
 
         // Version 5's entry. Explorer is now the Community tab of the studios.
@@ -41,26 +41,26 @@ class Helper
             $app->make('option.features.chat.is_enabled')
             && $app->make('option.features.chat.custom_assistants.is_enabled')
         ) {
-            $item = new Item('/app/sources', p__('nav', 'Sources'), 'file-stack');
+            $item = new Item('/app/sources', p__('nav', 'Sources'), 'books');
             $r->item('app.build', $item);
 
-            $item = new Item('/app/assistants', p__('nav', 'Assistants'), 'user-square-rounded');
+            $item = new Item('/app/assistants', p__('nav', 'Assistants'), 'user-circle');
             $r->item('app.build', $item);
         }
 
         // « Projets » (lot 4 of « Projets », 18/11).
-        $item = new Item('/app/work-folders', p__('nav', 'Projects'), 'folder');
+        $item = new Item('/app/work-folders', p__('nav', 'Projects'), 'folders');
         $r->item('app.build', $item);
 
         // Trou n°8: the open tasks I must do, every folder.
-        $item = new Item('/app/tasks', p__('nav', 'My tasks'), 'checkbox');
+        $item = new Item('/app/tasks', p__('nav', 'My tasks'), 'circle-check');
         $r->item('app.build', $item);
 
         // Trou n°13: the processes, drawn as blocks joined by arrows.
-        $item = new Item('/app/processes', p__('nav', 'Processes'), 'sitemap');
+        $item = new Item('/app/processes', p__('nav', 'Processes'), 'route');
         $r->item('app.build', $item);
 
-        $item = new Item('/app/coach', p__('nav', 'Coach'), 'brand-codesandbox');
+        $item = new Item('/app/coach', p__('nav', 'Coach'), 'school');
         $r->item('app.build', $item);
 
         // Settings sections. Rendered by the settings sidebar and by the
@@ -97,6 +97,11 @@ class Helper
             $item->description = p__('nav', 'Services the assistant can use for you');
             $r->item('app.settings_nav.account', $item);
         }
+
+        // 24/11: the Portia app on the person's computer, linked here, lets the Chat work in its folders.
+        $item = new Item('/app/settings/computers', p__('nav', 'My computers'), 'device-laptop');
+        $item->description = p__('nav', 'Let the Chat work in folders on your computer');
+        $r->item('app.settings_nav.account', $item);
 
         $item = new Item('/app/settings/shortcuts', p__('nav', 'Shortcuts'), 'keyboard');
         $item->description = p__('nav', 'Keyboard shortcuts and which are active');
@@ -175,7 +180,7 @@ class Helper
         $item = new Item('/admin/agents', p__('nav', 'Agents'), 'robot');
         $r->item('admin.ai', $item);
 
-        $item = new Item('/admin/routine-templates', p__('nav', 'Routine templates'), 'clock-play');
+        $item = new Item('/admin/routine-templates', p__('nav', 'Routine templates'), 'repeat');
         $r->item('admin.ai', $item);
 
         $item = new Item('/admin/connectors', p__('nav', 'Connectors'), 'plug-connected');
@@ -208,6 +213,14 @@ class Helper
         $r->item('admin.accounts', $item);
 
         $item = new Item('/admin/workspaces', p__('nav', 'Workspaces'), 'building');
+        $r->item('admin.accounts', $item);
+
+        // Shown only to the roles holding admin.roles.manage (admin roles, lot 3).
+        $item = new Item('/admin/roles', p__('nav', 'Roles'), 'shield-lock');
+        $r->item('admin.accounts', $item);
+
+        // Shown only to the roles holding admin.audit.view (admin roles, lot 5).
+        $item = new Item('/admin/audit', p__('nav', 'Back-office log'), 'history');
         $r->item('admin.accounts', $item);
 
 

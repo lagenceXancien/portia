@@ -137,7 +137,7 @@
 					<template x-for="group in recentGroups" :key="group.key">
 						<li data-testid="recents-project-group">
 							<h5 class="flex gap-1.5 items-center px-1 pt-2 pb-1 text-[11px] font-semibold tracking-wide uppercase text-intermediate-content-dimmed">
-								<i class="ti text-sm" :class="group.name ? 'ti-folder' : 'ti-message-circle'"></i>
+								<i class="ti text-sm" :class="group.name ? 'ti-folders' : 'ti-message-dots'"></i>
 								<span class="truncate" x-text="group.name || `{{ __('Without a project')|e('js') }}`"></span>
 							</h5>
 							<ul class="flex flex-col gap-0.5">

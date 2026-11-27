@@ -127,7 +127,7 @@ models({{ directory|json_encode|raw }},
 
 	<modal-element name="model-modal">
 		<x-form>
-			<form class="flex flex-col gap-6 modal" @submit.prevent="save($event)">
+			<form class="flex flex-col gap-6 modal" @submit.prevent="{% if admin_can_write() %}save($event){% endif %}">
 				<div class="flex justify-between items-center">
 					<div class="flex flex-col items-start gap-1">
 						<div class="font-semibold text-xs text-content-dimmed">
@@ -621,6 +621,26 @@ models({{ directory|json_encode|raw }},
 							</div>
 						</label>
 
+						<template x-if="['image', 'video', 'composition', 'audio'].includes(model.type)">
+							<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
+								<div>
+									<div class="text-sm">
+										{{ __('Recommended') }}
+									</div>
+
+									<div class="font-normal text-content-dimmed">
+										{{ __('Shown first in the studios\' model window, three at most per studio') }}
+									</div>
+								</div>
+
+								<div class="ms-auto">
+									<input type="checkbox" class="hidden peer" name="model.attributes.recommended" x-model="model.attributes.recommended">
+									<span class="block relative w-10 h-6 rounded-3xl transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-[opacity,transform,color,background-color,border-color,box-shadow,visibility] after:rounded-full after:bg-white peer-checked:after:left-4"></span>
+								</div>
+							</label>
+						</template>
+
+
 						<label class="flex gap-4 items-center cursor-pointer box hover:border-line">
 							<div>
 								<div class="text-sm">
@@ -868,9 +888,11 @@ models({{ directory|json_encode|raw }},
 					</template>
 
 					<template x-if="currentResource.model.custom">
+						{% if admin_can_write() %}
 						<button type="button" @click="modal.open('delete-modal')" class="w-full button button-outline text-failure">
 							{{ p__('button', 'Delete model') }}
 						</button>
+						{% endif %}
 					</template>
 
 					<template x-if="!currentResource.model.custom">

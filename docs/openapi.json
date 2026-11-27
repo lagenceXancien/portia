@@ -16189,6 +16189,7 @@
                     "due_at": "sometimes|nullable|string",
                     "remind_at": "sometimes|nullable|string",
                     "assignee_id": "sometimes|nullable|uuid",
+                    "assignee_ids": "sometimes|array",
                     "sort_order": "sometimes|integer",
                     "metadata": "sometimes|array"
                 }
@@ -16346,6 +16347,7 @@
                     "due_at": "sometimes|nullable|string",
                     "remind_at": "sometimes|nullable|string",
                     "assignee_id": "sometimes|nullable|uuid",
+                    "assignee_ids": "sometimes|array",
                     "sort_order": "sometimes|integer",
                     "metadata": "sometimes|array"
                 }
@@ -16393,6 +16395,7 @@
                     "due_at": "sometimes|nullable|string",
                     "remind_at": "sometimes|nullable|string",
                     "assignee_id": "sometimes|nullable|uuid",
+                    "assignee_ids": "sometimes|array",
                     "sort_order": "sometimes|integer",
                     "metadata": "sometimes|array"
                 }
@@ -25348,6 +25351,981 @@
                     "goal": "required|string|in:update,showcase,proposal,blank"
                 }
             }
+        },
+        "/companion/pairings/lookup": {
+            "get": {
+                "summary": "Companion Account",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-a6eed53a6401cee4",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionAccountRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/companion/pairings/decide": {
+            "post": {
+                "summary": "Companion Account",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-5c745fda146ea176",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionAccountRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/companion/devices": {
+            "get": {
+                "summary": "Companion Account",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-b81184dc1bf4b28d",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionAccountRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/companion/devices/{id}": {
+            "delete": {
+                "summary": "Companion Account",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-8a2ff3225e9d70b7",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionAccountRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/companion/hello": {
+            "post": {
+                "summary": "Companion Device",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-81a968b2609f9b11",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionDeviceRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/companion/actions/next": {
+            "get": {
+                "summary": "Companion Device",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-cd6e3a408999e854",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionDeviceRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/companion/actions/{id}/result": {
+            "post": {
+                "summary": "Companion Device",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-86cc3ff8e521dd96",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionDeviceRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/companion/device": {
+            "delete": {
+                "summary": "Companion Device",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-1d8a8535ef80927a",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionDeviceRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/companion/pairings": {
+            "post": {
+                "summary": "Companion Pairing",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-4a457db9e4d00ae7",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionPairingRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/companion/pairings/{id}/token": {
+            "post": {
+                "summary": "Companion Pairing",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-bb342497a500e6b6",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionPairingRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/companion/pending": {
+            "get": {
+                "summary": "Companion Account",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-cb8242e66fe06197",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionAccountRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/companion/actions/{id}/decide": {
+            "post": {
+                "summary": "Companion Account",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-cc3f700f62362156",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionAccountRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/companion/actions/{id}": {
+            "get": {
+                "summary": "Companion Device",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-20e6a5b0baf6aff8",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionDeviceRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/companion/devices/{id}/activity": {
+            "get": {
+                "summary": "Companion Account",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-a5308dc7947bed5c",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionAccountRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/companion/devices/{id}/requests": {
+            "post": {
+                "summary": "Companion Account",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-0a1b2532916126cc",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionAccountRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/companion/requests/{id}": {
+            "get": {
+                "summary": "Companion Account",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-6293c381b02b3683",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionAccountRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/companion/projects/{folder}/local-folders": {
+            "get": {
+                "summary": "Companion Project Folders",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-bd48b31be5ffd214",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionProjectFoldersRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "folder",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            },
+            "post": {
+                "summary": "Companion Project Folders",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-7a31155297c503c9",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionProjectFoldersRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "folder",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/companion/projects/{folder}/local-folders/{id}": {
+            "delete": {
+                "summary": "Companion Project Folders",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-229bac15ab2b1cf7",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Companion\\CompanionProjectFoldersRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "folder",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/workspaces/{workspace_id}/microsoft/filing/drives/{drive_id}/folders": {
+            "get": {
+                "summary": "Browse Filing Folders",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-60be79230b987de3",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Microsoft\\BrowseFilingFoldersRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "workspace_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "drive_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/workspaces/{workspace_id}/microsoft/library/{item_id}/file": {
+            "post": {
+                "summary": "File Library Item",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-8f8c73e031f1c8d6",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Microsoft\\FileLibraryItemRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "workspace_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "item_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                },
+                "x-avatawork-fields": {
+                    "drive_id": "required|uuid",
+                    "folder_item_id": "required|string|min:1|max:255",
+                    "idempotency_key": "required|string|min:16|max:128"
+                }
+            }
+        },
+        "/workspaces/{workspace_id}/microsoft/ax-brain": {
+            "get": {
+                "summary": "Read Ax Brain Overview",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-e092f56ad8bbca28",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Microsoft\\ReadAxBrainOverviewRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "workspace_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/workspaces/{workspace_id}/microsoft/filing": {
+            "get": {
+                "summary": "Read Filing Destinations",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-0993ba9969229e90",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Microsoft\\ReadFilingDestinationsRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "workspace_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
+        },
+        "/workspaces/{workspace_id}/microsoft/work-folders/{work_folder_id}/filing-default": {
+            "put": {
+                "summary": "Set Filing Default",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-4a355979570d60bf",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Microsoft\\SetFilingDefaultRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "workspace_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "work_folder_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                },
+                "x-avatawork-fields": {
+                    "drive_id": "required|uuid",
+                    "folder_item_id": "required|string|min:1|max:255",
+                    "display_path": "required|string|max:1024"
+                }
+            },
+            "delete": {
+                "summary": "Set Filing Default",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-1d885ce3d6960e6c",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Microsoft\\SetFilingDefaultRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "workspace_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "work_folder_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                },
+                "x-avatawork-fields": {
+                    "drive_id": "required|uuid",
+                    "folder_item_id": "required|string|min:1|max:255",
+                    "display_path": "required|string|max:1024"
+                }
+            }
+        },
+        "/workspaces/{workspace_id}/microsoft/sites/{site_id}/drives/{drive_id}": {
+            "delete": {
+                "summary": "Unselect Share Point Drive",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-72c67e40411cc8c5",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Microsoft\\UnselectSharePointDriveRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "workspace_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "site_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "drive_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -29895,8 +30873,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 465,
-        "generated_operation_count": 423,
+        "operation_count": 491,
+        "generated_operation_count": 449,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

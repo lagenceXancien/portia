@@ -45,18 +45,21 @@ list("/sources",
 					</button>
 					</li>
 
+					{% if ax_brain.active %}
 					<template x-if="!$store.workspace.is_personal && $store.user.id == $store.workspace.owner.id"><li>
 						<button class="menu-item" @click.prevent="$refs.context.removeAttribute('data-open'); $dispatch('sharepoint-source-open')">
 							<i class="ti ti-brand-office"></i>
 							{{ __('SharePoint') }}
 						</button>
 					</li></template>
+					{% endif %}
 				</ul>
 			</div>
 		</div>
 	</div>
 
 
+	{% if ax_brain.active %}
 	{# Adding SharePoint: V5's add-source modal pattern, opened from the "+"
 	   menu or by the /app/sources?add=sharepoint deep link. #}
 	<template x-if="!$store.workspace.is_personal && $store.user.id == $store.workspace.owner.id">
@@ -97,7 +100,7 @@ list("/sources",
 							<template x-for="item in sites" :key="item.id">
 								<button type="button" role="radio" :aria-checked="siteId === item.id" class="flex gap-3 items-center w-full text-start box hover:border-line" :class="siteId === item.id ? 'box-selected' : ''" @click="chooseSite(item)" @dblclick="chooseSite(item); openDocuments()">
 									<i class="text-xl ti shrink-0" :class="siteId === item.id ? 'ti-circle-check-filled text-success' : 'ti-circle text-content-dimmed'" aria-hidden="true"></i>
-									<span class="min-w-0 grow"><span class="block text-sm font-bold truncate" x-text="siteLabel(item)"></span><span class="block text-xs truncate text-content-dimmed" x-text="item.drive ? item.hostname + ' · ' + item.drive.name : item.hostname"></span></span>
+									<span class="min-w-0 grow"><span class="block text-sm font-bold truncate" x-text="siteLabel(item)"></span><span class="block text-xs truncate text-content-dimmed" x-text="(item.drives || []).length ? item.hostname + ' · ' + item.drives.map(drive => drive.name).join(', ') : item.hostname"></span></span>
 								</button>
 							</template>
 							<button type="button" role="radio" :aria-checked="addingSite" class="flex gap-3 items-center w-full text-start box hover:border-line" :class="addingSite ? 'box-selected' : ''" @click="chooseOtherSite()">
@@ -148,24 +151,35 @@ list("/sources",
 					{# 2 · Documents: browse, the button takes where you are. #}
 					<template x-if="step === 'documents' && site">
 						<div class="flex flex-col gap-3">
-							<template x-if="!site.drive">
+							{# The libraries followed on the site (lot 2): browse one, or add another. #}
+							<div x-show="(site.drives || []).length" class="flex flex-wrap gap-1 items-center">
+								<template x-for="drive in (site.drives || [])" :key="drive.id">
+									<span class="inline-flex items-center gap-1">
+										<button type="button" class="button button-xs" :class="currentDrive(site)?.id === drive.id && !addingLibrary[site.id] ? 'button-accent' : 'button-outline'" @click="chooseLibrary(site, drive)" :disabled="busy"><i class="ti ti-books" aria-hidden="true"></i> <span x-text="drive.name"></span></button>
+										<button type="button" class="button button-xs button-outline" @click="unselectDrive(site, drive)" :disabled="busy" :aria-label="'{{ __('Stop following')|e('js') }} ' + drive.name" title="{{ __('Stop following') }}"><i class="ti ti-x" aria-hidden="true"></i></button>
+									</span>
+								</template>
+								<button type="button" class="button button-xs button-outline" x-show="!addingLibrary[site.id]" @click="addLibrary(site)" :disabled="busy"><i class="ti ti-plus" aria-hidden="true"></i> {{ __('Add a library') }}</button>
+							</div>
+
+							<template x-if="!currentDrive(site) || addingLibrary[site.id]">
 								<div class="flex flex-col gap-3">
-									<p class="text-sm text-content-dimmed">{{ __('Which document library?') }}</p>
+									<p class="text-sm text-content-dimmed" x-text="(site.drives || []).length ? '{{ __('Which other library?')|e('js') }}' : '{{ __('Which document library?')|e('js') }}'"></p>
 									<p x-show="!(driveChoices[site.id] || []).length" class="text-sm"><span class="shimmer">{{ __('Loading libraries…') }}</span></p>
 									<div class="flex flex-col gap-1">
-										<template x-for="drive in (driveChoices[site.id] || [])" :key="drive.id">
+										<template x-for="drive in otherDrives(site)" :key="drive.id">
 											<button type="button" class="flex gap-3 items-center w-full text-sm text-start box hover:border-line" @click="selectDrive(site, drive)" :disabled="busy"><i class="text-xl ti ti-books text-content-dimmed" aria-hidden="true"></i><span class="truncate grow" x-text="drive.name"></span><i class="ti ti-chevron-right text-content-dimmed" aria-hidden="true"></i></button>
 										</template>
 									</div>
 								</div>
 							</template>
 
-							<template x-if="site.drive">
+							<template x-if="currentDrive(site) && !addingLibrary[site.id]">
 								<div class="flex flex-col gap-3">
 									<nav class="flex flex-wrap gap-1 items-center text-xs font-semibold text-content-dimmed" aria-label="{{ __('SharePoint location') }}">
 										<i class="ti ti-books" aria-hidden="true"></i>
-										<button type="button" class="hover:text-content" :class="isAtLibraryRoot(site) ? 'text-content' : ''" @click="browseFolder(site)" :disabled="folderBrowsers[site.id]?.loading" x-text="site.drive.name"></button>
-										<template x-for="crumb in (folderBrowsers[site.id]?.breadcrumbs || []).filter(item => item.id !== site.drive.root_item_id)" :key="crumb.id"><span class="inline-flex gap-1 items-center"><i class="ti ti-chevron-right" aria-hidden="true"></i><button type="button" class="hover:text-content" :class="crumb.id === folderBrowsers[site.id]?.currentId ? 'text-content' : ''" @click="browseFolder(site, crumb.id)" :disabled="folderBrowsers[site.id]?.loading" x-text="crumb.name"></button></span></template>
+										<button type="button" class="hover:text-content" :class="isAtLibraryRoot(site) ? 'text-content' : ''" @click="browseFolder(site)" :disabled="folderBrowsers[site.id]?.loading" x-text="currentDrive(site).name"></button>
+										<template x-for="crumb in (folderBrowsers[site.id]?.breadcrumbs || []).filter(item => item.id !== currentDrive(site).root_item_id)" :key="crumb.id"><span class="inline-flex gap-1 items-center"><i class="ti ti-chevron-right" aria-hidden="true"></i><button type="button" class="hover:text-content" :class="crumb.id === folderBrowsers[site.id]?.currentId ? 'text-content' : ''" @click="browseFolder(site, crumb.id)" :disabled="folderBrowsers[site.id]?.loading" x-text="crumb.name"></button></span></template>
 									</nav>
 									<div x-show="folderBrowsers[site.id]?.loading && !(folderBrowsers[site.id]?.items || []).length" class="flex flex-col gap-1"><div class="h-12 rounded-2xl loading"></div><div class="h-12 rounded-2xl loading"></div></div>
 									<div x-show="folderBrowsers[site.id]?.error" class="flex gap-3 items-center text-sm"><i class="ti ti-alert-circle text-alert" aria-hidden="true"></i><p class="grow" x-text="folderBrowsers[site.id]?.error"></p><button type="button" class="button button-xs button-outline" @click="browseFolder(site, folderBrowsers[site.id]?.currentId)">{{ __('Try again') }}</button></div>
@@ -383,6 +397,18 @@ list("/sources",
 			confirm_label: __('Unlink')
 		} %}
 	</section></template>
+	{% else %}
+	{# AX Brain off, by the administration or by the owner: no SharePoint here (lot 1). #}
+	<template x-if="!$store.workspace.is_personal">
+		<section class="flex flex-wrap gap-4 justify-between items-center box" data-density="comfortable">
+			<div>
+				<h2>AX Brain</h2>
+				<p class="mt-1 text-sm text-content-dimmed">{% if ax_brain.platform %}{{ __('AX Brain is turned off for this workspace. SharePoint documents are not used here.') }}{% else %}{{ __('AX Brain is not available on this platform. SharePoint documents are not used here.') }}{% endif %}</p>
+			</div>
+			{% if ax_brain.platform %}<template x-if="$store.user.id == $store.workspace.owner.id"><a href="/app/workspace/ax-brain" class="button button-sm button-outline">{{ __('AX Brain settings') }}</a></template>{% endif %}
+		</section>
+	</template>
+	{% endif %}
 
 	{# Filters #}
 	{% include "/snippets/filters.twig" with {

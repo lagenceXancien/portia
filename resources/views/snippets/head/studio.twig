@@ -1,26 +1,14 @@
-{# Head bar buttons of the media studios: the prompt editor, then Avatawork's
-   Réglages pane and, where the studio has the Créations tab, the workshop mode
-   that opens both (templates.js, toggleAtelier()). #}
-{% include "/snippets/head/prompt-editor.twig" %}
-
-<button type="button"
-	class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
-	:class="isPaneOpen('settings') ? 'bg-intermediate text-content' : ''"
-	aria-label="{{ p__('heading', 'Setup') }}"
-	x-tooltip.raw="{{ p__('heading', 'Setup') }}"
-	:aria-pressed="isPaneOpen('settings') ? 'true' : 'false'"
-	@click="togglePane('settings')">
-	<i class="text-xl ti ti-adjustments-horizontal"></i>
-</button>
-
-{% if studio_atelier|default(false) %}
-	<button type="button"
-		class="flex size-8 items-center justify-center rounded-lg transition-colors hover:bg-intermediate hover:text-intermediate-content"
-		:class="atelier ? 'bg-intermediate text-content' : ''"
-		aria-label="{{ p__('button', 'Workshop mode') }}"
-		x-tooltip.raw="{{ __('Workshop mode: your creations and every setting') }}"
-		:aria-pressed="atelier ? 'true' : 'false'"
-		@click="toggleAtelier(); pane = window.sidebar.key">
-		<i class="text-xl ti ti-layout-dashboard"></i>
-	</button>
-{% endif %}
+{# Head bar of the media studios. The « Studio tools » menu (Yves, 23/11, « one menu per zone ») held the prompt
+   editor, Avatawork's Réglages pane and the workshop mode that reopened it. The pane and the mode left with #439:
+   every setting is reached from the prompt bar (its chips and « More options »), nothing takes the result's column,
+   and the head bar keeps the prompt editor alone, as a button, where the page opted into the brainstorm panel. #}
+<template x-if="form">
+	<div class="shrink-0" data-testid="studio-prompt-editor">
+		{% include "snippets/chat/brainstorm-trigger.twig" with {
+			brainstorm_target: 'prompt',
+			brainstorm_label: __('Prompt editor'),
+			brainstorm_seed: 'prompt',
+			brainstorm_icon: 'ti-message-plus',
+		} %}
+	</div>
+</template>

@@ -43,6 +43,7 @@ use Shared\Infrastructure\FileSystem\CdnInterface;
 use Shared\Infrastructure\Services\WorkspaceModelAccessService;
 use Tests\Support\Fixtures;
 use User\Domain\Repositories\UserRepositoryInterface;
+use User\Domain\Entities\AdminRoleEntity;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
@@ -64,7 +65,7 @@ final class GenerateMessageCommandHandlerTest extends TestCase
             new FirstName('Generation'),
             new LastName('Admin'),
         );
-        $admin->setRole(Role::ADMIN);
+        $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $conversation = Fixtures::conversation($workspace, $owner);
         $factory = $this->createMock(AiServiceFactoryInterface::class);
         $factory->expects(self::never())->method('create');
