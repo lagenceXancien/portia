@@ -162,9 +162,9 @@
 
 									{% include "snippets/montage-pick.twig" with {id: "item.id", ready: "['image', 'video'].includes(item.object) && item.output_file && $itemState.success(item.state)"} %}
 
-									{# #451: the member's star, on the tile; kept in view once set. #}
+									{# #451: the member's star, on the tile beside « Options » (the top-start corner is the montage pick's); kept in view once set. #}
 									<template x-if="canFavorite(item) && !$itemState.inFlight(item.state)">
-										<button type="button" class="absolute top-2 start-2 z-10 transition-opacity" :class="item.is_favorite ? null : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'" data-testid="creation-favorite" aria-label="{{ p__('label', 'Favorite') }}" :aria-pressed="item.is_favorite ? 'true' : 'false'" @click.stop="toggleFavorite(item)">
+										<button type="button" class="absolute top-2 end-10 z-10 transition-opacity" :class="item.is_favorite ? null : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'" data-testid="creation-favorite" aria-label="{{ p__('label', 'Favorite') }}" :aria-pressed="item.is_favorite ? 'true' : 'false'" @click.stop="toggleFavorite(item)">
 											<i class="text-2xl text-white ti" :class="item.is_favorite ? 'ti-star-filled' : 'ti-star'"></i>
 										</button>
 									</template>
