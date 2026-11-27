@@ -1578,6 +1578,11 @@ export function modelParamBindings() {
                 : '';
         },
 
+        /** References moved to a zone of the same kind (#440): the video studio's, none elsewhere. */
+        referenceMovedNotices() {
+            return [];
+        },
+
         /**
          * Kept references in a zone the model lacks, while it has others
          * (#255): their zone is not shown, so nothing else says they stay

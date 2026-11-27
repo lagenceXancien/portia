@@ -253,7 +253,7 @@
 			<template x-if="sourceVideo || sourceAudio">
 				<div class="flex flex-col gap-2 px-4 pt-3 pb-7 -mb-4 text-sm rounded-t-3xl border border-b-0 border-line bg-line-dimmed">
 					<template x-if="sourceVideo">
-						<div class="flex gap-2 items-center" :class="!sourceVideoInUse() && 'opacity-50'">
+						<div class="flex gap-2 items-center" :class="!sourceVideoSent() && 'opacity-50'">
 							<i class="text-base ti ti-video text-content-dimmed"></i>
 							<span class="truncate grow" x-text="sourceVideo.title"></span>
 							<button type="button" class="flex justify-center items-center rounded-lg size-6 text-content-dimmed hover:text-content" @click="removeSourceVideo()" x-tooltip.raw="{{ __('Remove source') }}">

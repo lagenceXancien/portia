@@ -138,6 +138,11 @@
 		</div>
 	</template>
 
+	{# Moved from the zone they were loaded in to one of the same kind (#440). #}
+	<template x-for="notice in referenceMovedNotices()" :key="notice">
+		<p class="text-xs text-content-dimmed" x-text="notice"></p>
+	</template>
+
 	{# Kept in a zone this model lacks, while it has others (#255). #}
 	<template x-for="notice in referenceMissingZoneNotices()" :key="notice">
 		<p class="text-xs text-content-dimmed" x-text="notice"></p>

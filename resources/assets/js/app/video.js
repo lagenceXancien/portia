@@ -6,7 +6,7 @@ import Alpine from 'alpinejs';
 import { studioProjectField } from './studio-project.js';
 import api from './api';
 import { toast } from '../base/toast';
-import { __ } from '../base/translate';
+import { __, n__ } from '../base/translate';
 import { pins } from '../base/pin';
 import { onBrainstormApply } from './brainstorm';
 import { reviseNotice, studioModelPickerBindings } from './model-picker';
@@ -20,7 +20,7 @@ import { isInFlight, isSuccess } from './item-state';
 import { askNoticePermission, noticeGenerationEnd } from './generation-notice';
 import { toolTemplates } from './templates';
 import { promptTools } from './prompt-tools';
-import { modelParamBindings, releaseReferencePreviewUrl, sendableAttachments } from './model-params';
+import { isMaskReferenceInput, modelParamBindings, referenceMediaKind, releaseReferencePreviewUrl, sendableAttachments } from './model-params';
 import { studioBatchBindings } from './studio-batch';
 import {
     activeModelConfig as workflowActiveModelConfig,
@@ -42,6 +42,9 @@ const MAX_LIBRARY_FRAMES = 16;
 
 /** The tools that work on a source video picked or carried over. */
 const SOURCE_VIDEO_WORKFLOWS = ['video.edit', 'video.upscale', 'video.lipsync', 'video.swap', 'video.sound-effects'];
+
+/** The tools whose reference videos may be the video of the Library that an edit worked on (#440). */
+const REFERENCE_VIDEO_WORKFLOWS = ['video.create', 'video.reference'];
 
 export function videoView() {
     Alpine.data('video', (model, services = [], video = null, templates = {}) => ({
@@ -692,8 +695,119 @@ export function videoView() {
             return limits;
         },
 
+        /**
+         * The references as the current model sees them (#440): what is kept
+         * for a zone this model lacks moves to a zone of the same kind it
+         * has, and goes back home when the zone exists again. Nothing is
+         * copied or removed from memory: referenceZones() stays the home of
+         * every file, and a moved item carries it as `home`.
+         *
+         * A video goes to the first video input shown (the video to edit
+         * for a reference video, and back), an image to the key frames, else
+         * to the first image input shown. The target takes only what its
+         * accept list allows, and a Library frame stays home where the zone
+         * is files-only. Moved files come after the zone's own ones, so the
+         * limit holds back the moved ones, never the user's own; the video of
+         * the Library comes first, where the server puts it.
+         *
+         * @return {{zones: Object, moved: string[]}} `moved` lists the keys of the items moved.
+         */
+        referencePlacement() {
+            const limits = this.referenceLimits();
+            const has = zone => Object.prototype.hasOwnProperty.call(limits, zone);
+            const framesConfig = this.activeFramesConfig();
+            const inputs = this.activeMediaInputs().filter(input => !isMaskReferenceInput(input) && !this.isSourceAudioInput(input));
+            // By the first type an input lists: an image zone may take a gif, which is not a video zone.
+            const kindOf = (input) => {
+                const type = String([].concat(input.mime || input.accept || [])[0] || '').split('/')[0];
+
+                return type === 'video' || type === 'image' ? type : (this.isSourceVideoInput(input) ? 'video' : 'image');
+            };
+            const videoInput = inputs.find(input => kindOf(input) === 'video');
+            const imageInput = inputs.find(input => kindOf(input) === 'image');
+            const targets = {
+                video: videoInput && { key: `media:${videoInput.key}`, accept: this.mediaAccept(videoInput) },
+                image: framesConfig
+                    ? { key: 'frames', accept: (framesConfig.mime || ['image/jpeg', 'image/png', 'image/webp']).join(',') }
+                    : imageInput && { key: `media:${imageInput.key}`, accept: this.mediaAccept(imageInput) },
+            };
+            const zones = {};
+            const moved = [];
+            const own = Object.entries(this.referenceZones());
+
+            // What belongs here first, so what moves in never displaces it.
+            for (const [zone, items] of own) {
+                if (has(zone)) {
+                    zones[zone] = [...items];
+                }
+            }
+
+            for (const [zone, items] of own.filter(([zone]) => !has(zone))) {
+                for (const item of items) {
+                    const target = targets[referenceMediaKind(item, zone)];
+                    // A Library frame leaves by id, which only the key frames read.
+                    const fits = target && (item.file ? this.fileMatchesAccept(item.file, target.accept) : target.key === 'frames');
+                    const key = fits ? target.key : zone;
+
+                    zones[key] = [...(zones[key] || []), fits ? { ...item, home: zone } : item];
+                    if (fits) {
+                        moved.push(item.key);
+                    }
+                }
+            }
+
+            // The video of the Library an edit works on, left over by a tool that takes reference videos. It
+            // goes first: the server puts it first in the input, whose files follow it.
+            if (this.sourceVideo && REFERENCE_VIDEO_WORKFLOWS.includes(this.workflow) && targets.video) {
+                (zones[targets.video.key] = zones[targets.video.key] || []).unshift({
+                    key: `source-video:${this.sourceVideo.id}`,
+                    name: this.sourceVideo.title,
+                    url: this.sourceVideo.url,
+                    kind: 'video',
+                    source: 'library',
+                    isSourceVideo: true,
+                    resource: this.sourceVideo,
+                    home: 'source-video',
+                });
+                moved.push(`source-video:${this.sourceVideo.id}`);
+            }
+
+            return { zones, moved };
+        },
+
         referencePlan() {
-            return sendableAttachments(this.referenceZones(), this.referenceLimits());
+            return sendableAttachments(this.referencePlacement().zones, this.referenceLimits());
+        },
+
+        /** What moved to a zone it was not loaded in and will be sent, one sentence per zone and kind (#440). */
+        referenceMovedNotices() {
+            const { moved } = this.referencePlacement();
+            const plan = this.referencePlan();
+            const notices = [];
+
+            for (const slot of this.referenceSlots()) {
+                const items = (plan[slot.key]?.sent || []).filter(item => moved.includes(item.key));
+
+                for (const kind of ['video', 'image']) {
+                    const count = items.filter(item => referenceMediaKind(item, slot.key) === kind).length;
+                    if (!count) {
+                        continue;
+                    }
+
+                    const replace = { ':n': count, ':zone': slot.label };
+                    notices.push(kind === 'video'
+                        ? n__(':n video is used in “:zone”.', ':n videos are used in “:zone”.', count, replace)
+                        : n__(':n image is used in “:zone”.', ':n images are used in “:zone”.', count, replace));
+                }
+            }
+
+            return notices;
+        },
+
+        /** Whether the video from the Library is sent: as the video to edit, or moved to a reference video. */
+        sourceVideoSent() {
+            return this.sourceVideoInUse()
+                || Object.values(this.referencePlan()).some(zone => zone.sent.some(item => item.isSourceVideo));
         },
 
         /** A zone's items, the ones past the limit marked as held. */
@@ -884,7 +998,15 @@ export function videoView() {
         },
 
         removeReferenceItem(slot, item) {
-            if (slot.key === 'frames') {
+            if (item.isSourceVideo) {
+                this.removeSourceVideo();
+                return;
+            }
+
+            // A moved item is removed from the zone it was loaded in (#440).
+            const home = item.home || slot.key;
+
+            if (home === 'frames') {
                 if (item.source === 'file') {
                     releaseReferencePreviewUrl(item.file);
                 }
@@ -899,9 +1021,10 @@ export function videoView() {
 
             releaseReferencePreviewUrl(item.file);
 
+            const inputKey = home.slice('media:'.length);
             this.media = {
                 ...this.media,
-                [slot.inputKey]: (this.media[slot.inputKey] || []).filter(file => file !== item.file),
+                [inputKey]: (this.media[inputKey] || []).filter(file => file !== item.file),
             };
         },
 
@@ -1167,7 +1290,7 @@ export function videoView() {
             const config = this.activeModelConfig();
             const missing = [];
 
-            if (config.frames?.required && this.frameCount() === 0) {
+            if (config.frames?.required && this.inputCount() === 0) {
                 missing.push(config.frames.label || 'Frames');
             }
 
@@ -1187,7 +1310,7 @@ export function videoView() {
                 if (
                     this.sourceVideoMatchesInput(input)
                     || this.sourceAudioMatchesInput(input)
-                    || this.mediaInputFiles(input).length > 0
+                    || this.sentMediaCount(input) > 0
                 ) {
                     continue;
                 }
@@ -1211,7 +1334,7 @@ export function videoView() {
             const config = this.activeModelConfig() || {};
             const conflicts = [];
             const mediaCount = (config.media_inputs || []).reduce((total, input) => total
-                + this.mediaInputFiles(input).length
+                + this.sentMediaCount(input)
                 + (this.sourceVideoMatchesInput(input) ? 1 : 0)
                 + (this.sourceAudioMatchesInput(input) ? 1 : 0), 0);
 
@@ -1219,7 +1342,7 @@ export function videoView() {
                 conflicts.push(__('Keep :count references at most', { ':count': config.media_inputs_limit }));
             }
 
-            if (config.frames?.excludes_media_inputs && mediaCount > 0 && this.frameCount() > 0) {
+            if (config.frames?.excludes_media_inputs && mediaCount > 0 && this.inputCount() > 0) {
                 conflicts.push(__('Use key frames or references, not both'));
             }
 
@@ -1411,6 +1534,13 @@ export function videoView() {
                 }
 
                 for (const item of sent) {
+                    // The Library's video leaves by id, as the source video, aimed at this input (#440).
+                    if (item.isSourceVideo) {
+                        body.append('source_video_id', item.resource.id);
+                        body.append('source_video_target', zone);
+                        continue;
+                    }
+
                     body.append(`media_${zone.slice('media:'.length)}[]`, item.file);
                 }
             }
@@ -1579,8 +1709,9 @@ export function videoView() {
 
 
 
-        mediaInputFiles(input) {
-            return this.media[input.key] || [];
+        /** What leaves in this input, the files moved there from another zone included (#440). */
+        sentMediaCount(input) {
+            return this.referencePlan()[`media:${input.key}`]?.sent.length || 0;
         },
 
         mediaTotalCount() {
