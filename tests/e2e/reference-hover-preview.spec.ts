@@ -32,14 +32,24 @@ test('Image Studio: hovering a reference shows the preview and its name, a click
         const make = name => new File([bytes], name, { type: 'image/png' });
         const studio = ${data};
         studio.images = [make('logo.png'), make('product.png'), make('pack.png')];
-        studio.attachmentsExpanded = true;
+        studio.attachmentsExpanded = false;
     })()`);
 
+    const card = page.locator('[data-reference-hover]');
     const thumbs = page.locator('button[aria-label^="Reference · "], button[aria-label*=" · "]');
+
+    // The folded pile: its card goes when a click unfolds it, though the pile leaves with no mouseleave.
+    const pile = page.locator('button:has(> span > span > img[src^="blob:"])');
+    await pile.hover();
+    await expect(card).toContainText('.png');
+    await page.mouse.down();
+    await page.mouse.up();
     await expect(thumbs).toHaveCount(3);
+    await page.waitForTimeout(400);
+    await page.mouse.move(5, 5);
+    await expect(card).toHaveCount(0);
 
     await thumbs.nth(1).hover();
-    const card = page.locator('[data-reference-hover]');
     await expect(card).toBeVisible();
     await expect(card).toContainText('product.png');
     const box = await card.locator('img').boundingBox();
