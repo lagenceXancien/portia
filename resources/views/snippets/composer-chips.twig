@@ -10,6 +10,9 @@
 	Takes:
 	  styles          true to offer the style menu (studioStylesBindings)
 	  styles_in_plus  true where the bar's « + » already carries the style row (#648): no chip then
+	  chips_inline    true where the host's row lays the chips out itself (media-composer.twig, #648): the
+	                  wrappers here become `contents`, so the chips flow after the « + » and the pile and the
+	                  row wraps chip by chip, never the whole block under a « + » left alone on its line
 
 	Expects the studio component: adapter, workflow, workflowTabs,
 	visibleWorkflowTabs(), selectWorkflow(), adapterDisplayName(),
@@ -17,7 +20,8 @@
 #}
 {% set chip_class = 'flex gap-1 items-center px-2 h-8 text-sm rounded-xl border border-transparent hover:bg-line-dimmed hover:border-line peer-data-open:text-content peer-data-open:bg-line-dimmed' %}
 
-<div class="flex flex-wrap gap-1 items-center">
+{% set chips_inline = chips_inline|default(false) %}
+<div class="{{ chips_inline ? 'contents max-sm:[&>*]:shrink-0' : 'flex flex-wrap gap-1 items-center' }}">
 	{# The template in play, and a way back to none (V5). #}
 	<template x-if="selectedTemplate">
 		<div class="flex relative gap-1 items-center px-1.5 h-8 rounded-[10px] shrink-0 bg-intermediate group/chip">
@@ -72,7 +76,7 @@
 
 	{# On every screen since the phone row scrolls (vague 3, lot 6): the mockup shows Number and Style there too. #}
 	<template x-if="!selectedTemplate">
-		<div class="flex flex-wrap gap-1 items-center max-sm:flex-nowrap">
+		<div class="{{ chips_inline ? 'contents max-sm:[&>*]:shrink-0' : 'flex flex-wrap gap-1 items-center max-sm:flex-nowrap' }}">
 			{# Keyed by model too: the sound effects' « 5 » kept the music's labels (02/10). #}
 			<template x-for="f in quickParamsList" :key="(adapter?.model?.key || '') + ':' + f.key">
 				<div class="relative shrink-0" @click.outside="openParam === f.key && (openParam = null)">

@@ -122,7 +122,7 @@
 				{# The model and its params step aside while the attachments are
 				   opened out: the row needs the width. #}
 				<template x-if="!attachmentsExpanded">
-					{% include "/snippets/composer-chips.twig" with {styles: styles|default(false), styles_in_plus: plus_on and styles|default(false)} %}
+					{% include "/snippets/composer-chips.twig" with {styles: styles|default(false), styles_in_plus: plus_on and styles|default(false), chips_inline: true} %}
 				</template>
 					{# More to see on the right (reviews of #557, #560): a « › » at the edge that scrolls the row, gone at its end. #}
 					<button type="button" class="hidden sticky end-0 -ms-9 justify-end items-center w-9 h-8 max-sm:flex bg-linear-to-l from-main from-55% to-transparent text-content-dimmed hover:text-content" x-show="more" @click.stop="$el.parentElement.scrollBy({ left: 160, behavior: 'smooth' })" aria-label="{{ __('More options') }}"><i class="text-base ti ti-chevron-right"></i></button>
