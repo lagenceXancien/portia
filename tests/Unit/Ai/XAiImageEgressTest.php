@@ -222,7 +222,7 @@ final class XAiImageEgressTest extends TestCase
         );
     }
 
-    public function testMoreThanThreeReferencesAreRejectedBeforeReservation(): void
+    public function testMoreThanFiveReferencesAreRejectedBeforeReservation(): void
     {
         $model = new Model('xai/grok-imagine-image');
         $api = $this->createMock(Client::class);
@@ -250,14 +250,82 @@ final class XAiImageEgressTest extends TestCase
             $model,
             [
                 'prompt' => 'prompt',
-                'images' => [
-                    $this->uploadedPng(),
-                    $this->uploadedPng(),
-                    $this->uploadedPng(),
-                    $this->uploadedPng(),
-                ],
+                'images' => array_map(
+                    fn (): UploadedFile => $this->uploadedPng(),
+                    range(1, 6),
+                ),
             ],
         );
+    }
+
+    public function testFiveReferencesAreAllSentToTheProvider(): void
+    {
+        $model = new Model('xai/grok-imagine-image-2.0');
+        $sentData = null;
+        $api = $this->createMock(Client::class);
+        $api
+            ->expects(self::once())
+            ->method('sendRequest')
+            ->with(
+                'POST',
+                '/v1/images/edits',
+                self::callback(static function (array $data) use (&$sentData): bool {
+                    $sentData = $data;
+
+                    return true;
+                }),
+            )
+            ->willReturn($this->jsonResponse([
+                'data' => [[
+                    'url' => 'https://imgen.x.ai/generated/edited.png',
+                ]],
+            ]));
+        $http = new MockHttpClient(static fn (): MockResponse => new MockResponse(
+            self::pngBytes(),
+            ['response_headers' => ['content-type: image/png']],
+        ));
+        $calculator = $this->createMock(CostCalculator::class);
+        $calculator->method('estimate')->willReturn(new CreditCount(1));
+        $calculator->method('calculate')->willReturn(new CreditCount(1));
+        $billing = $this->createMock(BillingService::class);
+        $billing->expects(self::once())->method('reserve');
+        $billing->expects(self::once())->method('release');
+        $cdn = $this->createMock(CdnInterface::class);
+        $cdn->method('generatePath')->willReturn('images/edited.png');
+        $cdn->method('getAdapterLookupKey')->willReturn('test');
+        $cdn->method('getUrl')->willReturn(
+            'https://cdn.avatawork.test/images/edited.png',
+        );
+        $em = $this->createMock(EntityManagerInterface::class);
+
+        $this->service(
+            $api,
+            $this->mediaFetcher($http),
+            $calculator,
+            $cdn,
+            $billing,
+            $em,
+            $model,
+        )->generateImage(
+            $this->createMock(WorkspaceEntity::class),
+            $this->createMock(UserEntity::class),
+            $model,
+            [
+                'prompt' => 'Combine these',
+                'images' => array_map(
+                    fn (): UploadedFile => $this->uploadedPng(),
+                    range(1, 5),
+                ),
+            ],
+        );
+
+        self::assertIsArray($sentData);
+        self::assertArrayNotHasKey('image', $sentData);
+        self::assertCount(5, $sentData['images']);
+        foreach ($sentData['images'] as $input) {
+            self::assertSame('image_url', $input['type']);
+            self::assertStringStartsWith('data:image/png;base64,', $input['url']);
+        }
     }
 
     public function testInvalidProviderResponseReleasesReservedCredit(): void
