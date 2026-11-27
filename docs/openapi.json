@@ -27705,7 +27705,7 @@
                         "$ref": "#/components/schemas/ImageFileResource"
                     },
                     "download_name": {
-                        "description": "File name to download the creation under: project_title_date_rank.ext (project only for members of the workspace, rank only in a batch). Null until an output exists. Follows a rename. Videos carry the same field.",
+                        "description": "File name to download the creation under: project_title_date_rank.ext (project only for members of the workspace: the work folder when the viewer may open it, else the workspace; rank only in a batch). Null until an output exists. Follows a rename. Videos carry the same field.",
                         "type": [
                             "string",
                             "null"
