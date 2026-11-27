@@ -182,6 +182,11 @@ describe('the hover card, expanded row', () => {
         await settle(250);
 
         expect(card(host)).toBeNull();
+
+        // The pointer resting its 150 ms does open it.
+        await fire(thumb(host, 'a.png'), 'mouseenter');
+        await settle(250);
+        expect(card(host)).not.toBeNull();
     });
 
     it('a held reference says "Not sent" and why, as its tooltip does', async () => {
@@ -226,6 +231,11 @@ describe('the hover card, expanded row', () => {
         await settle(250);
 
         expect(card(host)).toBeNull();
+
+        // The same pointer opens it once nothing holds the card back.
+        studio.referenceHoverBlocked = false;
+        await fire(thumb(host, 'a.png'), 'focus');
+        expect(card(host)).not.toBeNull();
     });
 
     it('a reference video is a still image: loaded, muted, not playing', async () => {
