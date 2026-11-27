@@ -88,6 +88,28 @@ test.describe.serial('studio plus menu', () => {
         expect(Math.max(...tops) - Math.min(...tops), `one line: ${tops.join(', ')}`).toBeLessThanOrEqual(4);
         await page.screenshot({ path: path.join(outputDir, '01-row-desktop.png') });
 
+        // The longest value of the first picker chosen: the row still holds one line (it scrolls sideways
+        // rather than breaking), and the chosen value ends in an ellipsis at most.
+        const firstKey = await page.evaluate(`${data}.quickParamsList[0].key`) as string;
+        const longest = await page.evaluate(`${data}.paramOptions(${data}.quickParamsList[0]).slice().sort((a, b) => b.label.length - a.label.length)[0]`) as { value: string | number, label: string };
+        const firstChip = bar(page).locator(`button[aria-label="${await page.evaluate(`${data}.paramName(${data}.quickParamsList[0])`)}"]`);
+        await firstChip.click();
+        await page.locator('.menu[data-open="true"]').getByRole('button', { name: longest.label, exact: true }).click();
+        await page.keyboard.press('Escape');
+        await page.mouse.click(5, 5);
+        await expect.poll(() => page.evaluate(`${data}.params[${JSON.stringify(firstKey)}]`)).toBe(longest.value);
+        const topsAfter: number[] = [];
+        for (const item of await rowItems(page)) {
+            topsAfter.push(Math.round((await item.boundingBox())!.y));
+        }
+        expect(Math.max(...topsAfter) - Math.min(...topsAfter), `still one line with « ${longest.label} »: ${topsAfter.join(', ')}`).toBeLessThanOrEqual(4);
+        expect(await bar(page).locator('[data-testid="studio-plus-button"]').evaluate(node => {
+            const row = node.closest('.overflow-x-auto');
+            return row ? getComputedStyle(row).flexWrap : 'none';
+        }), 'the row never wraps').toBe('nowrap');
+        await page.screenshot({ path: path.join(outputDir, '01b-row-long-value-desktop.png') });
+        await page.evaluate(`delete ${data}.params[${JSON.stringify(firstKey)}]`);
+
         // The « + »: a menu, two sections, the rows of the creation.
         const plus = bar(page).getByTestId('studio-plus-button');
         await plus.click();

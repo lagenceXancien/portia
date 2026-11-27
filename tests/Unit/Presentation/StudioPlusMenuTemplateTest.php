@@ -43,6 +43,13 @@ final class StudioPlusMenuTemplateTest extends TestCase
         // The pile and the file fields stay.
         self::assertStringContainsString('reference-input-${slot.key}', $html);
         self::assertStringContainsString('attachmentsExpanded = true', $html);
+
+        // One line on every screen: the row never wraps, it scrolls sideways; the long labels end in an ellipsis.
+        self::assertMatchesRegularExpression('/<div class="flex flex-nowrap gap-1 items-center min-w-0 grow overflow-x-auto \[scrollbar-width:none\] \[&>\*\]:shrink-0"/', $html);
+        self::assertStringNotContainsString('max-sm:flex-nowrap', $html);
+        self::assertStringContainsString('class="truncate max-w-[11rem]" x-text="adapterDisplayName()"', $html);
+        self::assertStringContainsString('class="truncate max-w-[9rem]" x-text="paramLabel(f)"', $html);
+        self::assertStringContainsString("'contents [&>*]:shrink-0'", (string) file_get_contents(dirname(__DIR__, 3) . '/resources/views/snippets/composer-chips.twig'));
     }
 
     public function testTheVideoBarNamesTheVideoStyleOfTheProject(): void
