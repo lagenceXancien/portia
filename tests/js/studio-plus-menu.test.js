@@ -66,8 +66,9 @@ beforeAll(() => {
     [html, musicHtml] = execFileSync('php', ['-r', render()], { cwd: root, encoding: 'utf8' }).split('<!--music-->');
     window.Alpine = Alpine;
     Alpine.store('studioProject', studioProjectStore());
-    // A studio without zones, as the Music studio holds the bindings: no referenceSlots().
-    Alpine.data('bareStudio', () => ({ ...modelParamBindings() }));
+    // A studio without zones, as the Music studio holds the bindings: no referenceSlots(), the templates mixin's
+    // inputsMissing() but no inputCount() (seen in Chrome: the nudge threw a ReferenceError on Music).
+    Alpine.data('bareStudio', () => ({ ...modelParamBindings(), inputsMissing: () => 0 }));
     window.modal = { close: vi.fn(), open: vi.fn() };
     Element.prototype.scrollIntoView = vi.fn();
     videoView();
@@ -296,10 +297,19 @@ describe('the bar\'s « + »', () => {
     });
 
     it('a studio without zones (Music) shows « For this creation » alone: no « Add » heading, no rows, no full-zones row', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
         document.body.innerHTML = `<div x-data="bareStudio">${musicHtml}</div>`;
         await Alpine.nextTick();
         await Alpine.nextTick();
         const music = Alpine.$data(document.body.firstElementChild);
+
+        // The nudge expression evaluates without a thrown reference (Music has no inputCount()).
+        const logged = [...warn.mock.calls, ...error.mock.calls].map(call => call.map(String).join(' ')).join(' | ');
+        expect(logged).not.toMatch(/inputCount|ReferenceError/);
+        expect(document.querySelector('[data-testid="studio-plus-button"]').classList.contains('reference-nudge')).toBe(false);
+        warn.mockRestore();
+        error.mockRestore();
 
         expect(music.plusHasZones()).toBe(false);
         expect(music.plusAddActions()).toEqual([]);

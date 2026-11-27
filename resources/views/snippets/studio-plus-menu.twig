@@ -117,10 +117,11 @@
 		</ul>
 	</div>
 
-	{# A template that starts from a photo points at the « + » until one is added (15/10). #}
+	{# A template that starts from a photo points at the « + » until one is added (15/10). Music has the templates
+	   mixin but no inputCount(): both are checked, the nudge is for the studios that count inputs. #}
 	<button type="button" class="flex justify-center items-center rounded-xl shrink-0 size-8 text-content-dimmed hover:bg-line-dimmed hover:text-content hover:border hover:border-line" @click="addReference()"
 		aria-haspopup="menu" :aria-expanded="referenceMenuOpen ? 'true' : 'false'" aria-label="{{ __('Add and choose') }}" x-tooltip.raw="{{ __('Add and choose') }}" data-testid="studio-plus-button"
-		:class="typeof inputsMissing === 'function' && inputsMissing(inputCount()) > 0 && 'reference-nudge'">
+		:class="typeof inputsMissing === 'function' && typeof inputCount === 'function' && inputsMissing(inputCount()) > 0 && 'reference-nudge'">
 		<i class="text-2xl ti ti-plus"></i>
 	</button>
 </div>
