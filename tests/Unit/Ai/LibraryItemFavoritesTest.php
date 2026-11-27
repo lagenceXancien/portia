@@ -621,6 +621,30 @@ final class LibraryItemFavoritesTest extends TestCase
         self::assertSame([], $list($nobody));
     }
 
+    public function testThePageIsPreloadedForTheViewerNotForTheAuthor(): void
+    {
+        [$owner, $colleague, $workspace] = $this->team();
+        $items = [];
+        for ($i = 0; $i < 4; $i++) {
+            $items[] = $this->image($workspace, $owner, Visibility::WORKSPACE);
+        }
+        // The author starred the first two, the colleague who looks at the page the last one.
+        $this->star($owner, $items[0]);
+        $this->star($owner, $items[1]);
+        $this->star($colleague, $items[3]);
+        $this->container = $this->freshServices();
+        AccessSerializationContext::set($colleague);
+
+        $this->queries->reset();
+        $flags = [];
+        foreach (FavoritesPreload::page($items) as $item) {
+            $flags[] = $this->serialize(new ImageResource($item))['is_favorite'];
+        }
+
+        self::assertSame([false, false, false, true], $flags);
+        self::assertSame(1, $this->queries->count('library_item_favorite'));
+    }
+
     public function testApiKeyAndSessionRequestsResolveTheSameMember(): void
     {
         // Both end in UserEntity::class on the request: the handler reads nothing else of the caller.
