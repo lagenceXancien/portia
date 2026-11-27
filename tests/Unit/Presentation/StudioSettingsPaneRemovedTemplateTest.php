@@ -109,6 +109,23 @@ final class StudioSettingsPaneRemovedTemplateTest extends TestCase
         self::assertStringContainsString("modal.open('studio-options')", $this->buttonOf($html, 'studio-more-options'));
     }
 
+    public function testTheToolIsARowOfTabsAboveTheBoxNoLongerAChipOfTheBar(): void
+    {
+        // Yves, 27/11 (#439 point 6): the tool leaves the bar for a row of tabs over the studio's box.
+        $box = $this->twig()->render('snippets/media-composer.twig', $this->pageContext() + [
+            'plan' => 'video', 'submit' => 'submit()', 'placeholder' => 'promptPlaceholder()',
+        ]);
+        $row = strpos($box, 'data-testid="studio-tools-row"');
+        self::assertNotFalse($row, 'no row of tools above the box');
+        self::assertLessThan(strpos($box, 'x-composer-input'), $row, 'the row sits above the prompt');
+        self::assertSame(1, substr_count($box, 'selectWorkflow('), 'the tool is chosen in the row only');
+        self::assertStringNotContainsString("openParam === 'workflow'", $box);
+
+        // The chat's compact box has no room for a row: it keeps the tool as a chip.
+        $chat = $this->twig()->render('snippets/composer-chips.twig', []);
+        self::assertStringContainsString('selectWorkflow(tab.key)', $chat);
+    }
+
     private function buttonOf(string $html, string $testId): string
     {
         $start = strpos($html, 'data-testid="' . $testId . '"');

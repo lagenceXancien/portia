@@ -9,6 +9,7 @@
 
 	Takes:
 	  styles  true to offer the style menu (studioStylesBindings)
+	  tool    false where the tool sits in a row of tabs above the box (media-composer.twig, #439)
 
 	Expects the studio component: adapter, workflow, workflowTabs,
 	visibleWorkflowTabs(), selectWorkflow(), adapterDisplayName(),
@@ -36,6 +37,7 @@
 	</template>
 
 	{# The tool: what the next generation does, which narrows the models. #}
+	{% if tool is not defined or tool %}
 	<template x-if="visibleWorkflowTabs().length > 1 && !isTemplateLocked()">
 		<div class="relative shrink-0" @click.outside="openParam === 'workflow' && (openParam = null)">
 			<div class="w-max menu menu-tl peer" x-anchored :data-open="openParam === 'workflow'" @click="openParam = null">
@@ -59,6 +61,7 @@
 			</button>
 		</div>
 	</template>
+	{% endif %}
 
 	<template x-if="adapter?.model && !isTemplateLocked()">
 		<button type="button" class="flex gap-1 justify-center items-center px-2 h-8 text-sm font-bold rounded-xl border border-transparent shrink-0 hover:bg-line-dimmed hover:border-line" @click="modal.open('{{ studio_modal_prefix|default('') }}models')">

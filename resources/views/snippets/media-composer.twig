@@ -30,6 +30,20 @@
 
 <template x-if="form && adapter?.model">
 	<form @submit.prevent="{% if prompt_tools_on %}clearPromptUndo(); {% endif %}{{ plan_enabled ? submit : '' }}">
+		{# The tool (#439, Yves 27/11): a row of tabs over the box, no longer a chip in it -- what the next
+		   generation does, which narrows the models. selectWorkflow() stays its only source; on a phone the
+		   row slides sideways. #}
+		<template x-if="visibleWorkflowTabs().length > 1 && !isTemplateLocked()">
+			<div class="flex overflow-x-auto gap-1 items-center px-1 mb-2 [scrollbar-width:none]" role="tablist" aria-label="{{ __('Tool') }}" data-testid="studio-tools-row">
+				<template x-for="tab in visibleWorkflowTabs()" :key="tab.key">
+					<button type="button" role="tab" class="flex gap-1.5 items-center px-3 h-8 text-sm whitespace-nowrap rounded-xl border transition-colors shrink-0" :class="workflow === tab.key ? 'bg-main border-line text-content font-medium shadow-xs' : 'border-transparent text-content-dimmed hover:text-content hover:bg-line-dimmed'" :aria-selected="workflow === tab.key" @click="selectWorkflow(tab.key)">
+						<i class="text-base ti" :class="tab.icon"></i>
+						<span x-text="tab.label"></span>
+					</button>
+				</template>
+			</div>
+		</template>
+
 		<div class="bg-main relative p-4 rounded-3xl border border-line has-[[contenteditable]:focus]:shadow-lg has-[[contenteditable]:focus]:shadow-content/10 flex flex-col gap-4 shadow-xs min-h-[7.625rem] transition-all duration-300"{% if attachments|default(false) %} @dragover.prevent @drop.prevent="dropOnReferences($event)"{% endif %}>
 			<div class="overflow-y-auto max-h-36 scrollbar text-content grow cursor-text me-[0.875rem]" @click="$refs.prompt.focus()">
 				<x-composer-input
@@ -125,7 +139,7 @@
 				{# The model and its params step aside while the attachments are
 				   opened out: the row needs the width. #}
 				<template x-if="!attachmentsExpanded">
-					{% include "/snippets/composer-chips.twig" with {styles: styles|default(false)} %}
+					{% include "/snippets/composer-chips.twig" with {styles: styles|default(false), tool: false} %}
 				</template>
 					{# More to see on the right (reviews of #557, #560): a « › » at the edge that scrolls the row, gone at its end.
 					   A pointer aid only, out of the accessibility tree: the row scrolls by touch and by focus, and « More
