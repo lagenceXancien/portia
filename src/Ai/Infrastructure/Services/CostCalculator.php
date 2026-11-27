@@ -334,8 +334,17 @@ class CostCalculator
         // forfait sans durée, et son unité n'est pas toujours la seconde (22/09 :
         // Seedance 2.0 facturé 38,8 unités pour 4 s en 480p, réservé 15). Les
         // factures de fal disent combien d'unités vaut une seconde de ce modèle.
+        // 25/11, Seedance 2.5 « Modifier » (fal's model page, 11/11): editing forces the duration to the
+        // source's, bills the source beside the output, and counts the whole at 0.6. The media input the
+        // source video fills says so (`pricing`), so a 8 s retouch is no longer held at the longest 30 s.
+        $sourcePricing = self::sourceInputPricing($found['model'] ?? [], $params ?? []);
+        $sourceSeconds = self::seconds($params['input_seconds'] ?? null);
+        // fal ignores a duration asked beside the video to edit: the source's length wins when it is known.
+        $follows = $sourcePricing !== null && ($sourcePricing['output_follows_input'] ?? false);
         $seconds = ($found['model']['type'] ?? null) === 'video'
-            ? self::seconds($params['duration'] ?? null) ?? self::longest($found['model'])
+            ? ($follows ? $sourceSeconds : null)
+                ?? self::seconds($params['duration'] ?? null)
+                ?? self::longest($found['model'])
             : null;
         // Wan 3.0: fal bills the reference videos' length on top of the output's, at the same rate.
         if ($seconds !== null && ($found['model']['config']['reference_pricing']['video'] ?? null) === 'output_seconds') {
@@ -354,6 +363,11 @@ class CostCalculator
             } elseif (($units = self::unitsFor($found, $seconds)) !== null) {
                 // Sans facture encore : jamais moins que le forfait, ni que ce que l'unité de fal compte.
                 $amount = max((float) $amount, $units);
+            }
+
+            // Every timed price above is linear in seconds; a flat fee (no unit known) stays as it is.
+            if ($sourcePricing !== null && ($units !== null || $perSecond !== null)) {
+                $amount = self::withSource((float) $amount, $seconds, $sourceSeconds, $sourcePricing);
             }
         } elseif (($found['model']['type'] ?? null) === 'video') {
             // Sans durée à demander (lipsync, bruitages, agrandissement…), le prix suit le média
@@ -545,6 +559,48 @@ class CostCalculator
             ? max((int) $m[1], (int) $m[2]) / min((int) $m[1], (int) $m[2]) : 16 / 9;
 
         return ($short / 32) * ($short * $ratio / 32);
+    }
+
+    /**
+     * The pricing rule of the media input the source video fills (`pricing` on the card's input), for a
+     * request that brings one: Seedance 2.5 « Modifier » follows the source's length and bills it at 0.6.
+     * Null without a source video, or when its input prices nothing special.
+     *
+     * @return array{output_follows_input?:bool,bills_input?:bool,factor?:float}|null
+     */
+    private static function sourceInputPricing(array $model, array $params): ?array
+    {
+        $given = array_filter(
+            ['source_video_id', 'source_video_url', 'source_video_object_key'],
+            fn ($key) => trim((string) ($params[$key] ?? '')) !== ''
+        ) !== [];
+        $target = trim((string) ($params['source_video_target'] ?? 'media:video')) ?: 'media:video';
+
+        foreach ($model['config']['media_inputs'] ?? [] as $input) {
+            $key = (string) ($input['key'] ?? $input['field'] ?? '');
+            $fills = ($given && in_array($target, [$key, 'media:' . $key], true)) || !empty($params['media_' . $key]);
+            if ($key !== '' && $fills && is_array($input['pricing'] ?? null)) {
+                return $input['pricing'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The source's seconds join the output's (fal bills both), then the factor fal applies to a video given.
+     * A source of unknown length (unreadable, or not on the CDN) is held as long as the output: the worst case,
+     * never below what the longest duration alone reserved.
+     *
+     * @param array{bills_input?:bool,factor?:float} $pricing
+     */
+    private static function withSource(float $amount, float $seconds, ?float $sourceSeconds, array $pricing): float
+    {
+        if ($pricing['bills_input'] ?? false) {
+            $amount *= ($seconds + ($sourceSeconds ?? $seconds)) / $seconds;
+        }
+
+        return $amount * (float) ($pricing['factor'] ?? 1);
     }
 
     /**

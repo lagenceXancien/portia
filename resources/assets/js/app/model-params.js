@@ -18,6 +18,27 @@ export function chosenPrice(model, params = {}) {
 }
 
 /**
+ * Seedance 2.5 « Modifier » (#444), as CostCalculator::withSource reserves it: the output lasts as long
+ * as the video to edit, fal bills that source beside it, and the whole at the input's factor (0.6).
+ * `price` is the table's entry with no length chosen, the longest one. A source whose length the browser
+ * could not read counts the longest, as the server holds it.
+ */
+export function sourcePriced(model, workflow, price, sourceSeconds = null) {
+    const pricing = (model?.config?.media_inputs || [])
+        .find(input => input.pricing && (input.workflows || []).includes(workflow))?.pricing;
+    const lengths = (model?.config?.params || []).find(field => field.key === 'duration')?.options
+        ?.map(option => parseFloat(option.value)).filter(Number.isFinite) || [];
+    const longest = lengths.length ? Math.max(...lengths) : 0;
+    if (!pricing || !price || !longest) return price;
+
+    const source = sourceSeconds > 0 ? sourceSeconds : null;
+    const output = pricing.output_follows_input && source ? source : longest;
+    const seconds = pricing.bills_input ? output + (source ?? output) : output;
+
+    return price / longest * seconds * Number(pricing.factor ?? 1);
+}
+
+/**
  * What the references past those a model includes add to its price (CostCalculator::referenceExtra,
  * 10/11): Hailuo H3, each picture past the fifth; H3 Max, each 1,000 reference tokens past 4,096.
  * The studio cannot read a file's shape or length before sending it: a picture counts the square
@@ -1256,7 +1277,7 @@ export function modelParamBindings() {
         runEstimate(params) {
             const model = this.adapter?.model;
 
-            return Number(chosenPrice(model, params) ?? model?.estimation ?? 0) * imageOutputCount(this.modelConfig())
+            return sourcePriced(model, this.workflow, Number(chosenPrice(model, params) ?? model?.estimation ?? 0), this.sourceSeconds) * imageOutputCount(this.modelConfig())
                 + referenceExtra(model, this.media, this.frameItems?.length || 0, params);
         },
 
