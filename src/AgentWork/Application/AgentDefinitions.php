@@ -39,7 +39,7 @@ final class AgentDefinitions
     /** @return list<array<string,mixed>> */
     public function all(UserEntity $user): array
     {
-        $this->administrator($user);
+        $this->reader($user);
 
         return array_map($this->present(...), iterator_to_array($this->store->all(self::KIND, self::SCOPE)));
     }
@@ -208,7 +208,7 @@ final class AgentDefinitions
     /** @return array<string,mixed> */
     public function read(UserEntity $user, string $id): array
     {
-        $this->administrator($user);
+        $this->reader($user);
         $row = $this->store->get($id, self::SCOPE);
         if ($row['kind'] !== self::KIND) { throw new MissionException('agent_definition_not_found', 404); }
 
@@ -886,9 +886,18 @@ final class AgentDefinitions
         return $this->audience ??= new AgentAudience($this->store, $this->folders, $this->folderAccess);
     }
 
+    /** Changing needs admin.agents.manage (admin roles, lot 4). */
     private function administrator(UserEntity $user): void
     {
         if (!$this->audience()->administrator($user)) {
+            throw new MissionException('platform_administrator_required', 403);
+        }
+    }
+
+    /** Reading needs admin.agents.view (admin roles, lot 4). */
+    private function reader(UserEntity $user): void
+    {
+        if (!$this->audience()->reader($user)) {
             throw new MissionException('platform_administrator_required', 403);
         }
     }

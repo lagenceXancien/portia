@@ -28,6 +28,7 @@ use Presentation\Exceptions\AiProviderException;
 use Presentation\Exceptions\AiProviderUnreachableException;
 use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
+use Ai\Domain\Exceptions\FrameLimitExceededException;
 use Presentation\Exceptions\UnprocessableEntityException;
 use Presentation\Resources\Api\VideoResource;
 use Presentation\Response\JsonResponse;
@@ -176,6 +177,12 @@ class VideoApi extends AiServicesApi implements
         try {
             /** @var VideoEntity */
             $video = $this->dispatcher->dispatch($cmd);
+        } catch (FrameLimitExceededException $th) {
+            throw new UnprocessableEntityException(
+                __('This model accepts at most :max image(s); :sent were sent.', [':max' => $th->limit, ':sent' => $th->sent]),
+                'frames',
+                $th
+            );
         } catch (ApiException | DomainException $th) {
             throw new AiProviderException($th);
         } catch (ClientExceptionInterface $th) {

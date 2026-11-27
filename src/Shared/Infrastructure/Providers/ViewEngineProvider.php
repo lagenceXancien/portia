@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Shared\Infrastructure\Providers;
 
 use Application;
+use Presentation\Authorization\AdminAccessExtension;
 use Easy\Container\Attributes\Inject;
 use Shared\Infrastructure\ServiceProviderInterface;
 use Shared\Infrastructure\I18n\Twig\GetTextExtension;
@@ -82,6 +83,8 @@ class ViewEngineProvider implements ServiceProviderInterface
         $twig->addExtension(new GetTextExtension());
         $twig->addExtension(new MarkdownExtension());
         $twig->addExtension($this->customExtension);
+        // admin_can() and friends; no service inside, safe for the console (admin roles, lot 2).
+        $twig->addExtension(new AdminAccessExtension());
         // Only what templates read: the whole $_ENV put the database password and JWT secret in every template (27/09).
         $twig->addGlobal('env', array_intersect_key($_ENV, ['HMR' => true, 'COOKIE_PREFIX' => true]));
 

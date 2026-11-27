@@ -8,6 +8,7 @@ use Ai\Application\Services\PrivateModeContext;
 use Easy\Container\Attributes\Inject;
 use Option\Application\OptionViewDataSanitizer;
 use Option\Infrastructure\OptionResolver;
+use Presentation\Authorization\AdminAccess;
 use Presentation\RequestHandlers\Admin\AbstractAdminRequestHandler;
 use Presentation\RequestHandlers\App\AppView;
 use Presentation\Resources\Api\UserResource;
@@ -23,6 +24,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Rag\Application\Services\AxBrainSwitch;
 use Shared\Infrastructure\Config\Config;
 use Shared\Infrastructure\I18n\LocaleSettings;
 use Shared\Infrastructure\Navigation\Registry;
@@ -54,6 +56,7 @@ class ViewMiddleware implements MiddlewareInterface
 
         #[Inject('option.theme')]
         private string $theme = 'avatawork/default',
+        private ?AxBrainSwitch $axBrain = null,
     ) {
     }
 
@@ -142,6 +145,9 @@ class ViewMiddleware implements MiddlewareInterface
                 $workspaceExtend,
             );
             $data['workspace_selector'] = new WorkspaceSelectorResource($user);
+            // The two switches of AX Brain, for the SharePoint screens and buttons (lot 1).
+            $data['ax_brain'] = $this->axBrain?->flags($user->getCurrentWorkspace())
+                ?? ['platform' => false, 'reason' => null, 'workspace' => false, 'active' => false];
             $data['shell_state'] = [
                 'user' => new UserShellResource($user),
                 'workspace' => new WorkspaceShellResource($user->getCurrentWorkspace()),
@@ -151,6 +157,9 @@ class ViewMiddleware implements MiddlewareInterface
                 'user' => count($userExtend) > 2 ? $data['user'] : null,
                 'workspace' => count($workspaceExtend) > 1 ? $data['workspace'] : null,
             ];
+            // What the admin role opens, for the menu and the buttons (admin roles, lot 2).
+            $data['admin_access'] = $user->isAdmin() ? new AdminAccess($user) : null;
+            $data['admin_path'] = $path;
         }
 
         // LocaleSettings already carries the `name` alias older themes read.

@@ -10,7 +10,7 @@ use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\{MockHttpClient, Response\MockResponse};
 use Tests\Support\Fixtures;
-use User\Domain\ValueObjects\Role;
+use User\Domain\Entities\AdminRoleEntity;
 final class VaultOperationsTest extends TestCase
 {
     public function testOperatorCanResolveOnePersistedCreationCandidateWithoutSeeingSecrets(): void
@@ -18,7 +18,7 @@ final class VaultOperationsTest extends TestCase
         $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
         $schema = new Schema(); AgentWorkSchema::addTo($schema);
         foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
-        $store = new MissionStore($db); [$admin] = Fixtures::userAndWorkspace(); $admin->setRole(Role::ADMIN);
+        $store = new MissionStore($db); [$admin] = Fixtures::userAndWorkspace(); $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $mission = $store->create('mission', 'ws', 'owner', 'mission-reconcile', ['attempt_id' => 'attempt'], status: 'running');
         $run = $store->create('run', 'ws', 'owner', 'run-reconcile', [], $mission['id'], 'done');
         $vault = $store->create('vault', 'ws', 'owner', 'vault-reconcile', ['attempt_id' => 'attempt',
@@ -45,7 +45,7 @@ final class VaultOperationsTest extends TestCase
             $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
             $schema = new Schema(); AgentWorkSchema::addTo($schema);
             foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
-            $store = new MissionStore($db); [$admin] = Fixtures::userAndWorkspace(); $admin->setRole(Role::ADMIN);
+            $store = new MissionStore($db); [$admin] = Fixtures::userAndWorkspace(); $admin->setAdminRole(AdminRoleEntity::superAdministrator());
             $mission = $store->create('mission', 'ws', 'owner', 'mission', ['attempt_id' => 'attempt', 'attempt_number' => 1], status: 'running');
             $vault = $store->create('vault', 'ws', 'owner', 'vault', ['attempt_id' => 'attempt', 'provider_id' => 'v_1', 'credential_id' => 'c_1'], $mission['id'], 'active');
             $configuration = new SessionConfiguration(new RuntimeProfile([]), $this->createMock(MissionToolRegistryInterface::class));
@@ -83,7 +83,7 @@ final class VaultOperationsTest extends TestCase
             $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
             $schema = new Schema(); AgentWorkSchema::addTo($schema);
             foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
-            $store = new MissionStore($db); [$admin] = Fixtures::userAndWorkspace(); $admin->setRole(Role::ADMIN);
+            $store = new MissionStore($db); [$admin] = Fixtures::userAndWorkspace(); $admin->setAdminRole(AdminRoleEntity::superAdministrator());
             $mission = $store->create('mission', 'ws', 'owner', 'mission-replaced', ['attempt_id' => 'attempt-1'], status: 'running');
             $vault = $store->create('vault', 'ws', 'owner', 'vault-replaced', ['attempt_id' => 'attempt-1', 'provider_id' => 'v_1', 'credential_id' => 'c_1'], $mission['id'], 'active');
             $configuration = new SessionConfiguration(new RuntimeProfile([]), $this->createMock(MissionToolRegistryInterface::class));

@@ -120,12 +120,14 @@ Points de vigilance :
 **Rôle.** Comptes, connexion par mot de passe et par fournisseur
 d'identité, sessions par jeton signé, clés d'API, vérification d'adresse,
 récupération de mot de passe, limites de débit. Héberge aussi le code de
-Privacy.
+Privacy. Depuis le 22/10, les rôles du back-office : un compte entre dans
+`/admin` avec un rôle (`admin_role`) qui dit ce qu'il voit et gère, voir
+[ROLES-ADMIN.md](ROLES-ADMIN.md).
 
 | | |
 | --- | --- |
 | Taille | 126 fichiers |
-| Données | `user`, avec une version optimiste et une version de session ; `federated_identity`, `oauth_transaction` |
+| Données | `user`, avec une version optimiste et une version de session ; `admin_role` ; `federated_identity`, `oauth_transaction` |
 | Dépend de | Workspace, Affiliate, Billing, Ai |
 | Utilisé par | tous les modules |
 | Fournisseurs | Google, LinkedIn, GitHub, reCAPTCHA |
@@ -167,6 +169,7 @@ chiffrées. Deux rôles seulement : propriétaire et membre.
 | Utilisé par | tous les modules |
 | Configuration | `BYOK_KEK_*` ; `option.site.workspace_cap` |
 | Commande | `app:security:migrate-byok` |
+| SharePoint et AX Brain | [AX-BRAIN-SHAREPOINT.md](AX-BRAIN-SHAREPOINT.md) : les deux interrupteurs, la page AX Brain › Réglages, les états des sites, l'accord Microsoft |
 | Tests | 3 fichiers, tous sur les clés chiffrées ; couverture 58,2 % |
 
 Flux principaux :
@@ -342,17 +345,22 @@ Points de vigilance :
 ## 10. Import
 
 **Rôle.** Importer des conversations exportées d'autres assistants, depuis
-une archive téléversée.
+une archive déposée dans le stockage privé.
 
-**État : coquille.** Aucun adaptateur d'import n'existe dans le dépôt,
-aucune route ne crée de travail d'import. Le module attend une extension.
+**État : un adaptateur, ChatGPT.** Les conversations exportées de ChatGPT
+par l'extension ChatVault sont recréées dans l'historique du chat avec leurs
+dates, leur chaînage et leurs images, par la commande
+`app:import:conversations` et la tâche planifiée du module. Aucune route
+ne crée de travail d'import : l'import est une opération d'exploitation,
+décrite dans [IMPORT-CHATGPT.md](IMPORT-CHATGPT.md).
 
 | | |
 | --- | --- |
-| Taille | 11 fichiers |
+| Taille | 24 fichiers |
 | Données | `import_job` |
-| Tâche planifiée | `ProcessImportJobs`, inscrite, sans rien à traiter |
-| Tests | aucun |
+| Tâche planifiée | `ProcessImportJobs`, inscrite ; traite les travaux par lots de 100 |
+| Adaptateurs | `chatgpt` (`Infrastructure/Adapters/ChatGpt/`), inscrit dans la collection de services |
+| Tests | `tests/Unit/Import/`, 12 tests : lecture et nettoyage de l'export, recréation, doublons, commande |
 
 | Point | Où |
 | --- | --- |
