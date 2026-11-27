@@ -8,6 +8,8 @@ const root = path.resolve(__dirname, '..');
 const registryFile = path.join(root, 'config', 'registry', 'base.json');
 
 const kindLabels = { image: 'image', video: 'vidéo', audio: 'audio' };
+// The roles a card lets the user give to an image (`frames.roles`).
+const roleLabels = { start: 'départ', end: 'fin', reference: 'référence' };
 
 function readRegistry() {
   return JSON.parse(fs.readFileSync(registryFile, 'utf8'));
@@ -55,6 +57,7 @@ function referencesOf(model) {
       label: 'Frames',
       limit: config.frames.limit ?? null,
       mode: framesMode(config.frames),
+      roles: (config.frames.roles || []).map((role) => roleLabels[role] || role),
       kinds: mimeKinds(config.frames.mime),
     });
   }
@@ -82,7 +85,9 @@ function describeReference(reference) {
   }
 
   if (reference.source === 'frames') {
-    return `Frames${limit}, ${reference.mode}${kinds ? `, ${kinds}` : ''}`;
+    const roles = reference.roles.length ? `, rôles ${reference.roles.join('/')}` : '';
+
+    return `Frames${limit}, ${reference.mode}${kinds ? `, ${kinds}` : ''}${roles}`;
   }
 
   return `${reference.label}${limit}${kinds ? `, ${kinds}` : ''}${reference.required ? ', requis' : ''}`;

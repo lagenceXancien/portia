@@ -58,6 +58,8 @@ export function referencesOf(model) {
             label: 'Frames',
             limit: config.frames.limit ?? null,
             mode: framesMode(config.frames),
+            // What the user may call an image: start, end, reference. Empty: the server deduces it.
+            roles: Array.isArray(config.frames.roles) ? [...config.frames.roles] : [],
             kinds: mimeKinds(config.frames.mime),
         });
     }
