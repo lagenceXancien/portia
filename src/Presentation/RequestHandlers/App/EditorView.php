@@ -24,7 +24,7 @@ use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\Services\ModelRegistry;
 use Throwable;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 use WorkFolder\Domain\Repositories\WorkFolderTaskRepositoryInterface;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -93,6 +93,11 @@ class EditorView extends AppView implements RequestHandlerInterface
 
         $id = $request->getAttribute('id');
         if (!$id) {
+            // A new document from a project (?folder=) lights « Projects », not « Library » (review, 22/11).
+            if (!empty($request->getQueryParams()['folder'])) {
+                $data['active_menu'] = '/app/work-folders';
+            }
+
             return new ViewResponse('/templates/app/editor.twig', $data);
         }
 
@@ -110,7 +115,7 @@ class EditorView extends AppView implements RequestHandlerInterface
 
         if (
             !$item instanceof DocumentEntity
-            || ($user->getRole() !== Role::ADMIN
+            || (!$user->canAdmin(AdminPermission::CONTENT_BYPASS)
                 && !$item->getWorkspace()->getId()->equals($workspace->getId()))
             || !$this->accessControl->isGranted(Permission::LIBRARY_ITEM_READ, $user, $item)
         ) {

@@ -15,6 +15,8 @@ assistant(
 {% block template %}
 	<x-form>
 		<form class="flex flex-col gap-8" @submit.prevent="submit">
+			{# Chantier 4, lot 4.2 (mockup « Assistants · créer »): the title with « Annuler » and « Créer l'assistant » at hand. #}
+			<div class="flex flex-wrap gap-4 justify-between items-end">
 			<div class="flex flex-col items-start gap-2">
 				<a href="app/assistants" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center gap-1">
 					<span>{{ p__('button', 'Assistants') }}</span>
@@ -23,7 +25,7 @@ assistant(
 
 				<div class="flex flex-col gap-1">
 					<h1>
-						<span x-show="!assistant">{{ p__('heading', 'Create an assistant') }}</span>
+						<span x-show="!assistant">{{ p__('heading', 'New assistant') }}</span>
 						<span x-show="assistant">
 							{{ p__('heading', 'Edit assistant') }}:
 
@@ -35,6 +37,14 @@ assistant(
 						<x-uuid x-text="assistant.id"></x-uuid>
 					</template>
 				</div>
+			</div>
+
+			<template x-if="!assistant">
+				<div class="flex gap-2 items-center shrink-0">
+					<a href="app/assistants" class="button button-sm button-outline">{{ p__('button', 'Cancel') }}</a>
+					<button type="submit" class="button button-sm" :processing="isProcessing">{% include "/snippets/spinner.twig" %}{{ p__('button', 'Create the assistant') }}</button>
+				</div>
+			</template>
 			</div>
 
 
@@ -169,12 +179,12 @@ assistant(
 						</div>
 
 						<div>
-							<label for="description">{{ p__('label', 'Description') }}</label>
+							<label for="description">{{ p__('label', 'Its role in one sentence') }}</label>
 							<input type="text" id="description" class="mt-2 input" autocomplete="off" :placeholder="assistant?.description || `{{ __('Add a short description of this assistant’s role') }}`" x-model="model.description" maxlength="255">
 
 							<ul class="info mt-2">
 								<li>
-									{{ __("The description will be visible to anyone who uses this assistant.") }}
+									{{ __('Seen by the people who use it.') }}
 								</li>
 							</ul>
 						</div>
@@ -198,7 +208,7 @@ assistant(
 
 							<ul class="info mt-2">
 								<li>
-									{{ __("Provide clear instructions for the assistant. Describe what it does, how it behaves, and what it should avoid doing.") }}
+									{{ __('What it does, how it speaks, what it must avoid.') }}
 								</li>
 								<li>
 									<strong class="text-content">{{ __('Important') }}:</strong>
@@ -211,7 +221,7 @@ assistant(
 							<label for="visibility">{{ p__('label', 'Visibility') }}</label>
 
 							<select class="mt-2 input" id="visibility" x-model="model.visibility">
-								{% if user.role == 'admin' %}<option value="2">{{ p__('input-value', 'Public') }}</option>{% endif %}
+								{% if admin_can('admin.assistants.manage') %}<option value="2">{{ p__('input-value', 'Public') }}</option>{% endif %}
 								<option value="1">{{ p__('input-value', 'Workspace') }}</option>
 								<option value="0">{{ p__('input-value', 'Only me') }}</option>
 							</select>

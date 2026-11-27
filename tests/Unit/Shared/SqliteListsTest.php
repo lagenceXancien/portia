@@ -27,7 +27,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  */
 final class SqliteListsTest extends TestCase
 {
-    public function testAFolderListOnSqliteFindsItsFoldersPageByPage(): void
+    private static function em(): EntityManager
     {
         if (!Type::getTypeRegistry()->has('uuid_binary')) {
             Type::getTypeRegistry()->register('uuid_binary', new UuidBinaryType());
@@ -37,6 +37,42 @@ final class SqliteListsTest extends TestCase
         $em = new EntityManager(DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true], $config), $config);
         $em->getConnection()->getDatabasePlatform()->registerDoctrineTypeMapping('uuid_binary', 'binary');
         (new SchemaTool($em))->createSchema($em->getMetadataFactory()->getAllMetadata());
+
+        return $em;
+    }
+
+    /** Lot 5 of « Projets »: a folder shared alone shows with the projects; one under a project seen stays inside it. */
+    public function testTheTopOfWhatOneSeesIsAFolderSharedAloneOrAProject(): void
+    {
+        $em = self::em();
+        $owner = new UserEntity(new Email('owner@example.test'), new FirstName('Alice'), new LastName('Owner'));
+        $workspace = $owner->getCurrentWorkspace();
+        $project = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Promo', $owner);
+        $folder = (new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Visuels', $owner))->setParent($project);
+        $em->persist($owner);
+        $em->persist($workspace);
+        $em->persist($project);
+        $em->persist($folder);
+        $em->flush();
+        $em->clear();
+
+        $names = static function (array $seen) use ($em, $workspace): array {
+            $list = (new WorkFolderRepository($em))
+                ->filterByWorkspace($em->find(WorkspaceEntity::class, $workspace->getId()))
+                ->filterById($seen)
+                ->filterVisibleRoots($seen)
+                ->sortByName(SortDirection::ASC);
+
+            return array_map(static fn (WorkFolderEntity $f): string => $f->getName(), iterator_to_array($list, false));
+        };
+
+        self::assertSame(['Visuels'], $names([$folder->getId()]));
+        self::assertSame(['Promo'], $names([$project->getId(), $folder->getId()]));
+    }
+
+    public function testAFolderListOnSqliteFindsItsFoldersPageByPage(): void
+    {
+        $em = self::em();
 
         $owner = new UserEntity(new Email('owner@example.test'), new FirstName('Alice'), new LastName('Owner'));
         $workspace = $owner->getCurrentWorkspace();
@@ -57,6 +93,26 @@ final class SqliteListsTest extends TestCase
         self::assertSame(['Acme'], array_map(
             static fn (WorkFolderEntity $folder): string => $folder->getName(),
             iterator_to_array($folders, false),
+        ));
+
+        // The trash (18/11): it came back empty, « deleted » on top of the default « not deleted ».
+        // It lists this workspace's deleted folders only, not another's.
+        $other = new UserEntity(new Email('other@example.test'), new FirstName('Bob'), new LastName('Other'));
+        $em->persist($other);
+        $em->persist($other->getCurrentWorkspace());
+        $gone = new WorkFolderEntity($em->find(WorkspaceEntity::class, $workspace->getId()), WorkFolderType::PROJECT, 'Gone', $em->find(UserEntity::class, $owner->getId()));
+        $elsewhere = new WorkFolderEntity($other->getCurrentWorkspace(), WorkFolderType::PROJECT, 'Elsewhere', $other);
+        $em->persist($gone->trash($em->find(UserEntity::class, $owner->getId())));
+        $em->persist($elsewhere->trash($other));
+        $em->flush();
+        $em->clear();
+
+        $trash = (new WorkFolderRepository($em))
+            ->filterByWorkspace($em->find(WorkspaceEntity::class, $workspace->getId()))
+            ->filterTrashed();
+        self::assertSame(['Gone'], array_map(
+            static fn (WorkFolderEntity $folder): string => $folder->getName(),
+            iterator_to_array($trash, false),
         ));
     }
 }

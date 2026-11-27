@@ -54,6 +54,7 @@ class UsersApi extends InstallationApi implements
         $cmd->setPassword($payload->password);
         $cmd->setStatus(1);
         $cmd->setRole(1);
+        $cmd->grantSystemAdminRole();
 
         return $this->dispatcher->dispatch($cmd);
     }

@@ -43,19 +43,13 @@ test.describe('Routines', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Routines' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Les vôtres' })).toHaveAttribute('aria-selected', 'true');
 
-    await page.getByRole('button', { name: 'Nouvelle routine' }).click();
-    await expect(page.getByRole('menuitem', { name: /Veille/ })).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: /Routine d’Agent/ })).toBeVisible();
-    await page.screenshot({ path: 'test-results/routines/new-menu.png' });
-    await page.keyboard.press('Escape');
-
     await page.getByRole('tab', { name: 'Modèles' }).click();
-    await expect(page.getByText('Surveiller un sujet', { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Modèles' })).toHaveAttribute('aria-selected', 'true');
     await page.screenshot({ path: 'test-results/routines/templates.png' });
 
-    // The Agent routine form, laid out as Claude's « Nouvelle routine ».
+    // « Nouvelle routine » opens the Agent routine's form at once (the Veille went on 16/11), laid out as Claude's.
+    await page.getByRole('tab', { name: 'Les vôtres' }).click();
     await page.getByRole('button', { name: 'Nouvelle routine' }).click();
-    await page.getByRole('menuitem', { name: /Routine d’Agent/ }).click();
     await expect(page.locator('#routine-name')).toBeVisible();
     await expect(page.locator('#routine-task')).toBeVisible();
     await expect(page.locator('#routine-every')).toHaveValue('weekdays');
@@ -64,13 +58,14 @@ test.describe('Routines', () => {
     await expect(page.getByRole('tab', { name: /Connecteurs/ })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByText('Cet Agent n’a aucun connecteur.', { exact: false })).toBeVisible();
     await page.getByRole('tab', { name: 'Notifications' }).click();
-    await expect(page.getByText('Me notifier lorsque cette routine se termine')).toBeVisible();
-    await page.getByRole('tab', { name: 'Comportement' }).click();
-    // « Ajouter un autre déclencheur » : a folder event waits for a folder, the API does not.
-    await page.getByRole('button', { name: 'Ajouter un autre déclencheur' }).click();
+    await expect(page.getByText('Me prévenir quand cette Routine se termine')).toBeVisible();
+    await page.getByRole('tab', { name: 'Budget' }).click();
+    // « Lancer aussi quand… » : a folder event waits for a folder; the API waits under « Avancé ».
+    await page.getByRole('button', { name: 'Lancer aussi quand…' }).click();
     await expect(page.getByRole('button', { name: /Document ajouté au dossier/ })).toBeDisabled();
+    await page.getByRole('button', { name: 'Lancer aussi quand…' }).click();
+    await page.getByRole('button', { name: 'Avancé' }).click();
     await expect(page.getByRole('button', { name: /Appeler via l’API/ })).toBeEnabled();
-    await page.keyboard.press('Escape');
     await page.locator('#routine-every').selectOption('once');
     await expect(page.locator('input#routine-date')).toBeVisible();
     await page.screenshot({ path: 'test-results/routines/form.png', fullPage: true });
@@ -117,11 +112,9 @@ test.describe('Routines', () => {
       await setLanguage(page, baseURL, 'en-US');
       await page.goto('/app/routines');
       await expect(page.getByRole('tab', { name: 'Yours' })).toHaveAttribute('aria-selected', 'true');
-      await page.getByRole('button', { name: 'New routine' }).click();
-      await expect(page.getByRole('menuitem', { name: /Agent routine/ })).toBeVisible();
-      await page.keyboard.press('Escape');
+      await expect(page.getByRole('button', { name: 'New routine' })).toBeVisible();
       await page.getByRole('tab', { name: 'Templates' }).click();
-      await expect(page.getByText('Monitor a topic', { exact: true }).first()).toBeVisible();
+      await expect(page.getByRole('tab', { name: 'Templates' })).toHaveAttribute('aria-selected', 'true');
       await page.screenshot({ path: 'test-results/routines/templates-en.png' });
     } finally {
       await setLanguage(page, baseURL, 'fr-FR');
@@ -130,6 +123,6 @@ test.describe('Routines', () => {
     await page.goto('/app/routines');
     await expect(page.getByRole('tab', { name: 'Les vôtres' })).toHaveAttribute('aria-selected', 'true');
     await page.getByRole('tab', { name: 'Modèles' }).click();
-    await expect(page.getByText('Surveiller un sujet', { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Modèles' })).toHaveAttribute('aria-selected', 'true');
   });
 });

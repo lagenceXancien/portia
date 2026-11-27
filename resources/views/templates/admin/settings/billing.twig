@@ -45,7 +45,8 @@
 	</div>
 
 	<x-form>
-		<form class="flex flex-col gap-8" @submit.prevent="submit" x-ref="form">
+		<form class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}submit{% endif %}" x-ref="form">
+			{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
 			<div class="flex flex-col gap-2" x-data="{currency: '{{ option.billing.currency|default('USD') }}', fractionDigits: '{{ currency.fraction_digits }}', usageMode: '{{ option.billing.usage_mode|default('unpaced') }}', custom_credits_enabled: {{ option.billing.custom_credits.enabled|default(false) ? 'true' : 'false' }}}">
 				<section class="grid grid-cols-2 gap-6 box" data-density="comfortable">
 					<h2 class="col-span-2">{{ p__('heading', 'General') }}</h2>
@@ -631,12 +632,14 @@
 					{{ p__('button', 'Cancel') }}
 				</a>
 
+				{% if admin_can_write() %}
 				<button type="submit" class="button button-accent" :processing="isProcessing">
 
 					{% include "/snippets/spinner.twig" %}
 
 					{{ p__('button', 'Save changes') }}
 				</button>
+				{% endif %}
 			</div>
 		</form>
 	</x-form>

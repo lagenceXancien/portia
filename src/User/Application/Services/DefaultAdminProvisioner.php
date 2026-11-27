@@ -82,6 +82,7 @@ final class DefaultAdminProvisioner
         );
         $command->setPassword((string) $password);
         $command->setRole(Role::ADMIN->value);
+        $command->grantSystemAdminRole();
         $command->setStatus(Status::ACTIVE->value);
         $command->setIsEmailVerified(true);
 

@@ -60,51 +60,103 @@
 		{ key: 'music', url: '/app/composer', enabled: plan.composer.is_enabled ?? true, label: __('Music'), link: 'app/composer' },
 		{ key: 'voiceover', url: '/app/voiceover', enabled: true, label: __('Voice-over'), link: 'app/voiceover' },
 		{ key: 'meeting', url: '/app/transcriber', enabled: plan.transcriber.is_enabled ?? true, label: __('Meeting'), link: 'app/transcriber' },
-		{ key: 'folder', url: '/app/work-folders', enabled: true, label: __('Folder'), link: 'app/work-folders?create=1', icon: 'ti-folder' },
-		{ key: 'routine', url: '/app/routines', enabled: agents_enabled(workspace.id ?? null), label: __('Routine'), link: 'app/routines?new', icon: 'ti-clock-play' },
+		{ key: 'folder', url: '/app/work-folders', enabled: true, label: __('Project'), link: 'app/work-folders?create=1', icon: 'ti-folders' },
+		{ key: 'routine', url: '/app/routines', enabled: agents_enabled(workspace.id ?? null), label: __('Routine'), link: 'app/routines?new', icon: 'ti-repeat' },
 	]|filter(offer => offer.enabled and (offer.url is null or nav_items[offer.url] is defined)) %}
 	{# The page's own « new » (a chat, a track, a program…) first, when the menu does not hold it already. #}
 	{% if nb and nb.link not in offers|map(offer => offer.link) %}
 		{% set offers = [{ key: 'here', url: null, label: nb.label, link: nb.link, icon: 'ti-plus' }]|merge(offers) %}
 	{% endif %}
 
+	{# Navigation V2, lot 2.2: « Créer » opens one menu of everything that can
+	   be made — a new conversation first, the applications as a grid (the
+	   ones the plan leaves out stay, faded), then a project and a routine. The
+	   sidebar no longer lists the applications. #}
+	{% set plan_off = {
+		'/app/imagine': plan.imagine.is_enabled ?? true,
+		'/app/video': plan.video.is_enabled ?? true,
+		'/app/visual-studio': plan.visual_studio.is_enabled ?? true,
+		'/app/transcriber': plan.transcriber.is_enabled ?? true,
+		'/app/composer': plan.composer.is_enabled ?? true,
+		'/app/voice-isolator': plan.voice_isolator.is_enabled ?? true
+	}|filter(enabled => not enabled)|keys %}
+	{% set vs_on = option.features.visual_studio.is_enabled is defined ? option.features.visual_studio.is_enabled : true %}
+	{% set apps = (nav.app.apps.items|default([]))|filter(item => item.url != '/app/chat' and (item.url != '/app/visual-studio' or vs_on)) %}
+	{% set chat_item = nav_items['/app/chat'] ?? null %}
+	{% set writer_on = option.features.writer.is_enabled ?? true %}
+
 	<div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
-		<button type="button" class="flex items-center justify-center size-6 rounded-[40%] border border-intermediate-content/30 text-intermediate-content transition hover:bg-content hover:border-content hover:text-main" :class="open ? 'bg-content border-content text-main' : ''" aria-label="{{ __('New') }}" data-new-button="sidebar" data-shortcut="create" @click="open = !open">
-			<i class="text-base ti ti-plus" x-tooltip.placement.right="{ content: () => shortcuts.tooltip(`{{ __('New') }}`, 'create'), allowHTML: true }"></i>
+		{% if variant == 'bar' %}
+			{# Navigation V2, lot 2.4: « Créer » in the middle of the phone's bar; the same menu opens upward. #}
+			<button type="button" class="grid place-items-center rounded-tile size-[38px] bg-button text-button-content" aria-label="{{ p__('button', 'Create') }}" data-new-button="bar" @click="open = !open">
+				<i class="text-xl ti ti-plus transition-transform" :class="open ? 'rotate-45' : ''"></i>
+			</button>
+		{% else %}
+		<button type="button" class="gap-1.5 px-2.5 h-[30px] text-[12.5px] button" :class="open ? 'opacity-90' : ''" aria-label="{{ __('New') }}" data-new-button="sidebar" data-shortcut="create" @click="open = !open" x-tooltip.placement.bottom="{ content: () => shortcuts.tooltip(`{{ __('New') }}`, 'create'), allowHTML: true }">
+			<i class="text-[15px] ti ti-plus"></i>
+			<span>{{ p__('button', 'Create') }}</span>
 		</button>
 
 		{# The « new » shortcut (base/shortcut-bindings.js) follows a link: the page's own. #}
 		{% if nb %}<a href="{{ nb.link }}" class="hidden" data-new-button="shortcut" aria-hidden="true" tabindex="-1"></a>{% endif %}
+		{% endif %}
 
-		<ul class="menu menu-bl w-56" :data-open="open" x-init="avataNewMenu($el)">
-			{% for offer in offers %}
-				{% set item = offer.url ? nav_items[offer.url] : null %}
-				<li data-new-offer="{{ offer.key }}">
-					<a href="{{ offer.link }}" class="menu-item" @click="avataNewOffer('{{ offer.key }}', $event) || (open = false)">
-						{% if item and (item.from or item.to) %}
-							<span class="flex items-center justify-center size-6 rounded-[40%] text-white bg-black from-black to-black bg-linear-to-br shrink-0" style="--tw-gradient-from: {{ item.from ?? item.to }}; --tw-gradient-to: {{ item.to ?? item.from }}">
-								{% if item.iconType.value == 'include' %}{% include item.icon %}{% elseif item.iconType.value == 'ti' %}<i class="text-lg ti ti-{{ item.icon }}"></i>{% endif %}
-							</span>
-						{% else %}
-							<span class="flex items-center justify-center size-6 rounded-[40%] border border-line shrink-0">
-								<i class="text-base ti {{ offer.icon ?? (item and item.iconType.value == 'ti' ? 'ti-' ~ item.icon : 'ti-plus') }}"></i>
-							</span>
-						{% endif %}
-						{{ offer.label }}
+		<div class="menu create-menu{{ variant == 'bar' ? ' create-menu-up' : '' }}" :data-open="open">
+			{% if chat_item %}
+				<div data-new-offer="{{ nb and nb.link == 'app/chat' ? 'here' : 'chat' }}">
+					<a href="app/chat" class="flex gap-2.5 items-center p-2.5 rounded-tile bg-intermediate hover:bg-line-dimmed" @click="open = false">
+						<span class="grid place-items-center rounded-[10px] size-[34px] bg-button text-button-content shrink-0"><i class="text-lg ti ti-message-dots"></i></span>
+						<span class="min-w-0">
+							<span class="block text-[13.5px] font-semibold leading-[18px]">{{ p__('button', 'New chat') }}</span>
+							<span class="block text-xs truncate text-content-dimmed">{{ __('Ask, create: Portia takes care of the rest') }}</span>
+						</span>
 					</a>
-				</li>
-			{% endfor %}
-		</ul>
+				</div>
+			{% elseif nb %}
+				<div data-new-offer="here">
+					<a href="{{ nb.link }}" class="flex gap-2.5 items-center p-2.5 rounded-tile bg-intermediate hover:bg-line-dimmed" @click="open = false">
+						<span class="grid place-items-center rounded-[10px] size-[34px] bg-button text-button-content shrink-0"><i class="text-lg ti ti-plus"></i></span>
+						<span class="text-[13.5px] font-semibold">{{ nb.label }}</span>
+					</a>
+				</div>
+			{% endif %}
+
+			<div class="px-2 pt-3 pb-2 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('heading', 'Apps') }}</div>
+
+			<div class="grid grid-cols-4 gap-1">
+				{% for item in apps %}
+					{% set off = item.url in plan_off %}
+					{% set key = {'/app/imagine': 'image', '/app/video': 'video', '/app/composer': 'music', '/app/voiceover': 'voiceover', '/app/transcriber': 'meeting'}[item.url] ?? item.url|split('/')|last %}
+					<a href="{{ item.url|trim('/', 'left') }}" data-new-offer="{{ key }}" class="flex flex-col gap-[7px] items-center px-1 pt-2.5 pb-[9px] text-xs leading-tight text-center rounded-tile hover:bg-intermediate {{ off ? 'opacity-40' : '' }}" @click="avataNewOffer('{{ key }}', $event) || (open = false)"{% if off %} x-tooltip.raw="{{ __('Not included in your plan') }}"{% endif %}>
+						<span class="grid place-items-center rounded-[11px] size-[38px] bg-intermediate text-content">
+							{% if item.iconType.value == 'include' %}{% include item.icon %}{% elseif item.iconType.value == 'ti' %}<i class="text-[19px] ti ti-{{ item.icon }}"></i>{% elseif item.iconType.value == 'src' %}<img src="{{ item.icon }}" alt="" class="size-5">{% endif %}
+						</span>
+						<span>{{ p__('nav', item.label) }}</span>
+					</a>
+				{% endfor %}
+				{% if writer_on %}
+					<a href="app/editor" data-new-offer="document" class="flex flex-col gap-[7px] items-center px-1 pt-2.5 pb-[9px] text-xs leading-tight text-center rounded-tile hover:bg-intermediate" @click="avataNewOffer('document', $event) || (open = false)">
+						<span class="grid place-items-center rounded-[11px] size-[38px] bg-intermediate text-content"><i class="text-[19px] ti ti-file-text"></i></span>
+						<span>{{ p__('button', 'Document') }}</span>
+					</a>
+				{% endif %}
+			</div>
+
+			<div class="mx-1 my-2 h-px bg-line-dimmed"></div>
+
+			<a href="app/work-folders?create=1" data-new-offer="folder" class="flex gap-2.5 items-center px-2.5 h-9 text-[13px] font-medium rounded-[10px] hover:bg-intermediate" @click="avataNewOffer('folder', $event) || (open = false)">
+				<i class="text-[17px] ti ti-folders text-content-dimmed"></i>{{ __('Project') }}
+			</a>
+			{% if agents_enabled(workspace.id ?? null) and nav_items['/app/routines'] is defined %}
+				<a href="app/routines?new" data-new-offer="routine" class="flex gap-2.5 items-center px-2.5 h-9 text-[13px] font-medium rounded-[10px] hover:bg-intermediate" @click="avataNewOffer('routine', $event) || (open = false)">
+					<i class="text-[17px] ti ti-repeat text-content-dimmed"></i>{{ __('Routine') }}
+				</a>
+			{% endif %}
+		</div>
 	</div>
 
 	<script>
 		// The last choice first; a page that makes it in place (a document) keeps the reader there.
-		window.avataNewMenu = function (list) {
-			try {
-				var last = list.querySelector('[data-new-offer="' + localStorage.getItem('nav_new_offer') + '"]');
-				if (last) list.prepend(last);
-			} catch (e) {}
-		};
 		window.avataNewOffer = function (key, event) {
 			// The page's own entry is no choice to remember: it means something else elsewhere.
 			try { if (key !== 'here') localStorage.setItem('nav_new_offer', key); } catch (e) {}

@@ -7,6 +7,8 @@
 
 {# A folder is a V5 tool page: the head bar carries its title and actions,
    the Details pane its profile, the content column its sections as tabs. #}
+{# « Discuss » and « Details » left the head bar (Yves, 23/11, one menu per zone): Discuss is the first entry of
+   « Create », Details is in its « This project ». #}
 {% set head = {
 	item_url: 'app/work-folders',
 	access_type: 'work_folder',
@@ -14,28 +16,50 @@
 	delete_modal: 'work-folder-trash-modal',
 	own_delete_modal: false,
 	actions: '/snippets/head/work-folder.twig',
-	buttons: '/snippets/head/work-folder-buttons.twig',
+	share: false,
+	menu_button: false,
 	uuid: false,
+	menu_details: false,
+	menu_new_tab: false,
 } %}
 
 {# « Créer » (lot 3 of « Projets »): the Chat, the Editor, then the Studios the platform and the plan open. #}
 {% set plan_config = workspace.subscription.plan.config|default({}) %}
 {% set project_create = [
-	{ icon: 'message-circle', label: p__('button', 'Discuss with the AI'), short: p__('button', 'Discuss'), href: '/app/chat?work_folder_id=' },
-	{ icon: 'file-text', label: p__('button', 'Text'), href: '/app/editor?folder=' },
+	{ icon: 'message-dots', label: p__('button', 'Discuss with the AI'), short: p__('button', 'Discuss'), href: '/app/chat?work_folder_id=', hotkey: 'D', palette: __('Discuss with the AI') },
+	{ icon: 'file-text', label: p__('button', 'Text'), href: '/app/editor?folder=', hotkey: 'T', palette: __('Write a text') },
 ] %}
+{# A key each, as the mockup's « Créer » menu (lot 7 of « Projets »): it works while the menu is open. #}
 {% for tool in [
-	{ key: 'imagine', icon: 'photo', label: p__('button', 'Image'), href: '/app/imagine?work_folder_id=' },
-	{ key: 'video', icon: 'movie', label: p__('button', 'Video'), href: '/app/video?work_folder_id=' },
-	{ key: 'voiceover', icon: 'microphone', label: p__('button', 'Voice'), href: '/app/voiceover?work_folder_id=' },
-	{ key: 'composer', icon: 'music', label: p__('button', 'Music'), href: '/app/composer?work_folder_id=' },
+	{ key: 'imagine', icon: 'photo', label: p__('button', 'Image'), href: '/app/imagine?work_folder_id=', hotkey: 'I', palette: __('Create an image') },
+	{ key: 'video', icon: 'movie', label: p__('button', 'Video'), href: '/app/video?work_folder_id=', hotkey: 'V', palette: __('Create a video') },
+	{ key: 'voiceover', icon: 'microphone', label: p__('button', 'Voice'), href: '/app/voiceover?work_folder_id=', hotkey: 'O', palette: __('Create a voice-over') },
+	{ key: 'composer', icon: 'music', label: p__('button', 'Music'), href: '/app/composer?work_folder_id=', hotkey: 'M', palette: __('Create music') },
 ] %}
 	{% if (option.features[tool.key].is_enabled ?? true) and (plan_config[tool.key].is_enabled ?? true) %}
 		{% set project_create = project_create|merge([tool]) %}
 	{% endif %}
 {% endfor %}
 
+{# What the reader may do here (« Projets », the guest's view, 18/11): what they cannot do is not offered, so a guest who
+   may only see finds no « Créer » that the server would refuse. The server still decides. #}
+{% set folder_rights = folder.jsonSerialize().access.capabilities ?? {} %}
+{% set can_create = folder_rights.create_child ?? true %}
+{% set can_edit = folder_rights.edit ?? true %}
+{% set can_share = folder_rights.share ?? true %}
+{# « Présentation » (22/11): whoever may work in the project presents it; its own page asks what it is for. #}
+{% if can_edit %}
+	{% set project_create = project_create|merge([{ icon: 'presentation', label: p__('button', 'Presentation'), href: '/app/presentations/new?folder=', hotkey: 'P', palette: __('Present the project') }]) %}
+{% endif %}
+{% if not can_create %}
+	{% set project_create = [] %}
+{% endif %}
+
 {% set xdata %}workFolderDetail({{ folder|json_encode|raw }}, { visualStudioEnabled: {{ visual_studio_enabled|default(false) ? 'true' : 'false' }} }){% endset %}
+
+{# The project's page is as wide as its mockup, and draws « Partager » and « … » in its own header (lot 3 of
+   « Projets »). #}
+{% set main_content_max_width = 'max-w-5xl' %}
 
 {% block title folder.name %}
 
@@ -44,113 +68,19 @@
 {% endblock %}
 
 {% block sidebar %}
-	{% include "/snippets/details.twig" with {
+	{% include "/snippets/details.twig" with { type: __('Project'), type_icon: 'ti-folder',
 		ref: 'folder',
-		insights: '/snippets/details/work-folder.twig',
+		insights: '/snippets/details/work-folder.twig', info: '/snippets/details/work-folder-info.twig',
 		access_resource_type: 'work_folder',
 	} %}
 	{% include "/snippets/task-pane.twig" %}
 {% endblock %}
 
 {% block template %}
-	{# Header #}
-	<div class="flex gap-4 justify-between items-end">
-		<div class="flex flex-col items-start gap-2 min-w-0">
-			<nav class="font-semibold text-xs text-content-dimmed flex flex-wrap items-center min-w-0" aria-label="{{ p__('label', 'Path') }}">
-				<a href="app/work-folders" class="hover:text-content">{{ p__('button', 'Projects') }}</a>
-				<i class="ti ti-chevron-right" aria-hidden="true"></i>
-				<template x-for="ancestor in ancestors()" :key="ancestor.id">
-					<span class="flex items-center min-w-0">
-						<a :href="`app/work-folders/${ancestor.id}`" class="truncate max-w-48 hover:text-content" x-text="ancestor.name"></a>
-						<i class="ti ti-chevron-right" aria-hidden="true"></i>
-					</span>
-				</template>
-			</nav>
+		{# What ⌘K offers to make here (snippets/palette.twig). #}
+		<script type="application/json" id="palette-project">{{ {name: folder.name, create: project_create|map(tool => {label: tool.label, palette: tool.palette, icon: tool.icon, hotkey: tool.hotkey, href: tool.href ~ folder.id})}|json_encode|raw }}</script>
+		{% include "/snippets/project/header.twig" %}
 
-			<div class="flex flex-wrap gap-x-3.5 gap-y-2 items-center min-w-0">
-				<h1 class="break-words" x-text="folder.name">{{ folder.name }}</h1>
-			</div>
-
-			<template x-if="isProjectPage()">
-				<p class="flex flex-wrap gap-x-2 items-center text-sm text-content-dimmed" data-testid="project-meta">
-					<span x-text="projectCards().length === 1 ? `{{ __('1 item')|e('js') }}` : `{{ __(':count items')|e('js') }}`.replace(':count', projectCards().length)"></span>
-					<template x-if="folder.updated_at">
-						<span x-text="'· ' + changedLabel(folder.updated_at)"></span>
-					</template>
-				</p>
-			</template>
-		</div>
-
-		<template x-if="isProjectPage()">
-			{% include "/snippets/project/create-menu.twig" %}
-		</template>
-	</div>
-
-	{# A team's members (26/10): the people its folder is shared with. Named here, since
-	   « share » alone never said that it is how someone joins the team. #}
-	<template x-if="folder.type === 'team'">
-		<section class="flex flex-col gap-3 min-w-0" x-data="teamMembers(folder.id)" x-show="loaded && canShare" x-cloak>
-			<div class="flex gap-4 justify-between items-center">
-				<h2 class="text-sm font-semibold">
-					{{ p__('heading', 'Members') }}
-					<span class="ms-1 font-normal text-content-dimmed" x-text="members.length + (owner ? 1 : 0)"></span>
-				</h2>
-
-				<button type="button" class="button button-sm button-outline pe-3 shrink-0" @click="add()">
-					<i class="ti ti-user-plus"></i>
-					<span>{{ p__('button', 'Add a member') }}</span>
-				</button>
-			</div>
-
-			<p class="text-sm text-content-dimmed">{{ __('Members see this team, its projects and their folders. The others do not see it.') }}</p>
-
-			<p class="text-sm badge w-fit" x-show="wholeWorkspace">{{ __('Shared with the whole workspace: every member sees it.') }}</p>
-
-			<ul class="flex flex-wrap gap-2 text-sm">
-				<template x-if="owner">
-					<li class="flex gap-2 items-center py-1 ps-1 pe-3 rounded-full box">
-						<x-avatar class="size-6" :title="nameOf(owner)"></x-avatar>
-						<span x-text="nameOf(owner)"></span>
-						<span class="text-xs text-content-dimmed">{{ p__('label', 'Creator') }}</span>
-					</li>
-				</template>
-				<template x-for="member in members" :key="member.id">
-					<li class="flex gap-2 items-center py-1 ps-1 pe-3 rounded-full box">
-						<x-avatar class="size-6" :title="nameOf(member)"></x-avatar>
-						<span x-text="nameOf(member)"></span>
-					</li>
-				</template>
-			</ul>
-
-			<p class="text-sm text-content-dimmed" x-show="members.length === 0 && !wholeWorkspace">{{ __('No one else sees this team yet. Add its members.') }}</p>
-		</section>
-	</template>
-
-	<template x-if="isProjectPage()">
-		{% include "/snippets/project/tabs.twig" %}
-	</template>
-
-	{# A team's tabs, until « Mes projets » holds the teams (lot 4 of « Projets »). #}
-	<template x-if="!isProjectPage()">
-		<div class="overflow-x-auto scrollbar-hairline">
-			<div class="tabs w-max">
-				<button type="button" :class="{ 'active': activePanel === 'overview' }" @click="activePanel = 'overview'">
-					{{ p__('folder-tab', 'Overview') }}
-				</button>
-				<button type="button" :class="{ 'active': activePanel === 'documents' }" @click="activePanel = 'documents'">
-					{{ p__('button', 'Documents') }}
-					<span class="ms-1 text-xs opacity-75" x-show="folderDocuments().length > 0" x-text="folderDocuments().length"></span>
-				</button>
-				<button type="button" :class="{ 'active': activePanel === 'links' }" @click="activePanel = 'links'">
-					{{ p__('button', 'Linked items') }}
-					<span class="ms-1 text-xs opacity-75" x-show="links.length > 0" x-text="links.length"></span>
-				</button>
-				<button type="button" :class="{ 'active': activePanel === 'processes' }" @click="activePanel = 'processes'">
-					{{ p__('button', 'Processes') }}
-				</button>
-			</div>
-		</div>
-	</template>
 
 	{# Until the overview lands: the rows' skeleton, as in the library. #}
 	<div class="flex flex-col gap-1" data-work-folder-skeleton x-show="loading.tasks && loading.items" aria-hidden="true">
@@ -165,172 +95,19 @@
 		{% endfor %}
 	</div>
 
-	<div class="flex flex-col gap-8 min-w-0" data-work-folder-content x-show="!(loading.tasks && loading.items)" x-cloak>
+	{# A project's tabs sit 20 px under its header, as in the mockup. #}
+	<div class="flex flex-col min-w-0 gap-5 md:-mt-3 pb-20 sm:pb-0" data-work-folder-content x-show="!(loading.tasks && loading.items)" x-cloak>
 		{% include "/snippets/project/all.twig" %}
 		{% include "/snippets/project/todo.twig" %}
 		{% include "/snippets/project/know.twig" %}
 
-		{# A team's overview: the processes under way at a glance, its projects and their tracking. #}
-		<template x-if="activePanel === 'overview'">
-			<section class="flex flex-col gap-8 min-w-0" data-testid="folder-overview">
-				<div class="flex flex-col gap-3" x-data="folderProcesses(folder.id)" x-show="currentRuns().length > 0">
-					<template x-for="entry in currentRuns().map((run) => ({ run, state: progress(run) }))" :key="entry.run.id">
-						<div class="flex flex-col gap-4 p-4 box" data-testid="folder-overview-run">
-							<div class="flex flex-wrap gap-2 items-center">
-								<i class="text-lg ti ti-sitemap text-content-dimmed"></i>
-								<span class="font-medium" x-text="entry.run.name"></span>
-								<span class="badge" x-text="`{{ __('Step :current of :total')|e('js') }}`.replace(':current', Math.min(entry.state.done + 1, entry.state.total)).replace(':total', entry.state.total)"></span>
-								<span class="badge badge-failure" x-show="entry.run.status === 'blocked'" x-text="runLabel(entry.run)"></span>
-								<button type="button" class="text-sm ms-auto text-content-dimmed hover:text-content" @click="activePanel = 'processes'">{{ p__('button', 'See the detail') }}</button>
-							</div>
-
-							<ol class="flex items-start" x-show="entry.state.total > 1 && entry.state.total <= 8">
-								<template x-for="(item, index) in entry.state.items" :key="item.node.id">
-									<li class="flex flex-col flex-1 gap-1.5 min-w-0">
-										<div class="flex items-center">
-											<span class="grid place-items-center rounded-full border size-5 shrink-0"
-												:class="['done', 'skipped'].includes(item.step?.status) ? 'bg-success border-success text-white' : (item === entry.state.current ? 'border-content ring-3 ring-line-dimmed bg-main' : 'border-line bg-main')">
-												<i class="text-xs ti ti-check" x-show="['done', 'skipped'].includes(item.step?.status)"></i>
-											</span>
-											<span class="h-px grow ms-1.5" x-show="index < entry.state.items.length - 1" :class="['done', 'skipped'].includes(item.step?.status) ? 'bg-success/50' : 'bg-line'"></span>
-										</div>
-										<span class="text-xs leading-snug line-clamp-2 pe-2"
-											:class="item === entry.state.current ? 'font-semibold' : (['done', 'skipped'].includes(item.step?.status) ? '' : 'text-content-dimmed')"
-											x-text="title(item.node)"></span>
-									</li>
-								</template>
-							</ol>
-							<div class="h-1.5 rounded-full bg-line-dimmed" x-show="entry.state.total > 8">
-								<span class="block h-full rounded-full bg-content" :style="`width: ${Math.round(100 * entry.state.done / Math.max(1, entry.state.total))}%`"></span>
-							</div>
-
-							<template x-if="entry.state.current">
-								<p class="text-sm">
-									<span class="font-medium" x-text="title(entry.state.current.node)"></span>
-									<span class="text-content-dimmed" x-text="' · ' + stateLabel(entry.state.current)"></span>
-								</p>
-							</template>
-						</div>
-					</template>
-				</div>
-
-				<template x-if="folder.type !== 'project'">
-					<section class="flex flex-col gap-4 min-w-0">
-						<div class="flex gap-4 justify-between items-center">
-							<h2 class="text-sm font-semibold">
-								<span>{{ p__('heading', 'Projects') }}</span>
-								<span class="font-normal ms-1 text-content-dimmed" x-show="children.length > 0" x-text="children.length"></span>
-							</h2>
-							<button type="button" class="button button-sm button-outline pe-3 shrink-0" @click="openCreateChildProject()">
-								<i class="ti ti-plus"></i>
-								<span>{{ p__('button', 'Project') }}</span>
-							</button>
-						</div>
-						<p class="text-sm text-content-dimmed" x-show="!loading.children && children.length === 0">{{ __('Create a project to start the team’s work.') }}</p>
-						{% include "/snippets/tracking.twig" with {
-							url: '`/work-folders/${folder.id}/tracking`',
-							children: "''",
-						} only %}
-					</section>
-				</template>
-			</section>
-		</template>
-
-		{# The folder's pages (e19): those it holds and those linked to it, the latest worked on first. #}
-		<section class="flex flex-col gap-4 min-w-0" x-show="activePanel === 'documents'">
-			<div class="flex gap-4 justify-between items-center">
-				<p class="text-sm text-content-dimmed">{{ __('Pages written in this folder or linked to it.') }}</p>
-
-				<a class="button button-sm pe-3 shrink-0" :href="`app/editor?folder=${folder.id}`">
-					<i class="ti ti-plus"></i>
-					{{ p__('button', 'Document') }}
-				</a>
-			</div>
-
-			<template x-if="loading.documents">
-				<div class="flex flex-col gap-1">
-					<div class="h-16 box loading"></div>
-					<div class="h-16 box loading"></div>
-				</div>
-			</template>
-
-			<template x-if="!loading.documents && folderDocuments().length === 0">
-				{# At rest, one quiet line instead of the big illustrated empty state (finishing pass, 10/11). #}<p class="py-2 text-sm text-content-dimmed">{{ __('Write the folder’s first page: it will be shared with the folder.') }}</p>
-			</template>
-
-			<ul class="flex flex-col gap-1 text-sm">
-				<template x-for="page in folderDocuments()" :key="page.id">
-					<li class="flex relative gap-3 justify-between items-center p-3 box hover:border-line">
-						<a :href="page.href" class="absolute top-0 left-0 w-full h-full" :aria-label="page.title"></a>
-
-						<div class="flex gap-3 items-center min-w-0">
-							<x-avatar icon="file-text"></x-avatar>
-
-							<div class="min-w-0">
-								<div class="line-clamp-1" x-text="page.title"></div>
-								<div class="mt-1 text-xs text-content-dimmed line-clamp-1" x-text="page.linked ? `{{ __('Linked to the folder') }}` : `{{ __('In the folder') }}`"></div>
-							</div>
-						</div>
-
-						<span class="text-xs text-content-dimmed shrink-0" x-text="formatDateTime(page.updated_at)"></span>
-					</li>
-				</template>
-			</ul>
-		</section>
-
-		{# The processes, a team's tab and, on a project, open from « À faire » or « … » until the Chat runs them. #}
-		<template x-if="activePanel === 'processes'">
-			<section class="flex flex-col gap-4 min-w-0" x-data="folderProcesses(folder.id)">
-				{% include "/snippets/processes.twig" %}
-			</section>
-		</template>
-
-		{# Linked objects, by kind — laid out like the library index #}
-		<section class="flex flex-col gap-4 min-w-0" x-show="activePanel === 'links'">
-			<div class="flex gap-4 justify-between items-center">
-				<p class="text-sm text-content-dimmed">{{ __('Documents, conversations, sources, assistants and files attached to the folder.') }}</p>
-
-				<button type="button" class="button button-sm pe-3 shrink-0" @click="openCreateLink()">
-					<i class="ti ti-link"></i>
-					{{ p__('button', 'Link') }}
-				</button>
-			</div>
-
-			<template x-if="loading.links">
-				<div class="grid grid-cols-2 gap-1 md:grid-cols-3">
-					<div class="h-36 box loading"></div>
-					<div class="h-36 box loading"></div>
-				</div>
-			</template>
-
-			<template x-if="!loading.links && links.length === 0">
-				{# At rest, one quiet line instead of the big illustrated empty state (finishing pass, 10/11). #}<p class="py-2 text-sm text-content-dimmed">{{ __('No linked items. Link documents, conversations or sources to consult and reuse as AI context.') }}</p>
-			</template>
-
-			<div class="grid grid-cols-2 gap-1 md:grid-cols-3" x-show="!loading.links && links.length > 0">
-				<template x-for="category in linkCategories()" :key="category.id">
-					<button type="button" class="flex flex-col gap-4 min-w-0 text-start box hover:border-line" @click="openLinkCategory(category)">
-						<span class="flex justify-between items-start gap-2 w-full">
-							{% include "/snippets/work-folder/link-avatar.twig" with { category: 'category' } only %}
-							<span class="text-sm text-content-dimmed" x-text="category.count"></span>
-						</span>
-
-						<span class="min-w-0">
-							<h3 class="truncate" x-text="category.label"></h3>
-							<span class="block text-sm text-content-dimmed line-clamp-2" x-text="category.description"></span>
-						</span>
-					</button>
-				</template>
-			</div>
-
-		</section>
 	</div>
 
 		<modal-element name="work-folder-profile">
 			<x-form>
 				<form class="modal flex flex-col gap-6" @submit.prevent="saveFolderProfile()">
 					<div class="flex justify-between items-center">
-						<h2 class="text-xl" x-text="folder.type === 'project' ? '{{ p__('heading', 'Edit project context')|e('js') }}' : '{{ p__('heading', 'Edit the team')|e('js') }}'">
+						<h2 class="text-xl">
 							{{ p__('heading', 'Edit project context') }}
 						</h2>
 						{% include "snippets/modal-close.twig" %}
@@ -350,126 +127,9 @@
 							</select>
 						</div>
 
-						{# A Projet's brand kit (t13): used exactly by the video Agent, never left to a model. #}
-						<template x-if="folder.client_profile && brandKitModel">
-						<fieldset class="grid grid-cols-1 gap-4 min-w-0">
-							<legend class="font-semibold">{{ __('Brand kit') }}</legend>
-							<p class="text-sm text-content-dimmed">{{ __('The video Agent uses these exactly: colors, typefaces, signature, legal lines and the files below.') }}</p>
-
-							<div>
-								<span class="label">{{ __('Colors') }}</span>
-								<div class="flex flex-col gap-2 mt-2">
-									<template x-for="(color, index) in brandKitModel?.colors || []" :key="index">
-										<div class="flex gap-2 items-center">
-											<input type="color" class="w-10 h-10 rounded-lg border border-line" x-model="color.hex" :aria-label="`{{ __('Color')|e('js') }} ${index + 1}`">
-											<input type="text" class="input" maxlength="60" x-model="color.name" placeholder="{{ __('Name, e.g. Amber') }}" :aria-label="`{{ __('Color name')|e('js') }} ${index + 1}`">
-											<input type="text" class="w-28 input" maxlength="7" x-model="color.hex" :aria-label="`{{ __('Hex code')|e('js') }} ${index + 1}`">
-											<button type="button" class="button button-sm button-outline" @click="brandKitModel.colors.splice(index, 1)" aria-label="{{ __('Remove') }}"><i class="ti ti-x"></i></button>
-										</div>
-									</template>
-									<button type="button" class="self-start button button-sm button-outline" @click="addBrandColor()"><i class="ti ti-plus"></i> {{ __('Add a color') }}</button>
-								</div>
-							</div>
-
-							<div>
-								<label for="work-folder-brand-fonts">{{ __('Typefaces (one per line)') }}</label>
-								<textarea id="work-folder-brand-fonts" class="mt-2 input" rows="2" x-model="brandKitModel.fonts" placeholder="Cormorant Garamond"></textarea>
-							</div>
-
-							<div class="grid gap-4 sm:grid-cols-2">
-								<div>
-									<label for="work-folder-brand-tagline">{{ __('Signature') }}</label>
-									<input id="work-folder-brand-tagline" type="text" class="mt-2 input" maxlength="200" x-model="brandKitModel.tagline">
-								</div>
-								<div>
-									<label for="work-folder-brand-tone">{{ __('Tone') }}</label>
-									<input id="work-folder-brand-tone" type="text" class="mt-2 input" maxlength="1000" x-model="brandKitModel.tone">
-								</div>
-							</div>
-
-							<div>
-								<label for="work-folder-brand-legal">{{ __('Legal lines') }}</label>
-								<textarea id="work-folder-brand-legal" class="mt-2 input" rows="2" maxlength="2000" x-model="brandKitModel.legal"></textarea>
-							</div>
-
-							{# What the AI follows in every page of this client (e13); a page's own instructions win. #}
-							<div>
-								<label for="work-folder-brand-instructions">{{ __('Instructions for the AI') }}</label>
-								<textarea id="work-folder-brand-instructions" class="mt-2 input" rows="4" maxlength="4000" x-model="brandKitModel.instructions" placeholder="{{ __('Always sign the scripts « Dunia, l’éveil des sens ». Never promise a price.') }}"></textarea>
-								<p class="mt-1 text-xs text-content-dimmed">{{ __('Followed by the AI in every document of this project. A page’s own instructions win.') }}</p>
-							</div>
-
-							<div>
-								<span class="label">{{ __('Files of the kit') }}</span>
-								<p class="text-xs text-content-dimmed mt-1" x-show="!brandKitFiles().length">{{ __('Link the logo, fonts, app screens or product photos to this folder from the Library, then give each its role here.') }}</p>
-								<div class="flex flex-col gap-2 mt-2">
-									<template x-for="link in (brandKitModel ? brandKitFiles() : [])" :key="link.id">
-										<div class="flex gap-2 items-center">
-											<span class="grow min-w-0 text-sm truncate" x-text="link.resolved_title || link.title"></span>
-											<select class="w-48 shrink-0 input" x-model="brandKitModel.roles[link.resource_id]" :aria-label="`{{ __('Role of')|e('js') }} ${link.resolved_title || link.title}`">
-												<option value="">{{ __('Not in the kit') }}</option>
-												<option value="logo">{{ __('Logo') }}</option>
-												<option value="font">{{ __('Font') }}</option>
-												<option value="screen">{{ __('App screen') }}</option>
-												<option value="product">{{ __('Product photo') }}</option>
-												<option value="photo">{{ __('Photo') }}</option>
-											</select>
-										</div>
-									</template>
-								</div>
-							</div>
-
-							{# Models trained on the product or a character (LoRA): the Agent keeps them identical in every image. #}
-							<div>
-								<span class="label">{{ __('Trained models') }}</span>
-								<p class="text-xs text-content-dimmed mt-1">{{ __('Teach a model the exact product or character from 5 to 40 kit photos. The video Agent then keeps it identical in every image.') }}</p>
-								<div class="flex flex-col gap-2 mt-2">
-									<template x-for="(lora, index) in brandKitModel?.loras || []" :key="lora.id">
-										<div class="flex gap-2 items-center">
-											<span class="grow text-sm truncate"><span x-text="lora.name"></span> <span class="text-content-dimmed" x-text="`« ${lora.trigger} »`"></span></span>
-											<span class="badge" x-show="lora.status === 'training'">{{ __('Training…') }}</span>
-											<span class="badge badge-success" x-show="lora.status === 'ready'">{{ __('Ready') }}</span>
-											<span class="badge badge-failure" x-show="lora.status === 'failed'">{{ __('Failed, credits refunded') }}</span>
-											<button type="button" class="button button-sm button-outline" @click="brandKitModel.loras.splice(index, 1)" aria-label="{{ __('Remove') }}"><i class="ti ti-x"></i></button>
-										</div>
-									</template>
-								</div>
-
-								<div class="box flex flex-col gap-3 mt-3" x-show="loraPhotos().length">
-									<div class="grid gap-3 sm:grid-cols-2">
-										<div>
-											<label for="work-folder-lora-name">{{ __('Model name') }}</label>
-											<input id="work-folder-lora-name" type="text" class="mt-2 input" maxlength="80" x-model="loraModel.name" placeholder="{{ __('e.g. Amber bottle') }}">
-										</div>
-										<div>
-											<label for="work-folder-lora-trigger">{{ __('Trigger word') }}</label>
-											<input id="work-folder-lora-trigger" type="text" class="mt-2 input" maxlength="40" x-model="loraModel.trigger" placeholder="AMBRBTL">
-										</div>
-									</div>
-									<div class="flex flex-col gap-1">
-										<template x-for="link in loraPhotos()" :key="link.id">
-											<label class="flex gap-2 items-center text-sm font-normal">
-												<input type="checkbox" x-model="loraModel.files[link.resource_id]">
-												<span class="truncate" x-text="link.resolved_title || link.title"></span>
-											</label>
-										</template>
-									</div>
-									<div class="flex gap-3 items-center justify-between flex-wrap">
-										<span class="text-xs text-content-dimmed" x-text="`${loraChosen().length} {{ __('photos chosen')|e('js') }} · ${Math.round(loraEstimate).toLocaleString()} {{ __('credits')|e('js') }}`"></span>
-										<button type="button" class="button button-sm button-accent" :processing="loraBusy" :disabled="loraChosen().length < 5 || loraChosen().length > 40 || !loraModel.name.trim() || !loraModel.trigger.trim()" @click="trainLora()">
-											{% include"/snippets/spinner.twig" %}
-											{{ __('Train the model') }}
-										</button>
-									</div>
-								</div>
-								<p class="text-xs text-content-dimmed mt-2" x-show="!loraPhotos().length">{{ __('Give some kit photos the Product or Photo role to train a model.') }}</p>
-							</div>
-						</fieldset>
-						</template>
-
 						<div>
-							<label for="work-folder-profile-summary" x-text="folder.type === 'project' ? '{{ p__('label', 'Project brief')|e('js') }}' : '{{ p__('label', 'Stable context')|e('js') }}'">
-								{{ p__('label', 'Stable context') }}
+							<label for="work-folder-profile-summary">
+								{{ p__('label', 'Project brief') }}
 							</label>
 							<textarea id="work-folder-profile-summary" class="mt-2 input" rows="5" x-model="folderProfileModel.summary" placeholder="{{ __('Stable context for the AI and the team to reuse') }}"></textarea>
 						</div>
@@ -489,12 +149,21 @@
 		</modal-element>
 
 		{% include "snippets/work-folder-move-modal.twig" %}
+		{% include "/snippets/project/ranger-modal.twig" %}
+		{% include "/snippets/project/share-modal.twig" %}
+		{% include "/snippets/project/consumption-modal.twig" %}
+		{% include "/snippets/project/style-modal.twig" %}
+		{% include "/snippets/project/picker-modal.twig" %}
+		{# The computer's explorer, for « Add › A folder of my computer » (24/11). #}
+		{% include "/snippets/companion/explorer.twig" %}
+		{# Confided to a team from « Partager »: the header says so. #}
+		<div class="hidden" @project-share-moved.window="reloadFolder()"></div>
 
 		<modal-element name="work-folder-child-project">
 			<x-form>
 				<form class="modal flex flex-col gap-6" @submit.prevent="createChildProject()">
 					<div class="flex justify-between items-center">
-						<h2 class="text-xl" x-text="folder.type === 'team' ? `{{ p__('heading', 'New project') }}` : `{{ p__('heading', 'New folder') }}`">{{ p__('heading', 'New folder') }}</h2>
+						<h2 class="text-xl">{{ p__('heading', 'New folder') }}</h2>
 						{% include "snippets/modal-close.twig" %}
 					</div>
 
@@ -502,11 +171,6 @@
 						<div>
 							<label for="work-folder-child-name">{{ p__('label', 'Name') }}</label>
 							<input id="work-folder-child-name" type="text" class="mt-2 input" required x-model="childProjectModel.name" placeholder="{{ __('e.g. Launch campaign') }}">
-						</div>
-
-						<div x-show="folder.type === 'team'">
-							<label for="work-folder-child-summary">{{ p__('label', 'Context') }}</label>
-							<textarea id="work-folder-child-summary" class="mt-2 input" rows="4" x-model="childProjectModel.summary" placeholder="{{ __('Project goal, deliverables, deadlines and constraints') }}"></textarea>
 						</div>
 					</div>
 
@@ -548,7 +212,7 @@
 
 						<div>
 							<label for="work-folder-item-body">{{ p__('label', 'Content') }}</label>
-							<textarea id="work-folder-item-body" class="mt-2 input min-h-56" rows="10" x-ref="itemBody" x-model="itemModel.body" placeholder="{{ __('Note, decision, AI output or context to keep in the folder') }}"></textarea>
+							<textarea id="work-folder-item-body" class="mt-2 input min-h-56" rows="10" x-ref="itemBody" x-model="itemModel.body" placeholder="{{ __('A note, a decision, anything to keep for the project') }}"></textarea>
 						</div>
 					</div>
 
@@ -901,63 +565,17 @@
 			</x-form>
 		</modal-element>
 
-		<modal-element name="work-folder-link-category">
-			<template x-if="currentLinkCategory()">
-				<div class="flex flex-col gap-6 modal">
-					<div class="flex gap-4 justify-between items-start">
-						<div class="flex gap-3 items-start min-w-0">
-							<span class="size-12 shrink-0 rounded-full text-white flex items-center justify-center" :class="currentLinkCategory().color">
-								<i class="text-2xl" :class="currentLinkCategory().icon"></i>
-							</span>
-
-							<div class="min-w-0">
-								<div class="flex flex-wrap gap-2 items-center min-w-0">
-									<h2 class="text-xl truncate" x-text="currentLinkCategory().label"></h2>
-									<span class="badge shrink-0" x-text="linkCategoryCountLabel(linkCategoryLinks().length)"></span>
-								</div>
-								<p class="text-sm text-content-dimmed mt-1" x-text="currentLinkCategory().description"></p>
-							</div>
-						</div>
-
-						{% include "snippets/modal-close.twig" %}
-					</div>
-
-					<div class="flex flex-col gap-1 text-sm scroll-area">
-						<template x-for="link in linkCategoryLinks()" :key="link.id">
-							<div class="flex gap-3 items-center p-3 min-w-0 box hover:border-line">
-								<a class="flex gap-3 items-center min-w-0 grow" :href="linkHref(link)" :target="linkHref(link).startsWith('http') ? '_blank' : null" rel="noreferrer" :class="{ 'pointer-events-none': !isLinkOpenable(link) }">
-									<span class="avatar"><i class="text-xl" :class="linkItemIcon(link)"></i></span>
-									<div class="min-w-0 grow">
-										<div class="truncate" x-text="link.title || link.resolved_title || link.resource_id"></div>
-										<div class="text-xs text-content-dimmed truncate" x-text="link.resolved_description || link.type_label || link.type"></div>
-									</div>
-								</a>
-
-								<a class="flex shrink-0 justify-center items-center size-8 rounded-xl text-xl text-content-dimmed hover:bg-line-dimmed hover:text-content hover:border hover:border-line" :href="linkHref(link)" :target="linkHref(link).startsWith('http') ? '_blank' : null" rel="noreferrer" x-show="isLinkOpenable(link)" x-tooltip.raw="{{ p__('button', 'Open') }}" aria-label="{{ p__('button', 'Open') }}">
-									<i class="text-xl ti ti-external-link"></i>
-								</a>
-
-								<button type="button" class="flex shrink-0 justify-center items-center size-8 rounded-xl text-xl text-content-dimmed hover:bg-line-dimmed hover:text-content hover:border hover:border-line" x-show="!link.filed" @click="modal.close(); openEditLink(link)" x-tooltip.raw="{{ p__('button', 'Edit') }}" aria-label="{{ p__('button', 'Edit') }}">
-									<i class="text-xl ti ti-pencil"></i>
-								</button>
-							</div>
-						</template>
-					</div>
-				</div>
-			</template>
-		</modal-element>
-
-		{# The head bar's Delete: the folder goes to the trash, restorable
-		   from the folder list. #}
+		{# « … › Supprimer »: a project, a folder or a team goes to the trash, restorable from the list. The list's
+		   words, which fit all three (« Supprimer le dossier » said of a project, 18/11). #}
 		{% include "sections/delete-modal.twig" with {
 			name: 'work-folder-trash-modal',
 			resource: 'folder',
 			action: 'trashFolder()',
 			processing: 'deletingId !== null',
 			title: 'folder.name',
-			heading: p__('heading', 'Delete folder'),
+			heading: p__('heading', 'Delete'),
 			message: __('Delete :title?'),
-			details: __('The folder goes to the trash: you can restore it for 30 days.'),
+			details: __('It goes to the trash: you can restore it for 30 days.'),
 			cancel_label: p__('button', 'Cancel'),
 			confirm_label: p__('button', 'Delete')
 		} %}

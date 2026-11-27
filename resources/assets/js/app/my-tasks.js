@@ -239,6 +239,17 @@ export function myTasksView() {
             return new Intl.DateTimeFormat(document.documentElement.lang || undefined, { day: 'numeric', month: 'short' }).format(date);
         },
 
+        /** The task's state, in the words of its card's « State » (Yves 24/11: shown in the list). */
+        stateLabel(task) {
+            return {
+                todo: p__('input-value', 'To do'),
+                in_progress: p__('input-value', 'In progress'),
+                waiting: p__('input-value', 'Pending'),
+                done: p__('input-value', 'Done'),
+                cancelled: p__('input-value', 'Canceled'),
+            }[task.status] || '';
+        },
+
         doneOn(task) {
             return task.completed_at
                 ? new Intl.DateTimeFormat(document.documentElement.lang || undefined, { day: 'numeric', month: 'short' }).format(new Date(task.completed_at * 1000))
@@ -278,7 +289,8 @@ export function myTasksView() {
             api.patch(`/work-folder-tasks/${task.id}`, { status: 'done' })
                 .then(() => {
                     this.lists.todo = this.lists.todo.filter((current) => current.id !== task.id);
-                    toast.success(__('Task completed.'));
+                    // A task ticked by mistake comes back in one click (18/11).
+                    toast.show(__('Task completed.'), 'success', { label: __('Undo'), run: () => this.reopen(task) });
                     this.load('todo');
                     if (this.loaded.done) this.load('done');
                 })

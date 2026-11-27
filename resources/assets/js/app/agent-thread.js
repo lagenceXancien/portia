@@ -6,6 +6,15 @@ import { __, p__ } from '../base/translate';
 import { agentModeLabel } from './agent-modes.js';
 import { agentMessageParts, agentMessageFiles, agentArtifactLinks, agentStepSegments } from './agent-message.js';
 
+/**
+ * A check that the engine refused for good (A.1.5): a 4xx of the Agent's engine, or its setup changed
+ * while it started. An engine or worker briefly away is not one: the server tries again by itself.
+ */
+export function refusedForGood(error) {
+  return error === 'provider_resource_configuration_changed'
+    || (typeof error === 'string' && /^(agents|anthropic)_http_(400|401|403|404|413|422)$/.test(error));
+}
+
 const LIVE = ['queued', 'running', 'waiting_user', 'waiting_approval', 'waiting_budget'];
 const WAITING = ['waiting_user', 'waiting_approval', 'waiting_budget'];
 
@@ -199,16 +208,26 @@ export function agentThread() {
       return this.mission?.execution_status || this.mission?.status || null;
     },
 
+    /**
+     * Une vérification qui ne mène plus nulle part (A.1.5, 22/11) : le fournisseur a refusé et
+     * le serveur a gardé une erreur. Ce n'est plus « Portia vérifie », c'est une fin, à reprendre.
+     */
+    stalled() {
+      return this.mission?.status === 'reconciliation' && refusedForGood(this.mission?.error);
+    },
+
     isRunning() {
       // Pas encore démarrée et en vérification : le serveur retente seul (22/09, la
       // session OpenAI s'est créée 10 s après). Le suivi continue au lieu d'afficher « Reprendre ».
       // execution_status vaut alors « reconciliation » (repli sur le statut côté serveur).
+      if (this.stalled()) return false;
       return LIVE.includes(this.executionStatus())
         || (this.mission?.status === 'reconciliation' && [undefined, null, 'reconciliation'].includes(this.mission?.execution_status));
     },
 
     activityStage() {
       if (!this.mission) return 'loading';
+      if (this.stalled()) return 'ended';
       if (this.mission.status === 'reconciliation' && !this.mission.provider_session_ready) return 'verifying';
       if (this.mission.session_creation_started && !this.mission.provider_session_ready) {
         return this.mission.provider_connection_uncertain ? 'verifying' : 'connecting';
@@ -364,6 +383,11 @@ export function agentThread() {
      */
     canSteer() {
       return this.mission?.can_steer === true;
+    },
+
+    /** Its questions and approvals: its owner, or (A.1.4, 22/11) anyone who may edit its project. */
+    canAnswer() {
+      return this.mission?.can_answer === true || this.canSteer();
     },
 
     /**
@@ -1308,6 +1332,103 @@ export function agentThread() {
     signedCap() {
       const mission = this.thread()?.mission;
       return mission?.auto_budget === false ? mission.credit_cap : null;
+    },
+
+    /** A.1.1 (22/11) : son plan, coché au fil de l'eau ; vide quand il n'en tient pas. */
+    plan() { return this.thread()?.mission?.plan || []; },
+
+    planIcon(step) {
+      return { done: 'ti-check', skipped: 'ti-check', doing: 'ti-player-play', waiting: 'ti-player-pause' }[step.status] || 'ti-circle';
+    },
+
+    /** Une phrase d'état : l'étape en cours de son plan, sinon ce qu'il fait ou attend. */
+    stateLine() {
+      const thread = this.thread();
+      if (!thread?.stalled() && (thread?.activityStage() === 'verifying' || thread?.mission?.status === 'reconciliation')) {
+        return __('Portia is checking what was done before going on. Nothing to do on your side.');
+      }
+      const steps = this.plan();
+      const at = steps.findIndex(step => step.status === 'doing' || step.status === 'waiting');
+      if (this.phase() === 'running' && at >= 0) {
+        return __('Step :n of :total: :label').replace(':n', at + 1).replace(':total', steps.length).replace(':label', steps[at].label);
+      }
+      // A.1.4 : quand la réponse revient à quelqu'un d'autre, la carte dit qui.
+      const owner = thread?.mission?.owner_name;
+      if (this.waiting() && thread?.mission && !thread.canAnswer()) {
+        return owner ? __('Waits for :name to answer.').replace(':name', owner) : __('Waits for the person who launched it.');
+      }
+      if (this.waiting() && thread?.mission && !thread.canSteer() && owner) {
+        return __('Launched by :name: anyone on the project may answer.').replace(':name', owner);
+      }
+      // « À vous » (maquette, 6 états) : ce qu'il attend, dit à la personne.
+      return {
+        waiting_approval: __('Waits for your approval to go on.'),
+        waiting_user: __('Waits for your answer to go on.'),
+        waiting_budget: __('Has used its whole budget: add credits for it to go on.'),
+      }[this.phase()] || '';
+    },
+
+    /**
+     * Chat V2 (23/11) : la carte calme. Le détail (consigne, plan, étapes, demandes) est replié
+     * derrière « Voir », sauf quand il porte une décision à prendre ici (lancer, un plan à approuver).
+     */
+    details: null,
+    detailsOpen() {
+      return this.details ?? (!this.missionId || Boolean(this.thread()?.planReady()));
+    },
+    toggleDetails() { this.details = !this.detailsOpen(); },
+
+    /** Sur quoi il travaille : la première ligne de la consigne. */
+    title() {
+      const line = this.task.trim().split('\n')[0] || '';
+      return line.length > 90 ? line.slice(0, 89) + '…' : line;
+    },
+
+    /** La ligne d'état de la carte : ce qu'il attend, ce qu'il fait, ou comment ça s'est fini. */
+    cardLine() {
+      const said = this.stateLine();
+      if (said) return said;
+      const phase = this.phase();
+      if (phase === 'running') return this.liveActivity() || __('Working');
+      if (phase === 'loading') return __('Loading tracking…');
+      return ({ succeeded: __('Done'), cancelled: __('Stopped'), gone: __('Work deleted') }[phase]) || __('Did not finish');
+    },
+
+    /** Ce qui attend la personne qui regarde la carte : le seul citron de la carte. */
+    yourTurn() {
+      const thread = this.thread();
+      return this.waiting() && Boolean(thread?.mission) && (this.phase() === 'waiting_budget' ? thread.canSteer() : thread.canAnswer());
+    },
+
+    /** Le geste principal, selon ce qu'il attend : accorder, répondre, des crédits, reprendre. */
+    cardAction() {
+      const thread = this.thread();
+      if (!thread?.mission) return null;
+      const phase = this.phase();
+      if (phase === 'waiting_approval' && thread.canAnswer()) return 'approve';
+      if (phase === 'waiting_user' && thread.canAnswer()) return 'answer';
+      if (phase === 'waiting_budget' && thread.canSteer()) return 'credits';
+      if (['failed', 'cancelled'].includes(phase) && thread.canSteer() && thread.resumable()) return 'resume';
+      return null;
+    },
+
+    /** « Ajouter des crédits » : l'espace à recharger, une tranche de plus, ou le plafond signé à relever. */
+    addCredits() {
+      const thread = this.thread();
+      if (!thread) return;
+      if (thread.outOfCredits()) { window.location.href = 'app/billing'; return; }
+      if (!thread.signedBudget()) { thread.continueBudget(); return; }
+      this.details = true;
+      return 'raise';
+    },
+
+    /** « 12 crédits sur 40 » pendant le travail, sur son plafond signé. */
+    budgetLine() {
+      const cap = Number(this.signedCap() || 0);
+      if (!cap || !(this.running() || this.waiting())) return null;
+      const spent = Math.max(0, Number(this.thread()?.mission?.committed_credits || 0));
+      return { text: __(':spent credits of :cap').replace(':spent', Math.ceil(spent).toLocaleString()).replace(':cap', Math.ceil(cap).toLocaleString()),
+        percent: Math.min(100, Math.round(spent / cap * 100)) };
     },
 
     async launch() {

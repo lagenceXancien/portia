@@ -30,20 +30,25 @@ plugins({{ strings|json_encode|raw }})
 				<i class="text-lg ti ti-adjustments-horizontal"></i>
 			</button>
 
+			{% if admin_can_write() %}
 			<a href="admin/plugins/new" class="w-8 h-8 rounded-full button button-accent button-sm">
 				<i class="text-lg ti ti-plus"></i>
 			</a>
+			{% endif %}
 		</div>
 
+		{% if admin_can_write() %}
 		<a data-shortcut="create" href="admin/plugins/new" class="hidden md:flex button button-accent button-sm">
 			<i class="text-lg ti ti-square-rounded-plus"></i>
 			{{ p__('button', 'Install plugin') }}
 			{% include "/snippets/kbd.twig" with { id: 'create' } only %}
 		</a>
+		{% endif %}
 	</div>
 
 	{# Filters #}
 	{% include "/snippets/filters.twig" with {
+	search_placeholder: p__('placeholder', 'Search a plugin'),
 	total: __('Total :count plugins'),
 	filters: [
 		{
@@ -245,11 +250,13 @@ plugins({{ strings|json_encode|raw }})
 									</template>
 
 									<li>
+										{% if admin_can_write() %}
 										<button class="menu-item" @click.prevent="currentResource = plugin; modal.open('delete-modal')">
 											<i class="ti ti-trash"></i>
 
 											{{ p__('button', 'Uninstall') }}
 										</button>
+										{% endif %}
 									</li>
 								</ul>
 							</div>

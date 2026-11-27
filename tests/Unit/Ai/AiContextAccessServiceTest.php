@@ -16,6 +16,7 @@ use Ai\Domain\Services\LibraryItemReadPolicy;
 use Ai\Domain\ValueObjects\Visibility;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Fixtures;
+use User\Domain\Entities\AdminRoleEntity;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
@@ -32,7 +33,7 @@ final class AiContextAccessServiceTest extends TestCase
         [$owner, $workspace] = Fixtures::userAndWorkspace();
         $colleague = $this->member('context-colleague@example.test', $workspace);
         $outsider = $this->user('context-outsider@example.test');
-        $admin = $this->user('context-admin@example.test')->setRole(Role::ADMIN);
+        $admin = $this->user('context-admin@example.test')->setAdminRole(AdminRoleEntity::superAdministrator());
         $conversation = Fixtures::conversation($workspace, $owner);
         $service = new AiContextAccessService(new LibraryItemReadPolicy());
 
@@ -58,7 +59,7 @@ final class AiContextAccessServiceTest extends TestCase
     {
         [$owner, $workspace] = Fixtures::userAndWorkspace();
         $viewer = $this->member('context-viewer@example.test', $workspace);
-        $admin = $this->user('context-folder-admin@example.test')->setRole(Role::ADMIN);
+        $admin = $this->user('context-folder-admin@example.test')->setAdminRole(AdminRoleEntity::superAdministrator());
         $folder = new WorkFolderEntity(
             $workspace,
             WorkFolderType::PROJECT,

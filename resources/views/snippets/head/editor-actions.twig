@@ -1,5 +1,14 @@
-{# The editor's entries in the head bar "…" menu: export the text, and go
-   back to the work folder the document belongs to. #}
+{# The editor's entries in the head bar "…" menu: share (out of the bar, one menu per zone, 24/11), export the
+   text, and go back to the work folder the document belongs to. #}
+<template x-if="!menu.is_temporary">
+	<li>
+		<button type="button" class="menu-item" @click="share(menu)" data-testid="editor-share">
+			<i class="ti ti-share-2"></i>
+			{{ p__('button', 'Share') }}
+		</button>
+	</li>
+</template>
+
 <li>
 	<button type="button" class="menu-item" @click="closeMenu(); copyMarkdown()">
 		<i class="ti ti-copy"></i>
@@ -14,13 +23,27 @@
 	</button>
 </li>
 
-{# The page's shots, voices and music, edited into a film by an Agent (e24). #}
-<li>
-	<button type="button" class="menu-item" @click="closeMenu(); openMountFilm()">
-		<i class="ti ti-movie"></i>
-		{{ __('Edit the film') }}
-	</button>
-</li>
+{# The page's shots, voices and music, edited into a film by an Agent (e24); only when the page has some. #}
+<template x-if="filmBlocks().length > 0">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); openMountFilm()">
+			<i class="ti ti-movie"></i>
+			{{ __('Edit the film') }}
+		</button>
+	</li>
+</template>
+
+{# AX Brain and SharePoint, lot 6: the page leaves as a Word document, into the folder's SharePoint folder. #}
+{% if ax_brain.active|default(false) %}
+<template x-if="item.id">
+	<li>
+		<button type="button" class="menu-item" @click="closeMenu(); fileIntoSharePoint(item)">
+			<i class="ti ti-brand-office"></i>
+			{{ p__('button', 'File into SharePoint as Word') }}
+		</button>
+	</li>
+</template>
+{% endif %}
 
 <template x-if="item.work_folder?.href">
 	<li>

@@ -20,6 +20,8 @@ import { cinemaWheelView } from './cinema-wheel.js';
 import { selectionText } from '../base/selection';
 import { ItemState } from './item-state';
 import { accessSummary } from './access-summary.js';
+import { readProjectStyle } from './studio-project.js';
+import { libraryWorkFolderLinkBindings } from './library-work-folder-link.js';
 import {
     appendReasoningToFormData,
     conversationPath,
@@ -380,20 +382,83 @@ export function chat() {
             return agentModeLabel(this.agentModeId());
         },
 
-        /** « @Rap » en fin de saisie propose les Agents, comme chez Atoms (25/09). */
-        mentionMatches() {
-            if (!this.showsAgentControls()) return [];
-            const typed = /(?:^|\s)@([\p{L}\p{N}_-]*)$/u.exec(this.prompt || '');
-            if (!typed) return [];
-            const query = typed[1].toLocaleLowerCase();
-            return this.agents.filter(agent => agent.name.toLocaleLowerCase().includes(query)).slice(0, 6);
+        /** L'Agent surligné dans le menu « @ » (chantier 5, lot 5.3) : ↑ ↓ le déplacent, Entrée le prend. */
+        mentionIndex: 0,
+
+        mentionStep(delta) {
+            const count = this.mentionMatches().length;
+            if (count) this.mentionIndex = (Math.min(this.mentionIndex, count - 1) + delta + count) % count;
         },
 
-        /** La mention choisit l'Agent, comme le menu, et s'efface du texte. */
-        pickMention(agent) {
-            this.chooseAgent(agent.id);
-            this.prompt = (this.prompt || '').replace(/@[\p{L}\p{N}_-]*$/u, '');
-            this.$nextTick(() => this.$refs.prompt?.focus());
+        mentionPicked() {
+            const matches = this.mentionMatches();
+            return matches[Math.min(this.mentionIndex, matches.length - 1)];
+        },
+
+        /**
+         * « @Rap » en fin de saisie propose les Agents, comme chez Atoms (25/09), puis les dossiers de mon ordinateur
+         * rangés dans le projet de la conversation (24/11) : le Chat les connaît déjà, la mention dit lequel.
+         */
+        mentionMatches() {
+            const query = this.mentionQuery();
+            if (query === null) return [];
+            const lower = query.toLocaleLowerCase();
+            // In a project its folders come first (25/11): « @Ess » meant the folder « Essai Portia ».
+            const folders = this.projectLocalFolders()
+                .filter(folder => folder.available && folder.label.toLocaleLowerCase().includes(lower))
+                .map(folder => ({ id: 'local-' + folder.id, name: folder.label, role: folder.device_name, folder }));
+            // A space only goes on inside a folder's name (« @Essai P »); an Agent's mention stops at it.
+            const agents = this.showsAgentControls() && !/\s/.test(query)
+                ? this.agents.filter(agent => agent.name.toLocaleLowerCase().includes(lower)).slice(0, 6)
+                : [];
+            return [...folders, ...agents].slice(0, 8);
+        },
+
+        /** What follows the last « @ » typed at the end (spaces allowed, one line, 40 signs), or null. */
+        mentionQuery() {
+            const typed = /(?:^|\s)@([^\n@]{0,40})$/u.exec(this.prompt || '');
+            if (!typed) return null;
+            if (/\s/.test(typed[1]) && !this.projectLocalFolders().length) return null;
+            return typed[1];
+        },
+
+        /** The project's folders on my computers, read once per project (24/11). */
+        localFolders: [],
+        localFoldersFor: null,
+
+        projectLocalFolders() {
+            const projectId = this.workFolderId || this.conversation?.meta?.work_folder_id || null;
+            if (projectId !== this.localFoldersFor) {
+                this.localFoldersFor = projectId;
+                this.localFolders = [];
+                if (projectId) {
+                    api.get(`/companion/projects/${projectId}/local-folders`, {}, { errorHandler: false })
+                        .then(response => { if (this.localFoldersFor === projectId) this.localFolders = response.data?.data || []; })
+                        .catch(() => {});
+                }
+            }
+            return this.localFolders;
+        },
+
+        /** La mention choisit l'Agent, comme le menu, et s'efface du texte ; un dossier reste écrit, « @DOSSIER TEST ». */
+        pickMention(item) {
+            this.mentionIndex = 0;
+            if (item.folder) {
+                this.prompt = (this.prompt || '').replace(/@[^\n@]{0,40}$/u, '@' + item.folder.label + ' ');
+            } else {
+                this.chooseAgent(item.id);
+                this.prompt = (this.prompt || '').replace(/@[^\n@]{0,40}$/u, '');
+            }
+            // The caret after the mention, not at the start: what is typed next follows it (24/11, « @Essai Portia »
+            // went to the end of the message).
+            // Picked with the mouse, $refs is the list's, not the composer's: the composer keeps the focus, find it there.
+            const input = this.$refs.prompt || document.activeElement?.closest?.('x-composer-input');
+            this.$nextTick(() => {
+                if (input?.setValueAndFocus) input.setValueAndFocus(this.prompt);
+                else input?.focus();
+                // Once the click is over, the caret at the end again.
+                setTimeout(() => input?.caretToEnd?.(), 120);
+            });
         },
 
         /** Le menu Agent du composeur (25/09) : les modes permis, à choisir plutôt qu'à faire défiler. */
@@ -546,7 +611,7 @@ export function chat() {
 
         // Le panneau droit, à plusieurs usages comme dans Codex : l'onglet
         // ouvert reste en mémoire quand on ferme, pour rouvrir au même endroit.
-        panelTab: 'deliverables',
+        panelTab: 'work',
         panelDeliverables: [],
         /** Les travaux d'Agent de la conversation, pour l'onglet Tâches. */
         panelMissions: [],
@@ -574,6 +639,8 @@ export function chat() {
         // Des images de la Bibliothèque jointes par identifiant (library-attachments.js).
         ...libraryAttachmentsState(),
         ...libraryAttachmentsMethods,
+        // « Ranger ailleurs » under what a message made (mockup « Chat », lot 2 of « Projets »).
+        ...libraryWorkFolderLinkBindings(),
 
         // Le mode Studio : les pastilles du Studio Image ou Vidéo dans le composeur. Leurs
         // réglages partent avec le message ; l'outil du chat ou l'Agent les applique.
@@ -2056,7 +2123,8 @@ export function chat() {
             if (this.contentElement && typeof MutationObserver === 'function' && !this.handoff) {
                 let queued = false;
                 this._followObserver = new MutationObserver(() => {
-                    if (queued || !this._followBottom) return;
+                    // The home page is no thread: its placeholder typing kept it at its foot on a phone (23/11).
+                    if (queued || !this._followBottom || !this.conversation) return;
                     queued = true;
                     requestAnimationFrame(() => {
                         queued = false;
@@ -2225,7 +2293,10 @@ ${edit.text}`;
             if (workFolderId) {
                 this.workFolderId = workFolderId;
                 this.resolveWorkFolderSelection(workFolderId);
+                // Opened from « Créer » with « Avec le style du projet ».
+                this.loadProjectStyle(workFolderId, url.searchParams.get('project_style') === '1');
             }
+            this.$watch('selectedWorkFolderId', (id) => this.loadProjectStyle(id));
 
             if (query) {
                 this.prompt = query;
@@ -2562,6 +2633,26 @@ ${edit.text}`;
             }
         },
 
+        // « Style du projet » (lot 8 of « Projets »): the chosen project's style, off until turned on.
+        projectStyle: null,
+        withProjectStyle: false,
+        projectStyleFor: null,
+        // A host whose page was made with the style (the Editor) starts the chip on.
+        projectStyleOn: options.projectStyleOn || null,
+
+        loadProjectStyle(id, turnOn = false) {
+            if (id === this.projectStyleFor) return;
+            this.projectStyleFor = id;
+            this.projectStyle = null;
+            this.withProjectStyle = false;
+            if (!id) return;
+            readProjectStyle(id).then((style) => {
+                if (this.projectStyleFor !== id) return;
+                this.projectStyle = style;
+                this.withProjectStyle = Boolean(style) && (turnOn || Boolean(this.projectStyleOn?.()));
+            });
+        },
+
         get selectedWorkFolderId() {
             return this.workFolder?.id || this.workFolderId || this.conversation?.meta?.work_folder_id || null;
         },
@@ -2857,7 +2948,7 @@ ${edit.text}`;
         },
 
         memorySaveModalTitle() {
-            return __('Save to folder memory');
+            return __('Keep for the project');
         },
 
         memoryArtifactType(action = null, body = '') {
@@ -2978,7 +3069,7 @@ ${edit.text}`;
                         },
                     }));
 
-                    toast.success(__('The output was saved to folder memory.'));
+                    toast.success(__('Kept for the project: the AI will read it before each creation.'));
                     window.modal.close();
                 })
                 .finally(() => {
@@ -3489,10 +3580,15 @@ ${edit.text}`;
                 && document.getElementById('sidebar')?.dataset.key === 'work';
         },
 
-        openPanel(tab) {
-            this.panelTab = tab;
+        /**
+         * Chat V2 (23/11): three tabs. The former « Agents at work », « Live », « Tasks » and
+         * « Routines » are all « In progress » now; the header's « Work » button calls openPanel('work').
+         */
+        openPanel(tab = 'work') {
+            const key = { agents: 'work', follow: 'work', tasks: 'work', automations: 'work' }[tab] || tab;
+            this.panelTab = key;
             window.sidebar?.open('work');
-            this.loadPanel(tab);
+            this.loadPanel(key);
         },
 
         closePanel() {
@@ -3506,7 +3602,8 @@ ${edit.text}`;
          * défaut et retenu dans ce navigateur ; un clic ailleurs dans le panneau
          * le suspend jusqu'à « Suivre les agents ».
          */
-        following: (() => { try { return localStorage.getItem('agent-follow') !== 'off'; } catch { return true; } })(),
+        // Chat V2 (23/11): following is the default, no longer a switch (the panel opens by itself on a wide screen only).
+        following: true,
         focusedStep: null,
         /** Une version ouverte depuis sa carte : le Suivi montre ce travail-là. */
         focusedThread: null,
@@ -3515,8 +3612,7 @@ ${edit.text}`;
             this.following = on;
             this.focusedStep = null;
             this.focusedThread = null;
-            try { localStorage.setItem('agent-follow', on ? 'on' : 'off'); } catch { /* préférence locale seulement */ }
-            if (on) this.openPanel('follow');
+            if (on) this.openPanel('work');
         },
 
         /** Les travaux d'Agent de la conversation, le plus récent d'abord. */
@@ -3665,18 +3761,16 @@ ${edit.text}`;
             this.focusedStep = step;
             this.focusedThread = null;
             this.following = false;
-            this.openPanel('follow');
+            this.openPanel('work');
             return true;
         },
 
         loadPanel(tab) {
-            if (tab === 'tasks') {
-                return this.fetchDeliverables(true);
-            }
             if (tab === 'deliverables') {
                 return this.fetchDeliverables();
             }
-            if (tab === 'automations') {
+            if (tab === 'work') {
+                // Its Routines line counts them; the list folds out on demand.
                 return this.fetchAutomations();
             }
             return Promise.resolve();
@@ -3799,7 +3893,7 @@ ${edit.text}`;
             // sur un écran assez large pour que le fil reste lisible à côté.
             if (running && this.following && !seen.followed && globalThis.window?.matchMedia?.('(min-width: 1024px)').matches) {
                 seen.followed = true;
-                this.openPanel('follow');
+                this.openPanel('work');
             }
             if (chargedCredits != null && seen.chargedCredits !== chargedCredits) {
                 seen.chargedCredits = chargedCredits;
@@ -4181,6 +4275,7 @@ ${edit.text}`;
 
             if (selectedWorkFolderId) {
                 data.append('work_folder_id', selectedWorkFolderId);
+                if (this.withProjectStyle && this.projectStyle) data.append('project_style', '1');
             }
 
             if (this.showsAgentControls()) {

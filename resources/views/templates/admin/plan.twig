@@ -45,7 +45,8 @@ plan(
 
 {% block template %}
 	<x-form>
-		<form class="flex flex-col gap-8" @submit.prevent="submit">
+		<form class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}submit{% endif %}">
+			{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
 			<div class="flex flex-col items-start gap-2">
 				<a href="admin/plans" class="font-semibold text-xs text-content-dimmed hover:text-content flex items-center">
 					<span>{{ p__('button', 'Plans') }}</span>
@@ -70,7 +71,7 @@ plan(
 
 			<div class="flex flex-col gap-2 group" :data-tab="tab">
 				<div class="hidden md:flex">
-					<div class="tabs">
+					<div class="tabs-line">
 						<button type="button" @click="tab = 'overview'" :class="tab == 'overview' ? 'active' : null">
 							{{ p__('button', 'Overview') }}
 						</button>
@@ -1600,6 +1601,7 @@ plan(
 					{{ p__('button', 'Cancel') }}
 				</a>
 
+				{% if admin_can_write() %}
 				<button type="submit" class="button button-accent" :processing="isProcessing">
 					{% include "/snippets/spinner.twig" %}
 
@@ -1611,6 +1613,7 @@ plan(
 						{{ p__('button', 'Update plan') }}
 					</span>
 				</button>
+				{% endif %}
 			</div>
 		</form>
 	</x-form>

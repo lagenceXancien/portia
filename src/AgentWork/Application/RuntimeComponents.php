@@ -5,7 +5,7 @@ namespace AgentWork\Application;
 use AgentWork\Domain\MissionException;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 
 /** Immutable platform catalogue used by ready-to-use runtime profiles. */
 final class RuntimeComponents
@@ -67,7 +67,7 @@ final class RuntimeComponents
 
     public function visible(UserEntity $user): array
     {
-        $this->administrator($user);
+        $this->administrator($user, AdminPermission::AGENTS_VIEW);
         return array_values(iterator_to_array($this->store->all('runtime_component', 'platform'), false));
     }
 
@@ -243,8 +243,9 @@ final class RuntimeComponents
             if (is_array($item)) { $this->rejectSecrets($item); }
         }
     }
-    private function administrator(UserEntity $user): void
+    /** Reading needs admin.agents.view, changing needs admin.agents.manage (admin roles, lot 4). */
+    private function administrator(UserEntity $user, AdminPermission $right = AdminPermission::AGENTS_MANAGE): void
     {
-        if ($user->getRole() !== Role::ADMIN) { throw new MissionException('platform_administrator_required', 403); }
+        if (!$user->canAdmin($right)) { throw new MissionException('platform_administrator_required', 403); }
     }
 }

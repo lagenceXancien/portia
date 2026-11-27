@@ -68,22 +68,23 @@ class WorkFolderResource implements JsonSerializable
                 'name' => $parent->getName(),
             ] : null,
             'ancestors' => $ancestors,
+            // Inside another folder, seen or not: a folder shared alone is not its guest's project (lot 5).
+            'nested' => $folder->getParent() !== null,
+            'restricted' => $folder->isRestricted(),
             'depth' => count($folder->getAncestors()),
             'root_project' => $rootProject ? [
                 'id' => (string) $rootProject->getId(),
                 'name' => $rootProject->getName(),
             ] : null,
-            // A Projet's profile and brand kit (former client profile; its style comes with lot 8).
+            // A Projet's profile and its style (the brand kit, lot 8 of « Projets »).
             'client_profile' => $folder->isProjet() ? [
                 'id' => (string) $folder->getId(),
                 'name' => $folder->getName(),
-                'website' => $folder->getClientWebsite(),
-                'industry' => $folder->getClientIndustry(),
                 'summary' => $folder->getSummary(),
-                'primary_need' => $folder->getClientPrimaryNeed(),
                 'brand_kit' => \WorkFolder\Domain\ValueObjects\WorkFolderBrandKit::forScreen($folder->getBrandKit()),
             ] : null,
-            'href' => '/app/work-folders/' . (string) $folder->getId(),
+            // A team has no page since lot 10 of « Projets »: its section of the list.
+            'href' => ($folder->getType() === WorkFolderType::TEAM ? '/app/work-folders#team-' : '/app/work-folders/') . (string) $folder->getId(),
             'created_at' => new DateTimeResource($folder->getCreatedAt()),
             'updated_at' => new DateTimeResource($folder->getUpdatedAt()),
             'workspace' => $folder->getWorkspace()->getId(),

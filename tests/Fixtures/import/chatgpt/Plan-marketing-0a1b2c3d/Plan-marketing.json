@@ -1,0 +1,121 @@
+{
+ "schema": "chatvault-export/v1",
+ "title": "Plan marketing Exemple",
+ "url": "https://chatgpt.com/c/0a1b2c3d-1111-4222-8333-444455556666",
+ "exportedAt": "2026-10-20T15:46:00.000Z",
+ "messageCount": 7,
+ "messages": [
+  {
+   "index": 0,
+   "role": "user",
+   "text": "Prépare un plan marketing pour la marque Exemple.",
+   "markdown": "Prépare un plan marketing pour la marque Exemple.",
+   "timestamp": "2025-03-10T09:00:00.000Z",
+   "attachments": [
+    {
+     "id": "attachment-1",
+     "assetPointer": "https://exemple.test/brief.pdf",
+     "url": "https://exemple.test/brief.pdf",
+     "downloadUrl": "",
+     "name": "brief.pdf",
+     "mimeType": "",
+     "size": null,
+     "kind": "file"
+    },
+    {
+     "id": "attachment-2",
+     "assetPointer": "https://exemple.test/brief.pdf",
+     "url": "https://exemple.test/brief.pdf",
+     "downloadUrl": "",
+     "name": "brief.pdf",
+     "mimeType": "",
+     "size": null,
+     "kind": "file"
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "role": "tool",
+   "text": "Make sure to include `【message_idx†source】` markers to provide citations based on this file.",
+   "markdown": "Make sure to include `【message_idx†source】` markers to provide citations based on this file.",
+   "timestamp": "2025-03-10T09:00:05.000Z",
+   "attachments": []
+  },
+  {
+   "index": 2,
+   "role": "assistant",
+   "text": "Voici le plan. citeturn0search0\n\n1. **Cible** : les PME.【4†source】\n\n\n\n2. **Canaux** : réseaux sociaux.",
+   "markdown": "Voici le plan. citeturn0search0\n\n1. **Cible** : les PME.【4†source】\n\n\n\n2. **Canaux** : réseaux sociaux.",
+   "timestamp": "2025-03-10T09:00:40.000Z",
+   "attachments": []
+  },
+  {
+   "index": 3,
+   "role": "user",
+   "text": "Ajoute le logo.",
+   "markdown": "Ajoute le logo.",
+   "timestamp": "2025-03-10T09:05:00.000Z",
+   "attachments": [
+    {
+     "id": "file-abc",
+     "assetPointer": "file-service://file-abc",
+     "url": "",
+     "downloadUrl": "",
+     "name": "logo.png",
+     "mimeType": "",
+     "size": 120,
+     "kind": "image",
+     "localPath": "assets/logo-file-abc.png"
+    }
+   ]
+  },
+  {
+   "index": 4,
+   "role": "tool",
+   "text": "",
+   "markdown": "",
+   "timestamp": "2025-03-10T09:05:20.000Z",
+   "attachments": [
+    {
+     "id": "mnt",
+     "assetPointer": "sandbox:/mnt/data/visuel",
+     "url": "",
+     "downloadUrl": "",
+     "name": "visuel.png",
+     "mimeType": "",
+     "size": null,
+     "kind": "image"
+    }
+   ]
+  },
+  {
+   "index": 5,
+   "role": "assistant",
+   "text": "Le logo est intégré au plan.",
+   "markdown": "Le logo est intégré au plan.",
+   "timestamp": "2025-03-10T09:05:30.000Z",
+   "attachments": [
+    {
+     "id": "file-url",
+     "assetPointer": "file-service://file-url",
+     "url": "",
+     "downloadUrl": "",
+     "name": "utm_source=chatgpt&id=7",
+     "mimeType": "",
+     "size": 120,
+     "kind": "image",
+     "localPath": "assets/utm_source=chatgpt&id=7.png"
+    }
+   ]
+  },
+  {
+   "index": 6,
+   "role": "assistant",
+   "text": "   ",
+   "markdown": "   ",
+   "timestamp": "2025-03-10T09:05:31.000Z",
+   "attachments": []
+  }
+ ]
+}

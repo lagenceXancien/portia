@@ -63,9 +63,11 @@ assistant({{ assistant|json_encode|raw }})
 											</li>
 
 											<li>
+												{% if admin_can_write() %}
 												<button class="flex gap-2 items-center px-4 py-2 w-full hover:no-underline hover:bg-intermediate" @click.prevent="currentResource = unit; modal.open('delete-modal')">
 													{{ p__('button', 'Delete') }}
 												</button>
+												{% endif %}
 											</li>
 										</ul>
 									</div>
@@ -202,9 +204,11 @@ assistant({{ assistant|json_encode|raw }})
 										<div class="menu" x-ref="context">
 											<ul>
 												<li>
+													{% if admin_can_write() %}
 													<button class="flex gap-2 items-center px-4 py-2 w-full hover:no-underline hover:bg-intermediate" @click.prevent="currentResource = unit; modal.open('delete-modal')">
 														{{ p__('button', 'Delete') }}
 													</button>
+													{% endif %}
 												</li>
 											</ul>
 										</div>
@@ -220,7 +224,7 @@ assistant({{ assistant|json_encode|raw }})
 
 	<modal-element name="new-page">
 		<x-form>
-			<form class="flex flex-col gap-6 modal" @submit.prevent="addPage($refs.url.value)">
+			<form class="flex flex-col gap-6 modal" @submit.prevent="{% if admin_can_write() %}addPage($refs.url.value){% endif %}">
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl">{{ p__('heading', 'New page') }}</h2>
 
@@ -235,11 +239,13 @@ assistant({{ assistant|json_encode|raw }})
 				</div>
 
 				<div class="flex">
+					{% if admin_can_write() %}
 					<button type="submit" class="w-full button" :processing="isProcessing">
 						{% include "/snippets/spinner.twig" %}
 
 						{{ p__('button', 'Add page') }}
 					</button>
+					{% endif %}
 				</div>
 			</form>
 		</x-form>

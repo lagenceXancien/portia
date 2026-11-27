@@ -106,8 +106,9 @@ class ListWorkFoldersRequestHandler extends WorkFoldersApi implements RequestHan
             $folders = $folders->filterByParent($parent);
         }
 
+        // The top of what one sees (lot 5 of « Projets »): a folder shared alone shows with the projects.
         if (property_exists($params, 'root') && $params->root) {
-            $folders = $folders->filterRoot();
+            $folders = $accessIds === null ? $folders->filterRoot() : $folders->filterVisibleRoots($accessIds);
         }
 
         if (property_exists($params, 'query') && $params->query) {

@@ -254,6 +254,8 @@ export function sharePointSourcePicker() {
 	return {
 		open: false, loading: true, busy: false, status: 'loading',
 		connection: null, sites: [], workFolders: [], driveChoices: {}, folderChoices: {}, siteUrl: '', notice: null, authorization: null, guide: false,
+		// Several libraries per site (lot 2): the one being browsed, and whether another is being added.
+		libraryChoice: {}, addingLibrary: {},
 		scopeModes: {}, scopeChoices: {}, folderBrowsers: {}, subfolderChoices: {},
 		destroyed: false, requestId: 0, controller: null,
 		// One decision per screen: the site, then the documents, then the Avatawork folder.
@@ -292,15 +294,56 @@ export function sharePointSourcePicker() {
 			const site = this.site;
 			if (!site) return;
 			this.step = 'documents';
-			if (!site.drive) {
+			if (!this.currentDrive(site) || this.addingLibrary[site.id]) {
 				if (!(this.driveChoices[site.id] || []).length) await this.loadDrives(site);
 				return;
 			}
 			if (!this.folderBrowsers[site.id]) await this.chooseScope(site, 'folder');
 		},
+		/** The library being browsed on a site: the one chosen here, else the first followed. */
+		currentDrive(site) {
+			const drives = site?.drives || [];
+			return drives.find(drive => drive.id === this.libraryChoice[site.id]) || drives[0] || null;
+		},
+		/** The site's libraries not followed yet, to add one. */
+		otherDrives(site) {
+			// Library names are unique within a site: the API hands out no Graph identifier.
+			const followed = new Set((site?.drives || []).map(drive => drive.name));
+			return (this.driveChoices[site?.id] || []).filter(drive => !followed.has(drive.name));
+		},
+		chooseLibrary(site, drive) {
+			if (this.currentDrive(site)?.id === drive.id && !this.addingLibrary[site.id]) return;
+			this.libraryChoice[site.id] = drive.id;
+			this.addingLibrary[site.id] = false;
+			this.resetSiteBrowsing(site);
+			if (this.step === 'documents') this.openDocuments();
+		},
+		async addLibrary(site) {
+			this.addingLibrary[site.id] = true;
+			if (!(this.driveChoices[site.id] || []).length) await this.loadDrives(site);
+		},
+		async unselectDrive(site, drive) {
+			if (this.busy) return; this.busy = true;
+			try {
+				await api.delete('/workspaces/' + this.$store.workspace.id + '/microsoft/sites/' + site.id + '/drives/' + drive.id, {}, {errorHandler:false});
+				if (this.libraryChoice[site.id] === drive.id) delete this.libraryChoice[site.id];
+				this.resetSiteBrowsing(site);
+				await this.load();
+			} catch (error) {
+				window.toast?.error(error?.response?.data?.code === 'LIBRARY_IN_USE'
+					? __('This library is used by a folder of the workspace. Unlink the folder first.')
+					: __('This library can’t be removed right now.'));
+			} finally { this.busy = false; }
+		},
+		resetSiteBrowsing(site) {
+			delete this.scopeChoices[site.id];
+			delete this.scopeModes[site.id];
+			this.folderBrowsers[site.id]?.controller?.abort();
+			delete this.folderBrowsers[site.id];
+		},
 		isAtLibraryRoot(site) {
 			const browser = this.folderBrowsers[site?.id];
-			return !!browser && !!site.drive?.root_item_id && browser.currentId === site.drive.root_item_id;
+			return !!browser && !!this.currentDrive(site)?.root_item_id && browser.currentId === this.currentDrive(site).root_item_id;
 		},
 		canUseHere(site) {
 			const browser = this.folderBrowsers[site?.id];
@@ -308,7 +351,7 @@ export function sharePointSourcePicker() {
 		},
 		hereLabel(site) {
 			const crumb = this.folderBrowsers[site?.id]?.breadcrumbs.at(-1);
-			if (!crumb || crumb.id === site.drive?.root_item_id) return __('Use the whole library');
+			if (!crumb || crumb.id === this.currentDrive(site)?.root_item_id) return __('Use the whole library');
 			return __('Use “%s”', crumb.name);
 		},
 		/** Takes the place being browsed as the source: the library at its root, else the folder. */
@@ -316,7 +359,7 @@ export function sharePointSourcePicker() {
 			const site = this.site;
 			if (!this.canUseHere(site)) return;
 			if (this.isAtLibraryRoot(site)) {
-				this.scopeChoices[site.id] = {id:site.drive.root_item_id, name:site.drive.name, path:'/', drive_id:site.drive.id};
+				this.scopeChoices[site.id] = {id:this.currentDrive(site).root_item_id, name:this.currentDrive(site).name, path:'/', drive_id:this.currentDrive(site).id};
 			} else {
 				this.selectCurrentFolder(site);
 			}
@@ -325,7 +368,7 @@ export function sharePointSourcePicker() {
 		scopeSummary(site) {
 			const scope = this.selectedScope(site);
 			if (!site || !scope) return '';
-			return [this.siteLabel(site), site.drive?.name, ...scope.path.split('/')].filter(Boolean).join(' › ');
+			return [this.siteLabel(site), this.currentDrive(site)?.name, ...scope.path.split('/')].filter(Boolean).join(' › ');
 		},
 		back() {
 			this.step = this.step === 'folder' ? 'documents' : 'site';
@@ -467,42 +510,41 @@ export function sharePointSourcePicker() {
 		async selectDrive(site, drive) {
 			if (this.busy) return; this.busy = true;
 			try {
-				await api.put('/workspaces/' + this.$store.workspace.id + '/microsoft/sites/' + site.id + '/drive', {drive_id:drive.id}, {errorHandler:false});
-				delete this.scopeChoices[site.id];
-				delete this.scopeModes[site.id];
-				this.folderBrowsers[site.id]?.controller?.abort();
-				delete this.folderBrowsers[site.id];
+				const added = await api.put('/workspaces/' + this.$store.workspace.id + '/microsoft/sites/' + site.id + '/drive', {drive_id:drive.id}, {errorHandler:false});
+				this.resetSiteBrowsing(site);
+				if (added?.data?.id) this.libraryChoice[site.id] = added.data.id;
+				this.addingLibrary[site.id] = false;
 				await this.load();
 			}
 			catch (_) { window.toast?.error(__('This library can’t be selected.')); return; }
 			finally { this.busy = false; }
-			if (this.step === 'documents' && this.site?.drive) await this.openDocuments();
+			if (this.step === 'documents' && this.currentDrive(this.site)) await this.openDocuments();
 		},
 		async chooseScope(site, mode) {
-			if (!site.drive || this.busy || !['library', 'folder'].includes(mode)) return;
+			if (!this.currentDrive(site) || this.busy || !['library', 'folder'].includes(mode)) return;
 			this.scopeModes[site.id] = mode;
 			delete this.scopeChoices[site.id];
 			this.folderBrowsers[site.id]?.controller?.abort();
 			if (mode === 'library') {
-				if (!site.drive.root_item_id) await this.browseFolder(site);
-				if (!site.drive.root_item_id || this.scopeModes[site.id] !== mode) return;
-				this.scopeChoices[site.id] = {id:site.drive.root_item_id, name:site.drive.name, path:'/', drive_id:site.drive.id};
+				if (!this.currentDrive(site).root_item_id) await this.browseFolder(site);
+				if (!this.currentDrive(site).root_item_id || this.scopeModes[site.id] !== mode) return;
+				this.scopeChoices[site.id] = {id:this.currentDrive(site).root_item_id, name:this.currentDrive(site).name, path:'/', drive_id:this.currentDrive(site).id};
 			} else {
 				await this.browseFolder(site);
 			}
 		},
 		selectedScope(site) {
 			const scope = this.scopeChoices[site.id];
-			return scope?.id && scope.drive_id === site.drive?.id ? scope : null;
+			return scope?.id && scope.drive_id === this.currentDrive(site)?.id ? scope : null;
 		},
 		async browseFolder(site, parentId = null, continuation = null) {
-			if (!site.drive || this.destroyed || !this.scopeModes[site.id]) return;
+			if (!this.currentDrive(site) || this.destroyed || !this.scopeModes[site.id]) return;
 			const mode = this.scopeModes[site.id];
 			const previous = this.folderBrowsers[site.id];
 			previous?.controller?.abort();
 			const controller = new AbortController();
 			const workspaceId = this.$store.workspace.id;
-			const currentId = parentId || site.drive.root_item_id || 'root';
+			const currentId = parentId || this.currentDrive(site).root_item_id || 'root';
 			const browser = {
 				currentId, items:continuation ? (previous?.items || []) : [],
 				breadcrumbs:continuation ? (previous?.breadcrumbs || []) : [],
@@ -515,19 +557,19 @@ export function sharePointSourcePicker() {
 			try {
 				const params = new URLSearchParams({parent_id:currentId, limit:'50'});
 				if (continuation) params.set('continuation', continuation);
-				const response = await fetch('/api/workspaces/' + workspaceId + '/microsoft/drives/' + site.drive.id + '/children?' + params, {
+				const response = await fetch('/api/workspaces/' + workspaceId + '/microsoft/drives/' + this.currentDrive(site).id + '/children?' + params, {
 					headers:{Accept:'application/json'}, cache:'no-store', signal:controller.signal,
 				});
 				if (!response.ok) throw new Error('unavailable');
 				const page = await response.json();
 				if (!Array.isArray(page.data) || !Array.isArray(page.breadcrumbs)) throw new Error('unavailable');
 				if (!isCurrent()) return;
-				if (!site.drive.root_item_id && page.breadcrumbs[0]?.id) site.drive.root_item_id = page.breadcrumbs[0].id;
+				if (!this.currentDrive(site).root_item_id && page.breadcrumbs[0]?.id) this.currentDrive(site).root_item_id = page.breadcrumbs[0].id;
 				const folders = page.data.filter(item => item.type === 'folder');
 				const seen = new Set(browser.items.map(item => item.id));
 				this.folderBrowsers[site.id] = {
 					...browser,
-					currentId: currentId === 'root' ? site.drive.root_item_id : currentId,
+					currentId: currentId === 'root' ? this.currentDrive(site).root_item_id : currentId,
 					items:[...browser.items, ...folders.filter(item => !seen.has(item.id))],
 					breadcrumbs:page.breadcrumbs,
 					continuation:page.continuation || null, loading:false,
@@ -541,7 +583,7 @@ export function sharePointSourcePicker() {
 		canSelectCurrentFolder(site) {
 			const browser = this.folderBrowsers[site.id];
 			return !!browser && !browser.loading && !browser.error
-				&& browser.currentId !== site.drive?.root_item_id
+				&& browser.currentId !== this.currentDrive(site)?.root_item_id
 				&& browser.breadcrumbs.at(-1)?.id === browser.currentId;
 		},
 		selectCurrentFolder(site) {
@@ -549,27 +591,27 @@ export function sharePointSourcePicker() {
 			const browser = this.folderBrowsers[site.id];
 			const folder = browser.breadcrumbs.at(-1);
 			this.scopeChoices[site.id] = {
-				id:folder.id, name:folder.name, drive_id:site.drive.id,
-				path:'/' + browser.breadcrumbs.filter(item => item.id !== site.drive.root_item_id).map(item => item.name).join('/'),
+				id:folder.id, name:folder.name, drive_id:this.currentDrive(site).id,
+				path:'/' + browser.breadcrumbs.filter(item => item.id !== this.currentDrive(site).root_item_id).map(item => item.name).join('/'),
 			};
 		},
 		async addSource(site) {
 			const scope = this.selectedScope(site);
-			if (!site.drive || !scope || !this.folderChoices[site.id] || this.busy) return;
+			if (!this.currentDrive(site) || !scope || !this.folderChoices[site.id] || this.busy) return;
 			this.busy = true;
 			try {
 				const selectedFolderId = this.folderChoices[site.id];
 				const existingBinding = (site.bindings || []).find(binding => binding.work_folder_id === selectedFolderId
-					&& binding.drive_id === site.drive.id && binding.root_item_id === scope.id);
+					&& binding.drive_id === this.currentDrive(site).id && binding.root_item_id === scope.id);
 				const binding = existingBinding
 					? {data: {id: existingBinding.id}}
-					: await api.post('/workspaces/' + this.$store.workspace.id + '/microsoft/drives/' + site.drive.id + '/bindings', {
+					: await api.post('/workspaces/' + this.$store.workspace.id + '/microsoft/drives/' + this.currentDrive(site).id + '/bindings', {
 						work_folder_id:selectedFolderId, folder_item_id:scope.id, display_path:scope.path,
 						include_subfolders:this.subfolderChoices[site.id] !== false,
 					}, {errorHandler:false});
 				if (!existingBinding) {
 					site.bindings = [...(site.bindings || []), {id:binding.data.id, work_folder_id:selectedFolderId,
-						drive_id:site.drive.id, root_item_id:scope.id, display_path:scope.path}];
+						drive_id:this.currentDrive(site).id, root_item_id:scope.id, display_path:scope.path}];
 				}
 				await api.post('/workspaces/' + this.$store.workspace.id + '/sources/sharepoint', {binding_id:binding.data.id, name:scope.name}, {errorHandler:false});
 				window.toast?.success(__('SharePoint source added. Preparation starts automatically.'));

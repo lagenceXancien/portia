@@ -21,6 +21,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\AdminPermission;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 #[Route('/missions', RequestMethod::GET)]
@@ -182,7 +183,7 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                         fn ($agent) => $agent + ['mcp_connections' => ($agent['mcp']['accepts'] ?? false) === true && $this->mcp
                             ? $this->mcp->namesForAgent($ws, (string) $user->getId(), $agent['id']) : []],
                         $this->agentDefinitions?->availableFor($workspace, $user) ?? []) : [],
-                    'can_publish_platform' => $user->getRole() === \User\Domain\ValueObjects\Role::ADMIN,
+                    'can_publish_platform' => $user->canAdmin(AdminPermission::AGENTS_MANAGE),
                     'can_review_privacy' => $workspace->getOwner()->getId()->equals($user->getId()),
                 ]);
             }
@@ -200,7 +201,17 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                 $offset = max(0, (int) ($request->getQueryParams()['offset'] ?? 0));
                 $conversation = trim((string) ($request->getQueryParams()['conversation'] ?? '')) ?: null;
                 $rows = $this->service->visible($workspace, $user, $offset, mb_substr((string) ($request->getQueryParams()['q'] ?? ''), 0, 200), 51,
-                    (string) ($request->getQueryParams()['without_chat'] ?? '') === '1', $conversation);
+                    (string) ($request->getQueryParams()['without_chat'] ?? '') === '1', $conversation,
+                    (string) ($request->getQueryParams()['waiting'] ?? '') === '1', (string) ($request->getQueryParams()['at_work'] ?? '') === '1');
+                // « Agents at work » (A.1.3) names each work's project.
+                if ((string) ($request->getQueryParams()['at_work'] ?? '') === '1') {
+                    $folders = array_column($this->access->usableFolders($workspace, $user), 'name', 'id');
+                    foreach ($rows as &$row) {
+                        $row['folder'] = null;
+                        foreach ($row['sources'] as $source) { if (($source['type'] ?? '') === 'work_folder' && isset($folders[$source['id'] ?? ''])) { $row['folder'] = $folders[$source['id']]; break; } }
+                    }
+                    unset($row);
+                }
                 // Le panneau « Livrables » d'une conversation lit ses documents
                 // sans ouvrir chaque demande une à une.
                 if ($conversation !== null) {
@@ -260,7 +271,7 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                 });
             }
             if ($operationId = $request->getAttribute('operationId')) {
-                $this->access->assert($mission, $workspace, $user, true);
+                $this->access->assertResponder($mission, $workspace, $user);
                 $operation = $this->store->get($operationId, $ws);
                 if ($operation['parent_id'] !== $missionId) { throw new MissionException('operation_not_found', 404); }
                 // Le coût de la version modifiée, avant de l'autoriser (27/09).
@@ -270,7 +281,9 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                     return $this->json(['estimated_credits' => $this->estimated($mission, $tools[$operation['payload']['name']]['handler'] ?? '', $edited)]);
                 }
                 $this->operations->approve($operation, (string) $user->getId(), (string) ($input['fingerprint'] ?? ''),
-                    ($input['approve'] ?? false) === true, (string) ($input['reason'] ?? ''), ($input['always'] ?? false) === true,
+                    ($input['approve'] ?? false) === true, (string) ($input['reason'] ?? ''),
+                    // « Always » is a standing rule on someone's Agent: its owner's call, not the team's (A.1.4).
+                    ($input['always'] ?? false) === true && $mission['owner_id'] === (string) $user->getId(),
                     is_array($input['arguments'] ?? null) ? $input['arguments'] : null);
                 return $this->json(['status' => 'accepted']);
             }
@@ -289,6 +302,9 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                 // Ce que l'accord va coûter : « Autoriser » sur un plan vidéo ne disait pas ses ~460 crédits (recette 26/09).
                 'estimated_credits' => $o['status'] === 'waiting_approval' ? $this->estimated($mission, $tools[$o['payload']['name']]['handler'] ?? '', $o['payload']['arguments'] ?? []) : null], $this->store->list('operation', $ws, $missionId));
             return $this->json(MissionService::publicView($mission, (string) $user->getId()) + ['waiting_for' => $this->waitingFor($mission, $user),
+                // A.1.4 (22/11): the team answers too, and the card says whose turn it is.
+                'can_answer' => $mission['owner_id'] === (string) $user->getId() || $this->access->projectEditor($mission, $user),
+                'owner_name' => $this->access->ownerName($mission),
                 'events' => $this->store->events($missionId, (int) ($request->getQueryParams()['after'] ?? 0)),
                 'items' => array_column($this->store->list('item', $ws, $missionId), 'payload'), 'operations' => $operations,
                 // Une coupure se signale le temps du rattrapage, pas pour toujours : chaque reprise du flux en note une (30/09).
@@ -297,7 +313,10 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                 'attempts' => array_map(fn ($a) => ['id' => $a['id'], 'number' => $a['payload']['number'], 'status' => $a['status'], 'created_at' => $a['created_at']], $this->store->list('attempt', $ws, $missionId)),
                 'artifacts' => array_map(fn ($artifact) => $this->deliverables->view($artifact, $user), $this->store->list('artifact', $ws, $missionId)),
                 // Tout ce que l'Agent a créé en chemin, montré dans le chat (26/09).
-                'creations' => $this->media?->creations($mission) ?? []]);
+                'creations' => $this->media?->creations($mission) ?? [],
+                // Its plan, ticked as it goes, at the head of its card (A.1.1, 22/11): empty when it keeps none.
+                'plan' => array_map(static fn (array $step): array => ['label' => $step['label'], 'status' => $step['status'], 'note' => $step['note']],
+                    (new \AgentWork\Application\MissionPlans($this->store))->of($missionId, $ws)['steps'] ?? [])]);
         } catch (MissionException $error) { return new JsonResponse(['code' => $error->reason, 'message' => $error->reason], StatusCode::from($error->httpStatus)); }
     }
     /**
@@ -317,7 +336,7 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                 $assignee = false;
             }
         }
-        if (!$assignee) { $this->access->assert($mission, $workspace, $user, true); }
+        if (!$assignee) { $this->access->assertResponder($mission, $workspace, $user); }
         $operation = $this->store->get($operationId, (string) $workspace->getId());
         if ($operation['parent_id'] !== $mission['id']) { throw new MissionException('operation_not_found', 404); }
         if ($assignee && ($operation['status'] !== 'waiting_answer' || $question['status'] === 'done')) {

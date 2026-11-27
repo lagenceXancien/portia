@@ -20,6 +20,8 @@ final class RoutineEvents
     public const CHANGES_REQUESTED = 'presentation.changes_requested';
     public const TASK_COMPLETED = 'task.completed';
     public const FOLDER_CREATED = 'folder.created';
+    /** A project created in a team (« Projets », 18/11): its own event, apart from a folder made inside a project. */
+    public const PROJECT_CREATED = 'project.created';
 
     public function __construct(private ?LocaleTranslator $locales = null)
     {
@@ -69,6 +71,8 @@ final class RoutineEvents
         self::TASK_COMPLETED => 'This run was started by the task “:title” being completed: '
             . 'its document is the first attached document.',
         self::FOLDER_CREATED => 'This run was started by the folder “:title” being created: '
+            . 'it is the first attached source.',
+        self::PROJECT_CREATED => 'This run was started by the project “:title” being created: '
             . 'it is the first attached source.',
     ];
 

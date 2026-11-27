@@ -9,6 +9,7 @@
 
 	Takes:
 	  styles  true to offer the style menu (studioStylesBindings)
+	  tool    false where the tool sits in a row of tabs above the box (media-composer.twig, #439)
 
 	Expects the studio component: adapter, workflow, workflowTabs,
 	visibleWorkflowTabs(), selectWorkflow(), adapterDisplayName(),
@@ -36,9 +37,10 @@
 	</template>
 
 	{# The tool: what the next generation does, which narrows the models. #}
+	{% if tool is not defined or tool %}
 	<template x-if="visibleWorkflowTabs().length > 1 && !isTemplateLocked()">
 		<div class="relative shrink-0" @click.outside="openParam === 'workflow' && (openParam = null)">
-			<div class="w-max menu menu-tl peer" :data-open="openParam === 'workflow'" @click="openParam = null">
+			<div class="w-max menu menu-tl peer" x-anchored :data-open="openParam === 'workflow'" @click="openParam = null">
 				<ul>
 					<template x-for="tab in visibleWorkflowTabs()" :key="tab.key">
 						<li>
@@ -59,6 +61,7 @@
 			</button>
 		</div>
 	</template>
+	{% endif %}
 
 	<template x-if="adapter?.model && !isTemplateLocked()">
 		<button type="button" class="flex gap-1 justify-center items-center px-2 h-8 text-sm font-bold rounded-xl border border-transparent shrink-0 hover:bg-line-dimmed hover:border-line" @click="modal.open('{{ studio_modal_prefix|default('') }}models')">
@@ -69,15 +72,14 @@
 		</button>
 	</template>
 
-	{# Desktop only, like V5's: on a phone the settings button beside
-	   them opens the same choices in the options modal. #}
+	{# On every screen since the phone row scrolls (vague 3, lot 6): the mockup shows Number and Style there too. #}
 	<template x-if="!selectedTemplate">
-		<div class="hidden flex-wrap gap-1 items-center lg:flex">
+		<div class="flex flex-wrap gap-1 items-center max-sm:flex-nowrap">
 			{# Keyed by model too: the sound effects' « 5 » kept the music's labels (02/10). #}
 			<template x-for="f in quickParamsList" :key="(adapter?.model?.key || '') + ':' + f.key">
 				<div class="relative shrink-0" @click.outside="openParam === f.key && (openParam = null)">
 					{# Formats add up (a batch, studio-batch.js): their menu stays open. #}
-					<div class="overflow-y-auto w-max menu menu-tl peer max-w-64 max-h-64" :data-open="openParam === f.key" @click="isFormatField(f) || (openParam = null)">
+					<div class="overflow-y-auto w-max menu menu-tl peer max-w-64 max-h-64" x-anchored :data-open="openParam === f.key" @click="isFormatField(f) || (openParam = null)">
 						<ul>
 							<template x-if="isFormatField(f)">
 								<li class="px-3 pt-1 pb-2 text-xs text-content-dimmed">{{ __('One or more formats') }}</li>
@@ -112,7 +114,7 @@
 
 			{# How many times the prompt runs: each run is its own creation (studio-batch.js). #}
 			<div class="relative shrink-0" x-show="batchOffered" @click.outside="openParam === 'batch' && (openParam = null)">
-				<div class="w-max menu menu-tl peer" :data-open="openParam === 'batch'" @click="openParam = null">
+				<div class="w-max menu menu-tl peer" x-anchored :data-open="openParam === 'batch'" @click="openParam = null">
 					<ul>
 						<li class="px-3 pt-1 pb-2 text-xs text-content-dimmed">{{ __('Run this prompt') }}</li>
 						<template x-for="times in [1, 2, 4, 8]" :key="times">
@@ -137,7 +139,7 @@
 				{# A style: a rendering added to the prompt at send time. #}
 				<template x-if="stylesEnabled()">
 					<div class="relative shrink-0" x-init="fetchStyles()" @click.outside="openParam === 'style' && (openParam = null)">
-						<div class="overflow-y-auto min-w-64 menu menu-tl peer max-h-80" :data-open="openParam === 'style'" @click="openParam = null">
+						<div class="overflow-y-auto min-w-64 menu menu-tl peer max-h-80" x-anchored :data-open="openParam === 'style'" @click="openParam = null">
 							<ul>
 								<li>
 									<button type="button" class="menu-item" @click="clearStyle()">
@@ -182,11 +184,14 @@
 		</div>
 	</template>
 
-	<button type="button" class="flex relative justify-center items-center rounded-xl shrink-0 size-8 hover:bg-line-dimmed hover:text-content hover:border hover:border-line" x-tooltip.raw="{{ p__('button', 'Show model related options') }}" @click.stop="modal.open('{{ studio_modal_prefix|default('') }}options')" :class="optionsTouched() ? 'text-content' : 'text-content-dimmed'">
+	{# The rest of the settings (#439, new-portia: everything is reached from the bar). A labelled chip, not a bare
+	   gear: it says what it opens. The dot flags an option that no longer reads Auto. #}
+	<button type="button" class="{{ chip_class }} relative" @click.stop="modal.open('{{ studio_modal_prefix|default('') }}options')" :class="optionsTouched() ? 'text-content' : 'text-content-dimmed'" data-testid="studio-more-options">
 		<i class="text-xl ti ti-settings"></i>
+		<span>{{ __('More options') }}</span>
 
 		<template x-if="optionsTouched()">
-			<i class="absolute bottom-1 text-sm end-1 ti ti-point-filled text-failure"></i>
+			<i class="absolute -top-0.5 text-sm -end-0.5 ti ti-point-filled text-failure"></i>
 		</template>
 	</button>
 </div>

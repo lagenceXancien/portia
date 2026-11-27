@@ -4,6 +4,7 @@ import api from './api';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
 import { accessSummary } from './access-summary.js';
+import { folderTreeRows, recentPlaces, rememberPlace } from './folder-tree.js';
 
 /**
  * « Ranger dans un projet » (lot 2 of « Projets », 18/11; « Lier à un dossier » before): a Library item or a
@@ -14,7 +15,11 @@ import { accessSummary } from './access-summary.js';
 export function libraryWorkFolderLinkBindings() {
     return {
         currentResource: null,
+        // Filed with it (a chat message's creations, « Ranger ailleurs »).
+        otherResources: [],
         workFoldersForLink: [],
+        workFolderEntriesForLink: [],
+        workFolderLinkOpen: {},
         workFoldersForLinkLoaded: false,
         isLoadingWorkFoldersForLink: false,
         isLinkingWorkFolder: false,
@@ -40,12 +45,13 @@ export function libraryWorkFolderLinkBindings() {
                 : this.workFoldersForLink;
         },
 
-        openWorkFolderLinkModal(resource) {
+        openWorkFolderLinkModal(resource, others = []) {
             if (!resource?.id) {
                 return;
             }
 
             this.currentResource = resource;
+            this.otherResources = others.filter((other) => other?.id && other.id !== resource.id);
             this.libraryWorkFolderLink = { folder: null, query: '', preview: null, previewing: false };
             this.fetchWorkFoldersForLink();
             window.modal.open('library-work-folder-link-modal');
@@ -61,7 +67,8 @@ export function libraryWorkFolderLinkBindings() {
 
             api.get('/work-folders/paths')
                 .then((response) => {
-                    this.workFoldersForLink = (response.data.data || []).filter((folder) => folder.type !== 'team');
+                    this.workFolderEntriesForLink = response.data.data || [];
+                    this.workFoldersForLink = this.workFolderEntriesForLink.filter((folder) => folder.type !== 'team');
                     this.workFoldersForLinkLoaded = true;
                 })
                 .finally(() => {
@@ -87,6 +94,24 @@ export function libraryWorkFolderLinkBindings() {
             } finally {
                 this.libraryWorkFolderLink.previewing = false;
             }
+        },
+
+        /** The one picker's tree (mockup « Ranger dans… »). */
+        workFolderLinkRows() {
+            const me = window.Alpine?.store('user')?.id || '';
+            return folderTreeRows(this.workFolderEntriesForLink, { me, query: this.libraryWorkFolderLink.query, open: this.workFolderLinkOpen, recent: recentPlaces() });
+        },
+
+        toggleWorkFolderLinkRow(row) {
+            this.workFolderLinkOpen = { ...this.workFolderLinkOpen, [row.id]: !this.workFolderLinkOpen[row.id] };
+        },
+
+        chooseWorkFolderLinkRow(row) {
+            return this.chooseFolderForLink(row.folder);
+        },
+
+        workFolderLinkHere() {
+            return false;
         },
 
         workFolderLinkSummary() {
@@ -117,8 +142,17 @@ export function libraryWorkFolderLinkBindings() {
                     folder_id: folder.id,
                     fingerprint: preview.fingerprint,
                 }, { errorHandler: false });
+                // The others go with it, each after its own preview.
+                for (const other of this.otherResources) {
+                    const its = (await api.post(`/access/library_item/${other.id}/move-preview`, { folder_id: folder.id }, { errorHandler: false })).data;
+                    if (its.from_folder_id !== its.to_folder_id) {
+                        await api.post(`/access/library_item/${other.id}/move`, { folder_id: folder.id, fingerprint: its.fingerprint }, { errorHandler: false });
+                    }
+                }
+                this.otherResources = [];
                 window.modal.close('library-work-folder-link-modal');
                 toast.success(__('Filed in « :name ».').replace(':name', folder.name));
+                rememberPlace(folder.id);
                 this.currentResource = null;
             } catch {
                 // Access changed since it was shown: choose the project again to see it as it is now.

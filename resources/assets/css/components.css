@@ -116,30 +116,320 @@ ul.info {
   }
 }
 
+/* Design system V2 (lot 5): no more filled pill. Two kinds:
+   - .tabs, a segmented control to pick one view of the same list (filters,
+     cards/list, periods): a soft grey track, the active choice in white;
+   - .tabs-line, the sections of one page (a project, a workspace, a plan):
+     text with a thin underline under the active one. */
 .tabs {
-  @apply border border-line rounded-xl p-1 flex items-center gap-1 shrink-0;
+  @apply flex items-center gap-0.5 p-[3px] rounded-control bg-intermediate shrink-0;
 
   & button {
-    @apply text-sm border-transparent border bg-transparent whitespace-nowrap 
-    px-2 rounded-lg h-7 flex items-center justify-center text-center 
-    font-semibold cursor-pointer opacity-75;
+    @apply flex gap-1.5 items-center justify-center h-7 px-3 rounded-[7px]
+      text-[13px] font-medium text-content-dimmed whitespace-nowrap text-center
+      bg-transparent border-0 cursor-pointer transition-colors;
+
+    & i {
+      @apply text-[15px];
+    }
 
     &:disabled {
       @apply opacity-50 cursor-not-allowed pointer-events-none;
     }
 
     &:hover {
-      @apply opacity-100;
+      @apply text-content;
     }
 
     &.active {
-      @apply bg-button text-button-content border-button opacity-100;
+      @apply bg-main text-content font-semibold;
+      box-shadow: 0 0 0 1px var(--color-line-dimmed), 0 1px 2px rgba(16, 24, 40, 0.06);
     }
   }
 
   &.tabs-sm {
+    @apply p-0.5 rounded-[9px];
+
     & button {
-      @apply h-6 px-1.5 text-xs;
+      @apply h-6 px-2 text-xs rounded-md;
     }
   }
+}
+
+.tabs-line {
+  @apply flex items-center gap-5 border-b border-line-dimmed shrink-0;
+
+  & button {
+    @apply relative flex gap-1.5 items-center h-10 px-px text-sm font-medium text-content-dimmed
+      whitespace-nowrap bg-transparent border-0 cursor-pointer transition-colors;
+
+    & i {
+      @apply text-base;
+    }
+
+    &:hover {
+      @apply text-content;
+    }
+
+    &:disabled {
+      @apply opacity-50 cursor-not-allowed pointer-events-none;
+    }
+
+    &.active {
+      @apply text-content font-semibold;
+
+      &::after {
+        content: '';
+        @apply absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-content;
+      }
+    }
+  }
+
+  /* A count next to a tab: a small grey pill, lime on the active tab. */
+  & .tab-count {
+    @apply px-1.5 py-0.5 text-[11px] font-semibold leading-none rounded-full bg-intermediate text-content-dimmed;
+  }
+
+  & button.active .tab-count {
+    @apply bg-accent text-accent-content;
+  }
+}
+
+/* A creation without a picture, drawn as a soft grey illustration (Yves, 18/11, after his reference: gradient
+   glyphs on a light ground): two chat bubbles for a conversation, a folded sheet for a text, a wave for a sound.
+   snippets/creation-cover.twig. Mixed from the theme's colours, so the dark theme draws them too. */
+.cover-art-tile {
+  @apply flex justify-center items-center w-full h-full;
+  background: color-mix(in srgb, var(--color-content) 3%, var(--color-main));
+  --art-light: color-mix(in srgb, var(--color-content) 7%, var(--color-main));
+  --art-mid: color-mix(in srgb, var(--color-content) 16%, var(--color-main));
+  --art-dark: color-mix(in srgb, var(--color-content) 30%, var(--color-main));
+}
+
+.cover-art {
+  @apply relative block;
+  width: min(46%, 5.5rem);
+  aspect-ratio: 1;
+
+  /* Placed, not laid out: each piece says how it lays out its own lines. */
+  & > span {
+    @apply absolute;
+  }
+
+  & span,
+  & i {
+    transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+/* Two bubbles, the front one darker and lifted, each with its tail and its lines. */
+.cover-art-bubble {
+  @apply flex flex-col justify-center gap-[12%] px-[13%];
+  border-radius: 22% / 26%;
+
+  & i {
+    @apply block h-[10%] rounded-full;
+  }
+
+  & i:first-child {
+    width: 72%;
+  }
+
+  & i:last-child {
+    width: 46%;
+  }
+
+  &::after {
+    content: '';
+    @apply absolute;
+    bottom: -15%;
+    width: 18%;
+    height: 18%;
+  }
+}
+
+.cover-art-back {
+  left: 0;
+  top: 8%;
+  width: 64%;
+  height: 46%;
+  background: linear-gradient(160deg, var(--art-light), var(--art-mid));
+
+  & i {
+    background: var(--art-dark);
+    opacity: 0.45;
+  }
+
+  &::after {
+    left: 14%;
+    background: var(--art-mid);
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+  }
+}
+
+.cover-art-front {
+  right: 0;
+  top: 38%;
+  width: 68%;
+  height: 48%;
+  background: linear-gradient(160deg, var(--art-mid), var(--art-dark));
+  box-shadow: 0 8px 18px -10px rgb(16 24 40 / 0.35);
+
+  & i {
+    background: color-mix(in srgb, var(--color-main) 75%, transparent);
+  }
+
+  &::after {
+    right: 14%;
+    background: var(--art-dark);
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+  }
+}
+
+/* A sheet with its corner folded, and its lines. */
+.cover-art-sheet {
+  @apply flex flex-col justify-center gap-[9%] px-[17%];
+  left: 15%;
+  top: 5%;
+  width: 70%;
+  height: 90%;
+  border-radius: 12%;
+  background: linear-gradient(160deg, var(--art-light), var(--art-mid));
+  box-shadow: 0 8px 18px -12px rgb(16 24 40 / 0.3);
+
+  & i {
+    @apply block h-[6%] rounded-full;
+    background: var(--art-dark);
+    opacity: 0.55;
+  }
+
+  & i:nth-child(1) {
+    width: 48%;
+    opacity: 0.9;
+  }
+
+  & i:nth-child(2) {
+    width: 86%;
+  }
+
+  & i:nth-child(3) {
+    width: 72%;
+  }
+
+  & i:nth-child(4) {
+    width: 80%;
+  }
+
+  &::after {
+    content: '';
+    @apply absolute;
+    top: 0;
+    right: 0;
+    width: 26%;
+    height: 22%;
+    border-bottom-left-radius: 22%;
+    background: linear-gradient(225deg, transparent 50%, var(--art-dark) 50%);
+  }
+}
+
+/* A wave of rounded bars. */
+.cover-art-wave {
+  @apply flex gap-[9%] justify-center items-center inset-0;
+
+  & i {
+    @apply block w-[11%] rounded-full;
+    background: linear-gradient(180deg, var(--art-mid), var(--art-dark));
+    transform-origin: center;
+  }
+}
+
+/* Pointed at, the illustration comes alive a little: the front bubble rises, the sheet lifts, the wave plays. */
+.group:hover {
+  & .cover-art-front {
+    transform: translate(-4%, -5%);
+  }
+
+  & .cover-art-back {
+    transform: translate(3%, 2%);
+  }
+
+  & .cover-art-sheet {
+    transform: translateY(-4%) rotate(-2deg);
+  }
+
+  & .cover-art-wave i {
+    animation: cover-wave 0.9s ease-in-out infinite alternate;
+  }
+
+  & .cover-art-wave i:nth-child(2n) {
+    animation-delay: -0.45s;
+  }
+}
+
+@keyframes cover-wave {
+  from {
+    transform: scaleY(0.5);
+  }
+
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cover-art span,
+  .cover-art i {
+    transition: none;
+    animation: none !important;
+  }
+}
+
+/* Design system V2 (lot 10): the ghost cards of an empty page
+   (sections/empty.twig). Three outlines of what will come, the middle one
+   raised; the row fades out at both ends. */
+.empty-ghosts {
+  @apply flex relative gap-3.5 justify-center items-center pt-4 pb-7 -mt-4 w-full max-w-[560px];
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 22%, #000 78%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 22%, #000 78%, transparent 100%);
+}
+
+.empty-ghost {
+  @apply overflow-hidden flex-none w-[196px] text-start rounded-tile bg-main;
+  box-shadow: 0 0 0 1px var(--color-line-dimmed);
+}
+
+.empty-ghost-side {
+  @apply opacity-55 scale-[0.94];
+  filter: blur(0.6px);
+}
+
+.empty-ghost-main {
+  @apply relative z-[1];
+  box-shadow:
+    0 0 0 1px var(--color-line-dimmed),
+    0 2px 4px rgba(16, 24, 40, 0.04),
+    0 12px 28px -8px rgba(16, 24, 40, 0.14);
+}
+
+/* On a phone, only the middle card. */
+@media (max-width: 40rem) {
+  .empty-ghost-side {
+    @apply hidden;
+  }
+}
+/* Design system V2, chantier 2: the entries of the side bar. A line icon in
+   the secondary colour; the active entry on white, its icon in the text
+   colour, a soft shadow under it. */
+/* Yves, 23/11 (after ElevenLabs): the icon in the text colour, as heavy as its semibold label. */
+.nav-item .nav-item-icon {
+  @apply text-[18px] text-content;
+}
+
+.nav-item.is-active {
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+}
+
+.nav-item.is-active .nav-item-icon,
+.nav-item:hover .nav-item-icon {
+  @apply text-content;
 }

@@ -21,7 +21,7 @@ use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Psr\Log\LoggerInterface;
 use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role as PlatformRole;
+use User\Domain\ValueObjects\AdminPermission;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 use Workspace\Domain\Repositories\WorkspaceMembershipRepositoryInterface;
 use Workspace\Domain\ValueObjects\WorkspaceMembershipRole;
@@ -90,7 +90,8 @@ final class AccessDecisionService
         $resource = $this->governing($resource);
         $descriptor = $this->descriptors->describe($resource, $type);
 
-        $isAdmin = $user->getRole() === PlatformRole::ADMIN;
+        // Opening the users' content needs admin.content.bypass (admin roles, lot 4).
+        $isAdmin = $user->canAdmin(AdminPermission::CONTENT_BYPASS);
         $membership = $descriptor->workspace === null
             ? null
             : $this->memberships?->findForWorkspaceAndUser(
@@ -108,6 +109,8 @@ final class AccessDecisionService
         $folder = $descriptor->folder;
         $seen = [];
         $blockedByTrashedAncestor = false;
+        // A folder reserved to certain people (decision 5 of « Projets »): above it, only the owners still reach it.
+        $cut = $resource instanceof WorkFolderEntity && $resource->isRestricted();
         while ($folder instanceof WorkFolderEntity) {
             $folderId = (string) $folder->getId();
             if (isset($seen[$folderId])) {
@@ -120,6 +123,15 @@ final class AccessDecisionService
                 $blockedByTrashedAncestor = true;
             }
             $folderState = $this->stateFor($user, $folderDescriptor, $member, true);
+            if ($cut) {
+                $folderState = [
+                    'role' => $folderState['owned'],
+                    'workspaceRole' => null,
+                    'owned' => $folderState['owned'],
+                    'hasUserGrant' => false,
+                    'hasWorkspaceGrant' => false,
+                ];
+            }
             if ($folderState['role'] !== null) {
                 $state['role'] = AccessRole::highest($state['role'], $folderState['role']);
                 $inherited[] = [
@@ -136,6 +148,7 @@ final class AccessDecisionService
             $state['owned'] = $this->higher($state['owned'], $folderState['owned']);
             $state['hasUserGrant'] = $state['hasUserGrant'] || $folderState['hasUserGrant'];
             $state['hasWorkspaceGrant'] = $state['hasWorkspaceGrant'] || $folderState['hasWorkspaceGrant'];
+            $cut = $cut || $folder->isRestricted();
             $folder = $folder->getParent();
         }
 

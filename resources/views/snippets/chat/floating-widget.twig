@@ -29,38 +29,7 @@
 	'untitled': __('Untitled resource'),
 } %}
 
-{% set brainstorm_chat_xdata %}
-chat(
-{{ (chat_default_model ?? option.features.chat.default_model ?? 'gpt-4.1-mini')|json_encode|raw }},
-{{ (chat_services ?? [])|json_encode|raw }},
-null,
-conversation,
-{{ (chat_file_types ?? [])|json_encode|raw }},
-{{ __('Thinking...')|json_encode|raw }},
-{{ __('Processing...')|json_encode|raw }},
-{
-	embedded: true,
-	brainstorm: true,
-	preserveCurrentUrl: true,
-	disableHistory: true,
-	// The panel can sit on the Chat page itself, where a second chat instance
-	// already declares every one of these modal names. Its own namespace keeps
-	// window.modal.open() from resolving to the page behind it.
-	modalPrefix: 'brainstorm-',
-	effortLabel: {{ {
-		'none': __('Off'),
-		'on': __('On'),
-		'minimal': __('Minimal'),
-		'low': __('Low'),
-		'medium': __('Medium'),
-		'high': __('High'),
-		'xhigh': __('Extra high'),
-		'max': __('Max'),
-	}|json_encode|raw }},
-},
-{{ user|json_encode|raw }}
-)
-{% endset %}
+{# The chat component and its thread: snippets/chat/floating-panel.twig, fetched on first use. #}
 
 <div
 	x-data="brainstormWidget({{ brainstorm_module|json_encode|e('html_attr') }}, {{ brainstorm_labels|json_encode|e('html_attr') }})"
@@ -111,7 +80,7 @@ conversation,
 				{% set thread_row %}
 					<li>
 						<button type="button" class="menu-item" :class="entry.id === conversation?.id ? 'bg-intermediate' : null" @click="openThread(entry)">
-							<i class="ti ti-message-circle"></i>
+							<i class="ti ti-message-dots"></i>
 							<span class="min-w-0 grow truncate text-start" x-text="historyLabel(entry)"></span>
 						</button>
 					</li>
@@ -176,69 +145,22 @@ conversation,
 		</div>
 	</template>
 
-	{# avata-chat-narrow carries the compact message layout — stacked footer,
-	   tighter typography, wrapped metadata — shared with the editor sidebar.
-	   Without it the answer footer overflows this width. #}
+	{# The conversation itself is fetched the first time a thread opens (floating-panel.twig, 23/11);
+	   the browser keeps the answer, so a later thread does not ask again. #}
 	<template x-if="conversation">
-		<div
-			class="avata-chat-narrow flex min-h-0 grow flex-col overflow-hidden"
-			x-data="{{ brainstorm_chat_xdata|e('html_attr') }}">
-
-			<div x-ref="messages" class="avata-editor-chat-scroll relative min-h-0 grow overflow-y-auto px-4 py-4">
-				<template x-if="tree.length === 0">
-					<div class="flex h-full flex-col items-center justify-center gap-2 text-center text-sm text-content-dimmed">
-						<i class="ti ti-bulb text-3xl"></i>
-						<p>{{ brainstorm_hint ?? __('Describe your idea, refine it, then bring the answer back into the form.') }}</p>
-					</div>
-				</template>
-
-				<div class="avata-editor-chat-thread flex flex-col gap-7 pb-3">
-					<template x-for="node in tree" :key="node.children[node.index]?.id">
-						<div>
-							{% include "snippets/cards/message.twig" with { ref: 'node.children[node.index]' } %}
-
-							<template x-if="node.children.length > 1">
-								<div class="mt-2 flex items-center gap-1 ps-8 text-xs text-content-dimmed">
-									<button type="button" :disabled="node.index==0" @click="generateTree(node.children[node.index-1].id || null)" class="hover:text-content">
-										<i class="ti ti-chevron-left block text-xs rtl:rotate-180"></i>
-									</button>
-
-									<span>
-										<span x-text="node.index+1"></span>
-										<span>/</span>
-										<span x-text="node.children.length"></span>
-									</span>
-
-									<button type="button" :disabled="node.index+1 >= node.children.length" @click="generateTree(node.children[node.index+1].id || null)" class="hover:text-content">
-										<i class="ti ti-chevron-right block text-xs rtl:rotate-180"></i>
-									</button>
-								</div>
-							</template>
-						</div>
-					</template>
-				</div>
-
-				{# Without this the panel's own answers cannot be quoted: every
-				   selection handler guards on $refs.quote and returns silently.
-				   The scroll container is `relative`, so it is the coordinate
-				   box handleTextSelection() positions against. #}
-				{% include "snippets/chat/selection-bar.twig" with {
-					show_side_discussion: false
-				} %}
+		<div class="flex min-h-0 grow flex-col overflow-hidden"
+			x-data="{ panelFailed: false }"
+			{# avataworkInsertMarkup loads the on-demand components the markup names (chat…) before inserting it:
+			   their x-data left the page, so the start-up never loaded them (review of #565). #}
+			x-init="(window.brainstormPanelHtml ??= fetch(new URL('app/brainstorm-panel?module=' + {{ brainstorm_module|json_encode|e('html_attr') }}, document.baseURI), { credentials: 'same-origin' }).then(r => r.ok ? r.text() : Promise.reject(r.status)))
+				.then(html => window.avataworkInsertMarkup($el, html))
+				.catch(() => { window.brainstormPanelHtml = null; panelFailed = true })">
+			<div class="flex flex-col gap-3 justify-end px-4 pb-4 min-h-0 grow" aria-busy="true" x-show="!panelFailed">
+				<div class="w-3/4 h-4 loading"></div>
+				<div class="w-1/2 h-4 loading"></div>
+				<div class="mt-2 h-24 rounded-2xl loading"></div>
 			</div>
-
-			<div class="relative px-4 pb-4 shrink-0">
-				{% include "snippets/chat/composer.twig" %}
-			</div>
-
-			{#
-				On the Chat page the surrounding page already renders the
-				Supercharged modal, and its name is deliberately not namespaced.
-				Rendering it again would put two elements under one name.
-			#}
-			{% include "snippets/chat/modals.twig" with {
-				chat_skip_supercharged: brainstorm_module == 'chat'
-			} %}
+			<p class="px-6 py-8 text-sm text-center text-content-dimmed" x-show="panelFailed" x-cloak>{{ __('The brainstorm couldn’t be loaded.') }}</p>
 		</div>
 	</template>
 
