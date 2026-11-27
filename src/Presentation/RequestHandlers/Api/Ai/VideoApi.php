@@ -10,6 +10,7 @@ use Ai\Domain\Entities\CompositionEntity;
 use Ai\Domain\Entities\ImageEntity;
 use Ai\Domain\Entities\VideoEntity;
 use Ai\Domain\Exceptions\ApiException;
+use Ai\Domain\Services\SourceParamPolicy;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\Exceptions\DomainException;
 use Ai\Domain\Exceptions\InsufficientCreditsException;
@@ -27,6 +28,7 @@ use Presentation\Exceptions\AiProviderException;
 use Presentation\Exceptions\AiProviderUnreachableException;
 use Presentation\Exceptions\HttpException;
 use Presentation\Exceptions\NotFoundException;
+use Ai\Domain\Exceptions\FrameLimitExceededException;
 use Presentation\Exceptions\UnprocessableEntityException;
 use Presentation\Resources\Api\VideoResource;
 use Presentation\Response\JsonResponse;
@@ -108,6 +110,13 @@ class VideoApi extends AiServicesApi implements
                 continue;
             }
 
+            // Object keys, URLs and file types of a source are written by
+            // resolveSource*() below, from an id it has checked. Sent by the
+            // client, they would point the provider at any stored file (R-A1).
+            if (SourceParamPolicy::isServerOnly($key)) {
+                continue;
+            }
+
             $cmd->param($key, $value);
         }
 
@@ -135,7 +144,7 @@ class VideoApi extends AiServicesApi implements
         }
 
         foreach ($request->getUploadedFiles() as $key => $files) {
-            if ($key === 'frames') {
+            if ($key === 'frames' || SourceParamPolicy::isServerOnly($key)) {
                 continue;
             }
 
@@ -168,6 +177,12 @@ class VideoApi extends AiServicesApi implements
         try {
             /** @var VideoEntity */
             $video = $this->dispatcher->dispatch($cmd);
+        } catch (FrameLimitExceededException $th) {
+            throw new UnprocessableEntityException(
+                __('This model accepts at most :max image(s); :sent were sent.', [':max' => $th->limit, ':sent' => $th->sent]),
+                'frames',
+                $th
+            );
         } catch (ApiException | DomainException $th) {
             throw new AiProviderException($th);
         } catch (ClientExceptionInterface $th) {

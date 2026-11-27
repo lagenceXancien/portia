@@ -35385,6 +35385,12 @@ msgstr "Écrivez une invite"
 msgid "Add: :label"
 msgstr "Ajoutez : :label"
 
+msgid "Keep :count references at most"
+msgstr "Gardez :count références au plus"
+
+msgid "Use key frames or references, not both"
+msgstr "Utilisez les images clés ou les références, pas les deux"
+
 msgid "Backdrop"
 msgstr "Fond"
 
@@ -35510,6 +35516,9 @@ msgstr "Utilisez @element1 pour citer les images ajoutées"
 
 msgid "Use @image1 to reference the added images"
 msgstr "Utilisez @image1 pour citer les images ajoutées"
+
+msgid "Use :tags to refer to the added files"
+msgstr "Utilisez :tags pour citer les fichiers ajoutés"
 
 msgid "Video deleted."
 msgstr "Vidéo supprimée avec succès."
@@ -38591,6 +38600,18 @@ msgstr "Autres"
 
 msgid "Refs"
 msgstr "Réfs"
+
+msgid "Refs :count"
+msgstr "Réfs :count"
+
+msgid "No refs"
+msgstr "Sans réf."
+
+msgid "Previous versions (:n)"
+msgstr "Versions précédentes (:n)"
+
+msgid "Pinned models"
+msgstr "Modèles épinglés"
 
 msgid "Created with :model, which is no longer available. Its settings carry over to :chosen."
 msgstr "Créée avec :model, qui n’est plus proposé. Les réglages sont repris avec :chosen."
@@ -46383,6 +46404,396 @@ msgstr "Pluriel"
 msgid "Changes saved."
 msgstr "Modifications enregistrées."
 
+msgid "None — at the top"
+msgstr "Aucune — à la racine"
+
+# Rôles admin personnalisés (lot 1, 22/10) : libellés du catalogue des droits, affichés au lot 3 avec p__('admin-permission', …).
+msgctxt "admin-permission"
+msgid "Dashboard"
+msgstr "Tableau de bord"
+
+msgctxt "admin-permission"
+msgid "Analytics and usage logs"
+msgstr "Statistiques et journaux d’usage"
+
+msgctxt "admin-permission"
+msgid "Result feedback"
+msgstr "Retours sur les résultats"
+
+msgctxt "admin-permission"
+msgid "Categories, templates and seeds"
+msgstr "Catégories, modèles et jeux de départ"
+
+msgctxt "admin-permission"
+msgid "Assistants and coach"
+msgstr "Assistants et coach"
+
+msgctxt "admin-permission"
+msgid "Agents, routines and missions"
+msgstr "Agents, routines et missions"
+
+msgctxt "admin-permission"
+msgid "Connectors"
+msgstr "Connecteurs"
+
+msgctxt "admin-permission"
+msgid "Voices"
+msgstr "Voix"
+
+msgctxt "admin-permission"
+msgid "Models, provider alerts and watch"
+msgstr "Modèles IA, alertes fournisseurs et veille"
+
+msgctxt "admin-permission"
+msgid "Plans"
+msgstr "Plans"
+
+msgctxt "admin-permission"
+msgid "Orders and subscriptions"
+msgstr "Commandes et abonnements"
+
+msgctxt "admin-permission"
+msgid "Coupons"
+msgstr "Coupons"
+
+msgctxt "admin-permission"
+msgid "Affiliates and payouts"
+msgstr "Affiliés et paiements"
+
+msgctxt "admin-permission"
+msgid "Users"
+msgstr "Utilisateurs"
+
+msgctxt "admin-permission"
+msgid "Workspaces"
+msgstr "Espaces"
+
+msgctxt "admin-permission"
+msgid "Plugins and themes"
+msgstr "Extensions et thèmes"
+
+msgctxt "admin-permission"
+msgid "Settings without secrets"
+msgstr "Réglages sans secrets"
+
+msgctxt "admin-permission"
+msgid "Status and update"
+msgstr "État et mise à jour"
+
+msgctxt "admin-permission"
+msgid "Create, edit and assign admin roles"
+msgstr "Créer, modifier et attribuer les rôles admin"
+
+msgctxt "admin-permission"
+msgid "Settings with keys or secrets"
+msgstr "Réglages avec clés ou secrets"
+
+msgctxt "admin-permission"
+msgid "Delete an account"
+msgstr "Supprimer un compte"
+
+msgctxt "admin-permission"
+msgid "Approve an affiliate payout"
+msgstr "Valider un paiement d’affiliation"
+
+msgctxt "admin-permission"
+msgid "Run an update or clear the cache"
+msgstr "Lancer une mise à jour ou vider le cache"
+
+msgctxt "admin-permission"
+msgid "Open users' content and workspaces"
+msgstr "Ouvrir les contenus et les espaces des utilisateurs"
+
+msgctxt "admin-permission"
+msgid "Receive provider and operator alerts"
+msgstr "Recevoir les alertes fournisseurs et opérateurs"
+
+msgid "An admin role is required to open the back-office."
+msgstr "Un rôle admin est nécessaire pour ouvrir le back-office."
+
+msgid "This admin role does not exist."
+msgstr "Ce rôle admin n’existe pas."
+
+msgid "You do not have access to this page."
+msgstr "Vous n’avez pas accès à cette page."
+
+msgid "The system admin role cannot be modified."
+msgstr "Le rôle système ne peut pas être modifié."
+
+# Rôles admin personnalisés (lot 2) : page 403 et bandeau de lecture seule.
+msgctxt "title"
+msgid "Access denied"
+msgstr "Accès refusé"
+
+msgctxt "heading"
+msgid "Access denied"
+msgstr "Accès refusé"
+
+msgid "Your admin role does not include this right:"
+msgstr "Votre rôle admin ne comprend pas ce droit :"
+
+msgid "Ask a super administrator to change your role if you need it."
+msgstr "Demandez à un super administrateur de modifier votre rôle si vous en avez besoin."
+
+msgctxt "button"
+msgid "Back to the dashboard"
+msgstr "Retour au tableau de bord"
+
+msgid "Your admin role lets you see this page, not change it."
+msgstr "Votre rôle admin vous permet de voir cette page, pas de la modifier."
+
+# Rôles admin personnalisés (lot 3) : écran Rôles, champ « Accès au back-office », refus de l’API.
+msgid "The system role cannot be modified."
+msgstr "Le rôle système ne peut pas être modifié."
+
+msgid "At least one active super administrator must remain."
+msgstr "Il doit rester au moins un super administrateur actif."
+
+msgid "You cannot change your own admin role."
+msgstr "Vous ne pouvez pas modifier votre propre rôle admin."
+
+msgid "Only an administrator who manages roles can change this."
+msgstr "Seul un administrateur qui gère les rôles peut modifier cela."
+
+msgid "This role is still given to accounts."
+msgstr "Ce rôle est encore attribué à des comptes."
+
+msgid "This right does not exist."
+msgstr "Ce droit n’existe pas."
+
+msgid "Another role already has this name."
+msgstr "Un autre rôle porte déjà ce nom."
+
+msgid "The admin role change was refused."
+msgstr "La modification du rôle admin a été refusée."
+
+msgctxt "nav"
+msgid "Roles"
+msgstr "Rôles"
+
+msgid "Create, edit, duplicate and delete roles, and give a role to an account. Whoever holds it can give themselves every right: in practice, it is a super administrator."
+msgstr "Créer, modifier, dupliquer et supprimer les rôles, et attribuer un rôle à un compte. Qui le détient peut s'accorder tous les droits : c'est en pratique un Super administrateur."
+
+msgid "Open and change the settings that hold keys or secrets: AI providers, mail, payments, identity providers, Microsoft."
+msgstr "Ouvrir et modifier les réglages qui contiennent des clés ou des secrets : fournisseurs IA, e-mail, paiements, fournisseurs d’identité, Microsoft."
+
+msgid "Delete an account and its data. It cannot be undone."
+msgstr "Supprimer un compte et ses données. C’est irréversible."
+
+msgid "Approve or reject a payout requested by an affiliate."
+msgstr "Valider ou refuser un paiement demandé par un affilié."
+
+msgid "Install an update of the platform and clear its cache."
+msgstr "Installer une mise à jour de la plateforme et vider son cache."
+
+msgid "Open the content and the workspaces of users without being a member."
+msgstr "Ouvrir les contenus et les espaces des utilisateurs sans en être membre."
+
+msgid "Receive the alerts of the AI providers and of the operators."
+msgstr "Recevoir les alertes des fournisseurs IA et des opérateurs."
+
+msgctxt "title"
+msgid "Roles"
+msgstr "Rôles"
+
+msgctxt "heading"
+msgid "Roles"
+msgstr "Rôles"
+
+msgid "A role says which pages of the back-office an administrator opens, and what they may change there."
+msgstr "Un rôle indique quelles pages du back-office un administrateur ouvre, et ce qu’il peut y modifier."
+
+msgctxt "button"
+msgid "Create role"
+msgstr "Créer un rôle"
+
+msgid "account"
+msgstr "compte"
+
+msgid "accounts"
+msgstr "comptes"
+
+msgctxt "heading"
+msgid "Delete role"
+msgstr "Supprimer le rôle"
+
+msgid "Are you sure you want to delete this role?"
+msgstr "Voulez-vous vraiment supprimer ce rôle ?"
+
+msgid "The role :title will be permanently deleted. A role still given to accounts cannot be deleted."
+msgstr "Le rôle :title sera définitivement supprimé. Un rôle encore attribué à des comptes ne peut pas être supprimé."
+
+msgctxt "title"
+msgid "Edit role"
+msgstr "Modifier le rôle"
+
+msgctxt "title"
+msgid "New role"
+msgstr "Nouveau rôle"
+
+msgctxt "button"
+msgid "Roles"
+msgstr "Rôles"
+
+msgid "The super administrator role holds every right, those added later included. It cannot be changed or deleted."
+msgstr "Le rôle super administrateur a tous les droits, y compris ceux ajoutés plus tard. Il ne peut être ni modifié ni supprimé."
+
+msgctxt "heading"
+msgid "Pages of the back-office"
+msgstr "Pages du back-office"
+
+msgid "View opens the pages and their data. Manage also allows to change them, and checks View."
+msgstr "Voir ouvre les pages et leurs données. Gérer permet aussi de les modifier, et coche Voir."
+
+msgctxt "label"
+msgid "View"
+msgstr "Voir"
+
+msgctxt "label"
+msgid "Manage"
+msgstr "Gérer"
+
+msgctxt "heading"
+msgid "Sensitive actions"
+msgstr "Actions sensibles"
+
+msgid "Each one is given on its own: none comes with Manage."
+msgstr "Chacune se donne à part : aucune ne vient avec Gérer."
+
+msgctxt "heading"
+msgid "Accounts with this role"
+msgstr "Comptes qui ont ce rôle"
+
+msgid "No account holds this role."
+msgstr "Aucun compte n’a ce rôle."
+
+msgctxt "heading"
+msgid "Take rights back"
+msgstr "Retirer des droits"
+
+msgid "Accounts holding this role will lose access to what is unchecked."
+msgstr "Les comptes qui ont ce rôle perdront l’accès à ce qui est décoché."
+
+msgctxt "label"
+msgid "Back-office access"
+msgstr "Accès au back-office"
+
+msgid "The role says which pages of the back-office the account opens."
+msgstr "Le rôle indique quelles pages du back-office le compte ouvre."
+
+msgid "The role has been duplicated."
+msgstr "Le rôle a été dupliqué."
+
+msgid "The role has been deleted."
+msgstr "Le rôle a été supprimé."
+
+msgid ":count account(s) will lose access to: :rights"
+msgstr ":count compte(s) perdront l’accès à : :rights"
+
+msgid "The role has been created."
+msgstr "Le rôle a été créé."
+
+msgid "The role has been saved."
+msgstr "Le rôle a été enregistré."
+
+# Rôles admin personnalisés, lot 5 : journal du back-office.
+msgctxt "nav"
+msgid "Back-office log"
+msgstr "Journal du back-office"
+
+msgctxt "title"
+msgid "Back-office log"
+msgstr "Journal du back-office"
+
+msgctxt "heading"
+msgid "Back-office log"
+msgstr "Journal du back-office"
+
+msgid "Who changed a role, gave a role to an account or changed an account, and when. The log is sealed: nothing here can be edited."
+msgstr "Qui a modifié un rôle, attribué un rôle à un compte ou modifié un compte, et quand. Le journal est scellé : rien ici ne peut être modifié."
+
+msgctxt "label"
+msgid "Event"
+msgstr "Événement"
+
+msgctxt "input-value"
+msgid "All events"
+msgstr "Tous les événements"
+
+msgctxt "audit-event"
+msgid "admin.role_changed"
+msgstr "Changement de rôle"
+
+msgctxt "audit-event"
+msgid "admin.role_assigned"
+msgstr "Attribution de rôle"
+
+msgctxt "audit-event"
+msgid "admin.account_change"
+msgstr "Modification de compte"
+
+msgid "Nothing has been logged yet."
+msgstr "Rien n'a encore été journalisé."
+
+msgctxt "label"
+msgid "By"
+msgstr "Par"
+
+msgid "Unknown account"
+msgstr "Compte inconnu"
+
+msgid "Role created"
+msgstr "Rôle créé"
+
+msgid "Role changed"
+msgstr "Rôle modifié"
+
+msgid "Role deleted"
+msgstr "Rôle supprimé"
+
+msgid "Role duplicated"
+msgstr "Rôle dupliqué"
+
+msgid "Role given to an account"
+msgstr "Rôle attribué à un compte"
+
+msgid "Account changed"
+msgstr "Compte modifié"
+
+msgid "Rights added: :rights"
+msgstr "Droits ajoutés : :rights"
+
+msgid "Rights removed: :rights"
+msgstr "Droits retirés : :rights"
+
+msgid "Previous role: :role"
+msgstr "Rôle précédent : :role"
+
+msgid "New role: :role"
+msgstr "Nouveau rôle : :role"
+
+msgid "Status: :status"
+msgstr "Statut : :status"
+
+msgid "Inactive"
+msgstr "Inactif"
+
+msgid "Back-office access: :role"
+msgstr "Accès au back-office : :role"
+
+msgctxt "admin-permission"
+msgid "Read the back-office log"
+msgstr "Lire le journal du back-office"
+
+msgid "Read the log of the changes made in the back-office: roles, assignments, accounts."
+msgstr "Lire le journal des modifications faites dans le back-office : rôles, attributions, comptes."
+
+msgid "Unknown event."
+msgstr "Événement inconnu."
+
+msgid "No role"
+msgstr "Aucun rôle"
+
 msgid ":name gave you the task “:title”"
 msgstr ":name vous a confié la tâche « :title »"
 
@@ -48983,6 +49394,33 @@ msgstr "Chaque semaine à partir du :date"
 msgid "Every month from :date"
 msgstr "Chaque mois à partir du :date"
 
+msgid "This model accepts :n references: only the first :n will be sent."
+msgstr "Ce modèle accepte :n références : seules les :n premières seront envoyées."
+
+msgid "This model accepts 1 reference: only the first will be sent."
+msgstr "Ce modèle accepte 1 référence : seule la première sera envoyée."
+
+msgid "This model uses no reference: they are kept for another model."
+msgstr "Ce modèle n’utilise pas de référence : elles sont gardées pour un autre modèle."
+
+msgid "The references of this generation were not kept."
+msgstr "Les références de cette génération n’ont pas été conservées."
+
+msgid "Source audio"
+msgstr "Audio source"
+
+msgid "Not sent"
+msgstr "Non envoyée"
+
+msgid "This model accepts 1 reference: this one will not be sent, it is kept for another model."
+msgstr "Ce modèle accepte 1 référence : celle-ci ne sera pas envoyée, elle est gardée pour un autre modèle."
+
+msgid "This model accepts :n references: this one will not be sent, it is kept for another model."
+msgstr "Ce modèle accepte :n références : celle-ci ne sera pas envoyée, elle est gardée pour un autre modèle."
+
+msgid "This model does not use this reference: it is kept for another model."
+msgstr "Ce modèle n’utilise pas cette référence : elle est gardée pour un autre modèle."
+
 msgctxt "heading"
 msgid "Remove the block"
 msgstr "Retirer le bloc"
@@ -49645,6 +50083,26 @@ msgstr "En cours"
 msgctxt "deal"
 msgid "Stage"
 msgstr "Étape"
+
+msgid ":n image will not be sent with this model."
+msgid_plural ":n images will not be sent with this model."
+msgstr[0] ":n image ne sera pas envoyée avec ce modèle."
+msgstr[1] ":n images ne seront pas envoyées avec ce modèle."
+
+msgid ":n video will not be sent with this model."
+msgid_plural ":n videos will not be sent with this model."
+msgstr[0] ":n vidéo ne sera pas envoyée avec ce modèle."
+msgstr[1] ":n vidéos ne seront pas envoyées avec ce modèle."
+
+msgid ":n sound will not be sent with this model."
+msgid_plural ":n sounds will not be sent with this model."
+msgstr[0] ":n son ne sera pas envoyé avec ce modèle."
+msgstr[1] ":n sons ne seront pas envoyés avec ce modèle."
+
+msgid ":n file will not be sent with this model."
+msgid_plural ":n files will not be sent with this model."
+msgstr[0] ":n fichier ne sera pas envoyé avec ce modèle."
+msgstr[1] ":n fichiers ne seront pas envoyés avec ce modèle."
 
 msgctxt "button"
 msgid "Discuss"
@@ -51116,6 +51574,12 @@ msgstr "Ouvrir dans un nouvel onglet"
 msgid "New project in the team"
 msgstr "Nouveau projet dans l’équipe"
 
+msgid "This model accepts at most :max image(s); :sent were sent."
+msgstr "Ce modèle accepte au plus :max image(s) ; :sent ont été envoyées."
+
+msgid "This model takes :count image(s) at most: :left were left out."
+msgstr "Ce modèle accepte :count image(s) au plus : :left n’ont pas été reprises."
+
 msgid "The team"
 msgstr "L’équipe"
 
@@ -51381,6 +51845,34 @@ msgstr "Écrire un texte"
 
 msgid "Create music"
 msgstr "Créer une musique"
+
+#: resources/assets/js/app/generation-notice.js
+msgid "Image ready"
+msgstr "Image prête"
+
+#: resources/assets/js/app/generation-notice.js
+msgid "Image did not complete"
+msgstr "L'image n'a pas abouti"
+
+#: resources/assets/js/app/generation-notice.js
+msgid "Video ready"
+msgstr "Vidéo prête"
+
+#: resources/assets/js/app/generation-notice.js
+msgid "Video did not complete"
+msgstr "La vidéo n'a pas abouti"
+
+#: resources/assets/js/app/generation-notice.js
+msgid "Creation ready"
+msgstr "Création prête"
+
+#: resources/assets/js/app/generation-notice.js
+msgid "Creation did not complete"
+msgstr "La création n'a pas abouti"
+
+#: resources/assets/js/app/generation-notice.js
+msgid "Elapsed: :time"
+msgstr "Écoulé : :time"
 
 msgid "The ownership is handed over."
 msgstr "La propriété est transférée."
@@ -52736,6 +53228,415 @@ msgstr "Seulement les personnes ci-dessus"
 msgid "Only the people listed above can open it."
 msgstr "Seules les personnes listées ci-dessus peuvent l’ouvrir."
 
+# AX Brain et SharePoint, lot 1 : la page AX Brain › Réglages.
+msgid "AX Brain settings"
+msgstr "Réglages AX Brain"
+
+msgid "AX Brain finds your organization’s information in SharePoint and keeps the work in the right place."
+msgstr "AX Brain retrouve l'information de votre organisation dans SharePoint et range le travail au bon endroit."
+
+msgid "When AX Brain is off, SharePoint screens and buttons disappear from this workspace. Nothing is deleted."
+msgstr "Quand AX Brain est coupé, les écrans et les boutons SharePoint disparaissent de cet espace. Rien n'est supprimé."
+
+msgid "Not available on this platform"
+msgstr "Indisponible sur cette plateforme"
+
+msgid "The administration has not turned SharePoint on for this platform."
+msgstr "L'administration n'a pas activé SharePoint sur cette plateforme."
+
+msgid "The administration has not turned AX Brain on for this platform."
+msgstr "L'administration n'a pas activé AX Brain sur cette plateforme."
+
+msgid "AX Brain in this workspace"
+msgstr "AX Brain dans cet espace"
+
+msgid "Members see the SharePoint documents they are allowed to, and the Chat can search them."
+msgstr "Les membres voient les documents SharePoint qui leur sont ouverts, et le Chat peut les chercher."
+
+msgid "SharePoint sites"
+msgstr "Sites SharePoint"
+
+msgid "Each site needs Microsoft’s consent for the Avatawork apps. Writing needs its own consent."
+msgstr "Chaque site demande l'accord Microsoft pour les apps Avatawork. L'écriture demande son propre accord."
+
+msgid "Add a site"
+msgstr "Ajouter un site"
+
+msgid "No SharePoint site yet. Connect the organization above, then add a site from Sources."
+msgstr "Aucun site SharePoint pour l'instant. Connectez l'organisation ci-dessus, puis ajoutez un site depuis Sources."
+
+msgid "Library:"
+msgstr "Bibliothèque :"
+
+msgid "No library chosen yet."
+msgstr "Aucune bibliothèque choisie pour l’instant."
+
+msgid "Copy the instructions for the Microsoft administrator"
+msgstr "Copier les instructions pour l'administrateur Microsoft"
+
+msgid "Ask for write access"
+msgstr "Demander l'accès en écriture"
+
+msgid "Choose the library"
+msgstr "Choisir la bibliothèque"
+
+msgctxt "heading"
+msgid "Check the write access?"
+msgstr "Vérifier l'accès en écriture ?"
+
+msgid "Avatawork creates an empty folder with a random name at the root of the site, then removes it at once. Nothing else is touched."
+msgstr "Avatawork crée un dossier vide au nom aléatoire à la racine du site, puis le supprime aussitôt. Rien d'autre n'est touché."
+
+msgctxt "button"
+msgid "Check"
+msgstr "Vérifier"
+
+msgid "AX Brain is on for this workspace."
+msgstr "AX Brain est activé pour cet espace."
+
+msgid "AX Brain is off for this workspace."
+msgstr "AX Brain est coupé pour cet espace."
+
+msgid "AX Brain can’t be changed right now."
+msgstr "AX Brain ne peut pas être modifié pour le moment."
+
+msgid "Waiting for Microsoft’s consent"
+msgstr "En attente de l'accord Microsoft"
+
+msgid "Members read the documents they are allowed to, and the work done in Avatawork can be filed here."
+msgstr "Les membres lisent les documents qui leur sont ouverts, et le travail fait dans Avatawork peut être rangé ici."
+
+msgid "Members read the documents they are allowed to. Writing into this site is not granted yet."
+msgstr "Les membres lisent les documents qui leur sont ouverts. L'écriture dans ce site n'est pas encore accordée."
+
+msgid "The Microsoft administrator has not granted this site to: :apps. Copy the instructions, send them, then check again."
+msgstr "L'administrateur Microsoft n'a pas encore ouvert ce site à : :apps. Copiez les instructions, envoyez-les, puis vérifiez à nouveau."
+
+msgid "The Microsoft organization is no longer connected. Connect it again above."
+msgstr "L'organisation Microsoft n'est plus connectée. Reconnectez-la ci-dessus."
+
+msgid "Microsoft reports a right lower than the one asked. Have the administrator grant the site again, then check again."
+msgstr "Microsoft signale un droit inférieur à celui demandé. Faites réaccorder le site par l'administrateur, puis vérifiez à nouveau."
+
+msgid "Microsoft reports a problem with this site. Check again, or have the administrator look at it."
+msgstr "Microsoft signale un problème sur ce site. Vérifiez à nouveau, ou faites regarder l'administrateur."
+
+msgid "Link your Microsoft account above before checking a site."
+msgstr "Reliez votre compte Microsoft ci-dessus avant de vérifier un site."
+
+msgid "Too many checks in a row. Wait a minute, then try again."
+msgstr "Trop de vérifications à la suite. Attendez une minute, puis réessayez."
+
+msgid "Microsoft confirmed the access to this site."
+msgstr "Microsoft a confirmé l'accès à ce site."
+
+msgid "Microsoft has not confirmed every access yet. Check the instructions were applied."
+msgstr "Microsoft n'a pas encore confirmé tous les accès. Vérifiez que les instructions ont été appliquées."
+
+msgid "Write access asked. Send the instructions to the Microsoft administrator, then check again."
+msgstr "Accès en écriture demandé. Envoyez les instructions à l'administrateur Microsoft, puis vérifiez à nouveau."
+
+msgid "Write access can’t be asked right now."
+msgstr "L'accès en écriture ne peut pas être demandé pour le moment."
+
+msgid "Avatawork asks for write access to a SharePoint site (Sites.Selected permission)."
+msgstr "Avatawork demande l'accès en écriture à un site SharePoint (autorisation Sites.Selected)."
+
+msgid "Right: write"
+msgstr "Droit : écriture"
+
+msgid "If the application already has read access on this site, raise it instead:"
+msgstr "Si l'application a déjà la lecture sur ce site, relevez-la plutôt :"
+
+msgid "AX Brain is turned off for this workspace. SharePoint documents are not used here."
+msgstr "AX Brain est coupé pour cet espace. Les documents SharePoint n’y sont pas utilisés."
+
+msgid "AX Brain is not available on this platform. SharePoint documents are not used here."
+msgstr "AX Brain n’est pas disponible sur cette plateforme. Les documents SharePoint n’y sont pas utilisés."
+
+# AX Brain et SharePoint, lot 2 : plusieurs bibliothèques par site.
+msgid "Libraries:"
+msgstr "Bibliothèques :"
+
+msgid "Choose the libraries"
+msgstr "Choisir les bibliothèques"
+
+msgid "Stop following"
+msgstr "Ne plus suivre"
+
+msgid "Add a library"
+msgstr "Ajouter une bibliothèque"
+
+msgid "Which other library?"
+msgstr "Quelle autre bibliothèque ?"
+
+msgid "This library is used by a folder of the workspace. Unlink the folder first."
+msgstr "Cette bibliothèque est utilisée par un dossier de l'espace. Détachez d'abord le dossier."
+
+msgid "This library can’t be removed right now."
+msgstr "Cette bibliothèque ne peut pas être retirée pour le moment."
+
+# AX Brain et SharePoint, lot 3 : associer l'arborescence.
+msgid "Associate the folder tree"
+msgstr "Associer l'arborescence"
+
+msgid "Associate the tree of %s"
+msgstr "Associer l'arborescence de %s"
+
+msgid "Say what each level of the SharePoint library is. Avatawork creates the folders and binds each one to its SharePoint folder, without copying anything."
+msgstr "Dites ce qu'est chaque niveau de la bibliothèque SharePoint. Avatawork crée les dossiers et relie chacun à son dossier SharePoint, sans rien copier."
+
+msgid "One of the libraries followed on a ready SharePoint site."
+msgstr "Une des bibliothèques suivies sur un site SharePoint prêt."
+
+msgid "No library to read yet. Follow a library on a site whose consent is granted, from AX Brain."
+msgstr "Aucune bibliothèque à lire pour l'instant. Suivez une bibliothèque sur un site dont l'accord est donné, depuis AX Brain."
+
+msgid "What each level is"
+msgstr "Ce qu'est chaque niveau"
+
+msgid "A team stays at the top. A client sits at the top or in a team. A project goes anywhere. Below the last level, the last rule holds."
+msgstr "Une équipe reste en tête. Un client se place en tête ou dans une équipe. Un projet va partout. Sous le dernier niveau, la dernière règle s'applique."
+
+msgid "Levels read"
+msgstr "Niveaux lus"
+
+msgid "Link your Microsoft account from AX Brain."
+msgstr "Reliez votre compte Microsoft depuis AX Brain."
+
+msgid "This library has no folder."
+msgstr "Cette bibliothèque n'a aucun dossier."
+
+msgid "The library has more folders than the screen reads at once. Read fewer levels, or ignore the branches you do not need."
+msgstr "La bibliothèque a plus de dossiers que l'écran n'en lit d'un coup. Lisez moins de niveaux, ou ignorez les branches inutiles."
+
+msgid "Exception for"
+msgstr "Exception pour"
+
+msgid "Level rule"
+msgstr "Règle du niveau"
+
+msgid "Ignore this branch"
+msgstr "Ignorer cette branche"
+
+msgid "Create and bind"
+msgstr "Créer et relier"
+
+msgctxt "button"
+msgid "Create and bind"
+msgstr "Créer et relier"
+
+msgctxt "heading"
+msgid "Create the folders and bind them?"
+msgstr "Créer les dossiers et les relier ?"
+
+msgid "Some lines have a problem. They are left as they are; the others go on."
+msgstr "Certaines lignes posent problème. Elles restent telles quelles ; les autres continuent."
+
+msgid "Nothing is copied, renamed or deleted. Existing folders are kept as they are."
+msgstr "Rien n'est copié, renommé ni supprimé. Les dossiers existants restent tels quels."
+
+msgid "Level %s and below"
+msgstr "Niveau %s et en dessous"
+
+msgid "Level %s"
+msgstr "Niveau %s"
+
+msgid "The folders are created and bound to SharePoint."
+msgstr "Les dossiers sont créés et reliés à SharePoint."
+
+msgid "%s folder(s) created, %s already there, %s bound, %s already bound."
+msgstr "%s dossier(s) créé(s), %s déjà là, %s relié(s), %s déjà relié(s)."
+
+msgid "%s folder(s) to create, %s already there, %s to bind, %s already bound."
+msgstr "%s dossier(s) à créer, %s déjà là, %s à relier, %s déjà relié(s)."
+
+msgid "Exists"
+msgstr "Existe"
+
+msgid "To create"
+msgstr "À créer"
+
+msgid "Already bound"
+msgstr "Déjà relié"
+
+msgid "To bind"
+msgstr "À relier"
+
+msgid "Bound"
+msgstr "Relié"
+
+msgid "Link your Microsoft account in this workspace before reading the library."
+msgstr "Reliez votre compte Microsoft dans cet espace avant de lire la bibliothèque."
+
+msgid "This SharePoint site is not active in the workspace."
+msgstr "Ce site SharePoint n'est pas actif dans l'espace."
+
+msgid "Check the rules: each level is a team, a client or a project."
+msgstr "Vérifiez les règles : chaque niveau est une équipe, un client ou un projet."
+
+msgid "The library can’t be read right now."
+msgstr "La bibliothèque ne peut pas être lue pour le moment."
+
+# AX Brain et SharePoint, lot 5 : les fichiers en direct dans le dossier.
+msgid "Open in SharePoint"
+msgstr "Ouvrir dans SharePoint"
+
+msgid "Link your Microsoft account in the workspace settings to see these files."
+msgstr "Reliez votre compte Microsoft dans les réglages de l'espace pour voir ces fichiers."
+
+msgid "This SharePoint folder is empty."
+msgstr "Ce dossier SharePoint est vide."
+
+msgid "SharePoint does not let you open this folder."
+msgstr "SharePoint ne vous laisse pas ouvrir ce dossier."
+
+msgid "The SharePoint files can’t be read right now."
+msgstr "Les fichiers SharePoint ne peuvent pas être lus pour le moment."
+
+# AX Brain et SharePoint, lot 6 : ranger dans SharePoint.
+msgctxt "button"
+msgid "File into SharePoint"
+msgstr "Ranger dans SharePoint"
+
+msgctxt "heading"
+msgid "File into SharePoint"
+msgstr "Ranger dans SharePoint"
+
+msgctxt "button"
+msgid "File into SharePoint as Word"
+msgstr "Ranger dans SharePoint en Word"
+
+msgctxt "button"
+msgid "File the film into SharePoint"
+msgstr "Ranger le film dans SharePoint"
+
+msgid "This item is not in a folder yet. Choose the folder whose SharePoint folder takes it."
+msgstr "Cet élément n'est pas encore dans un dossier. Choisissez le dossier dont le dossier SharePoint le reçoit."
+
+msgid "No folder you can edit is bound to SharePoint yet."
+msgstr "Aucun dossier que vous pouvez modifier n'est encore relié à SharePoint."
+
+msgid "Put the item in a folder first."
+msgstr "Rangez d'abord l'élément dans un dossier."
+
+msgid "This folder is not bound to a SharePoint folder."
+msgstr "Ce dossier n'est pas relié à un dossier SharePoint."
+
+msgid "Link your Microsoft account in this workspace first."
+msgstr "Reliez d'abord votre compte Microsoft dans cet espace."
+
+msgid "This item has no file to send yet."
+msgstr "Cet élément n'a pas encore de fichier à envoyer."
+
+msgid "SharePoint refused the write. Check the site allows writing and your Microsoft account."
+msgstr "SharePoint a refusé l'écriture. Vérifiez que le site autorise l'écriture et votre compte Microsoft."
+
+msgid "The file can’t be sent to SharePoint right now."
+msgstr "Le fichier ne peut pas être envoyé à SharePoint pour le moment."
+
+msgid "Sending to SharePoint…"
+msgstr "Envoi vers SharePoint…"
+
+msgid "%s is in SharePoint."
+msgstr "%s est dans SharePoint."
+
+msgid "SharePoint kept its own file: the name is already taken."
+msgstr "SharePoint a gardé son fichier : le nom est déjà pris."
+
+msgid "SharePoint did not confirm. Check the folder before sending again."
+msgstr "SharePoint n'a pas confirmé. Vérifiez le dossier avant de renvoyer."
+
+msgid "SharePoint refused the file."
+msgstr "SharePoint a refusé le fichier."
+
+# Ranger dans SharePoint (24/11).
+msgid "This SharePoint library is not available for filing."
+msgstr "Cette bibliothèque SharePoint n’est pas ouverte au rangement."
+
+msgid "You cannot open this SharePoint folder."
+msgstr "Vous ne pouvez pas ouvrir ce dossier SharePoint."
+
+msgid "SharePoint refused the write. Check you may add files to this folder."
+msgstr "SharePoint a refusé l’envoi. Vérifiez que vous pouvez ajouter des fichiers dans ce dossier."
+
+msgid "The folder could not be kept for this project."
+msgstr "Le dossier n’a pas pu être retenu pour ce projet."
+
+msgid "Choose the SharePoint folder that takes it."
+msgstr "Choisissez le dossier SharePoint qui le reçoit."
+
+msgid "No SharePoint library is open for filing in this workspace yet. The workspace owner connects them in AX Brain."
+msgstr "Aucune bibliothèque SharePoint n’est encore ouverte au rangement dans cet espace. Le propriétaire de l’espace les connecte dans AX Brain."
+
+msgid "Link your Microsoft account to see the SharePoint folders you can open."
+msgstr "Reliez votre compte Microsoft pour voir les dossiers SharePoint que vous pouvez ouvrir."
+
+msgctxt "button"
+msgid "Link my Microsoft account"
+msgstr "Relier mon compte Microsoft"
+
+msgid "SharePoint folder"
+msgstr "Dossier SharePoint"
+
+msgid "Libraries"
+msgstr "Bibliothèques"
+
+msgid "No folder inside. The file will go here."
+msgstr "Aucun dossier à l’intérieur. Le fichier ira ici."
+
+msgid "This is the project’s folder."
+msgstr "C’est le dossier du projet."
+
+msgid "Open this folder next time for this project"
+msgstr "Ouvrir ce dossier la prochaine fois pour ce projet"
+
+msgctxt "button"
+msgid "File here"
+msgstr "Ranger ici"
+
+msgid "No one else sees this team yet. Add its members."
+msgstr "Personne d’autre ne voit encore cette équipe. Ajoutez ses membres."
+
+# Microsoft : interrupteurs dans l'admin (22/10).
+msgid "Provider is disabled"
+msgstr "Le fournisseur est désactivé"
+
+msgid "Each switch is saved as shown. Turning one off no longer comes back on at the next save."
+msgstr "Chaque interrupteur est enregistré tel quel. En couper un ne le rallume plus à l'enregistrement suivant."
+
+msgid "Microsoft sign-in"
+msgstr "Connexion Microsoft"
+
+msgid "People of the organization sign in with their Microsoft account."
+msgstr "Les personnes de l'organisation se connectent avec leur compte Microsoft."
+
+msgid "Button on the sign-in page"
+msgstr "Bouton sur la page de connexion"
+
+msgid "Shows “Continue with Microsoft” on sign-in, sign-up and in the account."
+msgstr "Affiche « Continuer avec Microsoft » sur la connexion, l'inscription et dans le compte."
+
+msgid "Browsing and import of the authorized SharePoint sites. Needs the three apps."
+msgstr "Parcours et import des sites SharePoint autorisés. Demande les trois apps."
+
+msgctxt "heading"
+msgid "Turn Microsoft sign-in off?"
+msgstr "Couper la connexion Microsoft ?"
+
+msgid ":count account(s) can only sign in with Microsoft. They will no longer be able to sign in."
+msgstr ":count compte(s) ne peuvent se connecter qu'avec Microsoft. Ils ne pourront plus se connecter."
+
+msgctxt "button"
+msgid "Turn off and save"
+msgstr "Couper et enregistrer"
+
+msgid "The Microsoft sign-in app needs its Application (client) ID."
+msgstr "L'app de connexion Microsoft a besoin de son Application (client) ID."
+
+msgid "Set a password on your account before turning Microsoft sign-in off."
+msgstr "Ajoutez un mot de passe à votre compte avant de couper la connexion Microsoft."
+
 msgid "On your computer"
 msgstr "Sur votre ordinateur"
 
@@ -52766,6 +53667,12 @@ msgstr "Une commande s’autorise uniquement sur votre ordinateur : l’applicat
 msgid "This request is no longer waiting for an answer."
 msgstr "Cette demande n’attend plus de réponse."
 
+# Rôles du back-office : ne pas être limité par le forfait (24/11).
+msgid "Not held to the plan limits"
+msgstr "Pas limité par le forfait"
+
+msgid "Create shared workspaces beyond what the plan allows. A limit set on the account itself still applies."
+msgstr "Créer des espaces partagés au-delà de ce que permet le forfait. Une limite posée sur le compte lui-même s’applique toujours."
 msgctxt "button"
 msgid "Always for this folder"
 msgstr "Toujours pour ce dossier"
@@ -52892,7 +53799,6 @@ msgstr "Seuls les premiers fichiers sont affichés."
 msgid "Only you see this folder: it is on your computer. Ask the Chat of the project to read or write in it."
 msgstr "Vous seul voyez ce dossier : il est sur votre ordinateur. Demandez au Chat du projet d’y lire ou d’y écrire."
 
-
 msgid "An Agent or a folder"
 msgstr "Un Agent ou un dossier"
 
@@ -52927,6 +53833,101 @@ msgstr "Dossier ajouté"
 msgid "Filter the folders"
 msgstr "Filtrer les dossiers"
 
+# Studios : fenêtre « Choisir un modèle », Design V2 (25/11).
+msgid "Up to :count images"
+msgstr "Jusqu'à :count images"
+
+msgid "Up to :count reference files"
+msgstr "Jusqu'à :count fichiers de référence"
+
+msgid "From a video"
+msgstr "Depuis une vidéo"
+
+msgid "From an image"
+msgstr "Depuis une image"
+
+msgid "Sound included"
+msgstr "Son intégré"
+
+msgid "Up to :count s"
+msgstr "Jusqu'à :count s"
+
+msgid "Up to 4K"
+msgstr "Jusqu'en 4K"
+
+msgid "Brush editing"
+msgstr "Retouche au pinceau"
+
+msgid "From a text"
+msgstr "Depuis un texte"
+
+msgid "With references"
+msgstr "Avec des références"
+
+msgid "With sound"
+msgstr "Avec le son"
+
+msgid "A text"
+msgstr "Un texte"
+
+msgid "A text, then up to :count files (:kinds)"
+msgstr "Un texte, puis jusqu'à :count fichiers (:kinds)"
+
+msgid "Up to :count seconds"
+msgstr "Jusqu'à :count secondes"
+
+msgid "1 previous version"
+msgstr "1 version précédente"
+
+msgid ":n previous versions"
+msgstr ":n versions précédentes"
+
+msgid ":count models"
+msgstr ":count modèles"
+
+msgid "Search a model or a maker"
+msgstr "Rechercher un modèle ou une marque"
+
+msgid "No model matches. Try another word or filter."
+msgstr "Aucun modèle ne correspond. Essayez un autre mot ou un autre filtre."
+
+msgid "Model preview"
+msgstr "Aperçu du modèle"
+
+msgid "Accepts"
+msgstr "Accepte"
+
+msgid "made with the picture"
+msgstr "créé avec l'image"
+
+msgid "from"
+msgstr "dès"
+
+msgid "Choose :name"
+msgstr "Choisir :name"
+
+msgid "See the plans"
+msgstr "Voir les forfaits"
+
+msgid "The owner of the workspace can change the plan to add it."
+msgstr "Le propriétaire de l'espace peut changer de forfait pour l'ajouter."
+
+msgid "Shown first in the studios' model window, three at most per studio"
+msgstr "Affiché en tête de la fenêtre des modèles des studios, trois au plus par studio"
+
+# Studios : fenêtre « Choisir un modèle », Design V2 (25/11).
+msgid "A text, or a text and an image"
+msgstr "Un texte, ou un texte et une image"
+
+msgid "A text, then up to :count images"
+msgstr "Un texte, puis jusqu'à :count images"
+
+# Studios : fenêtre « Choisir un modèle », Design V2 (25/11).
+msgid "1 other version"
+msgstr "1 autre version"
+
+msgid ":n other versions"
+msgstr ":n autres versions"
 msgid "Folder access"
 msgstr "Accès au dossier"
 

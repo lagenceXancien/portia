@@ -16,8 +16,70 @@ export function chosenPrice(model, params = {}) {
     const price = table.prices?.[values.join('|')];
     return price === undefined ? null : Number(price);
 }
+
+/**
+ * Seedance 2.5 « Modifier » (#444), as CostCalculator::withSource reserves it: the output lasts as long
+ * as the video to edit, fal bills that source beside it, and the whole at the input's factor (0.6).
+ * `price` is the table's entry with no length chosen, the longest one. A source whose length the browser
+ * could not read counts the longest, as the server holds it.
+ */
+export function sourcePriced(model, workflow, price, sourceSeconds = null) {
+    const pricing = (model?.config?.media_inputs || [])
+        .find(input => input.pricing && (input.workflows || []).includes(workflow))?.pricing;
+    const lengths = (model?.config?.params || []).find(field => field.key === 'duration')?.options
+        ?.map(option => parseFloat(option.value)).filter(Number.isFinite) || [];
+    const longest = lengths.length ? Math.max(...lengths) : 0;
+    if (!pricing || !price || !longest) return price;
+
+    const source = sourceSeconds > 0 ? sourceSeconds : null;
+    const output = pricing.output_follows_input && source ? source : longest;
+    const seconds = pricing.bills_input ? output + (source ?? output) : output;
+
+    return price / longest * seconds * Number(pricing.factor ?? 1);
+}
+
+/**
+ * What the references past those a model includes add to its price (CostCalculator::referenceExtra,
+ * 10/11): Hailuo H3, each picture past the fifth; H3 Max, each 1,000 reference tokens past 4,096.
+ * The studio cannot read a file's shape or length before sending it: a picture counts the square
+ * figure, a sound fal's longest, 15 s. `media` maps a zone to its files; `frames` counts the key frames.
+ */
+export function referenceExtra(model, media = {}, frames = 0, params = {}) {
+    const pricing = model?.config?.reference_pricing;
+    const rate = Number(model?.reference_rate || 0);
+    if (!pricing || !rate) return 0;
+
+    // A clip counts its tokens per second for the whole output, the most fal counts of it.
+    const videoFigures = pricing.video_per_second || {};
+    const perVideoSecond = Number(videoFigures[String(params?.resolution || '').toUpperCase()] ?? Math.max(0, ...Object.values(videoFigures).map(Number)));
+    const durations = (model.config.params || []).find(field => field.key === 'duration')?.options?.map(option => parseFloat(option.value)) || [];
+    const outputSeconds = parseFloat(params?.duration) || (durations.length ? Math.max(...durations) : 15);
+
+    let units = 0;
+    let sent = false;
+    for (const input of model.config.media_inputs || []) {
+        const count = Math.min((media?.[input.key] || []).length, input.limit || 1);
+        if (!count) continue;
+        sent = true;
+        const kind = String(input.mime?.[0] || '').split('/')[0];
+        units += count * (kind === 'image' ? Number(pricing.image ?? 1)
+            : kind === 'audio' ? Number(pricing.audio_per_second || 0) * 15
+            : kind === 'video' ? perVideoSecond * outputSeconds : 0);
+    }
+    if (!sent) return 0;
+
+    if (pricing.frame === 'canvas' && frames > 0) {
+        const heights = (model.config.params || []).find(field => field.key === 'resolution')?.options?.map(option => parseInt(String(option.value).replace(/\D/g, ''), 10)) || [];
+        const short = parseInt(String(params?.resolution || '').replace(/\D/g, ''), 10) || (heights.length ? Math.max(...heights) : 720);
+        const [w, h] = /^\d+:\d+$/.test(String(params?.aspect_ratio || '')) ? String(params.aspect_ratio).split(':').map(Number) : [16, 9];
+        const long = short * Math.max(w, h) / Math.min(w, h);
+        units += Math.min(frames, model.config.frames?.limit || 0) * (short / 32) * (long / 32);
+    }
+
+    return Math.max(0, units - Number(pricing.free || 0)) / Math.max(1, Number(pricing.per || 1)) * rate;
+}
 import { toast } from '../base/toast';
-import { __ } from '../base/translate';
+import { __, n__ } from '../base/translate';
 
 /**
  * Product presentation layer for model parameters.
@@ -629,19 +691,30 @@ export function paramOptions(field) {
     }));
 }
 
+/** How many results one run makes: a count, not a setting of the result itself. */
+const COUNT_PARAM_KEYS = ['num_images', 'num_results', 'num_samples'];
+
 /**
- * The composer chips: three fields at most that read as a short menu, as in
- * V5. `keys` is the studio's own list in display order (V5's quickKeys);
- * without one, the essential order. The rest stays behind the settings button.
+ * The composer chips: the fields that read as a short menu, as in V5. `keys`
+ * is the studio's own list in display order (V5's quickKeys); without one, the
+ * essential order. The rest stays behind « More options ».
+ *
+ * `limit` caps the settings of the result (format, resolution, quality,
+ * duration...) at three; a count of results sits beside them without taking
+ * one of the three places (#439): with it counted, « 4 images » pushed the
+ * quality, or the resolution, out of the bar.
  */
 export function quickModelParams(fields, keys = null, limit = 3) {
     const candidates = keys
         ? keys.map(key => (fields || []).find(field => field.key === key)).filter(Boolean)
         : essentialModelParams(fields);
 
-    return candidates
-        .filter(field => paramOptions(field).length > 0)
+    const offered = candidates.filter(field => paramOptions(field).length > 0);
+    const settings = offered
+        .filter(field => !COUNT_PARAM_KEYS.includes(field.key))
         .slice(0, limit);
+
+    return offered.filter(field => COUNT_PARAM_KEYS.includes(field.key) || settings.includes(field));
 }
 
 /**
@@ -746,6 +819,57 @@ export function releaseReferencePreviewUrl(file) {
 
     URL.revokeObjectURL(referenceObjectUrls.get(file));
     referenceObjectUrls.delete(file);
+}
+
+/**
+ * What leaves with the request, per references zone (recette 02/11).
+ *
+ * Changing model keeps every reference; only what the current model takes is
+ * sent. `zones` maps a zone key to its items, in order (library picks and the
+ * source image included, so they count against the limit like files do);
+ * `limits` maps each zone the model has to how many it accepts. A zone the
+ * model lacks sends nothing and holds its items for the next model.
+ */
+export function sendableAttachments(zones = {}, limits = {}) {
+    const plan = {};
+
+    for (const [key, items] of Object.entries(zones || {})) {
+        const list = Array.isArray(items) ? items : [];
+        const present = Object.prototype.hasOwnProperty.call(limits || {}, key);
+        const limit = present ? Math.max(0, Number(limits[key]) || 0) : 0;
+
+        plan[key] = {
+            present,
+            limit,
+            sent: list.slice(0, limit),
+            held: list.slice(limit),
+        };
+    }
+
+    return plan;
+}
+
+/** What a kept reference is: from its file, else from the zone it sits in. */
+export function referenceMediaKind(item, zoneKey = '') {
+    const type = String(item?.file?.type || item?.mime || '').split('/')[0];
+
+    if (type === 'image' || type === 'video') {
+        return type;
+    }
+
+    if (type === 'audio') {
+        return 'sound';
+    }
+
+    if (zoneKey === 'frames' || zoneKey === 'images' || item?.source === 'library-reference') {
+        return 'image';
+    }
+
+    if (/video/i.test(zoneKey)) {
+        return 'video';
+    }
+
+    return /audio|voice|sound|music/i.test(zoneKey) ? 'sound' : 'file';
 }
 
 export function randomSeed(field = {}) {
@@ -1070,6 +1194,67 @@ export function jsonItemTemplate(field, fallback = {}) {
     return template;
 }
 
+// What a stored recipe holds about its files rather than its settings: the
+// uploads, the library picks and the sources the server resolved from them.
+const REMIX_FILE_KEYS = ['images', 'frames', 'batch'];
+const REMIX_FILE_PREFIXES = ['media_', 'source_image_', 'source_video_', 'source_audio_', 'frame_library_item_'];
+
+/**
+ * The settings of a generation to remix, without its prompt and its files.
+ * Sent back as they were stored, the library ids leave as one JSON string
+ * the server refuses, and an edit source comes along without being shown
+ * (recette 02/11).
+ */
+export function remixParams(params = {}) {
+    const kept = { ...params };
+    delete kept.prompt;
+    delete kept.negative_prompt;
+
+    for (const key of Object.keys(kept)) {
+        if (REMIX_FILE_KEYS.includes(key) || REMIX_FILE_PREFIXES.some(prefix => key.startsWith(prefix))) {
+            delete kept[key];
+        }
+    }
+
+    return kept;
+}
+
+// The library items a generation worked on, by the id its recipe kept, and
+// how each studio holds one (recette 02/11).
+const REMIX_SOURCES = [
+    {
+        id: 'source_image_id',
+        kind: 'images',
+        holder: 'sourceImage',
+        build: (studio, item, stored) => ({
+            // The zone it went to: the main references or one of the model's own.
+            ...studio.createSourceImage(item, stored.source_image_target || null),
+            ...(stored.source_image_file_id ? { fileId: stored.source_image_file_id } : {}),
+        }),
+    },
+    { id: 'source_video_id', kind: 'videos', holder: 'sourceVideo', build: (studio, item) => studio.createSourceVideo(item) },
+    {
+        id: 'source_audio_id',
+        kind: 'compositions',
+        holder: 'sourceAudio',
+        build: (studio, item) => ({
+            id: item.id,
+            url: item.output_file?.url || null,
+            title: item.title || __('Source audio'),
+            origin: 'generated',
+        }),
+    },
+];
+
+/** Whether a stored recipe says files went with it: picks, frames or uploads. */
+function announcesReferences(params = {}) {
+    return Object.entries(params).some(([key, value]) => {
+        const named = ['images', 'frames', 'source_image_ids', 'frame_library_item_ids'].includes(key) || key.startsWith('media_');
+
+        return named && (Array.isArray(value) ? value.length > 0 : !!value);
+    });
+}
+
 /**
  * Shared Alpine bindings for the Image and Video studios. Spread into the
  * component data object; methods operate on `this.params`.
@@ -1124,39 +1309,94 @@ export function modelParamBindings() {
 
         /** One run. The model's own image count is not offered: a batch is the count (studio-batch.js). */
         runEstimate(params) {
-            return Number(chosenPrice(this.adapter?.model, params) ?? this.adapter?.model?.estimation ?? 0) * imageOutputCount(this.modelConfig());
+            const model = this.adapter?.model;
+
+            return sourcePriced(model, this.workflow, Number(chosenPrice(model, params) ?? model?.estimation ?? 0), this.sourceSeconds) * imageOutputCount(this.modelConfig())
+                + referenceExtra(model, this.media, this.frameItems?.length || 0, params);
         },
 
         /**
-         * Remix: each picture a generation was made from goes back to the zone
-         * it came in (input_files[].meta.slot, 27/10). The model's own zones are
-         * filled here; the rest (main references, frames) is the studio's.
+         * Remix: the whole generation back in the box (recette 02/11). The
+         * model, its settings, every file it was made from in the zone it came
+         * in (input_files[].meta.slot), whatever the current model takes and
+         * whatever the file type, and the library sources it worked on.
+         *
+         * The sources are read from the stored recipe before remixParams()
+         * drops them from the settings. Resolves once everything is back.
          */
-        async restoreInputFiles(resource) {
-            const files = (resource?.input_files || []).filter(file => file?.url);
-            const restored = await Promise.all(files.map(file => fetch(file.url)
+        restoreGeneration(resource) {
+            const stored = resource?.params || {};
+
+            this.clearAttachments();
+            this.removeSourceImage?.();
+            this.removeSourceVideo?.();
+            this.removeSourceAudio?.();
+
+            const params = remixParams(stored);
+            this.selectModel(resource?.model);
+            this.$nextTick(() => {
+                this.params = params;
+            });
+
+            // A file with no meta is a URL guessed from an old recipe
+            // (InputFilesResource::legacy): its zone is unknown, so a picture
+            // goes back to the main zone, as before.
+            // In the order they were sent (meta.position), the store's being
+            // no promise.
+            const kept = (resource?.input_files || [])
+                .filter(file => file?.url)
+                .map((file, index) => ({ file, at: Number.isFinite(file.meta?.position) ? file.meta.position : index }))
+                .sort((a, b) => a.at - b.at)
+                .map(({ file }) => file);
+            const files = Promise.all(kept.map(file => fetch(file.url)
                 .then(response => response.blob())
-                .then(blob => ({
-                    slot: file.meta?.slot || '',
-                    file: new File([blob], file.meta?.name || 'reference.png', { type: blob.type }),
-                }))
+                .then(blob => (file.meta || blob.type.startsWith('image/') ? {
+                    slot: String(file.meta?.slot || ''),
+                    file: new File([blob], file.meta?.name || 'reference', { type: blob.type || file.meta?.mime || '' }),
+                } : null))
                 .catch(() => null)));
-            const zones = new Set((this.activeMediaInputs?.() || []).map(input => input.key));
-            const rest = [];
 
-            for (const entry of restored) {
-                if (!entry?.file.type.startsWith('image/')) continue;
+            const sources = Promise.all(REMIX_SOURCES
+                .filter(source => source.holder in this && stored[source.id])
+                .map(source => api.get(`/library/${source.kind}/${stored[source.id]}`)
+                    .then(response => {
+                        const item = response?.data;
+                        if (!item?.id) throw new Error('Source unavailable');
 
-                const key = entry.slot.startsWith('media_') ? entry.slot.slice(6) : null;
-                if (key && zones.has(key)) {
-                    this.media = { ...this.media, [key]: [...(this.media[key] || []), entry.file] };
-                    continue;
+                        this[source.holder] = source.build(this, item, stored);
+                    })
+                    .catch(() => {})));
+
+            return Promise.all([files, sources]).then(([restored]) => {
+                for (const entry of restored) {
+                    if (entry) this.putBackInputFile(entry.slot, entry.file);
                 }
 
-                rest.push(entry.file);
+                // Nothing kept of what the recipe names (before 27/10).
+                if (kept.length === 0 && announcesReferences(stored)) {
+                    toast.show(__('The references of this generation were not kept.'), 'ti ti-info-square-rounded');
+                }
+            });
+        },
+
+        /**
+         * One file back in its zone, held there when the current model has no
+         * room for it (recette 02/11). A slot this studio does not have, or
+         * none at all (before 27/10), lands in its main zone.
+         */
+        putBackInputFile(slot, file) {
+            if (slot.startsWith('media_')) {
+                const key = slot.slice('media_'.length);
+                this.media = { ...this.media, [key]: [...(this.media[key] || []), file] };
+                return;
             }
 
-            return rest;
+            if (Array.isArray(this.frameItems)) {
+                this.frameItems = [...this.frameItems, { source: 'file', file }];
+                return;
+            }
+
+            this.images = [...this.images, file];
         },
 
         modelConfig() {
@@ -1295,10 +1535,127 @@ export function modelParamBindings() {
             return this.referenceSlots().flatMap(slot => slot.items.map((item, index) => ({ slot, item, index })));
         },
 
+        /** Under a zone holding more than the model takes (recette 02/11). */
+        referenceZoneNotice(slot) {
+            if (!slot?.heldCount) {
+                return '';
+            }
+
+            return slot.limit === 1
+                ? __('This model accepts 1 reference: only the first will be sent.')
+                : __('This model accepts :n references: only the first :n will be sent.', { ':n': slot.limit });
+        },
+
+        /**
+         * Why a held thumbnail will not leave, for its « Not sent » label
+         * (A1, #227). The limit is what the plan sends for that zone, so a
+         * zone the model lacks, or one a source already fills, says so.
+         */
+        referenceHeldReason(slot) {
+            const zone = typeof this.referencePlan === 'function' ? this.referencePlan()[slot?.key] : null;
+            // sendableAttachments() gives a zone the model lacks a limit of 0.
+            const limit = zone ? zone.limit : (slot?.limit || 0);
+
+            if (limit < 1) {
+                return __('This model does not use this reference: it is kept for another model.');
+            }
+
+            return limit === 1
+                ? __('This model accepts 1 reference: this one will not be sent, it is kept for another model.')
+                : __('This model accepts :n references: this one will not be sent, it is kept for another model.', { ':n': limit });
+        },
+
+        /** A model with no references zone at all, while some are kept for another. */
+        referenceNotice() {
+            if (typeof this.referenceZones !== 'function') {
+                return '';
+            }
+
+            const kept = Object.values(this.referenceZones()).flat().some(item => !item.isSource);
+
+            return this.referenceSlots().length === 0 && kept
+                ? __('This model uses no reference: they are kept for another model.')
+                : '';
+        },
+
+        /**
+         * Kept references in a zone the model lacks, while it has others
+         * (#255): their zone is not shown, so nothing else says they stay
+         * home. One sentence per kind of media, the count in the plural form
+         * of the page's language. A model with no zone at all is
+         * referenceNotice()'s case.
+         */
+        referenceMissingZoneNotices() {
+            if (typeof this.referencePlan !== 'function' || this.referenceSlots().length === 0) {
+                return [];
+            }
+
+            const counts = {};
+
+            for (const [key, zone] of Object.entries(this.referencePlan())) {
+                const input = key.startsWith('media:') ? { key: key.slice(6) } : { key };
+
+                if (zone.present || isMaskReferenceInput(input)) {
+                    continue;
+                }
+
+                for (const item of zone.held.filter(held => !held.isSource)) {
+                    const kind = referenceMediaKind(item, key);
+                    counts[kind] = (counts[kind] || 0) + 1;
+                }
+            }
+
+            return Object.entries(counts).map(([kind, count]) => ({
+                video: () => n__(':n video will not be sent with this model.', ':n videos will not be sent with this model.', count, { ':n': count }),
+                sound: () => n__(':n sound will not be sent with this model.', ':n sounds will not be sent with this model.', count, { ':n': count }),
+                file: () => n__(':n file will not be sent with this model.', ':n files will not be sent with this model.', count, { ':n': count }),
+                image: () => n__(':n image will not be sent with this model.', ':n images will not be sent with this model.', count, { ':n': count }),
+            }[kind]()));
+        },
+
         /** What a reference is for: its position, its @tag, or its role. */
         referenceItemLabel(entry) {
             return entry.item.positionLabel
                 || (entry.slot.referenceTag ? `@${entry.slot.referenceTag}${entry.index + 1}` : entry.slot.shortLabel);
+        },
+
+        /**
+         * The expanded row's caption, in the thumbnail's tooltip: a held
+         * reference adds « Not sent » on the next line, then why, in that
+         * same box (#268). The tooltip keeps line breaks (whitespace-pre-line).
+         */
+        referenceItemTooltip(entry) {
+            const label = this.referenceItemLabel(entry);
+
+            return entry.item.held
+                ? [label, __('Not sent'), this.referenceHeldReason(entry.slot)].join('\n')
+                : label;
+        },
+
+        /**
+         * A held chip of the collapsed pile gives its reason alone: the pile's
+         * own « Images » tooltip steps aside while the pointer is on the chip,
+         * and comes back when it moves on to the rest of the pile (#268).
+         */
+        pauseReferencePileTooltip(event, paused) {
+            const pile = event.currentTarget.closest('button');
+            const tooltip = pile?.__x_tippy;
+
+            if (!tooltip) {
+                return;
+            }
+
+            if (paused) {
+                tooltip.disable();
+
+                return;
+            }
+
+            tooltip.enable();
+
+            if (event.relatedTarget instanceof Node && pile.contains(event.relatedTarget)) {
+                tooltip.show();
+            }
         },
 
         previewReference(entry) {

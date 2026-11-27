@@ -29,7 +29,7 @@
         name: model.name,
         short_name: model.name,
         description: model.description,
-        icon: model.icon,
+        icon: model.icon ?? null,
         provider: model.provider,
         config: model.config,
         estimation: model.multiplier|default(0),
@@ -49,7 +49,6 @@
 
 {% set active_menu = '/app/composer' %}
 {% set new_button = { label: p__('button', 'New track'), link: 'app/composer' } %}
-{% set studio_atelier = true %}
 {% set head = {
 	tabs: '/snippets/tool-tabs.twig',
 	delete_modal: 'delete-modal',
@@ -81,8 +80,6 @@
 		ref: 'preview',
 		insights: '/snippets/details/composer.twig',
 	} %}
-
-	{% include "/snippets/studio-settings-pane.twig" with {project: true, plan: 'composer'} %}
 {% endblock %}
 
 {% block template %}

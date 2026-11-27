@@ -10,6 +10,8 @@ use Access\Domain\Services\AccessResourceDescriptorFactory;
 use Access\Domain\ValueObjects\AccessCapability;
 use Access\Domain\Repositories\ResourceAccessGrantRepositoryInterface;
 use Access\Domain\ValueObjects\ResourceType;
+use Ai\Application\CommandHandlers\DeleteLibraryItemCommandHandler;
+use Ai\Application\Commands\DeleteLibraryItemCommand;
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
 use ClientPresentation\Domain\Entities\ClientPresentationEntity;
 use Doctrine\ORM\EntityManagerInterface;
@@ -27,6 +29,7 @@ final class ResourceTrashService
         private EntityManagerInterface $em,
         private SecurityAuditTrail $audit,
         private ResourceAccessGrantRepositoryInterface $grants,
+        private DeleteLibraryItemCommandHandler $deleteItem,
     ) {
     }
 
@@ -51,7 +54,7 @@ final class ResourceTrashService
                 $this->removeFolderTree($resource);
             } else {
                 $this->removeGrants($descriptor->type, $descriptor->id);
-                $this->em->remove($resource);
+                $this->remove($resource);
             }
             $this->em->flush();
             $this->record('access.resource_purge', $actor, $descriptor);
@@ -142,11 +145,22 @@ final class ResourceTrashService
                 ->getResult();
             foreach ($resources as $resource) {
                 $this->removeGrants($type, $resource->getId());
-                $this->em->remove($resource);
+                $this->remove($resource);
             }
         }
         $this->removeGrants(ResourceType::WORK_FOLDER, $folder->getId());
         $this->em->remove($folder);
+    }
+
+    /**
+     * A library item leaves through its delete command: a bare remove drops the row and leaves the item's files on
+     * the storage (a meeting's audio) and its vectors in the index (26/11).
+     */
+    private function remove(object $resource): void
+    {
+        $resource instanceof AbstractLibraryItemEntity
+            ? $this->deleteItem->handle(new DeleteLibraryItemCommand($resource))
+            : $this->em->remove($resource);
     }
 
     private function removeGrants(ResourceType $type, \Shared\Domain\ValueObjects\Id $id): void

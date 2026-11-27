@@ -11,7 +11,9 @@
 			<h1>{{ p__('heading', 'Routine templates') }}</h1>
 			<p class="text-content-dimmed">{{ __('Ready-to-use routines, in the “Templates” tab of the Routines page. People review them and turn them on in one click.') }}</p>
 		</div>
+		{% if admin_can_write() %}
 		<button type="button" class="button button-accent button-sm shrink-0" @click="open()"><i class="ti ti-plus"></i>{{ p__('button', 'New template') }}</button>
+		{% endif %}
 	</div>
 
 	<div class="group/list" :data-state="state">
@@ -31,7 +33,9 @@
 					</div>
 					<div class="flex flex-col gap-1 shrink-0">
 						<button type="button" class="button button-xs button-outline" @click="open(template)">{{ p__('button', 'Edit') }}</button>
+						{% if admin_can_write() %}
 						<button type="button" class="button button-xs button-outline" x-show="template.status === 'active'" @click="archive(template)">{{ p__('button', 'Retire') }}</button>
+						{% endif %}
 					</div>
 				</li>
 			</template>
@@ -39,7 +43,7 @@
 	</div>
 
 	<modal-element name="routine-template-modal">
-		<form class="flex flex-col gap-6 modal" @submit.prevent="save()" aria-labelledby="routine-template-title">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="{% if admin_can_write() %}save(){% endif %}" aria-labelledby="routine-template-title">
 			<div class="flex justify-between items-center">
 				<h2 class="text-xl" id="routine-template-title" x-text="form.id ? '{{ p__('heading', 'Edit template')|e('js') }}' : '{{ p__('heading', 'New template')|e('js') }}'"></h2>
 				{% include "/snippets/modal-close.twig" %}
@@ -107,7 +111,9 @@
 
 			<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
 				<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close()">{{ p__('button', 'Cancel') }}</button>
+				{% if admin_can_write() %}
 				<button type="submit" class="button justify-center w-full sm:w-auto" :processing="saving">{% include "/snippets/spinner.twig" %}{{ p__('button', 'Save') }}</button>
+				{% endif %}
 			</div>
 		</form>
 	</modal-element>

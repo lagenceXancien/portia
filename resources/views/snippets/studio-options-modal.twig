@@ -3,14 +3,19 @@
 	studios: the model, every parameter the model declares (paramsList, one
 	model-param-field each), the negative prompt, then what Avatawork adds.
 
+	Since #439 it is the one place for the rest of the settings, opened from
+	the bar's « More options »: its head (title, Reset, the cross) and its
+	Confirm stay put while the list scrolls between them, so the cross is
+	never to be looked for after a scroll.
+
 	Takes:
 	  references  true to list the reference zones (referenceSlots())
 	  cinema      true for the cinema section (cinemaBindings())
 #}
 <modal-element name="{{ studio_modal_prefix|default('') }}options">
 	<template x-if="adapter">
-		<form @submit.prevent="modal.close()" class="flex flex-col gap-6 modal">
-			<div class="flex justify-between items-center">
+		<form @submit.prevent="modal.close()" class="flex flex-col gap-6 modal" data-testid="studio-options">
+			<div class="flex justify-between items-center shrink-0" data-testid="studio-options-head">
 				<div class="flex gap-2 items-center">
 					<h2 class="text-xl">{{ p__('heading', 'Options') }}</h2>
 
@@ -24,9 +29,12 @@
 				{% include "/snippets/modal-close.twig" %}
 			</div>
 
-			{% include "/snippets/studio-options-fields.twig" %}
+			{# The list scrolls on its own, inside the card's padding; the card itself never has to. #}
+			<div class="flex flex-col gap-6 min-h-0 overflow-y-auto overscroll-contain -mx-6 px-6 scrollbar" data-testid="studio-options-body">
+				{% include "/snippets/studio-options-fields.twig" %}
+			</div>
 
-			<div>
+			<div class="shrink-0">
 				<button type="submit" class="w-full button">
 					{{ p__('button', 'Confirm') }}
 				</button>
