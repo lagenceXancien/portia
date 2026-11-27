@@ -32,9 +32,9 @@ const bar = (page: Page) => page.locator('form:has([contenteditable])').first();
 /** The chips of the row, left to right, as the user sees them. */
 async function rowItems(page: Page) {
     const form = bar(page);
+    // The tool is a row of tabs above the box since #439 (main, 27/11): not an item of the row.
     const items = [
         form.getByTestId('studio-plus-button'),
-        form.getByRole('button', { name: 'Tool' }),
         form.locator('button:has(x-avatar)').first(),
         form.getByRole('button', { name: 'Number of times' }),
         form.getByTestId('studio-more-options').or(form.locator('button:has(i.ti-settings)')).first(),
@@ -84,7 +84,7 @@ test.describe.serial('studio plus menu', () => {
             await expect(item).toBeVisible();
             tops.push(Math.round((await item.boundingBox())!.y));
         }
-        expect(tops.length).toBeGreaterThanOrEqual(6);
+        expect(tops.length).toBeGreaterThanOrEqual(5);
         expect(Math.max(...tops) - Math.min(...tops), `one line: ${tops.join(', ')}`).toBeLessThanOrEqual(4);
         await page.screenshot({ path: path.join(outputDir, '01-row-desktop.png') });
 
