@@ -14,3 +14,22 @@ Ces deux modèles ne figurent plus dans le tableau (il part de `config/registry/
 ## Écart connexe, hors #238
 
 Veo 3.1 Fast : fal.ai retire aussi son mode multi-images le 17/11/2026. Suivi : ticket R-A4 (Recette 09/11), pas traité ici.
+
+## Modèles hors fal.ai (#445)
+
+Vérification des 14 modèles image/vidéo qui ne passent pas par fal.ai (`config/registry/base.json`) : registre contre adaptateur contre API du fournisseur. Pages lues le 27/11/2026. Un chiffre non confirmé par la documentation reste une estimation et ne justifie aucun changement de code.
+
+| Modèle | Registre | Adaptateur | Fournisseur (source, 27/11/2026) | Suite |
+|---|---|---|---|---|
+| GPT Image 2, 2.5 Flare, 2.5 Sunburst (OpenAI) | 16 images | Corrigé : chaque image part dans sa propre partie `image[]` (avant, la clé écrasée n'envoyait que la dernière) | « For GPT image models, you can provide up to 16 images » ; parties `image[]` répétées en multipart. https://developers.openai.com/api/reference/resources/images | Corrigé, test `OpenAiImageReferencesTest` (1, 2 et 16 images). |
+| Grok Image 2.0 (xAI) | 5 images | Plafond à 5 (avant : 3) | « Multi-image editing supports up to 5 source images in a single request ». https://docs.x.ai/docs/guides/image-generations | Corrigé ; au-delà de 5, refus avant réservation des crédits. |
+| Grok Image (xAI) | 5 images (avant : 10) | Plafond à 5 | La page ne donne pas de limite par modèle : le 5 est la limite générale de l'édition multi-images. Le 10 n'est confirmé nulle part. | Registre aligné sur 5 (cohérent avec l'adaptateur). Limite propre à ce modèle : non confirmée. |
+| Grok Video 1.5, Grok Video (xAI) | 14 et 7 images | Déjà traité, chiffres conformes à la doc | Voir #257, #258, #232, #443 | Inchangé ici. |
+| Grok Video 1.5 Lite (xAI) | 1 image | Déjà traité | Le modèle figure au tableau des prix de https://docs.x.ai/docs/models (0,020 $/s), mais aucune limite d'images de référence n'y est donnée | Non confirmé, inchangé. |
+| SD Core (Stability) | aucune | aucune | « Our primary service for text-to-image generation » ; champs : `prompt`, `aspect_ratio`, `negative_prompt`, `seed`, `style_preset`, `output_format`, aucun champ image. https://docs.stability.ai/api-reference/generate/stable-image-core.md | Rien à brancher : le fournisseur n'accepte pas d'image de référence. |
+| ClipDrop | aucune | aucune | Le seul paramètre est `prompt` (« max length of a 1000 characters »). https://clipdrop.co/apis/docs/text-to-image | Rien à brancher : même raison. |
+| SD Ultra (Stability) | aucune | aucune | `image` : « The image to use as the starting point for the generation » (une seule, facultative), avec `strength`. https://docs.stability.ai/api-reference/generate/stable-image-ultra.md | Écart trouvé, décision en attente (choix produit : une image de départ et une force à exposer). Non implémenté. |
+| SDXL 1.0 (`stable-diffusion-xl-1024-v1-0`) | aucune | aucune | Point d'accès image-vers-image distinct : https://docs.stability.ai/api-reference/sdxl-10/image-to-image-with-prompt.md (non relu en détail) | Écart trouvé, décision en attente. Non implémenté. |
+| Photon 1, Photon Flash 1 (Luma) | 1 image | 1 image (l'adaptateur envoie `modify_image_ref`) | « You can use up to 4 images as references » pour la référence d'image (`image_ref`). https://docs.lumalabs.ai/docs/image-generation ; la page ne distingue pas Photon 1 et Flash 1 | Écart trouvé (4 côté fournisseur, 1 côté registre), décision en attente. Non implémenté. À vérifier au même moment : l'adaptateur utilise `modify_image_ref`, pas `image_ref`. |
+
+Générations réelles restant à faire (aucune n'a été lancée dans ce ticket) : un appel par écart corrigé, avec le modèle le moins cher (OpenAI avec plusieurs images, Grok Image avec 5 images).
