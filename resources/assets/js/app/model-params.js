@@ -1669,13 +1669,18 @@ export function modelParamBindings() {
             }
 
             const open = () => {
+                // The thumbnail went while the pointer rested (the pile unfolded on a click).
+                if (!anchor.isConnected) {
+                    return;
+                }
+
                 const rect = anchor.getBoundingClientRect();
                 const left = Math.min(
                     Math.max(8, rect.left + rect.width / 2 - REFERENCE_HOVER_WIDTH / 2),
                     Math.max(8, window.innerWidth - REFERENCE_HOVER_WIDTH - 8),
                 );
 
-                this.referenceHover = { entry, left, bottom: window.innerHeight - rect.top + 8 };
+                this.referenceHover = { entry, expanded: !!this.attachmentsExpanded, left, bottom: window.innerHeight - rect.top + 8 };
             };
 
             if (delay > 0) {
@@ -1689,6 +1694,26 @@ export function modelParamBindings() {
             clearTimeout(this.referenceHoverTimer);
             this.referenceHoverTimer = null;
             this.referenceHover = null;
+        },
+
+        /**
+         * Whether the card still has its thumbnail. A thumbnail that leaves the
+         * page (the pile unfolds or folds, the reference is removed) fires no
+         * mouseleave nor blur: the card would stay over nothing.
+         */
+        referenceHoverShown() {
+            const hover = this.referenceHover;
+
+            return !!hover
+                && hover.expanded === !!this.attachmentsExpanded
+                && this.referenceItems().some(found => found.item.key === hover.entry.item.key);
+        },
+
+        /** Forgets a card whose thumbnail has gone, so it cannot come back later. */
+        dropStaleReferenceHover() {
+            if (this.referenceHover && !this.referenceHoverShown()) {
+                this.referenceHover = null;
+            }
         },
 
         /** Every reference in send order, with what the viewer shows for it. */
