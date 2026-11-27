@@ -21,11 +21,11 @@ final class Version47140 extends AbstractMigration
         }
 
         $this->addSql("CREATE TABLE library_item_favorite (
-            id BINARY(16) NOT NULL COMMENT '(DC2Type:uuid_binary)',
-            user_id BINARY(16) NOT NULL COMMENT '(DC2Type:uuid_binary)',
-            library_item_id BINARY(16) NOT NULL COMMENT '(DC2Type:uuid_binary)',
-            workspace_id BINARY(16) NOT NULL COMMENT '(DC2Type:uuid_binary)',
-            created_at DATETIME NOT NULL COMMENT '(DC2Type:datetime_immutable)',
+            id BINARY(16) NOT NULL,
+            user_id BINARY(16) NOT NULL,
+            library_item_id BINARY(16) NOT NULL,
+            workspace_id BINARY(16) NOT NULL,
+            created_at DATETIME NOT NULL,
             UNIQUE INDEX UNIQ_LIBRARY_ITEM_FAVORITE_USER_ITEM (user_id, library_item_id),
             INDEX IDX_LIBRARY_ITEM_FAVORITE_FEED (user_id, workspace_id, created_at),
             INDEX IDX_LIBRARY_ITEM_FAVORITE_ITEM (library_item_id),

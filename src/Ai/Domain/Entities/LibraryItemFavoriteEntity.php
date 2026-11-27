@@ -25,6 +25,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[ORM\UniqueConstraint(name: 'UNIQ_LIBRARY_ITEM_FAVORITE_USER_ITEM', columns: ['user_id', 'library_item_id'])]
 #[ORM\Index(columns: ['user_id', 'workspace_id', 'created_at'], name: 'IDX_LIBRARY_ITEM_FAVORITE_FEED')]
 #[ORM\Index(columns: ['library_item_id'], name: 'IDX_LIBRARY_ITEM_FAVORITE_ITEM')]
+#[ORM\Index(columns: ['workspace_id'], name: 'IDX_LIBRARY_ITEM_FAVORITE_WORKSPACE')]
 class LibraryItemFavoriteEntity
 {
     #[ORM\Embedded(class: Id::class, columnPrefix: false)]
