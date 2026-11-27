@@ -51,6 +51,19 @@ final class StudioSettingsPanelTemplateTest extends TestCase
         self::assertStringContainsString('x-ref="settingsChip"', $html);
     }
 
+    public function testThePanelAloneCarriesTheZonesAndIsAnchored(): void
+    {
+        $panel = $this->twig()->render('snippets/studio-settings-panel.twig', ['references' => true, 'cinema' => false, 'chip_class' => 'chip']);
+
+        self::assertStringContainsString('x-for="slot in referenceSlots()"', $panel);
+        self::assertMatchesRegularExpression('/<div class="menu [^"]*" x-anchored [^>]*role="dialog" aria-label="Options" data-testid="studio-settings-panel">/', $panel);
+        self::assertStringContainsString('aria-haspopup="dialog"', $panel);
+        self::assertStringContainsString('data-testid="studio-settings-close"', $panel);
+
+        $noZones = $this->twig()->render('snippets/studio-settings-panel.twig', ['references' => false, 'cinema' => false, 'chip_class' => 'chip']);
+        self::assertStringNotContainsString('x-for="slot in referenceSlots()"', $noZones);
+    }
+
     public function testTheMusicBarHasThePanelToo(): void
     {
         $html = $this->renderComposer('composer', ['project' => true, 'settings_panel' => true]);

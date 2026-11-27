@@ -93,7 +93,15 @@ describe('the bar\'s settings chip and panel', () => {
 
         expect(chip).not.toBeNull();
         expect(document.querySelector('[data-testid="studio-more-options"]')).toBeNull();
-        expect(document.querySelectorAll('form button[aria-label="Number of times"]')).toHaveLength(0);
+        expect(document.querySelectorAll('button[aria-label="Number of times"]')).toHaveLength(0);
+        // The anchored popover, named for assistive tech; the zones inside it.
+        expect(document.querySelector('[data-testid="studio-settings-panel"]').hasAttribute('x-anchored')).toBe(true);
+        expect(document.querySelector('[data-testid="studio-settings-panel"]').classList.contains('menu')).toBe(true);
+        expect(document.querySelector('[data-testid="studio-settings-panel"]').getAttribute('role')).toBe('dialog');
+        expect(document.querySelector('[data-testid="studio-settings-panel"]').getAttribute('aria-label')).toBe('Options');
+        expect(chip.getAttribute('aria-haspopup')).toBe('dialog');
+        expect(chip.getAttribute('aria-label')).toMatch(/^Options · /);
+        expect(document.querySelector('[data-testid="studio-settings-panel"] [x-for="slot in referenceSlots()"]')).not.toBeNull();
         const names = studio.quickParamsList.map(f => f.key);
         expect(names).toEqual(['resolution', 'aspect_ratio', 'duration']);
         expect(parts()).toEqual([
@@ -119,6 +127,16 @@ describe('the bar\'s settings chip and panel', () => {
         await Alpine.nextTick();
         expect(studio.settingsBeyondSummary()).toBe(true);
         expect(document.querySelector('[data-testid="studio-settings-dot"]')).not.toBeNull();
+
+        // Back to the original; the cinema on, alone, lights it too.
+        studio.params.generate_audio = studio.original.generate_audio;
+        await Alpine.nextTick();
+        expect(document.querySelector('[data-testid="studio-settings-dot"]')).toBeNull();
+        studio.cinema.on = true;
+        await Alpine.nextTick();
+        expect(studio.settingsBeyondSummary()).toBe(true);
+        expect(document.querySelector('[data-testid="studio-settings-dot"]')).not.toBeNull();
+        studio.cinema.on = false;
     });
 
     it('opens the panel with every picker, a choice there shows in the chip, Escape closes it', async () => {
@@ -147,6 +165,14 @@ describe('the bar\'s settings chip and panel', () => {
 
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await Alpine.nextTick();
+        expect(panel.hasAttribute('data-open')).toBe(false);
+
+        // The cross closes it too.
+        chip.click();
+        await Alpine.nextTick();
+        expect(panel.hasAttribute('data-open')).toBe(true);
+        document.querySelector('[data-testid="studio-settings-close"]').click();
         await Alpine.nextTick();
         expect(panel.hasAttribute('data-open')).toBe(false);
     });
