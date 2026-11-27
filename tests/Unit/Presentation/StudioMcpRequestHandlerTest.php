@@ -155,6 +155,18 @@ final class StudioMcpRequestHandlerTest extends TestCase
         self::assertArrayNotHasKey('frame_roles', $posted);
         self::assertSame(['a', 'b', 'c'], $posted['frame_library_item_ids']);
 
+        // `settings` is copied into the posted body: roles given there are left out too, in both spellings.
+        $this->rpc('tools/call', ['name' => 'create_video', 'arguments' => [
+            'model' => 'bytedance/seedance-2.5',
+            'prompt' => 'a cat',
+            'image_ids' => ['a'],
+            'settings' => ['duration' => 5, 'frame_roles' => ['start'], 'frame_roles[]' => ['start']],
+        ]], $handler);
+
+        self::assertArrayNotHasKey('frame_roles', $posted);
+        self::assertArrayNotHasKey('frame_roles[]', $posted);
+        self::assertSame(5, $posted['duration']);
+
         $tool = array_values(array_filter(
             $this->rpc('tools/list')['result']['tools'],
             static fn (array $tool): bool => $tool['name'] === 'create_video'

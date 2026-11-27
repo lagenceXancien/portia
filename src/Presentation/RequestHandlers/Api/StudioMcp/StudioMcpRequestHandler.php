@@ -134,6 +134,8 @@ class StudioMcpRequestHandler extends Api implements RequestHandlerInterface
 
         // The body the studio's page would have posted. Named arguments win over `settings`.
         $settings = is_array($arguments['settings'] ?? null) ? $arguments['settings'] : [];
+        // No image role through the tool (#443): the model decides, as create_video's description says.
+        unset($settings['frame_roles'], $settings['frame_roles[]']);
         $body = array_filter(['model' => $arguments['model'] ?? null, 'prompt' => $arguments['prompt'] ?? null], 'is_string') + $settings;
         $ids = array_values(array_filter((array) ($arguments['image_ids'] ?? []), 'is_string'));
 
