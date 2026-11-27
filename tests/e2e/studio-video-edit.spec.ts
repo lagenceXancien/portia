@@ -227,4 +227,69 @@ test.describe('Seedance 2.5 edits a video', () => {
         expect(files(edit, 'frames[]')).toEqual([]);
         expect(errors).toEqual([]);
     });
+
+    /**
+     * #440, independent check: what the user sees in the options panel after the move (the sentences,
+     * no reorder arrow on a moved image, « Not sent » past the limit) and the price, which counts a
+     * clip moved to H3 Max's reference videos as it counts the same clip loaded there.
+     */
+    test('tool switch: the panel says what moved, shows no dead arrow, and the price counts the moved clip', async ({ page }) => {
+        const errors: string[] = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.route('**/api/ai/videos', route => route.fulfill({ status: 500, body: '{}' }));
+
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await studio(page);
+        // The built bundle of this checkout, not a dev server's.
+        const scripts = await page.evaluate(() => [...document.scripts].map(script => script.src).filter(Boolean)) as string[];
+        console.log(`#440 scripts: ${scripts.join(' ')}`);
+        expect(scripts.some(src => src.includes(':5173'))).toBe(false);
+
+        const use = async (workflow: string, key: string) => {
+            await page.evaluate(`${data}.selectWorkflow('${workflow}')`);
+            await page.evaluate(`${data}.selectModel('${key}', { keepWorkflow: true })`);
+            await page.waitForTimeout(300);
+            expect(await page.evaluate(`${data}.adapter?.model?.key`)).toBe(key);
+        };
+        const panel = page.getByTestId('studio-options-body');
+        const sentences = () => panel.locator('p').allTextContents().then(texts => texts.map(text => text.trim()).filter(Boolean));
+        const price = () => page.evaluate(`${data}.generationEstimate()`) as Promise<number>;
+
+        await use('video.edit', 'fal-ai/kling-video/o1/image-to-video');
+        await page.setInputFiles('[id="reference-input-media:video"]', { name: 'clip.mp4', mimeType: 'video/mp4', buffer: Buffer.from('video') });
+        await page.setInputFiles('[id="reference-input-media:references_v2v"]', ['a', 'b', 'c', 'd'].map(name => (
+            { name: `${name}.png`, mimeType: 'image/png', buffer: Buffer.from(name) })));
+        const editPrice = await price();
+
+        await use('video.create', 'bytedance/seedance-2.5');
+        const createPrice = await price();
+        expect(await sentences()).toEqual(expect.arrayContaining([
+            expect.stringMatching(/^4 images (are used in|sont utilisées dans) /),
+            expect.stringMatching(/^1 (video is used in|vidéo est utilisée dans) /),
+        ]));
+        // Only moved images in the key frames: no arrow to show.
+        expect(await panel.locator('[aria-label="Move back"], [aria-label="Move forward"]').count()).toBe(0);
+
+        // Kling O1 Pro's Créer takes 2 key frames: the other 2 are « Not sent ».
+        await use('video.create', 'fal-ai/kling-video/o1/image-to-video');
+        expect(await page.evaluate(`${data}.framesSlot().items.map(item => item.held ? 'held' : 'sent')`)).toEqual(['sent', 'sent', 'held', 'held']);
+        expect(await panel.locator('[role="note"]').count()).toBe(2);
+        expect(await sentences()).toEqual(expect.arrayContaining([expect.stringMatching(/^2 images (are used in|sont utilisées dans) /)]));
+
+        const adapters = await page.evaluate(`${data}.adapters.map(adapter => adapter.model.key)`) as string[];
+        // Where the bench plan has H3 Max (the vitest check covers it with the card's figures).
+        let h3: Record<string, number> | null = null;
+        if (adapters.includes('minimax/h3-max')) {
+            await use('video.create', 'minimax/h3-max');
+            const moved = await price();
+            await page.evaluate(`${data}.media = { reference_videos: [${data}.media.video[0]] }`);
+            await page.waitForTimeout(200);
+            const loadedThere = await price();
+            expect(moved).toBeCloseTo(loadedThere, 6);
+            h3 = { moved, loadedThere };
+        }
+
+        console.log(`#440 prices: edit ${editPrice}, create ${createPrice}, h3-max ${JSON.stringify(h3)}`);
+        expect(errors).toEqual([]);
+    });
 });
