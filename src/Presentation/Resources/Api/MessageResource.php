@@ -47,7 +47,7 @@ class MessageResource implements JsonSerializable
         // reload whatever it was. An unmapped kind is skipped rather than
         // fatal -- a message referencing something the client cannot draw is
         // not a reason to fail the whole response.
-        foreach ($res->getLibraryItems() as $item) {
+        foreach (FavoritesPreload::page($res->getLibraryItems()) as $item) {
             match (true) {
                 $item instanceof ImageEntity
                     && !$this->isAttachedImageItem($item, $fileIds) =>
