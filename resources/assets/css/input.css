@@ -165,11 +165,6 @@ x-composer-input {
   @apply m-0;
 }
 
-/* The Studios' box (27/11): smaller type than the chat's, the bar must not cost the page its room. */
-.composer-compact .composer-input-editable {
-  @apply text-sm;
-}
-
 /*
   A reference tag. Atomic in the model (a token-mode node deletes whole), so
   it should read as one object here too.

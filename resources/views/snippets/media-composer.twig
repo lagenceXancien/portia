@@ -46,7 +46,7 @@
 
 		{# Tight under the row (27/11): the box must not cost the page its room. #}
 		<div class="bg-main relative px-4 pt-4 pb-3 rounded-3xl border border-line has-[[contenteditable]:focus]:shadow-lg has-[[contenteditable]:focus]:shadow-content/10 flex flex-col gap-3 shadow-xs min-h-24 transition-all duration-300"{% if attachments|default(false) %} @dragover.prevent @drop.prevent="dropOnReferences($event)"{% endif %}>
-			<div class="overflow-y-auto max-h-36 scrollbar text-content grow cursor-text me-[0.875rem] composer-compact" @click="$refs.prompt.focus()">
+			<div class="overflow-y-auto max-h-36 scrollbar text-content grow cursor-text me-[0.875rem]" @click="$refs.prompt.focus()">
 				<x-composer-input
 					x-ref="prompt"
 					:value="prompt"
