@@ -200,8 +200,38 @@ final class StabilityUltraReferenceTest extends TestCase
         self::assertSame(0, $fields[0]['min']);
         self::assertSame(1, $fields[0]['max']);
         self::assertSame('number', $fields[0]['type']);
-        // The picker takes the image and the strength from the card alone.
-        self::assertContains('image.edit', self::card()['config']['product']['workflows']);
+        // Shown in Create: not tied to the Edit workflow.
+        self::assertArrayNotHasKey('workflows', $fields[0]);
+    }
+
+    public function testTheCardIsNotOfferedForEditing(): void
+    {
+        $product = self::card()['config']['product'];
+
+        // The Edit action sends `source_image_id`, which this adapter cannot use.
+        self::assertSame(['image.create'], $product['workflows']);
+        self::assertNotContains('image-edit', $product['features']);
+    }
+
+    /** @return array<string,array{string}> */
+    public static function librarySourceFields(): array
+    {
+        return [
+            'source_image_url' => ['source_image_url'],
+            'source_image_object_key' => ['source_image_object_key'],
+        ];
+    }
+
+    /** @dataProvider librarySourceFields */
+    public function testALibrarySourceImageIsRefusedNotRunAsTextToImage(string $field): void
+    {
+        try {
+            $this->generate(['prompt' => 'a cat', $field => 'https://cdn.test/u/a.png'], []);
+            self::fail('A source image should have been refused.');
+        } catch (DomainException) {
+            self::assertSame([], $this->sent);
+            self::assertSame([], $this->reserved);
+        }
     }
 
     /**
