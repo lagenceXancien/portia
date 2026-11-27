@@ -386,9 +386,33 @@ final class LibraryItemFavoritesTest extends TestCase
             [$starred->getId()->getValue()->toString() => true],
             $call(['favorite' => '1'])
         );
+        // A plain page carries the flag, read for the whole page in one query.
+        $this->queries->reset();
         $all = $call([]);
         self::assertTrue($all[$starred->getId()->getValue()->toString()]);
         self::assertFalse($all[$plain->getId()->getValue()->toString()]);
+        self::assertSame(1, $this->queries->count('library_item_favorite'));
+    }
+
+    public function testTheRepositoryFilterIsOfThisMemberAndThisWorkspace(): void
+    {
+        [$owner, $colleague, $workspace] = $this->team();
+        [, , $elsewhere] = $this->team('other');
+        $elsewhere->addUser($owner);
+        $mine = $this->image($workspace, $owner, Visibility::WORKSPACE);
+        $abroad = $this->image($elsewhere, $owner, Visibility::WORKSPACE);
+        $this->star($owner, $mine);
+        $this->star($owner, $abroad);
+
+        $listed = fn(UserEntity $user, WorkspaceEntity $in): array => array_map(
+            static fn(AbstractLibraryItemEntity $item): string => $item->getId()->getValue()->toString(),
+            iterator_to_array((new LibraryItemRepository($this->em))->filterByFavoriteOf($user, $in), false)
+        );
+
+        self::assertSame([$mine->getId()->getValue()->toString()], $listed($owner, $workspace));
+        self::assertSame([$abroad->getId()->getValue()->toString()], $listed($owner, $elsewhere));
+        // The colleague starred nothing, whatever the owner starred.
+        self::assertSame([], $listed($colleague, $workspace));
     }
 
     public function testDeletingTheItemOrTheMemberRemovesTheStar(): void
