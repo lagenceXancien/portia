@@ -196,6 +196,125 @@ describe('the arrows while a creation is open', () => {
     });
 });
 
+// #451: ← → go picture by picture, then on to the next creation.
+describe('the arrows through a creation with several pictures', () => {
+    const file = (id) => ({ id, url: `https://cdn.test/${id}.png` });
+    const image = (id, ...ids) => ({
+        id,
+        object: 'image',
+        title: id,
+        output_file: file(ids[0] ?? `${id}-1`),
+        output_files: ids.map(file),
+    });
+
+    function feed(openId) {
+        const s = studio('creations');
+        s.creations = [
+            image('a', 'a1', 'a2', 'a3'),
+            image('b', 'b1'),
+            image('c', 'c1', 'c2'),
+        ];
+        s.creationsLoaded = true;
+        s.hasMore = () => false;
+        s.preview = s.creations.find(c => c.id === openId);
+        s.openCreation = vi.fn(item => { s.preview = item; });
+        return s;
+    }
+
+    const shown = s => s.preview.output_file.id;
+
+    it('→ walks the pictures, then the next creation, and stops at the end of the feed', async () => {
+        const s = feed('a');
+        const seen = [shown(s)];
+
+        for (let i = 0; i < 6; i++) {
+            await s.stepCreation(1);
+            seen.push(shown(s));
+        }
+
+        expect(seen).toEqual(['a1', 'a2', 'a3', 'b1', 'c1', 'c2', 'c2']);
+    });
+
+    it('← walks back through them, entering a creation on its last picture', async () => {
+        const s = feed('c');
+        const seen = [shown(s)];
+
+        for (let i = 0; i < 7; i++) {
+            await s.stepCreation(-1);
+            seen.push(shown(s));
+        }
+
+        expect(seen).toEqual(['c1', 'b1', 'a3', 'a2', 'a1', 'a1', 'a1', 'a1']);
+        expect(s.preview.id).toBe('a');
+    });
+
+    it('keeps the picture chosen by a thumbnail as the starting point', async () => {
+        const s = feed('a');
+        s.preview = { ...s.preview, output_file: file('a2') };
+
+        await s.stepCreation(-1);
+        expect(shown(s)).toBe('a1');
+        await s.stepCreation(1);
+        await s.stepCreation(1);
+        expect(shown(s)).toBe('a3');
+    });
+
+    it('lights ‹ › while pictures remain, even at the end of the feed', () => {
+        const s = feed('c');
+
+        expect(s.creationStepAvailable(1)).toBe(true);
+        s.preview = { ...s.preview, output_file: file('c2') };
+        expect(s.creationStepAvailable(1)).toBe(false);
+        expect(s.creationStepAvailable(-1)).toBe(true);
+
+        const first = feed('a');
+        expect(first.creationStepAvailable(-1)).toBe(false);
+        first.preview = { ...first.preview, output_file: file('a2') };
+        expect(first.creationStepAvailable(-1)).toBe(true);
+    });
+
+    it('does not step inside a video, which has one file', async () => {
+        const s = feed('a');
+        s.creations.push({ id: 'v', object: 'video', output_file: file('v1'), output_files: [file('v1'), file('v2')] });
+        s.preview = s.creations[3];
+
+        await s.stepCreation(1);
+
+        expect(s.preview.id).toBe('v');
+        expect(shown(s)).toBe('v1');
+    });
+
+    it('opens every picture in the viewer, on the shown one', () => {
+        const s = feed('c');
+        s.creations.push({ id: 'v', object: 'video', output_file: file('v1') });
+        s.preview = { ...s.creations[2], output_file: file('c2') };
+        globalThis.window = { preview: { open: vi.fn() } };
+        globalThis.document = { querySelectorAll: () => [] };
+
+        s.viewCreation();
+
+        const { items, index } = window.preview.open.mock.calls[0][0];
+        expect(items.map(item => item.src.split('/').pop())).toEqual(['a1.png', 'a2.png', 'a3.png', 'b1.png', 'c1.png', 'c2.png']);
+        expect(items[1].title).toBe('a');
+        expect(index).toBe(5);
+        delete globalThis.window;
+        delete globalThis.document;
+    });
+
+    it('keeps the key guards: typing and the viewer keep their arrows', async () => {
+        globalThis.document = { querySelector: () => null };
+        const s = feed('a');
+        const key = target => ({ key: 'ArrowRight', target, preventDefault: vi.fn() });
+
+        s.stepCreationByKey(key({ closest: () => ({}) }));
+        expect(shown(s)).toBe('a1');
+
+        s.stepCreationByKey(key({ closest: () => null }));
+        expect(shown(s)).toBe('a2');
+        delete globalThis.document;
+    });
+});
+
 describe('the page player while leaving it', () => {
     afterEach(() => vi.unstubAllGlobals());
 
