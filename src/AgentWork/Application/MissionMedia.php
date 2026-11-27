@@ -1673,7 +1673,7 @@ final class MissionMedia
     /**
      * Subtitles from what is said in an edit (t16 lot 3, t24): the voice tracks -- voice-overs, and any
      * sound the person marked as a voice -- and the shots whose own sound is heard (someone speaking in
-     * the scene). Each is transcribed with its words' times (whisper-1, paid by the workspace), its words
+     * the scene). Each is transcribed with its words' times (Scribe v2 once enabled, else whisper-1; paid by the workspace), its words
      * placed where it plays in the film, then cut into phrases or single words. Music is left out.
      *
      * @return array{cues: list<array{text: string, start: float, end: float}>, credits: float}
@@ -1694,7 +1694,7 @@ final class MissionMedia
             $stream->write($bytes);
             $stream->rewind();
             $stored = $this->transcriber->transcribe(new UploadedFile($stream, strlen($bytes), UPLOAD_ERR_OK, $name, (string) (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes)),
-                $workspace, new Model('whisper-1'), 'subtitles', 'transcriptions', \Ramsey\Uuid\Uuid::uuid7()->toString(), $user, ['words' => true, 'prompt' => mb_substr($prompt, 0, 600)]);
+                $workspace, $this->transcriber->modelFor(\Ai\Application\Services\AudioTranscriptionService::WORD_MODELS), 'subtitles', 'transcriptions', \Ramsey\Uuid\Uuid::uuid7()->toString(), $user, ['words' => true, 'prompt' => mb_substr($prompt, 0, 600)]);
             try {
                 $credits += (float) $stored->cost->value;
                 return \Ai\Application\Editing\Subtitles::align(array_map(fn ($w) => ['text' => $w['word'], 'start' => $w['start'], 'end' => $w['end']], $stored->transcription->words),
