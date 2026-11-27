@@ -35,6 +35,10 @@ final class StudioToolTabsRowTemplateTest extends TestCase
         // The box: a short padding under the row, a short gap above it, no height forced beyond its content.
         self::assertStringContainsString('<div class="bg-main relative px-4 pt-4 pb-3 rounded-3xl border border-line has-[[contenteditable]:focus]:shadow-lg has-[[contenteditable]:focus]:shadow-content/10 flex flex-col gap-3 shadow-xs min-h-24 ', $html, 'a tight box');
         self::assertStringNotContainsString('min-h-[7.625rem]', $html);
+        // The prompt's type is the small one: the wrapper carries the class the stylesheet sizes.
+        self::assertStringContainsString('cursor-text me-[0.875rem] composer-compact" @click="$refs.prompt.focus()">', $html, 'small type in the box');
+        $css = (string) file_get_contents(dirname(__DIR__, 3) . '/resources/assets/css/input.css');
+        self::assertMatchesRegularExpression('/\.composer-compact \.composer-input-editable \{\s*@apply text-sm;/', $css);
     }
 
     public function testTheFooterIsSmall(): void
