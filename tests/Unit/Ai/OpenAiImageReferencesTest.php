@@ -73,7 +73,25 @@ final class OpenAiImageReferencesTest extends TestCase
         self::assertStringNotContainsString('image[]', (string) $this->sent[0]->getBody());
     }
 
-    private function generate(int $count): void
+    public function testReferencesAreSentInTheOrderGivenEachOnce(): void
+    {
+        $pictures = [self::pixel(1), self::pixel(2), self::pixel(3)];
+
+        $this->generate(3, $pictures);
+
+        $body = (string) $this->sent[0]->getBody();
+        $positions = [];
+        foreach ($pictures as $picture) {
+            self::assertSame(1, substr_count($body, $picture));
+            $positions[] = strpos($body, $picture);
+        }
+        $sorted = $positions;
+        sort($sorted);
+        self::assertSame($sorted, $positions);
+    }
+
+    /** @param list<string>|null $pictures PNG bytes per reference; the same pixel for all when null */
+    private function generate(int $count, ?array $pictures = null): void
     {
         $this->sent = [];
         $png = self::png();
@@ -145,9 +163,10 @@ final class OpenAiImageReferencesTest extends TestCase
 
         $images = [];
         for ($i = 0; $i < $count; $i++) {
+            $bytes = $pictures[$i] ?? $png;
             $images[] = new UploadedFile(
-                (new StreamFactory())->createStream($png),
-                strlen($png),
+                (new StreamFactory())->createStream($bytes),
+                strlen($bytes),
                 UPLOAD_ERR_OK,
                 "ref$i.png",
                 'image/png',
@@ -160,6 +179,17 @@ final class OpenAiImageReferencesTest extends TestCase
             $model,
             ['prompt' => 'p', 'images' => $images],
         );
+    }
+
+    /** A one-pixel PNG whose bytes differ with $shade. */
+    private static function pixel(int $shade): string
+    {
+        $image = imagecreatetruecolor(1, 1);
+        imagesetpixel($image, 0, 0, (int) imagecolorallocate($image, $shade * 10, 0, 0));
+        ob_start();
+        imagepng($image);
+
+        return (string) ob_get_clean();
     }
 
     private static function png(): string
