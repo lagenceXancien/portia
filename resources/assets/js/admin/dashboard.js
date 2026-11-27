@@ -4,7 +4,8 @@ import Alpine from 'alpinejs';
 import api from './api';
 
 export function dashboardView() {
-    Alpine.data('dashboard', () => ({
+    // Which cards the admin role shows (admin roles, lot 2): no call for a hidden one.
+    Alpine.data('dashboard', (cards = { analytics: true, users: true, orders: true }) => ({
         isProcessing: false,
         users: null,
         subscriptions: [],
@@ -15,11 +16,17 @@ export function dashboardView() {
         },
 
         init() {
-            this.getUsageDataset();
-            this.getCountryDataset();
-            this.getUsers();
-            this.getSubscriptions();
-            this.getOrders();
+            if (cards.analytics) {
+                this.getUsageDataset();
+                this.getCountryDataset();
+            }
+            if (cards.users) {
+                this.getUsers();
+            }
+            if (cards.orders) {
+                this.getSubscriptions();
+                this.getOrders();
+            }
         },
 
         getUsers() {

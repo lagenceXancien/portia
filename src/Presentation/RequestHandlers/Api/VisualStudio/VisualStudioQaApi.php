@@ -13,7 +13,7 @@ use Presentation\RequestHandlers\Api\Api;
 use Psr\Http\Message\ServerRequestInterface;
 use Shared\Infrastructure\Services\ModelRegistry;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 #[Path('/visual-studio/qa')]
@@ -38,7 +38,7 @@ abstract class VisualStudioQaApi extends Api
         /** @var ?UserEntity $user */
         $user = $request->getAttribute(UserEntity::class);
 
-        if (!$user || $user->getRole() !== Role::ADMIN) {
+        if (!$user || !$user->canAdmin(AdminPermission::CATALOG_MANAGE)) {
             throw new HttpException('QA dry run is not available.', StatusCode::FORBIDDEN);
         }
 

@@ -9,7 +9,7 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Schema\Schema;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Fixtures;
-use User\Domain\ValueObjects\Role;
+use User\Domain\Entities\AdminRoleEntity;
 
 /** Les ressources administrées que les Agents de /admin/agents composent. */
 final class AgentResourcesTest extends TestCase
@@ -25,7 +25,7 @@ final class AgentResourcesTest extends TestCase
         foreach ($schema->toSql($db->getDatabasePlatform()) as $sql) { $db->executeStatement($sql); }
         $this->store = new MissionStore($db);
         [$this->user, $this->workspace] = Fixtures::userAndWorkspace();
-        $this->user->setRole(Role::ADMIN);
+        $this->user->setAdminRole(AdminRoleEntity::superAdministrator());
     }
 
     private function runtime(): RuntimeProfile

@@ -28,4 +28,19 @@ final class OpenAiTranscriptionBodyTest extends TestCase
             $subtitles['timestamp_granularities[]'], $subtitles['prompt']]);
         self::assertArrayNotHasKey('known_speaker_names[]', $subtitles);
     }
+
+    /** 10/11 : gpt-transcribe refuse verbose_json et diarized_json ; il prend des langues et des mots-clés. */
+    public function testDictationWithGptTranscribeAsksForTextOnly(): void
+    {
+        $service = (new \ReflectionClass(TranscriptionService::class))->newInstanceWithoutConstructor();
+        $body = new \ReflectionMethod(TranscriptionService::class, 'body');
+
+        $dictation = $body->invoke($service, new Model(TranscriptionService::TEXT), 'audio',
+            ['language' => 'FR', 'keyterms' => [' Portia ', '', 'Kalao'], 'words' => true, 'prompt' => 'x']);
+        self::assertSame(['json', ['fr'], ['Portia', 'Kalao']], [$dictation['response_format'],
+            $dictation['languages[]'], $dictation['keywords[]']]);
+        self::assertArrayNotHasKey('timestamp_granularities[]', $dictation);
+        self::assertArrayNotHasKey('prompt', $dictation);
+        self::assertArrayNotHasKey('languages[]', $body->invoke($service, new Model(TranscriptionService::TEXT), 'audio', ['language' => 'french']));
+    }
 }

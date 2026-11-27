@@ -92,15 +92,19 @@ payout({{ payout|json_encode|raw }})
 
 				<template x-if="payout.status == 'pending'">
 					<div class="flex gap-2 items-center">
+						{% if admin_can('admin.payouts.approve') %}
 						<button type="button" class="button button-failure button-sm" @click="modal.open('reject-modal')">
 							<i class="ti ti-x"></i>
 							{{ __('Reject payout') }}
 						</button>
+						{% endif %}
 
+						{% if admin_can('admin.payouts.approve') %}
 						<button type="button" class="button button-sm" @click="modal.open('approve-modal')">
 							<i class="ti ti-check"></i>
 							{{ __('Approve payout') }}
 						</button>
+						{% endif %}
 					</div>
 				</template>
 			</section>
@@ -169,7 +173,7 @@ payout({{ payout|json_encode|raw }})
 
 	<modal-element name="approve-modal">
 		<x-form>
-			<form class="flex flex-col gap-6 modal" @submit.prevent="approve">
+			<form class="flex flex-col gap-6 modal" @submit.prevent="{% if admin_can('admin.payouts.approve') %}approve{% endif %}">
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl">{{ p__('heading', 'Approve payout') }}</h2>
 
@@ -188,11 +192,13 @@ payout({{ payout|json_encode|raw }})
 				</div>
 
 				<div class="flex flex-col gap-4 items-center">
+					{% if admin_can('admin.payouts.approve') %}
 					<button class="w-full button" type="submit" :processing="isProcessing">
 						{% include "/snippets/spinner.twig" %}
 
 						{{ p__('button', 'Approve payout') }}
 					</button>
+					{% endif %}
 
 					<p class="text-xs text-content-dimmed">
 						{{ __('This will mark the payout as paid.') }}
@@ -204,7 +210,7 @@ payout({{ payout|json_encode|raw }})
 
 	<modal-element name="reject-modal">
 		<x-form>
-			<form class="flex flex-col gap-6 modal" @submit.prevent="reject">
+			<form class="flex flex-col gap-6 modal" @submit.prevent="{% if admin_can('admin.payouts.approve') %}reject{% endif %}">
 				<div class="flex justify-between items-center">
 					<h2 class="text-xl">{{ p__('heading', 'Reject payout') }}</h2>
 
@@ -223,11 +229,13 @@ payout({{ payout|json_encode|raw }})
 				</div>
 
 				<div class="flex flex-col gap-4 items-center">
+					{% if admin_can('admin.payouts.approve') %}
 					<button class="w-full button button-failure" type="submit" :processing="isProcessing">
 						{% include "/snippets/spinner.twig" %}
 
 						{{ p__('button', 'Reject payout') }}
 					</button>
+					{% endif %}
 
 					<p class="text-xs text-content-dimmed">
 						{{ __('Funds will be returned to the affiliate balance.') }}

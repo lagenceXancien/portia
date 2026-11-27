@@ -8,10 +8,10 @@ use Laminas\Diactoros\ServerRequest;
 use PHPUnit\Framework\TestCase;
 use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\WorkspaceAccessControl;
+use Presentation\RequestHandlers\App\Workspace\AxBrainSettingsView;
 use Presentation\RequestHandlers\App\Workspace\MicrosoftWorkspaceView;
 use Presentation\Response\RedirectResponse;
-use Rag\Application\Services\OpaqueRagReferenceService;
-use Rag\Application\Services\WorkspaceKnowledgePolicyService;
+use Presentation\Response\ViewResponse;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
@@ -19,51 +19,63 @@ use User\Domain\ValueObjects\LastName;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Workspace\Domain\ValueObjects\Name;
 
+/**
+ * AX Brain and SharePoint, lot 1: the Microsoft setup lives in AX Brain ›
+ * Settings; the former address forwards there with what Microsoft sent back.
+ */
 final class MicrosoftWorkspaceViewExperienceTest extends TestCase
 {
-    private string|false $previousGlobalFlag;
-
-    protected function setUp(): void
+    public function testTheFormerMicrosoftPageForwardsToAxBrainWithItsQueryString(): void
     {
-        $this->previousGlobalFlag = getenv('PINECONE_GLOBAL_ENABLED');
-        putenv('PINECONE_GLOBAL_ENABLED=false');
+        $request = new ServerRequest([], [], 'https://avatawork.localhost/app/workspace/microsoft?error=onboarding&reason=role_missing');
+
+        $response = (new MicrosoftWorkspaceView())->handle($request);
+
+        self::assertInstanceOf(RedirectResponse::class, $response);
+        self::assertSame('/app/workspace/ax-brain?error=onboarding&reason=role_missing', $response->getHeaderLine('Location'));
     }
 
-    protected function tearDown(): void
+    public function testThePersonalWorkspaceHasNoAxBrainPage(): void
     {
-        if ($this->previousGlobalFlag === false) {
-            putenv('PINECONE_GLOBAL_ENABLED');
-        } else {
-            putenv('PINECONE_GLOBAL_ENABLED=' . $this->previousGlobalFlag);
-        }
+        $owner = $this->owner();
+        $view = new AxBrainSettingsView($this->access($owner, $owner->getCurrentWorkspace()));
+
+        $response = $view->handle($this->request($owner, $owner->getCurrentWorkspace()));
+
+        self::assertInstanceOf(RedirectResponse::class, $response);
+        self::assertSame('/app/workspace?knowledge=personal-unavailable', $response->getHeaderLine('Location'));
     }
 
-    public function testDisabledKnowledgeRedirectsToWorkspaceInsteadOfReturningApiError(): void
+    public function testTheOwnerOfASharedWorkspaceOpensTheAxBrainPage(): void
     {
-        $owner = new UserEntity(
-            new Email('owner@example.test'),
-            new FirstName('Owner'),
-            new LastName('User'),
-        );
+        $owner = $this->owner();
         $workspace = $owner->createWorkspace(new Name('Agence X'));
+        $view = new AxBrainSettingsView($this->access($owner, $workspace));
+
+        $response = $view->handle($this->request($owner, $workspace));
+
+        self::assertInstanceOf(ViewResponse::class, $response);
+    }
+
+    private function owner(): UserEntity
+    {
+        return new UserEntity(new Email('owner@example.test'), new FirstName('Owner'), new LastName('User'));
+    }
+
+    private function access(UserEntity $owner, WorkspaceEntity $workspace): WorkspaceAccessControl
+    {
         $access = $this->createMock(WorkspaceAccessControl::class);
         $access->expects(self::once())
             ->method('denyUnlessGranted')
             ->with(Permission::WORKSPACE_OWNER, $owner, $workspace);
-        $view = new MicrosoftWorkspaceView(
-            $access,
-            new WorkspaceKnowledgePolicyService(new OpaqueRagReferenceService(false)),
-        );
-        $request = (new ServerRequest())
+
+        return $access;
+    }
+
+    private function request(UserEntity $owner, WorkspaceEntity $workspace): ServerRequest
+    {
+        return (new ServerRequest())
             ->withAttribute(UserEntity::class, $owner)
             ->withAttribute(WorkspaceEntity::class, $workspace);
-
-        $response = $view->handle($request);
-
-        self::assertInstanceOf(RedirectResponse::class, $response);
-        self::assertSame(
-            '/app/workspace?knowledge=unavailable#microsoft-365',
-            $response->getHeaderLine('Location'),
-        );
     }
 }

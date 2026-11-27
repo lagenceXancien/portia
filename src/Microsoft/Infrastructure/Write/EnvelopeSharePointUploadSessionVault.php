@@ -113,7 +113,7 @@ final class EnvelopeSharePointUploadSessionVault implements SharePointUploadSess
             'avatawork-ms-upload-session',
             '1',
             (string) $operation->getWorkspace()->getId(),
-            $operation->getBinding()->getSite()->getConnection()->getTenantId()->value,
+            $operation->getSite()->getConnection()->getTenantId()->value,
             (string) $operation->getId(),
         ]);
     }

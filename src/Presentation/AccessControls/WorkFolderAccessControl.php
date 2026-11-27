@@ -10,7 +10,7 @@ use Access\Domain\ValueObjects\AccessPolicyMode;
 use Easy\Http\Message\StatusCode;
 use Presentation\Exceptions\HttpException;
 use User\Domain\Entities\UserEntity;
-use User\Domain\ValueObjects\Role;
+use User\Domain\ValueObjects\AdminPermission;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
 
@@ -32,7 +32,7 @@ class WorkFolderAccessControl
             default => null,
         };
 
-        if ($user->getRole() === Role::ADMIN) {
+        if ($user->canAdmin(AdminPermission::CONTENT_BYPASS)) {
             if ($subject instanceof WorkFolderEntity && $capability !== null && $this->access !== null) {
                 $this->access->isGranted($capability, $user, $subject);
             }
@@ -77,7 +77,7 @@ class WorkFolderAccessControl
 
     private function canRead(UserEntity $user, WorkspaceEntity $workspace): bool
     {
-        if ($user->getRole() === Role::ADMIN) {
+        if ($user->canAdmin(AdminPermission::CONTENT_BYPASS)) {
             return true;
         }
 
@@ -86,7 +86,7 @@ class WorkFolderAccessControl
 
     private function canManage(UserEntity $user, WorkspaceEntity $workspace): bool
     {
-        if ($user->getRole() === Role::ADMIN) {
+        if ($user->canAdmin(AdminPermission::CONTENT_BYPASS)) {
             return true;
         }
 

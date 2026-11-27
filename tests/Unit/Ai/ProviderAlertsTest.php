@@ -12,6 +12,7 @@ use Presentation\Security\CanonicalPublicUrl;
 use Shared\Infrastructure\Email\EmailService;
 use User\Domain\Entities\UserEntity;
 use User\Domain\Repositories\UserRepositoryInterface;
+use User\Domain\ValueObjects\AdminPermission;
 use User\Domain\ValueObjects\Email;
 
 final class ProviderAlertsTest extends TestCase
@@ -23,12 +24,20 @@ final class ProviderAlertsTest extends TestCase
 
         $admin = $this->createMock(UserEntity::class);
         $admin->method('getEmail')->willReturn(new Email('admin@example.test'));
+        $admin->method('canAdmin')->willReturnCallback(fn (AdminPermission $right) => $right === AdminPermission::ALERTS_RECEIVE);
+        // An admin whose role does not receive the alerts (admin roles, lot 4).
+        $support = $this->createMock(UserEntity::class);
+        $support->method('getEmail')->willReturn(new Email('support@example.test'));
+        $support->method('canAdmin')->willReturn(false);
         $users = $this->createMock(UserRepositoryInterface::class);
         $users->method('filterByRole')->willReturnSelf();
-        $users->method('getIterator')->willReturnCallback(fn () => new ArrayIterator([$admin]));
+        $users->method('getIterator')->willReturnCallback(fn () => new ArrayIterator([$admin, $support]));
         $sent = [];
         $email = $this->createMock(EmailService::class);
-        $email->method('sendTemplate')->willReturnCallback(function ($to, $template, $data) use (&$sent) { $sent[] = [$data['provider'], $data['exhausted']]; });
+        $email->method('sendTemplate')->willReturnCallback(function ($to, $template, $data) use (&$sent) {
+            self::assertSame('admin@example.test', $to, 'only the role that receives the alerts');
+            $sent[] = [$data['provider'], $data['exhausted']];
+        });
 
         $alerts = new ProviderAlerts($db, $users, $email, new CanonicalPublicUrl('example.test'));
 

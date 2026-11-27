@@ -145,7 +145,10 @@
 				{# What the Chat did there #}
 				<div class="flex flex-col gap-3">
 					<h3>{{ p__('heading', 'Activity') }}</h3>
-					<p class="text-sm text-content-dimmed" x-show="(activity[device.id] || []).length === 0">{{ __('Nothing yet.') }}</p>
+					{# x-if, not x-show: seen on the recette (25/11), the x-show here kept its first value once the list loaded. #}
+					<template x-if="(activity[device.id] || []).length === 0">
+						<p class="text-sm text-content-dimmed">{{ __('Nothing yet.') }}</p>
+					</template>
 					<div class="flex flex-col divide-y divide-line-dimmed">
 						<template x-for="entry in (activity[device.id] || [])" :key="entry.id">
 							<div class="flex flex-wrap gap-3 justify-between items-center py-2" data-testid="companion-activity">
@@ -155,7 +158,7 @@
 										read_file: '{{ __('Reading')|e('js') }}',
 										write_file: '{{ __('Writing')|e('js') }}',
 										run_command: '{{ __('Command')|e('js') }}',
-										add_folder: '{{ __('Folder added')|e('js') }}',
+										add_folder: '{{ __('Folder access')|e('js') }}',
 									}[entry.kind] || '') + ' · ' + (entry.path.split(/[\\/]/).filter(Boolean).pop() || entry.path)"></p>
 									<p class="text-xs text-content-dimmed">
 										<span x-text="when(entry.created_at)"></span> ·
@@ -169,7 +172,7 @@
 									</p>
 								</div>
 								<div class="flex gap-2 shrink-0">
-									<button type="button" class="button button-outline button-sm" x-show="entry.path && device.online"
+									<button type="button" class="button button-outline button-sm" x-show="entry.path && device.online && entry.status === 'done'"
 										@click="reveal(device, entry)" :disabled="!!asking[device.id]">{{ p__('button', 'Show') }}</button>
 									<button type="button" class="button button-outline button-sm" x-show="entry.undoable && device.online"
 										@click="undo(device, entry)" :disabled="!!asking[device.id]" data-testid="companion-undo">{{ p__('button', 'Undo') }}</button>

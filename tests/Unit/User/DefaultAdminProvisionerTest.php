@@ -10,6 +10,7 @@ use User\Application\Commands\CreateUserCommand;
 use User\Application\Services\DefaultAdminConfigurationException;
 use User\Application\Services\DefaultAdminProvisioner;
 use User\Application\Services\DefaultAdminProvisioningOutcome;
+use User\Domain\Entities\AdminRoleEntity;
 use User\Domain\Entities\UserEntity;
 use User\Domain\Exceptions\InvalidPasswordException;
 use User\Domain\Exceptions\UserNotFoundException;
@@ -57,6 +58,7 @@ final class DefaultAdminProvisionerTest extends TestCase
                         && $cmd->lastName->value === 'Admin'
                         && $cmd->password?->value === self::STRONG_PASSWORD
                         && $cmd->role === Role::ADMIN
+                        && (string) $cmd->adminRoleId === AdminRoleEntity::SYSTEM_ID
                         && $cmd->status === Status::ACTIVE
                         && $cmd->isEmailVerified?->value === true;
                 }

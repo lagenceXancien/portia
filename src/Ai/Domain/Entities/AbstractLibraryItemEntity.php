@@ -336,6 +336,16 @@ abstract class AbstractLibraryItemEntity
         return $this->updatedAt;
     }
 
+    /**
+     * Dates of origin for an item that existed elsewhere before it was
+     * imported: the history shows it where it belongs in time.
+     */
+    public function setOriginalDates(DateTimeInterface $createdAt, ?DateTimeInterface $updatedAt = null): void
+    {
+        $this->createdAt = new DateTimeImmutable($createdAt->format(DATE_RFC3339_EXTENDED));
+        $this->updatedAt = $updatedAt === null ? null : new DateTime($updatedAt->format(DATE_RFC3339_EXTENDED));
+    }
+
     public function isPinned(): bool
     {
         return $this->isPinned;

@@ -1,6 +1,6 @@
 {#
 	The composer of the media studios (Imagine, Video, Music): V5's box at
-	the foot of the page -- the prompt with Surprise me / Enhance, then one row
+	the foot of the page -- the prompt, a small row of Surprise me / Enhance / Undo under it, then one row
 	of references, chips, cost and send.
 
 	Takes:
@@ -25,9 +25,25 @@
 {% set shortfall = option.billing.usage_mode|default('unpaced') != 'session' ? 'creditShortfall()' : "''" %}
 {% set cost_shown = cost_shown|default('adapter.model.estimation && adapter.model.estimation > 0') %}
 {% set plan_enabled = workspace.subscription.plan.config[plan].is_enabled|default(false) %}
+{# Surprise me / Enhance / Undo: only where the promptTools mixin lives (Imagine, Video), never the Music studio. #}
+{% set prompt_tools_on = (option.features.prompt_composer.surprise_enabled|default(false) or option.features.prompt_composer.enhance_enabled|default(false)) and plan != 'composer' %}
 
 <template x-if="form && adapter?.model">
-	<form @submit.prevent="{{ plan_enabled ? submit : '' }}">
+	<form @submit.prevent="{% if prompt_tools_on %}clearPromptUndo(); {% endif %}{{ plan_enabled ? submit : '' }}">
+		{# The tool (#439, Yves 27/11): a row of tabs over the box, no longer a chip in it -- what the next
+		   generation does, which narrows the models. selectWorkflow() stays its only source; on a phone the
+		   row slides sideways. #}
+		<template x-if="visibleWorkflowTabs().length > 1 && !isTemplateLocked()">
+			<div class="flex overflow-x-auto gap-1 items-center px-1 mb-2 [scrollbar-width:none]" role="tablist" aria-label="{{ __('Tool') }}" data-testid="studio-tools-row">
+				<template x-for="tab in visibleWorkflowTabs()" :key="tab.key">
+					<button type="button" role="tab" class="flex gap-1.5 items-center px-3 h-8 text-sm whitespace-nowrap rounded-xl border transition-colors shrink-0" :class="workflow === tab.key ? 'bg-main border-line text-content font-medium shadow-xs' : 'border-transparent text-content-dimmed hover:text-content hover:bg-line-dimmed'" :aria-selected="workflow === tab.key" @click="selectWorkflow(tab.key)">
+						<i class="text-base ti" :class="tab.icon"></i>
+						<span x-text="tab.label"></span>
+					</button>
+				</template>
+			</div>
+		</template>
+
 		<div class="bg-main relative p-4 rounded-3xl border border-line has-[[contenteditable]:focus]:shadow-lg has-[[contenteditable]:focus]:shadow-content/10 flex flex-col gap-4 shadow-xs min-h-[7.625rem] transition-all duration-300"{% if attachments|default(false) %} @dragover.prevent @drop.prevent="dropOnReferences($event)"{% endif %}>
 			<div class="overflow-y-auto max-h-36 scrollbar text-content grow cursor-text me-[0.875rem]" @click="$refs.prompt.focus()">
 				<x-composer-input
@@ -38,29 +54,35 @@
 					:maxlength="activeModelConfig().prompt_length"
 					{% if pattern is defined %}:pattern="{{ pattern }}"{% endif %}
 					:disabled="isTemplateLocked() && !allowsExtraPrompt()"
+					{% if prompt_tools_on %}@keydown="clearPromptUndo($event)"{% endif %}
 					@keydown.enter="{{ plan_enabled ? enter|default('enter') : '' }}">
-				{% if option.features.prompt_composer.surprise_enabled|default(false) and plan != 'composer' %}
-					{# The placeholder row: the element writes its placeholder into the
-					   span, and the chip sits inline right after it. #}
-					<div data-placeholder-overlay class="composer-input-overlay">
-						<span data-placeholder-text></span>
-						<button type="button" data-placeholder-action class="flex gap-1 items-center px-2 h-6 text-xs font-semibold rounded-lg border border-line-dimmed text-content-dimmed bg-main hover:text-content hover:border-line disabled:opacity-50" @click.stop="surprise()" :disabled="!!promptMode || isProcessing" x-show="!isTemplateLocked()" x-tooltip.raw="{{ __('Let the model write a prompt') }}">
-							<i class="text-sm ti" :class="promptMode === 'generate' ? 'ti-loader-2 animate-spin' : 'ti-sparkles'"></i>
-							<span>{{ p__('button', 'Surprise me') }}</span>
-						</button>
-					</div>
-				{% endif %}
-				{% if option.features.prompt_composer.enhance_enabled|default(false) and plan != 'composer' %}
-					{# Parked at the end of the text once typing has stopped. #}
-					<div data-trailing-action class="composer-input-trailing">
-						<button type="button" class="flex gap-1 items-center px-2 h-6 text-xs font-semibold rounded-lg border border-line-dimmed text-content-dimmed bg-main hover:text-content hover:border-line disabled:opacity-50" @click.stop="enhance()" :disabled="!!promptMode || isProcessing" x-show="!isTemplateLocked()" x-tooltip.raw="{{ p__('button', 'Enhance prompt') }}">
-							<i class="text-sm ti" :class="promptMode === 'enhance' ? 'ti-loader-2 animate-spin' : 'ti-wand'"></i>
-							<span>{{ p__('button', 'Enhance') }}</span>
-						</button>
-					</div>
-				{% endif %}
 				</x-composer-input>
 			</div>
+
+			{% if prompt_tools_on %}
+				{# The two prompt tools, under the text and not in it: a click next to the
+				   last word must put the caret there, never rewrite the prompt. A row of
+				   fixed height, so the buttons do not move the box while typing; Surprise
+				   me on an empty field, Enhance from 3 characters, then Undo for a moment. #}
+				<div class="flex flex-wrap gap-2 items-center min-h-6" x-show="!isTemplateLocked()" x-data="{ init() { this.watchPromptUndo() }, destroy() { this.clearPromptUndo() } }" data-prompt-tools>
+					{% if option.features.prompt_composer.surprise_enabled|default(false) %}
+						<button type="button" class="flex gap-1 items-center px-2 h-6 text-xs font-semibold rounded-lg border border-line-dimmed text-content-dimmed bg-main hover:text-content hover:border-line disabled:opacity-50" @click="surprise()" :disabled="!!promptMode || isProcessing" x-show="!prompt" aria-label="{{ __('Let the model write a prompt') }}" x-tooltip.raw="{{ __('Let the model write a prompt') }}" data-prompt-surprise>
+							<i class="text-sm ti" :class="promptMode === 'generate' ? 'ti-loader-2 animate-spin' : 'ti-sparkles'"></i>
+							<span class="max-sm:sr-only">{{ p__('button', 'Surprise me') }}</span>
+						</button>
+					{% endif %}
+					{% if option.features.prompt_composer.enhance_enabled|default(false) %}
+						<button type="button" class="flex gap-1 items-center px-2 h-6 text-xs font-semibold rounded-lg border border-line-dimmed text-content-dimmed bg-main hover:text-content hover:border-line disabled:opacity-50" @click="enhance()" :disabled="!!promptMode || isProcessing" x-show="(prompt || '').trim().length >= 3" aria-label="{{ p__('button', 'Enhance prompt') }}" x-tooltip.raw="{{ p__('button', 'Enhance prompt') }}" data-prompt-enhance>
+							<i class="text-sm ti" :class="promptMode === 'enhance' ? 'ti-loader-2 animate-spin' : 'ti-wand'"></i>
+							<span class="max-sm:sr-only">{{ p__('button', 'Enhance') }}</span>
+						</button>
+					{% endif %}
+					<button type="button" class="flex gap-1 items-center px-2 h-6 text-xs font-semibold rounded-lg text-content-dimmed hover:text-content" @click="undoPrompt()" x-show="canUndoPrompt()" aria-label="{{ p__('button', 'Undo') }}" data-prompt-undo>
+						<i class="text-sm ti ti-arrow-back-up"></i>
+						<span>{{ p__('button', 'Undo') }}</span>
+					</button>
+				</div>
+			{% endif %}
 
 			{% if cinema|default(false) %}
 				{# Les réglages cinéma retenus, à la suite sur une ligne qui passe
@@ -88,9 +110,11 @@
 
 			{# Vague 3, lot 6 (22/11, mockup « Studios · téléphone »): on a phone the chips are one row that scrolls
 			   sideways, the cost and the send button fixed on the right; their menus are x-anchored, so the row does
-			   not cut them. From sm up the chips wrap as before. #}
+			   not cut them. From sm up the chips wrap as before: the model's chips are one child of this row, which
+			   must be allowed to shrink for its own row to wrap (#439: with three pickers, « More options » was cut
+			   at the edge of the box at 1280 px). #}
 			<div class="flex gap-1 items-center cursor-text max-sm:flex-nowrap flex-wrap [&>*]:cursor-auto" @click.self="$refs.prompt.focus()">
-				<div class="flex flex-wrap gap-1 items-center min-w-0 grow max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:[scrollbar-width:none] [&>*]:shrink-0" x-data="{ more: false, look() { this.more = this.$el.scrollLeft + this.$el.clientWidth < this.$el.scrollWidth - 2 } }" x-init="$nextTick(() => look())" @scroll.passive="look()" @resize.window.debounce="look()" @click="$nextTick(() => look())" @click.self="$refs.prompt.focus()">
+				<div class="flex flex-wrap gap-1 items-center min-w-0 grow max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&>*]:shrink-0" x-data="{ more: false, look() { this.more = this.$el.scrollLeft + this.$el.clientWidth < this.$el.scrollWidth - 2 } }" x-init="$nextTick(() => look())" @scroll.passive="look()" @resize.window.debounce="look()" @click="$nextTick(() => look())" @click.self="$refs.prompt.focus()">
 				{% if attachments|default(false) %}
 					{% include "/snippets/composer-attachments.twig" %}
 				{% endif %}
@@ -115,10 +139,12 @@
 				{# The model and its params step aside while the attachments are
 				   opened out: the row needs the width. #}
 				<template x-if="!attachmentsExpanded">
-					{% include "/snippets/composer-chips.twig" with {styles: styles|default(false)} %}
+					{% include "/snippets/composer-chips.twig" with {styles: styles|default(false), tool: false} %}
 				</template>
-					{# More to see on the right (reviews of #557, #560): a « › » at the edge that scrolls the row, gone at its end. #}
-					<button type="button" class="hidden sticky end-0 -ms-9 justify-end items-center w-9 h-8 max-sm:flex bg-linear-to-l from-main from-55% to-transparent text-content-dimmed hover:text-content" x-show="more" @click.stop="$el.parentElement.scrollBy({ left: 160, behavior: 'smooth' })" aria-label="{{ __('More options') }}"><i class="text-base ti ti-chevron-right"></i></button>
+					{# More to see on the right (reviews of #557, #560): a « › » at the edge that scrolls the row, gone at its end.
+					   A pointer aid only, out of the accessibility tree: the row scrolls by touch and by focus, and « More
+					   options » is the name of the chip that opens the options (#439). #}
+					<button type="button" class="hidden sticky end-0 -ms-9 justify-end items-center w-9 h-8 max-sm:flex bg-linear-to-l from-main from-55% to-transparent text-content-dimmed hover:text-content" x-show="more" @click.stop="$el.parentElement.scrollBy({ left: 160, behavior: 'smooth' })" aria-hidden="true" tabindex="-1" data-composer-scroll><i class="text-base ti ti-chevron-right"></i></button>
 				</div>
 
 				<div class="flex gap-2 items-center ms-auto shrink-0">

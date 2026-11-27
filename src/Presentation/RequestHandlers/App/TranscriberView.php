@@ -36,6 +36,7 @@ class TranscriberView extends AppView implements
         private ?\Ai\Infrastructure\Services\CostCalculator $costs = null,
         private ?\Presentation\Services\ChatModelDirectory $models = null,
         private ?\Presentation\Services\BrainstormChatContext $chat = null,
+        private ?\Ai\Application\Services\ModelGate $gate = null,
     ) {
     }
 
@@ -55,7 +56,9 @@ class TranscriberView extends AppView implements
             : \Shared\Infrastructure\Uploads\UploadPolicy::AUDIO_MAX_BYTES,
             // The price of a minute, so the page shows the cost before sending (t05); the title adds a little.
             'credits_per_minute' => $this->costs !== null
-                ? (float) $this->costs->calculate(60, new \Ai\Domain\ValueObjects\Model(\Ai\Infrastructure\Services\OpenAi\TranscriptionService::DIARIZE))->value
+                // The model Réunions runs today: Scribe v2 once the admin enables it (10/11).
+                ? (float) $this->costs->calculate(60, $this->gate?->firstUsable(...\Ai\Application\Services\AudioTranscriptionService::MEETING_MODELS)
+                    ?? new \Ai\Domain\ValueObjects\Model(\Ai\Infrastructure\Services\OpenAi\TranscriptionService::DIARIZE))->value
                 : null];
 
         $data['people'] = $this->people($request, $user);

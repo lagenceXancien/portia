@@ -28,11 +28,11 @@ use Presentation\Validation\Validator;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Tests\Support\Fixtures;
 use Tests\Support\InMemoryLibraryItemRepository;
+use User\Domain\Entities\AdminRoleEntity;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
 use User\Domain\ValueObjects\LastName;
-use User\Domain\ValueObjects\Role;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
 final class MessageApiContractTest extends TestCase
@@ -82,7 +82,7 @@ final class MessageApiContractTest extends TestCase
             new FirstName('Message'),
             new LastName('Admin'),
         );
-        $admin->setRole(Role::ADMIN);
+        $admin->setAdminRole(AdminRoleEntity::superAdministrator());
         $conversation = Fixtures::conversation($workspace, $owner);
         $validator = $this->createMock(Validator::class);
         $validator->expects(self::once())->method('validateRequest');

@@ -6,6 +6,7 @@ namespace Tests\Unit\Ai;
 
 use Ai\Domain\Entities\ImageEntity;
 use Ai\Domain\Exceptions\ApiException;
+use Ai\Domain\Exceptions\DomainException;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\State;
 use Ai\Infrastructure\Services\CostCalculator;
@@ -119,11 +120,91 @@ final class FalAiPayloadBuilderTest extends TestCase
                     if (array_key_exists('rank', $product)) {
                         self::assertIsNumeric($product['rank'], sprintf('%s product.rank must be numeric.', $key));
                     }
+
+                    // A version is left out when the maker publishes none, rather than guessed.
+                    if (array_key_exists('version', $product)) {
+                        self::assertIsString($product['version'], sprintf('%s product.version must be a string.', $key));
+                        self::assertNotSame('', trim($product['version']), sprintf('%s product.version must not be empty.', $key));
+                    }
+
+                    if (array_key_exists('released', $product)) {
+                        self::assertIsString($product['released'], sprintf('%s product.released must be a string.', $key));
+                        self::assertMatchesRegularExpression('/^\d{4}-(0[1-9]|1[0-2])$/', $product['released'], sprintf('%s product.released must be YYYY-MM.', $key));
+                    }
                 }
             }
 
             self::assertGreaterThan(0, $productizedCount, sprintf('%s should contain productized models.', $file));
         }
+    }
+
+    /**
+     * The model picker groups and sorts image and video models by maker, family
+     * and release month (backlog C2): every offered one names all three, each
+     * failing card by name. A month nobody published is not made up.
+     */
+    public function testEveryOfferedImageAndVideoModelNamesItsMakerFamilyAndReleaseMonth(): void
+    {
+        $undated = [
+            'fal-ai/topaz/upscale/image', // neither fal nor Topaz dates this endpoint
+        ];
+        $missing = [];
+
+        foreach ($this->registryData('base.json')['directory'] as $service) {
+            foreach ($service['models'] ?? [] as $model) {
+                $offered = ($model['enabled'] ?? true) !== false && !($model['attributes']['deprecated'] ?? false);
+                if (!$offered || !in_array($model['type'] ?? null, ['image', 'video'], true)) {
+                    continue;
+                }
+
+                $product = $model['config']['product'] ?? [];
+                foreach (['brand', 'family', 'released'] as $field) {
+                    if ($field === 'released' && in_array($model['key'], $undated, true)) {
+                        continue;
+                    }
+
+                    if (!is_string($product[$field] ?? null) || trim($product[$field]) === '') {
+                        $missing[] = $model['key'] . ' ' . $field;
+                    }
+                }
+            }
+        }
+
+        self::assertSame([], $missing);
+    }
+
+    /** schema.json describes brand, version and released, and every product sheet keeps to it. */
+    public function testProductSheetsFollowTheRegistrySchema(): void
+    {
+        $root = dirname(__DIR__, 3);
+        $schema = json_decode((string) file_get_contents($root . '/config/registry/schema.json'));
+        $productSchema = $schema->properties->directory->items->properties->models->items->properties->config->properties->product ?? null;
+        self::assertIsObject($productSchema, 'schema.json must describe config.product.');
+
+        $validate = static function (object $product) use ($productSchema): array {
+            $validator = new \JsonSchema\Validator();
+            $validator->validate($product, $productSchema);
+
+            return array_map(static fn (array $error): string => $error['property'] . ': ' . $error['message'], $validator->getErrors());
+        };
+
+        $errors = [];
+        foreach ($this->registryData('base.json')['directory'] as $service) {
+            foreach ($service['models'] ?? [] as $model) {
+                if (isset($model['config']['product'])) {
+                    $product = json_decode((string) json_encode($model['config']['product']));
+                    foreach ($validate($product) as $error) {
+                        $errors[] = $model['key'] . ' ' . $error;
+                    }
+                }
+            }
+        }
+        self::assertSame([], $errors);
+
+        self::assertNotSame([], $validate((object) ['brand' => '', 'family' => 'Kling 3.0']), 'An empty brand must be refused.');
+        self::assertNotSame([], $validate((object) ['brand' => 'Kuaishou', 'released' => '2026-13']), 'A month must be YYYY-MM.');
+        self::assertNotSame([], $validate((object) ['brand' => 'Kuaishou', 'version' => '']), 'An empty version must be refused.');
+        self::assertSame([], $validate((object) ['brand' => 'Kuaishou', 'family' => 'Kling 3.0', 'version' => '3.0 Pro', 'released' => '2026-02']));
     }
 
     public function testFalAiComplexParameterContractsAreValid(): void
@@ -823,6 +904,103 @@ final class FalAiPayloadBuilderTest extends TestCase
         self::assertArrayNotHasKey('prompt', $payload);
     }
 
+    public function testVeo31FastTakesUpToTenImagesAndSendsTwoToFirstLastFrame(): void
+    {
+        $card = $this->falAiCard('fal-ai/veo3.1/fast');
+
+        // fal still serves fast/reference-to-video (checked 26/11): 10, like Veo 3.1.
+        self::assertSame(10, $card['config']['frames']['limit']);
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'A slow dolly in',
+            'frame_urls' => ['https://cdn.test/start.png', 'https://cdn.test/end.png'],
+        ]);
+
+        self::assertSame('/fal-ai/veo3.1/fast/first-last-frame-to-video', $endpoint);
+        self::assertSame('https://cdn.test/start.png', $payload['first_frame_url']);
+        self::assertSame('https://cdn.test/end.png', $payload['last_frame_url']);
+        self::assertArrayNotHasKey('image_urls', $payload);
+    }
+
+    public function testVeo31FastSendsOneFrameToImageToVideo(): void
+    {
+        $card = $this->falAiCard('fal-ai/veo3.1/fast');
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'A slow dolly in',
+            'frame_urls' => ['https://cdn.test/start.png'],
+        ]);
+
+        self::assertSame('/fal-ai/veo3.1/fast/image-to-video', $endpoint);
+        self::assertSame('https://cdn.test/start.png', $payload['image_url']);
+        self::assertArrayNotHasKey('last_frame_url', $payload);
+    }
+
+    public function testVeo31FastSendsThreeImagesToReferenceToVideo(): void
+    {
+        $card = $this->falAiCard('fal-ai/veo3.1/fast');
+        $urls = ['https://cdn.test/1.png', 'https://cdn.test/2.png', 'https://cdn.test/3.png'];
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, ['prompt' => 'A slow dolly in', 'frame_urls' => $urls]);
+
+        self::assertSame('/fal-ai/veo3.1/fast/reference-to-video', $endpoint);
+        self::assertSame($urls, $payload['image_urls']);
+    }
+
+    public function testVeo31FastRefusesAnEleventhImageInsteadOfDroppingItAfterCharging(): void
+    {
+        $card = $this->falAiCard('fal-ai/veo3.1/fast');
+
+        $this->expectException(\DomainException::class);
+        $this->expectExceptionMessage('at most 10');
+
+        $this->buildVideoPayload($card, [
+            'prompt' => 'A slow dolly in',
+            'frame_urls' => array_map(fn (int $n): string => "https://cdn.test/{$n}.png", range(1, 11)),
+        ]);
+    }
+
+    /**
+     * The Studio, the Agent and the chat tool send frames as uploads, never
+     * as frame_urls (VideoApi refuses those): the refusal must hold there,
+     * and before anything is uploaded to fal.
+     */
+    public function testVeo31FastRefusesAnEleventhUploadedImageBeforeUploadingAny(): void
+    {
+        $card = $this->falAiCard('fal-ai/veo3.1/fast');
+        $client = $this->createMock(FalAiClient::class);
+        $client->expects(self::never())->method('uploadFileToCdn');
+
+        try {
+            $this->buildVideoPayload($card, [
+                'prompt' => 'A slow dolly in',
+                'frames' => array_map(fn (int $n) => $this->uploadedFile("{$n}.png"), range(1, 11)),
+            ], client: $client);
+            self::fail('An eleventh uploaded image was accepted.');
+        } catch (\Ai\Domain\Exceptions\DomainException $e) {
+            self::assertSame('This model accepts at most 10 image(s); 11 were sent.', $e->getMessage());
+        }
+    }
+
+    public function testVeo31FastSendsTwoUploadedFramesAsStartAndEnd(): void
+    {
+        $card = $this->falAiCard('fal-ai/veo3.1/fast');
+        $client = $this->createMock(FalAiClient::class);
+        $client->expects(self::exactly(2))
+            ->method('uploadFileToCdn')
+            ->willReturnOnConsecutiveCalls('https://v3.fal.media/files/start.png', 'https://v3.fal.media/files/end.png');
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'A slow dolly in',
+            'frames' => [$this->uploadedFile('start.png'), $this->uploadedFile('end.png')],
+        ], client: $client);
+
+        self::assertSame('/fal-ai/veo3.1/fast/first-last-frame-to-video', $endpoint);
+        self::assertSame('https://v3.fal.media/files/start.png', $payload['first_frame_url']);
+        self::assertSame('https://v3.fal.media/files/end.png', $payload['last_frame_url']);
+        self::assertArrayNotHasKey('image_urls', $payload);
+    }
+
     public function testSeedance25TakesReferenceVideosWithItsPicturesAsReferences(): void
     {
         $card = $this->falAiCard('bytedance/seedance-2.5');
@@ -840,6 +1018,210 @@ final class FalAiPayloadBuilderTest extends TestCase
         self::assertSame(['https://cdn.test/dance.mp4'], $payload['video_urls']);
         self::assertArrayNotHasKey('image_url', $payload);
         self::assertSame('The woman of @Image1 dances like in @Video1', $payload['prompt']);
+    }
+
+    public function testSeedance25EditsTheVideoToModifyOnItsReferenceEndpointWithTaskEditing(): void
+    {
+        // #444 (recette 10/11, feedback 12): « Modifier » used to remake the video through « Créer ».
+        // fal has no editing endpoint: reference-to-video with `task: editing` retouches the video given.
+        $card = $this->falAiCard('bytedance/seedance-2.5');
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'Turn the sky to dusk',
+            'source_video_id' => 'generated-video',
+            'source_video_url' => 'https://cdn.test/generated.mp4',
+            'source_video_target' => 'media:video',
+        ]);
+
+        self::assertSame('/bytedance/seedance-2.5/reference-to-video', $endpoint);
+        self::assertSame(['https://cdn.test/generated.mp4'], $payload['video_urls']);
+        self::assertSame('editing', $payload['task']);
+        self::assertSame('Turn the sky to dusk', $payload['prompt']);
+        self::assertArrayNotHasKey('source_video_id', $payload);
+        self::assertArrayNotHasKey('source_video_url', $payload);
+        self::assertArrayNotHasKey('source_video_target', $payload);
+    }
+
+    public function testSeedance25NeverSaysEditingWithoutAVideoToModify(): void
+    {
+        $card = $this->falAiCard('bytedance/seedance-2.5');
+
+        // « Créer » : text-to-video, no task.
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'A lighthouse in a storm',
+            'duration' => '5',
+        ]);
+        self::assertSame('/bytedance/seedance-2.5/text-to-video', $endpoint);
+        self::assertArrayNotHasKey('task', $payload);
+        self::assertSame('5', $payload['duration']);
+
+        // A reference video remakes the video: the reference endpoint, still without task.
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'Dance like @video1',
+            'reference_videos' => ['https://cdn.test/dance.mp4'],
+        ]);
+        self::assertSame('/bytedance/seedance-2.5/reference-to-video', $endpoint);
+        self::assertSame(['https://cdn.test/dance.mp4'], $payload['video_urls']);
+        self::assertArrayNotHasKey('task', $payload);
+
+        // The edit zone targeted but empty: nothing says editing, and no video goes.
+        [, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'Turn the sky to dusk',
+            'source_video_target' => 'media:video',
+        ]);
+        self::assertArrayNotHasKey('task', $payload);
+        self::assertArrayNotHasKey('video_urls', $payload);
+    }
+
+    public function testMiniMaxH3RoutesReferencesToReferenceToVideo(): void
+    {
+        // 09/11: Hailuo H3 and H3 Max take pictures, clips and sounds on their reference-to-video endpoint.
+        foreach (['minimax/h3', 'minimax/h3-max'] as $key) {
+            $card = $this->falAiCard($key);
+
+            [$endpoint, $payload] = $this->buildVideoPayload($card, [
+                'prompt' => 'The man of Image 1 dances like in Video 1 to Audio 1',
+                'reference_images' => ['https://cdn.test/man.png', 'https://cdn.test/hat.png'],
+                'reference_videos' => ['https://cdn.test/dance.mp4'],
+                'reference_audios' => ['https://cdn.test/beat.mp3'],
+            ]);
+
+            self::assertSame("/{$key}/reference-to-video", $endpoint);
+            self::assertSame(['https://cdn.test/man.png', 'https://cdn.test/hat.png'], $payload['reference_image_urls']);
+            self::assertSame(['https://cdn.test/dance.mp4'], $payload['reference_video_urls']);
+            self::assertSame(['https://cdn.test/beat.mp3'], $payload['reference_audio_urls']);
+            self::assertSame('The man of Image 1 dances like in Video 1 to Audio 1', $payload['prompt']);
+
+            // Each kind of reference alone also moves the call to reference-to-video.
+            $alone = [
+                'reference_images' => ['reference_image_urls', 'https://cdn.test/man.png'],
+                'reference_videos' => ['reference_video_urls', 'https://cdn.test/dance.mp4'],
+                'reference_audios' => ['reference_audio_urls', 'https://cdn.test/beat.mp3'],
+            ];
+            foreach ($alone as $param => [$field, $url]) {
+                [$endpoint, $payload] = $this->buildVideoPayload($card, ['prompt' => 'A parade', $param => [$url]]);
+                self::assertSame("/{$key}/reference-to-video", $endpoint, "{$key}: {$param} alone");
+                self::assertSame([$url], $payload[$field]);
+            }
+
+            [$endpoint, $payload] = $this->buildVideoPayload($card, ['prompt' => 'Dawn', 'frame_urls' => ['https://cdn.test/start.png']]);
+            self::assertSame("/{$key}/image-to-video", $endpoint);
+            self::assertArrayNotHasKey('reference_image_urls', $payload);
+
+            // A prompt alone still goes to text-to-video, with no reference field.
+            [$endpoint, $payload] = $this->buildVideoPayload($card, ['prompt' => 'A parade at dawn']);
+            self::assertSame("/{$key}/text-to-video", $endpoint);
+            self::assertSame('A parade at dawn', $payload['prompt']);
+            foreach (['reference_image_urls', 'reference_video_urls', 'reference_audio_urls'] as $field) {
+                self::assertArrayNotHasKey($field, $payload);
+            }
+        }
+
+        // H3 Max's reference endpoint keeps a start and an end frame next to the references.
+        [$endpoint, $payload] = $this->buildVideoPayload($this->falAiCard('minimax/h3-max'), [
+            'prompt' => 'Image 1 walks from dawn to dusk',
+            'frame_urls' => ['https://cdn.test/dawn.png', 'https://cdn.test/dusk.png'],
+            'reference_images' => ['https://cdn.test/man.png'],
+        ]);
+
+        self::assertSame('/minimax/h3-max/reference-to-video', $endpoint);
+        self::assertSame('https://cdn.test/dawn.png', $payload['image_url']);
+        self::assertSame('https://cdn.test/dusk.png', $payload['end_image_url']);
+        self::assertSame(['https://cdn.test/man.png'], $payload['reference_image_urls']);
+    }
+
+    public function testMiniMaxH3RefusesWhatItsReferenceEndpointCannotTake(): void
+    {
+        $images = array_map(fn (int $i) => "https://cdn.test/ref-{$i}.png", range(1, 9));
+        $videos = ['https://cdn.test/a.mp4', 'https://cdn.test/b.mp4', 'https://cdn.test/c.mp4'];
+
+        // Nine pictures and three clips fit; one sound more passes the 12 files fal takes in all.
+        [$endpoint] = $this->buildVideoPayload($this->falAiCard('minimax/h3'), [
+            'prompt' => 'A parade',
+            'reference_images' => $images,
+            'reference_videos' => $videos,
+        ]);
+        self::assertSame('/minimax/h3/reference-to-video', $endpoint);
+
+        try {
+            $this->buildVideoPayload($this->falAiCard('minimax/h3-max'), [
+                'prompt' => 'A parade',
+                'reference_images' => $images,
+                'reference_videos' => $videos,
+                'reference_audios' => ['https://cdn.test/beat.mp3'],
+            ]);
+            self::fail('Thirteen references were accepted.');
+        } catch (DomainException $e) {
+            self::assertStringContainsString('12', $e->getMessage());
+        }
+
+        // H3's reference endpoint has no start frame: fal would drop it without a word.
+        $this->expectException(DomainException::class);
+        $this->buildVideoPayload($this->falAiCard('minimax/h3'), [
+            'prompt' => 'Image 1 at dawn',
+            'frame_urls' => ['https://cdn.test/dawn.png'],
+            'reference_images' => ['https://cdn.test/man.png'],
+        ]);
+    }
+
+    public function testTwoReferenceVideosKeepTheirTagsAndTheirUploadOrder(): void
+    {
+        // #442: the bar tags the videos @Video1, @Video2 in upload order; the server must keep that order.
+        foreach (['bytedance/seedance-2.5', 'kling/v4'] as $model) {
+            $card = $this->falAiCard($model);
+
+            $videos = ['https://cdn.test/first.mp4', 'https://cdn.test/second.mp4'];
+            [, $payload] = $this->buildVideoPayload($card, [
+                'prompt' => 'Take the pose of @video2 and the pace of #video1',
+                'reference_videos' => $videos,
+            ]);
+
+            self::assertSame($videos, $payload['video_urls'], $model);
+            self::assertSame('Take the pose of @Video2 and the pace of @Video1', $payload['prompt'], $model);
+        }
+    }
+
+    public function testUploadedReferenceVideosLeaveInTheOrderTheStudioSentThem(): void
+    {
+        // #442 audit: the Studio sends files (media_reference_videos[]), not URLs; @Video1 is the first file.
+        foreach (['bytedance/seedance-2.5', 'kling/v4'] as $model) {
+            $client = $this->createMock(FalAiClient::class);
+            $client->method('uploadFileToCdn')->willReturnCallback(
+                static fn (string $contents): string => 'https://fal.cdn.test/' . substr($contents, -5) . '.mp4',
+            );
+
+            [, $payload] = $this->buildVideoPayload($this->falAiCard($model), [
+                'prompt' => 'The pose of @video2, the pace of @video1',
+                'media_reference_videos' => [
+                    $this->uploadedVideo('first.mp4', 'first'),
+                    $this->uploadedVideo('second.mp4', 'secnd'),
+                ],
+            ], client: $client);
+
+            self::assertSame(
+                ['https://fal.cdn.test/first.mp4', 'https://fal.cdn.test/secnd.mp4'],
+                $payload['video_urls'],
+                $model,
+            );
+            self::assertSame('The pose of @Video2, the pace of @Video1', $payload['prompt'], $model);
+        }
+    }
+
+    public function testALibrarySourceVideoAimedAtTheReferenceZoneLeavesFirst(): void
+    {
+        // #442 audit: the server puts a source video first. The Studio never keeps one on
+        // Seedance 2.5 / Kling 4.0 (tests/js/video-reference-tags.test.js), so @Video1 there is
+        // always the first file; an API client that sends a source makes it @Video1.
+        [, $payload] = $this->buildVideoPayload($this->falAiCard('bytedance/seedance-2.5'), [
+            'prompt' => 'Mix @video1 and @video2',
+            'source_video_id' => 'library-video',
+            'source_video_url' => 'https://cdn.test/library.mp4',
+            'source_video_target' => 'media:reference_videos',
+            'reference_videos' => ['https://cdn.test/first.mp4'],
+        ]);
+
+        self::assertSame(['https://cdn.test/library.mp4', 'https://cdn.test/first.mp4'], $payload['video_urls']);
+        self::assertSame('Mix @Video1 and @Video2', $payload['prompt']);
     }
 
     public function testAMusicInSectionsIsSentAsItsPlanAndPricedByItsLength(): void
@@ -1195,12 +1577,17 @@ final class FalAiPayloadBuilderTest extends TestCase
 
         $calc = $this->createMock(CostCalculator::class);
         $calc->method('estimate')->willReturn($estimate);
+        $calc->method('referenceExtra')->willReturn(new CreditCount(0));
 
         $workspace = $this->createMock(WorkspaceEntity::class);
         $workspace->method('hasSufficientCredit')->willReturn(true);
         $workspace->expects(self::once())->method('allocate')->with($estimate);
 
+        [$params, $inputUrls] = $this->mediaInputsAsUploads($card, ['video' => 'https://cdn.test/source.mp4']);
         $client = $this->createMock(FalAiClient::class);
+        $client->method('uploadFileToCdn')->willReturnCallback(static function () use (&$inputUrls): string {
+            return array_shift($inputUrls);
+        });
         $client
             ->expects(self::once())
             ->method('sendRequest')
@@ -1229,10 +1616,58 @@ final class FalAiPayloadBuilderTest extends TestCase
             $workspace,
             $this->createMock(UserEntity::class),
             new Model('fal-ai/topaz/upscale/video'),
-            ['video' => 'https://cdn.test/source.mp4']
+            $params
         );
 
         self::assertSame(State::QUEUED, $entity->getState());
+    }
+
+    public function testTooManyFramesIsRefusedBeforeAnyCreditIsReserved(): void
+    {
+        $card = $this->falAiCard('fal-ai/veo3.1/fast');
+
+        $registry = $this->createMock(ModelRegistry::class);
+        $registry->method('offsetGet')->with('directory')->willReturn([
+            ['key' => 'falai', 'models' => [$card]],
+        ]);
+
+        $billing = $this->createMock(\Billing\Domain\Services\BillingService::class);
+        $billing->expects(self::never())->method('reserve');
+        $workspace = $this->createMock(WorkspaceEntity::class);
+        $workspace->expects(self::never())->method('allocate');
+        $em = $this->createMock(EntityManagerInterface::class);
+        $em->expects(self::never())->method('flush');
+        $client = $this->createMock(FalAiClient::class);
+        $client->expects(self::never())->method('sendRequest');
+        $cdn = $this->createMock(CdnInterface::class);
+        $cdn->expects(self::never())->method('write');
+
+        $service = new VideoService(
+            $client,
+            new Helper('example.test', '1'),
+            $this->createMock(CostCalculator::class),
+            $registry,
+            $cdn,
+            $em,
+            $this->createMock(KlingVoiceService::class),
+            $billing,
+        );
+
+        try {
+            $service->generateVideo(
+                $workspace,
+                $this->createMock(UserEntity::class),
+                new Model('fal-ai/veo3.1/fast'),
+                [
+                    'prompt' => 'A slow dolly in',
+                    'frames' => array_map(fn (int $n) => $this->uploadedFile("{$n}.png"), range(1, 11)),
+                ]
+            );
+            self::fail('Eleven images on a ten-image model must be refused.');
+        } catch (\Ai\Domain\Exceptions\FrameLimitExceededException $error) {
+            self::assertSame(11, $error->sent);
+            self::assertSame(10, $error->limit);
+        }
     }
 
     public function testBuildsKlingV3StartAndEndFramePayload(): void
@@ -1540,6 +1975,167 @@ final class FalAiPayloadBuilderTest extends TestCase
         ], $payload['elements']);
     }
 
+    public function testKlingO34kSendsItsReferencesToItsReferenceEndpoint(): void
+    {
+        $card = $this->falAiCard('fal-ai/kling-video/o3/4k');
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'Make a brand film with these references',
+            'references' => [
+                'https://cdn.test/ref-a.png',
+                'https://cdn.test/ref-b.png',
+            ],
+            // O3 4K has no "elements" advanced option: a typed elements list is not sent.
+            'elements' => '[{"frontal_image_url":"https://cdn.test/hero.png"}]',
+        ]);
+
+        self::assertSame('/fal-ai/kling-video/o3/4k/reference-to-video', $endpoint);
+        self::assertSame([
+            'https://cdn.test/ref-a.png',
+            'https://cdn.test/ref-b.png',
+        ], $payload['image_urls']);
+        self::assertArrayNotHasKey('image_url', $payload);
+        self::assertArrayNotHasKey('elements', $payload);
+    }
+
+    public function testKlingO34kKeepsItsStartFrameWhenReferencesGoToTheReferenceEndpoint(): void
+    {
+        $card = $this->falAiCard('fal-ai/kling-video/o3/4k');
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'From this shot to that one, with the hero',
+            'frame_urls' => ['https://cdn.test/start.png', 'https://cdn.test/end.png'],
+            'references' => ['https://cdn.test/hero.png'],
+        ]);
+
+        // fal's o3/4k reference-to-video names the start start_image_url (checked 26/11): image_url would be dropped.
+        self::assertSame('/fal-ai/kling-video/o3/4k/reference-to-video', $endpoint);
+        self::assertSame('https://cdn.test/start.png', $payload['start_image_url']);
+        self::assertSame('https://cdn.test/end.png', $payload['end_image_url']);
+        self::assertSame(['https://cdn.test/hero.png'], $payload['image_urls']);
+        self::assertArrayNotHasKey('image_url', $payload);
+    }
+
+    public function testKlingO34kTakesTaggedPicturesAsReferencesAndTwoPlainOnesAsFrames(): void
+    {
+        $card = $this->falAiCard('fal-ai/kling-video/o3/4k');
+        $frames = [
+            'https://cdn.test/hero.png',
+            'https://cdn.test/set.png',
+            'https://cdn.test/prop.png',
+        ];
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'Put #image1 in @image2 holding @IMAGE3',
+            'frame_urls' => $frames,
+        ]);
+
+        self::assertSame('/fal-ai/kling-video/o3/4k/reference-to-video', $endpoint);
+        self::assertSame('Put @Image1 in @Image2 holding @Image3', $payload['prompt']);
+        self::assertSame($frames, $payload['image_urls']);
+        self::assertArrayNotHasKey('image_url', $payload);
+        self::assertArrayNotHasKey('elements', $payload);
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'Make @element1 walk through the set',
+            'frame_urls' => $frames,
+        ]);
+
+        self::assertSame('/fal-ai/kling-video/o3/4k/reference-to-video', $endpoint);
+        self::assertSame($frames, $payload['image_urls']);
+        self::assertSame(
+            array_map(
+                static fn(string $url): array => [
+                    'frontal_image_url' => $url,
+                    'reference_image_urls' => [$url],
+                ],
+                $frames
+            ),
+            $payload['elements']
+        );
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'Animate this shot',
+            'frame_urls' => [$frames[0], $frames[1]],
+        ]);
+
+        self::assertSame('/fal-ai/kling-video/o3/4k/image-to-video', $endpoint);
+        // The whole body: fal's o3/4k image-to-video takes image_url and
+        // end_image_url, nothing named start_image_url, tail_image_url or image_urls.
+        self::assertSame([
+            'prompt' => 'Animate this shot',
+            'image_url' => $frames[0],
+            'end_image_url' => $frames[1],
+        ], $payload);
+    }
+
+    public function testKlingV34kSendsPicturesBeyondItsFramesAsElements(): void
+    {
+        $card = $this->falAiCard('fal-ai/kling-video/v3/4k');
+        $frames = [
+            'https://cdn.test/start.png',
+            'https://cdn.test/end.png',
+            'https://cdn.test/subject.png',
+            'https://cdn.test/prop.png',
+        ];
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'Move #image1 towards @ELEMENT2',
+            'frame_urls' => $frames,
+        ]);
+
+        self::assertSame('/fal-ai/kling-video/v3/4k/image-to-video', $endpoint);
+        self::assertSame('Move @Element1 towards @Element2', $payload['prompt']);
+        self::assertSame($frames[0], $payload['start_image_url']);
+        self::assertSame(
+            array_map(
+                static fn(string $url): array => [
+                    'frontal_image_url' => $url,
+                    'reference_image_urls' => [$url],
+                ],
+                $frames
+            ),
+            $payload['elements']
+        );
+
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'A cinematic reveal',
+            'frame_urls' => [$frames[0], $frames[1]],
+        ]);
+
+        self::assertSame('/fal-ai/kling-video/v3/4k/image-to-video', $endpoint);
+        // The whole body: two plain pictures are the start and end frames, under
+        // the names fal's v3/4k schema gives them, and no elements.
+        self::assertSame([
+            'prompt' => 'A cinematic reveal',
+            'start_image_url' => $frames[0],
+            'end_image_url' => $frames[1],
+        ], $payload);
+
+        // A caller that asks for start and end frames explicitly (a mission's
+        // frame_type) keeps the first two as frames: only the pictures after
+        // them become elements.
+        [$endpoint, $payload] = $this->buildVideoPayload($card, [
+            'prompt' => 'A cinematic reveal',
+            'frame_type' => 'start_end',
+            'frame_urls' => $frames,
+        ]);
+
+        self::assertSame('/fal-ai/kling-video/v3/4k/image-to-video', $endpoint);
+        self::assertSame($frames[0], $payload['start_image_url']);
+        self::assertSame($frames[1], $payload['end_image_url']);
+        self::assertSame(
+            array_map(
+                static fn(string $url): array => [
+                    'frontal_image_url' => $url,
+                    'reference_image_urls' => [$url],
+                ],
+                [$frames[2], $frames[3]]
+            ),
+            $payload['elements']
+        );
+    }
+
     public function testRoutesKling4ToTheEndpointItsInputsNeed(): void
     {
         // 21/10 : Kling 4.0, quatre points d'accès chez fal, la durée en nombre entier.
@@ -1750,7 +2346,8 @@ final class FalAiPayloadBuilderTest extends TestCase
             $params[$key] = $this->representativeFalAiJsonParamValue($key, $param);
         }
 
-        if (isset($config['frames'])) {
+        // A model that takes key frames or references, never both (Hailuo H3), is sent its references only.
+        if (isset($config['frames']) && !($config['frames']['excludes_media_inputs'] ?? false)) {
             $limit = max(1, min(2, (int) ($config['frames']['limit'] ?? 1)));
             $params['frame_urls'] = [];
 
@@ -1936,6 +2533,8 @@ final class FalAiPayloadBuilderTest extends TestCase
         $firstCandidates = array_values(array_unique(array_filter([
             $frames['first_field'] ?? null,
             $frames['field'] ?? null,
+            // The start frame's name on the reference endpoint (Kling O3 4K: start_image_url).
+            $frames['reference_image_field'] ?? null,
             'image_url',
             'first_frame_url',
         ])));
@@ -1990,12 +2589,20 @@ final class FalAiPayloadBuilderTest extends TestCase
     ): array {
         $client = $this->createMock(FalAiClient::class);
         $uploadNumber = 0;
+        [$params, $inputUrls] = $this->mediaInputsAsUploads($card, $params);
+        if ($inputUrls !== []) {
+            $workspace ??= $this->createMock(WorkspaceEntity::class);
+            $user ??= $this->createMock(UserEntity::class);
+        }
         $client->method('uploadFileToCdn')->willReturnCallback(
             static function (
                 string $contents,
                 string $filename,
                 string $contentType,
-            ) use (&$uploadNumber): string {
+            ) use (&$uploadNumber, &$inputUrls): string {
+                if ($inputUrls !== []) {
+                    return array_shift($inputUrls);
+                }
                 $uploadNumber++;
                 return sprintf(
                     'https://fal.cdn.test/%d-%s',
@@ -2027,6 +2634,152 @@ final class FalAiPayloadBuilderTest extends TestCase
             $workspace,
             $user,
         );
+    }
+
+    public function testWan30RoutesReferencesToReferenceToVideo(): void
+    {
+        // 10/11: Wan 3.0 and Wan 3.0 Prime take pictures, clips and sounds on their reference-to-video endpoint.
+        foreach (['alibaba/wan-3.0', 'alibaba/wan-3.0-prime'] as $key) {
+            $card = $this->falAiCard($key);
+
+            [$endpoint, $payload] = $this->buildVideoPayload($card, [
+                'prompt' => 'The man of Image 1 dances like in Video 1 to Audio 1',
+                'reference_images' => ['https://cdn.test/man.png', 'https://cdn.test/hat.png'],
+                'reference_videos' => ['https://cdn.test/dance.mp4'],
+                'reference_audios' => ['https://cdn.test/beat.mp3'],
+            ]);
+
+            self::assertSame("/{$key}/reference-to-video", $endpoint);
+            $pictures = ['https://cdn.test/man.png', 'https://cdn.test/hat.png'];
+            self::assertSame($pictures, $payload['reference_image_urls']);
+            self::assertSame(['https://cdn.test/dance.mp4'], $payload['reference_video_urls']);
+            self::assertSame(['https://cdn.test/beat.mp3'], $payload['reference_audio_urls']);
+            self::assertSame('The man of Image 1 dances like in Video 1 to Audio 1', $payload['prompt']);
+            self::assertArrayNotHasKey('start_image_url', $payload);
+
+            // Each kind of reference alone also moves the call to reference-to-video.
+            $alone = [
+                'reference_images' => ['reference_image_urls', 'https://cdn.test/man.png'],
+                'reference_videos' => ['reference_video_urls', 'https://cdn.test/dance.mp4'],
+                'reference_audios' => ['reference_audio_urls', 'https://cdn.test/beat.mp3'],
+            ];
+            foreach ($alone as $param => [$field, $url]) {
+                [$endpoint, $payload] = $this->buildVideoPayload($card, ['prompt' => 'A parade', $param => [$url]]);
+                self::assertSame("/{$key}/reference-to-video", $endpoint, "{$key}: {$param} alone");
+                self::assertSame([$url], $payload[$field], "{$key}: {$param} alone");
+            }
+
+            // Fal takes ten pictures, five clips and five sounds: that many are sent, no more.
+            $images = array_map(fn (int $i) => "https://cdn.test/ref-{$i}.png", range(1, 11));
+            $videos = array_map(fn (int $i) => "https://cdn.test/clip-{$i}.mp4", range(1, 6));
+            $audios = array_map(fn (int $i) => "https://cdn.test/beat-{$i}.mp3", range(1, 6));
+            [, $payload] = $this->buildVideoPayload($card, [
+                'prompt' => 'A parade',
+                'reference_images' => $images,
+                'reference_videos' => $videos,
+                'reference_audios' => $audios,
+            ]);
+            self::assertSame(array_slice($images, 0, 10), $payload['reference_image_urls']);
+            self::assertSame(array_slice($videos, 0, 5), $payload['reference_video_urls']);
+            self::assertSame(array_slice($audios, 0, 5), $payload['reference_audio_urls']);
+
+            // Key frames keep their image-to-video endpoint and fields.
+            [$endpoint, $payload] = $this->buildVideoPayload($card, [
+                'prompt' => 'From dawn to dusk',
+                'frame_urls' => ['https://cdn.test/dawn.png', 'https://cdn.test/dusk.png'],
+            ]);
+            self::assertSame("/{$key}/image-to-video", $endpoint);
+            self::assertSame('https://cdn.test/dawn.png', $payload['start_image_url']);
+            self::assertSame('https://cdn.test/dusk.png', $payload['end_image_url']);
+            self::assertArrayNotHasKey('reference_image_urls', $payload);
+
+            // A prompt alone still goes to text-to-video, with no reference field.
+            [$endpoint, $payload] = $this->buildVideoPayload($card, ['prompt' => 'A parade at dawn']);
+            self::assertSame("/{$key}/text-to-video", $endpoint);
+            foreach (['reference_image_urls', 'reference_video_urls', 'reference_audio_urls'] as $field) {
+                self::assertArrayNotHasKey($field, $payload);
+            }
+        }
+    }
+
+    public function testWan30RefusesAKeyFrameNextToReferences(): void
+    {
+        // Wan 3.0's reference-to-video has no start or end frame: fal would drop it without a word.
+        foreach (['alibaba/wan-3.0', 'alibaba/wan-3.0-prime'] as $key) {
+            try {
+                $this->buildVideoPayload($this->falAiCard($key), [
+                    'prompt' => 'Image 1 at dawn',
+                    'frame_urls' => ['https://cdn.test/dawn.png'],
+                    'reference_videos' => ['https://cdn.test/dance.mp4'],
+                ]);
+                self::fail("{$key}: a key frame was sent next to a reference video.");
+            } catch (DomainException $e) {
+                self::assertStringContainsString('key frames', $e->getMessage());
+            }
+        }
+    }
+
+    public function testWan30UploadsReferenceClipsAndSoundsOfTheTypesItTakes(): void
+    {
+        // The studio sends files, not addresses: each goes up to fal's storage only when its card takes its type.
+        $clip = $this->mp4Fixture();
+        $sound = $this->wavFixture();
+        foreach (['alibaba/wan-3.0', 'alibaba/wan-3.0-prime'] as $key) {
+            $card = $this->falAiCard($key);
+            $client = $this->createMock(FalAiClient::class);
+            $client->expects(self::exactly(2))
+                ->method('uploadFileToCdn')
+                ->willReturnCallback(
+                    static fn (string $contents, string $filename, string $type): string => match ($type) {
+                        'video/mp4' => $contents === $clip ? 'https://fal.cdn.test/dance.mp4' : 'wrong',
+                        'audio/wav' => $contents === $sound ? 'https://fal.cdn.test/beat.wav' : 'wrong',
+                        default => 'wrong',
+                    }
+                );
+
+            [$endpoint, $payload] = $this->buildVideoPayload($card, [
+                'prompt' => 'Dance like in Video 1 to Audio 1',
+                'media_reference_videos' => [$this->uploadedMedia('dance.mp4', $clip, 'video/mp4')],
+                'media_reference_audios' => [$this->uploadedMedia('beat.wav', $sound, 'audio/wav')],
+            ], null, null, null, $client);
+
+            self::assertSame("/{$key}/reference-to-video", $endpoint);
+            self::assertSame(['https://fal.cdn.test/dance.mp4'], $payload['reference_video_urls']);
+            self::assertSame(['https://fal.cdn.test/beat.wav'], $payload['reference_audio_urls']);
+
+            // A clip dropped among the sounds, or a sound among the clips, is refused.
+            $wrongPlace = [
+                'media_reference_audios' => $this->uploadedMedia('dance.mp4', $clip, 'video/mp4'),
+                'media_reference_videos' => $this->uploadedMedia('beat.wav', $sound, 'audio/wav'),
+            ];
+            foreach ($wrongPlace as $param => $file) {
+                try {
+                    $this->buildVideoPayload($card, ['prompt' => 'A parade', $param => [$file]]);
+                    self::fail("{$key}: {$param} took a file of the wrong type.");
+                } catch (DomainException $e) {
+                    self::assertSame('This file type isn’t allowed.', $e->getMessage(), "{$key}: {$param}");
+                }
+            }
+        }
+    }
+
+    private function uploadedMedia(string $filename, string $contents, string $type): UploadedFileInterface
+    {
+        return new UploadedFile(
+            (new StreamFactory())->createStream($contents),
+            strlen($contents),
+            UPLOAD_ERR_OK,
+            $filename,
+            $type,
+        );
+    }
+
+    private function wavFixture(): string
+    {
+        $format = pack('vvVVvv', 1, 1, 8000, 16000, 2, 16);
+        $payload = 'WAVE' . 'fmt ' . pack('V', strlen($format)) . $format . 'data' . pack('V', 2) . "\x00\x00";
+
+        return 'RIFF' . pack('V', strlen($payload)) . $payload;
     }
 
     /**
@@ -2063,8 +2816,17 @@ final class FalAiPayloadBuilderTest extends TestCase
         ?UserEntity $user = null,
         ?FalAiClient $client = null,
     ): array {
+        $client ??= $this->createMock(FalAiClient::class);
+        [$params, $inputUrls] = $this->mediaInputsAsUploads($card, $params);
+        if ($inputUrls !== []) {
+            $client->method('uploadFileToCdn')->willReturnCallback(
+                static function () use (&$inputUrls): string {
+                    return array_shift($inputUrls);
+                }
+            );
+        }
         $service = new VideoService(
-            $client ?? $this->createMock(FalAiClient::class),
+            $client,
             new Helper('example.test', '1'),
             $this->createMock(CostCalculator::class),
             $this->createMock(ModelRegistry::class),
@@ -2105,6 +2867,86 @@ final class FalAiPayloadBuilderTest extends TestCase
                 new WebResearchUrlGuard($resolver),
             ),
             true,
+        );
+    }
+
+    /**
+     * A media input reaches the provider as an upload (`media_<key>`), never as a
+     * URL on the input key (R-A1). Fixtures state the file they mean by its URL;
+     * this sends it the real way: one tiny valid file per URL, and the fal client
+     * answers each upload with the URL the fixture named, in the order the
+     * service uploads them (the card's media inputs).
+     *
+     * @return array{0:array<string,mixed>,1:list<string>} params, URLs in upload order
+     */
+    private function mediaInputsAsUploads(array $card, array $params): array
+    {
+        $urls = [];
+        foreach ($card['config']['media_inputs'] ?? [] as $input) {
+            $key = (string) ($input['key'] ?? $input['field'] ?? '');
+            $value = $params[$key] ?? null;
+            $list = is_array($value) ? $value : [$value];
+            if ($key === '' || $list === [] || array_filter($list, fn($v) => !is_string($v) || !str_starts_with($v, 'http')) !== []) {
+                continue;
+            }
+
+            unset($params[$key]);
+            foreach ($list as $index => $url) {
+                // The service uploads no file past the input's limit: answering one would shift the next input's URLs.
+                if ($index < (int) ($input['limit'] ?? 1)) {
+                    $urls[] = $url;
+                }
+                $params['media_' . $key][] = $this->mediaUpload($url, $input);
+            }
+        }
+
+        return [$params, $urls];
+    }
+
+    private function mediaUpload(string $url, array $input): UploadedFileInterface
+    {
+        $extension = strtolower(pathinfo((string) parse_url($url, PHP_URL_PATH), PATHINFO_EXTENSION));
+        $kind = match ($extension) {
+            'mp4', 'mov', 'webm' => 'video',
+            'mp3', 'wav' => 'audio',
+            default => 'image',
+        };
+        // The fixture URL's extension is only a hint: the input's own accepted types win.
+        $accepted = array_values(array_filter((array) ($input['mime'] ?? []), 'is_string'));
+        if ($accepted !== [] && array_filter($accepted, fn($m) => str_starts_with($m, $kind . '/')) === []) {
+            $kind = explode('/', $accepted[0])[0];
+        }
+        [$contents, $type, $name] = match ($kind) {
+            'video' => [$this->mp4Fixture(), 'video/mp4', 'input.mp4'],
+            'audio' => [pack('A4VA4', 'RIFF', 4, 'WAVE'), 'audio/wav', 'input.wav'],
+            default => [$this->pngFixture(), 'image/png', 'input.png'],
+        };
+        $allowed = (array) ($input['mime'] ?? []);
+        if ($allowed !== [] && !in_array($type, $allowed, true)) {
+            $type = array_values(array_filter($allowed, fn($m) => str_starts_with((string) $m, $kind . '/')))[0] ?? $type;
+        }
+
+        return new UploadedFile(
+            (new StreamFactory())->createStream($contents),
+            strlen($contents),
+            UPLOAD_ERR_OK,
+            $name,
+            $type,
+        );
+    }
+
+    private function uploadedVideo(string $filename, string $tail): UploadedFileInterface
+    {
+        // The mp4 fixture with the marker inside its mdat box, so each upload is told apart.
+        $contents = pack('N', 20) . 'ftypisom' . pack('N', 0) . 'isom'
+            . pack('N', 8 + strlen($tail)) . 'mdat' . $tail;
+
+        return new UploadedFile(
+            (new StreamFactory())->createStream($contents),
+            strlen($contents),
+            UPLOAD_ERR_OK,
+            $filename,
+            'video/mp4',
         );
     }
 

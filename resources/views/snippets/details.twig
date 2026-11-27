@@ -75,7 +75,14 @@
 					   display:none whenever another pane is showing. Tool
 					   templates render it at top level. #}
 					{% if library_item %}
-						{% include "/snippets/audience.twig" with {ref: ref, with_modal: false} %}
+						{# Its own x-if (11/11): the chip is a second x-model/x-modelable
+						   component, and its start-up reads and deferred write would
+						   otherwise be recorded on the x-if above. That pushes the x-if
+						   behind its own children, so clearing the item ran every binding
+						   here on null before the x-if removed them. #}
+						<template x-if="item">
+							{% include "/snippets/audience.twig" with {ref: ref, with_modal: false} %}
+						</template>
 					{% endif %}
 				</div>
 
