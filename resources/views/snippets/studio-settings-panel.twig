@@ -1,9 +1,10 @@
 {#
 	The bar's settings (#652), after new-portia's floating settings button:
-	one chip that sums the settings up in a line (« 16:9 · 1K · 1× »: the
-	chosen values, the unset essentials named and greyed), and a panel
-	anchored on the bar that holds every setting, the essential pickers
-	first, then the rest of the options (studio-options-fields.twig).
+	the chosen values in plain text (« 1080p  16:9  5s »), no frame and no
+	icon, as a chat composer shows its options; « Options » while nothing is
+	chosen. A click opens a panel anchored on the bar that holds every
+	setting, the essential pickers first, then the rest of the options
+	(studio-options-fields.twig).
 
 	The chips the pickers were, and the « More options » window, leave the
 	Studios' bar: the row can no longer overflow, whatever the model and the
@@ -13,7 +14,6 @@
 	Takes:
 	  references  true to list the reference zones (referenceSlots())
 	  cinema      true for the cinema section (cinemaBindings())
-	  chip_class  the bar's chip classes
 
 	Expects modelParamBindings(): settingsPanelOpen, settingsPanelOutside(),
 	settingsSummary(), settingsSummaryLabel(), settingsBeyondSummary(); and
@@ -46,15 +46,13 @@
 		</template>
 	</div>
 
-	<button type="button" class="{{ chip_class }} relative max-w-[20rem]" @click="settingsPanelOpen ? closeStudioSettings() : openStudioSettings()" aria-haspopup="dialog" :aria-expanded="settingsPanelOpen ? 'true' : 'false'" :aria-label="settingsSummaryLabel()" x-ref="settingsChip" data-testid="studio-settings-chip">
-		<i class="text-base ti ti-adjustments-horizontal"></i>
-		<span class="flex gap-1 items-center min-w-0 truncate">
-			<template x-for="(part, index) in settingsSummary()" :key="part.key">
-				<span class="flex gap-1 items-center min-w-0">
-					<span class="text-content-dimmed" x-show="index > 0" aria-hidden="true">·</span>
-					<span class="truncate" :class="part.set ? 'text-content' : 'text-content-dimmed'" x-text="part.text" :data-settings-part="part.key"></span>
-				</span>
+	{# Plain text, as a chat composer shows its options (Sana, 27/11): the values only, dimmed, brighter on hover or open. #}
+	<button type="button" class="flex relative gap-2 items-center px-1.5 h-8 max-w-[20rem] text-xs rounded-lg text-content-dimmed hover:text-content peer-data-open:text-content" @click="settingsPanelOpen ? closeStudioSettings() : openStudioSettings()" aria-haspopup="dialog" :aria-expanded="settingsPanelOpen ? 'true' : 'false'" :aria-label="settingsSummaryLabel()" x-ref="settingsChip" data-testid="studio-settings-chip">
+		<span class="flex gap-2 items-center min-w-0 truncate">
+			<template x-for="part in settingsSummary()" :key="part.key">
+				<span class="truncate" x-text="part.text" :data-settings-part="part.key"></span>
 			</template>
+			<span x-show="!settingsSummary().length" data-settings-empty>{{ p__('heading', 'Options') }}</span>
 		</span>
 		<i class="text-xs ti ti-chevron-down"></i>
 

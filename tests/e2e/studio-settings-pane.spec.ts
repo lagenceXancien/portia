@@ -48,7 +48,7 @@ async function expectNoPane(page: Page) {
     await expect(page.getByRole('menuitemcheckbox', { name: /Workshop mode|Setup|Réglages|Mode atelier/ })).toHaveCount(0);
 }
 
-/** The settings chip of the bar (#652): one chip for every picker, its parts keyed by setting. */
+/** The settings of the bar (#652): one plain-text button, a part per chosen value keyed by setting (none until chosen). */
 async function chips(page: Page) {
     const keys = await page.evaluate(`${data}.quickParamsList.map(f => f.key)`) as string[];
     const result: Record<string, ReturnType<Page['locator']>> = {};
@@ -92,6 +92,7 @@ async function pickFirst(page: Page, key: string, part: ReturnType<Page['locator
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
     await expect.poll(() => page.evaluate(`${data}.params[${JSON.stringify(key)}]`)).toBe(option.value);
+    await expect(part).toBeVisible();
     await expect(part).not.toHaveText(name);
     return String(option.value);
 }
@@ -178,9 +179,6 @@ test.describe.serial('studio settings pane removed', () => {
             // The bench's image model offers a format and a resolution: both in the bar, nothing to open.
             const bar = await chips(page);
             expect(Object.keys(bar), 'the essential pickers').toEqual(['aspect_ratio', 'resolution']);
-            for (const [index, [key, chip]] of Object.entries(bar).entries()) {
-                await expectInView(page, chip, { width, height }, `the ${key} chip (${name})`, name === 'desktop');
-            }
 
             // The settings: one chip, a panel anchored on the bar with every picker and the rest (#652).
             const more = page.getByTestId('studio-settings-chip');
@@ -206,6 +204,7 @@ test.describe.serial('studio settings pane removed', () => {
             const chosen: Record<string, string> = {};
             for (const [key, chip] of Object.entries(bar)) {
                 chosen[key] = await pickFirst(page, key, chip);
+                await expectInView(page, chip, { width, height }, `the ${key} value (${name})`, name === 'desktop');
             }
             await typePrompt(page, 'A perfume bottle on black sand');
             await page.evaluate(`Alpine.store('workspace').total_credit_count = 1000000`);
@@ -250,14 +249,12 @@ test.describe.serial('studio settings pane removed', () => {
             await page.screenshot({ path: path.join(outputDir, `03-video-${name}.png`) });
             const bar = await chips(page);
             expect(Object.keys(bar)).toEqual(expected);
-            for (const [index, [key, chip]] of Object.entries(bar).entries()) {
-                await expectInView(page, chip, { width, height }, `the ${key} chip (${name})`, name === 'desktop');
-            }
             await expectInView(page, page.getByTestId('studio-settings-chip'), { width, height }, `the settings chip (${name})`, name === 'desktop');
 
             const chosen: Record<string, string> = {};
             for (const [key, chip] of Object.entries(bar)) {
                 chosen[key] = await pickFirst(page, key, chip);
+                await expectInView(page, chip, { width, height }, `the ${key} value (${name})`, name === 'desktop');
             }
             await typePrompt(page, 'Colored circles slowly floating');
             await page.evaluate(`Alpine.store('workspace').total_credit_count = 1000000`);

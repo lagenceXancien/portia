@@ -83,12 +83,13 @@ test.describe.serial('studio plus menu', () => {
         expect(Math.max(...tops) - Math.min(...tops), `one line: ${tops.join(', ')}`).toBeLessThanOrEqual(4);
         await page.screenshot({ path: path.join(outputDir, '01-row-desktop.png') });
 
-        // The settings: one chip naming the unset essentials, a panel anchored on the bar with every picker (#652).
+        // The settings: plain text reading « Options » while nothing is chosen, a panel anchored on the bar (#652).
         const settings = bar(page).getByTestId('studio-settings-chip');
         const panel = page.getByTestId('studio-settings-panel');
         const firstKey = await page.evaluate(`${data}.quickParamsList[0].key`) as string;
         const firstName = await page.evaluate(`${data}.paramName(${data}.quickParamsList[0])`) as string;
-        await expect(settings.locator(`[data-settings-part="${firstKey}"]`)).toHaveText(firstName);
+        await expect(settings.locator('[data-settings-part]')).toHaveCount(0);
+        await expect(settings.locator('[data-settings-empty]')).toHaveText('Options');
         await expect(panel).toBeHidden();
         await settings.click();
         await expect(panel).toBeVisible();
@@ -105,6 +106,7 @@ test.describe.serial('studio plus menu', () => {
         await expect(panel).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(panel).toBeHidden();
+        await expect(settings.locator('[data-settings-empty]')).toBeHidden();
         const chipText = (await settings.locator(`[data-settings-part="${firstKey}"]`).textContent() || '').trim();
         expect(chipText.length, `short value in the chip: « ${chipText} »`).toBeLessThanOrEqual(longest.label.length);
         const topsAfter: number[] = [];

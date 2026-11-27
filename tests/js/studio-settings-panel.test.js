@@ -84,11 +84,12 @@ async function mount(model = 'bytedance/seedance-2.5') {
     };
 }
 
-const parts = () => [...document.querySelectorAll('[data-settings-part]')].map(node => [node.dataset.settingsPart, node.textContent.trim(), node.classList.contains('text-content')]);
+const parts = () => [...document.querySelectorAll('[data-settings-part]')].map(node => [node.dataset.settingsPart, node.textContent.trim()]);
+const empty = () => document.querySelector('[data-settings-empty]');
 const settle = () => new Promise(resolve => setTimeout(resolve, 60));
 
 describe('the bar\'s settings chip and panel', () => {
-    it('replaces the pickers: one chip naming the unset essentials and the count, no picker chip, no « More options »', async () => {
+    it('replaces the pickers: plain text reading « Options » while nothing is chosen, no picker chip, no « More options »', async () => {
         const { studio, chip } = await mount();
 
         expect(chip).not.toBeNull();
@@ -100,14 +101,17 @@ describe('the bar\'s settings chip and panel', () => {
         expect(document.querySelector('[data-testid="studio-settings-panel"]').getAttribute('role')).toBe('dialog');
         expect(document.querySelector('[data-testid="studio-settings-panel"]').getAttribute('aria-label')).toBe('Options');
         expect(chip.getAttribute('aria-haspopup')).toBe('dialog');
-        expect(chip.getAttribute('aria-label')).toMatch(/^Options · /);
+        expect(chip.getAttribute('aria-label')).toBe('Options');
+        // Plain text, as a chat composer shows its options: no frame, no icon.
+        expect(chip.className).not.toMatch(/border/);
+        expect(chip.querySelector('.ti-adjustments-horizontal')).toBeNull();
         expect(document.querySelector('[data-testid="studio-settings-panel"] [x-for="slot in referenceSlots()"]')).not.toBeNull();
         const names = studio.quickParamsList.map(f => f.key);
         expect(names).toEqual(['resolution', 'aspect_ratio', 'duration']);
-        expect(parts()).toEqual([
-            ...studio.quickParamsList.map(f => [f.key, studio.paramName(f), false]),
-            ['batch', '1×', false],
-        ]);
+        // Nothing chosen, the count at one: no value, the word « Options ».
+        expect(parts()).toEqual([]);
+        expect(empty().style.display).not.toBe('none');
+        expect(empty().textContent.trim()).toBe('Options');
     });
 
     it('reads the chosen values in short, and flags a setting chosen beyond them', async () => {
@@ -117,9 +121,11 @@ describe('the bar\'s settings chip and panel', () => {
         studio.batchTimes = 4;
         await Alpine.nextTick();
 
-        expect(parts().find(p => p[0] === 'aspect_ratio')).toEqual(['aspect_ratio', '16:9', true]);
-        expect(parts().find(p => p[0] === 'batch')).toEqual(['batch', '4×', true]);
-        expect(chip.getAttribute('aria-label')).toContain('16:9');
+        // The chosen values only, in the pickers' order, then the count; « Options » leaves.
+        expect(parts()).toEqual([['aspect_ratio', '16:9'], ['batch', '4×']]);
+        await settle();
+        expect(empty().style.display).toBe('none');
+        expect(chip.getAttribute('aria-label')).toBe('Options · 16:9 · 4×');
         expect(document.querySelector('[data-testid="studio-settings-dot"]')).toBeNull();
 
         // A setting the chip does not show (generate_audio): the dot.
@@ -161,7 +167,7 @@ describe('the bar\'s settings chip and panel', () => {
         option.click();
         await Alpine.nextTick();
         expect(studio.params.resolution).toBe('1080p');
-        expect(parts().find(p => p[0] === 'resolution')).toEqual(['resolution', '1080p', true]);
+        expect(parts().find(p => p[0] === 'resolution')).toEqual(['resolution', '1080p']);
 
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
