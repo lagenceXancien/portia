@@ -82,14 +82,17 @@ async function expectInView(page: Page, locator: ReturnType<Page['locator']>, { 
 /** The first choice of a setting, picked in the panel; returns the value sent. */
 async function pickFirst(page: Page, key: string, part: ReturnType<Page['locator']>) {
     const option = await page.evaluate(`${data}.paramOptions(${data}.quickParamsList.find(f => f.key === ${JSON.stringify(key)}))[0]`) as { value: string | number, label: string };
+    const name = await page.evaluate(`${data}.paramName(${data}.quickParamsList.find(f => f.key === ${JSON.stringify(key)}))`) as string;
     const panel = page.getByTestId('studio-settings-panel');
     await page.getByTestId('studio-settings-chip').click();
     await expect(panel).toBeVisible();
-    await panel.getByRole('button', { name: option.label, exact: true }).click();
+    // Within the field's own block: two fields may offer the same choice (« Auto »).
+    const block = panel.locator('div.flex-col', { has: page.locator('label > span').getByText(name, { exact: true }) }).last();
+    await block.getByRole('button', { name: option.label, exact: true }).click();
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
     await expect.poll(() => page.evaluate(`${data}.params[${JSON.stringify(key)}]`)).toBe(option.value);
-    await expect(part).not.toHaveText(await page.evaluate(`${data}.paramName(${data}.quickParamsList.find(f => f.key === ${JSON.stringify(key)}))`) as string);
+    await expect(part).not.toHaveText(name);
     return String(option.value);
 }
 
@@ -182,7 +185,7 @@ test.describe.serial('studio settings pane removed', () => {
             // The settings: one chip, a panel anchored on the bar with every picker and the rest (#652).
             const more = page.getByTestId('studio-settings-chip');
             await expectInView(page, more, { width, height }, `the settings chip (${name})`, name === 'desktop');
-            await expect(bar(page).getByTestId('studio-more-options')).toHaveCount(0);
+            await expect(page.getByTestId('studio-more-options')).toHaveCount(0);
             await more.click();
             const settingsPanel = page.getByTestId('studio-settings-panel');
             await expect(settingsPanel).toBeVisible();
