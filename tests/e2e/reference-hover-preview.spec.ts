@@ -155,7 +155,7 @@ for (const studioName of ['image', 'video']) {
                 expect(last.y, 'one row of cards').toBeLessThanOrEqual(first.y + 1);
 
                 if (shotsDir) {
-                    await page.locator('form').first().screenshot({ path: `${shotsDir}/${studioName}-${size.name}-${count}.png` });
+                    await page.locator('form', { has: page.locator('[contenteditable]') }).first().screenshot({ path: `${shotsDir}/${studioName}-${size.name}-${count}.png` });
                 }
             }
 
