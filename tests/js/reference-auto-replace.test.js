@@ -449,3 +449,195 @@ describe('imagine: a file dropped on a reference replaces it', () => {
         expect(zone(studio).items[0].key).not.toBe(before.key);
     });
 });
+
+// External check of #447: the paths where a request could still leave with a number
+// that points to another picture, and the edges of the freed numbers.
+describe('video: no request leaves with a number that points to another picture', () => {
+    const withHoleAtTwo = (config) => {
+        const studio = mount(videoView, config);
+        studio.frameItems = letters(4).map(file => ({ source: 'file', file }));
+        studio.removeReferenceItem(frames(studio), frames(studio).items[1]);
+
+        return studio;
+    };
+
+    it('Kling O3 reads @element3 as the 3rd picture too: held back while @Image2 is free', async () => {
+        const studio = withHoleAtTwo(card('fal-ai/kling-video/o3/pro').config);
+        expect(zoneTags(studio)).toEqual(['@Image1', '@Image3', '@Image4']);
+
+        studio.prompt = 'the hero @element3 runs';
+        expect(studio.canSubmit()).toBe(false);
+        await studio.submit();
+        expect(studio.postBatch).not.toHaveBeenCalled();
+
+        studio.prompt = 'the hero @element1 runs';
+        expect(studio.canSubmit()).toBe(true);
+        expect(sentNames(await sent(studio))).toEqual(['a.png', 'c.png', 'd.png']);
+    });
+
+    it('Kling 3 (elements) reads @image3 as @Element3: held back while @Element2 is free', async () => {
+        const studio = withHoleAtTwo(card('fal-ai/kling-video/v3/pro').config);
+        expect(zoneTags(studio)).toEqual(['@Element1', '@Element3', '@Element4']);
+
+        for (const prompt of ['the hero @image3 runs', 'the hero @Element4 runs']) {
+            studio.prompt = prompt;
+            expect(studio.canSubmit()).toBe(false);
+            await studio.submit();
+        }
+        expect(studio.postBatch).not.toHaveBeenCalled();
+
+        studio.prompt = 'the hero @image1 runs';
+        expect(studio.canSubmit()).toBe(true);
+    });
+
+    it('a storyboard shot that cites a number from the hole on holds the request back as well', async () => {
+        const studio = withHoleAtTwo(card('fal-ai/kling-video/v3/pro').config);
+        studio.prompt = 'a city at night';
+        studio.params.multi_prompt = [{ prompt: 'wide shot of @Element1', duration: 3 }];
+        expect(studio.canSubmit()).toBe(true);
+
+        studio.params.multi_prompt = [{ prompt: 'wide shot', duration: 3 }, { prompt: 'close-up on @Element3', duration: 3 }];
+        expect(studio.canSubmit()).toBe(false);
+        await studio.submit();
+        expect(studio.postBatch).not.toHaveBeenCalled();
+
+        // The same storyboard as the text the JSON field holds.
+        studio.params.multi_prompt = JSON.stringify([{ prompt: 'close-up on @Element3', duration: 3 }]);
+        expect(studio.canSubmit()).toBe(false);
+    });
+
+    it('a model without numbers has no number to keep free: nothing is held for a hole made elsewhere', async () => {
+        const studio = mount(videoView, seedance());
+        studio.frameItems = letters(3).map(file => ({ source: 'file', file }));
+        studio.removeReferenceItem(frames(studio), frames(studio).items[0]);
+        expect(zoneTags(studio)).toEqual(['@Image2', '@Image3']);
+
+        // Start and end frame, no @tag: both pictures go, numbered as they stand.
+        const tagged = studio.adapter;
+        studio.adapter = { model: { key: 'plain', name: 'plain', granted: true, config: { frames: { limit: 3, mime: ['image/png'] } } } };
+
+        expect(frames(studio).items.map(item => [item.name, item.number, !!item.held])).toEqual([['b.png', 1, false], ['c.png', 2, false]]);
+        expect(sentNames(await sent(studio))).toEqual(['b.png', 'c.png']);
+
+        // And the next one goes to the end, as on any zone without numbers.
+        studio.attachReferenceFiles(frames(studio), [png('new.png')]);
+        expect(frames(studio).items.map(item => [item.name, !!item.held])).toEqual([['b.png', false], ['c.png', false], ['new.png', false]]);
+
+        // Back on the model that numbers them, the free number is still there.
+        studio.adapter = tagged;
+        expect(zoneTags(studio)).toEqual(['@Image2', '@Image3', '@Image4']);
+        expect(frames(studio).nextTag).toBe('@Image1');
+    });
+});
+
+describe('video: edges of the freed numbers', () => {
+    const tagged = (limit, media = []) => ({
+        frames: { limit, mime: ['image/png'], reference_tag: 'Image', reference_mode: 'image_urls' },
+        media_inputs: media,
+    });
+
+    it('two neighbours removed leave two numbers free, taken lowest first', () => {
+        const studio = mount(videoView, seedance());
+        studio.frameItems = letters(8).map(file => ({ source: 'file', file }));
+        studio.removeReferenceItem(frames(studio), frames(studio).items[2]);
+        studio.removeReferenceItem(frames(studio), frames(studio).items[2]);
+
+        expect(zoneTags(studio)).toEqual(['@Image1', '@Image2', '@Image5', '@Image6', '@Image7', '@Image8']);
+        expect(frames(studio).nextTag).toBe('@Image3');
+        expect(studio.openReferenceHoles()).toEqual([{ tag: 'image', number: 3 }, { tag: 'image', number: 4 }]);
+
+        studio.attachReferenceFiles(frames(studio), [png('x.png')]);
+        expect(zoneTags(studio)).toEqual(['@Image1', '@Image2', '@Image3', '@Image5', '@Image6', '@Image7', '@Image8']);
+        expect(frames(studio).nextTag).toBe('@Image4');
+
+        studio.attachReferenceFiles(frames(studio), [png('y.png')]);
+        expect(zoneNames(studio)).toEqual(['a.png', 'b.png', 'x.png', 'y.png', 'e.png', 'f.png', 'g.png', 'h.png']);
+        expect(frames(studio).nextTag).toBeNull();
+    });
+
+    it('removing a « Not sent » reference frees no number', () => {
+        const studio = mount(videoView, tagged(3));
+        studio.frameItems = letters(5).map(file => ({ source: 'file', file }));
+
+        studio.removeReferenceItem(frames(studio), frames(studio).items[3]);
+
+        expect(frames(studio).items.map(item => [item.name, item.number])).toEqual([['a.png', 1], ['b.png', 2], ['c.png', 3], ['e.png', 4]]);
+    });
+
+    it('the Library picker offers the places left, a free number counted and a held reference not', () => {
+        const studio = mount(videoView, tagged(3));
+        studio.frameItems = letters(4).map(file => ({ source: 'file', file }));
+        studio.removeReferenceItem(frames(studio), frames(studio).items[1]);
+        expect(frames(studio).items.map(item => !!item.held)).toEqual([false, false, true]);
+
+        vi.stubGlobal('window', { modal: { open: vi.fn(), close: vi.fn() } });
+        studio.libraryPicker.kind = 'images';
+        studio.libraryPicker.loaded = true;
+        studio.openReferenceLibrary(frames(studio));
+
+        expect(studio.libraryPicker.remaining).toBe(1);
+    });
+
+    it('a media zone with a free number and a held file can still take the file that fills it', () => {
+        const studio = mount(videoView, tagged(9, [{ key: 'reference_videos', field: 'video_urls', reference_tag: 'Video', mime: ['video/mp4'], limit: 3 }]));
+        studio.media = { reference_videos: ['v1', 'v2', 'v3', 'v4'].map(name => mp4(`${name}.mp4`)) };
+        const zone = () => studio.referenceSlots().find(slot => slot.key === 'media:reference_videos');
+
+        studio.removeReferenceItem(zone(), zone().items[1]);
+        expect(zone().items.map(item => [item.name, item.number, !!item.held])).toEqual([['v1.mp4', 1, false], ['v3.mp4', 3, false], ['v4.mp4', 4, true]]);
+        expect(zone().canAdd).toBe(true);
+
+        studio.prompt = 'follow @video3';
+        expect(studio.canSubmit()).toBe(false);
+
+        studio.attachReferenceFiles(zone(), [mp4('new.mp4')]);
+        expect(zone().items.map(item => [item.name, item.number, !!item.held])).toEqual([['v1.mp4', 1, false], ['new.mp4', 2, false], ['v3.mp4', 3, false], ['v4.mp4', 4, true]]);
+        expect(zone().canAdd).toBe(false);
+        expect(studio.canSubmit()).toBe(true);
+    });
+});
+
+describe('video: the other zones and the other spellings', () => {
+    const videos = tag => ({
+        frames: { limit: 9, mime: ['image/png'], reference_tag: 'Image', reference_mode: 'image_urls' },
+        media_inputs: [{ key: 'reference_videos', field: 'video_urls', mime: ['video/mp4'], limit: 2, ...(tag ? { reference_tag: tag } : {}) }],
+    });
+
+    it('a video zone the model does not number keeps no number free either', () => {
+        const studio = mount(videoView, videos('Video'));
+        studio.media = { reference_videos: ['v1', 'v2', 'v3'].map(name => mp4(`${name}.mp4`)) };
+        const zone = () => studio.referenceSlots().find(slot => slot.key === 'media:reference_videos');
+        studio.removeReferenceItem(zone(), zone().items[0]);
+        expect(zone().items.map(item => [item.name, item.number, !!item.held])).toEqual([['v2.mp4', 2, false], ['v3.mp4', 3, true]]);
+
+        studio.adapter = { model: { key: 'plain', name: 'plain', granted: true, config: videos(null) } };
+
+        expect(zone().items.map(item => [item.name, item.number, !!item.held])).toEqual([['v2.mp4', 1, false], ['v3.mp4', 2, false]]);
+    });
+
+    it('#image3 and @IMAGE3 are the same number as @image3 for the server: held back alike', () => {
+        const studio = mount(videoView, seedance());
+        studio.frameItems = letters(4).map(file => ({ source: 'file', file }));
+        studio.removeReferenceItem(frames(studio), frames(studio).items[1]);
+
+        for (const prompt of ['the dog from #image3', 'the dog from @IMAGE3']) {
+            studio.prompt = prompt;
+            expect(studio.canSubmit()).toBe(false);
+        }
+
+        studio.prompt = 'the dog from #image1';
+        expect(studio.canSubmit()).toBe(true);
+    });
+});
+
+describe('imagine: a drop the zone does not take', () => {
+    it('is refused and changes nothing', () => {
+        const studio = mount(imagineView, { images: { limit: 3, mime: ['image/png'] } });
+        studio.images = letters(2);
+        const zone = studio.referenceSlots().find(slot => slot.key === 'images');
+
+        studio.dropOnReferenceItem(dropOf(mp4('clip.mp4')), zone, zone.items[0]);
+
+        expect(studio.images.map(file => file.name)).toEqual(['a.png', 'b.png']);
+    });
+});

@@ -645,10 +645,12 @@ export function videoView() {
 
             if (this.frameItems.length) {
                 // `number` is the place the reference holds, a freed one counted.
+                // A model that gives the zone no tag has no number to keep free.
+                const tagged = this.referenceZoneTagged('frames');
                 let place = 0;
 
                 zones.frames = this.frameItems.map((entry, index) => {
-                    const gap = entry.gap || 0;
+                    const gap = tagged ? (entry.gap || 0) : 0;
                     place += gap + 1;
                     const numbered = { gap, number: place };
 
@@ -675,10 +677,11 @@ export function videoView() {
 
             for (const [inputKey, files] of Object.entries(this.media)) {
                 if (files.length) {
+                    const tagged = this.referenceZoneTagged(`media:${inputKey}`);
                     let place = 0;
 
                     zones[`media:${inputKey}`] = files.map((file, index) => {
-                        const gap = mediaGaps.get(file) || 0;
+                        const gap = tagged ? (mediaGaps.get(file) || 0) : 0;
                         place += gap + 1;
 
                         return {
@@ -694,6 +697,19 @@ export function videoView() {
             }
 
             return zones;
+        },
+
+        /** Whether the current model cites this zone's references by number (@image3, @video2). */
+        referenceZoneTagged(key) {
+            if (key === 'frames') {
+                return !!this.activeFramesConfig()?.reference_tag;
+            }
+
+            const input = (this.activeModelConfig()?.media_inputs || [])
+                .find(candidate => `media:${candidate.key}` === key);
+            const tag = String(input?.reference_tag || '').toLowerCase();
+
+            return !!tag && this.mediaTagNames().includes(tag);
         },
 
         /**
@@ -873,14 +889,21 @@ export function videoView() {
          * and says which. A prompt that names none of them leaves as it is.
          */
         referenceHoleConflicts() {
-            const prompt = String(this.prompt || '');
+            // The storyboard's shots cite the references like the prompt does.
+            const storyboard = this.params?.multi_prompt;
+            const prompt = [
+                String(this.prompt || ''),
+                storyboard ? (typeof storyboard === 'string' ? storyboard : JSON.stringify(storyboard)) : '',
+            ].join(' ');
             const holes = this.openReferenceHoles();
             const named = [];
+            // The pictures answer to every name the server reads for them: @image3 is
+            // @Element3 in elements mode, and @element3 the 3rd picture where both are taken.
+            const pictureNames = this.tagNames().filter(name => ['image', 'element'].includes(name));
 
             for (const tag of new Set(holes.map(hole => hole.tag))) {
                 const own = holes.filter(hole => hole.tag === tag);
-                // In elements mode the server reads @image3 as @Element3 too.
-                const names = tag === 'element' ? 'element|image' : tag;
+                const names = pictureNames.includes(tag) ? pictureNames.join('|') : tag;
                 const reached = [...prompt.matchAll(new RegExp(`[@#](?:${names})(\\d+)`, 'gi'))]
                     .some(match => Number(match[1]) >= own[0].number);
 
