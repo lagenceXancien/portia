@@ -168,6 +168,17 @@ describe('video: a removed reference keeps the numbers of the others', () => {
         expect(zone().items.map(item => item.number)).toEqual([1, 2, 3]);
     });
 
+    it('moving a picture leaves the free number where it was', () => {
+        const studio = mount(videoView, seedance());
+        studio.frameItems = letters(4).map(file => ({ source: 'file', file }));
+        studio.removeReferenceItem(frames(studio), frames(studio).items[1]);
+
+        studio.moveReferenceItem(frames(studio), frames(studio).items[2], -1);
+
+        expect(zoneNames(studio)).toEqual(['a.png', 'd.png', 'c.png']);
+        expect(frames(studio).items.map(item => item.number)).toEqual([1, 3, 4]);
+    });
+
     it('a zone without tags keeps the old behaviour: the others close up', () => {
         const studio = mount(videoView, { frames: { limit: 2, mime: ['image/png'] } });
         studio.frameItems = letters(2).map(file => ({ source: 'file', file }));
