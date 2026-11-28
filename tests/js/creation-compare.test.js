@@ -98,7 +98,7 @@ async function mount() {
 const settle = async () => { for (let i = 0; i < 4; i++) await Alpine.nextTick(); await new Promise(resolve => setTimeout(resolve, 0)); };
 const dialog = () => document.querySelector('[data-testid="creation-compare"]');
 const shown = el => el && el.style.display !== 'none';
-const pickOf = id => document.querySelector(`[data-id="${id}"] button[role="checkbox"]`);
+const pickOf = id => document.querySelector(`[data-id="${id}"] button[aria-label="Pick to compare"]`);
 const sources = () => [...dialog().querySelectorAll('img')].map(img => img.getAttribute('src'));
 const key = (name, init = {}) => {
     const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...init });
@@ -159,7 +159,7 @@ describe('the picks on the feed', () => {
         expect(shown(document.querySelector('#feed > div'))).toBe(true);
         expect(document.querySelector('#feed [role="status"]').textContent).toBe('1 creation picked to compare');
         expect(compare.disabled).toBe(true);
-        expect(pickOf('a').getAttribute('aria-checked')).toBe('true');
+        expect(pickOf('a').getAttribute('aria-pressed')).toBe('true');
         expect(pickOf('a').getAttribute('aria-label')).toBe('Pick to compare');
 
         pickOf('c').click(); await settle();

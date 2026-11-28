@@ -60,15 +60,18 @@ final class CreationCompareTemplateTest extends TestCase
         self::assertStringContainsString(self::t('← → move both sides, Tab changes the active side, Escape closes.'), $text);
     }
 
-    public function testPickIsACheckboxNamedForScreenReaders(): void
+    public function testPickIsAToggleButtonNamedForScreenReaders(): void
     {
         $html = $this->render('snippets/creation-compare-pick.twig', ['item' => 'item', 'ready' => 'item.object === \'image\'']);
         $xpath = $this->dom($html);
 
-        $button = $xpath->query('//button[@role="checkbox"]');
+        $button = $xpath->query('//button[@aria-label]');
         self::assertSame(1, $button->length);
         self::assertSame(self::t('Pick to compare'), $button->item(0)->getAttribute('aria-label'));
         self::assertStringContainsString('$store.creationCompare.toggle(item)', $html);
+        // A toggle button, not a checkbox: the montage pick on the same tile is the tile's one checkbox.
+        self::assertStringContainsString(':aria-pressed=', $html);
+        self::assertStringNotContainsString('role="checkbox"', $html);
     }
 
     public function testRowActionAsksTheStoreWhetherTwoTakesAreReady(): void
