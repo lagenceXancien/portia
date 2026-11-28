@@ -270,6 +270,31 @@ describe('the « × » removes that reference', () => {
         expect(remove.classList).toContain('group-hover:opacity-100');
     });
 
+    it('scrolling the row closes the preview, which would otherwise stay where its card was', async () => {
+        const { host, studio } = await mount('imagine', imageServices(12));
+        studio.images = Array.from({ length: 12 }, (_, i) => png(`r${i + 1}.png`));
+        await settle();
+
+        await fire(cardOf(host, 'r1.png').querySelector('button'), 'focus');
+        expect(host.querySelector('[data-reference-hover]')).not.toBeNull();
+
+        await fire(host.querySelector('[data-reference-cards]'), 'scroll');
+        expect(host.querySelector('[data-reference-hover]')).toBeNull();
+    });
+
+    it('the preview of a reference with no picture shows its icon and its name, never a broken image', async () => {
+        const { host, studio } = await mount('imagine', imageServices(4));
+        studio.images = [new File(['x'], 'notes.pdf', { type: 'application/pdf' })];
+        await settle();
+
+        await fire(cards(host)[0].querySelector('button'), 'focus');
+
+        const preview = host.querySelector('[data-reference-hover]');
+        expect(preview.querySelector('img, video')).toBeNull();
+        expect(preview.querySelector('i.ti')).not.toBeNull();
+        expect(preview.textContent).toContain('notes.pdf');
+    });
+
     it('takes the preview away with it', async () => {
         const { host, studio } = await mount('imagine', imageServices(4));
         studio.images = [png('a.png'), png('b.png')];
@@ -339,5 +364,8 @@ describe('the « + » stays where it was', () => {
         expect(host.querySelector('.ti-plus')).not.toBeNull();
         expect(host.querySelector('input[type="file"]')).not.toBeNull();
         expect(host.querySelector('[data-reference-card]')).toBeNull();
+        // Nor the old pile: the reference is drawn nowhere in this block.
+        expect(host.querySelector('img, video')).toBeNull();
+        expect(host.querySelector('[data-reference-hover]')).toBeNull();
     });
 });
