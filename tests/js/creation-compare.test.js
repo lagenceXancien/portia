@@ -67,9 +67,10 @@ beforeAll(() => {
     creationCompare();
     Alpine.data('feed', () => ({
         creations: feedOf(),
+        creationsLoaded: true,
         creationModelLabel: item => `Model ${item.id.toUpperCase()}`,
         // The feed's own arrows page through the creations; Compare must be first to read them.
-        rows() { return [{ key: 'r1', items: this.creations.slice(0, 3) }, { key: 'r2', items: [this.creations[4]] }]; },
+        rows() { return [{ key: 'r1', items: this.creations.filter(item => ['a', 'b', 'c'].includes(item.id)) }, { key: 'r2', items: this.creations.filter(item => item.id === 'e') }]; },
     }));
     Alpine.start();
 });
@@ -168,7 +169,7 @@ describe('the picks on the feed', () => {
 
         compare.click(); await settle();
 
-        expect(shown(dialog())).toBe(true);
+        await vi.waitFor(() => expect(shown(dialog())).toBe(true));
         expect(dialog().getAttribute('role')).toBe('dialog');
         expect(dialog().getAttribute('aria-modal')).toBe('true');
         expect(sources()).toEqual([feedOf()[0].output_file.url, feedOf()[2].output_file.url]);
@@ -324,8 +325,8 @@ describe('a batch row', () => {
         [...document.querySelectorAll('article header button')].find(button => button.textContent.trim() === 'Compare').click();
         await settle();
         const [a, b, c] = feedOf();
-
-        expect(shown(dialog())).toBe(true);
+        // Alpine draws a click's outcome a little after the ticks: wait for it rather than guess how long.
+        await vi.waitFor(() => expect(shown(dialog())).toBe(true));
         expect(sources()).toEqual([a.output_file.url, b.output_file.url]);
 
         key('ArrowRight'); await settle();
@@ -343,5 +344,170 @@ describe('a batch row', () => {
         expect(store().rowReady([a, { ...b, output_file: null, output_files: [] }])).toBe(false);
         expect(store().rowReady([a, { ...b, object: 'video' }])).toBe(false);
         expect(store().compareRow([a])).toBe(false);
+    });
+});
+
+describe('what the feed no longer lists', () => {
+    const feedData = () => Alpine.$data(document.getElementById('feed'));
+    const barText = () => document.querySelector('#feed [role="status"]').textContent;
+
+    it('forgets a creation deleted from its menu, so the bar and Compare follow', async () => {
+        await mount();
+        pickOf('a').click(); pickOf('b').click(); await settle();
+        expect(barText()).toBe('2 creations picked to compare');
+
+        // The feed's own handler filters `creations`; the event is what the picks listen to.
+        window.dispatchEvent(new CustomEvent('library-item-deleted', { detail: { id: 'a' } }));
+        feedData().creations = feedData().creations.filter(creation => creation.id !== 'a');
+        await settle();
+
+        expect(store().picks.map(pick => pick.id)).toEqual(['b']);
+        expect(barText()).toBe('1 creation picked to compare');
+        expect(store().compare(feedData().creations)).toBe(false);
+        expect(shown(dialog())).toBe(false);
+    });
+
+    it('forgets the pick itself on the event, before the feed has changed', async () => {
+        await mount();
+        pickOf('a').click(); pickOf('b').click(); await settle();
+
+        window.dispatchEvent(new CustomEvent('library-item-deleted', { detail: { id: 'b' } }));
+
+        expect(store().picks.map(pick => pick.id)).toEqual(['a']);
+    });
+
+    it('forgets a pick that a new search, filter or type leaves out of the feed', async () => {
+        await mount();
+        pickOf('a').click(); pickOf('c').click(); await settle();
+        expect(store().picks).toHaveLength(2);
+
+        // resetCreations(): the feed empties, then lists what the new filter keeps.
+        feedData().creationsLoaded = false;
+        feedData().creations = [];
+        await settle();
+        expect(store().picks).toHaveLength(2);
+
+        feedData().creations = feedOf().filter(creation => creation.id !== 'a');
+        feedData().creationsLoaded = true;
+        await settle();
+
+        expect(store().picks.map(pick => pick.id)).toEqual(['c']);
+        expect(barText()).toBe('1 creation picked to compare');
+    });
+
+    it('opens on what is still listed: a stale pick never becomes a broken picture', () => {
+        const [a, b, c] = feedOf();
+        store().toggle(a); store().toggle(b);
+
+        expect(store().compare([b, c])).toBe(false);
+        expect(store().open).toBe(false);
+        expect(store().picks.map(pick => pick.id)).toEqual(['b']);
+    });
+
+    it('closes the view when the feed is torn down under it', async () => {
+        const feed = feedOf();
+        await mount();
+        store().toggle(feed[0]); store().toggle(feed[1]);
+        store().compare(feed);
+        await settle();
+        expect(store().open).toBe(true);
+
+        document.getElementById('feed').remove();
+        await settle();
+
+        expect(store().open).toBe(false);
+    });
+});
+
+describe('keyboard and screen readers', () => {
+    it('keeps the pick in the tab order, shown on focus and wherever there is no hover', async () => {
+        await mount();
+        const button = pickOf('a');
+
+        expect(button.tabIndex).toBe(0);
+        expect(button.classList.contains('hidden')).toBe(false);
+        for (const shownOn of ['group-hover:opacity-100', 'group-focus-within:opacity-100', 'focus-visible:opacity-100', '[@media(hover:none)]:opacity-100']) {
+            expect(button.classList.contains(shownOn), shownOn).toBe(true);
+        }
+        button.focus();
+        expect(document.activeElement).toBe(button);
+    });
+
+    it('prints the prompt under a picture without repeating it as the picture\'s name', async () => {
+        const feed = feedOf();
+        feed[1].params.prompt = '';
+        feed[1].title = 'Titled';
+        await mount();
+        store().toggle(feed[0]); store().toggle(feed[1]);
+        store().compare(feed);
+        await settle();
+
+        const alts = [...dialog().querySelectorAll('img')].map(img => img.getAttribute('alt'));
+        expect(alts).toEqual(['', 'Titled']);
+        expect(dialog().textContent).toContain('prompt a');
+    });
+
+    it('says which side is active when Tab changes it', async () => {
+        const feed = feedOf();
+        await mount();
+        store().toggle(feed[0]); store().toggle(feed[1]);
+        store().compare(feed);
+        await settle();
+        const live = dialog().querySelector('[data-testid="creation-compare-announcement"]');
+
+        expect(live.getAttribute('aria-live')).toBe('polite');
+        expect(live.textContent).toBe('');
+        key('Tab'); await settle();
+        expect(live.textContent).toBe('Active side: Right creation');
+        key('Tab'); await settle();
+        expect(live.textContent).toBe('Active side: Left creation');
+    });
+});
+
+describe('where the focus goes back', () => {
+    it('to the clicked element, even when the browser never focused it', async () => {
+        const feed = feedOf();
+        await mount();
+        const origin = document.querySelector('#feed button');
+        store().toggle(feed[0]); store().toggle(feed[1]);
+        expect(document.activeElement).not.toBe(origin);
+
+        store().compare(feed, origin);
+        await settle();
+        key('Escape'); await settle();
+
+        expect(document.activeElement).toBe(origin);
+    });
+
+    it('to the picks bar when the opener was drawn again meanwhile', async () => {
+        const feed = feedOf();
+        await mount();
+        const origin = document.createElement('button');
+        document.querySelector('#feed article').append(origin);
+        store().toggle(feed[0]); store().toggle(feed[1]);
+        await settle();
+        store().compare(feed, origin);
+        await settle();
+
+        origin.remove();
+        key('Escape'); await settle();
+
+        expect(document.activeElement.closest('[data-creation-compare-bar]')).not.toBeNull();
+    });
+
+    it('to the feed itself when there is no bar to go back to either', async () => {
+        const feed = feedOf();
+        await mount();
+        const origin = document.createElement('button');
+        document.querySelector('#feed article').append(origin);
+
+        // Opened from a row: nothing is picked, the bar is hidden.
+        store().compareRow(feed.slice(0, 2), origin);
+        await settle();
+        origin.remove();
+        key('Escape'); await settle();
+
+        expect(document.activeElement).toBe(document.getElementById('feed'));
+        expect(document.activeElement.getAttribute('tabindex')).toBe('-1');
     });
 });

@@ -114,12 +114,22 @@ test.describe.serial('studio compare', () => {
 
         // Two ticked tiles, from two rows, open the same view.
         const tile = (id: string) => page.locator(`img[alt="a bottle ${id}"]`).locator('xpath=ancestor::div[contains(@class,"group")][1]');
-        for (const id of ['b1', 'e1']) {
-            // Mid-screen: the studio's bar fades the foot of the window, over the tile's bottom corner.
-            await tile(id).evaluate(el => el.scrollIntoView({ block: 'center' }));
-            await tile(id).hover();
-            await tile(id).getByRole('button', { name: 'Pick to compare' }).click();
+        // Mid-screen: the studio's bar fades the foot of the window, over the tile's bottom corner.
+        await tile('b1').evaluate(el => el.scrollIntoView({ block: 'center' }));
+        // The first pick by keyboard alone: Tab from the tile reaches the pick, which shows on focus.
+        const pickButton = tile('b1').getByRole('button', { name: 'Pick to compare' });
+        await tile('b1').locator('button').first().focus();
+        for (let presses = 0; presses < 6 && !(await pickButton.evaluate(el => el === document.activeElement)); presses++) {
+            await page.keyboard.press('Tab');
         }
+        await expect(pickButton).toBeFocused();
+        await expect(pickButton).toHaveCSS('opacity', '1');
+        await page.keyboard.press('Enter');
+        await expect(pickButton).toHaveAttribute('aria-pressed', 'true');
+        // The second with the pointer.
+        await tile('e1').evaluate(el => el.scrollIntoView({ block: 'center' }));
+        await tile('e1').hover();
+        await tile('e1').getByRole('button', { name: 'Pick to compare' }).click();
         await expect(page.getByText('2 creations picked to compare')).toBeVisible();
         await page.screenshot({ path: path.join(outputDir, '02-picks-desktop.png') });
         await page.locator('div.sticky.top-14').getByRole('button', { name: /Compare/ }).click();

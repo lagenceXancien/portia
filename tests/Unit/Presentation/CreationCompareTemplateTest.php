@@ -74,13 +74,53 @@ final class CreationCompareTemplateTest extends TestCase
         self::assertStringNotContainsString('role="checkbox"', $html);
     }
 
+    public function testPickIsReachableByKeyboardAndTouch(): void
+    {
+        $html = $this->render('snippets/creation-compare-pick.twig', ['item' => 'item', 'ready' => 'true']);
+        $button = $this->dom($html)->query('//button[@aria-label]')->item(0);
+        $classes = preg_split('/\s+/', trim($button->getAttribute('class')));
+
+        // `hidden` took the button out of the tab order; opacity keeps it in, and shows it on focus or without hover.
+        self::assertNotContains('hidden', $classes);
+        self::assertContains('opacity-0', $classes);
+        foreach (['group-hover:opacity-100', 'group-focus-within:opacity-100', 'focus-visible:opacity-100', '[@media(hover:none)]:opacity-100'] as $shown) {
+            self::assertContains($shown, $classes);
+        }
+        self::assertNull($button->attributes->getNamedItem('tabindex'));
+    }
+
     public function testRowActionAsksTheStoreWhetherTwoTakesAreReady(): void
     {
         $html = $this->render('snippets/creation-compare-row.twig');
 
         self::assertStringContainsString('$store.creationCompare.rowReady(', $html);
         self::assertStringContainsString('$store.creationCompare.compareRow(', $html);
+        self::assertStringContainsString('$event.currentTarget', $html);
         self::assertStringContainsString(self::t('Compare', 'button'), $html);
+    }
+
+    public function testPicksBarFollowsTheFeedAndClosesTheViewWithIt(): void
+    {
+        $html = $this->render('snippets/creation-compare.twig');
+
+        // A deleted creation, a changed filter and a feed torn down all reach the store.
+        self::assertStringContainsString('data-creation-compare-bar', $html);
+        self::assertStringContainsString('@library-item-deleted.window="$store.creationCompare.forget($event.detail.id)"', $html);
+        self::assertStringContainsString('$store.creationCompare.reconcile(creations)', $html);
+        self::assertStringContainsString('destroy() { $store.creationCompare.close() }', $html);
+        self::assertStringContainsString('$store.creationCompare.compare(creations, $event.currentTarget)', $html);
+    }
+
+    public function testViewDoesNotRepeatThePromptAsPictureNameAndAnnouncesTheSide(): void
+    {
+        $xpath = $this->dom($this->render('snippets/creation-compare.twig'));
+
+        $image = $xpath->query('//img[@class]')->item(0);
+        self::assertStringContainsString("params?.prompt ? ''", $image->getAttribute(':alt'));
+
+        $live = $xpath->query('//*[@data-testid="creation-compare-announcement"]')->item(0);
+        self::assertSame('polite', $live->getAttribute('aria-live'));
+        self::assertSame('$store.creationCompare.announcement', $live->getAttribute('x-text'));
     }
 
     public function testTheFeedCarriesTheThreeSnippets(): void
@@ -90,6 +130,12 @@ final class CreationCompareTemplateTest extends TestCase
         self::assertStringContainsString('snippets/creation-compare.twig', $feed);
         self::assertStringContainsString('snippets/creation-compare-row.twig', $feed);
         self::assertStringContainsString('snippets/creation-compare-pick.twig', $feed);
+        // Not next to the montage pick: the favourite star of #668 goes there, and adjacent edits conflict.
+        self::assertDoesNotMatchRegularExpression('~montage-pick\.twig[^\n]*\n\s*\{% include "snippets/creation-compare-pick~', $feed);
+        self::assertGreaterThan(
+            (int) strpos($feed, 'snippets/montage-pick.twig'),
+            (int) strpos($feed, 'snippets/creation-compare-pick.twig')
+        );
     }
 
     /** What the stand-in translator makes of a text: a mark that survives HTML and JS escaping. */
