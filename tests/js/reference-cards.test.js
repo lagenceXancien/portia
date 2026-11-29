@@ -375,6 +375,9 @@ describe('« Not sent » can be read without a hover', () => {
         return false;
     };
 
+    /** The tag is taken off the card (x-show), not merely greyed with the picture. */
+    const tagOff = card => card.querySelector('[data-reference-tag]').style.display === 'none';
+
     const note = viewerEl => viewerEl.querySelector('.note');
 
     it('Image Studio: the words are on the held card, in view, where its tag was; a sent card keeps its tag', async () => {
@@ -390,10 +393,10 @@ describe('« Not sent » can be read without a hover', () => {
         // Over the foot of the card, and the pointer goes through it to the card: a tap still opens the viewer.
         expect([...words.classList]).toEqual(expect.arrayContaining(['absolute', 'bottom-0', 'inset-x-0', 'pointer-events-none']));
         // In place of the tag, not on top of it.
-        expect(unseen(held.querySelector('[data-reference-tag]'), host)).toBe(true);
+        expect(tagOff(held)).toBe(true);
 
         expect(sent.querySelector('[data-reference-held]')).toBeNull();
-        expect(unseen(sent.querySelector('[data-reference-tag]'), host)).toBe(false);
+        expect(tagOff(sent)).toBe(false);
         expect(sent.querySelector('[data-reference-tag]').textContent.trim()).toBe('Reference');
     });
 
@@ -415,7 +418,7 @@ describe('« Not sent » can be read without a hover', () => {
 
         expect(cards(host).map(el => el.querySelector('[data-reference-held]')?.textContent.trim() ?? null))
             .toEqual([null, null, 'Not sent']);
-        expect(cards(host).map(el => unseen(el.querySelector('[data-reference-tag]'), host))).toEqual([false, false, true]);
+        expect(cards(host).map(el => tagOff(el))).toEqual([false, false, true]);
         expect(unseen(cards(host)[2].querySelector('[data-reference-held]'), host)).toBe(false);
     });
 
@@ -430,7 +433,7 @@ describe('« Not sent » can be read without a hover', () => {
         await drawn();
 
         expect(host.querySelectorAll('[data-reference-held]')).toHaveLength(0);
-        expect(cards(host).map(el => unseen(el.querySelector('[data-reference-tag]'), host))).toEqual([false, false]);
+        expect(cards(host).map(el => tagOff(el))).toEqual([false, false]);
     });
 
     it('Image Studio: the viewer opened on a held reference shows why it is not sent', async () => {
