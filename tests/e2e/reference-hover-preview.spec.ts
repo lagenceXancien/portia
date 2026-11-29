@@ -6,8 +6,13 @@ import { expect, test } from '@playwright/test';
  * single click opens the viewer on the whole set, the arrows page through it;
  * the round « × » removes one. Nothing is generated.
  *
+ * Owner's decisions of 29/11: a fade at the edge of the row says that cards are
+ * hidden beyond it, and a held reference reads « Not sent » on its card and
+ * gives its reason in the viewer, so a touch screen needs no hover.
+ *
  * AVATAWORK_E2E_SHOTS_DIR, when set, receives the screenshots of the bar with 3
- * and with 9 references (Image and Video, desktop and phone).
+ * and with 9 references (Image and Video, desktop and phone), of a held card
+ * and of the viewer opened on it.
  */
 const data = `Alpine.$data(document.querySelector('form [contenteditable]').closest('[x-data]'))`;
 
@@ -154,8 +159,65 @@ for (const studioName of ['image', 'video']) {
                 const last = (await cards.last().boundingBox())!;
                 expect(last.y, 'one row of cards').toBeLessThanOrEqual(first.y + 1);
 
+                // A fade only where cards are hidden: none when all fit, at the end when the row overflows.
+                const row = page.locator('[data-reference-cards]');
+                const startFade = page.locator('[data-reference-fade="start"]');
+                const endFade = page.locator('[data-reference-fade="end"]');
+                const overflows = await row.evaluate(el => el.scrollWidth > el.clientWidth + 1);
+                if (size.name === 'phone' && count === 9) {
+                    expect(overflows, 'nine cards do not fit in 390 px').toBe(true);
+                }
+                if (count === 3) {
+                    expect(overflows, 'three cards fit').toBe(false);
+                }
+                await expect(startFade).toBeHidden();
+                await (overflows ? expect(endFade).toBeVisible() : expect(endFade).toBeHidden());
+
+                const form = page.locator('form', { has: page.locator('[contenteditable]') }).first();
                 if (shotsDir) {
-                    await page.locator('form', { has: page.locator('[contenteditable]') }).first().screenshot({ path: `${shotsDir}/${studioName}-${size.name}-${count}.png` });
+                    await form.screenshot({ path: `${shotsDir}/${studioName}-${size.name}-${count}.png` });
+                }
+
+                if (overflows) {
+                    // The fade is at the row's edge, over the cards' height, and a click goes through it to the card under it.
+                    const rowBox = (await row.boundingBox())!;
+                    const fadeBox = (await endFade.boundingBox())!;
+                    expect(Math.abs(fadeBox.x + fadeBox.width - (rowBox.x + rowBox.width))).toBeLessThanOrEqual(1);
+                    expect(fadeBox.width).toBeGreaterThanOrEqual(16);
+                    expect(fadeBox.height).toBeGreaterThanOrEqual(60);
+                    const under = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-reference-fade]'), [fadeBox.x + fadeBox.width / 2, fadeBox.y + fadeBox.height / 2]);
+                    expect(under, 'the fade does not take the pointer').toBe(false);
+
+                    // Scrolled to the end: nothing more that way, and the start now hides cards.
+                    await row.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+                    await expect(endFade).toBeHidden();
+                    await expect(startFade).toBeVisible();
+                    // The last card is whole, and its « × » is the top element where it is drawn.
+                    const remove = cards.last().locator('[data-reference-remove]');
+                    const removeBox = (await remove.boundingBox())!;
+                    expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-reference-remove]'), [removeBox.x + removeBox.width / 2, removeBox.y + removeBox.height / 2])).toBe(true);
+                    if (shotsDir) {
+                        await form.screenshot({ path: `${shotsDir}/${studioName}-${size.name}-${count}-scrolled-end.png` });
+                    }
+
+                    // Half way: both.
+                    await row.evaluate(el => { el.scrollLeft = Math.round((el.scrollWidth - el.clientWidth) / 2); });
+                    await expect(startFade).toBeVisible();
+                    await expect(endFade).toBeVisible();
+                    if (shotsDir) {
+                        await form.screenshot({ path: `${shotsDir}/${studioName}-${size.name}-${count}-scrolled-middle.png` });
+                    }
+
+                    // A wider window where all fit takes the fades away; back to the size, back to the fade.
+                    await page.setViewportSize({ width: 1600, height: size.height });
+                    if (await row.evaluate(el => el.scrollWidth <= el.clientWidth + 1)) {
+                        await expect(startFade).toBeHidden();
+                        await expect(endFade).toBeHidden();
+                    }
+                    await page.setViewportSize({ width: size.width, height: size.height });
+                    await row.evaluate(el => { el.scrollLeft = 0; });
+                    await expect(endFade).toBeVisible();
+                    await expect(startFade).toBeHidden();
                 }
             }
 
@@ -163,3 +225,94 @@ for (const studioName of ['image', 'video']) {
         });
     }
 }
+
+// A touch screen has no hover, and a tap opens the viewer: the held state and its reason must be readable there.
+test.describe('on a touch screen', () => {
+    test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+    for (const studioName of ['image', 'video']) {
+        test(`${studioName} studio, touch: a held card reads « Not sent », a tap opens the viewer with the reason`, async ({ page }) => {
+            const errors: string[] = [];
+            page.on('pageerror', error => errors.push(error.message));
+
+            if (studioName === 'image') {
+                await openStudio(page, '/app/imagine');
+                await pickImageModel(page);
+                // One more than the model takes: the last is held.
+                const limit = await page.evaluate(`${data}.referenceLimits().images`) as number;
+                const names = Array.from({ length: limit + 1 }, (_, index) => `ref-${index + 1}.png`);
+                await page.evaluate(`(async () => { ${data}.images = await ${files(names)}; })()`);
+            } else {
+                await openStudio(page, '/app/video');
+                await pickSeedance(page);
+                const names = Array.from({ length: 12 }, (_, index) => `ref-${index + 1}.png`);
+                await page.evaluate(`(async () => {
+                    const pictures = await ${files(names)};
+                    ${data}.frameItems = pictures.map(file => ({ source: 'file', file }));
+                })()`);
+            }
+
+            const held = page.locator('[data-reference-card].border-alert');
+            await expect(held.first(), 'a reference past the limit is held').toBeAttached();
+            const heldCount = await held.count();
+            const target = held.last();
+            await target.scrollIntoViewIfNeeded();
+
+            // The words are written on the card, in view, inside its frame.
+            const words = target.locator('[data-reference-held]');
+            await expect(words).toBeVisible();
+            await expect(words).toHaveText(/^(Non envoyée|Not sent)$/);
+            const cardBox = (await target.boundingBox())!;
+            const wordsBox = (await words.boundingBox())!;
+            expect(wordsBox.x).toBeGreaterThanOrEqual(cardBox.x);
+            expect(wordsBox.x + wordsBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 0.5);
+            expect(await words.evaluate(el => el.scrollWidth <= el.clientWidth), 'the words are not cut').toBe(true);
+            // A card that is sent has none.
+            await expect(page.locator('[data-reference-card]:not(.border-alert) [data-reference-held]')).toHaveCount(0);
+            await expect(page.locator('[data-reference-held]')).toHaveCount(heldCount);
+
+            const form = page.locator('form', { has: page.locator('[contenteditable]') }).first();
+            if (shotsDir) {
+                await form.screenshot({ path: `${shotsDir}/${studioName}-phone-held-card.png` });
+            }
+
+            // No hover here: the tap, on the words themselves, opens the viewer, and the reason is with the picture.
+            const reason = await page.evaluate(`(() => {
+                const studio = ${data};
+                const entry = studio.referenceItems().filter(found => found.item.held).at(-1);
+                return studio.referenceHeldReason(entry.slot);
+            })()`) as string;
+            expect(reason.length).toBeGreaterThan(20);
+            await page.touchscreen.tap(wordsBox.x + wordsBox.width / 2, wordsBox.y + wordsBox.height / 2);
+
+            const viewer = page.locator('x-preview.open');
+            await expect(viewer).toBeVisible();
+            await expect(page.locator('[data-reference-hover]')).toHaveCount(0);
+            const note = viewer.locator('.note');
+            await expect(note).toBeVisible();
+            await expect(note).toHaveText(reason);
+            // The picture, its title, the reason and the actions all fit in the window.
+            const noteBox = (await note.boundingBox())!;
+            expect(noteBox.x).toBeGreaterThanOrEqual(0);
+            expect(noteBox.x + noteBox.width).toBeLessThanOrEqual(390);
+            const metaBox = (await viewer.locator('.meta').boundingBox())!;
+            expect(metaBox.y + metaBox.height).toBeLessThanOrEqual(844);
+            const pictureBox = (await viewer.locator('.media img').boundingBox())!;
+            expect(pictureBox.y).toBeGreaterThanOrEqual(0);
+            expect(pictureBox.y + pictureBox.height).toBeLessThanOrEqual(noteBox.y);
+            if (shotsDir) {
+                await page.screenshot({ path: `${shotsDir}/${studioName}-phone-viewer-held.png` });
+            }
+
+            // The next one (the set wraps to the first, which is sent) has no reason; back, it returns.
+            await viewer.locator('.next').tap();
+            await expect(note).toBeHidden();
+            await expect(note).toHaveText('');
+            await viewer.locator('.prev').tap();
+            await expect(note).toBeVisible();
+            await expect(note).toHaveText(reason);
+
+            expect(errors).toEqual([]);
+        });
+    }
+});
