@@ -254,6 +254,7 @@ final class SourceKeyServerOnlyTest extends TestCase
         $cdn = $this->createStub(CdnInterface::class);
         $cdn->method('getAdapterLookupKey')->willReturn('cdn');
         $cdn->method('getUrl')->willReturnCallback(fn(string $path) => 'https://cdn.test/' . $path);
+        $cdn->method('getTemporaryUrl')->willReturnCallback(fn(string $path) => 'https://cdn.test/' . $path);
 
         return $cdn;
     }
