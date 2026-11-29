@@ -53922,3 +53922,6 @@ msgstr "Accès au dossier"
 
 msgid "Authorize « :name »"
 msgstr "Autoriser « :name »"
+
+msgid "Your name or the project’s"
+msgstr "Votre nom ou celui du projet"
