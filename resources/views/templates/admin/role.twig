@@ -7,7 +7,7 @@
 {% set active_menu = '/admin/roles' %}
 
 {% set xdata %}
-role({{ (role is defined ? role : {})|json_encode|raw }})
+role({{ (role is defined ? role : null)|json_encode|raw }})
 {% endset %}
 
 {% block title (role is defined ? p__('title', 'Edit role') : p__('title', 'New role'))|title %}
@@ -36,12 +36,12 @@ role({{ (role is defined ? role : {})|json_encode|raw }})
 			<section class="flex flex-col gap-6 box" data-density="comfortable">
 				<div>
 					<label for="role-name">{{ p__('label', 'Name') }}</label>
-					<input type="text" id="role-name" class="mt-2 input" maxlength="64" required autocomplete="off" x-model="model.name" :disabled="role.is_system"/>
+					<input type="text" id="role-name" class="mt-2 input" maxlength="64" required autocomplete="off" x-model="model.name" :disabled="Boolean(role.is_system)"/>
 				</div>
 
 				<div>
 					<label for="role-description">{{ p__('label', 'Description') }}</label>
-					<textarea id="role-description" class="mt-2 input" rows="2" maxlength="255" x-model="model.description" :disabled="role.is_system"></textarea>
+					<textarea id="role-description" class="mt-2 input" rows="2" maxlength="255" x-model="model.description" :disabled="Boolean(role.is_system)"></textarea>
 				</div>
 			</section>
 
@@ -66,11 +66,11 @@ role({{ (role is defined ? role : {})|json_encode|raw }})
 								<div class="col-span-8 text-sm">{{ p__('admin-permission', module.label) }}</div>
 								<label class="col-span-2 justify-self-center">
 									<span class="sr-only">{{ p__('label', 'View') }}</span>
-									<input type="checkbox" class="checkbox" value="{{ module.view }}" :checked="has('{{ module.view }}')" :disabled="role.is_system || has('{{ module.manage }}')" @change="toggle('{{ module.view }}', $event.target.checked)">
+									<input type="checkbox" class="checkbox" value="{{ module.view }}" :checked="has('{{ module.view }}')" :disabled="Boolean(role.is_system) || has('{{ module.manage }}')" @change="toggle('{{ module.view }}', $event.target.checked)">
 								</label>
 								<label class="col-span-2 justify-self-center">
 									<span class="sr-only">{{ p__('label', 'Manage') }}</span>
-									<input type="checkbox" class="checkbox" value="{{ module.manage }}" :checked="has('{{ module.manage }}')" :disabled="role.is_system" @change="toggle('{{ module.manage }}', $event.target.checked, '{{ module.view }}')">
+									<input type="checkbox" class="checkbox" value="{{ module.manage }}" :checked="has('{{ module.manage }}')" :disabled="Boolean(role.is_system)" @change="toggle('{{ module.manage }}', $event.target.checked, '{{ module.view }}')">
 								</label>
 							</div>
 						{% endfor %}
@@ -86,7 +86,7 @@ role({{ (role is defined ? role : {})|json_encode|raw }})
 
 				{% for action in catalogue.sensitive %}
 					<label class="flex gap-3 items-start p-3 rounded-lg cursor-pointer bg-intermediate">
-						<input type="checkbox" class="mt-0.5 checkbox" value="{{ action.key }}" :checked="has('{{ action.key }}')" :disabled="role.is_system" @change="toggle('{{ action.key }}', $event.target.checked)">
+						<input type="checkbox" class="mt-0.5 checkbox" value="{{ action.key }}" :checked="has('{{ action.key }}')" :disabled="Boolean(role.is_system)" @change="toggle('{{ action.key }}', $event.target.checked)">
 						<span>
 							<span class="block text-sm font-medium">{{ p__('admin-permission', action.label) }}</span>
 							<span class="block mt-0.5 text-xs text-content-dimmed">{{ __(action.help) }}</span>
