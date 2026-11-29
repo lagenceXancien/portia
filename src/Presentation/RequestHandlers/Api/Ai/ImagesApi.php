@@ -25,6 +25,7 @@ use Presentation\Exceptions\NotFoundException;
 use Presentation\Exceptions\UnprocessableEntityException;
 use Presentation\Resources\Api\ImageResource;
 use Presentation\Response\JsonResponse;
+use Presentation\Services\ReferenceOrder;
 use Presentation\Validation\Validator;
 use Preset\Application\Services\PresetRequestComposer;
 use Preset\Domain\Exceptions\InputRequirementException;
@@ -91,7 +92,8 @@ class ImagesApi extends AiServicesApi implements
             // `images` and `frames` are uploads, and arrive through
             // getUploadedFiles() below. A client echoing a stored value back
             // would otherwise land a string where a list of files is expected.
-            if (in_array($key, ['images', 'frames', 'preset', 'work_folder_id', 'project_style'], true)) {
+            $handledApart = ['images', 'frames', 'preset', 'work_folder_id', 'project_style'];
+            if (in_array($key, [...$handledApart, 'reference_order', 'reference_order[]'], true)) {
                 continue;
             }
 
@@ -112,27 +114,26 @@ class ImagesApi extends AiServicesApi implements
 
         $this->resolveSourceImage($cmd, $payload, $ws, $user);
 
+        // Read first: a malformed order costs no library file read.
+        $order = ReferenceOrder::fromPayload($payload);
         $libraryImages = $this->resolveLibraryReferenceImages($payload, $ws, $user);
-        $uploaded = $request->getUploadedFiles();
-        $imageFiles = array_merge(
-            $libraryImages['images'] ?? [],
-            $this->uploadedFileList($uploaded['images'] ?? []),
-        );
+        $uploaded = array_map($this->uploadedFileList(...), $request->getUploadedFiles());
 
-        foreach ($imageFiles as $image) {
-            $cmd->image($image);
-        }
+        // Library picks and files in the order asked, or library then files
+        // when the request gives none. A bad order stops here, before the
+        // command reserves any credit.
+        foreach ($order->merge($libraryImages, $uploaded) as $key => $references) {
+            if ($key === 'images') {
+                foreach ($references as $image) {
+                    $cmd->image($image);
+                }
 
-        unset($libraryImages['images']);
-        foreach (array_unique(array_merge(array_keys($uploaded), array_keys($libraryImages))) as $key) {
-            if ($key === 'images' || SourceParamPolicy::isServerOnly($key)) {
                 continue;
             }
 
-            $cmd->param($key, array_merge(
-                $libraryImages[$key] ?? [],
-                $this->uploadedFileList($uploaded[$key] ?? []),
-            ));
+            if (!SourceParamPolicy::isServerOnly($key)) {
+                $cmd->param($key, $references);
+            }
         }
 
         if (!empty($payload->preset)) {
