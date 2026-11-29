@@ -48,6 +48,13 @@ class MemoryRetrievalService
         }
 
         if ($total <= $this->threshold()) {
+            // Deterministic order keeps the cached static prompt byte-identical across turns.
+            usort(
+                $memories,
+                static fn(MemoryEntity $a, MemoryEntity $b): int =>
+                    strcmp((string) $a->getId()->getValue(), (string) $b->getId()->getValue())
+            );
+
             return new MemoryRetrievalResult(
                 $memories,
                 $total,
@@ -84,6 +91,23 @@ class MemoryRetrievalService
             $memories,
             $plan,
         );
+    }
+
+    /**
+     * Cache-stable static memory index (pinned + preferences + compact counts)
+     * injected into the cached system prefix when the collection exceeds the
+     * verbatim threshold. Costs zero embeddings.
+     */
+    public function staticIndex(
+        UserEntity $user,
+        WorkspaceEntity $workspace,
+    ): ?string {
+        $memories = $this->load($user, $workspace);
+        if (count($memories) <= $this->threshold()) {
+            return null;
+        }
+
+        return (new MemoryIndexPresenter())->buildStaticIndex($memories);
     }
 
     /**
@@ -259,7 +283,7 @@ class MemoryRetrievalService
     ): array {
         $memories = [];
         foreach ($this->index->candidates($user, $workspace) as $memory) {
-            if ($memory instanceof MemoryEntity) {
+            if ($memory instanceof MemoryEntity && !$memory->isExpired()) {
                 $memories[] = $memory;
             }
         }
