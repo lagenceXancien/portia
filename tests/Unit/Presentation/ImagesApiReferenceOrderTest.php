@@ -211,6 +211,22 @@ final class ImagesApiReferenceOrderTest extends TestCase
         }
     }
 
+    public function testAMalformedOrderIsRefusedBeforeAnyLibraryFileIsRead(): void
+    {
+        $a = $this->libraryImage('A');
+        $this->files->expects(self::never())->method('getFileContents');
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+
+        $this->expectException(UnprocessableEntityException::class);
+        $this->handler($dispatcher)->handle($this->request([
+            'model' => 'target-image',
+            'source_image_ids' => [$a],
+            'source_image_targets' => ['images'],
+            'reference_order' => ['images:library:zero'],
+        ]));
+    }
+
     public function testAnOrderThatIsNotAListOfStringsIsRefused(): void
     {
         $dispatcher = $this->createMock(Dispatcher::class);
