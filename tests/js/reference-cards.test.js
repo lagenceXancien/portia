@@ -535,6 +535,76 @@ describe('« Not sent » can be read without a hover', () => {
         press('ArrowRight');
         expect(note(viewerEl).hidden).toBe(true);
     });
+
+    it('each held reference gives the reason of its own zone, not of another one', async () => {
+        const { host, studio, viewerEl } = await mount('video', [{
+            key: 'svc',
+            name: 'Svc',
+            models: [{
+                key: 'video/a',
+                name: 'A',
+                granted: true,
+                config: { frames: { limit: 2, labels: LABELS }, media_inputs: [{ key: 'style', mime: ['image/png'], limit: 1 }] },
+            }],
+        }]);
+        studio.media = { style: [png('style-1.png'), png('style-2.png')] };
+        studio.frameItems = ['a', 'b', 'c'].map(name => ({ source: 'file', file: png(`${name}.png`) }));
+        await settle();
+
+        cardOf(host, 'style-2.png').querySelector('button').click();
+        await settle();
+        expect(viewerEl.querySelector('.title').textContent).toBe('style-2.png');
+        expect(note(viewerEl).textContent).toBe(ONE);
+        viewer.close();
+
+        cardOf(host, 'c.png').querySelector('button').click();
+        await settle();
+        expect(viewerEl.querySelector('.title').textContent).toBe('c.png');
+        expect(note(viewerEl).textContent).toBe(TWO);
+    });
+
+    it('the viewer of the other screens: an item that has its own address keeps it, with or without a file', async () => {
+        const { viewerEl } = await mount('imagine', imageServices(1));
+        URL.createObjectURL.mockClear();
+        URL.revokeObjectURL.mockClear();
+
+        // A caller that gives a file for the download and its own address for the screen: nothing is made from the file.
+        const own = { src: 'blob:own-address', title: 'own', type: 'image', file: png('own.png') };
+        viewer.open({ items: [own, { src: '/film.mp4', title: 'film', type: 'video' }, { src: '/voice.mp3', title: 'voice', type: 'audio' }], index: 0 });
+
+        expect(URL.createObjectURL).not.toHaveBeenCalled();
+        expect(viewer.items[0]).toBe(own);
+        expect(viewerEl.querySelector('.media img').getAttribute('src')).toBe('blob:own-address');
+        expect(note(viewerEl).hidden).toBe(true);
+
+        press('ArrowRight');
+        expect(viewerEl.querySelector('.media video').getAttribute('src')).toBe('/film.mp4');
+        expect(note(viewerEl).hidden).toBe(true);
+        press('ArrowRight');
+        expect(viewerEl.querySelector('.media audio').getAttribute('src')).toBe('/voice.mp3');
+        expect(note(viewerEl).hidden).toBe(true);
+        expect(note(viewerEl).textContent).toBe('');
+
+        // The address was the caller's: closing does not take it away from them.
+        viewer.close();
+        expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+    });
+
+    it('a held video opens as a video with its reason; a held file the viewer cannot draw opens nothing', async () => {
+        const { viewerEl } = await mount('imagine', imageServices(1));
+        URL.createObjectURL.mockClear();
+
+        viewer.open({ items: [{ file: new File(['x'], 'notes.pdf', { type: 'application/pdf' }), note: 'kept' }], index: 0 });
+        expect(viewer.state).toBeNull();
+        expect(viewerEl.classList.contains('open')).toBe(false);
+        expect(URL.createObjectURL).not.toHaveBeenCalled();
+
+        viewer.open({ items: [{ file: mp4('clip.mp4'), note: 'kept' }], index: 0 });
+        expect(viewerEl.querySelector('.media video').getAttribute('src')).toBe('blob:clip.mp4');
+        expect(viewerEl.querySelector('.title').textContent).toBe('clip.mp4');
+        expect(note(viewerEl).hidden).toBe(false);
+        expect(note(viewerEl).textContent).toBe('kept');
+    });
 });
 
 // Owner's decision of 29/11 (D1): the row scrolls sideways, and a fade at an
@@ -681,6 +751,50 @@ describe('a fade where cards are hidden beyond the edge', () => {
             expect(el.querySelector('[data-reference-remove]').classList).toContain('z-10');
         }
         expect([...fade(host, 'end').classList].some(name => /^z-/.test(name))).toBe(false);
+    });
+
+    it('a few pixels scrolled are enough: the first card is already cut', async () => {
+        const { host } = await nine();
+        lay(row(host), { scrollWidth: 648, clientWidth: 326 });
+
+        await scrollTo(row(host), 6);
+        await expectFades(host, { start: true, end: true });
+
+        await scrollTo(row(host), 316);
+        await expectFades(host, { start: true, end: true });
+    });
+
+    it('follows the row itself: it narrows with no window resize (a side panel opens), the fade comes', async () => {
+        const observed = [];
+        globalThis.ResizeObserver = class {
+            constructor(callback) {
+                this.callback = callback;
+            }
+
+            observe(el) {
+                observed.push({ el, callback: this.callback });
+            }
+
+            disconnect() {}
+        };
+
+        try {
+            const { host } = await nine();
+            expect(observed.map(found => found.el)).toEqual([row(host)]);
+
+            lay(row(host), { scrollWidth: 648, clientWidth: 700 });
+            observed[0].callback([]);
+            await drawn();
+            await expectFades(host, { start: false, end: false });
+
+            // No scroll, no window resize, no change in the references: only the row's own box.
+            lay(row(host), { scrollWidth: 648, clientWidth: 326 });
+            observed[0].callback([]);
+            await drawn();
+            await expectFades(host, { start: false, end: true });
+        } finally {
+            delete globalThis.ResizeObserver;
+        }
     });
 
     it('with no reference, no row and no fade', async () => {
