@@ -36,6 +36,19 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 
 class ImageService implements ImageServiceInterface
 {
+    /**
+     * Luma: "You can use up to 4 images as references."
+     * (https://docs.lumalabs.ai/docs/image-generation, 29/11/2026). Mirrors
+     * `config.images.limit` of the Photon cards in config/registry/base.json.
+     */
+    public const MAX_REFERENCES = 4;
+
+    /**
+     * The docs' own `image_ref` example uses 0.85 and give no default; the
+     * weight tunes how much the references steer the result.
+     */
+    private const REFERENCE_WEIGHT = 0.85;
+
     private array $models = [
         'luma/photon-1',
         'luma/photon-flash-1'
@@ -89,6 +102,19 @@ class ImageService implements ImageServiceInterface
             throw new DomainException('A prompt is required.');
         }
 
+        // Refused before any credit is reserved or any file written.
+        $images = $params['images'] ?? [];
+        if (!is_array($images)) {
+            throw new DomainException('Invalid Luma image uploads.');
+        }
+        $images = array_values($images);
+        if (count($images) > self::MAX_REFERENCES) {
+            throw new DomainException(
+                'Luma accepts at most ' . self::MAX_REFERENCES
+                . ' reference images.',
+            );
+        }
+
         $estimate = $this->calc->estimate($model, params: $params);
         $this->billing->reserve($workspace, $estimate, $model);
         $this->em->flush(); // Save the workspace with the allocated credits
@@ -110,12 +136,11 @@ class ImageService implements ImageServiceInterface
             $body['aspect_ratio'] = $params['aspect_ratio'];
         }
 
-        $temporaryInputKey = null;
+        $temporaryInputKeys = [];
         try {
-            if (isset($params['images'])) {
-                $image = ProviderImageUpload::fromUploadedFile(
-                    $params['images'][0],
-                );
+            $references = [];
+            foreach ($images as $upload) {
+                $image = ProviderImageUpload::fromUploadedFile($upload);
 
                 $key = LumaTemporaryInputSweeper::temporaryPath(
                     $this->cdn->generatePath(
@@ -124,17 +149,20 @@ class ImageService implements ImageServiceInterface
                         $user,
                     ),
                 );
-                $temporaryInputKey = $key;
+                $temporaryInputKeys[] = $key;
                 $this->cdn->write($key, $image->contents, [
                     // Luma currently accepts only publicly reachable inputs.
                     'visibility' => Visibility::PUBLIC,
                 ]);
 
-                $url = $this->cdn->getUrl($key);
-                $body['modify_image_ref'] = [
-                    'url' => $url,
-                    'weight' => 1,
+                $references[] = [
+                    'url' => $this->cdn->getUrl($key),
+                    'weight' => self::REFERENCE_WEIGHT,
                 ];
+            }
+
+            if ($references !== []) {
+                $body['image_ref'] = $references;
             }
 
             $resp = $this->client->sendRequest(
@@ -144,11 +172,12 @@ class ImageService implements ImageServiceInterface
             );
         } finally {
             $this->billing->release($workspace, $estimate, $model);
-            if ($temporaryInputKey !== null) {
+            foreach ($temporaryInputKeys as $temporaryInputKey) {
                 try {
                     $this->cdn->delete($temporaryInputKey);
                 } catch (Throwable) {
-                    // A failed cleanup must not hide the provider response.
+                    // A failed cleanup must not hide the provider response,
+                    // nor stop the other inputs from being deleted.
                 }
             }
         }
@@ -197,7 +226,8 @@ class ImageService implements ImageServiceInterface
         );
 
         $storedRequest = $body;
-        unset($storedRequest['modify_image_ref']);
+        // The temporary input URLs are gone once the call returns.
+        unset($storedRequest['image_ref']);
 
         $entity = new ImageEntity(
             $workspace,
