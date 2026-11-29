@@ -4,7 +4,7 @@
   store is in creation-compare.js (creationCompare).
 #}
 <template x-if="$store.creationCompare.rowReady(row.items.filter(item => $itemState.success(item.state)))">
-	<button type="button" class="button button-outline button-sm" @click="$store.creationCompare.compareRow(row.items.filter(item => $itemState.success(item.state)))">
+	<button type="button" class="button button-outline button-sm" @click="$store.creationCompare.compareRow(row.items.filter(item => $itemState.success(item.state)), $event.currentTarget)">
 		<i class="ti ti-columns-2"></i>
 		{{ p__('button', 'Compare') }}
 	</button>

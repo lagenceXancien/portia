@@ -155,7 +155,6 @@
 									</button>
 
 									{% include "snippets/montage-pick.twig" with {id: "item.id", ready: "['image', 'video'].includes(item.object) && item.output_file && $itemState.success(item.state)"} %}
-									{% include "snippets/creation-compare-pick.twig" with {item: "item", ready: "item.object === 'image' && item.output_file && $itemState.success(item.state)"} %}
 
 									{# The library tiles' own hover control (V5). #}
 									<template x-if="!$itemState.inFlight(item.state)">
@@ -163,6 +162,8 @@
 											<i class="text-2xl text-white ti ti-dots-vertical"></i>
 										</button>
 									</template>
+
+									{% include "snippets/creation-compare-pick.twig" with {item: "item", ready: "item.object === 'image' && item.output_file && $itemState.success(item.state)"} %}
 								</div>
 
 								{# A composition plays where it is, with the player of the open one. #}

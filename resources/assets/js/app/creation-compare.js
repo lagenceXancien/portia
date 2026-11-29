@@ -72,6 +72,8 @@ export function creationCompare() {
         at: [0, 1],
         active: 0,
         returnTo: null,
+        /** Said to screen readers when Tab changes the side. */
+        announcement: '',
 
         has(id) { return this.picks.some(pick => pick.id === id); },
 
@@ -107,41 +109,53 @@ export function creationCompare() {
 
         clear() { this.picks = []; },
 
+        /** A creation deleted from its menu is no longer a pick. */
+        forget(id) {
+            if (this.has(id)) this.picks = this.picks.filter(pick => pick.id !== id);
+        },
+
+        /** The feed changed (another filter, search or type): what it no longer lists is no longer a pick. */
+        reconcile(creations) {
+            const listed = new Set((creations || []).map(creation => creation.id));
+            const kept = this.picks.filter(pick => listed.has(pick.id));
+            if (kept.length !== this.picks.length) this.picks = kept;
+        },
+
         /** Whether a batch row has two takes with a picture. */
         rowReady(items) { return (items || []).filter(item => this.kinds.includes(item.object) && imagesOf(item).length).length > 1; },
 
-        /** Opens the two picks, stepping through the feed's pictures from where each one is. */
-        compare(feed = []) {
+        /**
+         * Opens the two picks, stepping through the feed's pictures from where each one is. A pick the feed
+         * no longer lists is dropped rather than shown as a broken picture. `origin` is where the focus goes back.
+         */
+        compare(feed = [], origin = null) {
+            this.reconcile(feed);
             if (this.picks.length !== 2) return false;
 
-            const items = this.picks.map(pick => feed.find(creation => creation.id === pick.id) || pick);
-            let creations = feed.filter(creation => creation.object === items[0].object && imagesOf(creation).length);
-            for (const item of items) {
-                if (!creations.some(creation => creation.id === item.id)) creations = [...creations, item];
-            }
-
-            const list = entriesOf(creations);
-            this.show(list, items.map(item => startOf(list, item)));
+            const items = this.picks.map(pick => feed.find(creation => creation.id === pick.id));
+            const list = entriesOf(feed.filter(creation => creation.object === items[0].object && imagesOf(creation).length));
+            this.show(list, items.map(item => startOf(list, item)), origin);
 
             return true;
         },
 
         /** Opens the first two takes of a batch row, stepping through its takes. */
-        compareRow(items) {
-            if (!this.rowReady(items)) return false;
+        compareRow(items, origin = null) {            if (!this.rowReady(items)) return false;
 
             const takes = items.filter(item => this.kinds.includes(item.object) && imagesOf(item).length);
             const list = entriesOf(takes);
-            this.show(list, [startOf(list, takes[0]), startOf(list, takes[1])]);
+            this.show(list, [startOf(list, takes[0]), startOf(list, takes[1])], origin);
 
             return true;
         },
 
-        show(list, at) {
+        show(list, at, origin = null) {
             this.list = list;
             this.at = at;
             this.active = 0;
-            this.returnTo = typeof document !== 'undefined' ? document.activeElement : null;
+            this.announcement = '';
+            // The clicked element, not the focused one: some browsers (Safari, Firefox on macOS) do not focus a button on click.
+            this.returnTo = origin || (typeof document !== 'undefined' ? document.activeElement : null);
             this.open = true;
         },
 
@@ -159,7 +173,10 @@ export function creationCompare() {
             return true;
         },
 
-        switchSide() { this.active = this.active === 0 ? 1 : 0; },
+        switchSide() {
+            this.active = this.active === 0 ? 1 : 0;
+            this.announcement = __('Active side: :side').replace(':side', this.active === 0 ? __('Left creation') : __('Right creation'));
+        },
 
         close() {
             if (!this.open) return;
@@ -168,7 +185,23 @@ export function creationCompare() {
 
             const back = this.returnTo;
             this.returnTo = null;
-            if (back?.isConnected) back.focus?.();
+            this.restoreFocus(back);
+        },
+
+        /**
+         * Back to where the view was opened; when that is gone (the feed polls and draws a row again) or the
+         * browser gave it no focus, to the picks bar, else to the feed itself.
+         */
+        restoreFocus(back) {
+            if (typeof document === 'undefined') return;
+
+            const shown = element => element?.isConnected && getComputedStyle(element).display !== 'none';
+            const bar = document.querySelector('[data-creation-compare-bar]');
+            const target = [back, bar, bar?.parentElement].find(shown);
+            if (!target) return;
+
+            if (!target.matches('a, button, input, select, textarea, [tabindex]')) target.setAttribute('tabindex', '-1');
+            target.focus({ preventScroll: true });
         },
 
         /** Keys of the open view: caught before the page's own, which pages through the feed with the same arrows. */
