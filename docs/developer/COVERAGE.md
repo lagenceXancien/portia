@@ -106,17 +106,19 @@ Tous les modules, du plus gros au plus petit :
 
 Objectif recommandé par le plan de remédiation : 50 % en douze mois.
 
-**Paliers proposés, à valider par l'acquéreur.** Un palier par trimestre,
-de 2,5 points chacun. Chaque palier atteint devient la nouvelle
-référence.
+**Statut C-050 (29/11/2026) : objectif de 50 % atteint (`50,72 %`, 64 101 / 126 376 lignes).**
+La référence `scripts/coverage-baseline.json` est relevée à `50,72 %` (non-régression
+bloquante dans le job CI `php-coverage`).
 
-| Échéance | Couverture des lignes | Lignes à couvrir en plus, à volume de code constant |
+**Historique et suite proposée (à valider par l'acquéreur) :**
+
+| Échéance | Couverture des lignes | Statut / cible |
 | --- | --- | --- |
-| 30/09/2026, départ | 41 % | |
-| 31/12/2026 | 42,5 % | environ 1018 |
-| 31/03/2027 | 45 % | environ 2718 |
-| 30/06/2027 | 47,5 % | environ 4418 |
-| 30/09/2027 | 50 % | environ 6118 |
+| 30/09/2026, départ | 41 % | atteint (EP-07) |
+| 19/10/2026 (`f59bec8`) | 49,66 % | atteint (fusion V5.1) |
+| 29/11/2026 (C-050) | **50,72 %** | **atteint — objectif 50 % franchi et verrouillé en CI** |
+| 31/03/2027 (post-clôture) | 52,5 % | proposé (priorité `Billing` > 55 % et `Presentation`) |
+| 30/09/2027 (post-clôture) | 55 % | proposé |
 
 Ordre de priorité, celui du plan : Billing, User, Ai, Workspace, Privacy,
 Migration.

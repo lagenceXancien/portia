@@ -2,9 +2,9 @@
     "schemaVersion": 1,
     "tolerance": 0.05,
     "total": {
-        "lines": 122366,
-        "covered": 60762,
-        "percent": 49.66
+        "lines": 126376,
+        "covered": 64101,
+        "percent": 50.72
     },
     "modules": {
         "(root)": {
@@ -13,9 +13,9 @@
             "percent": 77.78
         },
         "Access": {
-            "lines": 1214,
-            "covered": 442,
-            "percent": 36.41
+            "lines": 1470,
+            "covered": 715,
+            "percent": 48.64
         },
         "Affiliate": {
             "lines": 398,
@@ -23,14 +23,14 @@
             "percent": 8.54
         },
         "AgentWork": {
-            "lines": 9490,
-            "covered": 6671,
-            "percent": 70.3
+            "lines": 11365,
+            "covered": 7815,
+            "percent": 68.76
         },
         "Ai": {
-            "lines": 27174,
-            "covered": 16457,
-            "percent": 60.56
+            "lines": 27929,
+            "covered": 17315,
+            "percent": 62
         },
         "Assistant": {
             "lines": 593,
@@ -38,9 +38,9 @@
             "percent": 19.39
         },
         "Billing": {
-            "lines": 5177,
-            "covered": 2543,
-            "percent": 49.12
+            "lines": 5187,
+            "covered": 2559,
+            "percent": 49.33
         },
         "Category": {
             "lines": 182,
@@ -53,19 +53,24 @@
             "percent": 2.01
         },
         "ClientPresentation": {
-            "lines": 1079,
-            "covered": 680,
-            "percent": 63.02
+            "lines": 1049,
+            "covered": 597,
+            "percent": 56.91
+        },
+        "Companion": {
+            "lines": 479,
+            "covered": 290,
+            "percent": 60.54
         },
         "Composio": {
-            "lines": 1016,
-            "covered": 801,
-            "percent": 78.84
+            "lines": 1129,
+            "covered": 871,
+            "percent": 77.15
         },
         "Cron": {
-            "lines": 632,
-            "covered": 199,
-            "percent": 31.49
+            "lines": 685,
+            "covered": 219,
+            "percent": 31.97
         },
         "Dataset": {
             "lines": 616,
@@ -73,14 +78,14 @@
             "percent": 25.65
         },
         "File": {
-            "lines": 339,
-            "covered": 227,
-            "percent": 66.96
+            "lines": 398,
+            "covered": 241,
+            "percent": 60.55
         },
         "Import": {
-            "lines": 226,
-            "covered": 9,
-            "percent": 3.98
+            "lines": 612,
+            "covered": 477,
+            "percent": 77.94
         },
         "Mcp": {
             "lines": 3674,
@@ -88,9 +93,9 @@
             "percent": 16.93
         },
         "Microsoft": {
-            "lines": 4986,
-            "covered": 2827,
-            "percent": 56.7
+            "lines": 5413,
+            "covered": 3203,
+            "percent": 59.17
         },
         "Option": {
             "lines": 837,
@@ -99,18 +104,18 @@
         },
         "Plugin": {
             "lines": 745,
-            "covered": 303,
-            "percent": 40.67
+            "covered": 197,
+            "percent": 26.44
         },
         "Presentation": {
-            "lines": 31788,
-            "covered": 9266,
-            "percent": 29.15
+            "lines": 36157,
+            "covered": 12346,
+            "percent": 34.15
         },
         "Preset": {
-            "lines": 2016,
-            "covered": 690,
-            "percent": 34.23
+            "lines": 2018,
+            "covered": 694,
+            "percent": 34.39
         },
         "Progression": {
             "lines": 5144,
@@ -123,14 +128,14 @@
             "percent": 2.27
         },
         "Rag": {
-            "lines": 2513,
-            "covered": 1944,
-            "percent": 77.36
+            "lines": 2530,
+            "covered": 1960,
+            "percent": 77.47
         },
         "Shared": {
-            "lines": 7007,
-            "covered": 3314,
-            "percent": 47.3
+            "lines": 7273,
+            "covered": 3555,
+            "percent": 48.88
         },
         "Stat": {
             "lines": 409,
@@ -138,9 +143,9 @@
             "percent": 15.4
         },
         "User": {
-            "lines": 4114,
-            "covered": 2903,
-            "percent": 70.56
+            "lines": 4496,
+            "covered": 3262,
+            "percent": 72.55
         },
         "VisualStudio": {
             "lines": 94,
@@ -152,32 +157,27 @@
             "covered": 82,
             "percent": 12.75
         },
-        "Watch": {
-            "lines": 4921,
-            "covered": 3423,
-            "percent": 69.56
-        },
         "WorkFolder": {
-            "lines": 2729,
-            "covered": 1872,
-            "percent": 68.6
+            "lines": 2165,
+            "covered": 1498,
+            "percent": 69.19
         },
         "Workspace": {
-            "lines": 1203,
-            "covered": 743,
-            "percent": 61.76
+            "lines": 1279,
+            "covered": 839,
+            "percent": 65.6
         }
     },
     "topics": {
         "Privacy": {
-            "lines": 2437,
-            "covered": 2014,
-            "percent": 82.64
+            "lines": 2447,
+            "covered": 2022,
+            "percent": 82.63
         },
         "Migration": {
-            "lines": 762,
-            "covered": 576,
-            "percent": 75.59
+            "lines": 675,
+            "covered": 467,
+            "percent": 69.19
         }
     }
 }
