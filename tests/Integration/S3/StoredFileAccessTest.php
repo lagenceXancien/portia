@@ -23,11 +23,11 @@ use File\Domain\ValueObjects\Width;
 use Presentation\Services\StoredFileDelivery;
 use Shared\Infrastructure\FileSystem\ObjectStorage\StoredFileUrlSigner;
 use Tests\Support\Fixtures;
+use User\Domain\Entities\AdminRoleEntity;
 use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
 use User\Domain\ValueObjects\LastName;
-use User\Domain\ValueObjects\Role;
 
 /**
  * US-072 / US-075: a stored file is delivered only to a caller who may read
@@ -99,8 +99,10 @@ final class StoredFileAccessTest extends ObjectStorageTestCase
     public function testAdministratorReadsAnyFile(): void
     {
         [, $key] = $this->privateImage();
+        $adminRole = AdminRoleEntity::superAdministrator();
         $administrator = $this->user('administrator@example.test');
-        $administrator->setRole(Role::ADMIN);
+        $administrator->setAdminRole($adminRole);
+        $this->entityManager()->persist($adminRole);
         $this->entityManager()->persist($administrator);
         $this->entityManager()->flush();
 
@@ -176,7 +178,7 @@ final class StoredFileAccessTest extends ObjectStorageTestCase
     public function testUnsafePathIsRefused(string $path): void
     {
         $administrator = $this->user('administrator@example.test');
-        $administrator->setRole(Role::ADMIN);
+        $administrator->setAdminRole(AdminRoleEntity::superAdministrator());
 
         self::assertNull($this->delivery()->storageUrl($path, [], $administrator));
     }

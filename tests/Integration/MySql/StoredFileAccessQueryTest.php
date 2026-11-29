@@ -18,7 +18,7 @@ use User\Domain\Entities\UserEntity;
 use User\Domain\ValueObjects\Email;
 use User\Domain\ValueObjects\FirstName;
 use User\Domain\ValueObjects\LastName;
-use User\Domain\ValueObjects\Role;
+use User\Infrastructure\Repositories\DoctrineOrm\AdminRoleRepository;
 
 /**
  * US-072: the queries that find who may read a stored file run on the
@@ -43,10 +43,10 @@ final class StoredFileAccessQueryTest extends MySqlTestCase
         );
         $image->setOutputFile($file);
         $stranger = new UserEntity(new Email('stranger@example.test'), new FirstName('Other'), new LastName('User'));
-        $administrator = new UserEntity(new Email('admin@example.test'), new FirstName('Admin'), new LastName('User'));
-        $administrator->setRole(Role::ADMIN);
-
         $entityManager = $this->entityManager();
+        $administrator = new UserEntity(new Email('admin@example.test'), new FirstName('Admin'), new LastName('User'));
+        $administrator->setAdminRole((new AdminRoleRepository($entityManager))->systemRole());
+
         foreach ([$owner, $stranger, $administrator, $file, $image] as $entity) {
             $entityManager->persist($entity);
         }
