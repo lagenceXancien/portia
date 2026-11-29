@@ -143,6 +143,8 @@ describe('a reference the model will not send is bordered in amber', () => {
         expect(sent.classList).toContain('border-line');
         expect(sent.classList).not.toContain('border-alert');
         expect(sent.querySelector('button').classList).not.toContain('opacity-50');
+        // The grey is the picture's: « Not sent », written on the card, is outside it.
+        expect(held.querySelector('[role="note"]').closest('.opacity-50')).toBeNull();
     });
 
     it('loses the border once a model takes it', async () => {

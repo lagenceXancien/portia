@@ -257,7 +257,7 @@ describe('options panel: one caption box, « Not sent » on its second line', ()
     });
 });
 
-describe('composer cards: « Not sent » is a note, the reason is on the preview', () => {
+describe('composer cards: « Not sent » is written on the card, the reason is on the preview', () => {
     it('Video Studio, limit 2: the third card is held, the first two are not', async () => {
         const { host, studio } = await mount(composer(), 'video', videoServices(2));
         studio.frameItems = ['a', 'b', 'c'].map(name => ({ source: 'file', file: png(`${name}.png`) }));
@@ -271,10 +271,12 @@ describe('composer cards: « Not sent » is a note, the reason is on the preview
         expect(button('a.png').classList).not.toContain('opacity-50');
         expect(button('b.png').parentElement.classList).toContain('border-line');
 
-        // No visible pill: « Not sent » stays for a screen reader only, with the reason; the preview card shows both.
+        // « Not sent » is written on the card (owner, 29/11: a touch screen has no hover), once, outside the
+        // greyed picture; a screen reader gets the reason; the preview card shows both.
         const marks = notSent(host);
         expect(marks).toHaveLength(1);
-        expect(marks[0].classList).toContain('sr-only');
+        expect(marks[0].classList).not.toContain('sr-only');
+        expect(dimmed(marks[0], host)).toBe(false);
         expect(marks[0].getAttribute('role')).toBe('note');
         expect(marks[0].getAttribute('aria-label')).toBe(TWO);
         expect(marks[0].parentElement).toBe(held.parentElement);

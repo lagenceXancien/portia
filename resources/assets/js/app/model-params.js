@@ -1702,6 +1702,35 @@ export function modelParamBindings() {
             }
         },
 
+        // Which edges of the cards row hide cards beyond them: a fade there.
+        referenceOverflow: { start: false, end: false },
+
+        /**
+         * Reads the row's scroll: cards before its start, cards past its end.
+         * Called on scroll, on resize and when the references change. A
+         * right-to-left row scrolls with a negative offset.
+         */
+        measureReferenceOverflow(row) {
+            if (!row) {
+                return;
+            }
+
+            const offset = Math.abs(row.scrollLeft);
+            const start = offset > 1;
+            const end = offset + row.clientWidth < row.scrollWidth - 1;
+
+            if (start !== this.referenceOverflow.start || end !== this.referenceOverflow.end) {
+                this.referenceOverflow = { start, end };
+            }
+        },
+
+        /** The row can change width with no window resize (a side panel opens). */
+        watchReferenceOverflow(row) {
+            if (typeof ResizeObserver === 'function') {
+                new ResizeObserver(() => this.measureReferenceOverflow(row)).observe(row);
+            }
+        },
+
         /** Every reference in send order, with what the viewer shows for it. */
         referenceGallery() {
             return this.referenceItems()
@@ -1726,6 +1755,21 @@ export function modelParamBindings() {
             } : null;
         },
 
+        /**
+         * A held reference goes to the viewer with the reason it is not sent,
+         * the one its preview card gives; any other goes as it is.
+         */
+        referenceViewerNoted({ entry, options }) {
+            if (!entry.item.held) {
+                return options;
+            }
+
+            return {
+                ...(options instanceof File ? { file: options } : options),
+                note: this.referenceHeldReason(entry.slot),
+            };
+        },
+
         /** Opens the viewer on this reference, with every one in send order: the arrows page through them. */
         previewReference(entry) {
             this.hideReferenceHover();
@@ -1737,7 +1781,7 @@ export function modelParamBindings() {
                 return;
             }
 
-            window.preview?.open({ items: gallery.map(found => found.options), index });
+            window.preview?.open({ items: gallery.map(found => this.referenceViewerNoted(found)), index });
         },
 
         referencePreview(file) {

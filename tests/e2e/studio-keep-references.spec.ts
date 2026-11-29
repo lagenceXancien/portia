@@ -226,7 +226,8 @@ test.describe.serial('studio keeps the references across a model switch (A1, #22
         for (let i = 0; i < 3; i++) {
             await expect(pileLabels.nth(i)).toHaveText(/^(Non envoyée|Not sent)$/);
             await expect(pileLabels.nth(i)).toHaveAttribute('aria-label', /(1 référence|1 reference)/);
-            await expect(pileLabels.nth(i)).toHaveClass(/\bsr-only\b/);
+            await expect(pileLabels.nth(i)).not.toHaveClass(/\bsr-only\b/);
+            await expect(pileLabels.nth(i)).toBeVisible();
         }
         await pile.nth(0).locator('button').first().hover();
         const rowTip = page.locator('[data-reference-hover]');

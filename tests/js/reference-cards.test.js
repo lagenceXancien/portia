@@ -99,6 +99,8 @@ const settle = (ms = 0) => new Promise(resolve => setTimeout(resolve, ms));
 const png = name => new File(['x'], name, { type: 'image/png' });
 const mp4 = name => new File(['x'], name, { type: 'video/mp4' });
 const fire = async (el, type) => { el.dispatchEvent(new Event(type)); await settle(); };
+// x-show hides and shows on the next frame, not in the same tick.
+const drawn = () => settle(40);
 const cardOf = (host, name) => host.querySelector(`img[src="blob:${name}"], video[src="blob:${name}"]`).closest('[data-reference-card]');
 const cards = host => [...host.querySelectorAll('[data-reference-card]')];
 const press = key => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
@@ -341,7 +343,7 @@ describe('the tag and the held state, on the card itself', () => {
         expect(cards(host).map(el => el.querySelector('[data-reference-tag]').textContent.trim())).toEqual(['Start']);
     });
 
-    it('a held card shows its amber border and its grey, and says « Not sent » to a screen reader', async () => {
+    it('a held card shows its amber border and its grey, and has « Not sent » written on it', async () => {
         const { host, studio } = await mount('imagine', imageServices(1));
         studio.images = [png('sent.png'), png('held.png')];
         await settle();
@@ -352,6 +354,335 @@ describe('the tag and the held state, on the card itself', () => {
         expect(held.querySelector('[role="note"]').textContent).toBe('Not sent');
         expect(sent.classList).toContain('border-line');
         expect(sent.querySelector('[role="note"]')).toBeNull();
+    });
+});
+
+// Owner's decision of 29/11 (D2): a touch screen has no hover, so « Not sent »
+// is written on the held card and the viewer gives the reason with the picture.
+describe('« Not sent » can be read without a hover', () => {
+    const ONE = 'This model accepts 1 reference: this one will not be sent, it is kept for another model.';
+    const TWO = 'This model accepts 2 references: this one will not be sent, it is kept for another model.';
+    const ABSENT = 'This model does not use this reference: it is kept for another model.';
+
+    /** Hidden from the eye: the sr-only class, a display:none (x-show), or a greyed parent. */
+    const unseen = (el, root) => {
+        for (let node = el; node && node !== root; node = node.parentElement) {
+            if (node.classList.contains('sr-only') || node.style.display === 'none' || node.classList.contains('opacity-50')) {
+                return true;
+            }
+        }
+
+        return false;
+    };
+
+    const note = viewerEl => viewerEl.querySelector('.note');
+
+    it('Image Studio: the words are on the held card, in view, where its tag was; a sent card keeps its tag', async () => {
+        const { host, studio } = await mount('imagine', imageServices(1));
+        studio.images = [png('sent.png'), png('held.png')];
+        await settle();
+
+        const [sent, held] = cards(host);
+        const words = held.querySelector('[data-reference-held]');
+
+        expect(words.textContent.trim()).toBe('Not sent');
+        expect(unseen(words, host)).toBe(false);
+        // Over the foot of the card, and the pointer goes through it to the card: a tap still opens the viewer.
+        expect([...words.classList]).toEqual(expect.arrayContaining(['absolute', 'bottom-0', 'inset-x-0', 'pointer-events-none']));
+        // In place of the tag, not on top of it.
+        expect(unseen(held.querySelector('[data-reference-tag]'), host)).toBe(true);
+
+        expect(sent.querySelector('[data-reference-held]')).toBeNull();
+        expect(unseen(sent.querySelector('[data-reference-tag]'), host)).toBe(false);
+        expect(sent.querySelector('[data-reference-tag]').textContent.trim()).toBe('Reference');
+    });
+
+    it('the held card keeps a name that says its role and its file, and the reason for a screen reader', async () => {
+        const { host, studio } = await mount('imagine', imageServices(1));
+        studio.images = [png('sent.png'), png('held.png')];
+        await settle();
+
+        const held = cards(host)[1];
+        expect(held.querySelector('button').getAttribute('aria-label')).toBe('Reference · held.png');
+        expect(held.querySelector('[data-reference-remove]').getAttribute('aria-label')).toBe('Remove Reference · held.png');
+        expect(held.querySelector('[data-reference-held]').getAttribute('aria-label')).toBe(ONE);
+    });
+
+    it('Video Studio: the frame past the limit has the words, the first two their position', async () => {
+        const { host, studio } = await mount('video', videoServices(2));
+        studio.frameItems = ['a', 'b', 'c'].map(name => ({ source: 'file', file: png(`${name}.png`) }));
+        await settle();
+
+        expect(cards(host).map(el => el.querySelector('[data-reference-held]')?.textContent.trim() ?? null))
+            .toEqual([null, null, 'Not sent']);
+        expect(cards(host).map(el => unseen(el.querySelector('[data-reference-tag]'), host))).toEqual([false, false, true]);
+        expect(unseen(cards(host)[2].querySelector('[data-reference-held]'), host)).toBe(false);
+    });
+
+    it('the words go and the tag comes back once the model takes the reference', async () => {
+        const { host, studio } = await mount('imagine', imageServices(1));
+        studio.images = [png('sent.png'), png('held.png')];
+        await settle();
+        expect(host.querySelectorAll('[data-reference-held]')).toHaveLength(1);
+
+        studio.adapter.model.config.images.limit = 2;
+        studio.images = [...studio.images];
+        await drawn();
+
+        expect(host.querySelectorAll('[data-reference-held]')).toHaveLength(0);
+        expect(cards(host).map(el => unseen(el.querySelector('[data-reference-tag]'), host))).toEqual([false, false]);
+    });
+
+    it('Image Studio: the viewer opened on a held reference shows why it is not sent', async () => {
+        const { host, studio, viewerEl } = await mount('imagine', imageServices(1));
+        studio.images = [png('sent.png'), png('held.png')];
+        await settle();
+
+        cardOf(host, 'held.png').querySelector('button').click();
+        await settle();
+
+        expect(viewerEl.querySelector('.title').textContent).toBe('held.png');
+        expect(note(viewerEl).hidden).toBe(false);
+        expect(note(viewerEl).textContent).toBe(ONE);
+        // The very text of the preview card, from the same function.
+        expect(note(viewerEl).textContent).toBe(studio.referenceHeldReason(studio.referenceItems()[1].slot));
+        // The picture is still the file's, and the file is still what is downloaded.
+        expect(viewerEl.querySelector('.media img').getAttribute('src')).toBe('blob:held.png');
+        expect(viewer.state.file.name).toBe('held.png');
+        expect(viewer.state.revokeOnClose).toBe(true);
+    });
+
+    it('a reference that is sent opens with no reason, and goes to the viewer as before: the file itself', async () => {
+        const { host, studio, viewerEl } = await mount('imagine', imageServices(1));
+        studio.images = [png('sent.png'), png('held.png')];
+        await settle();
+        const open = vi.spyOn(viewer, 'open');
+
+        cardOf(host, 'sent.png').querySelector('button').click();
+        await settle();
+
+        expect(viewerEl.querySelector('.title').textContent).toBe('sent.png');
+        expect(note(viewerEl).hidden).toBe(true);
+        expect(note(viewerEl).textContent).toBe('');
+
+        const [sent, held] = open.mock.calls[0][0].items;
+        expect(sent).toBe(studio.images[0]);
+        expect(held.note).toBe(ONE);
+        expect(held.file).toBe(studio.images[1]);
+    });
+
+    it('the arrows carry the reason along: shown on the held one, gone on the next', async () => {
+        const { host, studio, viewerEl } = await mount('video', videoServices(2));
+        studio.frameItems = ['a', 'b', 'c'].map(name => ({ source: 'file', file: png(`${name}.png`) }));
+        await settle();
+
+        cardOf(host, 'b.png').querySelector('button').click();
+        await settle();
+        expect(note(viewerEl).hidden).toBe(true);
+
+        press('ArrowRight');
+        expect(viewerEl.querySelector('.title').textContent).toBe('c.png');
+        expect(note(viewerEl).hidden).toBe(false);
+        expect(note(viewerEl).textContent).toBe(TWO);
+
+        press('ArrowRight');
+        expect(viewerEl.querySelector('.title').textContent).toBe('a.png');
+        expect(note(viewerEl).hidden).toBe(true);
+        expect(note(viewerEl).textContent).toBe('');
+
+        press('ArrowLeft');
+        expect(note(viewerEl).textContent).toBe(TWO);
+    });
+
+    it('a reference of a zone the model lacks gives that reason; one picked from the library carries it too', async () => {
+        const { host, studio, viewerEl } = await mount('imagine', imageServices(1));
+        studio.referenceLimits = () => ({});
+        studio.images = [png('only.png')];
+        await settle();
+
+        cardOf(host, 'only.png').querySelector('button').click();
+        await settle();
+        expect(note(viewerEl).textContent).toBe(ABSENT);
+        viewer.close();
+
+        // Not a File: an item with a URL keeps its own options, and gets the note.
+        const entry = { slot: studio.referenceItems()[0].slot, item: { key: 'lib', held: true } };
+        expect(studio.referenceViewerNoted({ entry, options: { src: '/x.png', title: 'x', type: 'image' } }))
+            .toEqual({ src: '/x.png', title: 'x', type: 'image', note: ABSENT });
+    });
+
+    it('nothing changes for a creation: an item with no note draws none, and closing clears the last one', async () => {
+        const { host, studio, viewerEl } = await mount('imagine', imageServices(1));
+        studio.images = [png('sent.png'), png('held.png')];
+        await settle();
+
+        cardOf(host, 'held.png').querySelector('button').click();
+        await settle();
+        expect(note(viewerEl).hidden).toBe(false);
+
+        viewer.close();
+        expect(note(viewerEl).hidden).toBe(true);
+        expect(note(viewerEl).textContent).toBe('');
+
+        viewer.open({ items: [{ src: '/a.png', title: 'creation', type: 'image' }, png('local.png')], index: 0 });
+        expect(viewerEl.querySelector('.title').textContent).toBe('creation');
+        expect(note(viewerEl).hidden).toBe(true);
+        expect(viewer.items[0]).toEqual({ src: '/a.png', title: 'creation', type: 'image' });
+        expect(Object.keys(viewer.items[1]).sort()).toEqual(['file', 'revokeOnClose', 'size', 'src', 'title', 'type']);
+        press('ArrowRight');
+        expect(note(viewerEl).hidden).toBe(true);
+    });
+});
+
+// Owner's decision of 29/11 (D1): the row scrolls sideways, and a fade at an
+// edge says that cards are hidden beyond it. jsdom lays nothing out: the sizes
+// are given to the row the component reads, and the drawn fades are checked.
+describe('a fade where cards are hidden beyond the edge', () => {
+    const row = host => host.querySelector('[data-reference-cards]');
+    const fade = (host, side) => host.querySelector(`[data-reference-fade="${side}"]`);
+    const shown = el => el.style.display !== 'none';
+    const fades = host => ({ start: shown(fade(host, 'start')), end: shown(fade(host, 'end')) });
+
+    /** The row as a browser would measure it. */
+    function lay(el, { scrollWidth, clientWidth, scrollLeft = 0 }) {
+        for (const [name, value] of Object.entries({ scrollWidth, clientWidth, scrollLeft })) {
+            Object.defineProperty(el, name, { configurable: true, writable: true, value });
+        }
+    }
+
+    const scrollTo = async (el, scrollLeft) => {
+        el.scrollLeft = scrollLeft;
+        await fire(el, 'scroll');
+        await drawn();
+    };
+
+    async function nine(studioName = 'imagine') {
+        const mounted = await mount(studioName, studioName === 'imagine' ? imageServices(9) : videoServices(9));
+        if (studioName === 'imagine') {
+            mounted.studio.images = Array.from({ length: 9 }, (_, i) => png(`r${i + 1}.png`));
+        } else {
+            mounted.studio.frameItems = Array.from({ length: 9 }, (_, i) => ({ source: 'file', file: png(`r${i + 1}.png`) }));
+        }
+        await settle();
+
+        return mounted;
+    }
+
+    it('no fade when every card fits', async () => {
+        const { host, studio } = await mount('imagine', imageServices(4));
+        studio.images = [png('a.png'), png('b.png')];
+        await settle();
+
+        lay(row(host), { scrollWidth: 300, clientWidth: 300 });
+        await fire(window, 'resize');
+        await drawn();
+
+        expect(fades(host)).toEqual({ start: false, end: false });
+    });
+
+    for (const studioName of ['imagine', 'video']) {
+        it(`${studioName}: nine cards in a narrow row, the fade follows the scroll from one end to the other`, async () => {
+            const { host } = await nine(studioName);
+            lay(row(host), { scrollWidth: 648, clientWidth: 326 });
+
+            await scrollTo(row(host), 0);
+            expect(fades(host)).toEqual({ start: false, end: true });
+
+            await scrollTo(row(host), 120);
+            expect(fades(host)).toEqual({ start: true, end: true });
+
+            // At the very end, to the pixel a browser rounds.
+            await scrollTo(row(host), 321.5);
+            expect(fades(host)).toEqual({ start: true, end: false });
+
+            await scrollTo(row(host), 0.5);
+            expect(fades(host)).toEqual({ start: false, end: true });
+        });
+    }
+
+    it('a right-to-left row scrolls with a negative offset: the same fades', async () => {
+        const { host } = await nine();
+        lay(row(host), { scrollWidth: 648, clientWidth: 326 });
+
+        await scrollTo(row(host), -120);
+        expect(fades(host)).toEqual({ start: true, end: true });
+
+        await scrollTo(row(host), -322);
+        expect(fades(host)).toEqual({ start: true, end: false });
+    });
+
+    it('follows the window: narrower, the fade comes; wider, it goes', async () => {
+        const { host } = await nine();
+        lay(row(host), { scrollWidth: 648, clientWidth: 700 });
+        await fire(window, 'resize');
+        await drawn();
+        expect(fades(host)).toEqual({ start: false, end: false });
+
+        lay(row(host), { scrollWidth: 648, clientWidth: 326 });
+        await fire(window, 'resize');
+        await drawn();
+        expect(fades(host)).toEqual({ start: false, end: true });
+
+        lay(row(host), { scrollWidth: 648, clientWidth: 700 });
+        await fire(window, 'resize');
+        await drawn();
+        expect(fades(host)).toEqual({ start: false, end: false });
+    });
+
+    it('follows the references: one more than fits brings the fade, removing it takes the fade away', async () => {
+        const { host, studio } = await mount('imagine', imageServices(9));
+        studio.images = [png('a.png'), png('b.png')];
+        await settle();
+        const el = row(host);
+        // A row 150 px wide; each card takes 72 px.
+        Object.defineProperty(el, 'clientWidth', { configurable: true, get: () => 150 });
+        Object.defineProperty(el, 'scrollWidth', { configurable: true, get: () => Math.max(150, cards(host).length * 72) });
+        Object.defineProperty(el, 'scrollLeft', { configurable: true, writable: true, value: 0 });
+        await fire(window, 'resize');
+        await drawn();
+        expect(fades(host)).toEqual({ start: false, end: false });
+
+        studio.images = [...studio.images, png('c.png')];
+        await drawn();
+        expect(row(host)).toBe(el);
+        expect(fades(host)).toEqual({ start: false, end: true });
+
+        cardOf(host, 'c.png').querySelector('[data-reference-remove]').click();
+        await drawn();
+        expect(fades(host)).toEqual({ start: false, end: false });
+    });
+
+    it('the fade lets the pointer through, hides from a screen reader, and the « × » is drawn above it', async () => {
+        const { host } = await nine();
+        lay(row(host), { scrollWidth: 648, clientWidth: 326 });
+        await scrollTo(row(host), 120);
+
+        for (const side of ['start', 'end']) {
+            const el = fade(host, side);
+            expect(el.classList).toContain('pointer-events-none');
+            expect(el.getAttribute('aria-hidden')).toBe('true');
+            expect(el.querySelector('button, a, [tabindex]')).toBeNull();
+            // Beside the scrolling row, not inside it: it does not scroll away with the cards.
+            expect(el.parentElement).toBe(row(host).parentElement);
+            expect(row(host).contains(el)).toBe(false);
+        }
+        expect(fade(host, 'start').classList).toContain('start-0');
+        expect(fade(host, 'end').classList).toContain('end-0');
+
+        // Painted after the cards, and under each « × »: the row's box isolates the order.
+        expect(row(host).parentElement.classList).toContain('isolate');
+        expect(row(host).compareDocumentPosition(fade(host, 'end')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        for (const el of cards(host)) {
+            expect(el.querySelector('[data-reference-remove]').classList).toContain('z-10');
+        }
+        expect([...fade(host, 'end').classList].some(name => /^z-/.test(name))).toBe(false);
+    });
+
+    it('with no reference, no row and no fade', async () => {
+        const { host } = await mount('imagine', imageServices(4));
+        await settle();
+
+        expect(host.querySelector('[data-reference-fade]')).toBeNull();
     });
 });
 

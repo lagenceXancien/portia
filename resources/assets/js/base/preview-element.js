@@ -15,6 +15,7 @@ import { attachZoom } from './preview-zoom.js';
  * @property {number} [size] File size in bytes, shown below the title.
  * @property {File} [file] Original file for download, copy, and share without fetching `src`.
  * @property {string} [download] URL downloaded, copied and shared when `src` is a lighter copy for the screen (a rendered film, t24).
+ * @property {string} [note] A remark shown with the item, under its title (why a reference is not sent). Nothing is drawn without one.
  * @property {boolean} [revokeOnClose] When true, `src` is revoked with `URL.revokeObjectURL` on close. Set for blob URLs created from a `File`.
  */
 
@@ -62,6 +63,7 @@ export class PreviewElement extends HTMLElement {
                     <div class="media"></div>
                     <div class="meta">
                         <p class="title"></p>
+                        <p class="note" role="note" hidden></p>
                         <x-filesize class="size"></x-filesize>
                         <p class="counter" hidden></p>
                         <div class="actions">
@@ -85,6 +87,7 @@ export class PreviewElement extends HTMLElement {
         this.content = this.querySelector('.content');
         this.mediaSlot = this.querySelector('.media');
         this.titleEl = this.querySelector('.title');
+        this.noteEl = this.querySelector('.note');
         this.sizeEl = this.querySelector('.size');
         this.actionsEl = this.querySelector('.actions');
         this.prevBtn = this.querySelector('.prev');
@@ -138,6 +141,8 @@ export class PreviewElement extends HTMLElement {
 
     render(state) {
         this.titleEl.textContent = state.title;
+        this.noteEl.textContent = state.note || '';
+        this.noteEl.hidden = !state.note;
 
         if (state.size != null) {
             this.sizeEl.setAttribute('data-value', String(state.size));
@@ -217,6 +222,11 @@ export class PreviewElement extends HTMLElement {
 
         if (this.titleEl) {
             this.titleEl.textContent = '';
+        }
+
+        if (this.noteEl) {
+            this.noteEl.textContent = '';
+            this.noteEl.hidden = true;
         }
 
         if (this.sizeEl) {
@@ -498,6 +508,8 @@ export class PreviewController {
 
         const items = list
             .map((o) => (o instanceof File ? PreviewController.optionsFromFile(o) : o))
+            // A local file that comes with a note: the file's own options, and the note.
+            .map((o) => (o?.file instanceof File && !o.src ? { ...PreviewController.optionsFromFile(o.file), ...o } : o))
             .filter((o) => o?.src && o?.title && PreviewController.RENDERABLE.includes(o?.type));
 
         if (items.length === 0) {

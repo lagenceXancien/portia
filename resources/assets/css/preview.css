@@ -89,6 +89,21 @@ x-preview {
     @apply text-base font-bold text-main truncate max-w-full;
   }
 
+  /* A remark on the item (a reference the model will not send): amber, dark
+     text, legible on the backdrop of either theme. */
+  .note {
+    @apply px-2 py-1 max-w-[min(94vw,36rem)] rounded-lg text-sm font-medium text-black bg-alert;
+  }
+
+  .note[hidden] {
+    @apply hidden;
+  }
+
+  /* The remark takes room under the picture: the picture gives it up. */
+  .content:has(.note:not([hidden])) :is(.media, .img, .video) {
+    @apply max-h-[calc(100dvh-15rem)];
+  }
+
   .size {
     @apply text-sm text-content-dimmed;
   }
