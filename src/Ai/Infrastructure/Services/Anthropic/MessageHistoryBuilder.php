@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace Ai\Infrastructure\Services\Anthropic;
 
+use Ai\Application\Services\Context\TokenEstimator;
+use Ai\Application\Services\Context\WorkingContext;
+use Ai\Application\Services\Context\WorkingContextBuilder;
 use Ai\Domain\Entities\MessageEntity;
+use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\Parts\TextPart;
 use Ai\Domain\ValueObjects\Parts\ToolPart;
 use Ai\Domain\ValueObjects\Quote;
@@ -15,10 +19,32 @@ use Throwable;
 
 final class MessageHistoryBuilder
 {
+    private WorkingContextBuilder $workingContext;
+
     public function __construct(
         private FileService $fs,
         private Gpt3Tokenizer $tokenizer,
+        ?WorkingContextBuilder $workingContext = null,
     ) {
+        $this->workingContext = $workingContext ?? new WorkingContextBuilder(
+            estimator: new TokenEstimator($this->tokenizer),
+        );
+    }
+
+    public function buildContext(
+        MessageEntity $message,
+        ?Model $model = null,
+        ?int $maxContextTokens = null,
+        ?int $maxMessages = null,
+        int $reservedSystemTokens = 0,
+    ): WorkingContext {
+        return $this->workingContext->build(
+            $message,
+            model: $model,
+            maxContextTokens: $maxContextTokens,
+            maxMessages: $maxMessages,
+            reservedSystemTokens: $reservedSystemTokens,
+        );
     }
 
     /**
@@ -28,17 +54,29 @@ final class MessageHistoryBuilder
      */
     public function buildMessages(
         MessageEntity $message,
-        int $maxContextTokens = 200000,
-        int $maxMessages = 20,
+        ?int $maxContextTokens = null,
+        ?int $maxMessages = null,
         int $maxImages = 2,
+        ?Model $model = null,
+        ?WorkingContext $context = null,
     ): array {
+        $context ??= $this->buildContext(
+            $message,
+            model: $model,
+            maxContextTokens: $maxContextTokens,
+            maxMessages: $maxMessages,
+        );
+
+        $tokenLimit = $maxContextTokens ?? $context->budget->effectiveInputBudget;
         $inputTokensCount = 0;
         $messages = [];
-        $current = $message;
         $imageCount = 0;
 
-        while (true) {
-            $expanded = $this->expandMessages($current, $imageCount, $maxImages);
+        // Walk selected messages newest-first so image budget and strict token
+        // checks always preserve the most recent turns.
+        for ($i = count($context->messages) - 1; $i >= 0; $i--) {
+            $current = $context->messages[$i];
+            $expanded = $this->expandMessages($current, $imageCount, $maxImages, $context);
             $imageCount = $expanded['imageCount'];
 
             foreach (array_reverse($expanded['messages']) as $msg) {
@@ -48,24 +86,13 @@ final class MessageHistoryBuilder
                     )
                 );
 
-                if ($tokens + $inputTokensCount > $maxContextTokens) {
+                if ($messages !== [] && $tokens + $inputTokensCount > $tokenLimit) {
                     break 2;
                 }
 
                 $inputTokensCount += $tokens;
                 array_unshift($messages, $msg);
             }
-
-            if (count($messages) >= $maxMessages) {
-                break;
-            }
-
-            if ($current->getParent()) {
-                $current = $current->getParent();
-                continue;
-            }
-
-            break;
         }
 
         // Truncation walks block by block, so it can keep a tool_result turn
@@ -75,7 +102,26 @@ final class MessageHistoryBuilder
             array_shift($messages);
         }
 
-        if ($messages && $messages[0]['role'] !== 'user') {
+        $compactionBlock = $context->formatCompactionBlock();
+        if ($compactionBlock !== null) {
+            if ($messages && $messages[0]['role'] === 'user') {
+                array_unshift($messages, [
+                    'role' => 'assistant',
+                    'content' => [[
+                        'type' => 'text',
+                        'text' => 'Understood. I have the compacted context of our earlier conversation and will continue from here.',
+                    ]],
+                ]);
+            }
+
+            array_unshift($messages, [
+                'role' => 'user',
+                'content' => [[
+                    'type' => 'text',
+                    'text' => $compactionBlock,
+                ]],
+            ]);
+        } elseif ($messages && $messages[0]['role'] !== 'user') {
             array_unshift($messages, [
                 'role' => 'user',
                 'content' => '-',
@@ -108,6 +154,7 @@ final class MessageHistoryBuilder
         MessageEntity $message,
         int $imageCount,
         int $maxImages,
+        ?WorkingContext $context = null,
     ): array {
         $role = $message->getRole()->value;
         $parts = $message->getParts();
@@ -154,6 +201,9 @@ final class MessageHistoryBuilder
                     // with no matching tool_result is rejected by the API
                     // and would fail every later turn of this branch.
                     if ($part->result !== null) {
+                        $projectedResult = $context !== null
+                            ? ($context->projectToolResult($message, $part) ?? $part->result)
+                            : $part->result;
                         $assistantBlocks[] = [
                             'type' => 'tool_use',
                             'id' => $part->id,
@@ -163,7 +213,7 @@ final class MessageHistoryBuilder
                         $toolResults[] = [
                             'type' => 'tool_result',
                             'tool_use_id' => $part->id,
-                            'content' => $part->result,
+                            'content' => $projectedResult,
                         ];
                     }
                 }
@@ -237,8 +287,25 @@ final class MessageHistoryBuilder
     {
         $text = '';
         foreach ($blocks as $block) {
-            if (($block['type'] ?? '') === 'text') {
-                $text .= $block['text'] ?? '';
+            $type = $block['type'] ?? '';
+            if ($type === 'text') {
+                $text .= (string) ($block['text'] ?? '');
+            } elseif ($type === 'tool_use') {
+                $text .= (string) ($block['name'] ?? '');
+                $encoded = json_encode($block['input'] ?? new \stdClass(), JSON_UNESCAPED_UNICODE);
+                if (is_string($encoded)) {
+                    $text .= $encoded;
+                }
+            } elseif ($type === 'tool_result') {
+                $content = $block['content'] ?? '';
+                if (is_string($content)) {
+                    $text .= $content;
+                } elseif (is_array($content)) {
+                    $encoded = json_encode($content, JSON_UNESCAPED_UNICODE);
+                    if (is_string($encoded)) {
+                        $text .= $encoded;
+                    }
+                }
             }
         }
 

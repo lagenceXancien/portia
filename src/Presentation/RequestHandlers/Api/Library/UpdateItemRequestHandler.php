@@ -94,6 +94,10 @@ class UpdateItemRequestHandler extends LibraryApi implements
             $cmd->setContent($payload->content);
         }
 
+        if (property_exists($payload, 'kind') && is_string($payload->kind)) {
+            $cmd->memoryKind = \Ai\Domain\ValueObjects\MemoryKind::fromInput($payload->kind);
+        }
+
         if (property_exists($payload, 'visibility')) {
             $cmd->setVisibility($payload->visibility);
         }
@@ -260,6 +264,7 @@ class UpdateItemRequestHandler extends LibraryApi implements
         $this->validator->validateRequest($req, [
             'title' => 'sometimes|nullable|string|max:255',
             'content' => 'sometimes|string',
+            'kind' => 'sometimes|string|in:preference,fact,project_state,reference',
             // 2 is PUBLIC, which community sharing sets alongside the listing.
             'visibility' => 'integer|in:0,1,2',
             // Only image and video items accept this; the handler refuses the
