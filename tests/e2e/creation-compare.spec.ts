@@ -13,8 +13,11 @@ import { expect, test, type Page } from '@playwright/test';
  */
 const outputDir = path.join('test-results', 'creation-compare');
 
+// The second take of the batch is a portrait: two pictures of different shapes only share a height if the view fixes it.
+const shape = (hue: number) => (hue === 120 ? { width: 480, height: 640 } : { width: 640, height: 480 });
+
 const picture = (hue: number) => 'data:image/svg+xml,' + encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="hsl(${hue},50%,50%)"/></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${shape(hue).width}" height="${shape(hue).height}"><rect width="${shape(hue).width}" height="${shape(hue).height}" fill="hsl(${hue},50%,50%)"/></svg>`,
 );
 
 /** Three takes of one batch, then a creation of its own: the feed's order, newest first. */
@@ -32,7 +35,7 @@ const creations = [
     params: { prompt: `a bottle ${id.slice(-2)}`, aspect_ratio: '4:3', ...(batch ? { batch } : {}) },
     meta: {},
     input_files: [],
-    output_file: { id: `file-${id.slice(-2)}`, url: picture(hue), width: 640, height: 480 },
+    output_file: { id: `file-${id.slice(-2)}`, url: picture(hue), ...shape(hue) },
     output_files: [],
     created_at: `2026-11-27T10:0${minute}:00Z`,
 }));
@@ -81,7 +84,7 @@ test.describe.serial('studio compare', () => {
         await expect(sides).toHaveCount(2);
         await expect(sides.nth(0)).toContainText('Studio Brightfield');
         await expect(sides.nth(1)).toContainText('4:3');
-        await expect(sides.nth(1)).toContainText('640 × 480');
+        await expect(sides.nth(1)).toContainText('480 × 640');
         const first = await sources(page);
         expect(first).toEqual([picture(30), picture(120)]);
         const heights = await dialog.locator('img').evaluateAll(images => images.map(img => Math.round(img.getBoundingClientRect().height)));

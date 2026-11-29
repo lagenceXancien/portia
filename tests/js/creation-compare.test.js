@@ -96,7 +96,8 @@ async function mount() {
 }
 
 // A click lands one macrotask after what it was started from: the ticks alone left the dialog hidden.
-const settle = async () => { for (let i = 0; i < 4; i++) await Alpine.nextTick(); await new Promise(resolve => setTimeout(resolve, 0)); };
+// x-show reveals on the next animation frame (Alpine's transition hook, jsdom runs as visible): wait for one.
+const settle = async () => { for (let i = 0; i < 4; i++) await Alpine.nextTick(); await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0))); };
 const dialog = () => document.querySelector('[data-testid="creation-compare"]');
 const shown = el => el && el.style.display !== 'none';
 const pickOf = id => document.querySelector(`[data-id="${id}"] button[aria-label="Pick to compare"]`);
@@ -509,5 +510,191 @@ describe('where the focus goes back', () => {
 
         expect(document.activeElement).toBe(document.getElementById('feed'));
         expect(document.activeElement.getAttribute('tabindex')).toBe('-1');
+    });
+});
+
+describe('what the first tests leave open (audit)', () => {
+    async function openOn(first, second, feed) {
+        await mount();
+        store().toggle(first); store().toggle(second);
+        store().compare(feed);
+        await settle();
+    }
+    const sides = () => [...dialog().querySelectorAll('section[role="group"]')];
+
+    it('does not open on a single pick', async () => {
+        const feed = feedOf();
+        await mount();
+        store().toggle(feed[0]);
+
+        expect(store().compare(feed)).toBe(false);
+        await settle();
+        expect(store().open).toBe(false);
+        expect(shown(dialog())).toBe(false);
+    });
+
+    it('empties the picks from the bar', async () => {
+        await mount();
+        pickOf('a').click(); pickOf('b').click(); await settle();
+
+        document.querySelector('#feed button[aria-label="Clear the comparison"]').click(); await settle();
+
+        expect(store().picks).toEqual([]);
+        expect(pickOf('a').getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('opens the bar on the feed it is given', async () => {
+        await mount();
+        pickOf('a').click(); pickOf('c').click(); await settle();
+        [...document.querySelectorAll('#feed > div button')].find(button => button.textContent.trim() === 'Compare').click();
+        await settle();
+
+        // The run is the feed's pictures, not the two picks alone.
+        expect(store().list).toHaveLength(8);
+    });
+
+    it('forgets a pick that left the feed rather than adding it at the end of the run', async () => {
+        const feed = feedOf();
+        const gone = image('z');
+        await mount();
+        store().toggle(feed[0]); store().toggle(gone);
+
+        expect(store().compare(feed)).toBe(false);
+        await settle();
+
+        expect(store().picks.map(pick => pick.id)).toEqual(['a']);
+        expect(store().list).toEqual([]);
+        expect(shown(dialog())).toBe(false);
+    });
+
+    it('starts on the picture the feed shows now, not the one the pick held', async () => {
+        const feed = feedOf();
+        const d = feed[3];
+        const picked = { ...d };
+        d.output_file = d.output_files[2];
+        await openOn(feed[0], picked, feed);
+
+        expect(sources()[1]).toBe(d.output_files[2].url);
+    });
+
+    it('steps back with Previous', async () => {
+        const feed = feedOf();
+        await openOn(feed[0], feed[1], feed);
+        const [previous, next] = [...dialog().querySelectorAll('button')].filter(button => ['Previous', 'Next'].includes(button.textContent.trim()));
+
+        next.click(); await settle();
+        previous.click(); await settle();
+
+        expect(sources()).toEqual([feed[0].output_file.url, feed[1].output_file.url]);
+    });
+
+    it('makes a side active on click, and outlines the active side', async () => {
+        const feed = feedOf();
+        await openOn(feed[0], feed[1], feed);
+
+        sides()[1].click(); await settle();
+
+        expect(sides().map(side => side.getAttribute('aria-current'))).toEqual([null, 'true']);
+        expect(sides()[1].classList.contains('border-content')).toBe(true);
+        expect(sides()[0].classList.contains('border-line-dimmed')).toBe(true);
+    });
+
+    it('leaves a key with a modifier to the page', async () => {
+        const feed = feedOf();
+        await openOn(feed[0], feed[1], feed);
+
+        const event = key('ArrowRight', { ctrlKey: true }); await settle();
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(sources()).toEqual([feed[0].output_file.url, feed[1].output_file.url]);
+    });
+
+    it('lets the feed read the arrows again once closed', async () => {
+        const feed = feedOf();
+        await openOn(feed[0], feed[1], feed);
+        key('Escape'); await settle();
+
+        const reached = vi.fn();
+        window.addEventListener('keydown', reached);
+        key('ArrowRight');
+        window.removeEventListener('keydown', reached);
+
+        expect(reached).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads a number setting once', () => {
+        expect(settingsOf({ params: { resolution: 1080, size: '1024x1024', image_size: '1024x1024' } }, null)).toEqual(['1080', '1024x1024']);
+    });
+
+    it('gives both pictures the same fixed height, not a cap', async () => {
+        const feed = feedOf();
+        await openOn(feed[0], feed[1], feed);
+
+        for (const img of dialog().querySelectorAll('img')) {
+            expect([...img.classList]).toEqual(expect.arrayContaining(['h-[30dvh]', 'sm:h-[60dvh]', 'object-contain']));
+        }
+    });
+
+    it('numbers the picks on their tiles and shows the pick on every tile once one is picked', async () => {
+        await mount();
+        pickOf('c').click(); pickOf('a').click(); await settle();
+
+        expect(pickOf('c').textContent.trim()).toBe('1');
+        expect(pickOf('a').textContent.trim()).toBe('2');
+        expect(pickOf('b').classList.contains('!opacity-100')).toBe(true);
+    });
+
+    it('keeps the pick click from reaching its tile', async () => {
+        await mount();
+        const tile = vi.fn();
+        document.querySelector('[data-id="a"]').addEventListener('click', tile);
+
+        pickOf('a').click(); await settle();
+
+        expect(tile).not.toHaveBeenCalled();
+    });
+
+    it('teleports the one double view to the body', async () => {
+        await mount();
+        expect(document.querySelectorAll('[data-testid="creation-compare"]')).toHaveLength(1);
+        expect(dialog().parentElement).toBe(document.body);
+    });
+
+    it('steps through creations of the type of the picks only', async () => {
+        const feed = feedOf();
+        feed.splice(1, 0, { id: 'v', object: 'video', state: 3, params: {}, output_file: { id: 'fv', url: 'clip.mp4' }, output_files: [] });
+        await openOn(feed[0], feed[2], feed);
+
+        expect(store().list.map(entry => entry.item.object)).not.toContain('video');
+    });
+
+    it('writes under each side its own settings', async () => {
+        const feed = feedOf();
+        const wide = { ...feed[1], params: { ...feed[1].params, aspect_ratio: '16:9', quality: 'low' }, output_file: { ...feed[1].output_file, width: 1920, height: 1080 } };
+        await openOn(feed[0], wide, feed.map(item => item.id === wide.id ? wide : item));
+
+        expect(sides()[1].textContent).toContain('16:9');
+        expect(sides()[1].textContent).toContain('1920 × 1080');
+        expect(sides()[1].textContent).not.toContain('4:3');
+    });
+
+    it('finds the shown picture by its address when the files carry no id', async () => {
+        const feed = feedOf();
+        const d = feed[3];
+        d.output_files = d.output_files.map(({ id, ...rest }) => rest);
+        d.output_file = { ...d.output_files[2] };
+        await openOn(feed[0], d, feed);
+
+        expect(sources()[1]).toBe(d.output_files[2].url);
+    });
+
+    it('says its refusals in the page language', () => {
+        window.locale = { messages: { 'Only images can be compared for now.': 'Seules les images, pour l’instant.' } };
+        try {
+            store().toggle({ id: 'empty', object: 'image', output_file: null, output_files: [] });
+            expect(toasts.error).toHaveBeenCalledWith('Seules les images, pour l’instant.');
+        } finally {
+            delete window.locale;
+        }
     });
 });
