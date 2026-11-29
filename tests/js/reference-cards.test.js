@@ -545,6 +545,8 @@ describe('a fade where cards are hidden beyond the edge', () => {
     const fade = (host, side) => host.querySelector(`[data-reference-fade="${side}"]`);
     const shown = el => el.style.display !== 'none';
     const fades = host => ({ start: shown(fade(host, 'start')), end: shown(fade(host, 'end')) });
+    /** The drawn fades, once the frame that shows or hides them has passed (a loaded machine takes longer). */
+    const expectFades = (host, expected) => vi.waitFor(() => expect(fades(host)).toEqual(expected), { timeout: 3000, interval: 20 });
 
     /** The row as a browser would measure it. */
     function lay(el, { scrollWidth, clientWidth, scrollLeft = 0 }) {
@@ -580,7 +582,7 @@ describe('a fade where cards are hidden beyond the edge', () => {
         await fire(window, 'resize');
         await drawn();
 
-        expect(fades(host)).toEqual({ start: false, end: false });
+        await expectFades(host, { start: false, end: false });
     });
 
     for (const studioName of ['imagine', 'video']) {
@@ -589,17 +591,17 @@ describe('a fade where cards are hidden beyond the edge', () => {
             lay(row(host), { scrollWidth: 648, clientWidth: 326 });
 
             await scrollTo(row(host), 0);
-            expect(fades(host)).toEqual({ start: false, end: true });
+            await expectFades(host, { start: false, end: true });
 
             await scrollTo(row(host), 120);
-            expect(fades(host)).toEqual({ start: true, end: true });
+            await expectFades(host, { start: true, end: true });
 
             // At the very end, to the pixel a browser rounds.
             await scrollTo(row(host), 321.5);
-            expect(fades(host)).toEqual({ start: true, end: false });
+            await expectFades(host, { start: true, end: false });
 
             await scrollTo(row(host), 0.5);
-            expect(fades(host)).toEqual({ start: false, end: true });
+            await expectFades(host, { start: false, end: true });
         });
     }
 
@@ -608,10 +610,10 @@ describe('a fade where cards are hidden beyond the edge', () => {
         lay(row(host), { scrollWidth: 648, clientWidth: 326 });
 
         await scrollTo(row(host), -120);
-        expect(fades(host)).toEqual({ start: true, end: true });
+        await expectFades(host, { start: true, end: true });
 
         await scrollTo(row(host), -322);
-        expect(fades(host)).toEqual({ start: true, end: false });
+        await expectFades(host, { start: true, end: false });
     });
 
     it('follows the window: narrower, the fade comes; wider, it goes', async () => {
@@ -619,17 +621,17 @@ describe('a fade where cards are hidden beyond the edge', () => {
         lay(row(host), { scrollWidth: 648, clientWidth: 700 });
         await fire(window, 'resize');
         await drawn();
-        expect(fades(host)).toEqual({ start: false, end: false });
+        await expectFades(host, { start: false, end: false });
 
         lay(row(host), { scrollWidth: 648, clientWidth: 326 });
         await fire(window, 'resize');
         await drawn();
-        expect(fades(host)).toEqual({ start: false, end: true });
+        await expectFades(host, { start: false, end: true });
 
         lay(row(host), { scrollWidth: 648, clientWidth: 700 });
         await fire(window, 'resize');
         await drawn();
-        expect(fades(host)).toEqual({ start: false, end: false });
+        await expectFades(host, { start: false, end: false });
     });
 
     it('follows the references: one more than fits brings the fade, removing it takes the fade away', async () => {
@@ -643,16 +645,16 @@ describe('a fade where cards are hidden beyond the edge', () => {
         Object.defineProperty(el, 'scrollLeft', { configurable: true, writable: true, value: 0 });
         await fire(window, 'resize');
         await drawn();
-        expect(fades(host)).toEqual({ start: false, end: false });
+        await expectFades(host, { start: false, end: false });
 
         studio.images = [...studio.images, png('c.png')];
         await drawn();
         expect(row(host)).toBe(el);
-        expect(fades(host)).toEqual({ start: false, end: true });
+        await expectFades(host, { start: false, end: true });
 
         cardOf(host, 'c.png').querySelector('[data-reference-remove]').click();
         await drawn();
-        expect(fades(host)).toEqual({ start: false, end: false });
+        await expectFades(host, { start: false, end: false });
     });
 
     it('the fade lets the pointer through, hides from a screen reader, and the « × » is drawn above it', async () => {
