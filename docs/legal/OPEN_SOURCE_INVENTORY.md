@@ -100,15 +100,15 @@ multi-licences, licences de données, paquets internes, licence absente.
 | dflydev/dot-access-data | v3.0.3 | production | MIT |
 | doctrine/collections | 2.3.0 | production | MIT |
 | doctrine/dbal | 4.2.3 | production | MIT |
-| doctrine/deprecations | 1.1.6 | production | MIT |
+| doctrine/deprecations | 1.2.0 | production | MIT |
 | doctrine/event-manager | 2.0.1 | production | MIT |
 | doctrine/inflector | 2.0.10 | production | MIT |
 | doctrine/instantiator | 2.0.0 | production | MIT |
-| doctrine/lexer | 3.0.1 | production | MIT |
+| doctrine/lexer | 3.0.3 | production | MIT |
 | doctrine/migrations | 3.9.0 | production | MIT |
 | doctrine/orm | 3.3.3 | production | MIT |
 | doctrine/persistence | 4.0.0 | production | MIT |
-| egulias/email-validator | 4.0.4 | production | MIT |
+| egulias/email-validator | 4.0.5 | production | MIT |
 | firebase/php-jwt | v7.1.0 | production | BSD-3-Clause |
 | gettext/gettext | v5.7.3 | production | MIT |
 | gettext/languages | 2.12.1 | production | MIT |
@@ -124,7 +124,7 @@ multi-licences, licences de données, paquets internes, licence absente.
 | google/longrunning | 0.4.7 | production | Apache-2.0 |
 | google/protobuf | v4.33.6 | production | BSD-3-Clause |
 | graham-campbell/result-type | v1.1.3 | production | MIT |
-| grpc/grpc | 1.82.0 | production | Apache-2.0 |
+| grpc/grpc | 1.85.4 | production | Apache-2.0 |
 | guzzlehttp/guzzle | 7.15.2 | production | MIT |
 | guzzlehttp/promises | 2.5.1 | production | MIT |
 | guzzlehttp/psr7 | 2.13.0 | production | MIT |
@@ -240,15 +240,15 @@ multi-licences, licences de données, paquets internes, licence absente.
 | symfony/console | v7.4.14 | production | MIT |
 | symfony/dependency-injection | v7.2.6 | développement | MIT |
 | symfony/deprecation-contracts | v3.8.1 | production | MIT |
-| symfony/event-dispatcher | v7.2.0 | production | MIT |
-| symfony/event-dispatcher-contracts | v3.7.1 | production | MIT |
+| symfony/event-dispatcher | v7.4.17 | production | MIT |
+| symfony/event-dispatcher-contracts | v3.8.1 | production | MIT |
 | symfony/filesystem | v7.4.23 | production | MIT |
 | symfony/finder | v7.4.20 | production | MIT |
-| symfony/http-client | v7.4.23 | production | MIT |
+| symfony/http-client | v7.4.25 | production | MIT |
 | symfony/http-client-contracts | v3.8.1 | production | MIT |
 | symfony/intl | v7.2.6 | production | MIT |
-| symfony/mailer | v7.4.14 | production | MIT |
-| symfony/mime | v7.4.22 | production | MIT |
+| symfony/mailer | v7.4.24 | production | MIT |
+| symfony/mime | v7.4.24 | production | MIT |
 | symfony/polyfill-ctype | v1.37.0 | production | MIT |
 | symfony/polyfill-intl-grapheme | v1.38.1 | production | MIT |
 | symfony/polyfill-intl-idn | v1.43.0 | production | MIT |
@@ -271,8 +271,8 @@ multi-licences, licences de données, paquets internes, licence absente.
 | temporal/sdk | v2.17.1 | production | MIT |
 | theseer/tokenizer | 1.2.3 | développement | BSD-3-Clause |
 | twig/intl-extra | v3.26.0 | production | MIT |
-| twig/markdown-extra | v3.28.0 | production | MIT |
-| twig/twig | v3.28.0 | production | BSD-3-Clause |
+| twig/markdown-extra | v3.31.1 | production | MIT |
+| twig/twig | v3.31.1 | production | BSD-3-Clause |
 | vlucas/phpdotenv | v5.6.2 | production | BSD-3-Clause |
 
 ## Paquets JavaScript (npm)
