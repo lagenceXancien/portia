@@ -143,7 +143,7 @@ Reste à faire côté application, avant d'ajouter une seconde instance :
 
 | Travail | Test d'acceptation |
 | --- | --- |
-| 1. Uploads publics et embeddings partagés en stockage objet (`STORAGE_DRIVER=s3`, C-103) | deux instances sur le même bucket : un fichier envoyé par l'une se lit et se supprime par l'autre ; `/health/ready` signale un bucket injoignable |
+| 1. Uploads publics et embeddings partagés en stockage objet (`STORAGE_DRIVER=s3`, C-103) — socle livré sur `main` ; restent le choix du bucket de production (US-070) et la couverture des entités V5.1 sur `/uploads/` | deux instances sur le même bucket : un fichier envoyé par l'une se lit et se supprime par l'autre ; `/health/ready` signale un bucket injoignable |
 | 2. Cache partagé (Redis ou base) à la place de `var/cache` local, pour la limite de débit et l'invalidation | une limite de débit atteinte sur une instance refuse aussi la requête suivante sur l'autre ; un vidage de cache sur l'une est vu par l'autre |
 | 3. Migrations lancées une seule fois par déploiement, hors de l'entrypoint de chaque conteneur | trois conteneurs démarrent sur la même base avec `RUN_MIGRATIONS=false` ; une seule étape de déploiement applique les migrations, et une migration reste compatible avec la version précédente du code |
 | 4. Essai multi-instances de bout en bout | deux instances derrière un répartiteur : parcours release complet, coupure d'une instance pendant le parcours sans perte de session ni double exécution des tâches |
