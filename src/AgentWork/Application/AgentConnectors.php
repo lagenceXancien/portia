@@ -8,6 +8,7 @@ use Composio\Application\ComposioActionKind;
 use Composio\Application\ComposioToolkits;
 use Composio\Domain\Repositories\ComposioConnectionRepositoryInterface;
 use Composio\Infrastructure\Http\ComposioCatalog;
+use Composio\Infrastructure\Http\ComposioToolkitDirectory;
 use Composio\Infrastructure\Tools\ComposioToolProvider;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -27,12 +28,13 @@ final class AgentConnectors
         private ComposioConnectionRepositoryInterface $connections,
         private ComposioToolkits $toolkits,
         private ComposioActionKind $kind,
+        private ?ComposioToolkitDirectory $directory = null,
     ) {}
 
     /**
      * Ce que la plateforme et le forfait ouvrent, et si la personne l'a déjà connecté.
      *
-     * @return list<array{toolkit:string,label:string,connected:bool}>
+     * @return list<array{toolkit:string,label:string,logo:?string,connected:bool}>
      */
     public function offered(WorkspaceEntity $workspace, UserEntity $user): array
     {
@@ -43,9 +45,61 @@ final class AgentConnectors
             if ($connection->isUsable() && $connection->getConnectedAccountId() !== null) { $connected[$connection->getToolkit()] = true; }
         }
 
-        // No `writes`: a routine run is unattended, and forRun then gives it read actions only (r03).
-        return array_map(fn (string $toolkit) => ['toolkit' => $toolkit, 'label' => $this->toolkits->label($toolkit), 'logo' => $this->toolkits->logo($toolkit), 'connected' => isset($connected[$toolkit])],
-            $this->toolkits->available());
+        if (!$this->toolkits->isOpenAll()) {
+            // No `writes`: a routine run is unattended, and forRun then gives it read actions only (r03).
+            return array_map(fn (string $toolkit) => ['toolkit' => $toolkit, 'label' => $this->toolkits->label($toolkit), 'logo' => $this->toolkits->logo($toolkit), 'connected' => isset($connected[$toolkit])],
+                $this->toolkits->available());
+        }
+
+        $entries = [];
+        foreach (array_keys($connected) as $toolkit) {
+            if (!$this->toolkits->isAvailable($toolkit)) {
+                continue;
+            }
+            $described = $this->toolkits->isDescribed($toolkit) ? null : $this->directory?->describe($toolkit);
+            $entries[$toolkit] = [
+                'toolkit' => $toolkit,
+                'label' => $described['name'] ?? $this->toolkits->label($toolkit),
+                'logo' => $this->toolkits->logo($toolkit) ?? ($described['logo'] ?? null),
+                'connected' => true,
+            ];
+        }
+        foreach ($this->toolkits->available() as $toolkit) {
+            if (isset($entries[$toolkit])) {
+                continue;
+            }
+            $entries[$toolkit] = [
+                'toolkit' => $toolkit,
+                'label' => $this->toolkits->label($toolkit),
+                'logo' => $this->toolkits->logo($toolkit),
+                'connected' => false,
+            ];
+        }
+        if ($this->directory !== null) {
+            try {
+                foreach ($this->directory->search('')['items'] as $item) {
+                    $toolkit = (string) ($item['slug'] ?? '');
+                    if (
+                        $toolkit === ''
+                        || isset($entries[$toolkit])
+                        || ($item['no_auth'] ?? false) === true
+                        || !$this->toolkits->isAvailable($toolkit)
+                    ) {
+                        continue;
+                    }
+                    $entries[$toolkit] = [
+                        'toolkit' => $toolkit,
+                        'label' => (string) ($item['name'] ?? $this->toolkits->label($toolkit)),
+                        'logo' => is_string($item['logo'] ?? null) ? $item['logo'] : null,
+                        'connected' => false,
+                    ];
+                }
+            } catch (\Throwable) {
+                // Catalogue unavailable: keep connected and explicitly configured connectors.
+            }
+        }
+
+        return array_values($entries);
     }
 
     /**

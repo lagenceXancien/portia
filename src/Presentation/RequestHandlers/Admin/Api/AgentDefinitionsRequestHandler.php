@@ -58,7 +58,7 @@ final class AgentDefinitionsRequestHandler extends AdminApi implements RequestHa
                 // The actions of one connector, for its sheet to tick (14/11).
                 if (str_ends_with($path, '/connector-actions')) {
                     $toolkit = strtolower(trim((string) ($request->getQueryParams()['toolkit'] ?? '')));
-                    if ($this->agentConnectors === null || !in_array($toolkit, $this->toolkits?->available() ?? [], true)) {
+                    if ($this->agentConnectors === null || !($this->toolkits?->isAvailable($toolkit) ?? false)) {
                         return new JsonResponse(['data' => []], headers: ['Cache-Control' => 'private, no-store']);
                     }
                     return new JsonResponse(['data' => $this->agentConnectors->actionsOf($toolkit)], headers: ['Cache-Control' => 'private, no-store']);
@@ -122,8 +122,50 @@ final class AgentDefinitionsRequestHandler extends AdminApi implements RequestHa
             'advisor_models' => array_values(array_filter($overview['model_choices'] ?? [], fn ($choice) => ($choice['provider'] ?? '') === Provider::ANTHROPIC)),
             'resources' => $this->composition->catalogue(),
             // Les outils Composio ouverts dans Réglages : ceux qu'un Agent peut recevoir dans une routine.
-            'connectors' => array_map(fn (string $slug) => ['id' => $slug, 'label' => $this->toolkits->label($slug), 'logo' => $this->toolkits->logo($slug) ?? $this->directory?->describe($slug)['logo']], $this->toolkits?->available() ?? []),
+            'connectors' => $this->connectors(),
         ];
+    }
+
+    /** @return list<array{id:string,label:string,logo:?string}> */
+    private function connectors(): array
+    {
+        if ($this->toolkits === null) {
+            return [];
+        }
+
+        $entries = [];
+        foreach ($this->toolkits->available() as $slug) {
+            $entries[$slug] = [
+                'id' => $slug,
+                'label' => $this->toolkits->label($slug),
+                'logo' => $this->toolkits->logo($slug) ?? $this->directory?->describe($slug)['logo'],
+            ];
+        }
+
+        if ($this->toolkits->isOpenAll() && $this->directory !== null) {
+            try {
+                foreach ($this->directory->search('')['items'] as $item) {
+                    $slug = (string) ($item['slug'] ?? '');
+                    if (
+                        $slug === ''
+                        || isset($entries[$slug])
+                        || ($item['no_auth'] ?? false) === true
+                        || !$this->toolkits->isAvailable($slug)
+                    ) {
+                        continue;
+                    }
+                    $entries[$slug] = [
+                        'id' => $slug,
+                        'label' => (string) ($item['name'] ?? $this->toolkits->label($slug)),
+                        'logo' => is_string($item['logo'] ?? null) ? $item['logo'] : null,
+                    ];
+                }
+            } catch (\Throwable) {
+                // Catalogue unavailable: fall back to explicitly listed toolkits.
+            }
+        }
+
+        return array_values($entries);
     }
 
     /**
