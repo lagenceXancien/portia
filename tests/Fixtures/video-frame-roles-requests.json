@@ -40,6 +40,26 @@
         "provider": {"image_urls": ["a.png", "b.png"]}
     },
     {
+        "name": "one image whose tag the prompt cites, nothing chosen: a reference, deduced, its card the tag alone",
+        "images": ["a.png"],
+        "prompt": "the cat of @image1",
+        "choices": [],
+        "cards": ["@Image1"],
+        "fields": [["frame_type", "auto"], ["frames[]", "a.png"]],
+        "endpoint": "/bytedance/seedance-2.5/reference-to-video",
+        "provider": {"image_urls": ["a.png"]}
+    },
+    {
+        "name": "one image made the start, the prompt citing its tag: the chosen role stands",
+        "images": ["a.png"],
+        "prompt": "the cat of @image1",
+        "choices": [[0, "start"]],
+        "cards": ["@Image1 · Start"],
+        "fields": [["frame_type", "auto"], ["frames[]", "a.png"], ["frame_roles[]", "start"]],
+        "endpoint": "/bytedance/seedance-2.5/image-to-video",
+        "provider": {"image_url": "a.png"}
+    },
+    {
         "name": "one image made a reference",
         "images": ["a.png"],
         "prompt": "a cat",

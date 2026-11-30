@@ -393,6 +393,29 @@ describe('a start or end image keeps the @tag the prompt cites, its role on a se
         expect(host.querySelector('[data-reference-role-label]')).toBeNull();
     });
 
+    // The tag the card now shows is one the prompt can cite; citing it, with nothing chosen,
+    // makes the server take the image as a reference. The card follows, both ways.
+    it('nothing chosen: citing the tag of a deduced start makes it a reference on the card, and the role comes back with the tag gone', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png']);
+        await settle();
+        expect(feet(host)).toEqual(['@Image1 · Start']);
+
+        studio.prompt = 'the cat of @image1';
+        await settle();
+        expect(feet(host)).toEqual(['@Image1']);
+        expect(checked(cards(host)[0])).toEqual(['reference']);
+        expect(cards(host)[0].querySelector('button').getAttribute('aria-label')).toBe('@Image1 · a.png');
+        const body = await sent(studio);
+        expect(names(body)).toEqual(['a.png']);
+        expect(body.has('frame_roles[]')).toBe(false);
+
+        studio.prompt = 'the cat';
+        await settle();
+        expect(feet(host)).toEqual(['@Image1 · Start']);
+        expect(checked(cards(host)[0])).toEqual(['start']);
+    });
+
     it('the options pane says the same: the tag, then the role', async () => {
         const { host, studio } = await mount(SEEDANCE, `<div data-options>${optionsHtml()}</div>`);
         studio.frameItems = frames(['a.png', 'b.png']);
