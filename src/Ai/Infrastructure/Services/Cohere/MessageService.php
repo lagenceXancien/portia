@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Ai\Infrastructure\Services\Cohere;
 
+use Ai\Application\Services\Context\ModelContextBudget;
+use Ai\Application\Services\Context\WorkingContext;
+use Ai\Application\Services\Context\WorkingContextBuilder;
 use Ai\Domain\Completion\MessageServiceInterface;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\Entities\MessageEntity;
@@ -43,6 +46,8 @@ class MessageService extends AbstractBaseService implements MessageServiceInterf
         'command-r-plus' => 'command-r-plus-08-2024'
     ];
 
+    private WorkingContextBuilder $workingContext;
+
     public function __construct(
         private Client $client,
         private CostCalculator $calc,
@@ -53,8 +58,12 @@ class MessageService extends AbstractBaseService implements MessageServiceInterf
         #[Inject('option.features.chat.max_tool_rounds')]
         private int $maxToolRounds = 8,
         private ?LoggerInterface $logger = null,
+        ?WorkingContextBuilder $workingContext = null,
     ) {
         parent::__construct($registry, 'cohere', 'llm');
+        $this->workingContext = $workingContext ?? new WorkingContextBuilder(
+            budgets: new ModelContextBudget($registry),
+        );
     }
 
     #[Override]
@@ -377,7 +386,7 @@ class MessageService extends AbstractBaseService implements MessageServiceInterf
      *
      * @return array{0: array<int, array<string, mixed>>, 1: array<int, array<string, mixed>>}
      */
-    private function expandToolParts(MessageEntity $message): array
+    private function expandToolParts(MessageEntity $message, ?WorkingContext $context = null): array
     {
         if ($message->getRole()->value !== 'assistant') {
             return [[], []];
@@ -397,6 +406,10 @@ class MessageService extends AbstractBaseService implements MessageServiceInterf
                 continue;
             }
 
+            $projectedResult = $context !== null
+                ? ($context->projectToolResult($message, $part) ?? $part->result)
+                : $part->result;
+
             $calls[] = [
                 'id' => $part->id,
                 'type' => 'function',
@@ -409,7 +422,7 @@ class MessageService extends AbstractBaseService implements MessageServiceInterf
             $results[] = [
                 'role' => 'tool',
                 'tool_call_id' => $part->id,
-                'content' => $part->result,
+                'content' => $projectedResult,
             ];
         }
 
@@ -418,13 +431,19 @@ class MessageService extends AbstractBaseService implements MessageServiceInterf
 
     private function buildMessageHistory(
         MessageEntity $message,
-        int $maxMessages = 20,
+        ?int $maxMessages = null,
         int $maxImages = 2,
         ?Model $model = null,
+        ?WorkingContext $context = null,
     ): array {
         $model ??= $message->getModel();
+        $context ??= $this->workingContext->build(
+            $message,
+            model: $model,
+            maxMessages: $maxMessages,
+        );
+
         $messages = [];
-        $current = $message;
         $imageModels = [
             'command-a-vision-07-2025',
             'c4ai-aya-vision-32b',
@@ -432,8 +451,9 @@ class MessageService extends AbstractBaseService implements MessageServiceInterf
         ];
 
         $imageCount = 0;
-        while (true) {
-            [$toolCalls, $toolResults] = $this->expandToolParts($current);
+        for ($i = count($context->messages) - 1; $i >= 0; $i--) {
+            $current = $context->messages[$i];
+            [$toolCalls, $toolResults] = $this->expandToolParts($current, $context);
             $text = $current->getModelText();
             if ($text) {
                 // Carried in the message rather than emitted as its own system
@@ -501,17 +521,17 @@ class MessageService extends AbstractBaseService implements MessageServiceInterf
                     'tool_calls' => $toolCalls,
                 ]);
             }
+        }
 
-            if (count($messages) >= $maxMessages) {
-                break;
-            }
-
-            if ($current->getParent()) {
-                $current = $current->getParent();
-                continue;
-            }
-
-            break;
+        $compactionBlock = $context->formatCompactionBlock();
+        if ($compactionBlock !== null) {
+            array_unshift($messages, [
+                'role' => 'user',
+                'content' => [[
+                    'type' => 'text',
+                    'text' => $compactionBlock,
+                ]],
+            ]);
         }
 
         $personalization = $this->personalization->build($message);

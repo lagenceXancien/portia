@@ -100,7 +100,9 @@ class GetMemory extends AbstractTool implements ToolInterface
                 // remplacement (save_memory.replaces) ou un oubli.
                 'id' => (string) $memory->getId()->getValue(),
                 'content' => $memory->getContent(),
+                'kind' => $memory->getKind()->value,
                 'is_pinned' => $memory->isPinned(),
+                'valid_until' => $memory->getValidUntil()?->getTimestamp(),
                 'created_at' => $memory->getCreatedAt()->getTimestamp(),
             ];
         }
@@ -123,6 +125,13 @@ class GetMemory extends AbstractTool implements ToolInterface
             . json_encode($data, JSON_PRETTY_PRINT) . "</memory>";
 
         return new CallResponse($content, $result->cost);
+    }
+
+    public function staticIndexFor(
+        UserEntity $user,
+        WorkspaceEntity $workspace,
+    ): ?string {
+        return $this->memories->staticIndex($user, $workspace);
     }
 
     private function boundedTopN(mixed $value): int

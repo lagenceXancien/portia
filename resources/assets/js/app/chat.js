@@ -273,6 +273,65 @@ export function chat() {
         conversation: null,
         assistant: assistant,
         workFolderId: options.workFolderId || null,
+        isCompacting: false,
+        expandedCompactions: {},
+
+        get canCompactConversation() {
+            const id = this.conversation?.id;
+            return Boolean(
+                id
+                && !String(id).startsWith('tmp-')
+                && (this.conversation?.messages?.length || 0) >= 4
+                && !this.hasActiveGeneration
+                && !this.isCompacting
+            );
+        },
+
+        compactionForMessage(messageId) {
+            if (!messageId || !Array.isArray(this.conversation?.compactions)) {
+                return null;
+            }
+            const matches = this.conversation.compactions.filter(
+                row => row && row.up_to_message_id === messageId
+            );
+            return matches.length > 0 ? matches[matches.length - 1] : null;
+        },
+
+        toggleCompactionExpanded(compactionId) {
+            if (!compactionId) return;
+            this.expandedCompactions = {
+                ...this.expandedCompactions,
+                [compactionId]: !this.expandedCompactions[compactionId],
+            };
+        },
+
+        async compactConversation() {
+            if (!this.canCompactConversation) {
+                return;
+            }
+            this.isCompacting = true;
+            try {
+                const leaf = this.getLastMessage?.() || null;
+                const response = await api.post(`/ai/conversations/${this.conversation.id}/compact`, {
+                    leaf_message_id: leaf?.id || null,
+                    model: this.adapter?.model?.key || null,
+                });
+                const compaction = response?.data?.compaction || null;
+                if (compaction) {
+                    const existing = Array.isArray(this.conversation.compactions)
+                        ? this.conversation.compactions.filter(c => c.id !== compaction.id)
+                        : [];
+                    this.conversation.compactions = [...existing, compaction];
+                    toast.success(__('Conversation compacted.'));
+                } else {
+                    toast.show(__('This conversation is already compact enough.'));
+                }
+            } catch (error) {
+                this.error(friendlyError(error) || __('Unable to compact this conversation right now.'));
+            } finally {
+                this.isCompacting = false;
+            }
+        },
 
         /**
          * Les Agents de l'administration ouverts à cet espace : le chat peut
@@ -1705,6 +1764,7 @@ export function chat() {
                 accepted: __('Message sent.'),
                 preparing: __('Preparing the response...'),
                 context: __('Reading the context...'),
+                compacting: __('Summarizing earlier conversation...'),
                 model: __('Connecting to the model...'),
                 reasoning: this.thinkingLabel,
                 tool: __('Checking tools...'),
@@ -4183,6 +4243,23 @@ ${edit.text}`;
 
             if (!this.agentWorking && this.composerRoute !== 'chat') this.composerRoute = 'chat';
             this.planDeclined = false;
+
+            if (
+                !this.handoff
+                && this.prompt?.trim() === '/compact'
+                && this.files.length === 0
+                && !this.recording
+                && (this.libraryAttachments?.length || 0) === 0
+            ) {
+                if (!this.canCompactConversation) {
+                    toast.show(__('This conversation is already compact enough.'));
+                    this.prompt = '';
+                    return;
+                }
+                this.prompt = '';
+                await this.compactConversation();
+                return;
+            }
 
             const runnableModel = this.resolveRunnableModel(this.adapter?.model?.key);
             if (!runnableModel) {
