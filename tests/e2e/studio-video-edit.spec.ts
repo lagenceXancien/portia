@@ -111,10 +111,11 @@ test.describe('Seedance 2.5 edits a video', () => {
         expect(errors).toEqual([]);
     });
     /**
-     * #440 (recette 02/11, feedback 5): a video and 2 images loaded in « Modifier » with Kling O1 Pro
-     * follow to « Créer » with Seedance 2.5, are sent from there, and are back in their zones.
+     * #440 (recette 02/11, feedback 5): a video and 2 images loaded with Kling O1 Pro follow a change of
+     * model to Seedance 2.5: the images to its key frames, the video still to edit (never a reference
+     * video, #689). They are sent from there, and are back in their zones with Kling O1 Pro.
      */
-    test('tool switch: the video and the images follow to Créer, are sent, and come back to Modifier', async ({ page }) => {
+    test('model change: the images follow to the key frames of Seedance 2.5, the video stays to edit, and all come back', async ({ page }) => {
         const errors: string[] = [];
         page.on('pageerror', error => errors.push(error.message));
 
@@ -145,12 +146,12 @@ test.describe('Seedance 2.5 edits a video', () => {
         await page.setViewportSize({ width: 1440, height: 900 });
         await studio(page);
 
-        const use = async (workflow: string, key: string) => {
-            await page.evaluate(`${data}.selectWorkflow('${workflow}')`);
-            await page.evaluate(`${data}.selectModel('${key}', { keepWorkflow: true })`);
+        /** The model, as the model picker sets it: no tool any more. */
+        const use = async (key: string) => {
+            await page.evaluate(`${data}.selectModel('${key}')`);
             await page.waitForTimeout(300);
-            expect(await page.evaluate(`${data}.workflow`)).toBe(workflow);
             expect(await page.evaluate(`${data}.adapter?.model?.key`)).toBe(key);
+            expect(await page.evaluate(`${data}.workflow`)).toBe('all');
         };
         const zones = () => page.evaluate(`${data}.referenceSlots().filter(slot => slot.items.length).map(slot => ({
             key: slot.key, sent: slot.items.filter(item => !item.held).map(item => item.name), held: slot.items.filter(item => item.held).length,
@@ -168,11 +169,11 @@ test.describe('Seedance 2.5 edits a video', () => {
             .filter(match => match[1] === field)
             .map(match => match[2]);
 
-        await use('video.edit', 'fal-ai/kling-video/o1/image-to-video');
+        await use('fal-ai/kling-video/o1/image-to-video');
 
         // Loaded the way a user does: through the zones' file fields.
         await page.setInputFiles('[id="reference-input-media:video"]', { name: 'clip.mp4', mimeType: 'video/mp4', buffer: Buffer.from('video') });
-        await page.setInputFiles('[id="reference-input-media:references_v2v"]', [
+        await page.setInputFiles('[id="reference-input-media:references"]', [
             { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('a') },
             { name: 'b.png', mimeType: 'image/png', buffer: Buffer.from('b') },
         ]);
@@ -185,20 +186,17 @@ test.describe('Seedance 2.5 edits a video', () => {
             expect(await page.evaluate(`${data}.prompt`)).toBe('Make the sky stormy');
         }).toPass({ timeout: 20_000 });
         expect(await zones()).toEqual([
+            { key: 'media:references', sent: ['a.png', 'b.png'], held: 0 },
             { key: 'media:video', sent: ['clip.mp4'], held: 0 },
-            { key: 'media:references_v2v', sent: ['a.png', 'b.png'], held: 0 },
         ]);
 
-        // « Créer » with Seedance 2.5: the images are key frames, the video a reference video.
-        await use('video.create', 'bytedance/seedance-2.5');
+        // Seedance 2.5: the images are key frames, the video is still the video to edit.
+        await use('bytedance/seedance-2.5');
         expect(await zones()).toEqual([
             { key: 'frames', sent: ['a.png', 'b.png'], held: 0 },
-            { key: 'media:reference_videos', sent: ['clip.mp4'], held: 0 },
+            { key: 'media:video', sent: ['clip.mp4'], held: 0 },
         ]);
-        expect(await page.evaluate(`${data}.referenceMovedNotices()`)).toEqual([
-            '2 images are used in “Images de référence”.',
-            '1 video is used in “Vidéos de référence”.',
-        ]);
+        expect(await page.evaluate(`${data}.referenceMovedNotices()`)).toEqual(['2 images are used in “Images de référence”.']);
         expect(await page.evaluate(`${data}.referenceMissingZoneNotices()`)).toEqual([]);
         expect(await page.evaluate(`${data}.prompt`)).toBe('Make the sky stormy');
 
@@ -206,15 +204,15 @@ test.describe('Seedance 2.5 edits a video', () => {
         expect(create).toMatch(/name="model"\r\n\r\nbytedance\/seedance-2\.5\r\n/);
         expect(create).toMatch(/name="prompt"\r\n\r\nMake the sky stormy\r\n/);
         expect(files(create, 'frames[]')).toEqual(['a.png', 'b.png']);
-        expect(files(create, 'media_reference_videos[]')).toEqual(['clip.mp4']);
-        expect(files(create, 'media_video[]')).toEqual([]);
+        expect(files(create, 'media_video[]')).toEqual(['clip.mp4']);
+        expect(files(create, 'media_reference_videos[]')).toEqual([]);
         expect(create).not.toMatch(/name="source_video_id"/);
 
-        // Back in « Modifier »: everything is in its first place, and sent from there.
-        await use('video.edit', 'fal-ai/kling-video/o1/image-to-video');
+        // Back to Kling O1 Pro: everything is in its first place, and sent from there.
+        await use('fal-ai/kling-video/o1/image-to-video');
         expect(await zones()).toEqual([
+            { key: 'media:references', sent: ['a.png', 'b.png'], held: 0 },
             { key: 'media:video', sent: ['clip.mp4'], held: 0 },
-            { key: 'media:references_v2v', sent: ['a.png', 'b.png'], held: 0 },
         ]);
         expect(await page.evaluate(`${data}.frameItems.length`)).toBe(0);
         expect(await page.evaluate(`${data}.prompt`)).toBe('Make the sky stormy');
@@ -223,17 +221,16 @@ test.describe('Seedance 2.5 edits a video', () => {
         expect(edit).toMatch(/name="model"\r\n\r\nfal-ai\/kling-video\/o1\/image-to-video\r\n/);
         expect(edit).toMatch(/name="prompt"\r\n\r\nMake the sky stormy\r\n/);
         expect(files(edit, 'media_video[]')).toEqual(['clip.mp4']);
-        expect(files(edit, 'media_references_v2v[]')).toEqual(['a.png', 'b.png']);
+        expect(files(edit, 'media_references[]')).toEqual(['a.png', 'b.png']);
         expect(files(edit, 'frames[]')).toEqual([]);
         expect(errors).toEqual([]);
     });
 
     /**
-     * #440, independent check: what the user sees in the options panel after the move (the sentences,
-     * no reorder arrow on a moved image, « Not sent » past the limit) and the price, which counts a
-     * clip moved to H3 Max's reference videos as it counts the same clip loaded there.
+     * #440, what the user sees in the options panel after a change of model: the sentences, no reorder
+     * arrow on a moved image, « Not sent » past the limit, and the notice where no zone of the kind exists.
      */
-    test('tool switch: the panel says what moved, shows no dead arrow, and the price counts the moved clip', async ({ page }) => {
+    test('model change: the panel says what moved, shows no dead arrow, and holds what finds no zone', async ({ page }) => {
         const errors: string[] = [];
         page.on('pageerror', error => errors.push(error.message));
         await page.route('**/api/ai/videos', route => route.fulfill({ status: 500, body: '{}' }));
@@ -242,54 +239,40 @@ test.describe('Seedance 2.5 edits a video', () => {
         await studio(page);
         // The built bundle of this checkout, not a dev server's.
         const scripts = await page.evaluate(() => [...document.scripts].map(script => script.src).filter(Boolean)) as string[];
-        console.log(`#440 scripts: ${scripts.join(' ')}`);
         expect(scripts.some(src => src.includes(':5173'))).toBe(false);
 
-        const use = async (workflow: string, key: string) => {
-            await page.evaluate(`${data}.selectWorkflow('${workflow}')`);
-            await page.evaluate(`${data}.selectModel('${key}', { keepWorkflow: true })`);
+        const use = async (key: string) => {
+            await page.evaluate(`${data}.selectModel('${key}')`);
             await page.waitForTimeout(300);
             expect(await page.evaluate(`${data}.adapter?.model?.key`)).toBe(key);
         };
         const panel = page.getByTestId('studio-options-body');
         const sentences = () => panel.locator('p').allTextContents().then(texts => texts.map(text => text.trim()).filter(Boolean));
-        const price = () => page.evaluate(`${data}.generationEstimate()`) as Promise<number>;
+        const states = (key: string) => page.evaluate(`${data}.referenceSlots().find(slot => slot.key === '${key}')?.items.map(item => item.held ? 'held' : 'sent')`);
 
-        await use('video.edit', 'fal-ai/kling-video/o1/image-to-video');
-        await page.setInputFiles('[id="reference-input-media:video"]', { name: 'clip.mp4', mimeType: 'video/mp4', buffer: Buffer.from('video') });
-        await page.setInputFiles('[id="reference-input-media:references_v2v"]', ['a', 'b', 'c', 'd'].map(name => (
+        // Two reference videos on Seedance 2.5: Kling O1 Pro has no reference video, the first is its video to edit.
+        await use('bytedance/seedance-2.5');
+        await page.setInputFiles('[id="reference-input-media:reference_videos"]', ['one', 'two'].map(name => (
+            { name: `${name}.mp4`, mimeType: 'video/mp4', buffer: Buffer.from(name) })));
+        await use('fal-ai/kling-video/o1/image-to-video');
+        expect(await states('media:video')).toEqual(['sent', 'held']);
+        expect(await sentences()).toEqual(expect.arrayContaining([expect.stringMatching(/^1 (video is used in|vidéo est utilisée dans) /)]));
+
+        // Four reference images on Kling O1 Pro: Seedance 2.5 takes them as key frames, with no arrow to show.
+        await page.setInputFiles('[id="reference-input-media:references"]', ['a', 'b', 'c', 'd'].map(name => (
             { name: `${name}.png`, mimeType: 'image/png', buffer: Buffer.from(name) })));
-        const editPrice = await price();
-
-        await use('video.create', 'bytedance/seedance-2.5');
-        const createPrice = await price();
-        expect(await sentences()).toEqual(expect.arrayContaining([
-            expect.stringMatching(/^4 images (are used in|sont utilisées dans) /),
-            expect.stringMatching(/^1 (video is used in|vidéo est utilisée dans) /),
-        ]));
-        // Only moved images in the key frames: no arrow to show.
+        await use('bytedance/seedance-2.5');
+        expect(await states('frames')).toEqual(['sent', 'sent', 'sent', 'sent']);
+        expect(await sentences()).toEqual(expect.arrayContaining([expect.stringMatching(/^4 images (are used in|sont utilisées dans) /)]));
         expect(await panel.locator('[aria-label="Move back"], [aria-label="Move forward"]').count()).toBe(0);
 
-        // Kling O1 Pro's Créer takes 2 key frames: the other 2 are « Not sent ».
-        await use('video.create', 'fal-ai/kling-video/o1/image-to-video');
-        expect(await page.evaluate(`${data}.framesSlot().items.map(item => item.held ? 'held' : 'sent')`)).toEqual(['sent', 'sent', 'held', 'held']);
-        expect(await panel.locator('[role="note"]').count()).toBe(2);
-        expect(await sentences()).toEqual(expect.arrayContaining([expect.stringMatching(/^2 images (are used in|sont utilisées dans) /)]));
-
+        // LatentSync has no image zone: the 4 images stay held with the missing-zone notice.
         const adapters = await page.evaluate(`${data}.adapters.map(adapter => adapter.model.key)`) as string[];
-        // Where the bench plan has H3 Max (the vitest check covers it with the card's figures).
-        let h3: Record<string, number> | null = null;
-        if (adapters.includes('minimax/h3-max')) {
-            await use('video.create', 'minimax/h3-max');
-            const moved = await price();
-            await page.evaluate(`${data}.media = { reference_videos: [${data}.media.video[0]] }`);
-            await page.waitForTimeout(200);
-            const loadedThere = await price();
-            expect(moved).toBeCloseTo(loadedThere, 6);
-            h3 = { moved, loadedThere };
-        }
-
-        console.log(`#440 prices: edit ${editPrice}, create ${createPrice}, h3-max ${JSON.stringify(h3)}`);
+        expect(adapters).toContain('fal-ai/latentsync');
+        await use('fal-ai/latentsync');
+        expect(await page.evaluate(`${data}.referencePlan().frames`)).toBeUndefined();
+        expect(await sentences()).toEqual(expect.arrayContaining([expect.stringMatching(/^4 images (will not be sent with this model|ne seront pas envoyées avec ce modèle)\.$/)]));
+        expect(await sentences()).not.toEqual(expect.arrayContaining([expect.stringMatching(/images (are used in|sont utilisées dans)/)]));
         expect(errors).toEqual([]);
     });
 });
