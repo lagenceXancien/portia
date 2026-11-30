@@ -1,0 +1,734 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+// #443, the screen half: in the Video Studio the user says what each image is --
+// start frame, end frame or reference -- from a menu on the card of the image.
+// The real cards snippet mounted by the real Alpine on the real Video Studio, with
+// Seedance 2.5 as the registry describes it (the only card that lists roles), the
+// real viewer, and the request submit() hands to postBatch().
+vi.mock('../../resources/assets/js/app/api.js', () => ({
+    default: { get: vi.fn(() => new Promise(() => {})), post: vi.fn(() => new Promise(() => {})), delete: vi.fn() },
+}));
+vi.mock('../../resources/assets/js/base/toast.js', () => ({
+    toast: { show: vi.fn(), success: vi.fn(), error: vi.fn() },
+}));
+vi.mock('../../resources/assets/js/app/last-used.js', () => ({
+    lastUsed: { getLastUsed: vi.fn(() => null), setLastUsed: vi.fn() },
+}));
+vi.mock('../../resources/assets/css/preview.css', () => ({}));
+
+const storage = new Map();
+vi.stubGlobal('localStorage', {
+    getItem: key => (storage.has(key) ? storage.get(key) : null),
+    setItem: (key, value) => storage.set(key, String(value)),
+    removeItem: key => storage.delete(key),
+    clear: () => storage.clear(),
+});
+const addresses = new WeakMap();
+let addressCount = 0;
+URL.createObjectURL = vi.fn(file => {
+    if (!addresses.has(file)) {
+        addresses.set(file, `blob:${file.name}#${++addressCount}`);
+    }
+
+    return addresses.get(file);
+});
+URL.revokeObjectURL = vi.fn();
+HTMLMediaElement.prototype.pause = () => {};
+HTMLMediaElement.prototype.play = () => Promise.resolve();
+
+import Alpine from 'alpinejs';
+import { studioProjectStore } from '../../resources/assets/js/app/studio-project.js';
+import Tooltip from '@ryangjchandler/alpine-tooltip/dist/module.esm.js';
+import { videoView } from '../../resources/assets/js/app/video.js';
+import { PreviewController, PreviewElement } from '../../resources/assets/js/base/preview-element.js';
+import { toast } from '../../resources/assets/js/base/toast.js';
+
+const read = file => readFileSync(resolve(process.cwd(), file), 'utf8');
+
+function renderTwig(file) {
+    return read(file)
+        .replace(/\{#[\s\S]*?#\}/g, '')
+        .replace(/\{\{\s*p?__\((?:'[^']*',\s*)?'([^']*)'\)(?:\|e\('js'\))?\s*\}\}/g, '$1')
+        .replace(/\{%[\s\S]*?%\}/g, '');
+}
+
+function composerHtml() {
+    const box = read('resources/views/snippets/media-composer.twig')
+        .match(/\{% if attachments\|default\(false\) %\}((?:\s+@[a-z.]+(?:="[^"]*")?)+)\{% endif %\}>/);
+    if (!box || !box[1].includes('dropOnReferences($event)')) {
+        throw new Error('The composer box no longer takes dropped files: update this test.');
+    }
+
+    return `<div data-composer-box${box[1]}>${renderTwig('resources/views/snippets/composer-reference-cards.twig')}</div>`;
+}
+
+const registry = JSON.parse(read('config/registry/base.json'));
+
+function registryCard(key) {
+    let found = null;
+    const walk = node => {
+        if (found || !node || typeof node !== 'object') {
+            return;
+        }
+        if (node.key === key && node.config) {
+            found = node;
+            return;
+        }
+        Object.values(node).forEach(walk);
+    };
+    walk(registry);
+
+    return found;
+}
+
+const SEEDANCE = 'bytedance/seedance-2.5';
+const PLAIN = 'video/plain';
+
+/** Seedance 2.5 as the registry has it, and a model that cites its images but takes no role. */
+const catalog = () => [{
+    key: 'svc',
+    name: 'Svc',
+    models: [
+        { key: SEEDANCE, name: 'Seedance 2.5', granted: true, config: structuredClone(registryCard(SEEDANCE).config) },
+        { key: PLAIN, name: 'Plain', granted: true, config: { frames: { limit: 9, reference_tag: 'Image', reference_mode: 'image_urls' } } },
+    ],
+}];
+
+let started = false;
+let viewer;
+
+beforeAll(() => {
+    customElements.define('preview-element', PreviewElement);
+});
+
+// Alpine hides and shows an x-show element on the next frame, not in the same tick.
+const settle = (ms = 40) => new Promise(done => setTimeout(done, ms));
+
+async function mount(model = SEEDANCE) {
+    if (!started) {
+        window.Alpine = Alpine;
+        Alpine.store('studioProject', studioProjectStore());
+        Alpine.plugin(Tooltip);
+        videoView();
+        Alpine.start();
+        started = true;
+    }
+
+    const el = document.createElement('preview-element');
+    document.body.append(el);
+    viewer = new PreviewController(el);
+    window.preview = viewer;
+
+    window.__services = catalog();
+    const host = document.createElement('div');
+    host.setAttribute('x-data', 'video(null, window.__services, null, {})');
+    host.innerHTML = composerHtml();
+    document.body.appendChild(host);
+    await settle();
+
+    const studio = Alpine.$data(host);
+    studio.selectModel(model);
+    studio.workflow = 'video.create';
+    studio.prompt = 'a cat';
+    studio.postBatch = vi.fn(() => new Promise(() => {}));
+    await settle();
+
+    return { host, studio, viewerEl: el };
+}
+
+const png = name => new File(['x'], name, { type: 'image/png' });
+const mp4 = name => new File(['x'], name, { type: 'video/mp4' });
+const frames = names => names.map(name => ({ source: 'file', file: png(name) }));
+const libraryFrame = (id, title) => ({ source: 'library', resource: { id, title, output_file: { url: `/files/${id}.png` } } });
+
+const cards = host => [...host.querySelectorAll('[data-reference-card]')];
+/** What each card says at its foot: its tag, or « Not sent ». */
+const feet = host => cards(host).map(card => {
+    const held = card.querySelector('[data-reference-held]');
+    const tag = card.querySelector('[data-reference-tag]');
+
+    return held ? held.textContent.trim() : (tag.style.display === 'none' ? null : tag.textContent.trim());
+});
+const trigger = card => card.querySelector('[data-reference-role-trigger]');
+const menu = card => card.querySelector('[data-reference-role-menu]');
+const isOpen = card => menu(card).hasAttribute('data-open');
+const options = card => [...menu(card).querySelectorAll('[role="menuitemradio"]')];
+const checked = card => options(card).filter(option => option.getAttribute('aria-checked') === 'true').map(option => option.dataset.referenceRoleOption);
+
+/** Opens the menu of the card with a click on its foot, then picks a role in it. */
+async function choose(host, index, role) {
+    trigger(cards(host)[index]).click();
+    await settle();
+    menu(cards(host)[index]).querySelector(`[data-reference-role-option="${role}"]`).click();
+    await settle();
+}
+
+function key(target, name) {
+    const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
+    target.dispatchEvent(event);
+
+    return event;
+}
+
+/** The request the studio would send now, or null when it refuses to send. */
+async function sent(studio) {
+    studio.isProcessing = false;
+    studio.postBatch.mockClear();
+    await studio.submit();
+
+    return studio.postBatch.mock.calls.length ? studio.postBatch.mock.calls[0][1] : null;
+}
+
+const names = (body, field = 'frames[]') => body.getAll(field).map(file => file.name);
+
+const MIXED_IMAGES = 'A start or end image can’t be combined with reference images: keep one or the other.';
+const MIXED_MEDIA = 'A start or end image can’t be combined with reference videos or sounds: keep one or the other.';
+
+afterEach(() => {
+    viewer?.close();
+    document.body.innerHTML = '';
+    delete window.preview;
+    storage.clear();
+    toast.show.mockClear();
+    toast.error.mockClear();
+    vi.restoreAllMocks();
+});
+
+describe('the role menu is on the cards that can take a role, and only there', () => {
+    it('Seedance 2.5: each image card has the menu, with the three roles of its registry card', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png', 'c.png']);
+        await settle();
+
+        for (const card of cards(host)) {
+            expect(trigger(card)).not.toBeNull();
+            expect(trigger(card).getAttribute('aria-haspopup')).toBe('menu');
+            expect(menu(card).getAttribute('role')).toBe('menu');
+            expect(options(card).map(option => option.dataset.referenceRoleOption)).toEqual(['start', 'end', 'reference']);
+            expect(options(card).map(option => option.textContent.trim())).toEqual(['Start frame', 'End frame', 'Reference']);
+            expect(isOpen(card)).toBe(false);
+        }
+        // The button says which image it is about.
+        expect(trigger(cards(host)[1]).getAttribute('aria-label')).toBe('Image role: @Image2 · b.png');
+    });
+
+    it('a model whose card lists no role has no menu on its cards', async () => {
+        const { host, studio } = await mount(PLAIN);
+        studio.frameItems = frames(['a.png', 'b.png']);
+        await settle();
+
+        expect(cards(host)).toHaveLength(2);
+        expect(host.querySelector('[data-reference-role-trigger]')).toBeNull();
+        expect(host.querySelector('[data-reference-role-menu]')).toBeNull();
+    });
+
+    it('a reference video of Seedance has no role: no menu on its card', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png']);
+        studio.media = { reference_videos: [mp4('clip.mp4')] };
+        await settle();
+
+        expect(cards(host)).toHaveLength(2);
+        expect(trigger(cards(host)[0])).not.toBeNull();
+        expect(trigger(cards(host)[1])).toBeNull();
+    });
+
+    it('an image past the limit is not in the request: « Not sent », and no menu', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map(letter => `${letter}.png`));
+        await settle();
+
+        expect(feet(host)[9]).toBe('Not sent');
+        expect(trigger(cards(host)[9])).toBeNull();
+        expect(trigger(cards(host)[8])).not.toBeNull();
+    });
+});
+
+describe('without a choice the card shows what the server deduces, and no role is sent', () => {
+    it('one image is the start', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png']);
+        await settle();
+
+        expect(feet(host)).toEqual(['Start']);
+        expect(checked(cards(host)[0])).toEqual(['start']);
+
+        const body = await sent(studio);
+        expect(names(body)).toEqual(['a.png']);
+        expect(body.has('frame_roles[]')).toBe(false);
+        expect(body.has('frame_roles')).toBe(false);
+    });
+
+    it('two images are the start and the end', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png']);
+        await settle();
+
+        expect(feet(host)).toEqual(['Start', 'End']);
+        expect(cards(host)[1].querySelector('button').getAttribute('aria-label')).toBe('End frame · b.png');
+        expect((await sent(studio)).has('frame_roles[]')).toBe(false);
+    });
+
+    it('three images are references, cited by their number', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png', 'c.png']);
+        await settle();
+
+        expect(feet(host)).toEqual(['@Image1', '@Image2', '@Image3']);
+        expect(checked(cards(host)[0])).toEqual(['reference']);
+        expect((await sent(studio)).has('frame_roles[]')).toBe(false);
+    });
+
+    it('two images the prompt cites are references', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png']);
+        studio.prompt = 'the cat of @image1 in the street of @image2';
+        await settle();
+
+        expect(feet(host)).toEqual(['@Image1', '@Image2']);
+    });
+
+    it('an image next to a reference video is a reference', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png']);
+        studio.media = { reference_videos: [mp4('clip.mp4')] };
+        await settle();
+
+        expect(feet(host)).toEqual(['@Image1', '@Video1']);
+    });
+});
+
+describe('choosing a role changes the card and the request', () => {
+    it('one image made a reference: the tag is its @tag and the request says « reference »', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png']);
+        await settle();
+
+        await choose(host, 0, 'reference');
+
+        expect(feet(host)).toEqual(['@Image1']);
+        expect(checked(cards(host)[0])).toEqual(['reference']);
+        expect(isOpen(cards(host)[0])).toBe(false);
+
+        const body = await sent(studio);
+        expect(names(body)).toEqual(['a.png']);
+        expect(body.getAll('frame_roles[]')).toEqual(['reference']);
+    });
+
+    it('two images swapped: the second is the start, the first the end, in the order of the files', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png']);
+        await settle();
+
+        // « Start » on the 2nd: the 1st, which was the start, returns to « reference ».
+        await choose(host, 1, 'start');
+        expect(feet(host)).toEqual(['Not sent', 'Start']);
+
+        await choose(host, 0, 'end');
+        expect(feet(host)).toEqual(['End', 'Start']);
+
+        const body = await sent(studio);
+        expect(names(body)).toEqual(['a.png', 'b.png']);
+        expect(body.getAll('frame_roles[]')).toEqual(['end', 'start']);
+    });
+
+    it('the roles shown before the first choice stay: making one of three the start leaves the two others references', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png', 'c.png']);
+        await settle();
+
+        await choose(host, 1, 'start');
+
+        expect(checked(cards(host)[0])).toEqual(['reference']);
+        expect(checked(cards(host)[1])).toEqual(['start']);
+        expect(checked(cards(host)[2])).toEqual(['reference']);
+    });
+});
+
+describe('what the server would refuse is settled on the screen', () => {
+    it('only one start: « Start » on another image returns the previous start to « Reference »', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png', 'c.png']);
+        await settle();
+        await choose(host, 0, 'start');
+        await choose(host, 2, 'end');
+        expect(feet(host)).toEqual(['Start', 'Not sent', 'End']);
+
+        await choose(host, 1, 'start');
+
+        expect(feet(host)).toEqual(['Not sent', 'Start', 'End']);
+        expect(checked(cards(host)[0])).toEqual(['reference']);
+
+        const body = await sent(studio);
+        expect(names(body)).toEqual(['b.png', 'c.png']);
+        expect(body.getAll('frame_roles[]')).toEqual(['start', 'end']);
+    });
+
+    it('only one end: « End » on another image returns the previous end to « Reference »', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png', 'c.png']);
+        await settle();
+        await choose(host, 0, 'start');
+        await choose(host, 1, 'end');
+
+        await choose(host, 2, 'end');
+
+        expect(feet(host)).toEqual(['Start', 'Not sent', 'End']);
+        const body = await sent(studio);
+        expect(names(body)).toEqual(['a.png', 'c.png']);
+        expect(body.getAll('frame_roles[]')).toEqual(['start', 'end']);
+    });
+
+    it('a start image next to references: the references are held back, with the reason on their card, and keep their menu', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png', 'c.png']);
+        await settle();
+
+        await choose(host, 1, 'start');
+
+        expect(feet(host)).toEqual(['Not sent', 'Start', 'Not sent']);
+        const held = cards(host)[0].querySelector('[data-reference-held]');
+        expect(held.getAttribute('aria-label')).toBe(MIXED_IMAGES);
+        expect(trigger(cards(host)[0])).not.toBeNull();
+        expect(studio.canSubmit()).toBe(true);
+
+        const body = await sent(studio);
+        expect(names(body)).toEqual(['b.png']);
+        expect(body.getAll('frame_roles[]')).toEqual(['start']);
+    });
+
+    it('the start given back the « reference » role: every image leaves again, as references', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png', 'c.png']);
+        await settle();
+        await choose(host, 1, 'start');
+
+        await choose(host, 1, 'reference');
+
+        expect(feet(host)).toEqual(['@Image1', '@Image2', '@Image3']);
+        const body = await sent(studio);
+        expect(names(body)).toEqual(['a.png', 'b.png', 'c.png']);
+        expect(body.getAll('frame_roles[]')).toEqual(['reference', 'reference', 'reference']);
+    });
+
+    it('an end image without a start image: the send is held with the reason, nothing leaves', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png']);
+        await settle();
+
+        // The start becomes a reference: the end is alone.
+        await choose(host, 0, 'reference');
+
+        expect(feet(host)).toEqual(['Not sent', 'End']);
+        expect(studio.canSubmit()).toBe(false);
+        expect(studio.submitBlockers()).toContain('An end image needs a start image.');
+        expect(await sent(studio)).toBeNull();
+        expect(toast.error).toHaveBeenCalledWith('An end image needs a start image.');
+
+        await choose(host, 0, 'start');
+        expect(studio.canSubmit()).toBe(true);
+        expect((await sent(studio)).getAll('frame_roles[]')).toEqual(['start', 'end']);
+    });
+
+    it('a start image next to a reference video: the video is held back with its reason, and leaves again with references', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png']);
+        studio.media = { reference_videos: [mp4('clip.mp4')] };
+        await settle();
+
+        await choose(host, 0, 'start');
+
+        expect(feet(host)).toEqual(['Start', 'Not sent']);
+        expect(cards(host)[1].querySelector('[data-reference-held]').getAttribute('aria-label')).toBe(MIXED_MEDIA);
+        let body = await sent(studio);
+        expect(names(body)).toEqual(['a.png']);
+        expect(body.getAll('frame_roles[]')).toEqual(['start']);
+        expect(body.has('media_reference_videos[]')).toBe(false);
+
+        await choose(host, 0, 'reference');
+
+        expect(feet(host)).toEqual(['@Image1', '@Video1']);
+        body = await sent(studio);
+        expect(body.getAll('frame_roles[]')).toEqual(['reference']);
+        expect(names(body, 'media_reference_videos[]')).toEqual(['clip.mp4']);
+    });
+});
+
+describe('the roles follow the files that are really sent', () => {
+    it('an image past the limit has no role in the request', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map(letter => `${letter}.png`));
+        await settle();
+
+        // A choice that changes nothing on screen, but is a choice: the roles are sent.
+        await choose(host, 0, 'reference');
+
+        const body = await sent(studio);
+        expect(names(body)).toHaveLength(9);
+        expect(names(body)).not.toContain('j.png');
+        expect(body.getAll('frame_roles[]')).toEqual(Array(9).fill('reference'));
+    });
+
+    it('a freed number is closed up in the roles as it is in the files', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png', 'c.png', 'd.png']);
+        await settle();
+        await choose(host, 0, 'reference');
+
+        cards(host)[1].querySelector('[data-reference-remove]').click();
+        await settle();
+
+        expect(feet(host)).toEqual(['@Image1', '@Image3', '@Image4']);
+        const body = await sent(studio);
+        expect(names(body)).toEqual(['a.png', 'c.png', 'd.png']);
+        expect(body.getAll('frame_roles[]')).toEqual(['reference', 'reference', 'reference']);
+    });
+
+    it('a Library image after an image held for its role: its position counts among the images sent', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = [...frames(['a.png']), libraryFrame('lib-1', 'From the library'), ...frames(['c.png'])];
+        await settle();
+
+        await choose(host, 1, 'start');
+        await choose(host, 2, 'end');
+
+        expect(feet(host)).toEqual(['Not sent', 'Start', 'End']);
+        const body = await sent(studio);
+        expect(body.getAll('frame_library_item_ids[]')).toEqual(['lib-1']);
+        expect(body.getAll('frame_library_item_positions[]')).toEqual(['0']);
+        expect(names(body)).toEqual(['c.png']);
+        expect(body.getAll('frame_roles[]')).toEqual(['start', 'end']);
+    });
+
+    it('a file dropped on a card takes the role of the image it replaces', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png']);
+        await settle();
+        await choose(host, 1, 'start');
+        await choose(host, 0, 'end');
+
+        const drop = new Event('drop', { bubbles: true, cancelable: true });
+        Object.defineProperty(drop, 'dataTransfer', { value: { files: [png('new.png')] } });
+        cards(host)[1].dispatchEvent(drop);
+        await settle();
+
+        expect(feet(host)).toEqual(['End', 'Start']);
+        const body = await sent(studio);
+        expect(names(body)).toEqual(['a.png', 'new.png']);
+        expect(body.getAll('frame_roles[]')).toEqual(['end', 'start']);
+    });
+});
+
+describe('a model without roles neither shows nor sends a role chosen on another model', () => {
+    it('after the switch: no menu, the plain tags, every image sent, no role in the request', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png', 'c.png']);
+        await settle();
+        await choose(host, 1, 'start');
+        expect(feet(host)).toEqual(['Not sent', 'Start', 'Not sent']);
+
+        studio.selectModel(PLAIN);
+        studio.prompt = 'a cat';
+        await settle();
+
+        expect(feet(host)).toEqual(['@Image1', '@Image2', '@Image3']);
+        expect(host.querySelector('[data-reference-role-trigger]')).toBeNull();
+        expect(host.querySelector('[data-reference-held]')).toBeNull();
+        expect(cards(host)[1].querySelector('button').getAttribute('aria-label')).toBe('@Image2 · b.png');
+
+        const body = await sent(studio);
+        expect(names(body)).toEqual(['a.png', 'b.png', 'c.png']);
+        expect(body.has('frame_roles[]')).toBe(false);
+        expect(body.has('frame_roles')).toBe(false);
+    });
+});
+
+describe('the menu from the keyboard', () => {
+    it('opens from its button, the focus on the current role; the arrows move among the roles', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png']);
+        await settle();
+        const card = cards(host)[1];
+
+        trigger(card).focus();
+        // What Enter or Space does on a focused button.
+        trigger(card).click();
+        await settle();
+
+        expect(isOpen(card)).toBe(true);
+        expect(trigger(card).getAttribute('aria-expanded')).toBe('true');
+        // The 2nd of two images is the end until told otherwise.
+        expect(document.activeElement).toBe(options(card)[1]);
+
+        expect(key(document.activeElement, 'ArrowDown').defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(options(card)[2]);
+        key(document.activeElement, 'ArrowDown');
+        expect(document.activeElement).toBe(options(card)[0]);
+        key(document.activeElement, 'ArrowUp');
+        expect(document.activeElement).toBe(options(card)[2]);
+        key(document.activeElement, 'Home');
+        expect(document.activeElement).toBe(options(card)[0]);
+        key(document.activeElement, 'End');
+        expect(document.activeElement).toBe(options(card)[2]);
+        expect(isOpen(card)).toBe(true);
+    });
+
+    it('the down arrow on the button opens the menu too', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png']);
+        await settle();
+        const card = cards(host)[0];
+
+        trigger(card).focus();
+        key(trigger(card), 'ArrowDown');
+        await settle();
+
+        expect(isOpen(card)).toBe(true);
+        expect(card.contains(document.activeElement)).toBe(true);
+        expect(document.activeElement.getAttribute('role')).toBe('menuitemradio');
+    });
+
+    it('a role taken from the keyboard closes the menu and gives the focus back to the button', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png']);
+        await settle();
+        const card = cards(host)[0];
+        trigger(card).focus();
+        trigger(card).click();
+        await settle();
+        key(document.activeElement, 'End');
+
+        // Enter on the focused role.
+        document.activeElement.click();
+        await settle();
+
+        expect(feet(host)).toEqual(['@Image1']);
+        expect(isOpen(cards(host)[0])).toBe(false);
+        expect(document.activeElement).toBe(trigger(cards(host)[0]));
+    });
+
+    it('Escape closes it without a choice and gives the focus back to the button', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png']);
+        await settle();
+        const card = cards(host)[0];
+        trigger(card).focus();
+        trigger(card).click();
+        await settle();
+        expect(isOpen(card)).toBe(true);
+
+        key(document.activeElement, 'Escape');
+        await settle();
+
+        expect(isOpen(card)).toBe(false);
+        expect(trigger(card).getAttribute('aria-expanded')).toBe('false');
+        expect(document.activeElement).toBe(trigger(card));
+        expect(feet(host)).toEqual(['Start']);
+        expect((await sent(studio)).has('frame_roles[]')).toBe(false);
+    });
+
+    it('Tab leaves the menu, which closes', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png']);
+        await settle();
+        const card = cards(host)[0];
+        trigger(card).click();
+        await settle();
+
+        expect(key(document.activeElement, 'Tab').defaultPrevented).toBe(false);
+        await settle();
+
+        expect(isOpen(card)).toBe(false);
+    });
+});
+
+describe('the card keeps what it did', () => {
+    it('a click on the picture still opens the viewer on that image, and opens no menu', async () => {
+        const { host, studio, viewerEl } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png']);
+        await settle();
+
+        cards(host)[1].querySelector('button').click();
+        await settle();
+
+        expect(viewerEl.querySelector('img').getAttribute('src')).toContain('b.png');
+        expect(isOpen(cards(host)[1])).toBe(false);
+    });
+
+    it('a click on the foot opens the menu and not the viewer', async () => {
+        const { host, studio, viewerEl } = await mount();
+        studio.frameItems = frames(['a.png']);
+        await settle();
+        const before = viewerEl.innerHTML;
+
+        trigger(cards(host)[0]).click();
+        await settle();
+
+        expect(isOpen(cards(host)[0])).toBe(true);
+        expect(viewerEl.innerHTML).toBe(before);
+    });
+
+    it('a click elsewhere closes the menu; opening another card closes the first', async () => {
+        // jsdom lays nothing out, and Alpine's click.outside ignores an element with no box.
+        vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(64);
+        vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(64);
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png']);
+        await settle();
+
+        trigger(cards(host)[0]).click();
+        await settle();
+        trigger(cards(host)[1]).click();
+        await settle();
+
+        expect(isOpen(cards(host)[0])).toBe(false);
+        expect(isOpen(cards(host)[1])).toBe(true);
+
+        document.body.click();
+        await settle();
+        expect(isOpen(cards(host)[1])).toBe(false);
+    });
+
+    it('the larger preview stays away while a menu is open, and comes back once it is closed', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png']);
+        await settle();
+        const picture = cards(host)[1].querySelector('button');
+
+        picture.dispatchEvent(new Event('focus'));
+        await settle();
+        expect(host.querySelector('[data-reference-hover]')).not.toBeNull();
+
+        trigger(cards(host)[0]).click();
+        await settle();
+        expect(host.querySelector('[data-reference-hover]')).toBeNull();
+
+        picture.dispatchEvent(new Event('focus'));
+        await settle();
+        expect(host.querySelector('[data-reference-hover]')).toBeNull();
+
+        key(document.activeElement, 'Escape');
+        await settle();
+        picture.dispatchEvent(new Event('focus'));
+        await settle();
+        expect(host.querySelector('[data-reference-hover]')).not.toBeNull();
+    });
+
+    it('the « × » still removes the image, its role with it', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png']);
+        await settle();
+        await choose(host, 1, 'start');
+        await choose(host, 0, 'end');
+
+        cards(host)[1].querySelector('[data-reference-remove]').click();
+        await settle();
+
+        expect(cards(host)).toHaveLength(1);
+        expect(feet(host)).toEqual(['End']);
+        expect(studio.canSubmit()).toBe(false);
+    });
+});

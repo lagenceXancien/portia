@@ -510,7 +510,10 @@ describe('video: no request leaves with a number that points to another picture'
         const studio = mount(videoView, seedance());
         studio.frameItems = letters(3).map(file => ({ source: 'file', file }));
         studio.removeReferenceItem(frames(studio), frames(studio).items[0]);
-        expect(zoneTags(studio)).toEqual(['@Image2', '@Image3']);
+        // Two images and a prompt that cites none: the server takes them as the start and
+        // the end, and the cards say so (#443). Their numbers are kept all the same.
+        expect(zoneTags(studio)).toEqual(['Start', 'End']);
+        expect(frames(studio).items.map(item => item.number)).toEqual([2, 3]);
 
         // Start and end frame, no @tag: both pictures go, numbered as they stand.
         const tagged = studio.adapter;
