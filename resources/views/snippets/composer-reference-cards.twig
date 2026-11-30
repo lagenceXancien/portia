@@ -55,7 +55,7 @@
 					</template>
 
 					{# What it is for: its position, its @tag or its role, over the foot of the picture. #}
-					<span class="absolute inset-x-0 bottom-0 px-1 pt-3 pb-0.5 text-[10px] font-medium leading-tight text-white truncate bg-linear-to-t from-black/70 to-transparent" x-show="!entry.item.held" x-text="referenceItemLabel(entry)" data-reference-tag></span>
+					<span class="absolute inset-x-0 bottom-0 px-1 pt-3 pb-0.5 text-[10px] font-medium leading-tight text-white truncate bg-linear-to-t from-black/70 to-transparent" x-show="!entry.item.held" :class="referenceRoleOptions(entry).length > 0 && 'pe-2.5'" x-text="referenceItemLabel(entry)" data-reference-tag></span>
 				</button>
 
 				{# A held reference: « Not sent » in place of its tag, outside the greyed picture so it stays legible on any image; the pointer goes through to the card. The reason is on the preview card and in the viewer; a screen reader gets it through the note (#268). #}
@@ -66,8 +66,8 @@
 				{# The role of an image, where the model takes one (#443): the foot of the card opens the choice, the picture above it still opens the viewer. The menu is anchored to the whole card and leaves the scrolling row (x-anchored), so the row does not cut it. #}
 				<template x-if="referenceRoleOptions(entry).length > 0">
 					<div class="absolute inset-0 pointer-events-none" x-data="{ roleMenu: false }" data-reference-role @click.outside="roleMenu = false" @reference-role-close="roleMenu = false" @keydown.escape.window="if (roleMenu) { roleMenu = false; leaveReferenceRoleMenu($el) }" @keydown="roleMenu = roleMenu && referenceRoleMenuKey($event)">
-						<button type="button" class="flex absolute inset-x-0 bottom-0 justify-end items-end px-1 pb-0.5 h-6 cursor-pointer pointer-events-auto rounded-b-[11px] hover:bg-black/20 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-content" :class="entry.item.held ? 'text-transparent' : 'text-white'" aria-haspopup="menu" :aria-expanded="roleMenu ? 'true' : 'false'" :aria-label="referenceRoleTitle(entry)" @click="roleMenu = !roleMenu; if (roleMenu) { openReferenceRoleMenu($el) }" @keydown.down.prevent="if (!roleMenu) { roleMenu = true; openReferenceRoleMenu($el) }" @mouseenter="showReferenceHover(entry, $el.closest('[data-reference-card]'))" @mouseleave="hideReferenceHover()" data-reference-role-trigger>
-							<i class="text-[10px] ti ti-chevron-down" aria-hidden="true"></i>
+						<button type="button" class="flex absolute inset-x-0 bottom-0 justify-end items-end px-0.5 pb-0.5 h-6 cursor-pointer pointer-events-auto rounded-b-[11px] hover:bg-black/20 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-content" :class="entry.item.held ? 'text-transparent' : 'text-white'" aria-haspopup="menu" :aria-expanded="roleMenu ? 'true' : 'false'" :aria-label="referenceRoleTitle(entry)" @click="roleMenu = !roleMenu; if (roleMenu) { openReferenceRoleMenu($el) }" @keydown.down.prevent="if (!roleMenu) { roleMenu = true; openReferenceRoleMenu($el) }" @mouseenter="showReferenceHover(entry, $el.closest('[data-reference-card]'))" @mouseleave="hideReferenceHover()" data-reference-role-trigger>
+							<i class="text-[8px] ti ti-chevron-down" aria-hidden="true"></i>
 						</button>
 
 						<div class="pointer-events-auto menu menu-tl" x-anchored :data-open="roleMenu ? '' : null" role="menu" aria-label="{{ __('Image role') }}" data-reference-role-menu>
