@@ -92,6 +92,38 @@ export function writeBinaryMask(source, target) {
     return target;
 }
 
+// ImagesApi refuses a longer `reference_order[]` (ReferenceOrder::MAX_TOKENS).
+const REFERENCE_ORDER_MAX = 64;
+
+/**
+ * The `reference_order[]` entries of a request (#447). `sent` maps a zone to
+ * the kinds ('library' or 'file') of the references it sends, in the order
+ * shown. An entry is `<zone>:<kind>:<n>`, n counting the zone's picks, or its
+ * files, from 0.
+ *
+ * A zone already in the order the server gives by itself (the Library picks,
+ * then the files) is not named: the request stays what it was before. A zone
+ * named is listed in full. Too many entries for the server: none, rather than
+ * a refused request.
+ */
+function referenceOrderEntries(sent) {
+    const entries = [];
+
+    for (const [zone, kinds] of Object.entries(sent)) {
+        const firstFile = kinds.indexOf('file');
+        if (firstFile === -1 || !kinds.includes('library', firstFile)) {
+            continue;
+        }
+
+        const count = { library: 0, file: 0 };
+        for (const kind of kinds) {
+            entries.push(`${zone}:${kind}:${count[kind]++}`);
+        }
+    }
+
+    return entries.length > REFERENCE_ORDER_MAX ? [] : entries;
+}
+
 export function imagineView() {
     Alpine.data('imagine', (model, services = [], image = null, templates = {}) => ({
         // V5: templates shelf/tab, community feed, Enhance and Surprise me.
@@ -138,6 +170,9 @@ export function imagineView() {
         media: {},
         sourceImage: null,
         libraryReferences: {},
+        // The order the references of a zone were added in, Library picks and
+        // files mixed (#447): zone => keys of referenceOrderKey().
+        referenceOrder: {},
 
         // Picking an already-generated image as a reference, without the
         // download-and-re-upload round trip testers were doing.
@@ -572,9 +607,57 @@ export function imagineView() {
          *
          * A model switch keeps them all; sendableAttachments() decides what
          * the current one gets. The source image comes first in its zone so
-         * a smaller limit never leaves it behind.
+         * a smaller limit never leaves it behind. After it, a zone is one list:
+         * Library picks and files in the order they were added (#447).
          */
         referenceZones() {
+            const zones = this.storedReferenceZones();
+
+            for (const [zone, items] of Object.entries(zones)) {
+                const known = this.referenceOrder[zone] || [];
+                // Not placed yet (a Remix, a file just added): after the others, as stored.
+                const rank = item => {
+                    if (item.isSource) {
+                        return -1;
+                    }
+
+                    const at = known.indexOf(this.referenceOrderKey(item));
+
+                    return at === -1 ? known.length : at;
+                };
+
+                // Array#sort is stable: equal ranks keep the stored order.
+                zones[zone] = [...items].sort((a, b) => rank(a) - rank(b));
+            }
+
+            return zones;
+        },
+
+        /** What names a reference in referenceOrder: its file, or its Library id. */
+        referenceOrderKey(item) {
+            return item.source === 'file' ? `file:${referenceFileId(item.file)}` : `library:${item.id}`;
+        },
+
+        /**
+         * Write down the order shown now, before a change that must not move
+         * the others: a Library pick added after a file stays after it, and a
+         * replaced reference keeps its place. A file added later needs no
+         * call: what is not written down yet comes after what is.
+         */
+        keepReferenceOrder() {
+            const order = {};
+
+            for (const [zone, items] of Object.entries(this.referenceZones())) {
+                order[zone] = items.filter(item => !item.isSource).map(item => this.referenceOrderKey(item));
+            }
+
+            this.referenceOrder = order;
+
+            return order;
+        },
+
+        /** The references as the lists hold them: per zone, the Library picks, then the files. */
+        storedReferenceZones() {
             const zones = {};
             const push = (key, item) => {
                 zones[key] = zones[key] || [];
@@ -829,10 +912,9 @@ export function imagineView() {
 
         /**
          * Put a new reference in the place of another one. The new one is a File or a
-         * Library image (what a resource of the Library list looks like). A file for a
-         * file, or a Library image for a Library image, takes the exact place; from one
-         * kind to the other the old one leaves and the new one joins its own kind, which
-         * is where the zone shows and sends it: the Library picks, then the files.
+         * Library image (what a resource of the Library list looks like). It takes the
+         * exact place of the old one in the zone's single list, whatever the two kinds
+         * are (#447): a file on a Library pick, or the reverse, does not move either.
          * Nothing is added, so it works with a full zone and on a held reference. The
          * old file's preview is let go. The image an edit works on is not replaceable here.
          */
@@ -857,6 +939,15 @@ export function imagineView() {
 
             const picked = toFile ? null : this.createSourceImage(newEntry, slot.key);
             const sameKind = fromFile === toFile;
+
+            // The new one is written where the old one was in the zone's order.
+            const order = this.keepReferenceOrder();
+            const oldKey = this.referenceOrderKey(item);
+            const newKey = toFile ? `file:${referenceFileId(newEntry)}` : `library:${picked.id}`;
+            this.referenceOrder = {
+                ...order,
+                [slot.key]: (order[slot.key] || []).map(key => (key === oldKey ? newKey : key)),
+            };
 
             if (fromFile) {
                 releaseReferencePreviewUrl(item.file);
@@ -1005,6 +1096,9 @@ export function imagineView() {
                 return;
             }
 
+            // What is there keeps its place: the picks go after it, files included.
+            this.keepReferenceOrder();
+
             const target = this.libraryPicker.slotKey;
             const current = this.libraryReferences[target] || [];
             const seen = new Set(current.map(reference => reference.id));
@@ -1056,6 +1150,7 @@ export function imagineView() {
             this.images = [];
             this.media = {};
             this.libraryReferences = {};
+            this.referenceOrder = {};
             this.attachmentsExpanded = false;
         },
 
@@ -1222,13 +1317,24 @@ export function imagineView() {
 
             // Only what this model takes leaves; the rest stays for another
             // model (recette 02/11). The source image leaves by id, above.
+            // Each zone's order goes with it (#447): one entry per reference
+            // sent, the zone's picks and its files each counted from 0 in the
+            // order they are appended here, as ImagesApi reads them.
+            const sentOrder = {};
+            const place = (zone, kind) => {
+                const kinds = sentOrder[zone] = sentOrder[zone] || [];
+                kinds.push(kind);
+            };
+
             for (const [zone, { sent }] of Object.entries(this.referencePlan())) {
                 for (const item of sent) {
                     if (item.source === 'library-reference') {
                         body.append('source_image_ids[]', item.id);
                         body.append('source_image_targets[]', zone);
+                        place(zone, 'library');
                     } else if (item.source === 'file') {
                         body.append(zone === 'images' ? 'images[]' : `media_${zone.slice('media:'.length)}[]`, item.file);
+                        place(zone, 'file');
                     }
                 }
             }
@@ -1238,6 +1344,12 @@ export function imagineView() {
             if (logo) {
                 body.append('source_image_ids[]', logo);
                 body.append('source_image_targets[]', 'images');
+                // After the user's own references.
+                place('images', 'library');
+            }
+
+            for (const entry of referenceOrderEntries(sentOrder)) {
+                body.append('reference_order[]', entry);
             }
 
             // The mask drawn, or else the one a Remix put back (recette 02/11).
