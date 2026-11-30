@@ -53976,3 +53976,33 @@ msgstr "Cette application nécessite une configuration OAuth unique par un admin
 
 msgid "The app catalogue is temporarily unavailable. Your connected apps still work."
 msgstr "Le catalogue d'applications est temporairement indisponible. Vos applications déjà connectées fonctionnent toujours."
+
+msgid "Your files are ready. They are attached to this message and available to download."
+msgstr "Vos fichiers sont prêts. Ils sont joints à ce message et prêts à être téléchargés."
+
+msgid "Your PDF is ready. It is attached to this message and available to download."
+msgstr "Votre PDF est prêt. Il est joint à ce message et prêt à être téléchargé."
+
+msgid "Your Word document is ready. It is attached to this message and available to download."
+msgstr "Votre document Word est prêt. Il est joint à ce message et prêt à être téléchargé."
+
+msgid "Your spreadsheet is ready. It is attached to this message and available to download."
+msgstr "Votre tableur est prêt. Il est joint à ce message et prêt à être téléchargé."
+
+msgid "Your CSV export is ready. It is attached to this message and available to download."
+msgstr "Votre export CSV est prêt. Il est joint à ce message et prêt à être téléchargé."
+
+msgid "Your JSON file is ready. It is attached to this message and available to download."
+msgstr "Votre fichier JSON est prêt. Il est joint à ce message et prêt à être téléchargé."
+
+msgid "Your XML file is ready. It is attached to this message and available to download."
+msgstr "Votre fichier XML est prêt. Il est joint à ce message et prêt à être téléchargé."
+
+msgid "Your Markdown document is ready. It is attached to this message and available to download."
+msgstr "Votre document Markdown est prêt. Il est joint à ce message et prêt à être téléchargé."
+
+msgid "Your HTML document is ready. It is attached to this message and available to download."
+msgstr "Votre document HTML est prêt. Il est joint à ce message et prêt à être téléchargé."
+
+msgid "Your file is ready. It is attached to this message and available to download."
+msgstr "Votre fichier est prêt. Il est joint à ce message et prêt à être téléchargé."
