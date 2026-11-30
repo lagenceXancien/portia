@@ -441,7 +441,11 @@ class MessageResource implements JsonSerializable
         MessageEntity $message,
         array $parts
     ): array {
-        if ($message->getRole() !== MessageRole::ASSISTANT) {
+        // While the answer streams, its text has not arrived yet: the
+        // fallback would stay on screen above the real answer.
+        if ($message->getRole() !== MessageRole::ASSISTANT
+            || in_array('streaming', $this->extend, true)
+        ) {
             return $parts;
         }
 
@@ -472,23 +476,19 @@ class MessageResource implements JsonSerializable
     private function buildGeneratedFileNarrative(array $files): string
     {
         if (count($files) > 1) {
-            return 'Your files are ready. They are attached to this message and available to download.';
+            return __('Your files are ready. They are attached to this message and available to download.');
         }
 
-        $file = $files[0];
-
-        $intro = match (strtolower($file->getExtension())) {
-            'pdf' => 'Your PDF is ready.',
-            'docx' => 'Your Word document is ready.',
-            'xlsx' => 'Your spreadsheet is ready.',
-            'csv' => 'Your CSV export is ready.',
-            'json' => 'Your JSON file is ready.',
-            'xml' => 'Your XML file is ready.',
-            'md', 'markdown' => 'Your Markdown document is ready.',
-            'html' => 'Your HTML document is ready.',
-            default => 'Your file is ready.',
+        return match (strtolower($files[0]->getExtension())) {
+            'pdf' => __('Your PDF is ready. It is attached to this message and available to download.'),
+            'docx' => __('Your Word document is ready. It is attached to this message and available to download.'),
+            'xlsx' => __('Your spreadsheet is ready. It is attached to this message and available to download.'),
+            'csv' => __('Your CSV export is ready. It is attached to this message and available to download.'),
+            'json' => __('Your JSON file is ready. It is attached to this message and available to download.'),
+            'xml' => __('Your XML file is ready. It is attached to this message and available to download.'),
+            'md', 'markdown' => __('Your Markdown document is ready. It is attached to this message and available to download.'),
+            'html' => __('Your HTML document is ready. It is attached to this message and available to download.'),
+            default => __('Your file is ready. It is attached to this message and available to download.'),
         };
-
-        return $intro . ' It is attached to this message and available to download.';
     }
 }
