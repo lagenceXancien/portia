@@ -48,6 +48,8 @@ final class LumaPhotonReferencesTest extends TestCase
     private array $deleted = [];
     /** @var list<array> */
     private array $writeOptions = [];
+    /** @var array<string, string> */
+    private array $writtenContents = [];
 
     public function testTheRegistryLimitIsTheProvidersLimit(): void
     {
@@ -56,6 +58,16 @@ final class LumaPhotonReferencesTest extends TestCase
             self::assertSame(ImageService::MAX_REFERENCES, $card['config']['images']['limit'], $key);
         }
         self::assertSame(4, ImageService::MAX_REFERENCES);
+    }
+
+    public function testPhotonIsOfferedInCreateOnlyNotInEdit(): void
+    {
+        // References steer a new picture (`image_ref`); nothing modifies a source image.
+        foreach (self::MODELS as $key) {
+            $product = $this->registryCard($key)['config']['product'];
+            self::assertSame(['image.create'], $product['workflows'], $key);
+            self::assertNotContains('image-edit', $product['features'], $key);
+        }
     }
 
     /**
@@ -96,7 +108,7 @@ final class LumaPhotonReferencesTest extends TestCase
         foreach ($sent['image_ref'] as $i => $ref) {
             self::assertSame(['url', 'weight'], array_keys($ref));
             self::assertSame('https://cdn.avatawork.test/' . $this->written[$i], $ref['url']);
-            self::assertTrue(is_int($ref['weight']) || is_float($ref['weight']));
+            self::assertSame(0.85, $ref['weight']);
         }
         self::assertCount($count, array_unique(array_column($sent['image_ref'], 'url')));
         foreach ($this->written as $key) {
@@ -268,6 +280,157 @@ final class LumaPhotonReferencesTest extends TestCase
         self::assertSame([], $this->written);
     }
 
+    public function testEveryInputIsStillOnTheCdnWhenLumaFetchesIt(): void
+    {
+        $deletedAtCall = null;
+        $writtenAtCall = null;
+        $api = $this->createMock(Client::class);
+        $api->expects(self::once())->method('sendRequest')->willReturnCallback(
+            function () use (&$deletedAtCall, &$writtenAtCall): Response {
+                $deletedAtCall = $this->deleted;
+                $writtenAtCall = $this->written;
+
+                return $this->lumaResponse();
+            },
+        );
+
+        $this->service($api, $this->billing(self::once(), self::once()))->generateImage(
+            $this->createMock(WorkspaceEntity::class),
+            $this->createMock(UserEntity::class),
+            new Model('luma/photon-1'),
+            ['prompt' => 'a cat', 'images' => $this->uploads(3)],
+        );
+
+        // Luma reads the URLs during the call: none may be gone yet.
+        self::assertSame([], $deletedAtCall);
+        self::assertCount(3, $writtenAtCall);
+        self::assertSame($this->written, $this->deleted);
+    }
+
+    public function testEachReferenceIsWrittenWithItsOwnBytesAndType(): void
+    {
+        $sent = null;
+        $api = $this->createMock(Client::class);
+        $api->method('sendRequest')->willReturnCallback(
+            function (string $m, string $p, array $body) use (&$sent): Response {
+                $sent = $body;
+
+                return $this->lumaResponse();
+            },
+        );
+        $sources = [
+            ['red.png', 'image/png', self::gdImage('png', [255, 0, 0])],
+            ['green.jpg', 'image/jpeg', self::gdImage('jpeg', [0, 255, 0])],
+            ['blue.png', 'image/png', self::gdImage('png', [0, 0, 255])],
+            ['grey.gif', 'image/gif', self::gdImage('gif', [128, 128, 128])],
+        ];
+        $uploads = [];
+        foreach ($sources as [$name, $mime, $bytes]) {
+            $uploads[] = new UploadedFile(
+                (new StreamFactory())->createStream($bytes),
+                strlen($bytes),
+                UPLOAD_ERR_OK,
+                $name,
+                $mime,
+            );
+        }
+
+        $this->service($api, $this->billing(self::once(), self::once()))->generateImage(
+            $this->createMock(WorkspaceEntity::class),
+            $this->createMock(UserEntity::class),
+            new Model('luma/photon-1'),
+            ['prompt' => 'a cat', 'images' => $uploads],
+        );
+
+        self::assertCount(4, $this->written);
+        foreach (['png', 'jpg', 'png', 'gif'] as $i => $extension) {
+            $key = $this->written[$i];
+            self::assertStringEndsWith('.' . $extension, $key);
+            self::assertSame($sources[$i][2], $this->writtenContents[$key], 'reference ' . $i);
+            self::assertSame('https://cdn.avatawork.test/' . $key, $sent['image_ref'][$i]['url']);
+        }
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function photonCards(): array
+    {
+        return [
+            'photon-1' => ['luma/photon-1', 'photon-1'],
+            'photon-flash-1' => ['luma/photon-flash-1', 'photon-flash-1'],
+        ];
+    }
+
+    /**
+     * @dataProvider photonCards
+     */
+    public function testTheReferenceRequestKeepsTheCardModelAndItsOptions(string $key, string $lumaModel): void
+    {
+        $sent = null;
+        $api = $this->createMock(Client::class);
+        $api->method('sendRequest')->willReturnCallback(
+            function (string $m, string $p, array $body) use (&$sent): Response {
+                $sent = $body;
+
+                return $this->lumaResponse();
+            },
+        );
+
+        $this->service($api, $this->billing(self::once(), self::once()))->generateImage(
+            $this->createMock(WorkspaceEntity::class),
+            $this->createMock(UserEntity::class),
+            new Model($key),
+            ['prompt' => 'a cat', 'aspect_ratio' => '1:1', 'images' => $this->uploads(2)],
+        );
+
+        self::assertSame('image', $sent['generation_type']);
+        self::assertSame('a cat', $sent['prompt']);
+        self::assertTrue($sent['sync']);
+        self::assertSame('1:1', $sent['aspect_ratio']);
+        self::assertSame($lumaModel, $sent['model']);
+        self::assertTrue(array_is_list($sent['image_ref']));
+        self::assertCount(2, $sent['image_ref']);
+    }
+
+    public function testImagesThatAreNotAListAreRefusedBeforeAnyReservation(): void
+    {
+        $api = $this->createMock(Client::class);
+        $api->expects(self::never())->method('sendRequest');
+
+        try {
+            $this->service($api, $this->billing(self::never(), self::never()))->generateImage(
+                $this->createMock(WorkspaceEntity::class),
+                $this->createMock(UserEntity::class),
+                new Model('luma/photon-1'),
+                ['prompt' => 'a cat', 'images' => $this->uploads(1)[0]],
+            );
+            self::fail('A single upload outside a list must be refused.');
+        } catch (DomainException $e) {
+            self::assertSame('Invalid Luma image uploads.', $e->getMessage());
+        }
+
+        self::assertSame([], $this->written);
+    }
+
+    /**
+     * @param array{int, int, int} $rgb
+     */
+    private static function gdImage(string $format, array $rgb): string
+    {
+        $img = imagecreatetruecolor(2, 2);
+        imagefill($img, 0, 0, (int) imagecolorallocate($img, ...$rgb));
+        ob_start();
+        match ($format) {
+            'png' => imagepng($img),
+            'jpeg' => imagejpeg($img),
+            'gif' => imagegif($img),
+        };
+        imagedestroy($img);
+
+        return (string) ob_get_clean();
+    }
+
     private function service(
         Client $api,
         BillingService $billing,
@@ -278,6 +441,7 @@ final class LumaPhotonReferencesTest extends TestCase
         $this->written = [];
         $this->deleted = [];
         $this->writeOptions = [];
+        $this->writtenContents = [];
         $calculator ??= $this->createMock(CostCalculator::class);
         if ($calculator instanceof MockObject) {
             $calculator->method('calculate')->willReturn(new CreditCount(1));
@@ -296,6 +460,7 @@ final class LumaPhotonReferencesTest extends TestCase
                 if (str_starts_with($key, LumaTemporaryInputSweeper::PREFIX)) {
                     $this->written[] = $key;
                     $this->writeOptions[] = $options;
+                    $this->writtenContents[$key] = (string) $contents;
                 }
             },
         );
