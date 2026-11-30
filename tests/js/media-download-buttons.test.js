@@ -282,6 +282,21 @@ describe('the media card in the chat', () => {
         });
     });
 
+    it('takes the route of a creation that finishes while the card is on screen', async () => {
+        const { default: api } = await import('../../resources/assets/js/app/api.js');
+        const finished = video();
+        const get = vi.spyOn(api, 'get').mockResolvedValue({ json: async () => finished });
+        const processing = { id: VIDEO, kind: 'video', state: 'processing', title: 'Chien sur la plage', url: null };
+        const root = await mount(html.chatCard, { card: processing, montageFrom() {} });
+        const link = () => [...root.querySelectorAll('a')].find((a) => a.querySelector('.ti-download'));
+
+        // The poller asks for the item after its first interval (3 s).
+        await vi.waitFor(() => expect(link().getAttribute('href')).toBe(finished.output_file.download_url), { timeout: 8000, interval: 100 });
+        expect(link().getAttribute('download')).toBe('Mon-Espace_Chien-sur-la-plage_2026-11-11.mp4');
+        expect(get).toHaveBeenCalledWith(`/library/${VIDEO}`, {}, { errorHandler: false });
+        get.mockRestore();
+    }, 15000);
+
     it('keeps the stored file and the title without a route', async () => {
         const root = await mount(html.chatCard, { card: card(false), montageFrom() {} });
 
