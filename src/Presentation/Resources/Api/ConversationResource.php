@@ -70,6 +70,10 @@ class ConversationResource implements JsonSerializable
             }
 
             $data['messages'] = $messages;
+            $data['compactions'] = array_map(
+                static fn($compaction): ConversationCompactionResource => new ConversationCompactionResource($compaction),
+                $conv->getCompactions(),
+            );
         }
 
         $data += $this->resourceAccessEnvelope($conv);

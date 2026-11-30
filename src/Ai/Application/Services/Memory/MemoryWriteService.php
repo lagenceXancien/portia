@@ -8,7 +8,9 @@ use Ai\Domain\Entities\MemoryEntity;
 use Ai\Domain\Memory\MemoryText;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\ValueObjects\Content;
+use Ai\Domain\ValueObjects\MemoryKind;
 use Ai\Domain\ValueObjects\Visibility;
+use DateTimeImmutable;
 use Shared\Domain\ValueObjects\Id;
 use Throwable;
 use User\Domain\Entities\UserEntity;
@@ -61,6 +63,8 @@ class MemoryWriteService
         WorkspaceEntity $workspace,
         string $content,
         array $replaces = [],
+        ?MemoryKind $kind = null,
+        ?DateTimeImmutable $validUntil = null,
     ): MemorySaveResult {
         $content = trim($content);
 
@@ -79,7 +83,16 @@ class MemoryWriteService
             $this->text->fingerprint($content),
         );
         if ($existing instanceof MemoryEntity) {
-            if ($replaced !== []) {
+            $changed = $replaced !== [];
+            if ($kind !== null && $existing->getKind() !== $kind) {
+                $existing->setKind($kind);
+                $changed = true;
+            }
+            if ($validUntil !== null) {
+                $existing->setValidUntil($validUntil);
+                $changed = true;
+            }
+            if ($changed) {
                 $this->repo->flush();
             }
 
@@ -98,6 +111,12 @@ class MemoryWriteService
         if ($closest !== null && $closest['similarity'] >= self::MERGE_THRESHOLD) {
             $memory = $closest['memory'];
             $memory->setContent(new Content($content));
+            if ($kind !== null) {
+                $memory->setKind($kind);
+            }
+            if ($validUntil !== null) {
+                $memory->setValidUntil($validUntil);
+            }
 
             $cost = $this->indexing->index($memory);
             $this->repo->flush();
@@ -135,6 +154,8 @@ class MemoryWriteService
             $workspace,
             $user,
             new Content($content),
+            kind: $kind,
+            validUntil: $validUntil,
         );
 
         $this->repo->add($memory);
