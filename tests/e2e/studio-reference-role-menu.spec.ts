@@ -301,3 +301,112 @@ test.describe('on a phone', () => {
         expect(errors).toEqual([]);
     });
 });
+
+/**
+ * Owner's choices of 30/11 on #443.
+ *  - D2: a start or end card keeps the @tag the prompt cites, its role on a second
+ *    line; neither line is cut, in English nor with the French words.
+ *  - D1: a card held for its role shows the chevron of its menu, dark on the amber band.
+ *  - D3: a prompt that cites a held image is warned under the cards; the send still goes.
+ */
+async function tagsRolesAndCitedHeld(page, shot: string) {
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const sent = await interceptGeneration(page);
+    await openSeedanceWith(page, ['a.png', 'b.png']);
+    const cards = page.locator('form [data-reference-card]');
+    const warning = page.locator('form [data-reference-cited-held]');
+
+    // D2: nothing chosen, two images: the start and the end, each under its tag.
+    expect(await feet(page)).toEqual(['@Image1 · Start', '@Image2 · End']);
+    const uncut = await cards.evaluateAll((all) => {
+        const fits = (line: HTMLElement, text: string) => {
+            const before = line.textContent;
+            line.textContent = text;
+            const ok = line.scrollWidth <= line.clientWidth;
+            line.textContent = before;
+
+            return ok;
+        };
+
+        return all.map((card) => {
+            const box = card.getBoundingClientRect();
+            const lines = [...card.querySelectorAll<HTMLElement>('[data-reference-tag] > span')];
+
+            return lines.every(line => line.scrollWidth <= line.clientWidth
+                && line.getBoundingClientRect().bottom <= box.bottom
+                && line.getBoundingClientRect().left >= box.left)
+                // The French words of the role are as long as « Départ » at most.
+                && fits(lines[1], 'Départ') && fits(lines[0], '@Image9');
+        });
+    });
+    expect(uncut, 'the tag and the role fit their card').toEqual([true, true]);
+    if (shotsDir) {
+        await page.locator('form:has([data-reference-card])').first().screenshot({ path: `${shotsDir}/d2-deduced-${shot}.png` });
+    }
+
+    // D1: « Start » on the 2nd, the 1st is held; its chevron is dark on the amber band, beside « Not sent ».
+    await cards.nth(1).locator('[data-reference-role-trigger]').click();
+    await cards.nth(1).locator('[data-reference-role-option="start"]').click();
+    await expect.poll(() => feet(page)).toEqual(['Not sent', '@Image2 · Start']);
+    const chevron = await cards.nth(0).evaluate((card) => {
+        const mark = card.querySelector('[data-reference-role-trigger] i')!;
+        const band = card.querySelector<HTMLElement>('[data-reference-held]')!;
+        const words = document.createRange();
+        words.selectNodeContents(band);
+        const at = mark.getBoundingClientRect();
+        const found = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2);
+        // The French words of the band, « Non envoyée », still fit beside the chevron.
+        const before = band.textContent;
+        band.textContent = 'Non envoyée';
+        const frenchFits = band.scrollWidth <= band.clientWidth;
+        band.textContent = before;
+
+        return {
+            color: getComputedStyle(mark).color,
+            onTop: !!found && card.querySelector('[data-reference-role-trigger]')!.contains(found),
+            clear: words.getBoundingClientRect().right <= at.left,
+            frenchFits,
+        };
+    });
+    expect(chevron).toEqual({ color: 'rgb(0, 0, 0)', onTop: true, clear: true, frenchFits: true });
+    if (shotsDir) {
+        await page.locator('form:has([data-reference-card])').first().screenshot({ path: `${shotsDir}/d1-held-${shot}.png` });
+    }
+
+    // D3: the prompt cites the held image: warned; the send still goes, as the cards say.
+    await expect(warning).toBeHidden();
+    await page.locator('form [contenteditable]').first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' toward @image1');
+    await expect(warning).toBeVisible();
+    await expect(warning).toHaveText('The prompt cites @Image1, which the model won’t get with these roles.');
+    if (shotsDir) {
+        await page.locator('form:has([data-reference-card])').first().screenshot({ path: `${shotsDir}/d3-warning-${shot}.png` });
+    }
+    await page.evaluate(`${data}.submit(document.querySelector('form'))`);
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0].frames).toEqual(['b.png']);
+    expect(sent[0].roles).toEqual(['start']);
+
+    // Given back the « reference » role, the image leaves again: no warning.
+    await page.evaluate(`${data}.isProcessing = false`);
+    await cards.nth(1).locator('[data-reference-role-trigger]').click();
+    await cards.nth(1).locator('[data-reference-role-option="reference"]').click();
+    await expect.poll(() => feet(page)).toEqual(['@Image1', '@Image2']);
+    await expect(warning).toBeHidden();
+    expect(errors).toEqual([]);
+}
+
+test('Seedance 2.5, desktop: a start card keeps its @tag, a held card shows its chevron, a held image cited is warned', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await tagsRolesAndCitedHeld(page, 'desktop');
+});
+
+test.describe('the owner\'s choices on a phone', () => {
+    test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+    test('Seedance 2.5, 390 px: a start card keeps its @tag, a held card shows its chevron, a held image cited is warned', async ({ page }) => {
+        await tagsRolesAndCitedHeld(page, 'phone');
+    });
+});

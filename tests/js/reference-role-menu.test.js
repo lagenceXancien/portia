@@ -1015,3 +1015,100 @@ describe('the choice stays what the user made', () => {
         expect(isOpen(cards(host)[0])).toBe(false);
     });
 });
+
+// D3 (30/11): a prompt that cites an image held back for its role points to nothing the
+// model gets. Said under the cards while it lasts; the send is not held.
+describe('a prompt that cites an image held for its role is warned, and still leaves', () => {
+    const warning = host => host.querySelector('[data-reference-cited-held]');
+    const shown = host => warning(host).style.display !== 'none' && warning(host).textContent.trim() !== '';
+    const says = tags => `The prompt cites ${tags}, which the model won’t get with these roles.`;
+
+    it('appears for the held image the prompt cites, in any case and with « # », and goes when the prompt stops citing it', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png', 'c.png']);
+        await settle();
+        await choose(host, 1, 'start');
+        expect(feet(host)).toEqual(['Not sent', '@Image2 · Start', 'Not sent']);
+        expect(shown(host)).toBe(false);
+
+        studio.prompt = 'the cat of @image1 walks';
+        await settle();
+        expect(shown(host)).toBe(true);
+        expect(warning(host).textContent.trim()).toBe(says('@Image1'));
+        expect(warning(host).getAttribute('role')).toBe('status');
+
+        // The start image is sent: citing it is no warning. Both held ones, in the order of the cards.
+        studio.prompt = '#IMAGE3 then @Image2 then @image1';
+        await settle();
+        expect(warning(host).textContent.trim()).toBe(says('@Image1, @Image3'));
+
+        // @image10 is not @image1.
+        studio.prompt = 'only @image2 and @image10';
+        await settle();
+        expect(shown(host)).toBe(false);
+    });
+
+    it('the send still goes, with the images and roles of the cards, the prompt as written', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png', 'c.png']);
+        await settle();
+        await choose(host, 1, 'start');
+        studio.prompt = 'the cat of @image1';
+        await settle();
+        expect(shown(host)).toBe(true);
+
+        expect(studio.canSubmit()).toBe(true);
+        expect(studio.submitBlockers()).toEqual([]);
+        const body = await sent(studio);
+        expect(names(body)).toEqual(['b.png']);
+        expect(body.getAll('frame_roles[]')).toEqual(['start']);
+        expect(body.get('prompt')).toBe('the cat of @image1');
+        expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it('goes when the image is no longer held: given back the « reference » role, or removed', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png', 'c.png']);
+        await settle();
+        await choose(host, 1, 'start');
+        studio.prompt = 'the cat of @image3';
+        await settle();
+        expect(shown(host)).toBe(true);
+
+        await choose(host, 1, 'reference');
+        expect(feet(host)).toEqual(['@Image1', '@Image2', '@Image3']);
+        expect(shown(host)).toBe(false);
+
+        await choose(host, 0, 'start');
+        expect(warning(host).textContent.trim()).toBe(says('@Image3'));
+        cards(host)[2].querySelector('[data-reference-remove]').click();
+        await settle();
+        expect(shown(host)).toBe(false);
+    });
+
+    it('a held image keeps the number of its card past a freed one; a storyboard shot cites it too', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png', 'c.png', 'd.png']);
+        await settle();
+        await choose(host, 0, 'reference');
+        cards(host)[1].querySelector('[data-reference-remove]').click();
+        await settle();
+        await choose(host, 1, 'start');
+        expect(feet(host)).toEqual(['Not sent', '@Image3 · Start', 'Not sent']);
+
+        studio.prompt = 'a street';
+        studio.params.multi_prompt = [{ prompt: 'the dog of @image4', duration: '5' }];
+        await settle();
+        expect(warning(host).textContent.trim()).toBe(says('@Image4'));
+    });
+
+    it('a model without roles never warns', async () => {
+        const { host, studio } = await mount(PLAIN);
+        studio.frameItems = frames(['a.png', 'b.png', 'c.png']);
+        studio.prompt = '@image1 @image2 @image3';
+        await settle();
+
+        expect(studio.referenceCitedHeldWarning()).toBe('');
+        expect(shown(host)).toBe(false);
+    });
+});

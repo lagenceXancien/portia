@@ -1040,17 +1040,10 @@ export function videoView() {
          * and says which. A prompt that names none of them leaves as it is.
          */
         referenceHoleConflicts() {
-            // The storyboard's shots cite the references like the prompt does.
-            const storyboard = this.params?.multi_prompt;
-            const prompt = [
-                String(this.prompt || ''),
-                storyboard ? (typeof storyboard === 'string' ? storyboard : JSON.stringify(storyboard)) : '',
-            ].join(' ');
+            const prompt = this.referenceCitingText();
             const holes = this.openReferenceHoles();
             const named = [];
-            // The pictures answer to every name the server reads for them: @image3 is
-            // @Element3 in elements mode, and @element3 the 3rd picture where both are taken.
-            const pictureNames = this.tagNames().filter(name => ['image', 'element'].includes(name));
+            const pictureNames = this.pictureTagNames();
 
             for (const tag of new Set(holes.map(hole => hole.tag))) {
                 const own = holes.filter(hole => hole.tag === tag);
@@ -1066,6 +1059,44 @@ export function videoView() {
             return named.length
                 ? [__('Fill the empty :tags, or remove that number and the next ones from the prompt',{ ':tags': named.join(', ') })]
                 : [];
+        },
+
+        /** What cites the references: the prompt, and the storyboard's shots, which cite them like it. */
+        referenceCitingText() {
+            const storyboard = this.params?.multi_prompt;
+
+            return [
+                String(this.prompt || ''),
+                storyboard ? (typeof storyboard === 'string' ? storyboard : JSON.stringify(storyboard)) : '',
+            ].join(' ');
+        },
+
+        /**
+         * The pictures answer to every name the server reads for them: @image3 is
+         * @Element3 in elements mode, and @element3 the 3rd picture where both are taken.
+         */
+        pictureTagNames() {
+            return this.tagNames().filter(name => ['image', 'element'].includes(name));
+        },
+
+        /**
+         * The images held back for their role (#443) that the prompt or a shot still
+         * cites, by the tag of their card: ['@Image1']. The model will not get them,
+         * so the prompt points to nothing; the send is not held (D3, 30/11).
+         */
+        citedRoleHeldReferences() {
+            const slot = this.framesSlot();
+            const names = this.pictureTagNames();
+            const held = (slot?.items || []).filter(item => item.held && item.roleHeld);
+
+            if (!slot?.referenceTag || names.length === 0 || held.length === 0) {
+                return [];
+            }
+
+            const cited = new Set([...this.referenceCitingText().matchAll(new RegExp(`[@#](?:${names.join('|')})(\\d+)`, 'gi'))]
+                .map(match => Number(match[1])));
+
+            return held.filter(item => cited.has(item.number)).map(item => `@${slot.referenceTag}${item.number}`);
         },
 
         /** The frames slot, for the views that still address frames directly. */

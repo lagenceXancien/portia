@@ -1754,6 +1754,19 @@ export function modelParamBindings() {
             return __('Image role: :name', { ':name': this.referenceItemTitle(entry) });
         },
 
+        /**
+         * The prompt cites an image held back for its role (D3, #443): said under the
+         * cards while it lasts, the send still goes. '' when nothing to say, or in a
+         * studio whose images take no role.
+         */
+        referenceCitedHeldWarning() {
+            const tags = typeof this.citedRoleHeldReferences === 'function' ? this.citedRoleHeldReferences() : [];
+
+            return tags.length
+                ? __('The prompt cites :tags, which the model won’t get with these roles.', { ':tags': tags.join(', ') })
+                : '';
+        },
+
         chooseReferenceRole(entry, role) {
             if (typeof this.chooseFrameRole === 'function' && this.referenceRoleOptions(entry).includes(role)) {
                 this.chooseFrameRole(entry.item, role);

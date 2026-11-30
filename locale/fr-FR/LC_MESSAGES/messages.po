@@ -51588,6 +51588,9 @@ msgstr "Une seule image peut être l’image de départ et une seule l’image d
 msgid "An end image needs a start image."
 msgstr "Une image de fin demande une image de départ."
 
+msgid "The prompt cites :tags, which the model won’t get with these roles."
+msgstr "Le prompt cite :tags, que le modèle ne recevra pas avec ces rôles."
+
 msgid "A start or end image can’t be combined with reference images: keep one or the other."
 msgstr "Une image de départ ou de fin ne se combine pas avec des images de référence : gardez l’un ou l’autre."
 

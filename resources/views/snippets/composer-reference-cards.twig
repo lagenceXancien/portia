@@ -105,6 +105,12 @@
 	</div>
 </template>
 
+{# The prompt cites an image held back for its role (D3, 30/11): said under the cards while it lasts; the send still goes. #}
+<p class="flex gap-1.5 items-start -mt-2 text-xs text-content-dimmed" role="status" x-show="referenceCitedHeldWarning()" data-reference-cited-held>
+	<i class="text-sm leading-none ti ti-alert-triangle text-alert" aria-hidden="true"></i>
+	<span x-text="referenceCitedHeldWarning()"></span>
+</p>
+
 {# The enlarged reference under the pointer or focus (#450). One box, driven by referenceHover, gone with its card (the reference is removed); set referenceHoverBlocked to keep it away (a drag). A video is a still unless referenceHoverPlaysVideo says otherwise. #}
 <template x-if="referenceHoverShown()">
 	<div role="tooltip" data-reference-hover class="fixed z-50 flex flex-col gap-2 p-2 w-60 rounded-xl border shadow-lg pointer-events-none bg-main border-line" :style="`left:${referenceHover.left}px;bottom:${referenceHover.bottom}px`">
