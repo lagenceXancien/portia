@@ -37,9 +37,6 @@ import {
 /** VideoApi rejects a request carrying more library frames than this. */
 const MAX_LIBRARY_FRAMES = 16;
 
-/** The tools whose reference videos may be the video of the Library that an edit worked on (#440). */
-const REFERENCE_VIDEO_WORKFLOWS = ['video.create', 'video.reference'];
-
 export function videoView() {
     Alpine.data('video', (model, services = [], video = null, templates = {}) => ({
         // V5: templates shelf/tab, community feed, Enhance and Surprise me.
@@ -611,16 +608,15 @@ export function videoView() {
          * copied or removed from memory: referenceZones() stays the home of
          * every file, and a moved item carries it as `home`.
          *
-         * A video goes to the first video input shown (the video to edit
-         * for a reference video, and back), an image to the key frames, else
-         * to the first image input shown. The target takes only what its
-         * accept list allows, and a Library frame stays home where the zone
-         * is files-only. Moved files come after the zone's own ones, so the
-         * limit holds back the moved ones first. The video of the Library is
-         * the exception: it comes first, where the server puts it, and can
-         * hold back the zone's last own file. It never moves to a zone the
-         * card prices per reference: the server would not price a video sent
-         * by id, so it stays held there, with the missing-zone notice.
+         * An image goes to the key frames, else to the first image input
+         * shown. A reference video goes to the first video input shown; a
+         * video loaded to be edited never becomes a reference video, as the
+         * Library's never does (isSourceVideoInput): it only goes to another
+         * video to edit. The target takes only what its accept list allows,
+         * and a Library frame stays home where the zone is files-only. Moved
+         * files come after the zone's own ones, so the limit holds back the
+         * moved ones first. What finds no zone stays home, held, with the
+         * missing-zone notice (#255).
          *
          * @return {{zones: Object, moved: string[]}} `moved` lists the keys of the items moved.
          */
@@ -635,13 +631,15 @@ export function videoView() {
 
                 return type === 'video' || type === 'image' ? type : (this.isSourceVideoInput(input) ? 'video' : 'image');
             };
-            const videoInput = inputs.find(input => kindOf(input) === 'video');
+            const zoneOf = input => input && { key: `media:${input.key}`, accept: this.mediaAccept(input) };
+            const videoInputs = inputs.filter(input => kindOf(input) === 'video');
             const imageInput = inputs.find(input => kindOf(input) === 'image');
             const targets = {
-                video: videoInput && { key: `media:${videoInput.key}`, accept: this.mediaAccept(videoInput) },
+                video: zoneOf(videoInputs[0]),
+                sourceVideo: zoneOf(videoInputs.find(input => this.isSourceVideoInput(input))),
                 image: framesConfig
                     ? { key: 'frames', accept: (framesConfig.mime || ['image/jpeg', 'image/png', 'image/webp']).join(',') }
-                    : imageInput && { key: `media:${imageInput.key}`, accept: this.mediaAccept(imageInput) },
+                    : zoneOf(imageInput),
             };
             const zones = {};
             const moved = [];
@@ -655,8 +653,12 @@ export function videoView() {
             }
 
             for (const [zone, items] of own.filter(([zone]) => !has(zone))) {
+                // A video loaded to be edited stays one: its zone's key names it as isSourceVideoInput() reads it.
+                const editedVideo = zone.startsWith('media:') && this.isSourceVideoInput({ key: zone.slice('media:'.length) });
+
                 for (const item of items) {
-                    const target = targets[referenceMediaKind(item, zone)];
+                    const kind = referenceMediaKind(item, zone);
+                    const target = kind === 'video' && editedVideo ? targets.sourceVideo : targets[kind];
                     // A Library frame leaves by id, which only the key frames read.
                     const fits = target && (item.file ? this.fileMatchesAccept(item.file, target.accept) : target.key === 'frames');
                     const key = fits ? target.key : zone;
@@ -666,37 +668,6 @@ export function videoView() {
                         moved.push(item.key);
                     }
                 }
-            }
-
-            // The video of the Library an edit works on, left over by a tool that takes reference videos. It
-            // goes first: the server puts it first in the input, whose files follow it.
-            if (this.sourceVideo && REFERENCE_VIDEO_WORKFLOWS.includes(this.workflow) && targets.video) {
-                // Priced as referenceExtra() and sourcePriced() see it: the card's reference_pricing, or the input's pricing.
-                const priced = !!(this.activeModelConfig()?.reference_pricing || videoInput.pricing);
-                if (priced) {
-                    zones['source-video'] = [{
-                        key: `source-video:${this.sourceVideo.id}`,
-                        name: this.sourceVideo.title,
-                        url: this.sourceVideo.url,
-                        kind: 'video',
-                        source: 'library',
-                        resource: this.sourceVideo,
-                    }];
-
-                    return { zones, moved };
-                }
-
-                (zones[targets.video.key] = zones[targets.video.key] || []).unshift({
-                    key: `source-video:${this.sourceVideo.id}`,
-                    name: this.sourceVideo.title,
-                    url: this.sourceVideo.url,
-                    kind: 'video',
-                    source: 'library',
-                    isSourceVideo: true,
-                    resource: this.sourceVideo,
-                    home: 'source-video',
-                });
-                moved.push(`source-video:${this.sourceVideo.id}`);
             }
 
             return { zones, moved };
@@ -733,8 +704,7 @@ export function videoView() {
 
         /**
          * The uploads that leave, per input, and the count of key frames: what the price reads, as
-         * CostCalculator::referenceExtra reads the request (#440). The video of the Library leaves by id,
-         * which the server does not price as a reference upload either.
+         * CostCalculator::referenceExtra reads the request (#440).
          */
         sentReferenceFiles() {
             const plan = this.referencePlan();
@@ -742,17 +712,11 @@ export function videoView() {
 
             for (const [zone, { sent }] of Object.entries(plan)) {
                 if (zone.startsWith('media:')) {
-                    media[zone.slice('media:'.length)] = sent.filter(item => !item.isSourceVideo).map(item => item.file);
+                    media[zone.slice('media:'.length)] = sent.map(item => item.file);
                 }
             }
 
             return { media, frames: plan.frames?.sent.length || 0 };
-        },
-
-        /** Whether the video from the Library is sent: as the video to edit, or moved to a reference video. */
-        sourceVideoSent() {
-            return this.sourceVideoInUse()
-                || Object.values(this.referencePlan()).some(zone => zone.sent.some(item => item.isSourceVideo));
         },
 
         /** A zone's items, the ones past the limit marked as held. */
@@ -946,11 +910,6 @@ export function videoView() {
         },
 
         removeReferenceItem(slot, item) {
-            if (item.isSourceVideo) {
-                this.removeSourceVideo();
-                return;
-            }
-
             // A moved item is removed from the zone it was loaded in (#440).
             const home = item.home || slot.key;
 
@@ -1477,13 +1436,6 @@ export function videoView() {
                 }
 
                 for (const item of sent) {
-                    // The Library's video leaves by id, as the source video, aimed at this input (#440).
-                    if (item.isSourceVideo) {
-                        body.append('source_video_id', item.resource.id);
-                        body.append('source_video_target', zone);
-                        continue;
-                    }
-
                     body.append(`media_${zone.slice('media:'.length)}[]`, item.file);
                 }
             }
