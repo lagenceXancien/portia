@@ -3,10 +3,11 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// #440, independent check: what the first tests left open. The real Studio
-// Video (and Image), mounted by the real Alpine on the real templates, with the
-// real registry cards; only the network and the last model remembered are
-// stubbed. The price figures are the ones StudioModels sends with a card.
+// #440, independent check: what the first tests left open, on a change of
+// model (no tool any more, #689). The real Studio Video (and Image), mounted by
+// the real Alpine on the real templates, with the real registry cards; only the
+// network and the last model remembered are stubbed. The price figures are the
+// ones StudioModels sends with a card.
 vi.mock('../../resources/assets/js/app/api.js', () => ({
     default: { get: vi.fn(() => new Promise(() => {})), post: vi.fn(() => new Promise(() => {})), delete: vi.fn() },
 }));
@@ -38,7 +39,7 @@ const cards = registry.directory.flatMap(service => service.models || []);
 // As StudioModels sends a card: its base price and, for H3 Max, the price of 1,000 reference tokens.
 const card = key => ({ ...cards.find(model => model.key === key), granted: true, estimation: 150, reference_rate: 22 });
 
-const KLING = 'fal-ai/kling-video/o1/image-to-video';
+const KLING_O1_REF = 'fal-ai/kling-video/o1/reference-to-video';
 const SEEDANCE = 'bytedance/seedance-2.5';
 const H3 = 'minimax/h3';
 const H3MAX = 'minimax/h3-max';
@@ -48,18 +49,14 @@ const strip = twig => twig
     .replace(/\{\{\s*p?__\((?:'[^']*',\s*)?'([^']*)'\)(?:\|e\('js'\))?\s*\}\}/g, '$1')
     .replace(/\{%[\s\S]*?%\}/g, '');
 
-/** The references part of the options panel and the source strip of video.twig, as the browser gets them. */
-function markup(withStrip = true) {
+/** The references part of the options panel, as the browser gets it. */
+function markup() {
     let options = readFileSync(resolve(process.cwd(), 'resources/views/snippets/studio-options-fields.twig'), 'utf8');
     const from = '{% if references|default(false) %}';
     options = options.slice(options.indexOf(from) + from.length);
     options = options.slice(0, options.indexOf('{% endif %}'));
 
-    let page = readFileSync(resolve(process.cwd(), 'resources/views/templates/app/video.twig'), 'utf8');
-    page = page.slice(page.indexOf('<template x-if="sourceVideo || sourceAudio">'));
-    page = page.slice(0, page.indexOf('{% include "/snippets/media-composer.twig"'));
-
-    return `${withStrip ? `<div data-strip>${strip(page)}</div>` : ''}${strip(options)}`;
+    return strip(options);
 }
 
 let started = false;
@@ -79,7 +76,7 @@ async function mount(studioName, keys) {
     window.__services = [{ key: 'fal', name: 'Fal', models: keys.map(card) }];
     const host = document.createElement('div');
     host.setAttribute('x-data', `${studioName}(null, window.__services, null, {})`);
-    host.innerHTML = markup(studioName === 'video');
+    host.innerHTML = markup();
     document.body.appendChild(host);
     await settle();
 
@@ -87,11 +84,10 @@ async function mount(studioName, keys) {
     studio.postBatch = vi.fn(() => new Promise(() => {}));
     studio.rememberModel = vi.fn();
 
-    const use = async (workflow, key) => {
-        studio.selectWorkflow(workflow);
-        studio.selectModel(key, { keepWorkflow: true });
+    /** The model, as the model picker sets it. */
+    const use = async (key) => {
+        studio.selectModel(key);
         await settle();
-        expect(studio.workflow).toBe(workflow);
         expect(studio.adapter.model.key).toBe(key);
     };
 
@@ -108,23 +104,26 @@ afterEach(() => {
 });
 
 describe('the price counts what moved, as the server reserves it', () => {
-    it('a clip moved to the reference videos of H3 Max costs what the same clip loaded there costs', async () => {
-        const { studio, use } = await mount('video', [KLING, H3MAX]);
-        await use('video.create', H3MAX);
-        const alone = studio.generationEstimate();
+    it('an image moved to the key frames of H3 Max costs what the same image loaded there costs', async () => {
+        // H3 Max prices its key frames by their canvas once a reference leaves (CostCalculator::referenceExtra).
+        const { studio, use } = await mount('video', [KLING_O1_REF, H3MAX]);
+        await use(H3MAX);
         studio.media = { reference_videos: [mp4('clip.mp4')] };
         await settle();
-        const loadedThere = studio.generationEstimate();
-        // CostCalculator::referenceExtra: a clip, unchosen, is 15 s at 6,451.2 tokens, past the 4,096 included.
-        expect(loadedThere).toBeCloseTo(alone + (15 * 6451.2 - 4096) / 1000 * 22, 6);
-
-        studio.media = {};
-        await use('video.edit', KLING);
-        studio.media = { video: [mp4('clip.mp4')] };
+        const clipAlone = studio.generationEstimate();
+        studio.frameItems = [{ source: 'file', file: png('a.png') }];
         await settle();
-        await use('video.create', H3MAX);
+        const loadedThere = studio.generationEstimate();
+        expect(loadedThere).toBeGreaterThan(clipAlone);
 
-        expect(studio.referencePlan()['media:reference_videos'].sent.map(item => item.name)).toEqual(['clip.mp4']);
+        // The clip loaded on H3 Max, the image on Kling O1 Reference, then back to H3 Max.
+        studio.frameItems = [];
+        await use(KLING_O1_REF);
+        studio.media = { ...studio.media, references: [png('a.png')] };
+        await settle();
+        await use(H3MAX);
+
+        expect(studio.referencePlan().frames.sent.map(item => item.name)).toEqual(['a.png']);
         expect(studio.generationEstimate()).toBeCloseTo(loadedThere, 6);
     });
 });
@@ -133,11 +132,11 @@ describe('the arrows reorder the frames loaded in the zone, never a moved one', 
     const arrows = host => [...host.querySelectorAll('[aria-label="Move back"]')];
 
     it('shows no arrow on a moved image, and the last own frame cannot go behind it', async () => {
-        const { host, studio, use } = await mount('video', [KLING, SEEDANCE]);
-        await use('video.edit', KLING);
-        studio.media = { references_v2v: [png('a.png'), png('b.png')] };
+        const { host, studio, use } = await mount('video', [KLING_O1_REF, SEEDANCE]);
+        await use(KLING_O1_REF);
+        studio.media = { references: [png('a.png'), png('b.png')] };
         await settle();
-        await use('video.create', SEEDANCE);
+        await use(SEEDANCE);
 
         // Only moved images: nothing to reorder, no dead control.
         expect(studio.framesSlot().items.map(item => item.name)).toEqual(['a.png', 'b.png']);
@@ -156,116 +155,19 @@ describe('the arrows reorder the frames loaded in the zone, never a moved one', 
 });
 
 describe('what the request may carry is checked on what is sent', () => {
-    it('H3 refuses key frames beside references: moved ones count on both sides', async () => {
-        const { studio, use } = await mount('video', [KLING, H3]);
-        await use('video.edit', KLING);
-        studio.media = { video: [mp4('clip.mp4')], references_v2v: [png('a.png')] };
+    it('H3 refuses key frames beside references: a moved image counts as a key frame', async () => {
+        const { studio, use } = await mount('video', [KLING_O1_REF, H3]);
+        await use(H3);
+        studio.media = { reference_videos: [mp4('clip.mp4')] };
+        await use(KLING_O1_REF);
+        studio.media = { ...studio.media, references: [png('a.png')] };
         await settle();
-        await use('video.create', H3);
+        await use(H3);
 
+        expect(studio.frameItems).toEqual([]);
         expect(studio.referencePlan().frames.sent.map(item => item.name)).toEqual(['a.png']);
         expect(studio.referencePlan()['media:reference_videos'].sent.map(item => item.name)).toEqual(['clip.mp4']);
         expect(studio.referenceConflicts()).toContain('Use key frames or references, not both');
-    });
-});
-
-describe('the video of the Library, moved to a reference video', () => {
-    const source = { id: 'vid-1', url: 'https://cdn.test/v.mp4', title: 'Library clip', origin: 'library' };
-
-    it('is not greyed above the composer while it is sent, and greyed when it is not', async () => {
-        const { host, studio, use } = await mount('video', [KLING, SEEDANCE]);
-        await use('video.edit', KLING);
-        studio.sourceVideo = source;
-        await settle();
-        const row = () => host.querySelector('[data-strip] .ti-video').parentElement;
-        expect(row().classList.contains('opacity-50')).toBe(false);
-
-        await use('video.create', SEEDANCE);
-        expect(row().textContent).toContain('Library clip');
-        expect(row().classList.contains('opacity-50')).toBe(false);
-
-        // Kling O1 Pro's Créer has no video zone: kept, not sent.
-        await use('video.create', KLING);
-        expect(row().classList.contains('opacity-50')).toBe(true);
-    });
-
-    it('removed from the reference videos, it is gone and nothing else changes', async () => {
-        const { studio, use } = await mount('video', [KLING, SEEDANCE]);
-        await use('video.edit', KLING);
-        studio.sourceVideo = source;
-        studio.media = { references_v2v: [png('a.png')] };
-        await use('video.create', SEEDANCE);
-
-        const slot = studio.referenceSlots().find(item => item.key === 'media:reference_videos');
-        studio.removeReferenceItem(slot, slot.items[0]);
-        await settle();
-
-        expect(studio.sourceVideo).toBeNull();
-        expect(Object.keys(studio.media)).toEqual(['references_v2v']);
-        expect(studio.media.references_v2v.map(file => file.name)).toEqual(['a.png']);
-    });
-});
-
-describe('the video of the Library and a zone priced per reference', () => {
-    const source = { id: 'vid-1', url: 'https://cdn.test/v.mp4', title: 'Library clip', origin: 'library' };
-    const send = async (studio) => {
-        studio.isProcessing = false;
-        await studio.submit();
-
-        return studio.postBatch.mock.calls.at(-1)[1];
-    };
-    const lines = host => [...host.querySelectorAll('p')].map(p => p.textContent.trim()).filter(Boolean);
-
-    it('stays held with H3 Max: not sent, not priced, and the missing-zone notice says so', async () => {
-        const { host, studio, use } = await mount('video', [KLING, H3MAX]);
-        await use('video.create', H3MAX);
-        const alone = studio.generationEstimate();
-
-        await use('video.edit', KLING);
-        studio.sourceVideo = source;
-        await use('video.create', H3MAX);
-
-        expect(studio.referencePlan()['media:reference_videos']).toBeUndefined();
-        expect(studio.sourceVideoSent()).toBe(false);
-        expect(studio.referenceMovedNotices()).toEqual([]);
-        expect(lines(host)).toContain('1 video will not be sent with this model.');
-        expect(studio.generationEstimate()).toBeCloseTo(alone, 6);
-
-        const body = await send(studio);
-        expect(body.get('source_video_id')).toBeNull();
-        expect(body.get('source_video_target')).toBeNull();
-        expect(body.getAll('media_reference_videos[]')).toEqual([]);
-
-        // Back in « Modifier », it is the video to edit again.
-        await use('video.edit', KLING);
-        expect(lines(host)).not.toContain('1 video will not be sent with this model.');
-        expect((await send(studio)).get('source_video_target')).toBe('media:video');
-    });
-
-    it('still moves to Seedance 2.5, whose reference videos are not priced per reference', async () => {
-        const { host, studio, use } = await mount('video', [KLING, SEEDANCE]);
-        await use('video.edit', KLING);
-        studio.sourceVideo = source;
-        await use('video.create', SEEDANCE);
-
-        expect(lines(host)).toContain('1 video is used in “Vidéos de référence”.');
-        expect(lines(host)).not.toContain('1 video will not be sent with this model.');
-        const body = await send(studio);
-        expect(body.get('source_video_id')).toBe('vid-1');
-        expect(body.get('source_video_target')).toBe('media:reference_videos');
-    });
-
-    it('an uploaded clip still moves to H3 Max, sent and priced', async () => {
-        const { studio, use } = await mount('video', [KLING, H3MAX]);
-        await use('video.create', H3MAX);
-        const alone = studio.generationEstimate();
-        await use('video.edit', KLING);
-        studio.media = { video: [mp4('clip.mp4')] };
-        await use('video.create', H3MAX);
-
-        expect(studio.generationEstimate()).toBeGreaterThan(alone);
-        const body = await send(studio);
-        expect(body.getAll('media_reference_videos[]').map(file => file.name)).toEqual(['clip.mp4']);
     });
 });
 
