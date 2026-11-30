@@ -5,27 +5,87 @@ declare(strict_types=1);
 namespace Composio\Application;
 
 use Easy\Container\Attributes\Inject;
+use Option\Application\OptionSecretPolicy;
 
 /**
  * Which Composio toolkits this installation offers.
  *
- * Composio publishes hundreds of them; only the ones an operator has opened
- * are ever shown or connectable. The per-toolkit administration screen writes
- * this option; until it exists the map is set directly and stays empty, which
- * means Composio is off — the safe default.
+ * Once a Composio API key is configured, every Composio toolkit is open by
+ * default (`open_all = true`) without requiring an administrator to enable
+ * them one by one. The per-toolkit map (`option.composio.toolkits`) then acts
+ * as an override layer: an operator can still disable a specific toolkit
+ * (`mode: off`), restrict it to `read`, or pin a custom OAuth `auth_config_id`.
  *
- * The `mode` recorded here (`read` / `write`) is read by the tool layer later.
- * Connecting an account only asks whether the toolkit is open at all.
+ * Switching `open_all` to `false` restores strict allowlist behavior.
  */
 final class ComposioToolkits
 {
     private const MODE_OFF = 'off';
+    private const MODE_READ = 'read';
+    private const MODE_WRITE = 'write';
 
     /** @param null|array<string,mixed> $toolkits */
     public function __construct(
         #[Inject('option.composio.toolkits')]
         private ?array $toolkits = null,
+        #[Inject('option.composio.api_key')]
+        private ?string $apiKey = null,
+        #[Inject('option.composio.open_all')]
+        private null|bool|int|string $openAll = null,
+        #[Inject('option.composio.default_mode')]
+        private ?string $defaultMode = null,
     ) {
+    }
+
+    /**
+     * Whether every Composio toolkit is open automatically without per-toolkit
+     * activation by an administrator.
+     *
+     * True by default as soon as a Composio API key is saved, unless the
+     * operator explicitly opts into manual allowlist mode (`open_all = false`).
+     */
+    public function isOpenAll(): bool
+    {
+        if (!$this->hasApiKey()) {
+            return false;
+        }
+
+        return $this->isOpenAllEnabled();
+    }
+
+    /**
+     * The saved preference for automatic open-all mode, independent of whether
+     * an API key has been pasted yet (used to initialize the admin toggle).
+     */
+    public function isOpenAllEnabled(): bool
+    {
+        if (is_bool($this->openAll)) {
+            return $this->openAll;
+        }
+
+        if (is_int($this->openAll)) {
+            return $this->openAll !== 0;
+        }
+
+        if (is_string($this->openAll)) {
+            $normalized = strtolower(trim($this->openAll));
+            if (in_array($normalized, ['0', 'false', 'off', 'no'], true)) {
+                return false;
+            }
+            if (in_array($normalized, ['1', 'true', 'on', 'yes'], true)) {
+                return true;
+            }
+        }
+
+        return true;
+    }
+
+    /** Default access level for toolkits opened automatically (`write` or `read`). */
+    public function defaultMode(): string
+    {
+        return strtolower(trim((string) $this->defaultMode)) === self::MODE_READ
+            ? self::MODE_READ
+            : self::MODE_WRITE;
     }
 
     /** @return list<string> */
@@ -69,7 +129,17 @@ final class ComposioToolkits
 
     public function isAvailable(string $slug): bool
     {
-        return in_array($this->normalize($slug), $this->available(), true);
+        $slug = $this->normalize($slug);
+        if ($slug === null) {
+            return false;
+        }
+
+        $override = $this->overrideConfiguration($slug);
+        if ($override !== null) {
+            return $this->mode($override) !== self::MODE_OFF;
+        }
+
+        return $this->isOpenAll();
     }
 
     /**
@@ -77,33 +147,30 @@ final class ComposioToolkits
      *
      * Composio identifies what is being authorized by a configuration, not by
      * a toolkit slug: it holds the OAuth application, whether Composio's own
-     * or the operator's. Without one, no authorization can be opened at all,
-     * which is why a toolkit missing it is shown as not yet configured rather
-     * than offered with a button that fails.
+     * or the operator's. When `isOpenAll()` is active and no override is set,
+     * `ComposioConnectionService::start()` resolves or creates a Composio
+     * managed configuration on demand.
      */
     public function authConfig(string $slug): ?string
     {
         $slug = $this->normalize($slug);
-
-        foreach ($this->toolkits ?? [] as $key => $configuration) {
-            if ($this->normalize((string) $key) !== $slug) {
-                continue;
-            }
-
-            $id = is_array($configuration) ? ($configuration['auth_config_id'] ?? null) : null;
-
-            return is_string($id) && trim($id) !== '' ? trim($id) : null;
+        if ($slug === null) {
+            return null;
         }
 
-        return null;
+        $configuration = $this->overrideConfiguration($slug);
+        $id = is_array($configuration) ? ($configuration['auth_config_id'] ?? null) : null;
+
+        return is_string($id) && trim($id) !== '' ? trim($id) : null;
     }
 
     /**
      * Whether actions that change something on the other side may be offered.
      *
-     * Only an explicit `write` opens them. Reading is the default for an open
-     * toolkit, because sending an e-mail is not the kind of thing an operator
-     * should enable without meaning to.
+     * An explicit per-toolkit override always wins. Otherwise, when all
+     * toolkits are open automatically, this follows `defaultMode()` (still
+     * gated by the workspace plan's `composio_write` right and per-action
+     * user approval cards).
      */
     public function allowsWriting(string $slug): bool
     {
@@ -113,13 +180,12 @@ final class ComposioToolkits
             return false;
         }
 
-        foreach ($this->toolkits ?? [] as $key => $configuration) {
-            if ($this->normalize((string) $key) === $slug) {
-                return $this->mode($configuration) === 'write';
-            }
+        $override = $this->overrideConfiguration($slug);
+        if ($override !== null) {
+            return $this->mode($override) === self::MODE_WRITE;
         }
 
-        return false;
+        return $this->isOpenAll() && $this->defaultMode() === self::MODE_WRITE;
     }
 
     /** The logo stored when the toolkit was opened from the catalogue, if any. */
@@ -155,8 +221,14 @@ final class ComposioToolkits
 
     private function stored(string $slug, string $field): ?string
     {
-        $configuration = $this->toolkits[$this->normalize($slug) ?? ''] ?? null;
+        $normalized = $this->normalize($slug);
+        if ($normalized === null) {
+            return null;
+        }
+
+        $configuration = $this->overrideConfiguration($normalized);
         $value = is_array($configuration) ? ($configuration[$field] ?? null) : null;
+
         return is_string($value) && trim($value) !== '' ? trim($value) : null;
     }
 
@@ -164,15 +236,47 @@ final class ComposioToolkits
     public function label(string $slug): string
     {
         // The name Composio gave it, kept when it was opened from the catalogue.
-        $configuration = $this->toolkits[$this->normalize($slug) ?? ''] ?? null;
-        $name = is_array($configuration) ? ($configuration['name'] ?? null) : null;
-        if (is_string($name) && trim($name) !== '') {
-            return mb_substr(trim($name), 0, 80);
+        $name = $this->stored($slug, 'name');
+        if ($name !== null) {
+            return mb_substr($name, 0, 80);
         }
 
         $slug = $this->normalize($slug) ?? $slug;
 
         return ucwords(str_replace(['_', '-'], ' ', $slug));
+    }
+
+    private function hasApiKey(): bool
+    {
+        $key = trim((string) $this->apiKey);
+        if ($key === '' || $key === OptionSecretPolicy::SENTINEL) {
+            return false;
+        }
+
+        if (preg_match('/^[A-Z][A-Z0-9_]*=(?<key>.*)$/', $key, $matches) === 1) {
+            return trim($matches['key']) !== '';
+        }
+
+        return true;
+    }
+
+    private function overrideConfiguration(string $normalizedSlug): mixed
+    {
+        if ($this->toolkits === null) {
+            return null;
+        }
+
+        if (array_key_exists($normalizedSlug, $this->toolkits)) {
+            return $this->toolkits[$normalizedSlug];
+        }
+
+        foreach ($this->toolkits as $key => $configuration) {
+            if ($this->normalize((string) $key) === $normalizedSlug) {
+                return $configuration;
+            }
+        }
+
+        return null;
     }
 
     private function mode(mixed $configuration): string
