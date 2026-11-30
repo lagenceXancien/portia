@@ -325,6 +325,68 @@ final class DownloadLibraryMediaTest extends TestCase
         self::assertSame('Mon-Espace_Nouveau-film_2026-11-11.mp4', (new VideoResource($video))->jsonSerialize()['download_name']);
     }
 
+    /**
+     * The download buttons follow `download_url` as given: it must be the route
+     * for this item and this file, and that route must serve the file under the
+     * very name the resource announces.
+     */
+    public function testEachOutputFileCarriesTheRouteThatServesItUnderItsName(): void
+    {
+        $image = $this->image(['ONE', 'TWO', 'THREE']);
+        $video = $this->video();
+        AccessSerializationContext::set($this->owner);
+
+        $data = (new ImageResource($image))->jsonSerialize();
+        $files = array_map(static fn ($file) => $file->jsonSerialize(), $data['output_files']);
+        $files[] = $data['output_file']->jsonSerialize();
+        $videoFile = (new VideoResource($video))->jsonSerialize()['output_file']->jsonSerialize();
+        $files[] = $videoFile;
+
+        self::assertSame(
+            '/api/library/videos/' . $video->getId() . '/files/' . $video->getOutputFile()->getId() . '/content',
+            $videoFile['download_url'],
+        );
+        self::assertSame('Mon-Espace_Chien-sur-la-plage_2026-11-11.mp4', $videoFile['download_name']);
+        self::assertSame(
+            '/api/library/images/' . $image->getId() . '/files/' . $image->getOutputFiles()[1]->getId() . '/content',
+            $files[1]['download_url'],
+        );
+
+        foreach ($files as $file) {
+            self::assertSame(
+                1,
+                preg_match('#^/api/library/(images|videos)/([0-9a-f-]{36})/files/([0-9a-f-]{36})/content$#', $file['download_url'], $route),
+            );
+            self::assertSame((string) $file['id'], $route[3]);
+
+            $response = $this->get($route[1], $route[2], $route[3], $this->owner);
+
+            self::assertStringContainsString(
+                'filename="' . $file['download_name'] . '"',
+                $response->getHeaderLine('Content-Disposition'),
+            );
+        }
+        self::assertSame(['_1.png', '_2.png', '_3.png', '_1.png'], array_map(
+            static fn (array $file) => substr($file['download_name'], -6),
+            array_slice($files, 0, 4),
+        ));
+    }
+
+    public function testAFileOutsideACreationHasNoDownloadRoute(): void
+    {
+        $video = $this->video();
+        $video->setCoverImage($this->imageFile('COVER'));
+        $image = $this->image(['ONE']);
+        $image->addInputFile($this->imageFile('INPUT'));
+        AccessSerializationContext::set($this->owner);
+
+        $cover = (new VideoResource($video))->jsonSerialize()['cover_image']->jsonSerialize();
+        $inputs = json_decode((string) json_encode((new ImageResource($image))->jsonSerialize()['input_files']), true);
+
+        self::assertArrayNotHasKey('download_url', $cover);
+        self::assertStringNotContainsString('download_url', (string) json_encode($inputs));
+    }
+
     public function testAResourceHasNoNameBeforeItHasAnOutputAndDoesNotNameTheWorkspaceToStrangers(): void
     {
         $empty = new ImageEntity($this->workspace, $this->owner, new Model('test-image-model'));

@@ -54,10 +54,20 @@ class ImageResource implements JsonSerializable
             'preset' => $preset,
             'input_files' => new InputFilesResource($i),
             'output_file' => $i->getOutputFile()
-                ? new ImageFileResource($i->getOutputFile(), null, $names[0] ?? null)
+                ? new ImageFileResource(
+                    $i->getOutputFile(),
+                    null,
+                    $names[0] ?? null,
+                    MediaDownloadName::url($i, $i->getOutputFile()),
+                )
                 : null,
             'output_files' => array_map(
-                static fn ($file, int $index) => new ImageFileResource($file, null, $names[$index]),
+                static fn ($file, int $index) => new ImageFileResource(
+                    $file,
+                    null,
+                    $names[$index],
+                    MediaDownloadName::url($i, $file),
+                ),
                 $outputs,
                 array_keys($outputs),
             ),
