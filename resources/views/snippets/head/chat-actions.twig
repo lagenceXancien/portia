@@ -6,3 +6,11 @@
 		{{ __('Work') }}
 	</button>
 </li>
+<template x-if="canCompactConversation">
+	<li>
+		<button type="button" class="menu-item" @click="compactConversation()" :disabled="isCompacting">
+			<i class="ti ti-arrows-minimize"></i>
+			<span x-text="isCompacting ? {{ __('Compacting...')|json_encode|e('html_attr') }} : {{ __('Compact conversation')|json_encode|e('html_attr') }}"></span>
+		</button>
+	</li>
+</template>

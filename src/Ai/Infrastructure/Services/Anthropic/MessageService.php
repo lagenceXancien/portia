@@ -21,6 +21,8 @@ use Ai\Domain\ValueObjects\Stream\UsagePart;
 use Ai\Infrastructure\Services\AbstractBaseService;
 use Ai\Infrastructure\Services\CostCalculator;
 use Ai\Infrastructure\Services\PartialArguments;
+use Ai\Infrastructure\Services\PromptCacheTokenCalculator;
+use Ai\Infrastructure\Services\TurnContextFormatter;
 use Ai\Infrastructure\Services\Tools\CallException;
 use Ai\Infrastructure\Services\Tools\InteractiveToolInterface;
 use Ai\Infrastructure\Services\PersonalizationBuilder;
@@ -41,6 +43,8 @@ use Throwable;
 class MessageService extends AbstractBaseService implements
     MessageServiceInterface
 {
+    private PromptCacheTokenCalculator $cacheTokens;
+
     public function __construct(
         private Client $client,
         private CostCalculator $calc,
@@ -51,8 +55,10 @@ class MessageService extends AbstractBaseService implements
         #[Inject('option.features.chat.max_tool_rounds')]
         private int $maxToolRounds = 8,
         private ?LoggerInterface $logger = null,
+        ?PromptCacheTokenCalculator $cacheTokens = null,
     ) {
         parent::__construct($registry, 'anthropic', 'llm');
+        $this->cacheTokens = $cacheTokens ?? new PromptCacheTokenCalculator();
     }
 
     #[Override]
@@ -63,10 +69,11 @@ class MessageService extends AbstractBaseService implements
     ): Generator {
         $knowledgeCitations = new \Ai\Application\Services\WorkspaceKnowledgeCitationScope();
         $toolCost = new CreditCount(0);
-        $cumulativeInput = 0;
+        $cumulativeInput = 0.0;
         $cumulativeOutput = 0;
 
-        $messages = $this->history->buildMessages($message);
+        $context = $this->history->buildContext($message, model: $model);
+        $messages = $this->history->buildMessages($message, model: $model, context: $context);
 
         $config = $this->getModelConfig($model);
         $maxTokens = isset($config['specs']['max_output_tokens'])
@@ -153,25 +160,61 @@ class MessageService extends AbstractBaseService implements
             $body['tool_choice'] = ['type' => 'auto'];
         }
 
-        $systemMessages = [];
+        $staticSystem = [];
+        $dynamicTurnContext = [];
 
         $assistant = $message->getAssistant();
         if ($assistant && $assistant->getInstructions()->value) {
-            $systemMessages[] = $assistant->getInstructions()->value;
+            $staticSystem[] = $assistant->getInstructions()->value;
         }
 
         $personalization = $this->personalization->build($message);
         if ($personalization) {
-            $systemMessages[] = $personalization;
+            $staticSystem[] = $personalization;
         }
 
-        // Add system instructions from tools
-        foreach ($this->tools->getSystemInstructionsForMessage($message, $model) as $instructions) {
-            $systemMessages[] = $instructions;
+        $toolSplit = $this->tools->splitSystemInstructionsForMessage($message, $model);
+        if ($toolSplit !== null) {
+            foreach ($toolSplit->staticInstructions as $instructions) {
+                if ($instructions !== '') {
+                    $staticSystem[] = $instructions;
+                }
+            }
+            foreach ($toolSplit->dynamicTurnContext as $instructions) {
+                if ($instructions !== '') {
+                    $dynamicTurnContext[] = $instructions;
+                }
+            }
+        } else {
+            foreach ($this->tools->getSystemInstructionsForMessage($message, $model) as $instructions) {
+                if ($instructions) {
+                    $staticSystem[] = $instructions;
+                }
+            }
         }
 
-        if ($systemMessages) {
-            $body['system'] = implode("\n\n", $systemMessages);
+        if ($staticSystem) {
+            // Breakpoint #1: cache-stable system prompt (rules, assistant,
+            // tools, agents, pinned/verbatim memories).
+            $body['system'] = [[
+                'type' => 'text',
+                'text' => implode("\n\n", $staticSystem),
+                'cache_control' => ['type' => 'ephemeral'],
+            ]];
+        }
+
+        // Breakpoint #2 (compaction checkpoint) and Breakpoint #3 (penultimate
+        // history message) are placed BEFORE attaching volatile per-turn context
+        // to the final user turn, keeping the cached prefix byte-identical.
+        $body['messages'] = $this->applyAnthropicCacheBreakpoints(
+            $body['messages'],
+            $context->checkpoint !== null,
+        );
+        if ($dynamicTurnContext !== []) {
+            $body['messages'] = (new TurnContextFormatter())->attachToAnthropicMessages(
+                $body['messages'],
+                $dynamicTurnContext,
+            );
         }
 
         $continue = true;
@@ -182,7 +225,7 @@ class MessageService extends AbstractBaseService implements
             $resp = $this->client->sendRequest('POST', '/v1/messages', $body);
             $stream = new StreamResponse($resp);
 
-            $requestInput = 0;
+            $requestInput = 0.0;
             $requestOutput = 0;
 
             // Every content block of this assistant turn, keyed by stream
@@ -316,13 +359,24 @@ class MessageService extends AbstractBaseService implements
                 // tool round is a new request, so a fresh count used to
                 // overwrite the previous rounds and under-bill the answer.
                 if ($type === 'message_start') {
-                    $requestInput = $data->message->usage->input_tokens ?? $requestInput;
+                    if (isset($data->message->usage) && is_object($data->message->usage)) {
+                        $requestInput = $this->cacheTokens->billableForAnthropic($data->message->usage);
+                        $requestOutput = (int) ($data->message->usage->output_tokens ?? $requestOutput);
+                    }
                     continue;
                 }
 
                 if ($type === 'message_delta') {
-                    $requestInput = $data->usage->input_tokens ?? $requestInput;
-                    $requestOutput = $data->usage->output_tokens ?? $requestOutput;
+                    if (isset($data->usage) && is_object($data->usage)) {
+                        if (
+                            isset($data->usage->input_tokens)
+                            || isset($data->usage->cache_read_input_tokens)
+                            || isset($data->usage->cache_creation_input_tokens)
+                        ) {
+                            $requestInput = $this->cacheTokens->billableForAnthropic($data->usage);
+                        }
+                        $requestOutput = (int) ($data->usage->output_tokens ?? $requestOutput);
+                    }
 
                     if (!$this->client->hasCustomKey()) {
                         yield new UsagePart(
@@ -543,7 +597,7 @@ class MessageService extends AbstractBaseService implements
     }
 
     private function calculateCost(
-        int $inputTokens,
+        float|int $inputTokens,
         int $outputTokens,
         CreditCount $toolCost,
         Model $model,
@@ -564,6 +618,62 @@ class MessageService extends AbstractBaseService implements
                 + (float) $outputCost->value
                 + (float) $toolCost->value
         );
+    }
+
+    /**
+     * Marks up to two ephemeral cache breakpoints in the message history:
+     * - index 0 when it carries the immutable compaction summary,
+     * - the penultimate message so multi-turn prefixes stay cached.
+     *
+     * @param array<int, array<string, mixed>> $messages
+     * @return array<int, array<string, mixed>>
+     */
+    private function applyAnthropicCacheBreakpoints(array $messages, bool $hasCompaction): array
+    {
+        $markedIndices = [];
+
+        if ($hasCompaction && isset($messages[0])) {
+            $messages[0] = $this->markMessageEphemeral($messages[0]);
+            $markedIndices[0] = true;
+        }
+
+        $count = count($messages);
+        if ($count >= 2) {
+            $penultimate = $count - 2;
+            if (!isset($markedIndices[$penultimate])) {
+                $messages[$penultimate] = $this->markMessageEphemeral($messages[$penultimate]);
+            }
+        }
+
+        return $messages;
+    }
+
+    /**
+     * @param array<string, mixed> $message
+     * @return array<string, mixed>
+     */
+    private function markMessageEphemeral(array $message): array
+    {
+        $content = $message['content'] ?? null;
+        if (is_string($content) && $content !== '') {
+            $message['content'] = [[
+                'type' => 'text',
+                'text' => $content,
+                'cache_control' => ['type' => 'ephemeral'],
+            ]];
+
+            return $message;
+        }
+
+        if (is_array($content) && $content !== []) {
+            $lastIndex = array_key_last($content);
+            if ($lastIndex !== null && is_array($content[$lastIndex])) {
+                $content[$lastIndex]['cache_control'] = ['type' => 'ephemeral'];
+                $message['content'] = $content;
+            }
+        }
+
+        return $message;
     }
 
     private function getTools(MessageEntity $message, ?Model $model = null): array
