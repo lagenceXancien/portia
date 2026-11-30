@@ -64,7 +64,7 @@
 
 				{# A held reference: « Not sent » in place of its tag, outside the greyed picture so it stays legible on any image; the pointer goes through to the card. The reason is on the preview card and in the viewer; a screen reader gets it through the note (#268). #}
 				<template x-if="entry.item.held">
-					<span class="overflow-hidden absolute inset-x-0 bottom-0 py-0.5 font-semibold leading-tight text-center text-black whitespace-nowrap pointer-events-none text-[10px] bg-alert rounded-b-[11px]" role="note" :aria-label="referenceHeldReason(entry.slot)" data-reference-held>{{ __('Not sent') }}</span>
+					<span class="overflow-hidden absolute inset-x-0 bottom-0 py-0.5 font-semibold leading-tight text-center text-black pointer-events-none text-[10px] bg-alert rounded-b-[11px]" role="note" :aria-label="referenceHeldReason(entry.slot)" data-reference-held>{{ __('Not sent') }}</span>
 				</template>
 
 				{# Its place with the keyboard (#447): two arrows, seen only while the keyboard is on the card. Unseen, not removed: a hidden button cannot take the focus the Tab key brings it from the picture. #}

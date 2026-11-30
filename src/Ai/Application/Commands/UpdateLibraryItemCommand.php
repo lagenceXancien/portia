@@ -7,6 +7,7 @@ namespace Ai\Application\Commands;
 use Ai\Application\CommandHandlers\UpdateLibraryItemCommandHandler;
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
 use Ai\Domain\ValueObjects\Content;
+use Ai\Domain\ValueObjects\MemoryKind;
 use Ai\Domain\ValueObjects\Title;
 use Ai\Domain\ValueObjects\Visibility;
 use Shared\Domain\ValueObjects\Id;
@@ -20,6 +21,7 @@ class UpdateLibraryItemCommand
 
     public ?Title $title = null;
     public ?Content $content = null;
+    public ?MemoryKind $memoryKind = null;
     public ?Visibility $visibility = null;
 
     /**

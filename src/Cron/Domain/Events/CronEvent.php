@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cron\Domain\Events;
 
 use Ai\Infrastructure\Listeners\BackfillMessageParts;
+use Ai\Infrastructure\Listeners\ConsolidateConversations;
 use Ai\Infrastructure\Listeners\PurgeExpiredLibraryItems;
 use Cron\Infrastructure\Listeners\AdvanceProcesses;
 use Cron\Infrastructure\Listeners\CalculateMRR;
@@ -36,6 +37,7 @@ use Mcp\Infrastructure\Listeners\RefreshConnectorTools;
 #[Listener(PurgeExpiredLibraryItems::class)]
 #[Listener(PurgeTrash::class)]
 #[Listener(BackfillMessageParts::class)]
+#[Listener(ConsolidateConversations::class)]
 #[Listener(ReleaseExpiredCreditReservations::class)]
 #[Listener(SweepLumaTemporaryInputs::class)]
 #[Listener(CheckProviderBalances::class)]

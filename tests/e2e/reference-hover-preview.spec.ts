@@ -316,3 +316,80 @@ test.describe('on a touch screen', () => {
         });
     }
 });
+
+/** The bench user's language, through the account API (the way the page picks its locale: the user's language first). */
+async function setLanguage(page, language: string) {
+    const csrf = decodeURIComponent((await page.context().cookies()).find(cookie => cookie.name === 'csrf')?.value ?? '');
+    const response = await page.request.post('/api/account', {
+        headers: { Origin: process.env.AVATAWORK_E2E_BASE_URL ?? '', 'X-CSRF-Token': csrf },
+        data: { language },
+    });
+    expect(response.status(), `the account takes the language ${language}`).toBe(200);
+}
+
+// 30/11: « Non envoyée » is wider than the card's 62 px band, which cut it. The
+// band takes a second line when its words need it and keeps one when they fit.
+test('image studio: a held card shows its words whole, one line in English, two in French, desktop and 390 px', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+
+    const account = await page.request.get('/api/account');
+    expect(account.status()).toBe(200);
+    const original = (await account.json()).language;
+    const restore = typeof original === 'string' ? original : (original?.value ?? 'en-US');
+
+    const measure = async (size: { name: string, width: number, height: number }, language: string) => {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await openStudio(page, '/app/imagine');
+        await pickImageModel(page);
+        // One more than the model takes: the last is held.
+        const limit = await page.evaluate(`${data}.referenceLimits().images`) as number;
+        const names = Array.from({ length: limit + 1 }, (_, index) => `ref-${index + 1}.png`);
+        await page.evaluate(`(async () => { ${data}.images = await ${files(names)}; })()`);
+
+        const target = page.locator('[data-reference-card].border-alert').last();
+        await target.scrollIntoViewIfNeeded();
+        const words = target.locator('[data-reference-held]');
+        await expect(words).toBeVisible();
+        await expect(words).toHaveText(language === 'fr-FR' ? 'Non envoyée' : 'Not sent');
+
+        const card = (await target.boundingBox())!;
+        const box = (await words.boundingBox())!;
+        const fit = await words.evaluate(el => ({
+            wide: el.scrollWidth <= el.clientWidth,
+            tall: el.scrollHeight <= el.clientHeight,
+            lines: Math.round((el.clientHeight - parseFloat(getComputedStyle(el).paddingTop) - parseFloat(getComputedStyle(el).paddingBottom)) / parseFloat(getComputedStyle(el).lineHeight)),
+        }));
+        expect(fit.wide, `${language} ${size.name}: no word runs past the band`).toBe(true);
+        expect(fit.tall, `${language} ${size.name}: no line is cut below`).toBe(true);
+        expect(fit.lines, `${language} ${size.name}: lines on the band`).toBe(language === 'fr-FR' ? 2 : 1);
+        // The card keeps its 64 px, and the band is inside it.
+        expect(Math.round(card.height)).toBe(64);
+        expect(box.x).toBeGreaterThanOrEqual(card.x - 0.5);
+        expect(box.y).toBeGreaterThanOrEqual(card.y - 0.5);
+        expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width + 0.5);
+        expect(box.y + box.height).toBeLessThanOrEqual(card.y + card.height + 0.5);
+        // The « × » keeps clear of it.
+        await target.hover();
+        const remove = (await target.locator('[data-reference-remove]').boundingBox())!;
+        expect(remove.y + remove.height, 'the « × » is above the band').toBeLessThanOrEqual(box.y);
+
+        if (shotsDir) {
+            const form = page.locator('form', { has: page.locator('[contenteditable]') }).first();
+            await form.screenshot({ path: `${shotsDir}/held-card-${language}-${size.name}.png` });
+        }
+    };
+
+    try {
+        for (const language of ['en-US', 'fr-FR']) {
+            await setLanguage(page, language);
+            for (const size of sizes) {
+                await measure(size, language);
+            }
+        }
+    } finally {
+        await setLanguage(page, restore);
+    }
+
+    expect(errors).toEqual([]);
+});
