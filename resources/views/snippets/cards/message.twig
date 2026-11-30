@@ -380,6 +380,9 @@
 								card.progress = item.progress;
 								card.title = item.title || card.title;
 								card.url = item.output_file?.url || card.url;
+								// The route that downloads it under its name (#449).
+								card.download_url = item.output_file?.download_url;
+								card.download_name = item.output_file?.download_name;
 								card.text = item.content?.text ?? item.content ?? card.text;
 								card.voice = item.voice?.name ?? card.voice;
 								card.language = item.content?.language ?? card.language;

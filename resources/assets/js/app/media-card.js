@@ -177,6 +177,8 @@ export function mediaCardView() {
                     state: item.state,
                     progress: item.progress,
                     url: item.output_file?.url ?? this.card.url,
+                    download_url: item.output_file?.download_url ?? this.card.download_url,
+                    download_name: item.output_file?.download_name ?? this.card.download_name,
                     width: item.output_file?.width ?? this.card.width,
                     height: item.output_file?.height ?? this.card.height,
                     blur_hash: item.output_file?.blur_hash ?? this.card.blur_hash,
@@ -363,6 +365,9 @@ export function mediaCardView() {
                     src: el.dataset.mediaUrl,
                     title: el.dataset.mediaTitle || __('Generated image'),
                     type: el.dataset.mediaKind === 'video' ? 'video' : 'image',
+                    // The viewer's Download goes through the route that names it (#449).
+                    downloadUrl: el.dataset.mediaDownloadUrl || undefined,
+                    downloadName: el.dataset.mediaDownloadName || undefined,
                 }))
                 .filter((o) => o.src);
 

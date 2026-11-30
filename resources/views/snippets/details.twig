@@ -90,7 +90,7 @@
 				   ones as the head bar's menu, one click away. #}
 				<div class="grid grid-cols-3 gap-1.5">
 					<template x-if="item.output_file?.url">
-						<a :href="item.output_file.url" target="_blank" download class="flex flex-col gap-1.5 items-center px-1 py-2.5 text-[11.5px] font-medium rounded-tile bg-intermediate transition-colors hover:bg-line-dimmed text-center">
+						<a :href="$mediaDownload.href(item.output_file)" target="_blank" :download="$mediaDownload.name(item.output_file)" class="flex flex-col gap-1.5 items-center px-1 py-2.5 text-[11.5px] font-medium rounded-tile bg-intermediate transition-colors hover:bg-line-dimmed text-center">
 							<i class="text-[17px] ti ti-download"></i>
 							<span>{{ p__('button', 'Download') }}</span>
 						</a>

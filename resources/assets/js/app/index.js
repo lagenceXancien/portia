@@ -4,6 +4,7 @@ import Alpine from 'alpinejs';
 import Tooltip from '@ryangjchandler/alpine-tooltip';
 import { initState } from './state.js';
 import { initItemState } from './item-state.js';
+import { initMediaDownload } from './media-download.js';
 import { initGenerationClock } from './generation-notice.js';
 import { initStudioHandoff } from './studio-handoff.js';
 import { initInsights } from './insights.js';
@@ -65,6 +66,7 @@ initPerformanceMonitoring();
 
 initState();
 initItemState();
+initMediaDownload();
 initGenerationClock();
 initStudioHandoff();
 initInsights();
