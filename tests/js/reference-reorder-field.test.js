@@ -175,6 +175,12 @@ const cards = host => [...host.querySelectorAll('[data-reference-card]')];
 const pictures = host => cards(host).map(el => el.querySelector('img').getAttribute('src').replace(/^blob:|\.png$/g, ''));
 const arrow = (el, direction) => el.querySelector(`[data-reference-move="${direction}"]`);
 
+/** The focus is put back on the arrow once the card is drawn again: waited for, not timed. */
+const focused = button => vi.waitFor(() => {
+    expect(button()).toBeTruthy();
+    expect(document.activeElement).toBe(button());
+});
+
 /** A card dragged with the pointer and let go on another. */
 async function drag(source, target) {
     const data = new Map();
@@ -267,7 +273,7 @@ describe('Ctrl+Z after a reference card moved', () => {
 
         expect(pictures(host)).toEqual(['b', 'a', 'c']);
         expect(shown(field)).toBe('@image2 then @image1');
-        expect(document.activeElement).toBe(arrow(cards(host)[1], 1));
+        await focused(() => arrow(cards(host)[1], 1));
 
         await ctrlZ(field);
 
@@ -305,6 +311,22 @@ describe('Ctrl+Z after a reference card moved', () => {
 
         expect(field.value).toBe('@image3 then @image2 and @image1');
         expect(studio.prompt).toBe('@image3 then @image2 and @image1');
+    });
+
+    it('a field the caret has left forgets its history all the same', async () => {
+        const { host, field, studio } = await mount(3, 'a cat');
+        await pause();
+        await type(field, ' near @image1');
+        field._editor.update(() => lexical.$setSelection(null));
+        await settle();
+
+        await drag(cards(host)[1], cards(host)[0]);
+        expect(shown(field)).toBe('a cat near @image2');
+
+        await ctrlZ(field);
+
+        expect(field.value).toBe('a cat near @image2');
+        expect(studio.prompt).toBe('a cat near @image2');
     });
 
     it('a move the prompt does not cite leaves the history alone: the typing is still undone', async () => {
@@ -401,6 +423,59 @@ describe('the caret after a reference card moved', () => {
         expect(await mark(field)).toBe('Show @image10\nthen| @image9 twice');
     });
 
+    it('on an empty line between two lines, it stays on that line', async () => {
+        const { host, field } = await mount(10, 'Show @image9');
+        field._editor.update(() => lexical.$getSelection().insertLineBreak());
+        field._editor.update(() => lexical.$getSelection().insertLineBreak());
+        await type(field, 'then @image10 twice');
+        field._editor.update(() => {
+            // Between the two line breaks: no text there, a place of the paragraph.
+            const paragraph = lexical.$getRoot().getFirstChild();
+            const first = paragraph.getChildren().findIndex(node => lexical.$isLineBreakNode(node));
+            paragraph.select(first + 1, first + 1);
+        });
+        await settle();
+
+        await drag(cards(host)[8], cards(host)[9]);
+
+        expect(await mark(field)).toBe('Show @image10\n|\nthen @image9 twice');
+    });
+
+    it('at the very start of the second line, it stays there', async () => {
+        const { host, field } = await mount(10, 'Show @image9');
+        field._editor.update(() => lexical.$getSelection().insertLineBreak());
+        await type(field, 'then @image10 twice');
+        field._editor.update(() => {
+            lexical.$getRoot().getFirstChild().getChildren().find(node => node.getTextContent() === 'then ').select(0, 0);
+        });
+        await settle();
+
+        await drag(cards(host)[8], cards(host)[9]);
+
+        expect(await mark(field)).toBe('Show @image10\n|then @image9 twice');
+    });
+
+    it('in a second paragraph (the value reads two line breaks between them), it keeps its place in the words', async () => {
+        const { host, field, studio } = await mount(10, 'Show @image9');
+        field._editor.update(() => {
+            const paragraph = lexical.$createParagraphNode();
+            const text = lexical.$createTextNode('then @image10 twice');
+            paragraph.append(text);
+            lexical.$getRoot().append(paragraph);
+            text.select(4, 4);
+        });
+        await settle();
+        expect(studio.prompt).toBe('Show @image9\n\nthen @image10 twice');
+        field._editor.update(() => {
+            lexical.$getRoot().getLastChild().getChildren().find(node => node.getTextContent() === 'then ').select(4, 4);
+        });
+        await settle();
+
+        await drag(cards(host)[8], cards(host)[9]);
+
+        expect(await mark(field)).toBe('Show @image10\n\nthen| @image9 twice');
+    });
+
     it('a selection keeps its two ends around the same words', async () => {
         const { host, field } = await mount(10, 'Show @image9 and then @image10 twice');
         await select(field, 'Show @image9 '.length, 'Show @image9 and then'.length);
@@ -419,7 +494,7 @@ describe('the caret after a reference card moved', () => {
         button.click();
         await settle();
 
-        expect(document.activeElement).toBe(arrow(cards(host)[9], -1));
+        await focused(() => arrow(cards(host)[9], -1));
         expect(await mark(field)).toBe('Show @image10 and| then @image9 twice');
     });
 
@@ -433,5 +508,25 @@ describe('the caret after a reference card moved', () => {
 
         expect(shown(field)).toBe('@image2 then @image1');
         expect(field._editor.getEditorState().read(() => lexical.$getSelection())).toBeNull();
+    });
+
+    it('a place the new text does not have is brought back inside it', async () => {
+        const { field } = await mount(3, 'The dog of @image1');
+
+        field.rewriteText('The dog of @image2', () => 500);
+        await settle();
+        expect(await mark(field)).toBe('The dog of @image2|');
+
+        field.rewriteText('The cat of @image2', () => -3);
+        await settle();
+        expect(await mark(field)).toBe('|The cat of @image2');
+    });
+
+    it('a field whose editor is not there yet just takes the text', () => {
+        const field = document.createElement('x-composer-input');
+
+        field.rewriteText('@image2 then @image1', place => place);
+
+        expect(field.value).toBe('@image2 then @image1');
     });
 });
