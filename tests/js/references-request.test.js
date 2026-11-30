@@ -144,7 +144,8 @@ describe('imagine: the request after a model switch', () => {
     });
 
     it('says nothing is kept when only the source image is there', () => {
-        const bare = adapter('image/bare', {});
+        // A fal card: the source image leaves by id even with no zone.
+        const bare = adapter('image/bare', { endpoint: 'fal-ai/bare' });
         const studio = mount(imagineView, bare);
         studio.sourceImage = { id: 'src-1', title: 'Source' };
 
@@ -152,6 +153,16 @@ describe('imagine: the request after a model switch', () => {
         expect(studio.referenceNotice()).toBe('');
 
         studio.libraryReferences = { images: [{ id: 'lib-1', title: 'Lib' }] };
+        expect(studio.referenceNotice()).toContain('uses no reference');
+    });
+
+    it('says the source image is kept when the model cannot take it (#697)', () => {
+        // Not fal, not an edit model: SD Ultra on main.
+        const ultra = adapter('sd-ultra', { product: { workflows: ['image.create'] } });
+        const studio = mount(imagineView, ultra);
+        studio.sourceImage = { id: 'src-1', title: 'Source' };
+
+        expect(studio.referenceSlots()).toEqual([]);
         expect(studio.referenceNotice()).toContain('uses no reference');
     });
 
