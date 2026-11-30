@@ -10,6 +10,9 @@ import { expect, test } from '@playwright/test';
  *  - With the keyboard: Tab onto a card shows its arrows, Enter on « Move
  *    forward » steps it one place, the focus stays on that card's arrow.
  *  - A file dropped on a card still replaces it, and moves nothing.
+ *  - After the drag the field has forgotten its undo history: Ctrl+Z does not
+ *    bring the old numbers back under the new order; what is typed after the
+ *    move is still undone. The caret is where it was left, not at the start.
  *  - The request has the files in the order of the cards and the rewritten prompt.
  *
  * The generation endpoint answers from here: no provider is called.
@@ -70,6 +73,12 @@ test('Seedance 2.5: a card dragged onto another, then moved with the keyboard; t
     const cardTags = () => cards.locator('[data-reference-tag]').allTextContents().then(all => all.map(text => text.trim()));
     await expect(cards).toHaveCount(8);
 
+    // The caret is left inside the text, after « The », before the drag.
+    await page.keyboard.press('Home');
+    for (let step = 0; step < 3; step++) {
+        await page.keyboard.press('ArrowRight');
+    }
+
     // 1. The 5th card dragged with the pointer onto the 2nd.
     await cards.nth(4).scrollIntoViewIfNeeded();
     await cards.nth(4).dragTo(cards.nth(1));
@@ -83,6 +92,25 @@ test('Seedance 2.5: a card dragged onto another, then moved with the keyboard; t
     if (shots) {
         await page.screenshot({ path: `${shots}/1-after-drag.png` });
     }
+
+    // 1b. Back in the field, the way a click beside the text gets there: the
+    // caret is where it was left, and what is typed now goes there.
+    const MOVED = 'The dog from @image2 meets @image3 under @image8';
+    await page.locator('form x-composer-input').first().evaluate((field: HTMLElement) => field.focus());
+    await page.waitForTimeout(400);
+    await page.keyboard.type('X');
+    await expect.poll(() => page.evaluate(`${data}.prompt`)).toBe(`TheX${MOVED.slice(3)}`);
+    // Ctrl+Z takes back what was typed after the move...
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => page.evaluate(`${data}.prompt`)).toBe(MOVED);
+    await expect(editor).toHaveText(MOVED);
+    // ...and goes no further: the old numbers do not come back under the new order.
+    await page.keyboard.press('Control+z');
+    await page.keyboard.press('Control+z');
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(`${data}.prompt`)).toBe(MOVED);
+    await expect(editor).toHaveText(MOVED);
+    expect(await names()).toEqual(['a.png', 'e.png', 'b.png', 'c.png', 'd.png', 'f.png', 'g.png', 'h.png']);
 
     // 2. With the keyboard: the 3rd card (b.png) one place forward.
     await cards.nth(2).locator('button').first().focus();
