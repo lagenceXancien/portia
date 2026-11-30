@@ -351,6 +351,152 @@ final class ImagesApiReferenceOrderTest extends TestCase
         ]));
     }
 
+    public function testAnOrderWithWrongBoundsIsRefusedBeforeAnyLibraryFileIsRead(): void
+    {
+        $a = $this->libraryImage('A');
+        $this->files->expects(self::never())->method('getFileContents');
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+
+        $this->expectException(UnprocessableEntityException::class);
+        $this->handler($dispatcher)->handle($this->request([
+            'model' => 'target-image',
+            'source_image_ids' => [$a],
+            'source_image_targets' => ['images'],
+            'reference_order' => ['images:library:0', 'images:library:1'],
+        ]));
+    }
+
+    /** The foreign id answers 404 even when the order is also wrong: the order never hides or reveals an item. */
+    public function testAForeignPickAnswers404EvenWithAnOrderOutOfBounds(): void
+    {
+        $stranger = $this->user('order-stranger-bounds@example.test');
+        $foreign = $this->libraryImage('X', $stranger->getCurrentWorkspace(), $stranger, Visibility::PUBLIC);
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+
+        $this->expectException(NotFoundException::class);
+        $this->handler($dispatcher)->handle($this->request([
+            'model' => 'target-image',
+            'source_image_ids' => [$foreign],
+            'source_image_targets' => ['images'],
+            'reference_order' => ['images:library:7'],
+        ]));
+    }
+
+    public function testMoreThanSixtyFourEntriesAreRefused(): void
+    {
+        $order = array_map(static fn(int $n): string => "images:file:$n", range(0, 64));
+        self::assertCount(65, $order);
+
+        try {
+            $this->handler($this->neverDispatching())->handle($this->request(
+                ['model' => 'target-image', 'reference_order' => $order],
+                ['images' => [$this->upload('f0')]],
+            ));
+            self::fail('A list of 65 entries must be refused.');
+        } catch (UnprocessableEntityException $error) {
+            self::assertSame('reference_order', $error->param);
+            self::assertStringContainsString('too many', $error->getMessage());
+        }
+    }
+
+    public function testSixtyFourEntriesAreStillRead(): void
+    {
+        $order = array_map(static fn(int $n): string => "images:file:$n", range(0, 63));
+        $files = array_map(fn(int $n): UploadedFileInterface => $this->upload("f$n"), range(0, 63));
+
+        $cmd = $this->generate(['reference_order' => array_reverse($order)], ['images' => $files]);
+
+        self::assertSame('f63', $this->labels($cmd->params['images'])[0]);
+        self::assertCount(64, $cmd->params['images']);
+    }
+
+    public function testBothSpellingsOfTheFieldInOneRequestAreRefused(): void
+    {
+        try {
+            $this->handler($this->neverDispatching())->handle($this->request([
+                'model' => 'target-image',
+                'reference_order' => ['images:file:0'],
+                'reference_order[]' => ['images:file:0'],
+            ], ['images' => [$this->upload('f0')]]));
+            self::fail('Two spellings of the order must be refused.');
+        } catch (UnprocessableEntityException $error) {
+            self::assertSame('reference_order', $error->param);
+        }
+    }
+
+    /** The order of the params decides the `position` of InputMediaStore and the likeness proof hash: it must be main's. */
+    public function testZonesKeepTheOrderTheHandlerAlwaysWalkedThem(): void
+    {
+        $a = $this->libraryImage('A');
+        $c = $this->libraryImage('C');
+
+        $ordered = ['reference_order' => ['media:b:file:0', 'media:a:file:0', 'images:file:0', 'images:library:0']];
+        foreach ([[], $ordered] as $extra) {
+            $cmd = $this->generate([
+                'source_image_ids' => [$c, $a],
+                'source_image_targets' => ['media:only_library', 'images'],
+            ] + $extra, [
+                'media_b' => [$this->upload('b0')],
+                'media_a' => [$this->upload('a0')],
+                'images' => [$this->upload('f0')],
+            ]);
+
+            $zones = array_values(array_filter(
+                array_keys($cmd->params),
+                static fn(string $key): bool => $key === 'images' || str_starts_with($key, 'media_')
+            ));
+            self::assertSame(['images', 'media_b', 'media_a', 'media_only_library'], $zones);
+        }
+    }
+
+    /**
+     * The project style logo is one more `source_image_ids[]` aimed at images
+     * (imagine.js): an order for that zone must list it.
+     */
+    public function testTheProjectStyleLogoMustBeListedInTheOrder(): void
+    {
+        $a = $this->libraryImage('A');
+        $logo = $this->libraryImage('LOGO');
+        $payload = [
+            'source_image_ids' => [$a, $logo],
+            'source_image_targets' => ['images', 'images'],
+        ];
+        $files = ['images' => [$this->upload('f0')]];
+
+        $cmd = $this->generate($payload + [
+            'reference_order' => ['images:file:0', 'images:library:0', 'images:library:1'],
+        ], $files);
+        self::assertSame(['f0', 'A', 'LOGO'], $this->labels($cmd->params['images']));
+
+        try {
+            $this->handler($this->neverDispatching())->handle($this->request(
+                ['model' => 'target-image'] + $payload + ['reference_order' => ['images:file:0', 'images:library:0']],
+                $files,
+            ));
+            self::fail('An order that leaves the logo out must be refused.');
+        } catch (UnprocessableEntityException $error) {
+            self::assertStringContainsString('must list every reference', $error->getMessage());
+        }
+    }
+
+    public function testALegacySourceImageIsNotPartOfTheOrder(): void
+    {
+        $legacy = $this->libraryImage('LEGACY');
+        $a = $this->libraryImage('A');
+
+        $cmd = $this->generate([
+            'source_image_id' => $legacy,
+            'source_image_ids' => [$a],
+            'source_image_targets' => ['images'],
+            'reference_order' => ['images:file:0', 'images:library:0'],
+        ], ['images' => [$this->upload('f0')]]);
+
+        self::assertSame($legacy, $cmd->params['source_image_id']);
+        self::assertSame(['f0', 'A'], $this->labels($cmd->params['images']));
+    }
+
     public function testAnOrderThatIsNotAListOfStringsIsRefused(): void
     {
         $dispatcher = $this->createMock(Dispatcher::class);
@@ -455,6 +601,14 @@ final class ImagesApiReferenceOrderTest extends TestCase
         self::assertCount(1, $sent, 'the command reaches the dispatcher');
 
         return $sent[0];
+    }
+
+    private function neverDispatching(): Dispatcher
+    {
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+
+        return $dispatcher;
     }
 
     private function handler(Dispatcher $dispatcher): ImagesApi
