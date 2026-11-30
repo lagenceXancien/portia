@@ -26,6 +26,7 @@ echo json_encode([
     'details' => $twig->render('snippets/details.twig', ['ref' => 'preview', 'insights' => '/snippets/details/imagine.twig']),
     'libraryMenu' => $twig->render('snippets/library/media-menu.twig', []),
     'chatCard' => $twig->render('snippets/cards/media.twig', []),
+    'chatMessage' => $twig->render('snippets/cards/message.twig', ['ref' => 'message']),
 ]);
 `;
 
@@ -303,5 +304,57 @@ describe('the media card in the chat', () => {
         const link = [...root.querySelectorAll('a')].find((a) => a.querySelector('.ti-download'));
         expect(link.getAttribute('href')).toBe('https://cdn.test/1d43335a.mp4');
         expect(link.getAttribute('download')).toBe('Chien sur la plage');
+    });
+});
+
+/**
+ * The card above is drawn from what message.twig builds out of the tool result
+ * and the message's items. That building is the real `groups` getter of the
+ * rendered message, evaluated as Alpine would, then drawn by media.twig.
+ */
+describe('the chat message that builds the media card', () => {
+    /** Every element of the rendered markup, template contents included. */
+    const deep = (node) => [node, ...[...(node.content ?? node).children].flatMap(deep)];
+
+    const groupsOf = (message) => {
+        const holder = document.createElement('div');
+        holder.innerHTML = html.chatMessage;
+        const scope = deep(holder).find((el) => (el.getAttribute?.('x-data') || '').includes('get groups()'));
+        expect(scope, 'message.twig no longer holds the groups getter').toBeTruthy();
+
+        // eslint-disable-next-line no-new-func
+        const data = new Function('message', 'isApprovalTool', 'getConnectorView', `return (${scope.getAttribute('x-data')});`)(
+            message, () => false, () => null,
+        );
+
+        return data.groups;
+    };
+
+    const turn = (items) => ({
+        id: 'm', role: 'assistant', isProcessing: false,
+        parts: [{ id: 'p', type: 'tool', name: 'generate_video', result: JSON.stringify({ id: VIDEO, title: 'Chien sur la plage', url: 'https://cdn.test/old.mp4' }) }],
+        items,
+    });
+
+    it('gives the card the route and the name of its finished creation', async () => {
+        const finished = video();
+        const [card] = groupsOf(turn([finished])).find((g) => g.type === 'media').cards;
+
+        expect(card.download_url).toBe(finished.output_file.download_url);
+        expect(card.download_name).toBe('Mon-Espace_Chien-sur-la-plage_2026-11-11.mp4');
+
+        const root = await mount(html.chatCard, { card, montageFrom() {} });
+        const link = [...root.querySelectorAll('a')].find((a) => a.querySelector('.ti-download'));
+        expect(link.getAttribute('href')).toBe(finished.output_file.download_url);
+        expect(link.getAttribute('download')).toBe('Mon-Espace_Chien-sur-la-plage_2026-11-11.mp4');
+    });
+
+    it('leaves a creation without a route on its stored file', async () => {
+        const [card] = groupsOf(turn([video(false)])).find((g) => g.type === 'media').cards;
+
+        expect(card.download_url).toBeUndefined();
+        const root = await mount(html.chatCard, { card, montageFrom() {} });
+        const link = [...root.querySelectorAll('a')].find((a) => a.querySelector('.ti-download'));
+        expect(link.getAttribute('href')).toBe('https://cdn.test/1d43335a.mp4');
     });
 });
