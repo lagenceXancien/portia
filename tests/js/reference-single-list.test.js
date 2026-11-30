@@ -502,6 +502,19 @@ describe('the brush paints on the first reference of the list', () => {
         expect(cardNames(host)).toEqual(['n', 'g']);
         expect(nameOf(studio.editSource().url)).toBe('n');
     });
+
+    it('in another zone than the main one, the brush follows that zone\'s list too', async () => {
+        const { host, studio } = await mount({ 'media:image': 3 });
+        await play(host, studio, [['library', 'media:image', 'M1'], ['file', 'media:image', 'g']]);
+
+        expect(cardNames(host)).toEqual(['M1', 'g']);
+        expect(nameOf(studio.editSource().url)).toBe('M1');
+
+        await play(host, studio, [['remove', 0], ['library', 'media:image', 'M2']]);
+
+        expect(cardNames(host)).toEqual(['g', 'M2']);
+        expect(nameOf(studio.editSource().url)).toBe('g');
+    });
 });
 
 describe('a request the server would refuse never leaves', () => {
