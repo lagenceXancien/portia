@@ -209,14 +209,26 @@ final class MissionPreparations
 
     private function conversationContext(\Ai\Domain\Entities\ConversationEntity $conversation): string
     {
+        $last = $conversation->getLastMessage();
+        if ($last === null) {
+            return '';
+        }
+
+        $walker = new \Ai\Application\Services\Context\ConversationBranchWalker();
+        $walk = $walker->walk($last, $conversation->getCompactionSnapshots());
+
         $parts = [];
-        // getMessages() est un générateur : il faut le matérialiser pour en garder la fin.
-        foreach (array_slice(iterator_to_array($conversation->getMessages(), false), -30) as $message) {
+        if ($walk->checkpoint !== null && trim($walk->checkpoint->summaryText) !== '') {
+            $parts[] = "Résumé de la partie antérieure de la conversation :\n" . trim($walk->checkpoint->summaryText);
+        }
+
+        foreach (array_slice($walk->messagesAfterCheckpoint, -30) as $message) {
             $text = trim((string) ($message->getText() ?? ''));
             if ($text === '') { continue; }
             $role = $message->getRole() === \Ai\Domain\ValueObjects\MessageRole::USER ? 'Utilisateur' : 'Assistant';
             $parts[] = $role . ' : ' . $text;
         }
-        return mb_substr(implode("\n", $parts), -12000);
+
+        return mb_substr(implode("\n\n", $parts), -16000);
     }
 }
