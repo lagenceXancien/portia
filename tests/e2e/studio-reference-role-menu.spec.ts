@@ -352,24 +352,32 @@ async function tagsRolesAndCitedHeld(page, shot: string) {
     const chevron = await cards.nth(0).evaluate((card) => {
         const mark = card.querySelector('[data-reference-role-trigger] i')!;
         const band = card.querySelector<HTMLElement>('[data-reference-held]')!;
-        const words = document.createRange();
-        words.selectNodeContents(band);
         const at = mark.getBoundingClientRect();
         const found = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2);
-        // The French words of the band, « Non envoyée », still fit beside the chevron.
+        // The words of the band, in English and in French (« Non envoyée »), whole and clear of the chevron.
         const before = band.textContent;
-        band.textContent = 'Non envoyée';
-        const frenchFits = band.scrollWidth <= band.clientWidth;
+        const room = (text: string) => {
+            band.textContent = text;
+            const words = document.createRange();
+            words.selectNodeContents(band);
+            const right = words.getBoundingClientRect().right;
+
+            return right <= at.left && band.scrollWidth <= band.clientWidth
+                ? 'clear'
+                : `cut or under the chevron: words end at ${right.toFixed(1)}, chevron starts at ${at.left.toFixed(1)}, ${band.scrollWidth}/${band.clientWidth}px`;
+        };
+        const english = room('Not sent');
+        const french = room('Non envoyée');
         band.textContent = before;
 
         return {
             color: getComputedStyle(mark).color,
             onTop: !!found && card.querySelector('[data-reference-role-trigger]')!.contains(found),
-            clear: words.getBoundingClientRect().right <= at.left,
-            frenchFits,
+            english,
+            french,
         };
     });
-    expect(chevron).toEqual({ color: 'rgb(0, 0, 0)', onTop: true, clear: true, frenchFits: true });
+    expect(chevron).toEqual({ color: 'rgb(0, 0, 0)', onTop: true, english: 'clear', french: 'clear' });
     if (shotsDir) {
         await page.locator('form:has([data-reference-card])').first().screenshot({ path: `${shotsDir}/d1-held-${shot}.png` });
     }

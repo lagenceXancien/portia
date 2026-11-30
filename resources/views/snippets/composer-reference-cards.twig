@@ -17,7 +17,8 @@
 	A held reference has « Not sent » written on its card, where its tag was, so a
 	touch screen reads it with no hover; the viewer then gives the reason. An image
 	held for its role keeps the chevron of its role menu, dark on the amber band
-	(D1, 30/11): that menu is where it gets its role back.
+	(D1, 30/11): that menu is where it gets its role back. Its words then leave the
+	chevron its room and may take two lines (« Non envoyée » is wider than the card).
 
 	A file dropped on a card replaces that reference in place, held or not, zone
 	full or not (#447): the card takes the drop, so the box around it does not add
@@ -67,7 +68,7 @@
 
 				{# A held reference: « Not sent » in place of its tag, outside the greyed picture so it stays legible on any image; the pointer goes through to the card. The reason is on the preview card and in the viewer; a screen reader gets it through the note (#268). #}
 				<template x-if="entry.item.held">
-					<span class="overflow-hidden absolute inset-x-0 bottom-0 py-0.5 font-semibold leading-tight text-center text-black whitespace-nowrap pointer-events-none text-[10px] bg-alert rounded-b-[11px]" :class="referenceRoleOptions(entry).length > 0 && 'pe-2.5'" role="note" :aria-label="referenceHeldReason(entry.slot, entry.item)" data-reference-held>{{ __('Not sent') }}</span>
+					<span class="overflow-hidden absolute inset-x-0 bottom-0 py-0.5 font-semibold leading-tight text-center text-black pointer-events-none text-[10px] bg-alert rounded-b-[11px]" :class="referenceRoleOptions(entry).length > 0 ? 'pe-2.5' : 'whitespace-nowrap'" role="note" :aria-label="referenceHeldReason(entry.slot, entry.item)" data-reference-held>{{ __('Not sent') }}</span>
 				</template>
 
 				{# The role of an image, where the model takes one (#443): the foot of the card opens the choice, the picture above it still opens the viewer. The menu is anchored to the whole card and leaves the scrolling row (x-anchored), so the row does not cut it. #}

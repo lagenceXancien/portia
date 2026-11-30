@@ -510,8 +510,9 @@ describe('what the server would refuse is settled on the screen', () => {
         expect(chevron.classList).not.toContain('text-transparent');
         expect(chevron.querySelector('i.ti-chevron-down')).not.toBeNull();
         expect(trigger(start).classList).toContain('text-white');
-        // The words leave the chevron its room, as a tag does on a sent card.
+        // The words leave the chevron its room, as a tag does on a sent card, on two lines if they need them.
         expect(held.querySelector('[data-reference-held]').classList).toContain('pe-2.5');
+        expect(held.querySelector('[data-reference-held]').classList).not.toContain('whitespace-nowrap');
         // Still a button that names its image and opens the menu.
         expect(chevron.getAttribute('aria-haspopup')).toBe('menu');
         expect(chevron.getAttribute('aria-label')).toBe('Image role: @Image1 · a.png');
