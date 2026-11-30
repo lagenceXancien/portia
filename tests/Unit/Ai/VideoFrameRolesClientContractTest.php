@@ -98,8 +98,10 @@ final class VideoFrameRolesClientContractTest extends TestCase
         }
 
         // What the cards said is what the provider got: no card says « Start » for an image sent elsewhere.
-        self::assertSame(in_array('Start', $cards, true), isset($body['image_url']));
-        self::assertSame(in_array('End', $cards, true), isset($body['end_image_url']));
+        // A start or end card shows its @tag, then its role: « @Image1 · Start ».
+        $roles = array_map(static fn (string $card): string => explode(' · ', $card)[1] ?? '', $cards);
+        self::assertSame(in_array('Start', $roles, true), isset($body['image_url']));
+        self::assertSame(in_array('End', $roles, true), isset($body['end_image_url']));
     }
 
     public static function requestsOfTheScreen(): iterable

@@ -4,7 +4,7 @@
         "images": ["a.png"],
         "prompt": "a cat",
         "choices": [],
-        "cards": ["Start"],
+        "cards": ["@Image1 · Start"],
         "fields": [["frame_type", "auto"], ["frames[]", "a.png"]],
         "endpoint": "/bytedance/seedance-2.5/image-to-video",
         "provider": {"image_url": "a.png"}
@@ -14,7 +14,7 @@
         "images": ["a.png", "b.png"],
         "prompt": "a cat",
         "choices": [],
-        "cards": ["Start", "End"],
+        "cards": ["@Image1 · Start", "@Image2 · End"],
         "fields": [["frame_type", "auto"], ["frames[]", "a.png"], ["frames[]", "b.png"]],
         "endpoint": "/bytedance/seedance-2.5/image-to-video",
         "provider": {"image_url": "a.png", "end_image_url": "b.png"}
@@ -64,7 +64,7 @@
         "images": ["a.png", "b.png"],
         "prompt": "a cat",
         "choices": [[1, "start"], [0, "end"]],
-        "cards": ["End", "Start"],
+        "cards": ["@Image1 · End", "@Image2 · Start"],
         "fields": [["frame_type", "auto"], ["frames[]", "a.png"], ["frames[]", "b.png"], ["frame_roles[]", "end"], ["frame_roles[]", "start"]],
         "endpoint": "/bytedance/seedance-2.5/image-to-video",
         "provider": {"image_url": "b.png", "end_image_url": "a.png"}
@@ -74,7 +74,7 @@
         "images": ["a.png", "b.png"],
         "prompt": "a cat",
         "choices": [[1, "reference"]],
-        "cards": ["Start", "Not sent"],
+        "cards": ["@Image1 · Start", "Not sent"],
         "fields": [["frame_type", "auto"], ["frames[]", "a.png"], ["frame_roles[]", "start"]],
         "endpoint": "/bytedance/seedance-2.5/image-to-video",
         "provider": {"image_url": "a.png"}
@@ -84,7 +84,7 @@
         "images": ["a.png", "b.png", "c.png"],
         "prompt": "a cat",
         "choices": [[1, "start"]],
-        "cards": ["Not sent", "Start", "Not sent"],
+        "cards": ["Not sent", "@Image2 · Start", "Not sent"],
         "fields": [["frame_type", "auto"], ["frames[]", "b.png"], ["frame_roles[]", "start"]],
         "endpoint": "/bytedance/seedance-2.5/image-to-video",
         "provider": {"image_url": "b.png"}
@@ -94,7 +94,7 @@
         "images": ["a.png", "b.png", "c.png"],
         "prompt": "a cat",
         "choices": [[2, "start"], [0, "end"]],
-        "cards": ["End", "Not sent", "Start"],
+        "cards": ["@Image1 · End", "Not sent", "@Image3 · Start"],
         "fields": [["frame_type", "auto"], ["frames[]", "a.png"], ["frames[]", "c.png"], ["frame_roles[]", "end"], ["frame_roles[]", "start"]],
         "endpoint": "/bytedance/seedance-2.5/image-to-video",
         "provider": {"image_url": "c.png", "end_image_url": "a.png"}
@@ -124,7 +124,7 @@
         "images": ["a.png", {"library": "0193a5f0-7c11-7000-8000-00000000b001", "picture": "b.png"}, "c.png"],
         "prompt": "a cat",
         "choices": [[1, "start"], [2, "end"]],
-        "cards": ["Not sent", "Start", "End"],
+        "cards": ["Not sent", "@Image2 · Start", "@Image3 · End"],
         "fields": [["frame_type", "auto"], ["frame_library_item_ids[]", "0193a5f0-7c11-7000-8000-00000000b001"], ["frame_library_item_positions[]", "0"], ["frames[]", "c.png"], ["frame_roles[]", "start"], ["frame_roles[]", "end"]],
         "endpoint": "/bytedance/seedance-2.5/image-to-video",
         "provider": {"image_url": "b.png", "end_image_url": "c.png"}
@@ -134,7 +134,7 @@
         "images": ["a.png", "c.png", {"library": "0193a5f0-7c11-7000-8000-00000000b001", "picture": "b.png"}],
         "prompt": "a cat",
         "choices": [[1, "start"], [2, "end"]],
-        "cards": ["Not sent", "Start", "End"],
+        "cards": ["Not sent", "@Image2 · Start", "@Image3 · End"],
         "fields": [["frame_type", "auto"], ["frame_library_item_ids[]", "0193a5f0-7c11-7000-8000-00000000b001"], ["frame_library_item_positions[]", "1"], ["frames[]", "c.png"], ["frame_roles[]", "start"], ["frame_roles[]", "end"]],
         "endpoint": "/bytedance/seedance-2.5/image-to-video",
         "provider": {"image_url": "c.png", "end_image_url": "b.png"}

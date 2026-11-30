@@ -163,12 +163,13 @@ const fixtureFrame = image => (typeof image === 'string' ? frames([image])[0] : 
 const libraryFrame = (id, title) => ({ source: 'library', resource: { id, title, output_file: { url: `/files/${id}.png` } } });
 
 const cards = host => [...host.querySelectorAll('[data-reference-card]')];
-/** What each card says at its foot: its tag, or « Not sent ». */
+/** What each card says at its foot: its tag, its tag and its role on two lines (« @Image1 · Start »), or « Not sent ». */
 const feet = host => cards(host).map(card => {
     const held = card.querySelector('[data-reference-held]');
     const tag = card.querySelector('[data-reference-tag]');
+    const lines = () => [...tag.children].filter(line => line.tagName !== 'TEMPLATE').map(line => line.textContent.trim());
 
-    return held ? held.textContent.trim() : (tag.style.display === 'none' ? null : tag.textContent.trim());
+    return held ? held.textContent.trim() : (tag.style.display === 'none' ? null : lines().join(' · '));
 });
 const trigger = card => card.querySelector('[data-reference-role-trigger]');
 const menu = card => card.querySelector('[data-reference-role-menu]');
@@ -300,7 +301,7 @@ describe('without a choice the card shows what the server deduces, and no role i
         studio.frameItems = frames(['a.png']);
         await settle();
 
-        expect(feet(host)).toEqual(['Start']);
+        expect(feet(host)).toEqual(['@Image1 · Start']);
         expect(checked(cards(host)[0])).toEqual(['start']);
 
         const body = await sent(studio);
@@ -314,8 +315,8 @@ describe('without a choice the card shows what the server deduces, and no role i
         studio.frameItems = frames(['a.png', 'b.png']);
         await settle();
 
-        expect(feet(host)).toEqual(['Start', 'End']);
-        expect(cards(host)[1].querySelector('button').getAttribute('aria-label')).toBe('End frame · b.png');
+        expect(feet(host)).toEqual(['@Image1 · Start', '@Image2 · End']);
+        expect(cards(host)[1].querySelector('button').getAttribute('aria-label')).toBe('@Image2 · End frame · b.png');
         expect((await sent(studio)).has('frame_roles[]')).toBe(false);
     });
 
@@ -348,6 +349,55 @@ describe('without a choice the card shows what the server deduces, and no role i
     });
 });
 
+// D2 (30/11): « Start » in place of @Image1 took away the tag a prompt cites. The card says both.
+describe('a start or end image keeps the @tag the prompt cites, its role on a second line', () => {
+    const lines = card => {
+        const foot = card.querySelector('[data-reference-tag]');
+
+        return [...foot.children].filter(line => line.tagName !== 'TEMPLATE').map(line => line.textContent.trim());
+    };
+
+    it('deduced: the two lines of each card, the tag first; the name of the card says both', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png']);
+        await settle();
+
+        expect(lines(cards(host)[0])).toEqual(['@Image1', 'Start']);
+        expect(lines(cards(host)[1])).toEqual(['@Image2', 'End']);
+        // Each line is cut with an ellipsis, never wraps out of the card.
+        for (const line of cards(host)[0].querySelectorAll('[data-reference-tag] > span')) {
+            expect(line.classList).toContain('truncate');
+        }
+        expect(cards(host)[0].querySelector('[data-reference-role-label]').textContent).toBe('Start');
+        expect(cards(host)[0].querySelector('button').getAttribute('aria-label')).toBe('@Image1 · Start frame · a.png');
+        expect(trigger(cards(host)[0]).getAttribute('aria-label')).toBe('Image role: @Image1 · Start frame · a.png');
+    });
+
+    it('chosen: the start keeps its tag; a reference has its tag alone', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png', 'c.png']);
+        await settle();
+        expect(cards(host).map(lines)).toEqual([['@Image1'], ['@Image2'], ['@Image3']]);
+
+        await choose(host, 2, 'start');
+        expect(lines(cards(host)[2])).toEqual(['@Image3', 'Start']);
+
+        await choose(host, 2, 'reference');
+        expect(cards(host).map(lines)).toEqual([['@Image1'], ['@Image2'], ['@Image3']]);
+        expect(host.querySelector('[data-reference-role-label]')).toBeNull();
+    });
+
+    it('the options pane says the same: the tag, then the role', async () => {
+        const { host, studio } = await mount(SEEDANCE, `<div data-options>${optionsHtml()}</div>`);
+        studio.frameItems = frames(['a.png', 'b.png']);
+        await settle();
+
+        const labels = [...host.querySelectorAll('[data-options] [data-reference-role-label]')];
+        expect(labels.map(label => label.textContent)).toEqual(['Start', 'End']);
+        expect(labels[0].parentElement.firstElementChild.textContent).toBe('@Image1');
+    });
+});
+
 describe('choosing a role changes the card and the request', () => {
     it('one image made a reference: the tag is its @tag and the request says « reference »', async () => {
         const { host, studio } = await mount();
@@ -372,10 +422,10 @@ describe('choosing a role changes the card and the request', () => {
 
         // « Start » on the 2nd: the 1st, which was the start, returns to « reference ».
         await choose(host, 1, 'start');
-        expect(feet(host)).toEqual(['Not sent', 'Start']);
+        expect(feet(host)).toEqual(['Not sent', '@Image2 · Start']);
 
         await choose(host, 0, 'end');
-        expect(feet(host)).toEqual(['End', 'Start']);
+        expect(feet(host)).toEqual(['@Image1 · End', '@Image2 · Start']);
 
         const body = await sent(studio);
         expect(names(body)).toEqual(['a.png', 'b.png']);
@@ -402,11 +452,11 @@ describe('what the server would refuse is settled on the screen', () => {
         await settle();
         await choose(host, 0, 'start');
         await choose(host, 2, 'end');
-        expect(feet(host)).toEqual(['Start', 'Not sent', 'End']);
+        expect(feet(host)).toEqual(['@Image1 · Start', 'Not sent', '@Image3 · End']);
 
         await choose(host, 1, 'start');
 
-        expect(feet(host)).toEqual(['Not sent', 'Start', 'End']);
+        expect(feet(host)).toEqual(['Not sent', '@Image2 · Start', '@Image3 · End']);
         expect(checked(cards(host)[0])).toEqual(['reference']);
 
         const body = await sent(studio);
@@ -423,7 +473,7 @@ describe('what the server would refuse is settled on the screen', () => {
 
         await choose(host, 2, 'end');
 
-        expect(feet(host)).toEqual(['Start', 'Not sent', 'End']);
+        expect(feet(host)).toEqual(['@Image1 · Start', 'Not sent', '@Image3 · End']);
         const body = await sent(studio);
         expect(names(body)).toEqual(['a.png', 'c.png']);
         expect(body.getAll('frame_roles[]')).toEqual(['start', 'end']);
@@ -436,7 +486,7 @@ describe('what the server would refuse is settled on the screen', () => {
 
         await choose(host, 1, 'start');
 
-        expect(feet(host)).toEqual(['Not sent', 'Start', 'Not sent']);
+        expect(feet(host)).toEqual(['Not sent', '@Image2 · Start', 'Not sent']);
         const held = cards(host)[0].querySelector('[data-reference-held]');
         expect(held.getAttribute('aria-label')).toBe(MIXED_IMAGES);
         expect(trigger(cards(host)[0])).not.toBeNull();
@@ -493,7 +543,7 @@ describe('what the server would refuse is settled on the screen', () => {
         // The start becomes a reference: the end is alone.
         await choose(host, 0, 'reference');
 
-        expect(feet(host)).toEqual(['Not sent', 'End']);
+        expect(feet(host)).toEqual(['Not sent', '@Image2 · End']);
         expect(studio.canSubmit()).toBe(false);
         expect(studio.submitBlockers()).toContain('An end image needs a start image.');
         expect(await sent(studio)).toBeNull();
@@ -512,7 +562,7 @@ describe('what the server would refuse is settled on the screen', () => {
 
         await choose(host, 0, 'start');
 
-        expect(feet(host)).toEqual(['Start', 'Not sent']);
+        expect(feet(host)).toEqual(['@Image1 · Start', 'Not sent']);
         expect(cards(host)[1].querySelector('[data-reference-held]').getAttribute('aria-label')).toBe(MIXED_MEDIA);
         let body = await sent(studio);
         expect(names(body)).toEqual(['a.png']);
@@ -594,7 +644,7 @@ describe('the roles follow the files that are really sent', () => {
         await choose(host, 1, 'start');
         await choose(host, 2, 'end');
 
-        expect(feet(host)).toEqual(['Not sent', 'Start', 'End']);
+        expect(feet(host)).toEqual(['Not sent', '@Image2 · Start', '@Image3 · End']);
         const body = await sent(studio);
         expect(body.getAll('frame_library_item_ids[]')).toEqual(['lib-1']);
         expect(body.getAll('frame_library_item_positions[]')).toEqual(['0']);
@@ -614,7 +664,7 @@ describe('the roles follow the files that are really sent', () => {
         cards(host)[1].dispatchEvent(drop);
         await settle();
 
-        expect(feet(host)).toEqual(['End', 'Start']);
+        expect(feet(host)).toEqual(['@Image1 · End', '@Image2 · Start']);
         const body = await sent(studio);
         expect(names(body)).toEqual(['a.png', 'new.png']);
         expect(body.getAll('frame_roles[]')).toEqual(['end', 'start']);
@@ -627,7 +677,7 @@ describe('a model without roles neither shows nor sends a role chosen on another
         studio.frameItems = frames(['a.png', 'b.png', 'c.png']);
         await settle();
         await choose(host, 1, 'start');
-        expect(feet(host)).toEqual(['Not sent', 'Start', 'Not sent']);
+        expect(feet(host)).toEqual(['Not sent', '@Image2 · Start', 'Not sent']);
 
         studio.selectModel(PLAIN);
         studio.prompt = 'a cat';
@@ -725,7 +775,7 @@ describe('the menu from the keyboard', () => {
         expect(isOpen(card)).toBe(false);
         expect(trigger(card).getAttribute('aria-expanded')).toBe('false');
         expect(document.activeElement).toBe(trigger(card));
-        expect(feet(host)).toEqual(['Start']);
+        expect(feet(host)).toEqual(['@Image1 · Start']);
         expect((await sent(studio)).has('frame_roles[]')).toBe(false);
     });
 
@@ -827,7 +877,7 @@ describe('the card keeps what it did', () => {
         await settle();
 
         expect(cards(host)).toHaveLength(1);
-        expect(feet(host)).toEqual(['End']);
+        expect(feet(host)).toEqual(['@Image1 · End']);
         expect(studio.canSubmit()).toBe(false);
     });
 });
@@ -877,7 +927,7 @@ describe('an image held for its role says why wherever it is shown, and still ta
         studio.frameItems = frames(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'].map(letter => `${letter}.png`));
         await settle();
         await choose(host, 0, 'start');
-        expect(feet(host)).toEqual(['Start', ...Array(8).fill('Not sent')]);
+        expect(feet(host)).toEqual(['@Image1 · Start', ...Array(8).fill('Not sent')]);
 
         studio.dropOnReferences({ dataTransfer: { files: [png('j.png')] } });
         await settle();
@@ -907,7 +957,7 @@ describe('an image held for its role says why wherever it is shown, and still ta
         studio.media = { reference_videos: Array.from({ length: 10 }, (_, index) => mp4(`clip-${index}.mp4`)) };
         await settle();
         await choose(host, 0, 'start');
-        expect(feet(host)).toEqual(['Start', ...Array(10).fill('Not sent')]);
+        expect(feet(host)).toEqual(['@Image1 · Start', ...Array(10).fill('Not sent')]);
 
         studio.dropOnReferences({ dataTransfer: { files: [mp4('one-more.mp4')] } });
         await settle();
@@ -945,7 +995,7 @@ describe('the choice stays what the user made', () => {
         studio.chooseFrameRole(past, 'start');
         await settle();
 
-        expect(feet(host)[0]).toBe('Start');
+        expect(feet(host)[0]).toBe('@Image1 · Start');
         const body = await sent(studio);
         expect(names(body)).toEqual(['a.png']);
         expect(body.getAll('frame_roles[]')).toEqual(['start']);

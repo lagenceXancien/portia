@@ -56,8 +56,13 @@
 						<span class="sr-only">{{ __('Video') }}</span>
 					</template>
 
-					{# What it is for: its position, its @tag or its role, over the foot of the picture. #}
-					<span class="absolute inset-x-0 bottom-0 px-1 pt-3 pb-0.5 text-[10px] font-medium leading-tight text-white truncate bg-linear-to-t from-black/70 to-transparent" x-show="!entry.item.held" :class="referenceRoleOptions(entry).length > 0 && 'pe-2.5'" x-text="referenceItemLabel(entry)" data-reference-tag></span>
+					{# What it is for: its position, its @tag or its role, over the foot of the picture. A start or end image (#443) keeps the @tag the prompt cites it by, its role on a second line (D2, 30/11). #}
+					<span class="flex absolute inset-x-0 bottom-0 flex-col px-1 pt-3 pb-0.5 text-[10px] font-medium leading-tight text-white bg-linear-to-t from-black/70 to-transparent" x-show="!entry.item.held" :class="referenceRoleOptions(entry).length > 0 && 'pe-2.5'" data-reference-tag>
+						<span class="truncate" x-text="referenceItemLabel(entry)"></span>
+						<template x-if="entry.item.roleLabel">
+							<span class="font-semibold truncate" x-text="entry.item.roleLabel" data-reference-role-label></span>
+						</template>
+					</span>
 				</button>
 
 				{# A held reference: « Not sent » in place of its tag, outside the greyed picture so it stays legible on any image; the pointer goes through to the card. The reason is on the preview card and in the viewer; a screen reader gets it through the note (#268). #}

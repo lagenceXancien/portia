@@ -7,8 +7,8 @@ import { expect, test } from '@playwright/test';
  * Seedance 2.5 (the model whose card lists roles), three images.
  *  - The foot of a card opens the menu; the menu is whole on the screen, over the
  *    row that scrolls, and a click reaches each of its lines.
- *  - « Start frame » on the 2nd: its tag says « Start », the two references are
- *    held (« Not sent »). From the keyboard, « End frame » on the 3rd.
+ *  - « Start frame » on the 2nd: its card says « @Image2 » and « Start », the two
+ *    references are held (« Not sent »). From the keyboard, « End frame » on the 3rd.
  *  - The request has the two images that leave and their roles, in step.
  *  - A click on the picture still opens the viewer; Escape closes the menu.
  *  - A model without roles: no menu, and no role in the request.
@@ -86,12 +86,13 @@ async function openSeedanceWith(page, names: string[]) {
     await expect.poll(() => page.evaluate(`${data}.prompt`)).toBe('A slow dolly in');
 }
 
-/** What each card says at its foot: its tag, or « Not sent ». */
+/** What each card says at its foot: its tag, its tag and its role on two lines (« @Image1 · Start »), or « Not sent ». */
 const feet = page => page.evaluate(() => [...document.querySelectorAll('form [data-reference-card]')].map((card) => {
     const held = card.querySelector('[data-reference-held]');
     const tag = card.querySelector<HTMLElement>('[data-reference-tag]');
+    const lines = () => [...tag!.children].filter(line => line.tagName !== 'TEMPLATE').map(line => line.textContent!.trim()).join(' · ');
 
-    return held ? held.textContent!.trim() : (tag && tag.offsetParent !== null ? tag.textContent!.trim() : null);
+    return held ? held.textContent!.trim() : (tag && tag.offsetParent !== null ? lines() : null);
 })) as Promise<Array<string | null>>;
 
 /**
@@ -164,7 +165,7 @@ test('Seedance 2.5: the role of an image is chosen on its card, by pointer and k
 
     await menu(1).locator('[data-reference-role-option="start"]').click();
     await expect(menu(1)).toBeHidden();
-    await expect.poll(() => feet(page)).toEqual(['Not sent', 'Start', 'Not sent']);
+    await expect.poll(() => feet(page)).toEqual(['Not sent', '@Image2 · Start', 'Not sent']);
     if (shotsDir) {
         await page.locator('form:has([data-reference-card])').first().screenshot({ path: `${shotsDir}/role-start-chosen-desktop-form.png` });
     }
@@ -174,7 +175,7 @@ test('Seedance 2.5: the role of an image is chosen on its card, by pointer and k
     await expect(menu(0)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(menu(0)).toBeHidden();
-    expect(await feet(page)).toEqual(['Not sent', 'Start', 'Not sent']);
+    expect(await feet(page)).toEqual(['Not sent', '@Image2 · Start', 'Not sent']);
 
     // The keyboard: Enter on the foot of the 3rd opens its menu, the arrows reach « End frame », Enter takes it.
     await trigger(2).focus();
@@ -185,7 +186,7 @@ test('Seedance 2.5: the role of an image is chosen on its card, by pointer and k
     await expect(menu(2).locator('[data-reference-role-option="end"]')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(menu(2)).toBeHidden();
-    await expect.poll(() => feet(page)).toEqual(['Not sent', 'Start', 'End']);
+    await expect.poll(() => feet(page)).toEqual(['Not sent', '@Image2 · Start', '@Image3 · End']);
     await expect(trigger(2)).toBeFocused();
 
     // The picture still opens the viewer, and no menu.
@@ -279,7 +280,7 @@ test.describe('on a phone', () => {
 
         await menu.locator('[data-reference-role-option="start"]').tap();
         await expect(menu).toBeHidden();
-        await expect.poll(() => feet(page)).toEqual(['Not sent', 'Not sent', 'Not sent', 'Not sent', 'Not sent', 'Start']);
+        await expect.poll(() => feet(page)).toEqual(['Not sent', 'Not sent', 'Not sent', 'Not sent', 'Not sent', '@Image6 · Start']);
         if (shotsDir) {
             await page.screenshot({ path: `${shotsDir}/role-start-chosen-phone.png` });
         }
@@ -291,7 +292,7 @@ test.describe('on a phone', () => {
         const first = cards.nth(0).locator('[data-reference-role-menu]');
         await expectMenuWholeAndOnTop(page, first);
         await first.locator('[data-reference-role-option="end"]').tap();
-        await expect.poll(() => feet(page)).toEqual(['End', 'Not sent', 'Not sent', 'Not sent', 'Not sent', 'Start']);
+        await expect.poll(() => feet(page)).toEqual(['@Image1 · End', 'Not sent', 'Not sent', 'Not sent', 'Not sent', '@Image6 · Start']);
 
         await page.evaluate(`${data}.submit(document.querySelector('form'))`);
         await expect.poll(() => sent.length).toBe(1);

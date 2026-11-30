@@ -1714,10 +1714,14 @@ export function modelParamBindings() {
         /**
          * "role · name" ("@image2 · logo.png", "Start frame · file.jpg"): the
          * name is what tells two references of one role apart (#450). With no
-         * name, or when the name is the role itself, the role alone.
+         * name, or when the name is the role itself, the role alone. An image
+         * whose card shows its @tag and its role (#443) says both:
+         * "@Image1 · Start frame · file.jpg".
          */
         referenceItemTitle(entry) {
-            const role = entry.item.positionTitle || this.referenceItemLabel(entry);
+            const role = entry.item.roleLabel
+                ? `${this.referenceItemLabel(entry)} · ${entry.item.positionTitle}`
+                : (entry.item.positionTitle || this.referenceItemLabel(entry));
             const name = String(entry.item.name || '').trim();
 
             return name && name !== role ? `${role} · ${name}` : role;

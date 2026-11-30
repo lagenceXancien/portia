@@ -937,10 +937,11 @@ export function videoView() {
                     item.positionLabel = positions[index]?.short || null;
                     item.positionTitle = positions[index]?.label || null;
 
-                    // The role of the image, chosen or deduced (#443), is its tag; a
-                    // reference keeps the @tag the prompt cites it by.
+                    // The role of a start or end image, chosen or deduced (#443), is said
+                    // under the @tag the prompt cites it by, which it keeps (D2, 30/11).
+                    item.roleLabel = null;
                     if (!item.held && (item.role === 'start' || item.role === 'end')) {
-                        item.positionLabel = item.role === 'start' ? p__('reference-role', 'Start') : p__('reference-role', 'End');
+                        item.roleLabel = item.role === 'start' ? p__('reference-role', 'Start') : p__('reference-role', 'End');
                         item.positionTitle = item.role === 'start' ? __('Start frame') : __('End frame');
                     }
                 });
