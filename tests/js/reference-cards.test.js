@@ -805,13 +805,14 @@ describe('a fade where cards are hidden beyond the edge', () => {
     });
 });
 
-describe('the « + » stays where it was', () => {
-    it('composer-attachments draws the « + » and its file fields, and no card', async () => {
+describe('the file fields stay where they were', () => {
+    // The « + » itself is studio-plus-menu.twig since #648 (tests/js/studio-plus-menu.test.js).
+    it('composer-attachments draws the file fields, and no « + », no card', async () => {
         const { host, studio } = await mount('imagine', imageServices(4), addHtml());
         studio.images = [png('a.png')];
         await settle();
 
-        expect(host.querySelector('.ti-plus')).not.toBeNull();
+        expect(host.querySelector('.ti-plus')).toBeNull();
         expect(host.querySelector('input[type="file"]')).not.toBeNull();
         expect(host.querySelector('[data-reference-card]')).toBeNull();
         // Nor the old pile: the reference is drawn nowhere in this block.
