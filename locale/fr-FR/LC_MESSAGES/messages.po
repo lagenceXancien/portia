@@ -51567,6 +51567,33 @@ msgstr "Nouveau projet dans l’équipe"
 msgid "This model accepts at most :max image(s); :sent were sent."
 msgstr "Ce modèle accepte au plus :max image(s) ; :sent ont été envoyées."
 
+msgid "An image role is start, end or reference."
+msgstr "Le rôle d’une image est départ (start), fin (end) ou référence (reference)."
+
+msgid "Send one role per image, in the order of the images."
+msgstr "Envoyez un rôle par image, dans l’ordre des images."
+
+msgid "The image roles must be a list, one per image."
+msgstr "Les rôles des images doivent former une liste, un par image."
+
+msgid "This model does not take a role for each image."
+msgstr "Ce modèle n’accepte pas de rôle pour chaque image."
+
+msgid "This model takes the image roles: :roles."
+msgstr "Ce modèle accepte les rôles d’image : :roles."
+
+msgid "Only one image can be the start and one the end."
+msgstr "Une seule image peut être l’image de départ et une seule l’image de fin."
+
+msgid "An end image needs a start image."
+msgstr "Une image de fin demande une image de départ."
+
+msgid "A start or end image can’t be combined with reference images: keep one or the other."
+msgstr "Une image de départ ou de fin ne se combine pas avec des images de référence : gardez l’un ou l’autre."
+
+msgid "A start or end image can’t be combined with reference videos or sounds: keep one or the other."
+msgstr "Une image de départ ou de fin ne se combine pas avec des vidéos ou des sons de référence : gardez l’un ou l’autre."
+
 msgid "This model takes :count image(s) at most: :left were left out."
 msgstr "Ce modèle accepte :count image(s) au plus : :left n’ont pas été reprises."
 
