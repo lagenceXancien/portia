@@ -457,6 +457,34 @@ describe('what the server would refuse is settled on the screen', () => {
     });
 });
 
+// The requests of tests/Fixtures/video-frame-roles-requests.json are the ones the
+// server half is fed in tests/Unit/Ai/VideoFrameRolesClientContractTest.php: what
+// the screen writes here is what VideoApi and VideoService read there.
+describe('the request of the screen is the one the server is tested with', () => {
+    const contract = JSON.parse(read('tests/Fixtures/video-frame-roles-requests.json'));
+
+    it.each(contract.map(entry => [entry.name, entry]))('%s', async (_name, entry) => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(entry.images);
+        studio.prompt = entry.prompt;
+        await settle();
+
+        for (const [index, role] of entry.choices) {
+            await choose(host, index, role);
+        }
+
+        expect(feet(host)).toEqual(entry.cards);
+
+        const body = await sent(studio);
+        const fields = [...body.entries()]
+            .filter(([field]) => field.startsWith('frame'))
+            .map(([field, value]) => [field, value instanceof File ? value.name : String(value)]);
+
+        expect(fields).toEqual(entry.fields);
+        expect(body.get('prompt')).toBe(entry.prompt);
+    });
+});
+
 describe('the roles follow the files that are really sent', () => {
     it('an image past the limit has no role in the request', async () => {
         const { host, studio } = await mount();

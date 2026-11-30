@@ -1,0 +1,112 @@
+[
+    {
+        "name": "one image, nothing chosen: the start frame, deduced",
+        "images": ["a.png"],
+        "prompt": "a cat",
+        "choices": [],
+        "cards": ["Start"],
+        "fields": [["frame_type", "auto"], ["frames[]", "a.png"]],
+        "endpoint": "/bytedance/seedance-2.5/image-to-video",
+        "provider": {"image_url": "a.png"}
+    },
+    {
+        "name": "two images, nothing chosen: the start and the end, deduced",
+        "images": ["a.png", "b.png"],
+        "prompt": "a cat",
+        "choices": [],
+        "cards": ["Start", "End"],
+        "fields": [["frame_type", "auto"], ["frames[]", "a.png"], ["frames[]", "b.png"]],
+        "endpoint": "/bytedance/seedance-2.5/image-to-video",
+        "provider": {"image_url": "a.png", "end_image_url": "b.png"}
+    },
+    {
+        "name": "three images, nothing chosen: references, deduced",
+        "images": ["a.png", "b.png", "c.png"],
+        "prompt": "a cat",
+        "choices": [],
+        "cards": ["@Image1", "@Image2", "@Image3"],
+        "fields": [["frame_type", "auto"], ["frames[]", "a.png"], ["frames[]", "b.png"], ["frames[]", "c.png"]],
+        "endpoint": "/bytedance/seedance-2.5/reference-to-video",
+        "provider": {"image_urls": ["a.png", "b.png", "c.png"]}
+    },
+    {
+        "name": "two images the prompt cites, nothing chosen: references, deduced",
+        "images": ["a.png", "b.png"],
+        "prompt": "the cat of @image1 in the street of @image2",
+        "choices": [],
+        "cards": ["@Image1", "@Image2"],
+        "fields": [["frame_type", "auto"], ["frames[]", "a.png"], ["frames[]", "b.png"]],
+        "endpoint": "/bytedance/seedance-2.5/reference-to-video",
+        "provider": {"image_urls": ["a.png", "b.png"]}
+    },
+    {
+        "name": "one image made a reference",
+        "images": ["a.png"],
+        "prompt": "a cat",
+        "choices": [[0, "reference"]],
+        "cards": ["@Image1"],
+        "fields": [["frame_type", "auto"], ["frames[]", "a.png"], ["frame_roles[]", "reference"]],
+        "endpoint": "/bytedance/seedance-2.5/reference-to-video",
+        "provider": {"image_urls": ["a.png"]}
+    },
+    {
+        "name": "two images made references",
+        "images": ["a.png", "b.png"],
+        "prompt": "a cat",
+        "choices": [[0, "reference"], [1, "reference"]],
+        "cards": ["@Image1", "@Image2"],
+        "fields": [["frame_type", "auto"], ["frames[]", "a.png"], ["frames[]", "b.png"], ["frame_roles[]", "reference"], ["frame_roles[]", "reference"]],
+        "endpoint": "/bytedance/seedance-2.5/reference-to-video",
+        "provider": {"image_urls": ["a.png", "b.png"]}
+    },
+    {
+        "name": "two images swapped: the second is the start, the first the end",
+        "images": ["a.png", "b.png"],
+        "prompt": "a cat",
+        "choices": [[1, "start"], [0, "end"]],
+        "cards": ["End", "Start"],
+        "fields": [["frame_type", "auto"], ["frames[]", "a.png"], ["frames[]", "b.png"], ["frame_roles[]", "end"], ["frame_roles[]", "start"]],
+        "endpoint": "/bytedance/seedance-2.5/image-to-video",
+        "provider": {"image_url": "b.png", "end_image_url": "a.png"}
+    },
+    {
+        "name": "the first of two kept as the start alone: the other is held back",
+        "images": ["a.png", "b.png"],
+        "prompt": "a cat",
+        "choices": [[1, "reference"]],
+        "cards": ["Start", "Not sent"],
+        "fields": [["frame_type", "auto"], ["frames[]", "a.png"], ["frame_roles[]", "start"]],
+        "endpoint": "/bytedance/seedance-2.5/image-to-video",
+        "provider": {"image_url": "a.png"}
+    },
+    {
+        "name": "one of three made the start: the two references are held back",
+        "images": ["a.png", "b.png", "c.png"],
+        "prompt": "a cat",
+        "choices": [[1, "start"]],
+        "cards": ["Not sent", "Start", "Not sent"],
+        "fields": [["frame_type", "auto"], ["frames[]", "b.png"], ["frame_roles[]", "start"]],
+        "endpoint": "/bytedance/seedance-2.5/image-to-video",
+        "provider": {"image_url": "b.png"}
+    },
+    {
+        "name": "the last of three the start, the first the end: the middle one is held back",
+        "images": ["a.png", "b.png", "c.png"],
+        "prompt": "a cat",
+        "choices": [[2, "start"], [0, "end"]],
+        "cards": ["End", "Not sent", "Start"],
+        "fields": [["frame_type", "auto"], ["frames[]", "a.png"], ["frames[]", "c.png"], ["frame_roles[]", "end"], ["frame_roles[]", "start"]],
+        "endpoint": "/bytedance/seedance-2.5/image-to-video",
+        "provider": {"image_url": "c.png", "end_image_url": "a.png"}
+    },
+    {
+        "name": "a start chosen then given back: every image leaves as a reference",
+        "images": ["a.png", "b.png", "c.png"],
+        "prompt": "a cat",
+        "choices": [[0, "start"], [0, "reference"]],
+        "cards": ["@Image1", "@Image2", "@Image3"],
+        "fields": [["frame_type", "auto"], ["frames[]", "a.png"], ["frames[]", "b.png"], ["frames[]", "c.png"], ["frame_roles[]", "reference"], ["frame_roles[]", "reference"], ["frame_roles[]", "reference"]],
+        "endpoint": "/bytedance/seedance-2.5/reference-to-video",
+        "provider": {"image_urls": ["a.png", "b.png", "c.png"]}
+    }
+]
