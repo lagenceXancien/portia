@@ -1646,10 +1646,23 @@ export function imagineView() {
          * driven by describing the object in words.
          */
         editSource() {
-            const librarySource = this.sourceImage
-                || this.libraryReferenceItems('images')[0]
-                || Object.values(this.libraryReferences).flat()[0]
-                || null;
+            let librarySource = this.sourceImage || null;
+            let file = null;
+
+            if (!librarySource) {
+                const zone = (this.libraryReferences.images || []).length > 0
+                    ? 'images'
+                    : Object.keys(this.libraryReferences).find(key => this.libraryReferences[key].length > 0);
+                // A zone is one list (#447): its first reference is the first the
+                // model gets, a Library pick or a file, and the brush paints on it.
+                const first = zone ? this.referenceZones()[zone][0] : null;
+
+                if (first?.source === 'file') {
+                    file = first.file;
+                } else {
+                    librarySource = first || null;
+                }
+            }
 
             if (librarySource?.url) {
                 return {
@@ -1661,7 +1674,7 @@ export function imagineView() {
                 };
             }
 
-            const file = this.firstAttachedImageFile();
+            file = file || this.firstAttachedImageFile();
             if (!file) {
                 return null;
             }
@@ -1676,8 +1689,11 @@ export function imagineView() {
         },
 
         firstAttachedImageFile() {
+            // The first file shown, which is the first file sent (#447).
+            const shown = zone => (this.referenceZones()[zone] || []).find(item => item.source === 'file')?.file || null;
+
             if (this.images.length > 0) {
-                return this.images[0];
+                return shown('images');
             }
 
             for (const input of this.activeMediaInputs()) {
@@ -1685,9 +1701,8 @@ export function imagineView() {
                     continue;
                 }
 
-                const files = this.mediaInputFiles(input);
-                if (files.length > 0) {
-                    return files[0];
+                if (this.mediaInputFiles(input).length > 0) {
+                    return shown(`media:${input.key}`);
                 }
             }
 

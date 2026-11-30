@@ -448,6 +448,62 @@ describe('what leaves by another way stays out of the order', () => {
     });
 });
 
+describe('the brush paints on the first reference of the list', () => {
+    // The model gets the list in the order shown, and a painted area goes with
+    // its first image: the brush must show that one, not the first Library pick.
+    const first = async (host, studio) => {
+        const [request] = await generate(studio);
+        const sent = request.find(([key]) => key === 'images[]' || key === 'source_image_ids[]');
+
+        return { card: cardNames(host)[0], sent: sent[1], brush: nameOf(studio.editSource().url), origin: studio.editSource().origin };
+    };
+
+    it('a file added before a Library image: the brush shows the file', async () => {
+        const { host, studio } = await mount({ images: 4 });
+        await play(host, studio, [['file', 'images', 'a'], ['library', 'images', 'L1']]);
+
+        expect(await first(host, studio)).toEqual({ card: 'a', sent: 'a', brush: 'a', origin: 'file' });
+    });
+
+    it('a Library image added before a file: the brush shows the Library image, as before', async () => {
+        const { host, studio } = await mount({ images: 4 });
+        await play(host, studio, [['library', 'images', 'L1'], ['file', 'images', 'a']]);
+
+        expect(await first(host, studio)).toEqual({ card: 'L1', sent: 'L1', brush: 'L1', origin: 'library' });
+    });
+
+    it('a Library image put on the first file: the brush shows it, not the pick that was there before', async () => {
+        const { host, studio } = await mount({ images: 4 });
+        await play(host, studio, [['file', 'images', 'a'], ['library', 'images', 'L1'], ['replace_with_library', 0, 'L2']]);
+
+        expect(await first(host, studio)).toEqual({ card: 'L2', sent: 'L2', brush: 'L2', origin: 'library' });
+    });
+
+    it('a file dropped on the first Library image: the brush shows it, and it is the file a brush model is given', async () => {
+        const { host, studio } = await mount({ images: 4 });
+        await play(host, studio, [['library', 'images', 'L1'], ['file', 'images', 'a'], ['replace_with_file', 0, 'n']]);
+
+        expect(await first(host, studio)).toEqual({ card: 'n', sent: 'n', brush: 'n', origin: 'file' });
+        expect(studio.firstAttachedImageFile()).toBe(png('n'));
+    });
+
+    it('a model that takes one image: the brush shows the one sent, not the Library image kept for another model', async () => {
+        const { host, studio } = await mount({ images: 4 });
+        await play(host, studio, [['file', 'images', 'a'], ['library', 'images', 'L1'], ['limits', { images: 1 }]]);
+
+        expect(heldCards(host)).toEqual(['L1']);
+        expect(await first(host, studio)).toEqual({ card: 'a', sent: 'a', brush: 'a', origin: 'file' });
+    });
+
+    it('files only in another zone than the main one: the brush shows the first one shown there', async () => {
+        const { host, studio } = await mount({ 'media:image': 3 });
+        await play(host, studio, [['library', 'media:image', 'M1'], ['file', 'media:image', 'g'], ['replace_with_file', 0, 'n']]);
+
+        expect(cardNames(host)).toEqual(['n', 'g']);
+        expect(nameOf(studio.editSource().url)).toBe('n');
+    });
+});
+
 describe('a request the server would refuse never leaves', () => {
     const mixed = async count => {
         const { host, studio } = await mount({ images: 80 });
