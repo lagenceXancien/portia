@@ -141,7 +141,8 @@ class CompletionService extends AbstractBaseService implements
                     'role' => 'user',
                     'content' => $input,
                 ]
-            ]
+            ],
+            'max_tokens' => max(1, $maxTokens),
         ];
 
         $body = $this->helper->prepareChatCompletionsBody(
@@ -155,8 +156,12 @@ class CompletionService extends AbstractBaseService implements
         $data = json_decode($resp->getBody()->getContents());
         $usage = $this->helper->findUsageObject($data);
 
+        $inputTokens = $usage
+            ? $this->helper->billableInputTokens($usage, $body['model'] ?? '')
+            : 0;
+
         $inputCost = $this->calc->calculate(
-            $usage->prompt_tokens ?? 0,
+            $inputTokens,
             $model,
             CostCalculator::INPUT
         );

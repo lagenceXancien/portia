@@ -14,6 +14,7 @@ export const MEMORY_MAX_LENGTH = 2000;
 export function memoriesView() {
     Alpine.data('memoryEditor', () => ({
         draft: '',
+        kind: 'fact',
         editing: null,
         isSaving: false,
         error: null,
@@ -51,6 +52,7 @@ export function memoriesView() {
         openNew() {
             this.editing = null;
             this.draft = '';
+            this.kind = 'fact';
             this.error = null;
             window.modal.open('memory-editor-modal');
         },
@@ -58,6 +60,7 @@ export function memoriesView() {
         openEdit(memory) {
             this.editing = memory;
             this.draft = memory.content || '';
+            this.kind = memory.kind || 'fact';
             this.error = null;
             window.modal.open('memory-editor-modal');
         },
@@ -71,9 +74,10 @@ export function memoriesView() {
             this.error = null;
 
             const content = this.draft.trim();
+            const kind = this.kind || 'fact';
             const request = this.editing
-                ? api.post(`/library/${this.editing.id}`, { content })
-                : api.post('/library/memories', { content });
+                ? api.post(`/library/${this.editing.id}`, { content, kind })
+                : api.post('/library/memories', { content, kind });
 
             request
                 .then((response) => response.json())
