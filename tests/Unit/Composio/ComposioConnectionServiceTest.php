@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Composio;
 
+use Composio\Application\ComposioAuthConfigRequiredException;
 use Composio\Application\ComposioConnectionService;
 use Composio\Application\ComposioToolkits;
 use Composio\Domain\Entities\ComposioConnectionEntity;
@@ -247,6 +248,96 @@ final class ComposioConnectionServiceTest extends TestCase
         $this->assertSame([], $this->calls);
     }
 
+    public function testOpenAllModeResolvesManagedAuthConfigOnDemandWhenStarting(): void
+    {
+        $service = $this->service(
+            [
+                'GET /api/v3.1/auth_configs' => [200, ['items' => []]],
+                'POST /api/v3/auth_configs' => [200, ['auth_config' => ['id' => 'ac_managed_notion']]],
+                'POST /api/v3.1/connected_accounts/link' => [200, [
+                    'redirect_url' => 'https://auth.composio.dev/s/notion',
+                    'id' => 'ca_notion',
+                ]],
+            ],
+            toolkits: [],
+            apiKey: 'ak_live',
+        );
+
+        $url = $service->start($this->user(), $this->workspace(), 'notion', 'https://app.test/retour');
+
+        self::assertSame('https://auth.composio.dev/s/notion', $url);
+        self::assertSame([
+            'GET /api/v3.1/auth_configs',
+            'POST /api/v3/auth_configs',
+            'POST /api/v3.1/connected_accounts/link',
+        ], $this->calls);
+        self::assertCount(1, $this->stored);
+        self::assertSame('notion', $this->stored[0]->getToolkit());
+    }
+
+    public function testActiveConnectionIsPreservedIfAuthConfigResolutionFails(): void
+    {
+        $existing = new ComposioConnectionEntity($this->workspace(), $this->user(), 'custom_app');
+        $existing->activate('ca_live_custom');
+        $this->stored = [$existing];
+
+        $service = $this->service(
+            [
+                'GET /api/v3.1/auth_configs' => [200, ['items' => []]],
+                'POST /api/v3/auth_configs' => [422, ['error' => ['message' => 'Custom OAuth required']]],
+            ],
+            toolkits: [],
+            apiKey: 'ak_live',
+        );
+
+        try {
+            $service->start($this->user(), $this->workspace(), 'custom_app', 'https://app.test/retour');
+            self::fail('Expected ComposioAuthConfigRequiredException.');
+        } catch (ComposioAuthConfigRequiredException) {
+            self::assertNotContains('DELETE /api/v3.1/connected_accounts/ca_live_custom', $this->calls);
+            self::assertCount(1, $this->stored);
+            self::assertTrue($this->stored[0]->isUsable());
+        }
+    }
+
+    public function testOpenAllModeOverviewIncludesConnectedAppsAndSuggestionsFallBackToCatalogue(): void
+    {
+        $existing = new ComposioConnectionEntity($this->workspace(), $this->user(), 'notion');
+        $existing->activate('ca_notion');
+        $this->stored = [$existing];
+
+        $service = $this->service(
+            [
+                'GET /api/v3.1/toolkits/notion' => [200, [
+                    'name' => 'Notion',
+                    'meta' => ['description' => 'Docs & wikis', 'logo' => 'https://logos.composio.dev/api/notion'],
+                ]],
+                'GET /api/v3.1/toolkits' => [200, [
+                    'items' => [
+                        ['slug' => 'notion', 'name' => 'Notion', 'no_auth' => false, 'meta' => []],
+                        ['slug' => 'blocked', 'name' => 'Blocked', 'no_auth' => false, 'meta' => []],
+                        ['slug' => 'public_only', 'name' => 'Public', 'no_auth' => true, 'meta' => []],
+                        ['slug' => 'gmail', 'name' => 'Gmail', 'no_auth' => false,
+                            'meta' => ['logo' => 'https://logos.composio.dev/api/gmail']],
+                        ['slug' => 'slack', 'name' => 'Slack', 'no_auth' => false, 'meta' => []],
+                    ],
+                ]],
+            ],
+            toolkits: ['blocked' => ['mode' => 'off']],
+            apiKey: 'ak_live',
+        );
+
+        $rows = $service->overview($this->user(), $this->workspace());
+        self::assertSame(['notion'], array_column($rows, 'slug'));
+        self::assertTrue($rows[0]['connected']);
+        self::assertTrue($rows[0]['configured']);
+        self::assertTrue($rows[0]['writes']);
+
+        $suggestions = $service->suggestions($this->user(), $this->workspace(), 2);
+        self::assertSame(['gmail', 'slack'], array_column($suggestions['items'], 'slug'));
+        self::assertTrue($suggestions['more']);
+    }
+
     /**
      * @param array<string,array{0:int,1:array<string,mixed>}> $script
      * @param array<string,mixed> $toolkits
@@ -254,12 +345,15 @@ final class ComposioConnectionServiceTest extends TestCase
     private function service(
         array $script,
         array $toolkits = ['gmail' => ['mode' => 'read', 'auth_config_id' => 'ac_gmail']],
+        ?string $apiKey = null,
     ): ComposioConnectionService {
+        $client = $this->client($script);
+
         return new ComposioConnectionService(
-            new ComposioAccounts($this->client($script)),
+            new ComposioAccounts($client),
             $this->repository(),
-            new ComposioToolkits($toolkits),
-            new ComposioToolkitDirectory($this->client([])),
+            new ComposioToolkits($toolkits, $apiKey),
+            new ComposioToolkitDirectory($client),
             $this->createMock(EntityManagerInterface::class),
         );
     }

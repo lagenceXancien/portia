@@ -32,6 +32,9 @@ class MemoryResource implements JsonSerializable
             'updated_at' => new DateTimeResource($memory->getUpdatedAt()),
             'content' => $memory->getContent(),
             'title' => $memory->getTitle(),
+            'kind' => $memory->getKind()->value,
+            'valid_until' => new DateTimeResource($memory->getValidUntil()),
+            'is_expired' => $memory->isExpired(),
             'is_pinned' => $memory->isPinned(),
             'user' => new UserResource($memory->getUser()),
         ];

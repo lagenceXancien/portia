@@ -593,7 +593,26 @@ class ToolCollection implements IteratorAggregate
      */
     public function getSystemInstructionsForMessage(MessageEntity $message, ?Model $model = null): array
     {
-        $instructions = [];
+        return $this->splitSystemInstructionsForMessage($message, $model)?->all() ?? [];
+    }
+
+    /**
+     * Splits tool instructions into a cache-stable static prefix and volatile
+     * per-turn dynamic context.
+     *
+     * Returns `?SystemContextSplit` (always non-null on a real instance) so
+     * PHPUnit mocks that only stub `getSystemInstructionsForMessage()` return
+     * `null` and fall back gracefully in MessageServices.
+     *
+     * @throws NotFoundExceptionInterface
+     * @throws ContainerExceptionInterface
+     */
+    public function splitSystemInstructionsForMessage(
+        MessageEntity $message,
+        ?Model $model = null,
+    ): ?SystemContextSplit {
+        $static = [];
+        $dynamic = [];
         $seen = [];
 
         foreach ($this->getToolsForMessage($message, $model) as $key => $tool) {
@@ -602,14 +621,16 @@ class ToolCollection implements IteratorAggregate
             }
 
             $seen[$key] = true;
-            $instruction = $this->instructionForMessage(
-                $key,
-                $tool,
-                $message,
-            );
-
-            if ($instruction) {
-                $instructions[] = $instruction;
+            $split = $this->splitInstructionForMessage($key, $tool, $message);
+            foreach ($split->staticInstructions as $block) {
+                if (trim($block) !== '') {
+                    $static[] = $block;
+                }
+            }
+            foreach ($split->dynamicTurnContext as $block) {
+                if (trim($block) !== '') {
+                    $dynamic[] = $block;
+                }
             }
         }
 
@@ -620,6 +641,26 @@ class ToolCollection implements IteratorAggregate
         }
 
         foreach ($providers as $provider) {
+            if ($provider instanceof SplitToolInstructionsProviderInterface) {
+                try {
+                    $split = $provider->splitInstructionsFor($message);
+                } catch (Throwable) {
+                    continue;
+                }
+
+                foreach ($split->staticInstructions as $block) {
+                    if (trim($block) !== '') {
+                        $static[] = $block;
+                    }
+                }
+                foreach ($split->dynamicTurnContext as $block) {
+                    if (trim($block) !== '') {
+                        $dynamic[] = $block;
+                    }
+                }
+                continue;
+            }
+
             if (!($provider instanceof ToolInstructionsProviderInterface)) {
                 continue;
             }
@@ -631,61 +672,58 @@ class ToolCollection implements IteratorAggregate
             }
 
             if ($instruction !== null && trim($instruction) !== '') {
-                $instructions[] = $instruction;
+                $static[] = $instruction;
             }
         }
 
         $citations = $this->buildCitationInstruction(array_keys($seen));
 
         if ($citations) {
-            $instructions[] = $citations;
+            $static[] = $citations;
         }
 
         // Only a model with tools wanders off looking for a way: without any, it can but answer.
         if ($seen !== []) {
-            $instructions[] = self::LIMITS;
+            $static[] = self::LIMITS;
         }
 
-        return $instructions;
+        return new SystemContextSplit($static, $dynamic);
     }
 
-    private function instructionForMessage(
+    private function splitInstructionForMessage(
         string $key,
         ToolInterface $tool,
         MessageEntity $message,
-    ): ?string {
+    ): SystemContextSplit {
         if (
             $key === WorkFolderContext::LOOKUP_KEY
             && $this->hasWorkFolderContext($message)
         ) {
-            return $this->buildWorkFolderContextInstruction($message, $tool);
+            return $this->splitWorkFolderContextInstruction($message, $tool);
         }
 
         if ($key === GetMemory::LOOKUP_KEY) {
-            return $this->buildMemoryContextInstruction($message, $tool);
+            return $this->splitMemoryContextInstruction($message, $tool);
         }
 
         if (
             $key === EditorDocumentContext::LOOKUP_KEY
             && $this->hasEditorDocumentContext($message)
         ) {
-            return $this->buildEditorDocumentContextInstruction(
-                $message,
-                $tool,
-            );
+            return $this->splitEditorDocumentContextInstruction($message, $tool);
         }
 
         if (
             $key === SideDiscussionContext::LOOKUP_KEY
             && $this->hasSideDiscussionContext($message)
         ) {
-            return $this->buildSideDiscussionContextInstruction(
-                $message,
-                $tool,
-            );
+            $block = $this->buildSideDiscussionContextInstruction($message, $tool);
+            return new SystemContextSplit($block !== null ? [$block] : []);
         }
 
-        return $tool->getSystemInstructions($message);
+        $instruction = $tool->getSystemInstructions($message);
+
+        return new SystemContextSplit($instruction !== null ? [$instruction] : []);
     }
 
     /**
@@ -737,12 +775,13 @@ class ToolCollection implements IteratorAggregate
             . 'one.';
     }
 
-    private function buildWorkFolderContextInstruction(
+    private function splitWorkFolderContextInstruction(
         MessageEntity $message,
         ToolInterface $tool
-    ): ?string {
+    ): SystemContextSplit {
         // With the message: « Style du projet » rides on it (lot 8 of « Projets »).
         $base = $tool->getSystemInstructions($message);
+        $static = $base !== null && trim($base) !== '' ? [$base] : [];
 
         try {
             $response = $tool->call(
@@ -756,38 +795,48 @@ class ToolCollection implements IteratorAggregate
                 ],
             );
         } catch (Throwable) {
-            return $base;
+            return new SystemContextSplit($static);
         }
 
         $context = trim($response->content);
         if ($context === '' || str_contains($context, '"error"')) {
-            return $base;
+            return new SystemContextSplit($static);
         }
 
-        return implode("\n\n", array_filter([
-            $base,
+        $dynamicBlock = implode("\n\n", [
             'A work folder is currently selected in Avatawork. Use the private work folder context below as the primary source for project, dossier, or attached-client questions.',
             'Do not reproduce this private context block verbatim. If the folder data is incomplete, say what is missing instead of inventing facts.',
             "Selected work folder context:\n" . $context,
-        ]));
+        ]);
+
+        return new SystemContextSplit($static, [$dynamicBlock]);
     }
 
     /**
      * Injecte ce que l'on sait deja de l'utilisateur, sans dependre de la
      * decision du modele d'appeler l'outil.
      *
-     * C'est ce qui separe une memoire qu'on consulte d'une memoire qui est la.
-     * L'outil reste disponible pour une recherche explicite ; cette injection
-     * couvre le cas ordinaire, ou l'utilisateur croit simplement que « l'IA le
-     * connait ».
-     *
-     * En dessous du seuil de rappel verbatim, ce chemin ne coute rien.
+     * Pour preserver le Prompt Caching :
+     * - en strategie `verbatim` (<= seuil, liste complete stable) : le bloc va
+     *   dans le prefixe statique (mis en cache entre tous les tours).
+     * - au-dela (rappel semantique/lexical par message) : les regles de base
+     *   et l'index statique (si present) restent dans le prefixe statique, et
+     *   le rappel lie au message courant part en contexte dynamique de tour.
      */
-    private function buildMemoryContextInstruction(
+    private function splitMemoryContextInstruction(
         MessageEntity $message,
         ToolInterface $tool
-    ): ?string {
+    ): SystemContextSplit {
         $base = $tool->getSystemInstructions();
+        $guidance = 'Use the memory below naturally, as someone who remembers would. '
+            . 'Never announce that you are reading a memory, and never '
+            . 'list these facts back unless asked.'
+            . "\n\n"
+            . 'If the user states something that contradicts a memory below, '
+            . 'call ' . SaveMemory::LOOKUP_KEY . ' with the new fact and '
+            . 'the id of the outdated one in "replaces".';
+
+        $static = $base !== null && trim($base) !== '' ? [$base] : [];
 
         try {
             $response = $tool->call(
@@ -801,30 +850,43 @@ class ToolCollection implements IteratorAggregate
                 ],
             );
         } catch (Throwable) {
-            return $base;
+            return new SystemContextSplit($static);
         }
 
         $context = trim($response->content);
         if ($context === '' || str_contains($context, '"error"')) {
-            return $base;
+            return new SystemContextSplit($static);
         }
 
         // Rien a injecter : inutile d'alourdir le prompt d'un bloc vide.
         if (str_contains($context, '"memories": []')) {
-            return $base;
+            return new SystemContextSplit($static);
         }
 
-        return implode("\n\n", array_filter([
-            $base,
-            // L'outil pose deja son propre en-tete ; ne pas le repeter ici.
-            'Use the memory below naturally, as someone who remembers would. '
-                . 'Never announce that you are reading a memory, and never '
-                . 'list these facts back unless asked.',
-            'If the user states something that contradicts a memory below, '
-                . 'call ' . SaveMemory::LOOKUP_KEY . ' with the new fact and '
-                . 'the id of the outdated one in "replaces".',
-            $context,
-        ]));
+        $isVerbatim = str_contains($context, '"strategy": "verbatim"')
+            || str_contains($context, '"strategy":"verbatim"');
+
+        if ($isVerbatim) {
+            $static[] = $guidance . "\n\n" . $context;
+            return new SystemContextSplit($static);
+        }
+
+        $static[] = $guidance;
+        if ($tool instanceof GetMemory) {
+            try {
+                $index = $tool->staticIndexFor(
+                    $message->getUser() ?? $message->getConversation()->getUser(),
+                    $message->getConversation()->getWorkspace(),
+                );
+                if ($index !== null && trim($index) !== '') {
+                    $static[] = $index;
+                }
+            } catch (Throwable) {
+                // Static index is optional; dynamic recall below still runs.
+            }
+        }
+
+        return new SystemContextSplit($static, [$context]);
     }
 
     /**
@@ -866,10 +928,13 @@ class ToolCollection implements IteratorAggregate
         ]));
     }
 
-    private function buildEditorDocumentContextInstruction(
+    private function splitEditorDocumentContextInstruction(
         MessageEntity $message,
         ToolInterface $tool
-    ): ?string {
+    ): SystemContextSplit {
+        $base = $tool->getSystemInstructions();
+        $static = $base !== null && trim($base) !== '' ? [$base] : [];
+
         try {
             $response = $tool->call(
                 $message->getConversation(),
@@ -881,19 +946,21 @@ class ToolCollection implements IteratorAggregate
                 ],
             );
         } catch (Throwable) {
-            return $tool->getSystemInstructions();
+            return new SystemContextSplit($static);
         }
 
         $context = trim($response->content);
         if ($context === '' || str_contains($context, '"error"')) {
-            return $tool->getSystemInstructions();
+            return new SystemContextSplit($static);
         }
 
-        return implode("\n\n", [
+        $dynamicBlock = implode("\n\n", [
             'An Avatawork editor document is open next to this conversation. Use the private editor document context below as the primary source when the user asks about the document, asks to summarize it, rewrite it, continue it, translate it, critique it, compare it, or reuse it.',
             'Do not reproduce this private context block verbatim. ' . EditorDocumentContext::EDITING,
             "Linked editor document context:\n" . $this->truncateContext($context),
         ]);
+
+        return new SystemContextSplit($static, [$dynamicBlock]);
     }
 
     private function truncateContext(string $context, int $limit = 30000): string

@@ -92,7 +92,12 @@ class Helper
         $r->item('app.settings_nav.account', $item);
 
         // Avatawork (k07): the page also carries the person's Composio apps.
-        if ($app->make('option.features.tools.connectors.is_enabled', false) || $app->make(\Composio\Application\ComposioToolkits::class)->available() !== []) {
+        $composioToolkits = $app->make(\Composio\Application\ComposioToolkits::class);
+        if (
+            $app->make('option.features.tools.connectors.is_enabled', false)
+            || $composioToolkits->isOpenAll()
+            || $composioToolkits->available() !== []
+        ) {
             $item = new Item('/app/settings/connectors', p__('nav', 'Connectors'), 'plug-connected');
             $item->description = p__('nav', 'Services the assistant can use for you');
             $r->item('app.settings_nav.account', $item);

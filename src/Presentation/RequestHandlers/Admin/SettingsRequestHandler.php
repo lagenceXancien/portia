@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Presentation\RequestHandlers\Admin;
 
+use Composio\Application\ComposioToolkits;
 use Composio\Infrastructure\Http\ComposioToolkitDirectory;
 use Ai\Domain\Embedding\VectorStoreInterface;
 use Billing\Infrastructure\Currency\RateProviderCollectionInterface;
@@ -76,6 +77,7 @@ class SettingsRequestHandler extends AbstractAdminViewRequestHandler implements
         private ?CoachReadinessMetrics $coachReadinessMetrics = null,
         private ?CoachRuntimeAssistantResolver $coachRuntimeAssistantResolver = null,
         private ?ComposioToolkitDirectory $composioDirectory = null,
+        private ?ComposioToolkits $composioPolicy = null,
     ) {
     }
 
@@ -155,6 +157,9 @@ class SettingsRequestHandler extends AbstractAdminViewRequestHandler implements
                 'kind',
             );
             $data['composio_activity'] = $this->composioActivity();
+            $data['composio_open_all'] = $this->composioPolicy?->isOpenAll() ?? false;
+            $data['composio_open_all_enabled'] = $this->composioPolicy?->isOpenAllEnabled() ?? true;
+            $data['composio_default_mode'] = $this->composioPolicy?->defaultMode() ?? 'write';
         }
 
         if ($name === 'features/coach' && $this->coachReadinessMetrics instanceof CoachReadinessMetrics) {

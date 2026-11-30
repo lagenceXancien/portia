@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Ai\Infrastructure\Services\Ollama;
 
+use Ai\Application\Services\Context\ModelContextBudget;
+use Ai\Application\Services\Context\TokenEstimator;
+use Ai\Application\Services\Context\WorkingContext;
+use Ai\Application\Services\Context\WorkingContextBuilder;
 use Ai\Domain\Completion\MessageServiceInterface;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\Entities\MessageEntity;
@@ -40,6 +44,8 @@ class MessageService implements MessageServiceInterface
     private array $models = [];
     private array $modelConfigs = [];
 
+    private WorkingContextBuilder $workingContext;
+
     public function __construct(
         private Client $client,
         private Gpt3Tokenizer $tokenizer,
@@ -49,7 +55,12 @@ class MessageService implements MessageServiceInterface
         private PersonalizationBuilder $personalization,
         private ModelRegistry $registry,
         private ?LoggerInterface $logger = null,
+        ?WorkingContextBuilder $workingContext = null,
     ) {
+        $this->workingContext = $workingContext ?? new WorkingContextBuilder(
+            budgets: new ModelContextBudget($registry),
+            estimator: new TokenEstimator($this->tokenizer),
+        );
         // Find the Ollama provider in the directory array
         foreach ($this->registry['directory'] as $provider) {
             if (($provider['key'] ?? null) === 'ollama') {
@@ -91,7 +102,7 @@ class MessageService implements MessageServiceInterface
         $toolCost = new CreditCount(0);
         $messages = $this->buildMessageHistory(
             $message,
-            128000,
+            null,
             model: $model,
         );
 
@@ -351,7 +362,7 @@ class MessageService implements MessageServiceInterface
      *
      * @return array{0: array<int, array<string, mixed>>, 1: array<int, array<string, mixed>>}
      */
-    private function expandToolParts(MessageEntity $message): array
+    private function expandToolParts(MessageEntity $message, ?WorkingContext $context = null): array
     {
         if ($message->getRole()->value !== 'assistant') {
             return [[], []];
@@ -371,6 +382,10 @@ class MessageService implements MessageServiceInterface
                 continue;
             }
 
+            $projectedResult = $context !== null
+                ? ($context->projectToolResult($message, $part) ?? $part->result)
+                : $part->result;
+
             $calls[] = [
                 'id' => $part->id,
                 'type' => 'function',
@@ -382,7 +397,7 @@ class MessageService implements MessageServiceInterface
 
             $results[] = [
                 'role' => 'tool',
-                'content' => $part->result,
+                'content' => $projectedResult,
             ];
         }
 
@@ -391,18 +406,27 @@ class MessageService implements MessageServiceInterface
 
     private function buildMessageHistory(
         MessageEntity $message,
-        int $maxContextTokens,
-        int $maxMessages = 20,
+        ?int $maxContextTokens = null,
+        ?int $maxMessages = null,
         int $maxImages = 2,
         ?Model $model = null,
+        ?WorkingContext $context = null,
     ): array {
-        $messages = [];
-        $current = $message;
-        $inputTokensCount = 0;
+        $context ??= $this->workingContext->build(
+            $message,
+            model: $model,
+            maxContextTokens: $maxContextTokens,
+            maxMessages: $maxMessages,
+        );
 
+        $tokenLimit = $maxContextTokens ?? $context->budget->effectiveInputBudget;
+        $messages = [];
+        $inputTokensCount = 0;
         $imageCount = 0;
-        while (true) {
-            [$toolCalls, $toolResults] = $this->expandToolParts($current);
+
+        for ($i = count($context->messages) - 1; $i >= 0; $i--) {
+            $current = $context->messages[$i];
+            [$toolCalls, $toolResults] = $this->expandToolParts($current, $context);
             $text = $current->getModelText();
             if ($text) {
                 // Carried in the message rather than emitted as its own system
@@ -429,9 +453,12 @@ class MessageService implements MessageServiceInterface
                     }
                 }
 
-                $tokens += $this->tokenizer->count($text);
+                $tokens += $this->workingContext->estimator()->estimateText($text);
+                foreach ($toolResults as $tr) {
+                    $tokens += $this->workingContext->estimator()->estimateText((string) ($tr['content'] ?? ''));
+                }
 
-                if ($tokens + $inputTokensCount > $maxContextTokens) {
+                if ($messages !== [] && $tokens + $inputTokensCount > $tokenLimit) {
                     break;
                 }
 
@@ -458,6 +485,14 @@ class MessageService implements MessageServiceInterface
 
                 array_unshift($messages, $msg);
             } elseif ($toolCalls) {
+                $tokens = 0;
+                foreach ($toolResults as $tr) {
+                    $tokens += $this->workingContext->estimator()->estimateText((string) ($tr['content'] ?? ''));
+                }
+                if ($messages !== [] && $tokens + $inputTokensCount > $tokenLimit) {
+                    break;
+                }
+                $inputTokensCount += $tokens;
                 // An assistant turn can be nothing but a tool call.
                 array_splice($messages, 0, 0, $toolResults);
                 array_unshift($messages, [
@@ -466,17 +501,14 @@ class MessageService implements MessageServiceInterface
                     'tool_calls' => $toolCalls,
                 ]);
             }
+        }
 
-            if (count($messages) >= $maxMessages) {
-                break;
-            }
-
-            if ($current->getParent()) {
-                $current = $current->getParent();
-                continue;
-            }
-
-            break;
+        $compactionBlock = $context->formatCompactionBlock();
+        if ($compactionBlock !== null) {
+            array_unshift($messages, [
+                'role' => 'user',
+                'content' => $compactionBlock,
+            ]);
         }
 
         $personalization = $this->personalization->build($message);
