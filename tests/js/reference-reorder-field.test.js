@@ -264,6 +264,23 @@ describe('Ctrl+Z after a reference card moved', () => {
         expect(studio.prompt).toBe('@image2 then @image1');
     });
 
+    it('a redo waiting from before the move is forgotten too: its text has the old numbers', async () => {
+        const { host, field, studio } = await mount(3, '@image1 then @image2');
+        await pause();
+        await type(field, ' and @image1');
+        await ctrlZ(field);
+        expect(field.value).toBe('@image1 then @image2');
+
+        await drag(cards(host)[1], cards(host)[0]);
+        expect(field.value).toBe('@image2 then @image1');
+
+        await press(field, 'y');
+        expect(field.value).toBe('@image2 then @image1');
+        await press(field, 'z', { shiftKey: true });
+        expect(field.value).toBe('@image2 then @image1');
+        expect(studio.prompt).toBe('@image2 then @image1');
+    });
+
     it('after a move with the card\'s arrow: the same, and the keyboard stays on the arrow', async () => {
         const { host, field, studio } = await mount(3, '@image1 then @image2');
         const button = arrow(cards(host)[0], 1);
