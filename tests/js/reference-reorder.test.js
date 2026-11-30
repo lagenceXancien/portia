@@ -533,6 +533,24 @@ describe('a file from the desktop is not a card', () => {
         expect(transfer.types).toEqual(['application/x-reference-card']);
     });
 
+    it('the picture\'s address a browser puts in the drag of an image is taken out: only the mark is left', async () => {
+        const { host, studio } = await mount('video', services(tagged(4)));
+        studio.frameItems = letters(2);
+        await settle();
+
+        // A drag that starts on an <img> comes with its address and its HTML, which a text field would paste.
+        const transfer = transferOf();
+        transfer.setData('text/uri-list', 'blob:a.png');
+        transfer.setData('text/html', '<img src="blob:a.png">');
+        transfer.setData('text/plain', 'blob:a.png');
+        fire(cards(host)[0].querySelector('img'), 'dragstart', transfer);
+        await settle();
+
+        expect(transfer.types).toEqual(['application/x-reference-card']);
+        expect(transfer.getData('text/plain')).toBe('');
+        fire(cards(host)[0], 'dragend', transfer);
+    });
+
     it('a card let go on the box beside the cards is not taken for a file: nothing added, nothing said', async () => {
         const { host, studio } = await mount('video', services(tagged(4)));
         studio.frameItems = letters(2);
@@ -829,5 +847,102 @@ describe('while a card is dragged', () => {
         expect(host.querySelector('[data-reference-cards]')).toBe(row);
         expect(row.scrollLeft).toBe(120);
         expect(pictures(host)).toEqual(['a', 'b', 'c', 'i', 'd', 'e', 'f', 'g', 'h']);
+    });
+});
+
+describe('after any sequence of moves, every tag still names the picture it named', () => {
+    // A small seeded generator: the same sequences on every run.
+    const dice = seed => () => {
+        seed = (seed + 0x6D2B79F5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const pick = (roll, count) => Math.floor(roll() * count);
+    const tagsOf = (text, name) => [...String(text).matchAll(new RegExp(`[@#]${name}(\\d+)`, 'gi'))].map(match => Number(match[1]));
+    const slotOf = (studio, key) => studio.referenceSlots().find(slot => slot.key === key);
+    /** number -> file name, for every reference of the zone, sent or not. */
+    const byNumber = slot => new Map(slot.items.map(item => [item.number, item.file.name]));
+    /** What each tag of the text names, in the order written: a file name, or the bare number when it names none. */
+    const named = (text, name, slot) => tagsOf(text, name).map(number => byNumber(slot).get(number) ?? `free:${number}`);
+
+    it('pictures and videos, with free numbers and « Not sent » cards, over 60 random sequences', async () => {
+        let requests = 0;
+
+        for (let seed = 1; seed <= 60; seed++) {
+            const roll = dice(seed);
+            const { studio } = await mount('video', services({
+                frames: { limit: 6, mime: ['image/png'], reference_tag: 'Image', reference_mode: 'image_urls' },
+                media_inputs: [{ key: 'reference_videos', field: 'video_urls', mime: ['video/mp4'], limit: 4, reference_tag: 'Video' }],
+            }));
+            studio.frameItems = frames('abcdefgh'.slice(0, 3 + pick(roll, 6)).split(''));
+            studio.media = { reference_videos: ['v', 'w', 'x', 'y', 'z'].slice(0, 2 + pick(roll, 4)).map(name => mp4(`${name}.mp4`)) };
+            await settle();
+
+            // Free some numbers, anywhere: head, middle, end.
+            for (const key of ['frames', 'media:reference_videos']) {
+                for (let removals = pick(roll, 3); removals > 0; removals--) {
+                    const slot = slotOf(studio, key);
+                    if (slot.items.length > 2) {
+                        studio.removeReferenceItem(slot, slot.items[pick(roll, slot.items.length)]);
+                    }
+                }
+            }
+
+            const heads = ['@image', '#image', '@Image', '@IMAGE', '@video', '#Video'];
+            const words = Array.from({ length: 4 + pick(roll, 6) }, () => `${heads[pick(roll, heads.length)]}${1 + pick(roll, 12)}`);
+            studio.prompt = `a ${words.join(' then ')} z`;
+            const prompt = studio.prompt;
+            expect(tagsOf(prompt, 'image').length + tagsOf(prompt, 'video').length, 'the prompt cites references').toBe(words.length);
+
+            const zones = { frames: 'image', 'media:reference_videos': 'video' };
+            const before = Object.fromEntries(Object.entries(zones).map(([key, name]) => [key, {
+                names: named(prompt, name, slotOf(studio, key)),
+                numbers: slotOf(studio, key).items.map(item => item.number),
+                held: slotOf(studio, key).items.filter(item => item.held).map(item => item.file.name),
+                files: [...slotOf(studio, key).items.map(item => item.file.name)].sort(),
+            }]));
+
+            for (let step = 0; step < 12; step++) {
+                const key = Object.keys(zones)[pick(roll, 2)];
+                const slot = slotOf(studio, key);
+                // Any card onto any place, the ones that cannot move and the places that do not exist included.
+                studio.moveReferenceItemTo(slot, slot.items[pick(roll, slot.items.length)], pick(roll, slot.items.length + 2) - 1);
+
+                for (const [zone, name] of Object.entries(zones)) {
+                    const now = slotOf(studio, zone);
+                    const where = `seed ${seed}, step ${step}, ${zone}, « ${studio.prompt} »`;
+
+                    expect(named(studio.prompt, name, now), where).toEqual(before[zone].names);
+                    expect(now.items.map(item => item.number), where).toEqual(before[zone].numbers);
+                    expect(now.items.filter(item => item.held).map(item => item.file.name), where).toEqual(before[zone].held);
+                    expect([...now.items.map(item => item.file.name)].sort(), where).toEqual(before[zone].files);
+                }
+                // Nothing but the digits of the tags is rewritten.
+                expect(studio.prompt.replace(/\d+/g, '0')).toBe(prompt.replace(/\d+/g, '0'));
+            }
+
+            // What leaves: the server numbers the files by their order, with no free number.
+            // Either the request is held back, or each tag names there the picture it named.
+            if (studio.referenceConflicts().length === 0) {
+                requests += 1;
+                const body = await sent(studio);
+                const lists = { frames: body.getAll('frames[]'), 'media:reference_videos': body.getAll('media_reference_videos[]') };
+
+                for (const [zone, name] of Object.entries(zones)) {
+                    const there = tagsOf(body.get('prompt'), name).map(number => lists[zone][number - 1]?.name ?? null);
+                    const here = before[zone].names.map(file => (
+                        file.startsWith('free:') || before[zone].held.includes(file) ? null : file
+                    ));
+
+                    expect(there, `seed ${seed}, ${zone}, the request`).toEqual(here);
+                }
+            }
+
+            document.body.innerHTML = '';
+        }
+
+        expect(requests, 'sequences whose request leaves').toBeGreaterThan(5);
     });
 });
