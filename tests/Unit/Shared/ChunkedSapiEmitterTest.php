@@ -8,6 +8,7 @@ use Application;
 use Easy\Container\Container;
 use Easy\Emitter\SapiEmitter;
 use Easy\Http\ResponseEmitter\EmitterInterface;
+use Easy\Http\ResponseEmitter\Exceptions\PreviousOutputExceptionInterface;
 use Laminas\Diactoros\Response;
 use Laminas\Diactoros\Stream;
 use PHPUnit\Framework\TestCase;
@@ -86,7 +87,7 @@ final class ChunkedSapiEmitterTest extends TestCase
         self::assertSame(self::LARGE_SIZE, $sent);
         self::assertSame($expected, hash_final($hash), 'The bytes sent are the bytes of the file.');
         self::assertLessThan(self::MEMORY_BUDGET, $peak, sprintf('Emitting used %.1f MB.', $peak / 1048576));
-        self::assertLessThanOrEqual(ChunkedSapiEmitter::CHUNK_SIZE, $largest, 'The body is written one chunk at a time.');
+        self::assertLessThanOrEqual(ChunkedSapiEmitter::CHUNK_SIZE, $largest, 'The body is written chunk by chunk.');
     }
 
     /**
@@ -99,6 +100,25 @@ final class ChunkedSapiEmitterTest extends TestCase
         (new HttpServiceProvider())->register(new Application($container));
 
         self::assertInstanceOf(ChunkedSapiEmitter::class, $container->get(EmitterInterface::class));
+    }
+
+    /**
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
+    public function testNothingIsEmittedAfterOtherOutput(): void
+    {
+        ob_start();
+        echo 'stray output';
+
+        try {
+            (new ChunkedSapiEmitter())->emit(new Response());
+            self::fail('Emitting after other output must be refused.');
+        } catch (PreviousOutputExceptionInterface) {
+            self::assertSame('stray output', ob_get_contents());
+        } finally {
+            ob_end_clean();
+        }
     }
 
     /**
