@@ -52,7 +52,6 @@ test('Seedance 2.5: a card dragged onto another, then moved with the keyboard; t
         const studio = ${data};
         const adapter = studio.adapters.find(item => item.model.key === 'bytedance/seedance-2.5');
         if (!adapter) { return false; }
-        studio.workflow = 'video.create';
         studio.selectModel(adapter.model.key);
         return true;
     })()`);

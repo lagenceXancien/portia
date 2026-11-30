@@ -107,7 +107,6 @@ async function mount(count, prompt) {
     await settle();
 
     const studio = Alpine.$data(host);
-    studio.workflow = 'video.create';
     studio.frameItems = 'abcdefghijkl'.slice(0, count).split('').map(name => (
         { source: 'file', file: new File(['x'], `${name}.png`, { type: 'image/png' }) }
     ));

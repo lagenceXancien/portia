@@ -142,10 +142,6 @@ async function mount(studioName, catalog, html = composerHtml()) {
     await settle();
 
     const studio = Alpine.$data(host);
-    if (studioName === 'video') {
-        studio.workflow = 'video.create';
-    }
-    await settle();
 
     return { host, studio, viewerEl: el };
 }
