@@ -4,9 +4,10 @@ import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // #447, what the page itself does: the real Twig of the options pane and of the
-// composer's row, mounted by the real Alpine on the real studios. A file dropped
-// on a thumbnail replaces that reference, the caption says the number kept and
-// the add tile says the number the next one takes.
+// composer's cards (#450: the row of thumbnails became cards), mounted by the real
+// Alpine on the real studios. A file dropped on a thumbnail or on a card replaces
+// that reference, the caption says the number kept and the add tile says the
+// number the next one takes.
 vi.mock('../../resources/assets/js/app/api.js', () => ({
     default: { get: vi.fn(() => new Promise(() => {})), post: vi.fn(() => new Promise(() => {})), delete: vi.fn() },
 }));
@@ -53,7 +54,7 @@ const options = () => renderTwig(
     '{% if references|default(false) %}',
     '{% endif %}',
 );
-const composer = () => renderTwig('resources/views/snippets/composer-attachments.twig');
+const composer = () => renderTwig('resources/views/snippets/composer-reference-cards.twig');
 
 const videoServices = [{
     key: 'svc',
@@ -116,8 +117,8 @@ const paneThumbs = host => [...host.querySelectorAll('div.w-28.h-36')].map(frame
     src: frame.querySelector('img')?.getAttribute('src'),
     caption: frame.parentElement.querySelector(':scope > span > span').textContent.trim(),
 }));
-/** The composer's expanded row: one chip per reference, the one that holds the remove button. */
-const rowChips = host => [...host.querySelectorAll('img')].map(img => img.closest('span.group'));
+/** The composer's cards: one per reference, the one that holds the remove button. */
+const rowChips = host => [...host.querySelectorAll('img')].map(img => img.closest('[data-reference-card]'));
 
 afterEach(() => {
     document.body.innerHTML = '';
@@ -191,11 +192,10 @@ describe('options pane, Image Studio', () => {
     });
 });
 
-describe('composer row, expanded', () => {
-    it('Video Studio: a file dropped on a chip replaces that reference and nothing else takes the drop', async () => {
+describe('composer cards', () => {
+    it('Video Studio: a file dropped on a card replaces that reference and nothing else takes the drop', async () => {
         const { host, studio } = await mount(composer(), 'video', videoServices);
         studio.frameItems = fileFrames(['a', 'b', 'c']);
-        studio.attachmentsExpanded = true;
         await settle();
 
         const chips = rowChips(host);
@@ -212,10 +212,9 @@ describe('composer row, expanded', () => {
         expect([...host.querySelectorAll('img')].map(img => img.getAttribute('src'))).toEqual(['blob:a.png', 'blob:b.png', 'blob:new.png']);
     });
 
-    it('Image Studio: a file dropped on a chip replaces that image', async () => {
+    it('Image Studio: a file dropped on a card replaces that image', async () => {
         const { host, studio } = await mount(composer(), 'imagine', imageServices);
         studio.images = [png('a.png'), png('b.png')];
-        studio.attachmentsExpanded = true;
         await settle();
 
         dropFile(rowChips(host)[0], png('new.png'));
