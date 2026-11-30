@@ -166,6 +166,20 @@ describe('imagine: the request after a model switch', () => {
         expect(studio.referenceNotice()).toContain('uses no reference');
     });
 
+    it('counts the source image as an input only when it leaves (#697)', () => {
+        // A template's required inputs: an image that will not be sent must
+        // not count, or the Studio lets the request go without it.
+        const ultra = adapter('sd-ultra', { product: { workflows: ['image.create'] } });
+        const fal = adapter('image/bare', { endpoint: 'fal-ai/bare' });
+        const studio = mount(imagineView, ultra, [fal]);
+        studio.sourceImage = { id: 'src-1', title: 'Source' };
+
+        expect(studio.inputCount()).toBe(0);
+
+        studio.adapter = fal;
+        expect(studio.inputCount()).toBe(1);
+    });
+
     it('sends the brushed mask, and only it, in the mask input', async () => {
         const brush = adapter('image/brush', {
             images: { limit: 1 },
