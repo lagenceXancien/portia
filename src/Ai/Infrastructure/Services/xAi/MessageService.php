@@ -15,6 +15,8 @@ use Ai\Domain\ValueObjects\Stream\ToolResultPart;
 use Ai\Domain\ValueObjects\Stream\UsagePart;
 use Ai\Infrastructure\Services\AbstractBaseService;
 use Ai\Infrastructure\Services\CostCalculator;
+use Ai\Infrastructure\Services\PromptCacheTokenCalculator;
+use Ai\Infrastructure\Services\TurnContextFormatter;
 use Ai\Infrastructure\Services\OpenAi\InstructionsBuilder;
 use Ai\Infrastructure\Services\OpenAi\MessageHistoryBuilder;
 use Ai\Infrastructure\Services\OpenAi\ReasoningSummaryTitleExtractor;
@@ -42,6 +44,7 @@ class MessageService extends AbstractBaseService implements
     MessageServiceInterface
 {
     private ReasoningSummaryTitleExtractor $reasoningTitles;
+    private PromptCacheTokenCalculator $cacheTokens;
 
     public function __construct(
         private Client $client,
@@ -53,9 +56,11 @@ class MessageService extends AbstractBaseService implements
         #[Inject('option.features.chat.max_tool_rounds')]
         private int $maxToolRounds = 8,
         private ?LoggerInterface $logger = null,
+        ?PromptCacheTokenCalculator $cacheTokens = null,
     ) {
         parent::__construct($registry, 'xai', 'llm');
         $this->reasoningTitles = new ReasoningSummaryTitleExtractor();
+        $this->cacheTokens = $cacheTokens ?? new PromptCacheTokenCalculator();
     }
 
     #[Override]
@@ -67,7 +72,7 @@ class MessageService extends AbstractBaseService implements
         $knowledgeCitations = new \Ai\Application\Services\WorkspaceKnowledgeCitationScope();
         $user = $message->getOwner();
 
-        $inputTokensCount = 0;
+        $inputTokensCount = 0.0;
         $outputTokensCount = 0;
         $toolCost = new CreditCount(0);
         $this->reasoningTitles->reset();
@@ -75,12 +80,13 @@ class MessageService extends AbstractBaseService implements
         $config = $this->getModelConfig($model);
         $input = $this->history->buildInput(
             $message,
-            withImages: in_array('image', $config['modalities']['input'] ?? ['image'], true)
+            withImages: in_array('image', $config['modalities']['input'] ?? ['image'], true),
+            model: $model,
         );
 
         $body = [
             'safety_identifier' => (string) $user->getId()->getValue(),
-            'prompt_cache_key' => (string) $user->getId()->getValue(),
+            'prompt_cache_key' => 'conv:' . (string) $message->getConversation()->getId()->getValue(),
             'input' => $input,
             'model' => $model->value,
             'stream' => $this->supportsStreaming($model),
@@ -131,9 +137,18 @@ class MessageService extends AbstractBaseService implements
             $body['tool_choice'] = 'auto';
         }
 
-        $instructions = $this->instructions->build($message, $model);
+        $instructionSplit = $this->instructions->buildSplit($message, $model);
+        $instructions = $instructionSplit->staticInstructions !== []
+            ? implode("\n\n", $instructionSplit->staticInstructions)
+            : null;
         if ($instructions) {
             $body['instructions'] = $instructions;
+        }
+        if ($instructionSplit->dynamicTurnContext !== []) {
+            $body['input'] = (new TurnContextFormatter())->attachToOpenAiInput(
+                $body['input'],
+                $instructionSplit->dynamicTurnContext,
+            );
         }
 
         $continue = true;
@@ -162,7 +177,9 @@ class MessageService extends AbstractBaseService implements
                 }
 
                 if ($type === 'response.completed' || $type === 'response.incomplete') {
-                    $inputTokensCount += $data->response->usage->input_tokens ?? 0;
+                    if (isset($data->response->usage) && is_object($data->response->usage)) {
+                        $inputTokensCount += $this->cacheTokens->billableForXAiResponses($data->response->usage);
+                    }
                     $outputTokensCount += $data->response->usage->output_tokens ?? 0;
 
                     $inputCost = $this->calc->calculate(

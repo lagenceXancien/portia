@@ -23,9 +23,21 @@ export function chosenPrice(model, params = {}) {
  * `price` is the table's entry with no length chosen, the longest one. A source whose length the browser
  * could not read counts the longest, as the server holds it.
  */
-export function sourcePriced(model, workflow, price, sourceSeconds = null) {
+export function sourcePriced(model, workflow, price, sourceSeconds = null, hasActivePricingMedia = null) {
     const pricing = (model?.config?.media_inputs || [])
-        .find(input => input.pricing && (input.workflows || []).includes(workflow))?.pricing;
+        .find(input => {
+            if (!input.pricing) {
+                return false;
+            }
+
+            if (workflow && workflow !== 'all') {
+                return (input.workflows || []).includes(workflow);
+            }
+
+            return typeof hasActivePricingMedia === 'function'
+                ? Boolean(hasActivePricingMedia(input))
+                : Boolean(hasActivePricingMedia);
+        })?.pricing;
     const lengths = (model?.config?.params || []).find(field => field.key === 'duration')?.options
         ?.map(option => parseFloat(option.value)).filter(Number.isFinite) || [];
     const longest = lengths.length ? Math.max(...lengths) : 0;
@@ -1315,8 +1327,11 @@ export function modelParamBindings() {
         /** One run. The model's own image count is not offered: a batch is the count (studio-batch.js). */
         runEstimate(params) {
             const model = this.adapter?.model;
+            const hasActivePricingMedia = input => (this.media?.[input.key]?.length || 0) > 0
+                || Boolean(this.sourceVideoMatchesInput?.(input))
+                || Boolean(this.sourceAudioMatchesInput?.(input));
 
-            return sourcePriced(model, this.workflow, Number(chosenPrice(model, params) ?? model?.estimation ?? 0), this.sourceSeconds) * imageOutputCount(this.modelConfig())
+            return sourcePriced(model, this.workflow, Number(chosenPrice(model, params) ?? model?.estimation ?? 0), this.sourceSeconds, hasActivePricingMedia) * imageOutputCount(this.modelConfig())
                 + referenceExtra(model, this.media, this.frameItems?.length || 0, params);
         },
 

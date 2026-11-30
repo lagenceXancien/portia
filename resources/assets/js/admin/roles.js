@@ -43,91 +43,100 @@ export function rolesView() {
         },
     }));
 
-    Alpine.data('role', (role) => ({
-        role: role || {},
-        model: { name: '', description: '', permissions: [] },
-        original: [],
-        members: null,
-        isProcessing: false,
-        lossSummary: '',
+    Alpine.data('role', (role) => {
+        const initial = role && typeof role === 'object' && !Array.isArray(role) ? role : {};
 
-        init() {
-            this.model = {
-                name: this.role.name || '',
-                description: this.role.description || '',
-                permissions: [...(this.role.permissions || [])],
-            };
-            this.original = [...this.model.permissions];
-            if (this.role.id) {
-                api.get(`/roles/${this.role.id}`)
-                    .then(response => this.members = response.data.members)
-                    .catch(() => this.members = []);
-            }
-        },
+        return {
+            role: { ...initial, is_system: Boolean(initial.is_system) },
+            model: { name: '', description: '', permissions: [] },
+            original: [],
+            members: null,
+            isProcessing: false,
+            lossSummary: '',
 
-        // The system role holds everything: every box shows checked.
-        has(key) {
-            return this.role.is_system || this.model.permissions.includes(key);
-        },
-
-        // Checking « Manage » checks « View »; unchecking « View » is blocked while « Manage » is on.
-        toggle(key, checked, view = null) {
-            const keys = new Set(this.model.permissions);
-            if (checked) {
-                keys.add(key);
-                if (view) {
-                    keys.add(view);
+            init() {
+                this.model = {
+                    name: this.role.name || '',
+                    description: this.role.description || '',
+                    permissions: [...(this.role.permissions || [])],
+                };
+                this.original = [...this.model.permissions];
+                if (this.role.id) {
+                    api.get(`/roles/${this.role.id}`)
+                        .then(response => this.members = response.data.members)
+                        .catch(() => this.members = []);
                 }
-            } else {
-                keys.delete(key);
-            }
-            this.model.permissions = [...keys];
-        },
+            },
 
-        removed() {
-            return this.original.filter(key => !this.model.permissions.includes(key));
-        },
+            // The system role holds everything: every box shows checked.
+            has(key) {
+                return Boolean(this.role.is_system) || this.model.permissions.includes(key);
+            },
 
-        save() {
-            if (this.isProcessing || this.role.is_system) {
-                return;
-            }
-
-            // Taking rights back from accounts that hold the role asks first.
-            const count = this.role.accounts || 0;
-            const removed = this.removed();
-            if (this.role.id && count > 0 && removed.length > 0) {
-                this.lossSummary = __(':count account(s) will lose access to: :rights')
-                    .replace(':count', count)
-                    .replace(':rights', removed.join(', '));
-                window.modal.open('role-loss-modal');
-                return;
-            }
-
-            this.confirmSave();
-        },
-
-        confirmSave() {
-            this.isProcessing = true;
-            const data = { ...this.model };
-
-            const request = this.role.id
-                ? api.patch(`/roles/${this.role.id}`, data)
-                : api.post('/roles', data);
-
-            request
-                .then(response => {
-                    if (!this.role.id) {
-                        toast.defer(__('The role has been created.'));
-                        window.location = `/admin/roles/${response.data.id}`;
-                        return;
+            // Checking « Manage » checks « View »; unchecking « View » is blocked while « Manage » is on.
+            toggle(key, checked, view = null) {
+                const keys = new Set(this.model.permissions);
+                if (checked) {
+                    keys.add(key);
+                    if (view) {
+                        keys.add(view);
                     }
-                    this.role = { ...this.role, ...response.data, accounts: this.role.accounts };
-                    this.original = [...this.model.permissions];
-                    window.modal.close();
-                    toast.success(__('The role has been saved.'));
-                })
-                .finally(() => this.isProcessing = false);
-        },
-    }));
+                } else {
+                    keys.delete(key);
+                }
+                this.model.permissions = [...keys];
+            },
+
+            removed() {
+                return this.original.filter(key => !this.model.permissions.includes(key));
+            },
+
+            save() {
+                if (this.isProcessing || this.role.is_system) {
+                    return;
+                }
+
+                // Taking rights back from accounts that hold the role asks first.
+                const count = this.role.accounts || 0;
+                const removed = this.removed();
+                if (this.role.id && count > 0 && removed.length > 0) {
+                    this.lossSummary = __(':count account(s) will lose access to: :rights')
+                        .replace(':count', count)
+                        .replace(':rights', removed.join(', '));
+                    window.modal.open('role-loss-modal');
+                    return;
+                }
+
+                this.confirmSave();
+            },
+
+            confirmSave() {
+                this.isProcessing = true;
+                const data = { ...this.model };
+
+                const request = this.role.id
+                    ? api.patch(`/roles/${this.role.id}`, data)
+                    : api.post('/roles', data);
+
+                request
+                    .then(response => {
+                        if (!this.role.id) {
+                            toast.defer(__('The role has been created.'));
+                            window.location = `/admin/roles/${response.data.id}`;
+                            return;
+                        }
+                        this.role = {
+                            ...this.role,
+                            ...response.data,
+                            is_system: Boolean(response.data?.is_system ?? this.role.is_system),
+                            accounts: this.role.accounts,
+                        };
+                        this.original = [...this.model.permissions];
+                        window.modal.close();
+                        toast.success(__('The role has been saved.'));
+                    })
+                    .finally(() => this.isProcessing = false);
+            },
+        };
+    });
 }

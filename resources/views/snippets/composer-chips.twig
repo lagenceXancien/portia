@@ -3,16 +3,13 @@
 	the template in play, the model, a handful of parameters as menus, and the
 	settings button that opens everything else.
 
-	Avatawork adds chips of the same make: the tool (workflow) before the
-	model it filters, the style after the parameters. The cinema settings sit
-	with the rest, in the options modal.
+	Every member picks their model directly without category filtering; all
+	options declared by the selected model stay exposed.
 
 	Takes:
 	  styles  true to offer the style menu (studioStylesBindings)
-	  tool    false where the tool sits in a row of tabs above the box (media-composer.twig, #439)
 
-	Expects the studio component: adapter, workflow, workflowTabs,
-	visibleWorkflowTabs(), selectWorkflow(), adapterDisplayName(),
+	Expects the studio component: adapter, adapterDisplayName(),
 	modelParamBindings() and toolTemplates when a shelf exists.
 #}
 {% set chip_class = 'flex gap-1 items-center px-2 h-8 text-sm rounded-xl border border-transparent hover:bg-line-dimmed hover:border-line peer-data-open:text-content peer-data-open:bg-line-dimmed' %}
@@ -35,33 +32,6 @@
 			</button>
 		</div>
 	</template>
-
-	{# The tool: what the next generation does, which narrows the models. #}
-	{% if tool is not defined or tool %}
-	<template x-if="visibleWorkflowTabs().length > 1 && !isTemplateLocked()">
-		<div class="relative shrink-0" @click.outside="openParam === 'workflow' && (openParam = null)">
-			<div class="w-max menu menu-tl peer" x-anchored :data-open="openParam === 'workflow'" @click="openParam = null">
-				<ul>
-					<template x-for="tab in visibleWorkflowTabs()" :key="tab.key">
-						<li>
-							<button type="button" class="menu-item" @click="selectWorkflow(tab.key)">
-								<i class="ti" :class="tab.icon"></i>
-								<span x-text="tab.label"></span>
-								<i class="ti ti-check ms-auto text-success" x-show="workflow === tab.key"></i>
-							</button>
-						</li>
-					</template>
-				</ul>
-			</div>
-
-			<button type="button" class="{{ chip_class }} text-content" @click="openParam = openParam === 'workflow' ? null : 'workflow'" aria-label="{{ __('Tool') }}">
-				<i class="text-xl ti" :class="(workflowTabs.find(tab => tab.key === workflow) || {}).icon || 'ti-sparkles'"></i>
-				<span x-text="(workflowTabs.find(tab => tab.key === workflow) || {}).label || ''"></span>
-				<i class="text-xs ti ti-chevron-down"></i>
-			</button>
-		</div>
-	</template>
-	{% endif %}
 
 	<template x-if="adapter?.model && !isTemplateLocked()">
 		<button type="button" class="flex gap-1 justify-center items-center px-2 h-8 text-sm font-bold rounded-xl border border-transparent shrink-0 hover:bg-line-dimmed hover:border-line" @click="modal.open('{{ studio_modal_prefix|default('') }}models')">
