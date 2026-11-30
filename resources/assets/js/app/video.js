@@ -1223,6 +1223,13 @@ export function videoView() {
                 const prompt = rewrite(this.prompt);
 
                 if (prompt !== this.prompt) {
+                    const before = this.prompt;
+
+                    // The field is told first, and as a renumbering: it forgets its
+                    // history, so Ctrl+Z cannot bring the old numbers back under the
+                    // new order, and it keeps the caret where it was (30/11). The
+                    // binding then finds the text already there.
+                    this.$refs?.prompt?.rewriteText?.(prompt, place => rewrite(before.slice(0, place)).length);
                     this.prompt = prompt;
                 }
             }
