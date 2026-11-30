@@ -447,6 +447,30 @@ describe('what the server would refuse is settled on the screen', () => {
         expect(body.getAll('frame_roles[]')).toEqual(['start']);
     });
 
+    // D1 (30/11): the menu of a held image is the only way to give it its role back, so its chevron shows.
+    it('an image held for its role shows the chevron of its menu, dark on the amber band, clear of « Not sent »', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png', 'c.png']);
+        await settle();
+        await choose(host, 1, 'start');
+
+        const [held, start] = cards(host);
+        const chevron = trigger(held);
+        expect(chevron.classList).toContain('text-black');
+        expect(chevron.classList).not.toContain('text-transparent');
+        expect(chevron.querySelector('i.ti-chevron-down')).not.toBeNull();
+        expect(trigger(start).classList).toContain('text-white');
+        // The words leave the chevron its room, as a tag does on a sent card.
+        expect(held.querySelector('[data-reference-held]').classList).toContain('pe-2.5');
+        // Still a button that names its image and opens the menu.
+        expect(chevron.getAttribute('aria-haspopup')).toBe('menu');
+        expect(chevron.getAttribute('aria-label')).toBe('Image role: @Image1 · a.png');
+        chevron.click();
+        await settle();
+        expect(isOpen(held)).toBe(true);
+        expect(checked(held)).toEqual(['reference']);
+    });
+
     it('the start given back the « reference » role: every image leaves again, as references', async () => {
         const { host, studio } = await mount();
         studio.frameItems = frames(['a.png', 'b.png', 'c.png']);
