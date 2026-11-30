@@ -63,7 +63,7 @@ function videoFile(name) {
 function submitWithLibrarySource(key, workflow, names) {
     const studio = studioOn(key, workflow);
     studio.$nextTick = callback => callback?.();
-    studio.sourceVideo = { id: 'library-video', url: 'https://cdn.test/library.mp4', title: 'Library clip', origin: 'library' };
+    studio.sourceVideo = { id: 'library-video', url: 'https://cdn.test/library.mp4', origin: 'library' };
     studio.selectModel(key, { keepWorkflow: true });
     studio.media = { reference_videos: names.map(name => new File(['x'], name, { type: 'video/mp4' })) };
 
@@ -214,25 +214,27 @@ describe('@video1 : les cas limites', () => {
         expect(studio.tagNames()).toEqual(['element', 'image']);
     });
 
-    it('une vidéo de la Bibliothèque reste en mémoire, non envoyée, dans l’onglet « Tous »', () => {
-        // Hors d'un outil qui prend des vidéos de référence, la source ne part pas : les numéros
-        // suivent l'envoi. Ici on ne regarde que ce qui part, via le vrai submit().
-        const { labels, sent } = submitWithLibrarySource('bytedance/seedance-2.5', 'all', ['a.mp4', 'b.mp4']);
+    it('une vidéo de la Bibliothèque n’est pas envoyée dans une zone reference_videos : les numéros suivent l’envoi', () => {
+        // Sur un modèle sans zone vidéo à modifier (Kling 4.0), ou dans un parcours Référence explicite,
+        // une source vidéo ne détourne jamais la zone reference_videos et les numéros @Video suivent l'envoi.
+        for (const [key, workflow] of [['kling/v4', 'all'], ['kling/v4', 'video.reference'], ['bytedance/seedance-2.5', 'video.reference']]) {
+            const studio = studioOn(key, workflow);
+            studio.$nextTick = callback => callback?.();
+            studio.sourceVideo = { id: 'library-video', url: 'https://cdn.test/library.mp4', origin: 'library' };
+            studio.media = { reference_videos: ['a.mp4', 'b.mp4'].map(name => new File(['x'], name, { type: 'video/mp4' })) };
 
-        expect(sent.body.has('source_video_id')).toBe(false);
-        expect(sent.body.getAll('media_reference_videos[]').map(file => file.name)).toEqual(['a.mp4', 'b.mp4']);
-        expect(labels).toEqual(['@Video1=a.mp4', '@Video2=b.mp4']);
-    });
+            let sent = null;
+            studio.postBatch = vi.fn((url, body) => {
+                sent = { url, body };
+                return new Promise(() => {});
+            });
 
-    it('une vidéo de la Bibliothèque devient la première vidéo de référence : les numéros suivent l’envoi (#440)', () => {
-        // Le serveur met la source en tête de video_urls : elle est @Video1, les fichiers la suivent.
-        for (const key of ['bytedance/seedance-2.5', 'kling/v4']) {
-            const { labels, sent } = submitWithLibrarySource(key, 'video.reference', ['a.mp4', 'b.mp4']);
+            const labels = studio.referenceItems().map(entry => `${studio.referenceItemLabel(entry)}=${entry.item.name}`);
+            studio.submit(null);
 
-            expect(sent.body.get('source_video_id'), key).toBe('library-video');
-            expect(sent.body.get('source_video_target'), key).toBe('media:reference_videos');
-            expect(sent.body.getAll('media_reference_videos[]').map(file => file.name), key).toEqual(['a.mp4', 'b.mp4']);
-            expect(labels, key).toEqual(['@Video1=Library clip', '@Video2=a.mp4', '@Video3=b.mp4']);
+            expect(sent.body.has('source_video_id'), `${key}:${workflow}`).toBe(false);
+            expect(sent.body.getAll('media_reference_videos[]').map(file => file.name), `${key}:${workflow}`).toEqual(['a.mp4', 'b.mp4']);
+            expect(labels, `${key}:${workflow}`).toEqual(['@Video1=a.mp4', '@Video2=b.mp4']);
         }
     });
 
@@ -280,16 +282,23 @@ describe('@video1 : texte d’aide et numérotation (retours de revue)', () => {
         expect(videoSlot(studio).referenceTag).toBeNull();
     });
 
-    it('invariant : une vidéo source hors parcours « Modifier » n’est pas envoyée, les numéros suivent les fichiers envoyés', () => {
-        // The server puts a source video first in video_urls, so a sent source would shift every
-        // @Video number. Whether the Studio drops it or keeps it, it must not be sent here, and
-        // each label must name the file at that position in the request.
-        const { labels, sent } = submitWithLibrarySource('bytedance/seedance-2.5', 'all', ['a.mp4', 'b.mp4']);
+    it('invariant : sur un modèle sans zone vidéo à modifier, une vidéo source n’est pas envoyée et les numéros suivent les fichiers', () => {
+        const { labels, sent } = submitWithLibrarySource('kling/v4', 'all', ['a.mp4', 'b.mp4']);
         const files = sent.body.getAll('media_reference_videos[]').map(file => file.name);
 
         expect(sent.body.has('source_video_id')).toBe(false);
         expect(files).toEqual(['a.mp4', 'b.mp4']);
         expect(labels).toEqual(files.map((name, index) => `@Video${index + 1}=${name}`));
+    });
+
+    it('invariant : sur Seedance 2.5 sans catégorie, sourceVideo cible media:video sans décaler @Video1/@Video2', () => {
+        const { labels, sent } = submitWithLibrarySource('bytedance/seedance-2.5', 'all', ['a.mp4', 'b.mp4']);
+        const files = sent.body.getAll('media_reference_videos[]').map(file => file.name);
+
+        expect(sent.body.get('source_video_id')).toBe('library-video');
+        expect(sent.body.get('source_video_target')).toBe('media:video');
+        expect(files).toEqual(['a.mp4', 'b.mp4']);
+        expect(labels).toEqual(['@Video1=a.mp4', '@Video2=b.mp4']);
     });
 });
 

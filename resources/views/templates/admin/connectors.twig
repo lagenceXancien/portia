@@ -35,6 +35,11 @@
 		</div>
 
 		<div class="hidden gap-2 items-center md:flex">
+			<a href="admin/settings/composio" class="button button-outline button-sm">
+				<i class="ti ti-apps"></i>
+				{{ p__('heading', 'Connected tools') }}
+			</a>
+
 			{% if has_seed_set %}
 				<a href="admin/settings/seeds/connectors" class="button button-outline button-sm">
 					{{ p__('button', 'Starter content') }}
