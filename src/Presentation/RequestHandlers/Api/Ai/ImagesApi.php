@@ -114,15 +114,31 @@ class ImagesApi extends AiServicesApi implements
 
         $this->resolveSourceImage($cmd, $payload, $ws, $user);
 
-        // Read first: a malformed order costs no library file read.
+        // A malformed order is refused first: it says nothing about any item.
         $order = ReferenceOrder::fromPayload($payload);
-        $libraryImages = $this->resolveLibraryReferenceImages($payload, $ws, $user);
+        // Every library pick is checked (access, workspace) before the order
+        // is: a pick the caller may not read answers 404 whatever the order says.
+        $picks = $this->authorizedLibraryReferences($payload, $ws, $user);
         $uploaded = array_map($this->uploadedFileList(...), $request->getUploadedFiles());
 
         // Library picks and files in the order asked, or library then files
-        // when the request gives none. A bad order stops here, before the
+        // when the request gives none. The order is checked on counts alone,
+        // so a bad one stops before any library file is read and before the
         // command reserves any credit.
-        foreach ($order->merge($libraryImages, $uploaded) as $key => $references) {
+        $plan = $order->plan(
+            array_count_values(array_column($picks, 0)),
+            array_map('count', $uploaded),
+        );
+        $library = $this->readLibraryReferences($picks);
+
+        foreach ($plan as $key => $slots) {
+            $references = array_map(
+                static fn(array $slot): UploadedFileInterface => $slot[0] === 'library'
+                    ? $library[$key][$slot[1]]
+                    : $uploaded[$key][$slot[1]],
+                $slots,
+            );
+
             if ($key === 'images') {
                 foreach ($references as $image) {
                     $cmd->image($image);
@@ -266,13 +282,12 @@ class ImagesApi extends AiServicesApi implements
     }
 
     /**
-     * Resolve every library pick into the same uploaded-file fields used by a
-     * local file. This keeps provider routing in one place: `images` and each
-     * `media_<key>` continue through the existing, MIME-checked upload path.
+     * Check every library pick (access, workspace, output file) and name the
+     * upload field it goes to, without reading any file yet.
      *
-     * @return array<string, list<UploadedFileInterface>>
+     * @return list<array{string, ImageFileEntity}> [upload field, file] in the order sent
      */
-    private function resolveLibraryReferenceImages(
+    private function authorizedLibraryReferences(
         object $payload,
         WorkspaceEntity $workspace,
         UserEntity $user,
@@ -303,8 +318,7 @@ class ImagesApi extends AiServicesApi implements
         }
 
         $resolved = [];
-        foreach ($ids as $index => $value) {
-            $source = $this->authorizedLibraryImage(
+        foreach ($ids as $index => $value) {            $source = $this->authorizedLibraryImage(
                 is_scalar($value) ? trim((string) $value) : '',
                 $workspace,
                 $user,
@@ -320,11 +334,28 @@ class ImagesApi extends AiServicesApi implements
                 );
             }
 
-            $resolved[$field] ??= [];
-            $resolved[$field][] = $this->providerImage($file);
+            $resolved[] = [$field, $file];
         }
 
         return $resolved;
+    }
+
+    /**
+     * Read the picks into the same uploaded-file fields used by a local file.
+     * This keeps provider routing in one place: `images` and each
+     * `media_<key>` continue through the existing, MIME-checked upload path.
+     *
+     * @param list<array{string, ImageFileEntity}> $picks
+     * @return array<string, list<UploadedFileInterface>>
+     */
+    private function readLibraryReferences(array $picks): array
+    {
+        $images = [];
+        foreach ($picks as [$field, $file]) {
+            $images[$field][] = $this->providerImage($file);
+        }
+
+        return $images;
     }
 
     private function authorizedLibraryImage(
