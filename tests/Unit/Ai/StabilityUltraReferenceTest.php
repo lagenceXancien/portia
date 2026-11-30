@@ -234,6 +234,38 @@ final class StabilityUltraReferenceTest extends TestCase
         }
     }
 
+    /** @return array<string,array{array<string,string>}> */
+    public static function sourcesAsImagesApiWritesThem(): array
+    {
+        // A stored object key is a path, never a URL (ImagesApi::resolveSourceImage).
+        return [
+            'an object key alone' => [['source_image_object_key' => 'workspaces/ws-1/u/source.png']],
+            'every field the Edit action leads to' => [[
+                'source_image_id' => '0b7c2f0e-6b1a-4d4e-9a55-3f1e2c9d8a10',
+                'source_image_url' => 'https://cdn.test/workspaces/ws-1/u/source.png',
+                'source_image_object_key' => 'workspaces/ws-1/u/source.png',
+                'source_image_filename' => 'source.png',
+                'source_image_content_type' => 'image/png',
+                'source_image_target' => 'images',
+            ]],
+        ];
+    }
+
+    /**
+     * @dataProvider sourcesAsImagesApiWritesThem
+     * @param array<string,string> $source
+     */
+    public function testASourceImageInTheShapeImagesApiWritesIsRefusedBeforeAnyReservation(array $source): void
+    {
+        try {
+            $this->generate(['prompt' => 'a cat'] + $source, []);
+            self::fail('A source image should have been refused.');
+        } catch (DomainException) {
+            self::assertSame([], $this->sent);
+            self::assertSame([], $this->reserved);
+        }
+    }
+
     /**
      * @param array<string,mixed> $params
      * @param list<string> $pictures image bytes, one upload each
