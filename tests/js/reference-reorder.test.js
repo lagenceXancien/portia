@@ -556,10 +556,11 @@ describe('a file from the desktop is not a card', () => {
         // The browser lost the end of the drag (the window lost the pointer).
         fire(cards(host)[0], 'dragstart', transferOf());
         await settle();
-        expect(fire(cards(host)[2], 'dragover', transferOf([png('new.png')])).defaultPrevented).toBe(true);
-        await dropFiles(cards(host)[2], png('new.png'));
+        // Over the very card that drag had picked up, where a card could not be let go.
+        expect(fire(cards(host)[0], 'dragover', transferOf([png('new.png')])).defaultPrevented).toBe(true);
+        await dropFiles(cards(host)[0], png('new.png'));
 
-        expect(frameNames(studio)).toEqual(['a', 'b', 'new']);
+        expect(frameNames(studio)).toEqual(['new', 'b', 'c']);
     });
 
     it('after a move, a file dropped on the moved card replaces it at its new number', async () => {
