@@ -1030,7 +1030,7 @@ describe('a prompt that cites an image held for its role is warned, and still le
         await settle();
         await choose(host, 1, 'start');
         expect(feet(host)).toEqual(['Not sent', '@Image2 · Start', 'Not sent']);
-        expect(shown(host)).toBe(false);
+        expect(warning(host).style.display).toBe('none');
 
         studio.prompt = 'the cat of @image1 walks';
         await settle();
@@ -1046,7 +1046,7 @@ describe('a prompt that cites an image held for its role is warned, and still le
         // @image10 is not @image1.
         studio.prompt = 'only @image2 and @image10';
         await settle();
-        expect(shown(host)).toBe(false);
+        expect(warning(host).style.display).toBe('none');
     });
 
     it('the send still goes, with the images and roles of the cards, the prompt as written', async () => {
@@ -1078,13 +1078,13 @@ describe('a prompt that cites an image held for its role is warned, and still le
 
         await choose(host, 1, 'reference');
         expect(feet(host)).toEqual(['@Image1', '@Image2', '@Image3']);
-        expect(shown(host)).toBe(false);
+        expect(warning(host).style.display).toBe('none');
 
         await choose(host, 0, 'start');
         expect(warning(host).textContent.trim()).toBe(says('@Image3'));
         cards(host)[2].querySelector('[data-reference-remove]').click();
         await settle();
-        expect(shown(host)).toBe(false);
+        expect(warning(host).style.display).toBe('none');
     });
 
     it('a held image keeps the number of its card past a freed one; a storyboard shot cites it too', async () => {
@@ -1103,6 +1103,22 @@ describe('a prompt that cites an image held for its role is warned, and still le
         expect(warning(host).textContent.trim()).toBe(says('@Image4'));
     });
 
+    it('an image past the limit is not held for its role: citing it is not this warning', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map(letter => `${letter}.png`));
+        await settle();
+        await choose(host, 0, 'start');
+        expect(feet(host)[9]).toBe('Not sent');
+
+        studio.prompt = 'the cat of @image10';
+        await settle();
+        expect(warning(host).style.display).toBe('none');
+
+        studio.prompt = 'the cat of @image9 and @image10';
+        await settle();
+        expect(warning(host).textContent.trim()).toBe(says('@Image9'));
+    });
+
     it('a model without roles never warns', async () => {
         const { host, studio } = await mount(PLAIN);
         studio.frameItems = frames(['a.png', 'b.png', 'c.png']);
@@ -1110,6 +1126,6 @@ describe('a prompt that cites an image held for its role is warned, and still le
         await settle();
 
         expect(studio.referenceCitedHeldWarning()).toBe('');
-        expect(shown(host)).toBe(false);
+        expect(warning(host).style.display).toBe('none');
     });
 });
