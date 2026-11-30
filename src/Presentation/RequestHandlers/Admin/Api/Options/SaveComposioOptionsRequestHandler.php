@@ -70,6 +70,16 @@ final class SaveComposioOptionsRequestHandler extends OptionsApi implements
             return new EmptyResponse();
         }
 
+        if (array_key_exists('open_all', $composio)) {
+            $composio['open_all'] = $this->normalizeBoolean($composio['open_all']);
+        }
+
+        if (array_key_exists('default_mode', $composio)) {
+            $composio['default_mode'] = strtolower(trim((string) $composio['default_mode'])) === 'read'
+                ? 'read'
+                : 'write';
+        }
+
         // Emptied first, so a row the person removed does not survive the
         // merge that follows.
         foreach (self::REPLACED as $map) {
@@ -82,6 +92,21 @@ final class SaveComposioOptionsRequestHandler extends OptionsApi implements
         ));
 
         return new EmptyResponse();
+    }
+
+    private function normalizeBoolean(mixed $value): bool
+    {
+        if (is_bool($value)) {
+            return $value;
+        }
+
+        if (is_int($value)) {
+            return $value !== 0;
+        }
+
+        $normalized = strtolower(trim((string) $value));
+
+        return in_array($normalized, ['1', 'true', 'on', 'yes'], true);
     }
 
     /**
