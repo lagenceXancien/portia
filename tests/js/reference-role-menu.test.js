@@ -833,6 +833,21 @@ describe('an image held for its role says why wherever it is shown, and still ta
         expect(toast.show).toHaveBeenCalledWith('No reference slot can take this file with the selected model.', expect.anything());
     });
 
+    it('seven images, one the start: of five files dropped, the two the zone still has room for are taken', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(letter => `${letter}.png`));
+        await settle();
+        await choose(host, 0, 'start');
+
+        studio.dropOnReferences({ dataTransfer: { files: ['h', 'i', 'j', 'k', 'l'].map(letter => png(`${letter}.png`)) } });
+        await settle();
+
+        expect(studio.frameItems.map(item => item.file.name)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'].map(letter => `${letter}.png`));
+        // None is past the limit: each « Not sent » is for the role, and one choice sends them all.
+        await choose(host, 0, 'reference');
+        expect(feet(host)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(number => `@Image${number}`));
+    });
+
     it('ten videos held beside a start image keep their zone full too', async () => {
         const { host, studio } = await mount();
         studio.frameItems = frames(['a.png']);

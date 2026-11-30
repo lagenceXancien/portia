@@ -1125,7 +1125,8 @@ export function videoView() {
                 return;
             }
 
-            const remaining = Math.max(0, slot.limit - slot.items.filter(item => !item.held).length);
+            // An image held for its role (#443) still takes its place, as it does for canAdd.
+            const remaining = Math.max(0, slot.limit - slot.items.filter(item => !item.held || item.roleHeld).length);
             const accepted = files.slice(0, remaining);
 
             if (!accepted.length) {
