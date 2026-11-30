@@ -53922,3 +53922,6 @@ msgstr "Accès au dossier"
 
 msgid "Authorize « :name »"
 msgstr "Autoriser « :name »"
+
+msgid "Fill the empty :tags, or remove that number and the next ones from the prompt"
+msgstr "Complétez la référence vide :tags, ou retirez ce numéro et les suivants de l’invite"

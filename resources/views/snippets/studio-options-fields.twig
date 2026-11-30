@@ -68,7 +68,7 @@
 				<template x-for="(item, index) in slot.items" :key="item.key">
 					{# One caption box: a held reference adds « Not sent » under its name, in the same box. The box sits beside the greyed thumbnail, not in it, so it stays readable; the reason's tooltip covers the whole thumbnail, which then drops its title so only one tooltip shows (A1, #227, #268). #}
 					<div class="relative">
-					<div class="overflow-hidden relative w-28 h-36 rounded-lg border group bg-line-dimmed" :class="item.held ? 'opacity-50 border-2 border-alert' : 'border-line'" :title="item.held ? null : referenceItemTitle({ slot, item, index })">
+					<div class="overflow-hidden relative w-28 h-36 rounded-lg border group bg-line-dimmed" :class="item.held ? 'opacity-50 border-2 border-alert' : 'border-line'" @dragover.prevent @drop.prevent.stop="dropOnReferenceItem($event, slot, item)" :title="item.held ? null : referenceItemTitle({ slot, item, index })">
 						<template x-if="referenceItemUrl(item) && !referenceItemIsVideo(item)">
 							<img :src="referenceItemUrl(item)" :alt="item.name || slot.label" class="object-cover w-full h-full rounded-lg transition-all duration-1000 group-hover:scale-105">
 						</template>
@@ -107,7 +107,7 @@
 					</div>
 
 					<span class="flex absolute bottom-2 flex-col px-1.5 py-0.5 text-xs font-semibold rounded pointer-events-none start-2 bg-main/90 text-content">
-						<span x-text="item.positionLabel || (slot.referenceTag ? `@${slot.referenceTag}${index + 1}` : (slot.orderable ? `${index + 1}` : slot.shortLabel))"></span>
+						<span x-text="item.positionLabel || (slot.referenceTag ? `@${slot.referenceTag}${item.number || index + 1}` : (slot.orderable ? `${item.number || index + 1}` : slot.shortLabel))"></span>
 
 						<template x-if="item.held">
 							<span class="whitespace-nowrap" role="note" :aria-label="referenceHeldReason(slot)">{{ __('Not sent') }}</span>
@@ -119,7 +119,7 @@
 				<template x-if="slot.canAdd">
 					<button type="button" class="flex flex-col gap-2 justify-between items-start p-3 w-28 h-36 rounded-lg border border-dashed text-start border-line hover:bg-intermediate hover:text-intermediate-content" :title="slot.nextTitle || slot.label" @click="pickReferenceFromComputer(slot)">
 						<i class="ti ti-plus"></i>
-						<span class="w-full text-xs font-medium tracking-tight uppercase break-words" x-text="slot.nextLabel || slot.shortLabel"></span>
+						<span class="w-full text-xs font-medium tracking-tight uppercase break-words" x-text="slot.nextTag || slot.nextLabel || slot.shortLabel"></span>
 					</button>
 				</template>
 
