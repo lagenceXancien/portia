@@ -21,6 +21,10 @@
 	full or not (#447): the card takes the drop, so the box around it does not add
 	the file a second time. The card's key carries the file, so it is drawn again.
 
+	A card dragged onto another takes its place, in the zones that can be put in
+	order (#447); a file from outside still replaces. With the keyboard, two arrows
+	on the card. A « Not sent » card does not move.
+
 	Expects modelParamBindings() and the studio's referenceItems(),
 	removeReferenceItem(), dropOnReferenceItem(). The « + » and the file fields are in composer-attachments.twig.
 #}
@@ -28,7 +32,7 @@
 	<div class="relative isolate -mt-1.5" data-reference-row>
 	<div class="flex overflow-x-auto gap-2 pt-1.5 pe-1.5" role="list" aria-label="{{ __('Images') }}" data-reference-cards @keydown.escape.window="hideReferenceHover()" x-init="watchReferenceOverflow($el)" x-effect="dropStaleReferenceHover(); referenceItems().length; $nextTick(() => measureReferenceOverflow($el))" @scroll.passive="hideReferenceHover(); measureReferenceOverflow($el)" @resize.window="measureReferenceOverflow($el)">
 		<template x-for="entry in referenceItems()" :key="entry.item.key">
-			<div role="listitem" data-reference-card @dragover.prevent @drop.prevent.stop="dropOnReferenceItem($event, entry.slot, entry.item)" :class="entry.item.held ? 'border-alert' : 'border-line'" class="relative rounded-xl border group size-16 shrink-0 bg-main">
+			<div role="listitem" data-reference-card :draggable="referenceCanMove(entry.slot, entry.item) ? 'true' : null" @dragstart="startReferenceDrag($event, entry, $el)" @dragend="endReferenceDrag()" @dragover="overReferenceCard($event, entry)" @dragleave="leaveReferenceCard($event, entry, $el)" @drop.prevent.stop="dropOnReferenceCard($event, entry)" :class="[entry.item.held ? 'border-alert' : 'border-line', referenceDrag?.key === entry.item.key && 'opacity-40', referenceDrag?.over === entry.item.key && 'ring-2 ring-content']" class="relative rounded-xl border group size-16 shrink-0 bg-main">
 				<button type="button" @click="previewReference(entry)" :aria-label="referenceItemTitle(entry)" @mouseenter="showReferenceHover(entry, $el)" @focus="showReferenceHover(entry, $el, 0)" @mouseleave="hideReferenceHover()" @blur="hideReferenceHover()" class="flex overflow-hidden relative justify-center items-center rounded-[inherit] cursor-pointer size-full text-content-dimmed focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-content" :class="entry.item.held && 'opacity-50'">
 					<template x-if="referenceItemHasPicture(entry.item) && !referenceItemIsVideo(entry.item)">
 						<img :src="referenceItemUrl(entry.item)" alt="" class="object-cover object-center size-full"/>
@@ -61,6 +65,18 @@
 				{# A held reference: « Not sent » in place of its tag, outside the greyed picture so it stays legible on any image; the pointer goes through to the card. The reason is on the preview card and in the viewer; a screen reader gets it through the note (#268). #}
 				<template x-if="entry.item.held">
 					<span class="overflow-hidden absolute inset-x-0 bottom-0 py-0.5 font-semibold leading-tight text-center text-black whitespace-nowrap pointer-events-none text-[10px] bg-alert rounded-b-[11px]" role="note" :aria-label="referenceHeldReason(entry.slot)" data-reference-held>{{ __('Not sent') }}</span>
+				</template>
+
+				{# Its place with the keyboard (#447): two arrows, there only while the keyboard is on the card. #}
+				<template x-if="referenceCanMove(entry.slot, entry.item)">
+					<span class="hidden absolute top-1 z-10 gap-0.5 start-1 group-has-focus-visible:flex" data-reference-moves>
+						<button type="button" @click="moveReferenceCard(entry, -1, $el)" :disabled="!referenceCanMove(entry.slot, entry.item, -1)" aria-label="{{ __('Move forward') }}" class="flex justify-center items-center rounded-full border size-5 bg-content text-main border-main disabled:opacity-50" data-reference-move="-1">
+							<i class="text-xs ti ti-chevron-left rtl:rotate-180" aria-hidden="true"></i>
+						</button>
+						<button type="button" @click="moveReferenceCard(entry, 1, $el)" :disabled="!referenceCanMove(entry.slot, entry.item, 1)" aria-label="{{ __('Move back') }}" class="flex justify-center items-center rounded-full border size-5 bg-content text-main border-main disabled:opacity-50" data-reference-move="1">
+							<i class="text-xs ti ti-chevron-right rtl:rotate-180" aria-hidden="true"></i>
+						</button>
+					</span>
 				</template>
 
 				<button type="button" @click="hideReferenceHover(); removeReferenceItem(entry.slot, entry.item)" :aria-label="`{{ __('Remove :name')|e('js') }}`.replace(':name', referenceItemTitle(entry))" class="flex absolute justify-center items-center rounded-full border opacity-0 -top-1.5 -end-1.5 z-10 size-5 bg-content text-main border-main group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100" data-reference-remove>

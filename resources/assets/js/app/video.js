@@ -828,6 +828,9 @@ export function videoView() {
             for (const input of this.activeMediaInputs()) {
                 const limit = input.limit || 1;
                 const items = this.referenceZoneItems(plan, `media:${input.key}`);
+                const mediaTag = this.mediaTagNames().includes(String(input.reference_tag || '').toLowerCase())
+                    ? input.reference_tag
+                    : null;
 
                 slots.push({
                     key: `media:${input.key}`,
@@ -842,10 +845,9 @@ export function videoView() {
                     // Library: it leaves by id as the source video (27/10). Other
                     // media leave as media_<key>[], with no id-based route.
                     supportsLibrary: this.takesLibraryVideo(input) && !this.sourceVideo && items.length < limit,
-                    orderable: false,
-                    referenceTag: this.mediaTagNames().includes(String(input.reference_tag || '').toLowerCase())
-                        ? input.reference_tag
-                        : null,
+                    // A zone the prompt cites by number (@video2) can be put in order (#447).
+                    orderable: limit > 1 && mediaTag !== null,
+                    referenceTag: mediaTag,
                     heldCount: items.filter(item => item.held).length,
                     items,
                 });
@@ -1124,36 +1126,116 @@ export function videoView() {
         },
 
         /**
-         * Move a frame one slot earlier or later.
+         * Move a reference one place earlier or later (the arrows).
          *
          * Operates on the single ordered list, so a library pick and an upload
          * can be interleaved freely; `submit()` then tells the API where each
          * library frame sits.
          */
         moveReferenceItem(slot, item, direction) {
-            if (slot.key !== 'frames') {
+            return this.moveReferenceItemTo(slot, item, this.referenceEntryIndex(slot, item) + direction);
+        },
+
+        /**
+         * Put a reference at another place of its zone (a card dragged onto another,
+         * #447): it takes that place and the ones in between shift by one.
+         *
+         * The numbers belong to places, not to pictures: the zone keeps the numbers
+         * it had, a freed one stays free where it was, and the pictures change number.
+         * The prompt follows: every tag is rewritten to its picture's new number.
+         * A reference the model is not sent has no place in that order: it does not
+         * move, and nothing moves past it.
+         */
+        moveReferenceItemTo(slot, item, to) {
+            const current = this.referenceSlots().find(candidate => candidate.key === slot?.key);
+
+            if (!current?.orderable) {
+                return false;
+            }
+
+            const entries = this.referenceEntries(current);
+            // What is sent comes first in the list, so a place there is an index here.
+            const numbers = current.items.filter(candidate => !candidate.held).map(candidate => candidate.number);
+            const from = this.referenceEntryIndex(current, item);
+
+            if (from < 0 || from >= numbers.length || !Number.isInteger(to) || to < 0 || to >= numbers.length || to === from) {
+                return false;
+            }
+
+            const gaps = entries.map(entry => this.referenceEntryGap(current, entry));
+            // Where each place's reference comes from: the old index, in the new order.
+            const order = entries.map((entry, index) => index);
+            order.splice(to, 0, ...order.splice(from, 1));
+
+            const renumbered = new Map();
+            order.forEach((before, index) => {
+                if (before !== index) {
+                    renumbered.set(numbers[before], numbers[index]);
+                }
+            });
+
+            this.setReferenceEntries(current, order.map((before, index) => (
+                gaps[before] === gaps[index] ? entries[before] : this.withReferenceGap(current, entries[before], gaps[index])
+            )));
+
+            if (current.referenceTag) {
+                this.rewriteReferenceTags(current.referenceTag, renumbered);
+            }
+
+            return true;
+        },
+
+        /**
+         * After a move, each tag of the zone still names the picture it named: the
+         * prompt and the storyboard's shots, under every name referenceHoleConflicts()
+         * reads (@image3, #image3, @element3 where the pictures answer to both). One
+         * pass over the text, so two pictures that swap are not rewritten twice; the
+         * digits are read whole, so @image12 is never taken for @image1.
+         */
+        rewriteReferenceTags(tag, renumbered) {
+            if (!renumbered.size) {
                 return;
             }
 
-            const from = this.frameItems.findIndex(entry => (
-                item.source === 'library'
-                    ? entry.resource?.id === item.resource?.id
-                    : entry.file === item.file
-            ));
+            const name = String(tag).toLowerCase();
+            const pictureNames = this.tagNames().filter(candidate => ['image', 'element'].includes(candidate));
+            const names = pictureNames.includes(name) ? pictureNames.join('|') : name;
+            const pattern = new RegExp(`([@#](?:${names}))(\\d+)`, 'gi');
+            const rewrite = value => {
+                if (typeof value === 'string') {
+                    return value.replace(pattern, (found, head, digits) => (
+                        renumbered.has(Number(digits)) ? `${head}${renumbered.get(Number(digits))}` : found
+                    ));
+                }
 
-            const to = from + direction;
-            if (from < 0 || to < 0 || to >= this.frameItems.length) {
-                return;
+                if (Array.isArray(value)) {
+                    return value.map(rewrite);
+                }
+
+                if (value && typeof value === 'object') {
+                    return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, rewrite(inner)]));
+                }
+
+                return value;
+            };
+
+            if (typeof this.prompt === 'string' && this.prompt) {
+                const prompt = rewrite(this.prompt);
+
+                if (prompt !== this.prompt) {
+                    this.prompt = prompt;
+                }
             }
 
-            const next = [...this.frameItems];
-            [next[from], next[to]] = [next[to], next[from]];
-            // The freed numbers stay where they were: they belong to places, not to pictures.
-            [next[from], next[to]] = [
-                { ...next[from], gap: this.frameItems[from].gap || 0 },
-                { ...next[to], gap: this.frameItems[to].gap || 0 },
-            ];
-            this.frameItems = next;
+            const storyboard = this.params?.multi_prompt;
+
+            if (storyboard) {
+                const shots = rewrite(storyboard);
+
+                if (JSON.stringify(shots) !== JSON.stringify(storyboard)) {
+                    this.params.multi_prompt = shots;
+                }
+            }
         },
 
         /** A video input fed by a Library video: the source of an edit, an upscale... */
