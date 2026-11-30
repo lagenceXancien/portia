@@ -40,7 +40,7 @@
 
 					<ul class="menu" :data-open="menuOpen ? true : null">
 						<li>
-							<a :href="$mediaDownload.href(card)" :download="$mediaDownload.name(card, label)" class="menu-item w-full" @click="menuOpen = false">
+							<a :href="downloadHref" :download="downloadName" class="menu-item w-full" @click="menuOpen = false">
 								<i class="ti ti-download"></i>
 								<span>{{ p__('button', 'Download') }}</span>
 							</a>

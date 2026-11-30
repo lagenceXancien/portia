@@ -4,6 +4,7 @@ import Alpine from 'alpinejs';
 import api from './api.js';
 import { __ } from '../base/translate.js';
 import { isInFlight, isFailed } from './item-state.js';
+import { mediaDownloadHref, mediaDownloadName } from './media-download.js';
 
 /**
  * Polls the generations that have not finished, on behalf of every card on the
@@ -314,6 +315,15 @@ export function mediaCardView() {
                 case 'transcription': return __('Transcript');
                 default: return __('Generated image');
             }
+        },
+
+        /** Download: the route that names the creation (#449), else the stored file under its label. */
+        get downloadHref() {
+            return mediaDownloadHref(this.card);
+        },
+
+        get downloadName() {
+            return mediaDownloadName(this.card, this.label);
         },
 
         /**
