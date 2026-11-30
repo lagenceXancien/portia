@@ -33,8 +33,8 @@ final class LibraryItemFavoriteMigrationTest extends TestCase
         $connection->executeStatement('DROP TABLE ' . self::TABLE);
         self::assertFalse($connection->createSchemaManager()->tablesExist([self::TABLE]));
 
-        require_once dirname(__DIR__, 3) . '/migrations/sqlite/Version47140.php';
-        $migration = new \Migrations\Sqlite\Version47140($connection, new NullLogger());
+        require_once dirname(__DIR__, 3) . '/migrations/sqlite/Version47160.php';
+        $migration = new \Migrations\Sqlite\Version47160($connection, new NullLogger());
         $migration->up(new Schema());
         foreach ($migration->getSql() as $query) {
             $connection->executeStatement($query->getStatement());
@@ -54,7 +54,7 @@ final class LibraryItemFavoriteMigrationTest extends TestCase
         );
 
         // Running it again, as a re-run of the migrations would, changes nothing.
-        $again = new \Migrations\Sqlite\Version47140($connection, new NullLogger());
+        $again = new \Migrations\Sqlite\Version47160($connection, new NullLogger());
         $again->up($connection->createSchemaManager()->introspectSchema());
         self::assertSame([], $again->getSql());
         $em->close();
@@ -64,7 +64,7 @@ final class LibraryItemFavoriteMigrationTest extends TestCase
     {
         $root = dirname(__DIR__, 3);
         foreach (['mysql', 'sqlite'] as $driver) {
-            $sql = file_get_contents($root . "/migrations/$driver/Version47140.php") ?: '';
+            $sql = file_get_contents($root . "/migrations/$driver/Version47160.php") ?: '';
             foreach (
                 [
                     self::TABLE,

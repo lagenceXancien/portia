@@ -86,8 +86,8 @@ final class PrivacyErasureClassificationTest extends TestCase
      */
     public function testTheStarsOfTheSubjectAndOfTheirWorkspacesAreErased(): void
     {
-        require_once dirname(__DIR__, 3) . '/migrations/sqlite/Version47140.php';
-        $migration = new \Migrations\Sqlite\Version47140($this->connection, new \Psr\Log\NullLogger());
+        require_once dirname(__DIR__, 3) . '/migrations/sqlite/Version47160.php';
+        $migration = new \Migrations\Sqlite\Version47160($this->connection, new \Psr\Log\NullLogger());
         $migration->up(new \Doctrine\DBAL\Schema\Schema());
         foreach ($migration->getSql() as $query) {
             $this->connection->executeStatement($query->getStatement());

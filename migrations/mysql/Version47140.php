@@ -11,48 +11,45 @@ final class Version47140 extends AbstractMigration
 {
     public function getDescription(): string
     {
-        return 'Adds the personal favorites of the media studios: one star per member and library item.';
+        return 'Add conversation_compaction table for persistent branch-aware conversation compaction checkpoints.';
     }
 
     public function up(Schema $schema): void
     {
-        if ($schema->hasTable('library_item_favorite')) {
+        if ($schema->hasTable('conversation_compaction')) {
             return;
         }
 
-        $this->addSql("CREATE TABLE library_item_favorite (
-            id BINARY(16) NOT NULL,
-            user_id BINARY(16) NOT NULL,
-            library_item_id BINARY(16) NOT NULL,
-            workspace_id BINARY(16) NOT NULL,
-            created_at DATETIME NOT NULL,
-            UNIQUE INDEX UNIQ_LIBRARY_ITEM_FAVORITE_USER_ITEM (user_id, library_item_id),
-            INDEX IDX_LIBRARY_ITEM_FAVORITE_FEED (user_id, workspace_id, created_at),
-            INDEX IDX_LIBRARY_ITEM_FAVORITE_ITEM (library_item_id),
-            INDEX IDX_LIBRARY_ITEM_FAVORITE_WORKSPACE (workspace_id),
-            PRIMARY KEY(id)
-        ) DEFAULT CHARACTER SET utf8mb4 COLLATE `utf8mb4_unicode_ci` ENGINE = InnoDB");
         $this->addSql(
-            'ALTER TABLE library_item_favorite '
-            . 'ADD CONSTRAINT FK_LIBRARY_ITEM_FAVORITE_USER '
-            . 'FOREIGN KEY (user_id) REFERENCES user (id) ON DELETE CASCADE'
-        );
-        $this->addSql(
-            'ALTER TABLE library_item_favorite '
-            . 'ADD CONSTRAINT FK_LIBRARY_ITEM_FAVORITE_ITEM '
-            . 'FOREIGN KEY (library_item_id) REFERENCES library_item (id) ON DELETE CASCADE'
-        );
-        $this->addSql(
-            'ALTER TABLE library_item_favorite '
-            . 'ADD CONSTRAINT FK_LIBRARY_ITEM_FAVORITE_WORKSPACE '
-            . 'FOREIGN KEY (workspace_id) REFERENCES workspace (id) ON DELETE CASCADE'
+            "CREATE TABLE conversation_compaction ("
+            . "id BINARY(16) NOT NULL, "
+            . "conversation_id BINARY(16) NOT NULL, "
+            . "up_to_message_id BINARY(16) NOT NULL, "
+            . "previous_compaction_id BINARY(16) DEFAULT NULL, "
+            . "trigger_type VARCHAR(16) NOT NULL, "
+            . "model VARCHAR(255) DEFAULT NULL, "
+            . "summary_text LONGTEXT NOT NULL, "
+            . "summary_tokens INT NOT NULL, "
+            . "compacted_message_count INT NOT NULL, "
+            . "used_credit_count NUMERIC(23, 11) DEFAULT NULL, "
+            . "created_at DATETIME NOT NULL, "
+            . "PRIMARY KEY(id), "
+            . "INDEX IDX_CONV_COMPACTION_LOOKUP(conversation_id, up_to_message_id, created_at), "
+            . "INDEX IDX_CONV_COMPACTION_PREV(previous_compaction_id), "
+            . "CONSTRAINT FK_CONV_COMPACTION_CONVERSATION FOREIGN KEY(conversation_id) "
+            . "REFERENCES library_item(id) ON DELETE CASCADE, "
+            . "CONSTRAINT FK_CONV_COMPACTION_MESSAGE FOREIGN KEY(up_to_message_id) "
+            . "REFERENCES message(id) ON DELETE CASCADE, "
+            . "CONSTRAINT FK_CONV_COMPACTION_PREV FOREIGN KEY(previous_compaction_id) "
+            . "REFERENCES conversation_compaction(id) ON DELETE SET NULL"
+            . ") DEFAULT CHARACTER SET utf8mb4 COLLATE `utf8mb4_unicode_ci` ENGINE=InnoDB"
         );
     }
 
     public function down(Schema $schema): void
     {
-        if ($schema->hasTable('library_item_favorite')) {
-            $this->addSql('DROP TABLE library_item_favorite');
+        if ($schema->hasTable('conversation_compaction')) {
+            $this->addSql('DROP TABLE conversation_compaction');
         }
     }
 }
