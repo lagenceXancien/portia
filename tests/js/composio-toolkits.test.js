@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('alpinejs', () => ({ default: { data: vi.fn() } }));
-vi.mock('../../resources/assets/js/admin/api.js', () => ({ default: {} }));
+let registered = null;
+
+vi.mock('alpinejs', () => ({ default: { data: (name, factory) => { registered = { name, factory }; } } }));
+vi.mock('../../resources/assets/js/admin/api.js', () => ({ default: { get: vi.fn().mockResolvedValue({ data: { data: [] } }) } }));
 vi.mock('../../resources/assets/js/base/translate.js', () => ({ p__: (context, text) => text }));
-import { filterOpen, rowFromCatalogue, SHELVES } from '../../resources/assets/js/admin/composio-toolkits.js';
+import { composioToolkitsView, filterOpen, rowFromCatalogue, SHELVES } from '../../resources/assets/js/admin/composio-toolkits.js';
 
 describe('rowFromCatalogue', () => {
     const gmail = { slug: 'gmail', name: 'Gmail', logo: 'https://logos.composio.dev/api/gmail' };
@@ -45,5 +47,21 @@ describe('SHELVES', () => {
         const ids = SHELVES.map(([id]) => id);
         expect(ids[0]).toBe('');
         expect(new Set(ids).size).toBe(ids.length);
+    });
+});
+
+describe('composioToolkitsView openAll mode', () => {
+    it('initializes openAll and defaultMode and opens the override modal on selection when openAll is on', async () => {
+        composioToolkitsView();
+        globalThis.window = { modal: { open: vi.fn(), close: vi.fn() } };
+
+        const vm = registered.factory([], { openAll: true, defaultMode: 'read' });
+        expect(vm.openAll).toBe(true);
+        expect(vm.defaultMode).toBe('read');
+
+        await vm.open({ slug: 'slack', name: 'Slack' });
+        expect(vm.rows.map(r => r.slug)).toEqual(['slack']);
+        expect(vm.current?.slug).toBe('slack');
+        expect(globalThis.window.modal.open).toHaveBeenCalledWith('composio-toolkit-modal');
     });
 });
