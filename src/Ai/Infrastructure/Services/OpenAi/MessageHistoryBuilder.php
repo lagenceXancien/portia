@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Ai\Infrastructure\Services\OpenAi;
 
+use Ai\Application\Services\Context\WorkingContext;
+use Ai\Application\Services\Context\WorkingContextBuilder;
 use Ai\Domain\Entities\MessageEntity;
+use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\Parts\MessagePartInterface;
 use Ai\Domain\ValueObjects\Parts\TextPart;
 use Ai\Domain\ValueObjects\Parts\ToolPart;
@@ -14,41 +17,76 @@ use Throwable;
 
 final class MessageHistoryBuilder
 {
+    private WorkingContextBuilder $workingContext;
+
     public function __construct(
         private FileService $fs,
+        ?WorkingContextBuilder $workingContext = null,
     ) {
+        $this->workingContext = $workingContext ?? new WorkingContextBuilder();
+    }
+
+    public function buildContext(
+        MessageEntity $message,
+        ?Model $model = null,
+        ?int $maxMessages = null,
+        ?int $maxContextChars = null,
+        int $reservedSystemTokens = 0,
+        bool $countImages = true,
+    ): WorkingContext {
+        $maxContextTokens = $maxContextChars !== null
+            ? max(1, (int) floor($maxContextChars / 3.5))
+            : null;
+
+        return $this->workingContext->build(
+            $message,
+            model: $model,
+            maxContextTokens: $maxContextTokens,
+            maxMessages: $maxMessages,
+            reservedSystemTokens: $reservedSystemTokens,
+            countImages: $countImages,
+        );
     }
 
     /**
      * OpenAI Responses API input items.
      *
-     * @return array<int, array<string, mixed>>
-     */
-    /**
-     * Walks the thread from the newest message back, like the Anthropic
-     * builder does. Unbounded, a long thread re-sent every image in base64
-     * on every turn and eventually hit context_length_exceeded for good.
+     * Walks the active branch through WorkingContextBuilder (compaction
+     * checkpoint, micro-compacted aged tool outputs, real model token budget),
+     * while preserving explicit maxMessages/maxContextChars caps when passed.
      *
      * @param bool $withImages false for a model whose input modalities lack
      *                         "image": inlining one there is a permanent 400.
+     * @return array<int, array<string, mixed>>
      */
     public function buildInput(
         MessageEntity $message,
-        int $maxMessages = 20,
+        ?int $maxMessages = null,
         int $maxImages = 2,
-        int $maxContextChars = 400000,
+        ?int $maxContextChars = null,
         bool $withImages = true,
+        ?Model $model = null,
+        ?WorkingContext $context = null,
     ): array {
-        $input = [];
-        $current = $message;
-        $messages = 0;
-        $chars = 0;
-        $imageBudget = $withImages ? $maxImages : 0;
+        $context ??= $this->buildContext(
+            $message,
+            model: $model,
+            maxMessages: $maxMessages,
+            maxContextChars: $maxContextChars,
+            countImages: $withImages,
+        );
 
-        while (true) {
-            $items = $this->expandMessage($current, $imageBudget);
+        $input = [];
+        $chars = 0;
+        $charCap = $maxContextChars ?? (int) ($context->budget->effectiveInputBudget * 4);
+        $imageBudget = $withImages ? $maxImages : 0;
+        $emittedTurns = 0;
+
+        for ($i = count($context->messages) - 1; $i >= 0; $i--) {
+            $current = $context->messages[$i];
+            $items = $this->expandMessage($current, $imageBudget, $context);
             $chars += $this->charsOf($items);
-            if ($messages > 0 && $chars > $maxContextChars) {
+            if ($emittedTurns > 0 && $chars > $charCap) {
                 break;
             }
 
@@ -56,11 +94,12 @@ final class MessageHistoryBuilder
                 array_unshift($input, $item);
             }
 
-            if (++$messages >= $maxMessages || !$current->getParent()) {
-                break;
-            }
+            $emittedTurns++;
+        }
 
-            $current = $current->getParent();
+        $compactionBlock = $context->formatCompactionBlock();
+        if ($compactionBlock !== null) {
+            array_unshift($input, $this->textMessage('user', $compactionBlock));
         }
 
         return $input;
@@ -83,8 +122,11 @@ final class MessageHistoryBuilder
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function expandMessage(MessageEntity $message, int &$imageBudget): array
-    {
+    private function expandMessage(
+        MessageEntity $message,
+        int &$imageBudget,
+        ?WorkingContext $context = null,
+    ): array {
         $items = [];
         $role = $message->getRole()->value;
         $parts = $message->getParts();
@@ -123,7 +165,7 @@ final class MessageHistoryBuilder
                         continue;
                     }
 
-                    $expanded = $this->expandPart($part, $role);
+                    $expanded = $this->expandPart($part, $role, $message, $context);
                     foreach ($expanded as $item) {
                         $items[] = $item;
                     }
@@ -141,7 +183,7 @@ final class MessageHistoryBuilder
             }
 
             foreach ($parts->all() as $part) {
-                $expanded = $this->expandPart($part, $role);
+                $expanded = $this->expandPart($part, $role, $message, $context);
                 foreach ($expanded as $item) {
                     $items[] = $item;
                 }
@@ -178,8 +220,12 @@ final class MessageHistoryBuilder
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function expandPart(MessagePartInterface $part, string $role): array
-    {
+    private function expandPart(
+        MessagePartInterface $part,
+        string $role,
+        MessageEntity $message,
+        ?WorkingContext $context = null,
+    ): array {
         if ($part instanceof TextPart && $part->text !== '') {
             return [$this->textMessage($role, $part->text)];
         }
@@ -190,6 +236,10 @@ final class MessageHistoryBuilder
             // the Responses API rejects a function_call with no output, which
             // would fail every later turn of this branch.
             if ($part->result !== null) {
+                $projectedResult = $context !== null
+                    ? ($context->projectToolResult($message, $part) ?? $part->result)
+                    : $part->result;
+
                 return [
                     [
                         'type' => 'function_call',
@@ -200,7 +250,7 @@ final class MessageHistoryBuilder
                     [
                         'type' => 'function_call_output',
                         'status' => 'completed',
-                        'output' => $part->result,
+                        'output' => $projectedResult,
                         'call_id' => $part->id,
                     ],
                 ];
