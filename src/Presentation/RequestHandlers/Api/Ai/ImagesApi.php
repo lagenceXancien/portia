@@ -318,7 +318,8 @@ class ImagesApi extends AiServicesApi implements
         }
 
         $resolved = [];
-        foreach ($ids as $index => $value) {            $source = $this->authorizedLibraryImage(
+        foreach ($ids as $index => $value) {
+            $source = $this->authorizedLibraryImage(
                 is_scalar($value) ? trim((string) $value) : '',
                 $workspace,
                 $user,
