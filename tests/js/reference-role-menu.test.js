@@ -254,6 +254,35 @@ describe('the role menu is on the cards that can take a role, and only there', (
         expect(trigger(cards(host)[1])).toBeNull();
     });
 
+    // frameRoleConflicts() and deducedFrameRoles() count no source video or voice (D4, 30/11):
+    // a card whose images take roles never has its image zone where a source goes.
+    it('the images take roles only where the model has no source video or voice', async () => {
+        const sourced = ['video.edit', 'video.upscale', 'video.lipsync', 'video.swap', 'video.sound-effects'];
+        const cardsWithRoles = [];
+        const walk = node => {
+            if (!node || typeof node !== 'object') {
+                return;
+            }
+            if (node.config?.frames?.roles) {
+                cardsWithRoles.push(node);
+            }
+            Object.values(node).forEach(walk);
+        };
+        walk(registry);
+
+        expect(cardsWithRoles.map(card => card.key)).toContain(SEEDANCE);
+        for (const card of cardsWithRoles) {
+            expect(card.config.frames.workflows?.length).toBeGreaterThan(0);
+            expect(card.config.frames.workflows.filter(workflow => sourced.includes(workflow))).toEqual([]);
+        }
+
+        const { studio } = await mount();
+        studio.workflow = 'video.edit';
+        studio.frameItems = frames(['a.png']);
+        await settle();
+        expect(studio.frameRoleOptions()).toEqual([]);
+    });
+
     it('an image past the limit is not in the request: « Not sent », and no menu', async () => {
         const { host, studio } = await mount();
         studio.frameItems = frames(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map(letter => `${letter}.png`));

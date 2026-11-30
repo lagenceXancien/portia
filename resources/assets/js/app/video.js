@@ -774,15 +774,15 @@ export function videoView() {
          * the cards (VideoService::resolveFrameType): one image is the start, two
          * are the start and the end; more than two, a prompt that cites a reference
          * (@image1) or a reference video or sound next to them, and all are references.
+         * A model's images take roles only where it has no source video or voice
+         * (Seedance 2.5: create and reference), so only the reference zones count.
          */
         deducedFrameRoles(plan) {
             const sent = plan.frames.sent;
             const options = this.frameRoleOptions();
             const cited = !!this.activeFramesConfig()?.reference_auto
                 && /[@#](image|element|video|audio)\d+/i.test(String(this.prompt || ''));
-            const media = Object.entries(plan).some(([key, zone]) => key.startsWith('media:') && zone.sent.length > 0)
-                || this.sourceVideoInUse()
-                || this.sourceAudioInUse();
+            const media = Object.entries(plan).some(([key, zone]) => key.startsWith('media:') && zone.sent.length > 0);
             const keyFrames = sent.length <= 2
                 && !cited
                 && !media
@@ -1607,30 +1607,16 @@ export function videoView() {
 
         /**
          * What the chosen roles leave the server to refuse (#443), said before the
-         * request: an end image alone, or a start or end image next to a source the
-         * model would take as a reference video or sound.
+         * request: an end image alone. The reference videos and sounds next to a
+         * start or end image are held back by applyFrameRoles(), and the images take
+         * roles only where the model has no source video or voice.
          */
         frameRoleConflicts() {
             const zone = this.referencePlan().frames;
-            const conflicts = [];
 
-            if (!zone?.roles) {
-                return conflicts;
-            }
-
-            if (zone.roles.includes('end') && !zone.roles.includes('start')) {
-                conflicts.push(__('An end image needs a start image.'));
-            }
-
-            if (
-                zone.keyFrames
-                && this.activeFramesConfig()?.roles_exclusive
-                && (this.sourceVideoInUse() || this.sourceAudioInUse())
-            ) {
-                conflicts.push(__('A start or end image can’t be combined with reference videos or sounds: keep one or the other.'));
-            }
-
-            return conflicts;
+            return zone?.roles?.includes('end') && !zone.roles.includes('start')
+                ? [__('An end image needs a start image.')]
+                : [];
         },
 
         /**
