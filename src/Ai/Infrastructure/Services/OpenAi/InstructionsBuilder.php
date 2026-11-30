@@ -7,6 +7,7 @@ namespace Ai\Infrastructure\Services\OpenAi;
 use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Infrastructure\Services\PersonalizationBuilder;
+use Ai\Infrastructure\Services\Tools\SystemContextSplit;
 use Ai\Infrastructure\Services\Tools\ToolCollection;
 
 final class InstructionsBuilder
@@ -18,30 +19,47 @@ final class InstructionsBuilder
 
     public function build(MessageEntity $message, ?Model $model = null): ?string
     {
-        $parts = [];
+        $parts = $this->buildSplit($message, $model)->all();
+
+        return $parts !== [] ? implode("\n\n", $parts) : null;
+    }
+
+    public function buildSplit(MessageEntity $message, ?Model $model = null): SystemContextSplit
+    {
+        $static = [];
+        $dynamic = [];
 
         $assistant = $message->getAssistant();
         if ($assistant && $assistant->getInstructions()->value) {
-            $parts[] = $assistant->getInstructions()->value;
+            $static[] = $assistant->getInstructions()->value;
         }
 
         $personalization = $this->personalization->build($message);
         if ($personalization) {
-            $parts[] = $personalization;
+            $static[] = $personalization;
         }
 
-        // getSystemInstructionsForMessage() est le seul chemin qui construit les
-        // instructions dependant du message : contexte du dossier de travail,
-        // document de l'editeur, souvenirs de l'utilisateur. Boucler sur les
-        // outils et appeler getSystemInstructions() un par un, comme ici
-        // auparavant, privait OpenAI et xAI de toute cette injection alors que
-        // Anthropic, Cohere, Ollama et Custom en beneficiaient.
-        foreach ($this->tools->getSystemInstructionsForMessage($message, $model) as $instructions) {
-            if ($instructions) {
-                $parts[] = $instructions;
+        $toolSplit = $this->tools->splitSystemInstructionsForMessage($message, $model);
+        if ($toolSplit !== null) {
+            foreach ($toolSplit->staticInstructions as $instructions) {
+                if ($instructions !== '') {
+                    $static[] = $instructions;
+                }
+            }
+            foreach ($toolSplit->dynamicTurnContext as $instructions) {
+                if ($instructions !== '') {
+                    $dynamic[] = $instructions;
+                }
+            }
+        } else {
+            // Fallback for PHPUnit mocks that only stub getSystemInstructionsForMessage().
+            foreach ($this->tools->getSystemInstructionsForMessage($message, $model) as $instructions) {
+                if ($instructions) {
+                    $static[] = $instructions;
+                }
             }
         }
 
-        return $parts ? implode("\n\n", $parts) : null;
+        return new SystemContextSplit($static, $dynamic);
     }
 }

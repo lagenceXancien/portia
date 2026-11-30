@@ -43,6 +43,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 // Colonne portee par MemoryEntity, mais l'index se declare sur la racine :
 // l'heritage est en table unique. Sans cette ligne, schema-tool le supprimerait.
 #[ORM\Index(columns: ['memory_hash'], name: 'IDX_LIBRARY_ITEM_MEMORY_HASH')]
+#[ORM\Index(columns: ['memory_kind'], name: 'IDX_LIBRARY_ITEM_MEMORY_KIND')]
+#[ORM\Index(columns: ['memory_valid_until'], name: 'IDX_LIBRARY_ITEM_MEMORY_VALID_UNTIL')]
 #[ORM\Index(columns: ['visibility', 'discr'])]
 #[ORM\Index(columns: ['is_community', 'discr', 'community_shared_at'])]
 #[ORM\Index(columns: ['private_session'])]

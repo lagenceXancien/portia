@@ -1,40 +1,14 @@
 {#
-	The composer's "+", after V5's. The references themselves are the cards of
-	composer-reference-cards.twig, above the prompt.
+	Each reference zone's file field. The references themselves are the cards
+	of composer-reference-cards.twig, above the prompt (#450); the « + » that
+	adds them is studio-plus-menu.twig (#648), one menu for the whole bar.
 
 	Avatawork's references come in named zones (reference, start frame,
-	style...) and some can be picked from the library: the "+" opens the
-	file dialog straight away when that is the only answer, a menu otherwise.
-	Each zone's file field sits here, so picking never depends on a modal
-	being mounted.
+	style...) and some can be picked from the library. The file fields sit
+	here, so picking never depends on a modal being mounted.
 
-	Expects modelParamBindings() and the studio's referenceSlots(),
-	addReferenceFiles(), openReferenceLibrary().
+	Expects the studio's referenceSlots() and addReferenceFiles().
 #}
 <template x-for="slot in referenceSlots()" :key="slot.key">
 	<input type="file" class="hidden" :id="`reference-input-${slot.key}`" :accept="slot.accept" :multiple="slot.multiple" @change="addReferenceFiles(slot, $event)">
-</template>
-
-<template x-if="referenceSlots().length > 0">
-	<div class="relative shrink-0" @click.outside="referenceMenuOpen = false">
-		<div class="w-max menu menu-tl" x-anchored :data-open="referenceMenuOpen">
-			<ul>
-				<template x-for="action in referenceActions()" :key="action.key">
-					<li>
-						<button type="button" class="menu-item" @click="runReferenceAction(action)">
-							<i class="ti" :class="action.source === 'library' ? 'ti-books' : 'ti-upload'"></i>
-							<span x-text="action.label"></span>
-							<span class="text-xs ms-auto text-content-dimmed" x-text="action.source === 'library' ? '{{ p__('label', 'Library')|e('js') }}' : '{{ p__('label', 'Computer')|e('js') }}'"></span>
-						</button>
-					</li>
-				</template>
-			</ul>
-		</div>
-
-		{# A template that starts from a photo points at the « + » until one is added (15/10). #}
-		<button type="button" class="flex justify-center items-center rounded-xl shrink-0 size-8 text-content-dimmed hover:bg-line-dimmed hover:text-content hover:border hover:border-line" @click="addReference()" x-tooltip.raw="{{ __('Add images') }}"
-			:class="typeof inputsMissing === 'function' && inputsMissing(inputCount()) > 0 && 'reference-nudge'">
-			<i class="text-2xl ti ti-plus"></i>
-		</button>
-	</div>
 </template>
