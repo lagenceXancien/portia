@@ -134,6 +134,10 @@ final class ImagesApiAdapterRefusalTest extends TestCase
                 new DomainException('xAI accepts at most 5 reference images.'),
                 'This model accepts at most 5 reference images.',
             ],
+            'a limit of two is not « only one »' => [
+                new DomainException('Luma AI accepts at most 2 reference images.'),
+                'This model accepts at most 2 reference images.',
+            ],
             'no prompt (fal, xAI, OpenAI)' => [
                 new DomainException('A prompt is required.'),
                 'A prompt is required.',
@@ -188,7 +192,44 @@ final class ImagesApiAdapterRefusalTest extends TestCase
             'a limit sentence with something after it' => [
                 new DomainException('xAI accepts at most 3 reference images. key=sk-123'),
             ],
+            'a limit sentence with something before it' => [
+                new DomainException('key=sk-123 xAI accepts at most 3 reference images.'),
+            ],
+            'a limit sentence behind a long provider text' => [
+                new DomainException('The upstream gateway answered that its image model accepts at most 3 reference images.'),
+            ],
+            'a limit sentence with a line after it' => [
+                new DomainException("xAI accepts at most 3 reference images.\n"),
+            ],
             'not a DomainException' => [new RuntimeException('boom at /var/www/src/x.php')],
+        ];
+    }
+
+    /**
+     * A provider error (`ApiException`, itself a DomainException) is still the
+     * provider's 422, never read as the person's input, whatever its text.
+     *
+     * @dataProvider providerErrors
+     */
+    public function testAProviderErrorStaysAProviderError(string $text): void
+    {
+        $response = $this->post(
+            static fn() => throw new \Ai\Domain\Exceptions\ApiException($text),
+            ['model' => 'xai/grok-imagine-image', 'prompt' => 'a cat'],
+        );
+
+        self::assertSame(422, $response->getStatusCode(), (string) $response->getBody());
+        $body = json_decode((string) $response->getBody(), true);
+        self::assertSame('ai_provider_error', $body['code']);
+        self::assertSame('The AI provider could not complete this request.', $body['message']);
+    }
+
+    /** @return array<string,array{string}> */
+    public static function providerErrors(): array
+    {
+        return [
+            'a provider fault' => ['Fal API key is not configured. Please contact your workspace owner.'],
+            'a provider fault worded like a refusal' => ['A prompt is required.'],
         ];
     }
 
