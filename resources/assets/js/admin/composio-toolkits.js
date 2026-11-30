@@ -35,11 +35,13 @@ export function filterOpen(rows, filter, query) {
  * catalogue (about 1,500 of them) to open more from, shelf by shelf.
  */
 export function composioToolkitsView() {
-    Alpine.data('composioToolkits', (rows = []) => {
+    Alpine.data('composioToolkits', (rows = [], options = {}) => {
     // Kept out of Alpine's reactive proxy: the browser refuses to call an IntersectionObserver through it.
     let observer = null;
     return {
         rows: rows.map(row => ({ name: '', logo: '', description: '', category: '', ...row })),
+        openAll: options?.openAll !== undefined ? Boolean(options.openAll) : true,
+        defaultMode: options?.defaultMode === 'read' ? 'read' : 'write',
         q: '', filter: 'all', openLimit: OPEN_SIZE,
         shelves: SHELVES.map(([id, label]) => ({ id, label: label(), items: [], cursor: null, total: null, shown: SHELF_SIZE, loaded: false, loading: false })),
         results: [], cursor: null, total: null, searching: false, failed: false,
@@ -131,12 +133,18 @@ export function composioToolkitsView() {
 
         /**
          * The row shows at once; the auth configuration already made in
-         * Composio fills in when it answers.
+         * Composio fills in when it answers. When open-all mode is active,
+         * opens the settings modal immediately so an admin can disable,
+         * restrict to read-only, or pin a custom auth configuration.
          */
         async open(item) {
             if (this.isOpen(item.slug) || this.opening) return;
             this.opening = item.slug;
-            this.rows.push(rowFromCatalogue(item, []));
+            const row = rowFromCatalogue(item, []);
+            this.rows.push(row);
+            if (this.openAll) {
+                this.configure(this.rows[this.rows.length - 1]);
+            }
             try {
                 const configs = (await api.get(`/composio/catalogue/${encodeURIComponent(item.slug)}/auth-configs`, { errorHandler: false })).data.data || [];
                 const filled = rowFromCatalogue(item, configs).auth_config_id;

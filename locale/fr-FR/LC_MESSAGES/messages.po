@@ -53962,3 +53962,76 @@ msgstr "Autoriser « :name »"
 
 msgid "Fill the empty :tags, or remove that number and the next ones from the prompt"
 msgstr "Complétez la référence vide :tags, ou retirez ce numéro et les suivants de l’invite"
+
+# Composio : ouverture automatique de tous les outils sans activation un par un.
+msgctxt "composio"
+msgid "Every Composio toolkit is available automatically to users whose plan includes connected tools. Each person connects their own account and approves write actions in chat."
+msgstr "Tous les outils Composio sont automatiquement disponibles pour les utilisateurs dont le forfait inclut les outils connectés. Chacun connecte son propre compte et approuve les actions d'écriture dans le chat."
+
+msgctxt "composio"
+msgid "Make all Composio tools available automatically"
+msgstr "Rendre tous les outils Composio disponibles automatiquement"
+
+msgctxt "composio"
+msgid "Users can browse and connect any app in the Composio catalogue without per-tool activation. Auth configurations are created automatically on first connection."
+msgstr "Les utilisateurs peuvent parcourir et connecter n'importe quelle application du catalogue Composio sans activation un par un. Les configurations d'authentification sont créées automatiquement à la première connexion."
+
+msgctxt "composio"
+msgid "Default access level"
+msgstr "Niveau d'accès par défaut"
+
+msgctxt "composio"
+msgid "Write actions remain gated by each workspace plan and require user confirmation in chat."
+msgstr "Les actions d'écriture restent soumises au forfait de l'espace de travail et demandent l'approbation de l'utilisateur dans le chat."
+
+msgctxt "composio"
+msgid "Overrides and exceptions"
+msgstr "Exceptions et réglages spécifiques"
+
+msgctxt "composio"
+msgid "No exception configured. All Composio toolkits are available automatically; pick any toolkit below only to disable it, restrict it to read-only, or pin a custom OAuth configuration."
+msgstr "Aucune exception configurée. Tous les outils Composio sont disponibles automatiquement ; sélectionnez un outil ci-dessous uniquement pour le désactiver, le limiter à la lecture seule ou imposer une configuration OAuth personnalisée."
+
+msgctxt "composio"
+msgid "Optional: leave empty to use Composio’s managed auth configuration automatically on first connection."
+msgstr "Facultatif : laissez vide pour utiliser automatiquement la configuration gérée par Composio lors de la première connexion."
+
+msgctxt "composio"
+msgid "Remove exception"
+msgstr "Retirer l'exception"
+
+msgid "This app requires a one-time OAuth setup by an administrator before it can be connected."
+msgstr "Cette application nécessite une configuration OAuth unique par un administrateur avant de pouvoir être connectée."
+
+msgid "The app catalogue is temporarily unavailable. Your connected apps still work."
+msgstr "Le catalogue d'applications est temporairement indisponible. Vos applications déjà connectées fonctionnent toujours."
+
+msgid "Your files are ready. They are attached to this message and available to download."
+msgstr "Vos fichiers sont prêts. Ils sont joints à ce message et prêts à être téléchargés."
+
+msgid "Your PDF is ready. It is attached to this message and available to download."
+msgstr "Votre PDF est prêt. Il est joint à ce message et prêt à être téléchargé."
+
+msgid "Your Word document is ready. It is attached to this message and available to download."
+msgstr "Votre document Word est prêt. Il est joint à ce message et prêt à être téléchargé."
+
+msgid "Your spreadsheet is ready. It is attached to this message and available to download."
+msgstr "Votre tableur est prêt. Il est joint à ce message et prêt à être téléchargé."
+
+msgid "Your CSV export is ready. It is attached to this message and available to download."
+msgstr "Votre export CSV est prêt. Il est joint à ce message et prêt à être téléchargé."
+
+msgid "Your JSON file is ready. It is attached to this message and available to download."
+msgstr "Votre fichier JSON est prêt. Il est joint à ce message et prêt à être téléchargé."
+
+msgid "Your XML file is ready. It is attached to this message and available to download."
+msgstr "Votre fichier XML est prêt. Il est joint à ce message et prêt à être téléchargé."
+
+msgid "Your Markdown document is ready. It is attached to this message and available to download."
+msgstr "Votre document Markdown est prêt. Il est joint à ce message et prêt à être téléchargé."
+
+msgid "Your HTML document is ready. It is attached to this message and available to download."
+msgstr "Votre document HTML est prêt. Il est joint à ce message et prêt à être téléchargé."
+
+msgid "Your file is ready. It is attached to this message and available to download."
+msgstr "Votre fichier est prêt. Il est joint à ce message et prêt à être téléchargé."
