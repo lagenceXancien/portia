@@ -1644,7 +1644,7 @@ export function modelParamBindings() {
                 return item.heldReason;
             }
 
-            const zone =typeof this.referencePlan === 'function' ? this.referencePlan()[slot?.key] : null;
+            const zone = typeof this.referencePlan === 'function' ? this.referencePlan()[slot?.key] : null;
             // sendableAttachments() gives a zone the model lacks a limit of 0.
             const limit = zone ? zone.limit : (slot?.limit || 0);
 
