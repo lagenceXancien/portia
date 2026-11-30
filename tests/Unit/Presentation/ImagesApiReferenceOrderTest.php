@@ -166,6 +166,122 @@ final class ImagesApiReferenceOrderTest extends TestCase
         self::assertArrayNotHasKey('reference_order[]', $cmd->params);
     }
 
+    public function testTwoZonesWithDifferentOrdersEachKeepTheirOwn(): void
+    {
+        $a = $this->libraryImage('A');
+        $b = $this->libraryImage('B');
+        $m = $this->libraryImage('M');
+
+        $cmd = $this->generate([
+            'source_image_ids' => [$a, $m, $b],
+            'source_image_targets' => ['images', 'media:model_image', 'images'],
+            'reference_order' => [
+                'media:model_image:file:0', 'media:model_image:library:0',
+                'images:library:1', 'images:file:0', 'images:library:0',
+            ],
+        ], [
+            'images' => [$this->upload('f0')],
+            'media_model_image' => [$this->upload('g0')],
+        ]);
+
+        self::assertSame(['B', 'f0', 'A'], $this->labels($cmd->params['images']));
+        self::assertSame(['g0', 'M'], $this->labels($cmd->params['media_model_image']));
+    }
+
+    /** @dataProvider withOrAndWithoutOrder */
+    public function testLibraryPicksWithNoUploadReachTheirZones(bool $withOrder): void
+    {
+        $a = $this->libraryImage('A');
+        $b = $this->libraryImage('B');
+        $m = $this->libraryImage('M');
+
+        $payload = [
+            'source_image_ids' => [$a, $m, $b],
+            'source_image_targets' => ['images', 'media:model_image', 'images'],
+        ];
+        if ($withOrder) {
+            $payload['reference_order'] = ['images:library:1', 'images:library:0', 'media:model_image:library:0'];
+        }
+
+        $cmd = $this->generate($payload);
+
+        self::assertSame($withOrder ? ['B', 'A'] : ['A', 'B'], $this->labels($cmd->params['images']));
+        self::assertSame(['M'], $this->labels($cmd->params['media_model_image']));
+    }
+
+    public function testAnOrderAlsoArrangesFilesWhenNoLibraryPickIsSent(): void
+    {
+        $cmd = $this->generate([
+            'reference_order' => ['images:file:2', 'images:file:0', 'images:file:1'],
+        ], ['images' => [$this->upload('f0'), $this->upload('f1'), $this->upload('f2')]]);
+
+        self::assertSame(['f2', 'f0', 'f1'], $this->labels($cmd->params['images']));
+    }
+
+    public function testTheBracketedOrderIsNotForwardedToTheProviderEither(): void
+    {
+        $a = $this->libraryImage('A');
+
+        $cmd = $this->generate([
+            'source_image_ids' => [$a],
+            'source_image_targets' => ['images'],
+            'reference_order[]' => ['images:file:0', 'images:library:0'],
+        ], ['images' => [$this->upload('f0')]]);
+
+        self::assertSame(['f0', 'A'], $this->labels($cmd->params['images']));
+        self::assertArrayNotHasKey('reference_order[]', $cmd->params);
+        self::assertArrayNotHasKey('reference_order', $cmd->params);
+    }
+
+    /** @return iterable<string, array{mixed}> */
+    public static function emptyOrders(): iterable
+    {
+        yield 'empty string' => [''];
+        yield 'empty list' => [[]];
+    }
+
+    /** @dataProvider emptyOrders */
+    public function testAnEmptyOrderKeepsTheDefault(mixed $empty): void
+    {
+        $a = $this->libraryImage('A');
+
+        $cmd = $this->generate([
+            'source_image_ids' => [$a],
+            'source_image_targets' => ['images'],
+            'reference_order' => $empty,
+        ], ['images' => [$this->upload('f0')]]);
+
+        self::assertSame(['A', 'f0'], $this->labels($cmd->params['images']));
+    }
+
+    public function testASingleValueOrderIsCheckedLikeAList(): void
+    {
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+
+        try {
+            $this->handler($dispatcher)->handle($this->request([
+                'model' => 'target-image',
+                'reference_order' => 'images:file:1',
+            ], ['images' => [$this->upload('f0')]]));
+            self::fail('A single value naming a file that was not sent must be refused.');
+        } catch (UnprocessableEntityException $error) {
+            self::assertSame('reference_order', $error->param);
+            self::assertStringContainsString('was not sent', $error->getMessage());
+        }
+    }
+
+    public function testTheApiDocumentsTheTokenTheServerAccepts(): void
+    {
+        $doc = json_decode((string) file_get_contents(__DIR__ . '/../../../docs/openapi.json'), true);
+        $field = $doc['paths']['/ai/images']['post']['requestBody']['content']['multipart/form-data']['schema']
+            ['properties']['reference_order[]'] ?? null;
+        self::assertIsArray($field, 'POST /ai/images documents reference_order[]');
+
+        $token = (new \ReflectionClassConstant(\Presentation\Services\ReferenceOrder::class, 'TOKEN'))->getValue();
+        self::assertSame('/' . $field['items']['pattern'] . '/D', $token);
+    }
+
     /** @return iterable<string, array{list<string>, string}> */
     public static function invalidOrders(): iterable
     {
@@ -186,6 +302,14 @@ final class ImagesApiReferenceOrderTest extends TestCase
         yield 'negative index' => [['images:library:0', 'images:file:0', 'images:file:-1'], 'must look like'];
         yield 'leading zero' => [['images:library:0', 'images:file:00', 'images:file:1'], 'must look like'];
         yield 'bare index' => [['0', '1', '2'], 'must look like'];
+        // Each of these would name a real reference if the token were read loosely.
+        yield 'text before the zone' => [['images:library:0', 'images:file:0', 'ximages:file:1'], 'must look like'];
+        yield 'trailing newline' => [['images:library:0', 'images:file:0', "images:file:1\n"], 'must look like'];
+        yield 'upper-case kind' => [['images:library:0', 'images:file:0', 'images:FILE:1'], 'must look like'];
+        yield 'upper-case zone' => [['images:library:0', 'images:file:0', 'IMAGES:file:1'], 'must look like'];
+        yield 'seven-digit index' => [['images:library:0', 'images:file:0', 'images:file:1000000'], 'must look like'];
+        yield 'empty media key' => [['images:library:0', 'images:file:0', 'media::file:0'], 'must look like'];
+        yield 'dotted media key' => [['images:library:0', 'images:file:0', 'media:a.b:file:0'], 'must look like'];
     }
 
     /** @dataProvider invalidOrders */
