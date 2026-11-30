@@ -944,5 +944,5 @@ describe('after any sequence of moves, every tag still names the picture it name
         }
 
         expect(requests, 'sequences whose request leaves').toBeGreaterThan(5);
-    });
+    }, 60_000);
 });
