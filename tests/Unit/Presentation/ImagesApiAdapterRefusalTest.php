@@ -196,7 +196,9 @@ final class ImagesApiAdapterRefusalTest extends TestCase
                 new DomainException('key=sk-123 xAI accepts at most 3 reference images.'),
             ],
             'a limit sentence behind a long provider text' => [
-                new DomainException('The upstream gateway answered that its image model accepts at most 3 reference images.'),
+                new DomainException(
+                    'The upstream gateway answered that its image model accepts at most 3 reference images.',
+                ),
             ],
             'a limit sentence with a line after it' => [
                 new DomainException("xAI accepts at most 3 reference images.\n"),
