@@ -269,6 +269,22 @@ chat(
 										</button>
 									</div>
 								</template>
+
+								<template x-if="compactionForMessage(node.children[node.index]?.id)">
+									<div class="mt-4 border-t border-b border-line-dimmed py-2.5 text-xs text-content-dimmed" data-testid="compaction-checkpoint">
+										<button type="button"
+											class="flex w-full items-center gap-2 text-start hover:text-content"
+											@click="toggleCompactionExpanded(compactionForMessage(node.children[node.index]?.id).id)">
+											<i class="ti ti-arrows-minimize text-sm"></i>
+											<span class="font-medium" x-text="`{{ __('Conversation compacted · :count earlier messages summarized') }}`.replace(':count', compactionForMessage(node.children[node.index]?.id).compacted_message_count)"></span>
+											<i class="ti ms-auto text-sm" :class="expandedCompactions[compactionForMessage(node.children[node.index]?.id).id] ? 'ti-chevron-up' : 'ti-chevron-down'"></i>
+										</button>
+										<div class="mt-2 whitespace-pre-line rounded-xl border border-line-dimmed bg-line-super-dimmed/40 p-3 text-content"
+											x-show="expandedCompactions[compactionForMessage(node.children[node.index]?.id).id]"
+											x-cloak
+											x-text="compactionForMessage(node.children[node.index]?.id).summary"></div>
+									</div>
+								</template>
 							</div>
 						</template>
 

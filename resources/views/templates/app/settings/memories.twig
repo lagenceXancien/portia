@@ -113,10 +113,21 @@ list("/library/memories",
 								</div>
 
 								{# Epingle veut dire « toujours dans le contexte » : ca se voit. #}
+								<template x-if="memory.kind && memory.kind !== 'fact'">
+									<span class="px-1.5 py-0.5 rounded bg-line-dimmed text-content text-[11px]"
+										x-text="{ preference: {{ __('Preference')|json_encode|e('html_attr') }}, project_state: {{ __('Ongoing project')|json_encode|e('html_attr') }}, reference: {{ __('Reference')|json_encode|e('html_attr') }} }[memory.kind] || memory.kind"></span>
+								</template>
+
 								<template x-if="memory.is_pinned">
 									<span class="flex gap-1 items-center text-success">
 										<i class="ti ti-pin"></i>
 										{{ __('Always in context') }}
+									</span>
+								</template>
+
+								<template x-if="memory.is_expired">
+									<span class="text-content-dimmed">
+										{{ __('Expired') }}
 									</span>
 								</template>
 							</div>
@@ -167,6 +178,16 @@ list("/library/memories",
 					<h2 class="text-xl" x-text="editing ? `{{ p__('heading', 'Edit memory') }}` : `{{ p__('heading', 'New memory') }}`"></h2>
 
 					{% include "snippets/modal-close.twig" %}
+				</div>
+
+				<div>
+					<label for="memory-kind">{{ p__('label', 'Category') }}</label>
+					<select id="memory-kind" class="mt-2 input" x-model="kind">
+						<option value="fact">{{ __('Fact') }}</option>
+						<option value="preference">{{ __('Preference') }}</option>
+						<option value="project_state">{{ __('Ongoing project') }}</option>
+						<option value="reference">{{ __('Reference') }}</option>
+					</select>
 				</div>
 
 				<div>

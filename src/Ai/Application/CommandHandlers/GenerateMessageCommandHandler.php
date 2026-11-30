@@ -154,6 +154,7 @@ class GenerateMessageCommandHandler
         private ?ChatCreationFiler $filer = null,
         private ?\Shared\Infrastructure\Performance\PerformanceRecorder $performance = null,
         private ?\Ai\Application\Services\ContentGuard $content = null,
+        private ?\Ai\Application\Services\Context\ConversationCompactionService $compaction = null,
     ) {
     }
 
@@ -865,6 +866,14 @@ class GenerateMessageCommandHandler
         $conversation->setState(State::PROCESSING);
 
         try {
+            if (
+                $this->compaction !== null
+                && $this->compaction->needsAutoCompaction($conversation, $message, $cmd->model)
+            ) {
+                yield $this->generationPhase('compacting', $entity->getId());
+                $this->compaction->compactIfNeeded($conversation, $message, $cmd->model, $runId);
+            }
+
             yield $this->generationPhase('model', $entity->getId());
             $turn['model_ms'] = $turnMark();
 
@@ -1642,8 +1651,16 @@ class GenerateMessageCommandHandler
         }
 
         $inputCharacters = 0;
+        $snapshots = $inputMessage !== null
+            ? $inputMessage->getConversation()->getCompactionSnapshots()
+            : [];
         $cursor = $inputMessage;
         for ($depth = 0; $cursor !== null && $depth < 100; ++$depth) {
+            $cursorId = (string) $cursor->getId()->getValue();
+            if ($depth > 0 && isset($snapshots[$cursorId])) {
+                $inputCharacters += mb_strlen($snapshots[$cursorId]->summaryText);
+                break;
+            }
             $inputCharacters += mb_strlen($cursor->getContent()->value ?? '');
             $cursor = $cursor->getParent();
         }

@@ -14,6 +14,8 @@ use AgentWork\Infrastructure\Persistence\MissionStore;
 use AgentWork\Infrastructure\RuntimeProfile;
 use Ai\Domain\Entities\{ConversationEntity, MessageEntity};
 use Ai\Infrastructure\Services\Tools\DynamicToolProviderInterface;
+use Ai\Infrastructure\Services\Tools\SplitToolInstructionsProviderInterface;
+use Ai\Infrastructure\Services\Tools\SystemContextSplit;
 use Ai\Infrastructure\Services\Tools\ToolInterface;
 use Ai\Infrastructure\Services\Tools\ToolInstructionsProviderInterface;
 use User\Domain\Entities\UserEntity;
@@ -27,7 +29,7 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * attend son accord ou part aussitôt, et ce qu'il produit revient ici au
  * tour suivant.
  */
-final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstructionsProviderInterface
+final class AgentToolProvider implements DynamicToolProviderInterface, SplitToolInstructionsProviderInterface
 {
     /** Les travaux relus pour le chat : les plus récents suffisent. */
     private const MAX_WORK = 5;
@@ -123,8 +125,15 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
 
     public function instructionsFor(MessageEntity $message): ?string
     {
+        $all = $this->splitInstructionsFor($message)->all();
+
+        return $all !== [] ? implode("\n\n", $all) : null;
+    }
+
+    public function splitInstructionsFor(MessageEntity $message): SystemContextSplit
+    {
         $context = $this->context($message);
-        if ($context === null) { return null; }
+        if ($context === null) { return new SystemContextSplit(); }
         [$user, $workspace, $agents] = $context;
 
         $lines = [];
@@ -141,7 +150,7 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
         }
         // 28/09 (t10) : règle écrite d'après le jeu d'essai tests/Delegation/cases.json ;
         // la remesurer avec bin/evaluate-delegation.php après chaque changement.
-        $parts = ['AGENTS: you can hand work to one of these Agents with the call_agent tool. Decide who does it:'
+        $static = ['AGENTS: you can hand work to one of these Agents with the call_agent tool. Decide who does it:'
             . "\n- Do it yourself when it fits in one reply with your own tools: an answer, a text, a translation, a script, "
             . 'one image or a few, one short clip, a voice-over, a one- or two-page PDF or document, a quick web search, '
             . 'reading a page, a video or a file, sending one e-mail.'
@@ -179,28 +188,32 @@ final class AgentToolProvider implements DynamicToolProviderInterface, ToolInstr
             // t26, 02/10 : Flash Lite a écrit « Je confie… au Studio vidéo » sans rien lancer.
             . 'That sentence only ever follows a call_agent result in this same turn: if you have not called it, call it now rather than announce it. '
             . 'The Agent never spends more than its budget: when the person gives an amount in credits, pass it as budget_credits.'];
+
+        $dynamic = [];
         if ($this->schedules) {
-            $parts[] = 'When the person asks for work to be REPEATED on a schedule, use schedule_agent instead (now: '
-                . (new \DateTimeImmutable())->format('l Y-m-d H:i') . ' UTC; write first_run in the person\'s local time). '
+            $static[] = 'When the person asks for work to be REPEATED on a schedule, use schedule_agent instead '
+                . '(write first_run in the person\'s local time using the current UTC timestamp given in the turn context). '
                 . 'It only prepares the automation: say they can turn it on with the "Activer" button on the card shown just above your text. '
                 . 'Each run never spends more than its budget: when the person gives an amount in credits per run, pass it as budget_credits.';
+            $dynamic[] = 'Current UTC time for schedule_agent: '
+                . (new \DateTimeImmutable())->format('l Y-m-d H:i') . ' UTC.';
         }
 
         $requested = $message->getMeta('agent_request')['agent_id'] ?? null;
         foreach ($agents as $agent) {
             if ($agent['id'] === $requested) {
                 // The new turn hands it over without the model (GenerateMessageCommandHandler::chosenAgentTurn); this is for a regenerated one.
-                $parts[] = 'The person explicitly chose the Agent "' . $agent['name'] . '" for this message: call call_agent '
+                $dynamic[] = 'The person explicitly chose the Agent "' . $agent['name'] . '" for this message: call call_agent '
                     . 'with agent_id ' . $agent['id'] . ' and a brief built from their request.';
             }
         }
 
         $work = $this->work($message, $workspace, $user);
         if ($work !== '') {
-            $parts[] = "AGENT WORK IN THIS CONVERSATION (most recent last). Use it to answer follow-up questions:\n" . $work;
+            $dynamic[] = "AGENT WORK IN THIS CONVERSATION (most recent last). Use it to answer follow-up questions:\n" . $work;
         }
 
-        return implode("\n\n", $parts);
+        return new SystemContextSplit($static, $dynamic);
     }
 
     /**
