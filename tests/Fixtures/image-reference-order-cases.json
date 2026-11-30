@@ -215,6 +215,31 @@
                 ["reference_order[]", "images:library:1"]
             ],
             "model_gets": { "images": ["a", "L1", "b", "L2"], "media_ref_image": ["g", "M1", "M2"] }
+        },
+        {
+            "name": "in another zone than the main one too, a replaced reference keeps its place",
+            "limits": { "images": 4, "media:ref_image": 3 },
+            "steps": [
+                ["file", "images", "a"],
+                ["file", "media:ref_image", "g"],
+                ["library", "media:ref_image", "M1"],
+                ["file", "media:ref_image", "h"],
+                ["replace_with_library", 3, "M2"],
+                ["replace_with_file", 2, "n"]
+            ],
+            "shown": { "images": ["a"], "media:ref_image": ["g", "n", "M2"] },
+            "held": [],
+            "body": [
+                ["media_ref_image[]", "g"],
+                ["media_ref_image[]", "n"],
+                ["source_image_ids[]", "M2"],
+                ["source_image_targets[]", "media:ref_image"],
+                ["images[]", "a"],
+                ["reference_order[]", "media:ref_image:file:0"],
+                ["reference_order[]", "media:ref_image:file:1"],
+                ["reference_order[]", "media:ref_image:library:0"]
+            ],
+            "model_gets": { "images": ["a"], "media_ref_image": ["g", "n", "M2"] }
         }
     ]
 }
