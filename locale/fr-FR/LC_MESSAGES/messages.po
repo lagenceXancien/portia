@@ -53962,3 +53962,18 @@ msgstr "Autoriser « :name »"
 
 msgid "Fill the empty :tags, or remove that number and the next ones from the prompt"
 msgstr "Complétez la référence vide :tags, ou retirez ce numéro et les suivants de l’invite"
+
+# Studios : rôle d'une image de référence, choisi sur sa vignette (#443).
+msgctxt "reference-role"
+msgid "Start"
+msgstr "Départ"
+
+msgctxt "reference-role"
+msgid "End"
+msgstr "Fin"
+
+msgid "Image role"
+msgstr "Rôle de l’image"
+
+msgid "Image role: :name"
+msgstr "Rôle de l’image : :name"

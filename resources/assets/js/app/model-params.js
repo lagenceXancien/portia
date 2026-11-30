@@ -1638,8 +1638,13 @@ export function modelParamBindings() {
          * (A1, #227). The limit is what the plan sends for that zone, so a
          * zone the model lacks, or one a source already fills, says so.
          */
-        referenceHeldReason(slot) {
-            const zone = typeof this.referencePlan === 'function' ? this.referencePlan()[slot?.key] : null;
+        referenceHeldReason(slot, item = null) {
+            // Held for another reason than the limit (the role of an image, #443): its own.
+            if (item?.heldReason) {
+                return item.heldReason;
+            }
+
+            const zone =typeof this.referencePlan === 'function' ? this.referencePlan()[slot?.key] : null;
             // sendableAttachments() gives a zone the model lacks a limit of 0.
             const limit = zone ? zone.limit : (slot?.limit || 0);
 
@@ -1718,6 +1723,94 @@ export function modelParamBindings() {
             return name && name !== role ? `${role} · ${name}` : role;
         },
 
+        /**
+         * The roles the card of an image offers (#443): none on a model that
+         * takes no role, in another zone, or for an image past the limit, which
+         * is not in the request. An image held for its role keeps the menu: that
+         * is where it gets another one.
+         */
+        referenceRoleOptions(entry) {
+            if (typeof this.frameRoleOptions !== 'function' || entry?.slot?.key !== 'frames') {
+                return [];
+            }
+
+            return entry.item.held && !entry.item.roleHeld ? [] : this.frameRoleOptions();
+        },
+
+        referenceRoleLabel(role) {
+            return {
+                start: __('Start frame'),
+                end: __('End frame'),
+                reference: __('Reference'),
+            }[role] || role;
+        },
+
+        /** The name of the button that opens the roles of a card. */
+        referenceRoleTitle(entry) {
+            return __('Image role: :name', { ':name': this.referenceItemTitle(entry) });
+        },
+
+        chooseReferenceRole(entry, role) {
+            if (typeof this.chooseFrameRole === 'function' && this.referenceRoleOptions(entry).includes(role)) {
+                this.chooseFrameRole(entry.item, role);
+            }
+        },
+
+        /**
+         * The role menu of a card just opened from `trigger`: the larger preview
+         * leaves, the focus goes to the current role, and the menu closes if the
+         * row scrolls its card away.
+         */
+        openReferenceRoleMenu(trigger) {
+            this.hideReferenceHover();
+
+            const box = trigger.closest('[data-reference-role]');
+
+            this.$nextTick(() => {
+                (box?.querySelector('[role="menuitemradio"][aria-checked="true"]') || box?.querySelector('[role="menuitemradio"]'))
+                    ?.focus({ preventScroll: true });
+            });
+
+            trigger.closest('[data-reference-cards]')?.addEventListener(
+                'scroll',
+                () => box?.dispatchEvent(new CustomEvent('reference-role-close')),
+                { once: true, passive: true },
+            );
+        },
+
+        /** The role menu closed from the keyboard or by a choice: the focus returns to its button. */
+        leaveReferenceRoleMenu(box) {
+            if (box?.contains(document.activeElement)) {
+                box.querySelector('[data-reference-role-trigger]')?.focus({ preventScroll: true });
+            }
+        },
+
+        /**
+         * A key in an open role menu: the arrows, Home and End move among the
+         * roles. Returns whether the menu stays open: Tab leaves it.
+         */
+        referenceRoleMenuKey(event) {
+            if (event.key === 'Tab') {
+                return false;
+            }
+
+            const items = Array.from(event.currentTarget.querySelectorAll('[role="menuitemradio"]'));
+            const at = items.indexOf(document.activeElement);
+            const to = {
+                ArrowDown: (at + 1) % items.length,
+                ArrowUp: (at <= 0 ? items.length : at) - 1,
+                Home: 0,
+                End: items.length - 1,
+            }[event.key];
+
+            if (to !== undefined && items[to]) {
+                event.preventDefault();
+                items[to].focus({ preventScroll: true });
+            }
+
+            return true;
+        },
+
         // The floating preview of the reference under the pointer or focus (#450):
         // { entry, left, bottom } or null. Set referenceHoverBlocked while
         // something else owns the pointer (a drag, #447): no card then.
@@ -1734,6 +1827,11 @@ export function modelParamBindings() {
             this.hideReferenceHover();
 
             if (this.referenceHoverBlocked || !entry || !anchor) {
+                return;
+            }
+
+            // An open role menu owns the place above the cards (#443).
+            if (anchor.closest('[data-reference-cards]')?.querySelector('[data-reference-role-trigger][aria-expanded="true"]')) {
                 return;
             }
 
@@ -1848,7 +1946,7 @@ export function modelParamBindings() {
 
             return {
                 ...(options instanceof File ? { file: options } : options),
-                note: this.referenceHeldReason(entry.slot),
+                note: this.referenceHeldReason(entry.slot, entry.item),
             };
         },
 

@@ -60,7 +60,29 @@
 
 				{# A held reference: « Not sent » in place of its tag, outside the greyed picture so it stays legible on any image; the pointer goes through to the card. The reason is on the preview card and in the viewer; a screen reader gets it through the note (#268). #}
 				<template x-if="entry.item.held">
-					<span class="overflow-hidden absolute inset-x-0 bottom-0 py-0.5 font-semibold leading-tight text-center text-black whitespace-nowrap pointer-events-none text-[10px] bg-alert rounded-b-[11px]" role="note" :aria-label="referenceHeldReason(entry.slot)" data-reference-held>{{ __('Not sent') }}</span>
+					<span class="overflow-hidden absolute inset-x-0 bottom-0 py-0.5 font-semibold leading-tight text-center text-black whitespace-nowrap pointer-events-none text-[10px] bg-alert rounded-b-[11px]" role="note" :aria-label="referenceHeldReason(entry.slot, entry.item)" data-reference-held>{{ __('Not sent') }}</span>
+				</template>
+
+				{# The role of an image, where the model takes one (#443): the foot of the card opens the choice, the picture above it still opens the viewer. The menu is anchored to the whole card and leaves the scrolling row (x-anchored), so the row does not cut it. #}
+				<template x-if="referenceRoleOptions(entry).length > 0">
+					<div class="absolute inset-0 pointer-events-none" x-data="{ roleMenu: false }" data-reference-role @click.outside="roleMenu = false" @reference-role-close="roleMenu = false" @keydown.escape.window="if (roleMenu) { roleMenu = false; leaveReferenceRoleMenu($el) }" @keydown="roleMenu = roleMenu && referenceRoleMenuKey($event)">
+						<button type="button" class="flex absolute inset-x-0 bottom-0 justify-end items-end px-1 pb-0.5 h-6 cursor-pointer pointer-events-auto rounded-b-[11px] hover:bg-black/20 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-content" :class="entry.item.held ? 'text-transparent' : 'text-white'" aria-haspopup="menu" :aria-expanded="roleMenu ? 'true' : 'false'" :aria-label="referenceRoleTitle(entry)" @click="roleMenu = !roleMenu; if (roleMenu) { openReferenceRoleMenu($el) }" @keydown.down.prevent="if (!roleMenu) { roleMenu = true; openReferenceRoleMenu($el) }" @mouseenter="showReferenceHover(entry, $el.closest('[data-reference-card]'))" @mouseleave="hideReferenceHover()" data-reference-role-trigger>
+							<i class="text-[10px] ti ti-chevron-down" aria-hidden="true"></i>
+						</button>
+
+						<div class="pointer-events-auto menu menu-tl" x-anchored :data-open="roleMenu ? '' : null" role="menu" aria-label="{{ __('Image role') }}" data-reference-role-menu>
+							<ul>
+								<template x-for="role in referenceRoleOptions(entry)" :key="role">
+									<li>
+										<button type="button" class="menu-item" role="menuitemradio" :aria-checked="entry.item.role === role ? 'true' : 'false'" :data-reference-role-option="role" @click="chooseReferenceRole(entry, role); roleMenu = false; leaveReferenceRoleMenu($root)">
+											<span x-text="referenceRoleLabel(role)"></span>
+											<i class="ti ti-check ms-auto" aria-hidden="true" x-show="entry.item.role === role"></i>
+										</button>
+									</li>
+								</template>
+							</ul>
+						</div>
+					</div>
 				</template>
 
 				<button type="button" @click="hideReferenceHover(); removeReferenceItem(entry.slot, entry.item)" :aria-label="`{{ __('Remove :name')|e('js') }}`.replace(':name', referenceItemTitle(entry))" class="flex absolute justify-center items-center rounded-full border opacity-0 -top-1.5 -end-1.5 z-10 size-5 bg-content text-main border-main group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100" data-reference-remove>
@@ -98,7 +120,7 @@
 		<template x-if="referenceHover.entry.item.held">
 			<span class="text-xs text-content-dimmed">
 				<span class="font-medium text-alert">{{ __('Not sent') }}</span>
-				<span x-text="referenceHeldReason(referenceHover.entry.slot)"></span>
+				<span x-text="referenceHeldReason(referenceHover.entry.slot, referenceHover.entry.item)"></span>
 			</span>
 		</template>
 	</div>
