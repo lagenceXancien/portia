@@ -369,6 +369,22 @@ describe('what the target zone does not take stays held', () => {
         expect(body.getAll('media_video[]')).toEqual([]);
     });
 
+    it('a gif reference image never becomes the video to upscale, though Topaz takes a gif there', async () => {
+        const { host, studio, use } = await mount([KLING_O1_REF, TOPAZ]);
+        await use(KLING_O1_REF);
+        studio.media = { references: [new File(['x'], 'loop.gif', { type: 'image/gif' })] };
+        await settle();
+
+        // Topaz's « Vidéo » lists video types first, then image/gif: a video zone, not an image one.
+        await use(TOPAZ);
+
+        expect(zones(studio)).toEqual([]);
+        expect(studio.referencePlan()['media:video']).toBeUndefined();
+        expect(studio.referenceMovedNotices()).toEqual([]);
+        expect(lines(host)).toContain('1 image will not be sent with this model.');
+        expect(studio.missingRequiredInputs()).toEqual(['Vidéo']);
+    });
+
     it('a Library frame cannot move to a zone of files: it stays held, its files move (case of 18/11)', async () => {
         const { host, studio, use, send } = await mount([SEEDANCE, KLING4_EDIT]);
         await use(SEEDANCE);
