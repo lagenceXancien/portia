@@ -67,9 +67,9 @@
 					<span class="overflow-hidden absolute inset-x-0 bottom-0 py-0.5 font-semibold leading-tight text-center text-black whitespace-nowrap pointer-events-none text-[10px] bg-alert rounded-b-[11px]" role="note" :aria-label="referenceHeldReason(entry.slot)" data-reference-held>{{ __('Not sent') }}</span>
 				</template>
 
-				{# Its place with the keyboard (#447): two arrows, there only while the keyboard is on the card. #}
+				{# Its place with the keyboard (#447): two arrows, seen only while the keyboard is on the card. Unseen, not removed: a hidden button cannot take the focus the Tab key brings it from the picture. #}
 				<template x-if="referenceCanMove(entry.slot, entry.item)">
-					<span class="hidden absolute top-1 z-10 gap-0.5 start-1 group-has-focus-visible:flex" data-reference-moves>
+					<span class="flex absolute top-1 z-10 gap-0.5 opacity-0 pointer-events-none start-1 group-has-focus-visible:opacity-100 group-has-focus-visible:pointer-events-auto" data-reference-moves>
 						<button type="button" @click="moveReferenceCard(entry, -1, $el)" :disabled="!referenceCanMove(entry.slot, entry.item, -1)" aria-label="{{ __('Move forward') }}" class="flex justify-center items-center rounded-full border size-5 bg-content text-main border-main disabled:opacity-50" data-reference-move="-1">
 							<i class="text-xs ti ti-chevron-left rtl:rotate-180" aria-hidden="true"></i>
 						</button>
