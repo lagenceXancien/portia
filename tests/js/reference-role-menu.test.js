@@ -120,8 +120,14 @@ beforeAll(() => {
     customElements.define('preview-element', PreviewElement);
 });
 
-// Alpine hides and shows an x-show element on the next frame, not in the same tick.
-const settle = (ms = 40) => new Promise(done => setTimeout(done, ms));
+// Alpine shows an x-show element on the next animation frame, not in the same tick, and a
+// loaded machine can run that frame after any fixed delay: wait for Alpine's pending effects,
+// then for a frame asked after theirs (frames run in the order they were asked).
+const settle = async (ms = 40) => {
+    await new Promise(done => setTimeout(done, ms));
+    await Alpine.nextTick();
+    await new Promise(done => requestAnimationFrame(() => setTimeout(done)));
+};
 
 async function mount(model = SEEDANCE, extra = '') {
     if (!started) {
