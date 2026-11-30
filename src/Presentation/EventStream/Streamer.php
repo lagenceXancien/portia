@@ -139,7 +139,7 @@ class Streamer
                 }
 
                 if ($item instanceof MessageEntity) {
-                    $message = new MessageResource($item, ['conversation']);
+                    $message = new MessageResource($item, ['conversation', 'streaming']);
                     $this->sendEvent('message', $message);
                     continue;
                 }
