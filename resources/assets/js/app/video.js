@@ -28,13 +28,10 @@ import {
     adapterDisplayName as workflowAdapterDisplayName,
     adapterMatchesWorkflow as workflowAdapterMatches,
     adapterWorkflows as workflowAdapterWorkflows,
-    findWorkflowForAdapter as workflowForAdapter,
-    isWorkflowVariant as workflowVariant,
     publicModelNameForKey,
     resolveAdapterAlias,
     workflowAdapters as visibleWorkflowAdapters,
     workflowCount as visibleWorkflowCount,
-    workflowLabel as visibleWorkflowLabel,
 } from './model-workflows';
 
 /** VideoApi rejects a request carrying more library frames than this. */
@@ -45,9 +42,6 @@ const MAX_LIBRARY_FRAMES = 16;
  * reserved, the next file added takes it. Key frames keep the same count on their entry (`gap`).
  */
 const mediaGaps = new WeakMap();
-
-/** The tools that work on a source video picked or carried over. */
-const SOURCE_VIDEO_WORKFLOWS = ['video.edit', 'video.upscale', 'video.lipsync', 'video.swap', 'video.sound-effects'];
 
 /** What an image can be where the model's card lists roles (#443), as VideoApi reads `frame_roles[]`. */
 const FRAME_ROLES = ['start', 'end', 'reference'];
@@ -74,23 +68,12 @@ export function videoView() {
         adapters: [],
         adapter: null,
         query: '',
-        workflow: null,
+        workflow: 'all',
 
         /** The params surfaced as composer chips, in display order (V5): resolution, format, duration (#439). */
         quickKeys: ['resolution', 'aspect_ratio', 'duration'],
 
-        // Getters: labels are translated when shown, once the catalogue has loaded.
-        workflowTabs: [
-            { key: 'video.create', get label() { return __('Create'); }, icon: 'ti-video-plus', get description() { return __('Create a video from a prompt, an image or frames.'); } },
-            { key: 'video.reference', get label() { return __('Reference'); }, icon: 'ti-photo-search', get description() { return __('Guide style, subject or continuity with references.'); } },
-            { key: 'video.edit', get label() { return __('Edit'); }, icon: 'ti-cut', get description() { return __('Transform an existing video with a targeted instruction.'); } },
-            { key: 'video.motion', get label() { return __('Motion'); }, icon: 'ti-route', get description() { return __('Control the camera, motion or path.'); } },
-            { key: 'video.upscale', get label() { return __('Upscale'); }, icon: 'ti-maximize', get description() { return __('Increase sharpness, resolution or quality.'); } },
-            { key: 'video.lipsync', get label() { return __('Lip sync'); }, icon: 'ti-microphone', get description() { return __('Sync a voice, narration or clear singing to a face.'); } },
-            { key: 'video.swap', get label() { return __('Swap'); }, icon: 'ti-replace', get description() { return __('Replace a face or an element in a video.'); } },
-            { key: 'video.sound-effects', get label() { return __('Sound'); }, icon: 'ti-wave-sine', get description() { return __('Generate or add sound design to the video.'); } },
-            { key: 'all', get label() { return __('All'); }, icon: 'ti-layout-grid', get description() { return __('See all available video workflows.'); } },
-        ],
+        workflowTabs: [],
 
         isProcessing: false,
         isDeleting: false,
@@ -188,7 +171,7 @@ export function videoView() {
 
             applyAliasGrants(this.adapters);
             this.sortAdapters();
-            this.workflow = this.findInitialWorkflow();
+            this.workflow = 'all';
             this.selectModel(this.findModel());
 
             this.$watch('sourceVideo', (video) => {
@@ -248,19 +231,7 @@ export function videoView() {
                 }
             }
 
-            const workflow = this.workflow || this.defaultWorkflow();
-            const savedWorkflowModel = workflow && workflow !== 'all'
-                ? lastUsed.getLastUsed(`video.model.${workflow}`)
-                : null;
-
-            if (savedWorkflowModel) {
-                let adapter = this.findAdapter(savedWorkflowModel);
-                if (adapter && this.adapterMatchesWorkflow(adapter, workflow)) {
-                    return adapter.model.key;
-                }
-            }
-
-            // Check for saved model 
+            // Check for saved model
             const savedModel = lastUsed.getLastUsed('video.model');
             if (savedModel) {
                 let adapter = this.findAdapter(savedModel);
@@ -269,29 +240,18 @@ export function videoView() {
                 }
             }
 
+            if (model) {
+                let defaultAdapter = this.findAdapter(model);
+                if (defaultAdapter) {
+                    return defaultAdapter.model.key;
+                }
+            }
+
             return this.workflowAdapters()[0]?.model?.key || model;
         },
 
         findInitialWorkflow() {
-            let url = new URL(window.location.href);
-            let queryModel = url.searchParams.get('model');
-            let queryAdapter = queryModel ? this.findAdapter(queryModel) : null;
-            let queryWorkflow = this.findWorkflowForAdapter(queryAdapter);
-
-            if (queryWorkflow) {
-                return queryWorkflow;
-            }
-
-            const savedWorkflow = this.normalizeWorkflow(lastUsed.getLastUsed('video.workflow'));
-            if (savedWorkflow) {
-                return savedWorkflow;
-            }
-
-            const savedModel = lastUsed.getLastUsed('video.model');
-            const savedAdapter = savedModel ? this.findAdapter(savedModel) : null;
-            const savedModelWorkflow = this.findWorkflowForAdapter(savedAdapter);
-
-            return savedModelWorkflow || this.defaultWorkflow();
+            return 'all';
         },
 
         sortAdapters() {
@@ -367,17 +327,11 @@ export function videoView() {
             this.sortAdapters();
         },
 
-        selectModel(key, options = {}) {
+        selectModel(key) {
             const adapter = this.findAdapter(key);
             if (adapter) {
-                if (!options.keepWorkflow) {
-                    const workflow = this.findWorkflowForAdapter(adapter);
-                    if (workflow) {
-                        this.workflow = workflow;
-                    }
-                }
-
-                this.adapter = adapter
+                this.workflow = 'all';
+                this.adapter = adapter;
                 this.reset();
             }
         },
@@ -388,8 +342,8 @@ export function videoView() {
         },
 
         /**
-         * Record the model (and the tool it served) as last used, when
-         * something is generated with it, never on a mere look (V5).
+         * Record the model as last used, when something is generated with it,
+         * never on a mere look (V5).
          */
         rememberModel() {
             if (!this.adapter) {
@@ -397,11 +351,6 @@ export function videoView() {
             }
 
             lastUsed.setLastUsed(this.adapter.model.key, 'video.model');
-
-            if (this.workflow) {
-                lastUsed.setLastUsed(this.workflow, 'video.workflow');
-                lastUsed.setLastUsed(this.adapter.model.key, `video.model.${this.workflow}`);
-            }
         },
 
         /**
@@ -485,69 +434,29 @@ export function videoView() {
         },
 
         selectWorkflow(key) {
-            const workflow = this.normalizeWorkflow(key);
-            if (!workflow) {
-                return;
-            }
+            this.workflow = 'all';
 
-            const previousWorkflow = this.workflow;
-            this.workflow = workflow;
-
-            // Before the model-resolution branches below, all of which return
-            // early: the acknowledgement is about the click, not about which
-            // model the choice settles on.
-            this.acknowledgeWorkflowChange(workflow, previousWorkflow);
-
-            const savedModel = workflow !== 'all'
-                ? lastUsed.getLastUsed(`video.model.${workflow}`)
-                : lastUsed.getLastUsed('video.model');
-            const savedAdapter = savedModel ? this.findAdapter(savedModel) : null;
-
-            if (savedAdapter && this.adapterMatchesWorkflow(savedAdapter, workflow)) {
-                this.selectModel(savedModel, { keepWorkflow: true });
-                return;
-            }
-
-            if (!this.adapterMatchesWorkflow(this.adapter, workflow)) {
-                const next = this.workflowAdapters()[0];
+            if (key && key !== 'all' && !this.adapterMatchesWorkflow(this.adapter, key)) {
+                const next = this.grantedWorkflowAdapters(key)[0]
+                    || visibleWorkflowAdapters(this.adapters, key, 'video')[0];
                 if (next) {
-                    this.selectModel(next.model.key, { keepWorkflow: true });
+                    this.selectModel(next.model.key);
                 }
-                return;
-            }
-
-            if (workflow !== previousWorkflow) {
-                this.reset();
-            }
-        },
-
-        /**
-         * Make a workflow choice visibly do something.
-         *
-         * Testers reported that picking an option changed nothing on screen, so
-         * they had to guess that "Paramètres" held the settings that came with
-         * it. The inline pills and the references zone now redraw for the chosen
-         * workflow; moving the caret into the prompt is what says the app
-         * registered the click and is ready for the next step.
-         */
-        acknowledgeWorkflowChange(workflow, previousWorkflow) {
-            if (workflow === previousWorkflow) {
-                return;
             }
 
             this.$nextTick(() => this.$refs.prompt?.focus());
         },
 
-        normalizeWorkflow(key) {
-            return this.workflowTabs.some(tab => tab.key === key) ? key : null;
+        normalizeWorkflow() {
+            return 'all';
         },
 
         defaultWorkflow() {
-            return this.workflowTabs.find(tab => tab.key !== 'all' && this.workflowCount(tab.key) > 0)?.key || 'all';
+            return 'all';
         },
 
         visibleWorkflowTabs() {
-            return this.workflowTabs.filter(tab => tab.key === 'all' || this.workflowCount(tab.key) > 0);
+            return [];
         },
 
         workflowCount(key) {
@@ -555,7 +464,7 @@ export function videoView() {
         },
 
         workflowAdapters() {
-            return visibleWorkflowAdapters(this.adapters, this.workflow || this.defaultWorkflow(), 'video');
+            return visibleWorkflowAdapters(this.adapters, 'all', 'video');
         },
 
         adapterWorkflows(adapter) {
@@ -566,20 +475,20 @@ export function videoView() {
             return workflowAdapterMatches(adapter, workflow, 'video');
         },
 
-        findWorkflowForAdapter(adapter) {
-            return workflowForAdapter(adapter, this.workflowTabs, 'video');
+        findWorkflowForAdapter() {
+            return 'all';
         },
 
-        workflowLabel(workflow = this.workflow) {
-            return visibleWorkflowLabel(workflow, this.workflowTabs);
+        workflowLabel() {
+            return '';
         },
 
-        isWorkflowVariant(adapter = this.adapter, workflow = this.workflow) {
-            return workflowVariant(adapter, workflow, this.workflowTabs, 'video');
+        isWorkflowVariant() {
+            return false;
         },
 
-        adapterDisplayName(adapter = this.adapter, workflow = this.workflow) {
-            return workflowAdapterDisplayName(adapter, workflow, this.workflowTabs, 'video');
+        adapterDisplayName(adapter = this.adapter) {
+            return workflowAdapterDisplayName(adapter, 'all', [], 'video');
         },
 
         activeModelConfig(adapter = this.adapter, workflow = this.workflow) {
@@ -1346,8 +1255,7 @@ export function videoView() {
 
         /** A video input fed by a Library video: the source of an edit, an upscale... */
         takesLibraryVideo(input) {
-            const workflows = ['video.edit', 'video.upscale', 'video.lipsync', 'video.swap', 'video.sound-effects'];
-            return this.isSourceVideoInput(input) && workflows.includes(this.workflow);
+            return this.isSourceVideoInput(input);
         },
 
         openReferenceLibrary(slot) {
@@ -1449,7 +1357,11 @@ export function videoView() {
             }
 
             if (this.libraryPicker.kind === 'videos') {
-                this.sourceVideo = { ...this.createSourceVideo(selected[0]), origin: 'library' };
+                this.sourceVideo = {
+                    ...this.createSourceVideo(selected[0]),
+                    origin: 'library',
+                    target: this.libraryPicker.slotKey || null,
+                };
                 this.libraryPicker.selected = [];
                 window.modal.close();
                 return;
@@ -1494,7 +1406,7 @@ export function videoView() {
                     if (!this.activeFramesConfig()) {
                         const adapter = [...this.workflowAdapters(), ...this.adapters].find(candidate => (
                             candidate.model.granted
-                            && this.activeModelConfig(candidate, this.findWorkflowForAdapter(candidate) || this.workflow)?.frames
+                            && this.activeModelConfig(candidate, 'all')?.frames
                         ));
 
                         if (!adapter) {
@@ -1577,14 +1489,6 @@ export function videoView() {
 
             if (config.frames?.required && this.frameCount() === 0) {
                 missing.push(config.frames.label || 'Frames');
-            }
-
-            if (
-                this.workflow === 'video.reference'
-                && this.isWorkflowVariant()
-                && !this.hasAnyReferenceInput()
-            ) {
-                missing.push(__('at least one reference'));
             }
 
             for (const input of (config.media_inputs || [])) {
@@ -2052,13 +1956,18 @@ export function videoView() {
         },
 
         isSourceVideoInput(input) {
+            const key = String(input?.key || '').toLowerCase();
+            if (key.includes('reference') || input?.reference_tag) {
+                return false;
+            }
+
             const accept = input?.mime || input?.accept || [];
             const types = Array.isArray(accept) ? accept : [accept];
-            const key = String(input?.key || input?.field || input?.label || '').toLowerCase();
+            const haystack = String(input?.key || input?.field || input?.label || '').toLowerCase();
 
             return types.some(type => String(type).startsWith('video/') || type === 'image/gif')
-                || ['video', 'video_url'].includes(key)
-                || key.includes('video');
+                || ['video', 'video_url'].includes(haystack)
+                || haystack.includes('video');
         },
 
         isSourceAudioInput(input) {
@@ -2073,14 +1982,28 @@ export function videoView() {
 
         sourceVideoTarget(adapter = this.adapter, workflow = this.workflow) {
             const config = this.activeModelConfig(adapter, workflow);
-            const input = (config?.media_inputs || []).find(item => this.isSourceVideoInput(item));
-            const key = input?.key || input?.field || 'video';
+            const inputs = (config?.media_inputs || []).filter(item => this.isSourceVideoInput(item));
+
+            if (this.sourceVideo?.target) {
+                const explicit = inputs.find(item => {
+                    const key = item.key || item.field || 'video';
+                    return this.sourceVideo.target === key || this.sourceVideo.target === `media:${key}`;
+                });
+                if (explicit) {
+                    return `media:${explicit.key || explicit.field || 'video'}`;
+                }
+            }
+
+            const preferred = inputs.find(item => ['video', 'video_url'].includes(String(item.key || '').toLowerCase()))
+                || inputs.find(item => (item.limit || 1) === 1)
+                || inputs[0];
+            const key = preferred?.key || preferred?.field || 'video';
 
             return `media:${key}`;
         },
 
         sourceVideoMatchesInput(input) {
-            if (!this.sourceVideo || !input || !this.isSourceVideoInput(input) || !SOURCE_VIDEO_WORKFLOWS.includes(this.workflow)) {
+            if (!this.sourceVideo || !input || !this.isSourceVideoInput(input)) {
                 return false;
             }
 
@@ -2099,7 +2022,7 @@ export function videoView() {
         },
 
         sourceAudioMatchesInput(input) {
-            if (!this.sourceAudio || !input || !this.isSourceAudioInput(input) || this.workflow !== 'video.lipsync') {
+            if (!this.sourceAudio || !input || !this.isSourceAudioInput(input)) {
                 return false;
             }
 
@@ -2286,9 +2209,7 @@ export function videoView() {
                 return;
             }
 
-            this.workflow = 'video.edit';
-            lastUsed.setLastUsed('video.edit', 'video.workflow');
-            this.selectModel(adapter.model.key, { keepWorkflow: true });
+            this.selectModel(adapter.model.key);
 
             this.prompt = null;
             this.negativePrompt = null;
@@ -2323,9 +2244,7 @@ export function videoView() {
                 return;
             }
 
-            this.workflow = 'video.upscale';
-            lastUsed.setLastUsed('video.upscale', 'video.workflow');
-            this.selectModel(adapter.model.key, { keepWorkflow: true });
+            this.selectModel(adapter.model.key);
 
             this.prompt = null;
             this.negativePrompt = null;
@@ -2392,9 +2311,7 @@ export function videoView() {
         chooseAdapter(adapter) {
             trackProductEvent(PRODUCT_EVENTS.MODEL_SELECTED, adapter.model.key, 'video');
 
-            this.selectModel(adapter.model.key, {
-                keepWorkflow: this.adapterMatchesWorkflow(adapter, this.workflow),
-            })
+            this.selectModel(adapter.model.key);
             window.modal.close();
         },
 

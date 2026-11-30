@@ -26390,6 +26390,34 @@
                     }
                 }
             }
+        },
+        "/account/composio/catalogue": {
+            "get": {
+                "summary": "Composio Catalogue",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-bc6f414314f8cc06",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Account\\ComposioCatalogueRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -30937,8 +30965,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 492,
-        "generated_operation_count": 450,
+        "operation_count": 493,
+        "generated_operation_count": 451,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }

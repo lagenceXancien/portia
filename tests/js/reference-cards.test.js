@@ -411,6 +411,35 @@ describe('« Not sent » can be read without a hover', () => {
         expect(held.querySelector('[data-reference-held]').getAttribute('aria-label')).toBe(ONE);
     });
 
+    // 30/11: « Non envoyée » is wider than the 62 px band, which cut it. The band
+    // now takes a second line when its words need it; jsdom has no layout, so the
+    // classes that would forbid the wrap or cut the words are what it can see
+    // (the measured proof is the e2e, in French, at desktop and 390 px).
+    it('the words are never cut: the band may take a second line, in French as in English', async () => {
+        const french = cardsHtml().replaceAll('Not sent', 'Non envoyée');
+        expect(french).toContain('>Non envoyée</span>');
+        const { host, studio } = await mount('imagine', imageServices(1), french);
+        studio.images = [png('sent.png'), png('held.png')];
+        await settle();
+
+        const held = cards(host)[1];
+        const words = held.querySelector('[data-reference-held]');
+        // The whole words, as plain text: nothing shortened, nothing tucked in a child.
+        expect(words.textContent).toBe('Non envoyée');
+        expect(words.children).toHaveLength(0);
+        // Nothing keeps them on one line, cuts them with an ellipsis, splits a word or caps the band's height.
+        const classes = [...words.classList];
+        for (const forbidden of ['whitespace-nowrap', 'text-nowrap', 'whitespace-pre', 'truncate', 'text-ellipsis', 'text-clip', 'break-all']) {
+            expect(classes, forbidden).not.toContain(forbidden);
+        }
+        expect(classes.filter(name => /^(line-clamp-|h-|max-h-)/.test(name))).toEqual([]);
+        expect(words.getAttribute('style') ?? '').not.toMatch(/white-space|text-overflow|height/);
+        // It grows upward from the foot of the card, which keeps its 64 px; the « × » is not part of it.
+        expect([...words.classList]).toEqual(expect.arrayContaining(['absolute', 'bottom-0', 'inset-x-0']));
+        expect(held.classList).toContain('size-16');
+        expect(words.contains(held.querySelector('[data-reference-remove]'))).toBe(false);
+    });
+
     it('Video Studio: the frame past the limit has the words, the first two their position', async () => {
         const { host, studio } = await mount('video', videoServices(2));
         studio.frameItems = ['a', 'b', 'c'].map(name => ({ source: 'file', file: png(`${name}.png`) }));
