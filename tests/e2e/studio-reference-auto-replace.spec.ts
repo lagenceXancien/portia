@@ -6,6 +6,8 @@ import { expect, test } from '@playwright/test';
  * Seedance 2.5, eight images, the prompt cites @image3.
  *  - A file dropped on the 3rd thumbnail replaces it: the request has it in 3rd
  *    place, the 7 others have not moved, the prompt still says @image3.
+ *  - The same on the composer's cards (#450): a file dropped on the 5th card
+ *    replaces it, the row keeps its 8 cards and the card shows the new picture.
  *  - Removing the 3rd keeps the numbers of the others (@Image4 stays @Image4);
  *    a prompt that cites @image3 is held back while the number is free; the next
  *    file added takes @Image3 and the request has it in 3rd place.
@@ -17,7 +19,7 @@ const PROMPT = 'The dog from @image3 meets @image8';
 const NAMES = ['a.png', 'b.png', 'c.png', 'd.png', 'e.png', 'f.png', 'g.png', 'h.png'];
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64');
 
-test('Seedance 2.5: a drop replaces the 3rd image, a freed number is taken by the next one', async ({ page }) => {
+test('Seedance 2.5: a drop replaces the 3rd image, on a card too, a freed number is taken by the next one', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
 
@@ -78,9 +80,27 @@ test('Seedance 2.5: a drop replaces the 3rd image, a freed number is taken by th
     expect((await tags())[2]).toBe('@Image3');
     await page.evaluate(`modal.close()`);
 
+    // 1b. A file dropped on the 5th card of the composer: replaced in place, not added as a 9th.
+    const cards = page.locator('form [data-reference-card]');
+    await expect(cards).toHaveCount(8);
+    const fifth = await cards.nth(4).elementHandle();
+    const cardTransfer = await page.evaluateHandle(() => {
+        const dt = new DataTransfer();
+        dt.items.add(new File(['c'], 'card.png', { type: 'image/png' }));
+        return dt;
+    });
+    // On the picture, as a pointer would land: the card around it takes the drop.
+    await cards.nth(4).locator('img').dispatchEvent('drop', { dataTransfer: cardTransfer });
+    await expect.poll(names).toEqual(['a.png', 'b.png', 'new.png', 'd.png', 'card.png', 'f.png', 'g.png', 'h.png']);
+    await expect(cards).toHaveCount(8);
+    expect(await tags()).toEqual(['@Image1', '@Image2', '@Image3', '@Image4', '@Image5', '@Image6', '@Image7', '@Image8']);
+    await expect(cards.nth(4).locator('[data-reference-tag]')).toHaveText('@Image5');
+    // The card is drawn again for the new file: the old element has left the page.
+    expect(await fifth!.evaluate(el => el.isConnected)).toBe(false);
+
     await page.evaluate(`${data}.submit(document.querySelector('form'))`);
     await expect.poll(() => sent.length).toBe(1);
-    expect(sent[0].frames).toEqual(['a.png', 'b.png', 'new.png', 'd.png', 'e.png', 'f.png', 'g.png', 'h.png']);
+    expect(sent[0].frames).toEqual(['a.png', 'b.png', 'new.png', 'd.png', 'card.png', 'f.png', 'g.png', 'h.png']);
     expect(sent[0].prompt).toBe(PROMPT);
 
     // 2. The 3rd removed: the others keep their number, the prompt that cites @image3 is held back.
@@ -100,12 +120,12 @@ test('Seedance 2.5: a drop replaces the 3rd image, a freed number is taken by th
     await page.locator('input[type="file"][id="reference-input-frames"]').setInputFiles(
         [{ name: 'again.png', mimeType: 'image/png', buffer: PIXEL }],
     );
-    await expect.poll(names).toEqual(['a.png', 'b.png', 'again.png', 'd.png', 'e.png', 'f.png', 'g.png', 'h.png']);
+    await expect.poll(names).toEqual(['a.png', 'b.png', 'again.png', 'd.png', 'card.png', 'f.png', 'g.png', 'h.png']);
     expect((await tags())[2]).toBe('@Image3');
 
     await page.evaluate(`${data}.submit(document.querySelector('form'))`);
     await expect.poll(() => sent.length).toBe(2);
-    expect(sent[1].frames).toEqual(['a.png', 'b.png', 'again.png', 'd.png', 'e.png', 'f.png', 'g.png', 'h.png']);
+    expect(sent[1].frames).toEqual(['a.png', 'b.png', 'again.png', 'd.png', 'card.png', 'f.png', 'g.png', 'h.png']);
     expect(sent[1].prompt).toBe(PROMPT);
     expect(errors).toEqual([]);
 });
