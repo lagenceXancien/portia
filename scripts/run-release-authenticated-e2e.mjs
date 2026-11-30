@@ -46,8 +46,10 @@ try {
   const registry = JSON.parse(await readFile(registryPath, 'utf8'));
   registry.directory[0].models.push({ key: 'avatawork-e2e-agent', name: 'Fournisseur simulé local', type: 'llm', enabled: true });
   // Showcase: one image model to draw the Image studio with, and two video models for the Video studio's
-  // Edit tool (Kling O1 Pro beside Seedance 2.5, #444); FLUX 3 (ten references) and FLUX Kontext (one) for
-  // studio-keep-references (#696). Their keys are dummies and no test lets them call out.
+  // Edit tool (Kling O1 Pro beside Seedance 2.5, #444); FLUX 3 (ten references) and Ideogram 4.5 (one) for
+  // studio-keep-references (#696). Both rank after Nano Banana Pro, which stays the Image studio's first
+  // model (FLUX Kontext would sort before it and change what the other studio specs open on).
+  // Their keys are dummies and no test lets them call out.
   if (process.env.AVATAWORK_E2E_SHOWCASE === '1') {
     const fal = registry.directory.find(service => service.key === 'falai');
     for (const key of [
@@ -55,7 +57,7 @@ try {
       'fal-ai/kling-video/o1/image-to-video',
       'bytedance/seedance-2.5',
       'blackforestlabs/flux-3/text-to-image',
-      'fal-ai/flux-pro/kontext',
+      'ideogram/v4.5',
     ]) {
       const model = fal?.models.find(candidate => candidate.key === key);
       if (model) model.enabled = true;

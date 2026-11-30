@@ -19,7 +19,7 @@ import { expect, test, type Page } from '@playwright/test';
  * composer's file field; they only leave inside the stubbed request.
  *
  * Runs on the showcase bench (AVATAWORK_E2E_SHOWCASE=1, which enables FLUX 3
- * and FLUX Kontext), or with AVATAWORK_E2E_STUDIO_REFERENCES=1 against a
+ * and Ideogram 4.5), or with AVATAWORK_E2E_STUDIO_REFERENCES=1 against a
  * running server (AVATAWORK_E2E_BASE_URL). It signs in with AVATAWORK_E2E_EMAIL
  * and AVATAWORK_E2E_PASSWORD, or uses the storage state of the project it runs in.
  */
