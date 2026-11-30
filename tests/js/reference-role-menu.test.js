@@ -55,6 +55,22 @@ function renderTwig(file) {
         .replace(/\{%[\s\S]*?%\}/g, '');
 }
 
+/** The references zone of the options pane, as the studio's settings draw it. */
+function optionsHtml() {
+    const twig = read('resources/views/snippets/studio-options-fields.twig');
+    const from = '{% if references|default(false) %}';
+    const start = twig.indexOf(from);
+    if (start < 0) {
+        throw new Error('The options pane no longer has its references zone: update this test.');
+    }
+    const zone = twig.slice(start + from.length);
+
+    return zone.slice(0, zone.indexOf('{% endif %}'))
+        .replace(/\{#[\s\S]*?#\}/g, '')
+        .replace(/\{\{\s*p?__\((?:'[^']*',\s*)?'([^']*)'\)(?:\|e\('js'\))?\s*\}\}/g, '$1')
+        .replace(/\{%[\s\S]*?%\}/g, '');
+}
+
 function composerHtml() {
     const box = read('resources/views/snippets/media-composer.twig')
         .match(/\{% if attachments\|default\(false\) %\}((?:\s+@[a-z.]+(?:="[^"]*")?)+)\{% endif %\}>/);
@@ -107,7 +123,7 @@ beforeAll(() => {
 // Alpine hides and shows an x-show element on the next frame, not in the same tick.
 const settle = (ms = 40) => new Promise(done => setTimeout(done, ms));
 
-async function mount(model = SEEDANCE) {
+async function mount(model = SEEDANCE, extra = '') {
     if (!started) {
         window.Alpine = Alpine;
         Alpine.store('studioProject', studioProjectStore());
@@ -125,7 +141,7 @@ async function mount(model = SEEDANCE) {
     window.__services = catalog();
     const host = document.createElement('div');
     host.setAttribute('x-data', 'video(null, window.__services, null, {})');
-    host.innerHTML = composerHtml();
+    host.innerHTML = composerHtml() + extra;
     document.body.appendChild(host);
     await settle();
 
@@ -142,6 +158,8 @@ async function mount(model = SEEDANCE) {
 const png = name => new File(['x'], name, { type: 'image/png' });
 const mp4 = name => new File(['x'], name, { type: 'video/mp4' });
 const frames = names => names.map(name => ({ source: 'file', file: png(name) }));
+/** An image of the fixture: a file by its name, or `{ library, picture }` for one picked in the Library. */
+const fixtureFrame = image => (typeof image === 'string' ? frames([image])[0] : libraryFrame(image.library, image.picture));
 const libraryFrame = (id, title) => ({ source: 'library', resource: { id, title, output_file: { url: `/files/${id}.png` } } });
 
 const cards = host => [...host.querySelectorAll('[data-reference-card]')];
@@ -465,7 +483,7 @@ describe('the request of the screen is the one the server is tested with', () =>
 
     it.each(contract.map(entry => [entry.name, entry]))('%s', async (_name, entry) => {
         const { host, studio } = await mount();
-        studio.frameItems = frames(entry.images);
+        studio.frameItems = entry.images.map(fixtureFrame);
         studio.prompt = entry.prompt;
         await settle();
 
@@ -758,5 +776,124 @@ describe('the card keeps what it did', () => {
         expect(cards(host)).toHaveLength(1);
         expect(feet(host)).toEqual(['End']);
         expect(studio.canSubmit()).toBe(false);
+    });
+});
+
+describe('an image held for its role says why wherever it is shown, and still takes its place', () => {
+    it('the viewer and the larger preview give the reason of the role, not the one of the limit', async () => {
+        const { host, studio, viewerEl } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png', 'c.png']);
+        await settle();
+        await choose(host, 1, 'start');
+        const picture = cards(host)[0].querySelector('button');
+
+        picture.dispatchEvent(new Event('focus'));
+        await settle();
+        expect(host.querySelector('[data-reference-hover]').textContent).toContain(MIXED_IMAGES);
+
+        picture.click();
+        await settle();
+        expect(viewerEl.querySelector('.note').hidden).toBe(false);
+        expect(viewerEl.querySelector('.note').textContent).toBe(MIXED_IMAGES);
+    });
+
+    it('the options pane gives the same reason on its thumbnail, and no notice about a limit that is not reached', async () => {
+        const { host, studio } = await mount(SEEDANCE, `<div data-options>${optionsHtml()}</div>`);
+        studio.frameItems = frames(['a.png', 'b.png', 'c.png']);
+        studio.media = { reference_videos: [mp4('clip.mp4')] };
+        await settle();
+        await choose(host, 1, 'start');
+        const pane = host.querySelector('[data-options]');
+
+        const notes = [...pane.querySelectorAll('[role="note"]')].map(note => note.getAttribute('aria-label'));
+        expect(notes).toEqual([MIXED_IMAGES, MIXED_IMAGES, MIXED_MEDIA]);
+        const tips = [...pane.querySelectorAll('span.absolute.inset-0')]
+            .filter(el => el.__x_tippy?.state.isEnabled)
+            .map(el => el.__x_tippy.props.content);
+        expect(tips).toEqual([MIXED_IMAGES, MIXED_IMAGES, MIXED_MEDIA]);
+        expect(pane.textContent).not.toContain('will be sent');
+
+        // The notice is the one of the limit: it comes with a tenth image, and only for the images.
+        studio.frameItems = frames(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map(letter => `${letter}.png`));
+        await settle();
+        expect(pane.textContent.split('This model accepts 9 references: only the first 9 will be sent.')).toHaveLength(2);
+    });
+
+    it('nine images, one the start: the eight held for their role keep the zone full, a tenth is refused', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'].map(letter => `${letter}.png`));
+        await settle();
+        await choose(host, 0, 'start');
+        expect(feet(host)).toEqual(['Start', ...Array(8).fill('Not sent')]);
+
+        studio.dropOnReferences({ dataTransfer: { files: [png('j.png')] } });
+        await settle();
+
+        expect(studio.frameItems).toHaveLength(9);
+        expect(toast.show).toHaveBeenCalledWith('No reference slot can take this file with the selected model.', expect.anything());
+    });
+
+    it('ten videos held beside a start image keep their zone full too', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png']);
+        studio.media = { reference_videos: Array.from({ length: 10 }, (_, index) => mp4(`clip-${index}.mp4`)) };
+        await settle();
+        await choose(host, 0, 'start');
+        expect(feet(host)).toEqual(['Start', ...Array(10).fill('Not sent')]);
+
+        studio.dropOnReferences({ dataTransfer: { files: [mp4('one-more.mp4')] } });
+        await settle();
+
+        expect(studio.media.reference_videos).toHaveLength(10);
+        expect(toast.show).toHaveBeenCalledWith('No reference slot can take this file with the selected model.', expect.anything());
+    });
+});
+
+describe('the choice stays what the user made', () => {
+    it('an image added after a choice is a reference, never a deduced end', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png']);
+        await settle();
+        await choose(host, 0, 'reference');
+
+        studio.frameItems = [...studio.frameItems, ...frames(['b.png'])];
+        await settle();
+
+        expect(feet(host)).toEqual(['@Image1', '@Image2']);
+        expect(studio.canSubmit()).toBe(true);
+        const body = await sent(studio);
+        expect(names(body)).toEqual(['a.png', 'b.png']);
+        expect(body.getAll('frame_roles[]')).toEqual(['reference', 'reference']);
+    });
+
+    it('an image past the limit takes no role, and takes none from the image that has it', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map(letter => `${letter}.png`));
+        await settle();
+        await choose(host, 0, 'start');
+        const past = studio.referenceSlots()[0].items[9];
+        expect(past.name).toBe('j.png');
+
+        studio.chooseFrameRole(past, 'start');
+        await settle();
+
+        expect(feet(host)[0]).toBe('Start');
+        const body = await sent(studio);
+        expect(names(body)).toEqual(['a.png']);
+        expect(body.getAll('frame_roles[]')).toEqual(['start']);
+    });
+
+    it('scrolling the row closes the open menu', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png']);
+        await settle();
+        trigger(cards(host)[0]).click();
+        await settle();
+        expect(isOpen(cards(host)[0])).toBe(true);
+
+        host.querySelector('[data-reference-cards]').dispatchEvent(new Event('scroll'));
+        await settle();
+
+        expect(isOpen(cards(host)[0])).toBe(false);
     });
 });

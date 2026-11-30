@@ -108,5 +108,35 @@
         "fields": [["frame_type", "auto"], ["frames[]", "a.png"], ["frames[]", "b.png"], ["frames[]", "c.png"], ["frame_roles[]", "reference"], ["frame_roles[]", "reference"], ["frame_roles[]", "reference"]],
         "endpoint": "/bytedance/seedance-2.5/reference-to-video",
         "provider": {"image_urls": ["a.png", "b.png", "c.png"]}
+    },
+    {
+        "name": "a Library image between two files, nothing chosen: references, in the order of the cards",
+        "images": ["a.png", {"library": "0193a5f0-7c11-7000-8000-00000000b001", "picture": "b.png"}, "c.png"],
+        "prompt": "a cat",
+        "choices": [],
+        "cards": ["@Image1", "@Image2", "@Image3"],
+        "fields": [["frame_type", "auto"], ["frame_library_item_ids[]", "0193a5f0-7c11-7000-8000-00000000b001"], ["frame_library_item_positions[]", "1"], ["frames[]", "a.png"], ["frames[]", "c.png"]],
+        "endpoint": "/bytedance/seedance-2.5/reference-to-video",
+        "provider": {"image_urls": ["a.png", "b.png", "c.png"]}
+    },
+    {
+        "name": "a Library image the start, after an image held for its role: it is the first image sent",
+        "images": ["a.png", {"library": "0193a5f0-7c11-7000-8000-00000000b001", "picture": "b.png"}, "c.png"],
+        "prompt": "a cat",
+        "choices": [[1, "start"], [2, "end"]],
+        "cards": ["Not sent", "Start", "End"],
+        "fields": [["frame_type", "auto"], ["frame_library_item_ids[]", "0193a5f0-7c11-7000-8000-00000000b001"], ["frame_library_item_positions[]", "0"], ["frames[]", "c.png"], ["frame_roles[]", "start"], ["frame_roles[]", "end"]],
+        "endpoint": "/bytedance/seedance-2.5/image-to-video",
+        "provider": {"image_url": "b.png", "end_image_url": "c.png"}
+    },
+    {
+        "name": "a Library image the end, last of three, the first held for its role: it is the second image sent",
+        "images": ["a.png", "c.png", {"library": "0193a5f0-7c11-7000-8000-00000000b001", "picture": "b.png"}],
+        "prompt": "a cat",
+        "choices": [[1, "start"], [2, "end"]],
+        "cards": ["Not sent", "Start", "End"],
+        "fields": [["frame_type", "auto"], ["frame_library_item_ids[]", "0193a5f0-7c11-7000-8000-00000000b001"], ["frame_library_item_positions[]", "1"], ["frames[]", "c.png"], ["frame_roles[]", "start"], ["frame_roles[]", "end"]],
+        "endpoint": "/bytedance/seedance-2.5/image-to-video",
+        "provider": {"image_url": "c.png", "end_image_url": "b.png"}
     }
 ]

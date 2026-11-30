@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Ai;
 
 use Ai\Application\Commands\GenerateVideoCommand;
+use Ai\Domain\Entities\ImageEntity;
 use Ai\Domain\Entities\VideoEntity;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\Services\LibraryItemReadPolicy;
@@ -16,6 +17,14 @@ use Ai\Infrastructure\Services\FalAi\KlingVoiceService;
 use Ai\Infrastructure\Services\FalAi\VideoService;
 use Billing\Domain\ValueObjects\CreditCount;
 use Doctrine\ORM\EntityManagerInterface;
+use File\Domain\Entities\ImageFileEntity;
+use File\Domain\ValueObjects\BlurHash;
+use File\Domain\ValueObjects\Height;
+use File\Domain\ValueObjects\ObjectKey;
+use File\Domain\ValueObjects\Size;
+use File\Domain\ValueObjects\Storage;
+use File\Domain\ValueObjects\Url;
+use File\Domain\ValueObjects\Width;
 use File\Infrastructure\FileService;
 use Laminas\Diactoros\Response;
 use Laminas\Diactoros\ServerRequest;
@@ -42,7 +51,12 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * real VideoApi, then the real VideoService with the real card of Seedance 2.5: none is refused, and
  * each image reaches the provider in the place its card showed -- start, end or reference.
  *
- * Doubles: the dispatcher (it hands over the command), fal's client and the workspace.
+ * An image picked in the Library is in the fixture as `{"library": id, "picture": name}`: the
+ * repository hands it over and its file carries the bytes of that picture, so the provider's body
+ * tells where the `frame_library_item_positions[]` of the screen placed it.
+ *
+ * Doubles: the dispatcher (it hands over the command), the Library's repository and files, fal's
+ * client and the workspace.
  */
 final class VideoFrameRolesClientContractTest extends TestCase
 {
@@ -52,17 +66,19 @@ final class VideoFrameRolesClientContractTest extends TestCase
      * @dataProvider requestsOfTheScreen
      *
      * @param list<string> $cards
+     * @param array<string,string> $library the picture of each Library image, by id
      * @param list<array{0:string,1:string}> $fields
      * @param array<string,string|list<string>> $provider
      */
     public function testARequestWrittenByTheScreenIsAcceptedAndPlacesEachImageAsItsCardSaid(
         string $prompt,
         array $cards,
+        array $library,
         array $fields,
         string $endpoint,
         array $provider,
     ): void {
-        $command = $this->post($prompt, $fields);
+        $command = $this->post($prompt, $fields, $library);
 
         [$sentTo, $body] = $this->generate($command->params);
 
@@ -95,7 +111,14 @@ final class VideoFrameRolesClientContractTest extends TestCase
         );
 
         foreach ($cases as $case) {
-            yield $case['name'] => [$case['prompt'], $case['cards'], $case['fields'], $case['endpoint'], $case['provider']];
+            $library = [];
+            foreach ($case['images'] as $image) {
+                if (is_array($image)) {
+                    $library[$image['library']] = $image['picture'];
+                }
+            }
+
+            yield $case['name'] => [$case['prompt'], $case['cards'], $library, $case['fields'], $case['endpoint'], $case['provider']];
         }
     }
 
@@ -103,20 +126,24 @@ final class VideoFrameRolesClientContractTest extends TestCase
     {
         $withRoles = 0;
         $without = 0;
+        $fromLibrary = 0;
         foreach (self::requestsOfTheScreen() as $case) {
-            in_array('frame_roles[]', array_column($case[2], 0), true) ? $withRoles++ : $without++;
+            in_array('frame_roles[]', array_column($case[3], 0), true) ? $withRoles++ : $without++;
+            $fromLibrary += $case[2] === [] ? 0 : 1;
         }
 
         self::assertGreaterThanOrEqual(5, $withRoles);
         self::assertGreaterThanOrEqual(3, $without);
+        self::assertGreaterThanOrEqual(3, $fromLibrary);
     }
 
     /**
      * The form as PHP reads it: `name[]` fields become lists, the files of `frames[]` are uploads.
      *
      * @param list<array{0:string,1:string}> $fields
+     * @param array<string,string> $library
      */
-    private function post(string $prompt, array $fields): GenerateVideoCommand
+    private function post(string $prompt, array $fields, array $library = []): GenerateVideoCommand
     {
         $query = [];
         $files = [];
@@ -149,13 +176,42 @@ final class VideoFrameRolesClientContractTest extends TestCase
         $validator = $this->createMock(Validator::class);
         $validator->method('validateRequest');
 
+        // The Library: each id of the fixture is an image of the workspace, its file the bytes of its picture.
+        $pictures = [];
+        $repository = $this->createMock(LibraryItemRepositoryInterface::class);
+        $repository->method('ofId')->willReturnCallback(
+            static function ($id) use ($library, $user, &$pictures): ImageEntity {
+                $picture = $library[(string) $id->getValue()] ?? self::fail('A Library image the screen did not pick.');
+                $file = new ImageFileEntity(
+                    new Storage('local'),
+                    new ObjectKey('frames/' . $picture),
+                    new Url('https://example.test/frames/' . $picture),
+                    new Size(1024),
+                    new Width(8),
+                    new Height(8),
+                    new BlurHash('LEHV6nWB2yk8pyo0adR*.7kCMdnj'),
+                );
+                $pictures[spl_object_id($file)] = $picture;
+                $image = new ImageEntity($user->getCurrentWorkspace(), $user, new Model('fal-ai/image'));
+                $image->setOutputFile($file);
+
+                return $image;
+            }
+        );
+        $fileService = $this->createMock(FileService::class);
+        $fileService->method('getFileContents')->willReturnCallback(
+            static function ($file) use (&$pictures): string {
+                return self::png($pictures[spl_object_id($file)]);
+            }
+        );
+
         $api = new VideoApi(
             $validator,
             $dispatcher,
-            $this->createMock(LibraryItemRepositoryInterface::class),
+            $repository,
             $this->createStub(CdnInterface::class),
             new LibraryItemAccessControl($this->createStub(Dispatcher::class), new LibraryItemReadPolicy()),
-            $this->createMock(FileService::class),
+            $fileService,
             new StreamFactory(),
             new UploadedFileFactory(),
             $this->createStub(\Presentation\AccessControls\PresetAccessControl::class),
