@@ -50074,6 +50074,16 @@ msgctxt "deal"
 msgid "Stage"
 msgstr "Étape"
 
+msgid ":n video is used in “:zone”."
+msgid_plural ":n videos are used in “:zone”."
+msgstr[0] ":n vidéo est utilisée dans « :zone »."
+msgstr[1] ":n vidéos sont utilisées dans « :zone »."
+
+msgid ":n image is used in “:zone”."
+msgid_plural ":n images are used in “:zone”."
+msgstr[0] ":n image est utilisée dans « :zone »."
+msgstr[1] ":n images sont utilisées dans « :zone »."
+
 msgid ":n image will not be sent with this model."
 msgid_plural ":n images will not be sent with this model."
 msgstr[0] ":n image ne sera pas envoyée avec ce modèle."
@@ -54021,3 +54031,18 @@ msgstr "Votre document HTML est prêt. Il est joint à ce message et prêt à ê
 
 msgid "Your file is ready. It is attached to this message and available to download."
 msgstr "Votre fichier est prêt. Il est joint à ce message et prêt à être téléchargé."
+
+msgid "This model can’t edit an existing image. Attach it as a reference instead."
+msgstr "Ce modèle ne sait pas modifier une image existante. Joignez-la plutôt comme référence."
+
+msgid "The image strength must be between 0 and 1."
+msgstr "L’intensité de l’image doit être comprise entre 0 et 1."
+
+msgid "This model accepts only one reference image."
+msgstr "Ce modèle n’accepte qu’une seule image de référence."
+
+msgid "This model accepts at most :max reference images."
+msgstr "Ce modèle accepte au plus :max images de référence."
+
+msgid "This model can’t edit an image: yours won’t be sent. Describe the image to create"
+msgstr "Ce modèle ne sait pas modifier une image : la vôtre ne sera pas envoyée. Décrivez l’image à créer"
