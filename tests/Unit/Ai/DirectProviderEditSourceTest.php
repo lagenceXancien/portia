@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Ai;
 
+use Ai\Domain\Exceptions\ApiException;
 use Ai\Domain\ValueObjects\Model;
 use Ai\Infrastructure\Services\AbstractBaseService;
 use Ai\Infrastructure\Services\CostCalculator;
@@ -146,6 +147,22 @@ final class DirectProviderEditSourceTest extends TestCase
         );
     }
 
+    public function testOpenAiTakesAnImageToEditBesideFifteenReferences(): void
+    {
+        $images = array_map(fn() => $this->upload(self::pixel(3)), range(1, 15));
+
+        $this->openAi($this->billing(reserved: 1))->generateImage(
+            $this->workspace(),
+            $this->user(),
+            new Model('openai/gpt-image-2'),
+            ['prompt' => 'p', ...$this->source('ws/out-2.png'), 'images' => $images],
+        );
+
+        self::assertCount(1, $this->sent);
+        self::assertSame('/v1/images/edits', $this->sent[0]->getUri()->getPath());
+        self::assertSame(16, substr_count((string) $this->sent[0]->getBody(), 'name="image[]"'));
+    }
+
     // xAI: POST /v1/images/edits, `image` (one) or `images` (several), each
     // `{url: data URI, type: image_url}`.
 
@@ -282,6 +299,54 @@ final class DirectProviderEditSourceTest extends TestCase
             'This model accepts only one reference image.',
             ModelInputRefusedException::fromAdapter($error)?->getMessage(),
         );
+    }
+
+    public function testLumaDeletesTheTemporaryCopyOnceLumaHasAnswered(): void
+    {
+        $client = $this->createMock(LumaClient::class);
+        $client->expects(self::once())->method('sendRequest')->willReturnCallback(static function (): Response {
+            $response = (new Response())->withHeader('Content-Type', 'application/json');
+            $response->getBody()->write('{}');
+            $response->getBody()->rewind();
+
+            return $response;
+        });
+        $cdn = $this->cdn();
+        $cdn->method('generatePath')->willReturn('ws/input.png');
+        $cdn->method('getUrl')->willReturnCallback(static fn(string $key): string => 'https://cdn.test/' . $key);
+        $cdn->expects(self::once())->method('write');
+        $cdn->expects(self::once())->method('delete')->with('provider-input/luma/ws/input.png');
+
+        try {
+            $this->luma($client, $cdn, $this->billing(reserved: 1))->generateImage(
+                $this->workspace(),
+                $this->user(),
+                new Model('luma/photon-1'),
+                ['prompt' => 'p', ...$this->source('ws/out-2.png')],
+            );
+            self::fail('An answer without an image was expected to stop the run.');
+        } catch (ApiException $error) {
+            self::assertSame('Luma did not return a usable image URL.', $error->getMessage());
+        }
+    }
+
+    public function testAnImageToEditPastTwentyFiveMegabytesIsRefusedBeforeReserving(): void
+    {
+        $this->stored['ws/huge.png'] = str_repeat("\0", 25 * 1024 * 1024 + 1);
+        $client = $this->createMock(LumaClient::class);
+        $client->expects(self::never())->method('sendRequest');
+
+        try {
+            $this->luma($client, $this->cdn(), $this->billing(reserved: 0))->generateImage(
+                $this->workspace(),
+                $this->user(),
+                new Model('luma/photon-1'),
+                ['prompt' => 'p', ...$this->source('ws/huge.png')],
+            );
+            self::fail('A source past 25 MB must be refused.');
+        } catch (ApiException $error) {
+            self::assertSame('The stored provider source is too large.', $error->getMessage());
+        }
     }
 
     // An image to edit kept in another storage: only its URL reaches the
