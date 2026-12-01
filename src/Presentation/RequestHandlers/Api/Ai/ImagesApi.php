@@ -9,6 +9,7 @@ use Ai\Domain\Entities\ImageEntity;
 use Ai\Domain\Exceptions\ApiException;
 use Ai\Domain\Services\SourceParamPolicy;
 use Ai\Domain\ValueObjects\Model;
+use DomainException;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Easy\Http\Message\RequestMethod;
@@ -21,6 +22,7 @@ use Presentation\AccessControls\Permission;
 use Presentation\AccessControls\PresetAccessControl;
 use Presentation\Exceptions\AiProviderException;
 use Presentation\Exceptions\AiProviderUnreachableException;
+use Presentation\Exceptions\ModelInputRefusedException;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\Exceptions\UnprocessableEntityException;
 use Presentation\Resources\Api\ImageResource;
@@ -163,6 +165,10 @@ class ImagesApi extends AiServicesApi implements
             $image = $this->dispatcher->dispatch($cmd);
         } catch (ApiException $th) {
             throw new AiProviderException($th);
+        } catch (DomainException $th) {
+            // An adapter's refusal of the request (#697): its reason, as a
+            // 422. Any other DomainException is a fault and stays a 500.
+            throw ModelInputRefusedException::fromAdapter($th) ?? $th;
         } catch (ClientExceptionInterface $th) {
             throw new AiProviderUnreachableException($th);
         }
