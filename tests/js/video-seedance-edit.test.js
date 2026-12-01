@@ -106,13 +106,13 @@ describe('the Edit action of an open creation', () => {
     });
     afterAll(() => vi.unstubAllGlobals());
 
-    it('keeps Kling O1 Pro first when the plan gives it', () => {
+    it('keeps Kling O1 Pro first when the plan gives it, without switching to a category', () => {
         const studio = studioOn([adapter, kling], finished);
 
         studio.actionEdit();
 
-        expect(studio.workflow).toBe('video.edit');
-        expect(studio.selectModel).toHaveBeenCalledWith('fal-ai/kling-video/o1/image-to-video', { keepWorkflow: true });
+        expect(studio.workflow).toBe('all');
+        expect(studio.selectModel).toHaveBeenCalledWith('fal-ai/kling-video/o1/image-to-video');
         expect(studio.sourceVideo?.id).toBe('vid-1');
     });
 
@@ -123,8 +123,8 @@ describe('the Edit action of an open creation', () => {
 
         studio.actionEdit();
 
-        expect(studio.workflow).toBe('video.edit');
-        expect(studio.selectModel).toHaveBeenCalledWith('bytedance/seedance-2.5', { keepWorkflow: true });
+        expect(studio.workflow).toBe('all');
+        expect(studio.selectModel).toHaveBeenCalledWith('bytedance/seedance-2.5');
         expect(studio.sourceVideo?.id).toBe('vid-1');
     });
 });
@@ -146,5 +146,10 @@ describe('the price shown for a Seedance 2.5 edit follows the video to edit', as
 
     it('Create keeps its own price', () => {
         expect(sourcePriced(card, 'video.create', 123, 8)).toBe(123);
+    });
+
+    it('under category-free mode ("all"), applies edit pricing only when the edit video input is filled', () => {
+        expect(sourcePriced(card, 'all', longest * 10, 8, false)).toBe(longest * 10);
+        expect(sourcePriced(card, 'all', longest * 10, 8, input => input.key === 'video')).toBeCloseTo(16 * 10 * 0.6);
     });
 });

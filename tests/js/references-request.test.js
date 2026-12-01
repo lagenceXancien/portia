@@ -144,7 +144,8 @@ describe('imagine: the request after a model switch', () => {
     });
 
     it('says nothing is kept when only the source image is there', () => {
-        const bare = adapter('image/bare', {});
+        // A fal card: the source image leaves by id even with no zone.
+        const bare = adapter('image/bare', { endpoint: 'fal-ai/bare' });
         const studio = mount(imagineView, bare);
         studio.sourceImage = { id: 'src-1', title: 'Source' };
 
@@ -153,6 +154,30 @@ describe('imagine: the request after a model switch', () => {
 
         studio.libraryReferences = { images: [{ id: 'lib-1', title: 'Lib' }] };
         expect(studio.referenceNotice()).toContain('uses no reference');
+    });
+
+    it('says the source image is kept when the model cannot take it (#697)', () => {
+        // Not fal, not an edit model: SD Ultra on main.
+        const ultra = adapter('sd-ultra', { product: { workflows: ['image.create'] } });
+        const studio = mount(imagineView, ultra);
+        studio.sourceImage = { id: 'src-1', title: 'Source' };
+
+        expect(studio.referenceSlots()).toEqual([]);
+        expect(studio.referenceNotice()).toContain('uses no reference');
+    });
+
+    it('counts the source image as an input only when it leaves (#697)', () => {
+        // A template's required inputs: an image that will not be sent must
+        // not count, or the Studio lets the request go without it.
+        const ultra = adapter('sd-ultra', { product: { workflows: ['image.create'] } });
+        const fal = adapter('image/bare', { endpoint: 'fal-ai/bare' });
+        const studio = mount(imagineView, ultra, [fal]);
+        studio.sourceImage = { id: 'src-1', title: 'Source' };
+
+        expect(studio.inputCount()).toBe(0);
+
+        studio.adapter = fal;
+        expect(studio.inputCount()).toBe(1);
     });
 
     it('sends the brushed mask, and only it, in the mask input', async () => {
@@ -278,35 +303,42 @@ describe('video: the request after a model switch', () => {
         expect(studio.sourceVideo).toEqual({ id: 'v-1', title: 'Clip' });
     });
 
-    it('sends the source video and voice only from a tool that works on them', async () => {
+    it('sends the source video and voice whenever the selected model accepts them, without needing a category', async () => {
         const lipsync = adapter('video/lipsync', {
             media_inputs: [
                 { key: 'video', mime: ['video/mp4'], limit: 1 },
                 { key: 'audio', mime: ['audio/mpeg'], limit: 1 },
             ],
         });
-        const studio = mount(videoView, lipsync);
+        const videoOnly = adapter('video/edit', {
+            media_inputs: [{ key: 'video', mime: ['video/mp4'], limit: 1 }],
+        });
+        const framesOnly = adapter('video/frames', {
+            frames: { limit: 2 },
+        });
+        const studio = mount(videoView, lipsync, [videoOnly, framesOnly]);
         studio.sourceVideo = { id: 'v-1', title: 'Clip' };
         studio.sourceAudio = { id: 'a-1', title: 'Voice' };
 
-        // Same model, from the "all" tab: the sources are kept, not sent.
+        // Under category-free mode ("all"), a model with video + audio inputs receives both directly.
         studio.workflow = 'all';
         let body = await sent(studio);
-        expect(body.get('source_video_id')).toBeNull();
-        expect(body.get('source_audio_id')).toBeNull();
-
-        // Edit works on the video, not on the voice.
-        studio.isProcessing = false;
-        studio.workflow = 'video.edit';
-        body = await sent(studio);
-        expect(body.get('source_video_id')).toBe('v-1');
-        expect(body.get('source_audio_id')).toBeNull();
-
-        studio.isProcessing = false;
-        studio.workflow = 'video.lipsync';
-        body = await sent(studio);
         expect(body.get('source_video_id')).toBe('v-1');
         expect(body.get('source_audio_id')).toBe('a-1');
+
+        // Switching to a video-only model sends only the video and holds the voice.
+        studio.isProcessing = false;
+        studio.adapter = videoOnly;
+        body = await sent(studio);
+        expect(body.get('source_video_id')).toBe('v-1');
+        expect(body.get('source_audio_id')).toBeNull();
+
+        // Switching to a frames-only model sends neither and keeps both in memory.
+        studio.isProcessing = false;
+        studio.adapter = framesOnly;
+        body = await sent(studio);
+        expect(body.get('source_video_id')).toBeNull();
+        expect(body.get('source_audio_id')).toBeNull();
         expect(studio.sourceVideo).toEqual({ id: 'v-1', title: 'Clip' });
         expect(studio.sourceAudio).toEqual({ id: 'a-1', title: 'Voice' });
     });

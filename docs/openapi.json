@@ -6943,6 +6943,32 @@
                         },
                         "headers": [],
                         "x-apidog-name": "Success"
+                    },
+                    "422": {
+                        "description": "The request could not be carried out. With `code` `model_input_refused`, the selected model refused the input (too many reference images, an image to edit sent to a model that cannot edit, a value out of range, no prompt...): `message` is the reason, in the user's language. Nothing is reserved or charged.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "examples": ["model_input_refused"]
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "examples": ["This model accepts at most 5 reference images."]
+                                        },
+                                        "param": {
+                                            "type": ["string", "null"]
+                                        }
+                                    },
+                                    "required": ["message"]
+                                }
+                            }
+                        },
+                        "headers": [],
+                        "x-apidog-name": "Unprocessable"
                     }
                 },
                 "security": [
@@ -26367,6 +26393,34 @@
                     }
                 }
             }
+        },
+        "/account/composio/catalogue": {
+            "get": {
+                "summary": "Composio Catalogue",
+                "description": "Route synchronized from the application. Response schema review is tracked separately.",
+                "operationId": "route-bc6f414314f8cc06",
+                "tags": [
+                    "Route inventory"
+                ],
+                "x-avatawork-handler": "Presentation\\RequestHandlers\\Api\\Account\\ComposioCatalogueRequestHandler",
+                "x-avatawork-generated": true,
+                "security": [
+                    {
+                        "apikey-header-X-Api-Key": []
+                    }
+                ],
+                "responses": {
+                    "2XX": {
+                        "description": "Successful response"
+                    },
+                    "4XX": {
+                        "description": "Request rejected"
+                    },
+                    "5XX": {
+                        "description": "Server failure"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -30914,8 +30968,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 492,
-        "generated_operation_count": 450,
+        "operation_count": 493,
+        "generated_operation_count": 451,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }
