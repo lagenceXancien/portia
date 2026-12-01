@@ -252,8 +252,9 @@ final class GenerationReservationReleaseTest extends TestCase
     public function testFalVideoForABringYourOwnKeyWorkspaceNeverTouchesOtherReservations(): void
     {
         $ws = $this->workspace();
+        $service = $this->falVideo($ws, $this->falHttp(submitStatus: 500), deducts: false);
 
-        $this->expectFailure(fn () => $this->falVideo($ws, $this->falHttp(submitStatus: 500), deducts: false)->generateVideo(
+        $this->expectFailure(fn () => $service->generateVideo(
             $ws,
             $this->createMock(UserEntity::class),
             new Model('fal-ai/veo3.1/fast'),
