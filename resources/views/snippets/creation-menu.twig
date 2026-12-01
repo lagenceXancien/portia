@@ -3,9 +3,9 @@
 
   V5's item popover -- the same itemActions() the Recents rows and the head
   bar's "…" use, positioned fixed so the scrolling column cannot clip it --
-  with what the head bar offers on a generation: download, copy, animate,
-  folder, share (which is also where community publishing lives), new tab and
-  delete. Rendered inside creations-feed.twig's itemHead scope.
+  with what the head bar offers on a generation: rename, download, copy,
+  animate, folder, share (which is also where community publishing lives), new
+  tab and delete. Rendered inside creations-feed.twig's itemHead scope.
 #}
 <template x-if="menu">
 	<div class="min-w-56 menu" data-open
@@ -14,6 +14,16 @@
 		@scroll.window="closeMenu()"
 		@resize.window="closeMenu()">
 		<ul class="flex flex-col">
+			{# #449: the head bar's rename, for a tile, whose title cannot be clicked. #}
+			<template x-if="canRename(menu)">
+				<li>
+					<button type="button" class="menu-item" @click="startMenuRename(menu, 'creation-rename-modal')">
+						<i class="ti ti-pencil"></i>
+						{{ p__('button', 'Rename') }}
+					</button>
+				</li>
+			</template>
+
 			<template x-if="menu.output_file">
 				<li>
 					<a :href="$mediaDownload.href(menu.output_file)" :download="$mediaDownload.name(menu.output_file, ((menu.title || 'image').replace(/[\\/:*?&quot;<>|]+/g, '-').trim().slice(0, 160) || 'image') + '.' + ((menu.output_file.url || '').split('?')[0].split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'))" target="_blank" class="menu-item hover:no-underline" @click="closeMenu()">
@@ -124,3 +134,26 @@
 	details: __('This item and all of its associated data will be permanently removed. This action cannot be reverted once confirmed.'),
 	title: 'pendingDelete.params?.prompt || pendingDelete.title || `' ~ __('Untitled resource') ~ '`'
 } %}
+
+{# The title a tile's « Rename » saves; the next download is named after it. #}
+<modal-element name="creation-rename-modal">
+	<template x-if="renameTarget">
+		<form class="flex flex-col gap-6 modal" @submit.prevent="saveMenuRename()">
+			<div class="flex justify-between items-center">
+				<h2 class="text-xl">{{ p__('heading', 'Rename') }}</h2>
+				{% include '/snippets/modal-close.twig' with {click: 'modal.close(); cancelMenuRename()'} %}
+			</div>
+			<div>
+				<label for="creation-rename-title">{{ p__('label', 'Title') }}</label>
+				<input id="creation-rename-title" type="text" class="mt-2 input" x-model="renameValue" required maxlength="255"
+					x-init="$nextTick(() => { $el.focus(); $el.select() })" :disabled="isRenamingItem">
+			</div>
+			<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+				<button type="button" class="button button-outline justify-center w-full sm:w-auto" @click="modal.close(); cancelMenuRename()">{{ p__('button', 'Cancel') }}</button>
+				<button type="submit" class="button justify-center w-full sm:w-auto" :disabled="isRenamingItem || !renameValue.trim()" :processing="isRenamingItem">
+					{% include '/snippets/spinner.twig' %}{{ p__('button', 'Save') }}
+				</button>
+			</div>
+		</form>
+	</template>
+</modal-element>

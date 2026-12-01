@@ -53995,3 +53995,6 @@ msgstr "Votre document HTML est prêt. Il est joint à ce message et prêt à ê
 
 msgid "Your file is ready. It is attached to this message and available to download."
 msgstr "Votre fichier est prêt. Il est joint à ce message et prêt à être téléchargé."
+
+msgid "A title cannot be empty."
+msgstr "Un titre ne peut pas être vide."

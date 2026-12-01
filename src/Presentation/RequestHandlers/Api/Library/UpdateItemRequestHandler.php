@@ -295,5 +295,15 @@ class UpdateItemRequestHandler extends LibraryApi implements
             $user,
             $req->getAttribute("id")
         );
+
+        // A rename to nothing would leave a creation untitled and its
+        // downloads named after its prompt (#449). Checked once the item is
+        // known to be the caller's to edit: anyone else gets its 404 first.
+        $title = is_array($parsedBody)
+            ? ($parsedBody['title'] ?? null)
+            : (is_object($parsedBody) ? ($parsedBody->title ?? null) : null);
+        if (is_string($title) && trim($title) === '') {
+            throw new ValidationException(__('A title cannot be empty.'), 'title');
+        }
     }
 }

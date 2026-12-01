@@ -33,6 +33,9 @@ export function itemActions() {
         // Inline rename
         renamingId: null,
         renameValue: '',
+        // Rename in a modal, from a menu with no title to click (a Créations tile)
+        renameTarget: null,
+        isRenamingItem: false,
 
         // A single popover, positioned fixed so a scrolling container cannot
         // clip it. `menu` holds the item it belongs to.
@@ -346,15 +349,79 @@ export function itemActions() {
                 return rename.call(this, item, title);
             }
 
-            api.post(`/library/${item.id}`, { title: title })
+            return api.post(`/library/${item.id}`, { title: title })
                 .then(response => response.json())
-                .then(resp => {
-                    const updated = resp.data ?? resp;
-
-                    item.title = updated.title;
-                    this.syncTwin(item, { title: updated.title });
-                })
+                .then(resp => this.applyRename(item, resp, title))
                 .catch(() => {});
+        },
+
+        /**
+         * « Rename » from a menu, where there is no title to click: a Créations
+         * tile's ⋮ (#449). Same save as the head bar's title, in a modal.
+         */
+        startMenuRename(item, modal) {
+            this.startRename(item);
+            if (!item || this.renamingId !== item.id) return;
+            this.renameTarget = item;
+            window.modal.open(modal);
+        },
+
+        cancelMenuRename() {
+            this.cancelRename();
+            this.renameTarget = null;
+        },
+
+        async saveMenuRename() {
+            const item = this.renameTarget;
+            const title = this.renameValue.trim();
+            if (!item || !title || this.isRenamingItem || !this.canRename(item)) return;
+            if (title === item.title) {
+                window.modal.close();
+                this.cancelMenuRename();
+                return;
+            }
+
+            this.isRenamingItem = true;
+            try {
+                const response = await api.post(`/library/${item.id}`, { title });
+                this.applyRename(item, response.data ?? await response.json(), title);
+                window.modal.close();
+                this.cancelMenuRename();
+            } catch {
+                // The typed title stays for a retry; the API layer said why.
+            } finally {
+                this.isRenamingItem = false;
+            }
+        },
+
+        /**
+         * A saved title reaches every copy of the item on the page -- the one
+         * acted on, its twin, the Recents row, the tool's open item -- with
+         * the download names the server worked out from it (#449). Files are
+         * updated in place: the picture of a batch on screen stays the same.
+         */
+        applyRename(item, resp, title) {
+            const updated = resp?.data ?? resp ?? {};
+            const patch = { title: updated.title ?? title };
+            if (updated.download_name !== undefined) patch.download_name = updated.download_name;
+
+            const names = new Map(
+                [updated.output_file, ...(Array.isArray(updated.output_files) ? updated.output_files : [])]
+                    .filter(file => file?.id && file.download_name !== undefined)
+                    .map(file => [file.id, file.download_name])
+            );
+
+            Object.assign(item, patch);
+            this.syncTwin(item, patch);
+
+            const copies = new Set([item, this.$store?.recents?.find?.(item.id), this.currentItem?.(), this.preview]);
+            for (const copy of copies) {
+                if (!copy || copy.id !== item.id) continue;
+                Object.assign(copy, patch);
+                for (const file of [copy.output_file, ...(Array.isArray(copy.output_files) ? copy.output_files : [])]) {
+                    if (file?.id && names.has(file.id)) file.download_name = names.get(file.id);
+                }
+            }
         },
 
         confirmRemove(item) {

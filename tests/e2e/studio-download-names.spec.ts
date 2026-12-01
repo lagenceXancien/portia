@@ -79,4 +79,56 @@ test.describe('download names (#449)', () => {
         console.log(`Video Studio, visible button: ${visible.name}; head menu: ${menu.name}`);
         expect(errors).toEqual([]);
     });
+
+    // Last: it renames a seeded creation, and gives it its title back.
+    test('a creation renamed from its tile menu is downloaded under its new title', async ({ page, baseURL }) => {
+        const errors: string[] = [];
+        page.on('pageerror', error => errors.push(error.message));
+        const item = await creation(page, 'images', 'Affiche du banc');
+        const csrf = async () => decodeURIComponent((await page.context().cookies()).find(c => c.name === 'csrf')?.value ?? '');
+        const rename = async (title: string) => page.request.post(`/api/library/${item.id}`, {
+            headers: { Origin: baseURL ?? '', 'X-CSRF-Token': await csrf() }, data: { title },
+        });
+
+        try {
+            await page.goto('/app/imagine', { waitUntil: 'domcontentloaded' });
+            // The bench has no template, so no tab strip: the feed opens as its tab does.
+            await expect(async () => {
+                await page.evaluate(`Alpine.$data(document.body).selectTab('creations')`);
+                await page.waitForFunction(`Alpine.$data(document.body)?.activeTab === 'creations'`, null, { timeout: 2_000 });
+            }).toPass({ timeout: 60_000 });
+            const tile = page.locator('article').filter({ hasText: 'Une affiche pour le banc' }).locator('.group').first();
+            const openMenu = async () => {
+                await tile.hover();
+                await tile.locator('button:has(> i.ti-dots-vertical)').click();
+            };
+
+            await openMenu();
+            await page.locator('.menu[data-open] button:has(i.ti-pencil)').click();
+            const field = page.locator('#creation-rename-title');
+            await expect(field).toHaveValue('Affiche du banc');
+            await field.fill('Affiche finale');
+            await field.press('Enter');
+            await expect(field).toHaveCount(0);
+
+            const renamed = await creation(page, 'images', 'Affiche finale');
+            const first = renamed.output_files![0];
+            expect(first.download_name).toMatch(/^[^_]+_Affiche-finale_\d{4}-\d{2}-\d{2}_1\.png$/);
+
+            // The link already carries the new name, and the file comes under it.
+            await openMenu();
+            const link = page.locator('.menu[data-open] a:has(i.ti-download)').first();
+            await expect(link).toHaveAttribute('download', first.download_name!);
+            const file = await received(page, () => link.click());
+            expect(file.name).toBe(first.download_name);
+            expect(new URL(file.url).pathname).toBe(`/api/library/images/${item.id}/files/${first.id}/content`);
+            console.log(`Renamed from the tile menu: ${file.name}`);
+
+            // A blank title is refused by the server.
+            expect((await rename('   ')).status()).toBe(400);
+            expect(errors).toEqual([]);
+        } finally {
+            expect((await rename('Affiche du banc')).ok()).toBe(true);
+        }
+    });
 });
