@@ -13,6 +13,10 @@ import { expect, test } from '@playwright/test';
  *  - A click on the picture still opens the viewer; Escape closes the menu.
  *  - A model without roles: no menu, and no role in the request.
  *  - On a phone (390 px, touch): a tap opens the menu, whole on the screen, a tap picks.
+ *  - Beside a video to edit (01/12): the images are references, start and end are greyed
+ *    in the menu with the reason, a start already chosen is held; the video removed, the
+ *    roles come back. The bench has no Library video: the video is put on the studio as
+ *    the Library picker leaves it, and the request, intercepted, carries its id.
  *
  * The generation endpoint answers from here: no provider is called.
  * AVATAWORK_E2E_SHOTS_DIR, when set, receives the screenshots of the open menu.
@@ -35,7 +39,7 @@ const files = (names: string[]) => `(async () => {
     return Promise.all(${JSON.stringify(names)}.map(make));
 })()`;
 
-type Sent = { frames: string[]; roles: string[]; model: string | null };
+type Sent = { frames: string[]; roles: string[]; model: string | null; sourceVideo: string | null };
 
 async function interceptGeneration(page): Promise<Sent[]> {
     const sent: Sent[] = [];
@@ -45,6 +49,7 @@ async function interceptGeneration(page): Promise<Sent[]> {
             frames: [...body.matchAll(/name="frames\[\]"; filename="([^"]*)"/g)].map(match => match[1]),
             roles: [...body.matchAll(/name="frame_roles(?:\[\])?"\r\n\r\n([^\r]*)/g)].map(match => match[1]),
             model: body.match(/name="model"\r\n\r\n([^\r]*)/)?.[1] ?? null,
+            sourceVideo: body.match(/name="source_video_id"\r\n\r\n([^\r]*)/)?.[1] ?? null,
         });
         await route.fulfill({
             status: 200,
@@ -68,7 +73,6 @@ async function openSeedanceWith(page, names: string[]) {
         const studio = ${data};
         const adapter = studio.adapters.find(item => item.model.key === 'bytedance/seedance-2.5');
         if (!adapter) { return false; }
-        studio.workflow = 'video.create';
         studio.selectModel(adapter.model.key);
         return true;
     })()`);
@@ -207,7 +211,7 @@ test('Seedance 2.5: the role of an image is chosen on its card, by pointer and k
         const studio = ${data};
         studio.isProcessing = false;
         const adapter = studio.adapters.find(item => {
-            const frames = (studio.activeModelConfig(item, 'video.create') || {}).frames;
+            const frames = (studio.activeModelConfig(item, 'all') || {}).frames;
             return frames && !frames.roles;
         });
         if (!adapter) { return null; }
@@ -225,6 +229,77 @@ test('Seedance 2.5: the role of an image is chosen on its card, by pointer and k
     expect(sent[1].roles).toEqual([]);
 
     expect(warnings.filter(text => /x-anchored|Alpine/.test(text))).toEqual([]);
+    expect(errors).toEqual([]);
+});
+
+test('Seedance 2.5: beside a video to edit the images are references, start and end greyed with the reason; the video removed, the roles come back', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+
+    const sent = await interceptGeneration(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openSeedanceWith(page, ['a.png', 'b.png']);
+
+    const images = page.locator('form [data-reference-card]:has([data-reference-role-trigger])');
+    const menu = index => images.nth(index).locator('[data-reference-role-menu]');
+    const imageFeet = async () => (await feet(page)).slice(0, 2);
+    const reason = 'With a video or sound to edit, the images go as references: no start or end image.';
+
+    expect(await imageFeet()).toEqual(['@Image1 · Start', '@Image2 · End']);
+    await images.nth(1).locator('[data-reference-role-trigger]').click();
+    await menu(1).locator('[data-reference-role-option="start"]').click();
+    await expect.poll(imageFeet).toEqual(['Not sent', '@Image2 · Start']);
+
+    const video = '0193a5f0-7c11-7000-8000-00000000c001';
+    await page.evaluate(`(() => {
+        ${data}.sourceVideo = { id: '${video}', url: null, poster: null, title: 'The video to edit', origin: 'library', target: 'media:video' };
+    })()`);
+
+    // The start is held for the video, the other image leaves as a reference.
+    await expect.poll(imageFeet).toEqual(['@Image1', 'Not sent']);
+    await expect(images.nth(1).locator('[data-reference-held]')).toHaveAttribute('aria-label', reason);
+
+    // Its menu: start and end greyed, described by the reason; reference available.
+    await images.nth(1).locator('[data-reference-role-trigger]').click();
+    await expect(menu(1)).toBeVisible();
+    await page.waitForTimeout(250);
+    for (const role of ['start', 'end']) {
+        await expect(menu(1).locator(`[data-reference-role-option="${role}"]`)).toHaveAttribute('aria-disabled', 'true');
+    }
+    await expect(menu(1).locator('[data-reference-role-option="reference"]')).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(menu(1).locator('[data-reference-role-unavailable]')).toHaveText(reason);
+    const described = await menu(1).locator('[data-reference-role-option="start"]').getAttribute('aria-describedby');
+    expect(described).toBe(await menu(1).locator('[data-reference-role-unavailable]').getAttribute('id'));
+    // The menu and its reason are whole on the screen.
+    const viewport = page.viewportSize()!;
+    const box = (await menu(1).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+    if (shotsDir) {
+        await page.locator('form:has([data-reference-card])').first().screenshot({ path: `${shotsDir}/role-video-to-edit-desktop-form.png` });
+    }
+    // A click on a greyed role changes nothing.
+    await menu(1).locator('[data-reference-role-option="end"]').click();
+    expect(await imageFeet()).toEqual(['@Image1', 'Not sent']);
+    await page.keyboard.press('Escape');
+
+    await page.evaluate(`${data}.submit(document.querySelector('form'))`);
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0].sourceVideo).toBe(video);
+    expect(sent[0].frames).toEqual(['a.png']);
+    expect(sent[0].roles).toEqual(['reference']);
+
+    // The video removed: the start comes back, the other image is held for it again.
+    await page.evaluate(`(() => { const studio = ${data}; studio.isProcessing = false; studio.removeSourceVideo(); })()`);
+    await expect.poll(imageFeet).toEqual(['Not sent', '@Image2 · Start']);
+    await page.evaluate(`${data}.submit(document.querySelector('form'))`);
+    await expect.poll(() => sent.length).toBe(2);
+    expect(sent[1].sourceVideo).toBeNull();
+    expect(sent[1].frames).toEqual(['b.png']);
+    expect(sent[1].roles).toEqual(['start']);
+
     expect(errors).toEqual([]);
 });
 
