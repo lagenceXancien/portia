@@ -39,9 +39,6 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 
 class ImageService extends AbstractBaseService implements ImageServiceInterface
 {
-    /** xAI docs: up to 5 source images for one image edit (read 2026-11-27). */
-    private const MAX_REFERENCE_IMAGES = 5;
-
     public function __construct(
         private Client $client,
         private ProviderMediaFetcher $mediaFetcher,
@@ -103,10 +100,9 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
         if (!is_array($images)) {
             throw new DomainException('Invalid xAI image uploads.');
         }
-        if (count($images) > self::MAX_REFERENCE_IMAGES) {
+        if (count($images) > 3) {
             throw new DomainException(
-                'xAI accepts at most ' . self::MAX_REFERENCE_IMAGES
-                    . ' reference images.',
+                'xAI accepts at most three reference images.',
             );
         }
 

@@ -91,8 +91,7 @@ class Client
             // A list sends one part per item under the same name (known_speaker_names[]...).
             if (is_array($value) && array_is_list($value)) {
                 foreach ($value as $item) {
-                    // A stream (a reference image) goes through as it is.
-                    $builder->addResource($key, is_resource($item) ? $item : (string) $item);
+                    $builder->addResource($key, (string) $item);
                 }
                 continue;
             }

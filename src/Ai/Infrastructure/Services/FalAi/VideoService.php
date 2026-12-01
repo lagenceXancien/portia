@@ -19,7 +19,6 @@ use Ai\Infrastructure\Services\ProviderNetwork\ProviderResponseReader;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderStorageReader;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderUploadReader;
 use Billing\Domain\Services\BillingService;
-use Billing\Domain\ValueObjects\CreditCount;
 use Doctrine\ORM\EntityManagerInterface;
 use Override;
 use Psr\Http\Message\UploadedFileInterface;
@@ -110,7 +109,7 @@ class VideoService implements VideoServiceInterface
                 $user
             );
         } catch (Throwable $th) {
-            $this->releaseReservation($workspace, $estimate, $model);
+            $workspace->unallocate($estimate);
             throw $th;
         }
 
@@ -128,7 +127,7 @@ class VideoService implements VideoServiceInterface
                 $query
             );
         } catch (Throwable $th) {
-            $this->releaseReservation($workspace, $estimate, $model);
+            $workspace->unallocate($estimate);
             throw $th;
         }
 
@@ -155,23 +154,6 @@ class VideoService implements VideoServiceInterface
         $entity->setState(State::QUEUED);
 
         return $entity;
-    }
-
-    /**
-     * The reverse of the reservation above, written at once: an error
-     * response discards every change left unflushed.
-     */
-    private function releaseReservation(
-        WorkspaceEntity $workspace,
-        CreditCount $estimate,
-        Model $model,
-    ): void {
-        if ($this->billing !== null) {
-            $this->billing->release($workspace, $estimate, $model);
-        } else {
-            $workspace->unallocate($estimate);
-        }
-        $this->em->flush();
     }
 
     /**

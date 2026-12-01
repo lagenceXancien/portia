@@ -6,7 +6,6 @@ namespace Ai\Infrastructure\Services\StabilityAi;
 
 use Ai\Domain\Exceptions\ApiException;
 use Ai\Infrastructure\Services\ProviderNetwork\AuthenticatedProviderRequestPolicy;
-use Ai\Infrastructure\Services\ProviderNetwork\ProviderImageUpload;
 use Easy\Container\Attributes\Inject;
 use Http\Message\MultipartStream\MultipartStreamBuilder;
 use InvalidArgumentException;
@@ -81,15 +80,6 @@ class Client
             $builder = new MultipartStreamBuilder($this->streamFactory);
 
             foreach ($data as $key => $value) {
-                if ($value instanceof ProviderImageUpload) {
-                    // A file part: the provider needs a filename and a type.
-                    $builder->addResource($key, $value->contents, [
-                        'filename' => $value->filename,
-                        'headers' => ['Content-Type' => $value->contentType],
-                    ]);
-                    continue;
-                }
-
                 $builder->addResource($key, $value);
             }
 
