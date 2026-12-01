@@ -22,6 +22,7 @@ import { toolTemplates } from './templates';
 import { promptTools } from './prompt-tools';
 import {
     modelParamBindings,
+    referenceFileId,
     referencePreviewUrl,
     releaseReferencePreviewUrl,
     sendableAttachments,
@@ -500,7 +501,7 @@ export function imagineView() {
             }
 
             this.images.forEach((file, index) => push('images', {
-                key: `images:file:${index}:${file.name}`,
+                key: `images:file:${index}:${file.name}:${referenceFileId(file)}`,
                 name: file.name,
                 file,
                 source: 'file',
@@ -508,7 +509,7 @@ export function imagineView() {
 
             for (const [inputKey, files] of Object.entries(this.media)) {
                 files.forEach((file, index) => push(`media:${inputKey}`, {
-                    key: `media:${inputKey}:file:${index}:${file.name}`,
+                    key: `media:${inputKey}:file:${index}:${file.name}:${referenceFileId(file)}`,
                     name: file.name,
                     file,
                     source: 'file',
@@ -725,6 +726,95 @@ export function imagineView() {
                 ...this.media,
                 [slot.inputKey]: (this.media[slot.inputKey] || []).filter(file => file !== item.file),
             };
+        },
+
+        /**
+         * Put a new reference in the place of another one. The new one is a File or a
+         * Library image (what a resource of the Library list looks like). A file for a
+         * file, or a Library image for a Library image, takes the exact place; from one
+         * kind to the other the old one leaves and the new one joins its own kind, which
+         * is where the zone shows and sends it: the Library picks, then the files.
+         * Nothing is added, so it works with a full zone and on a held reference. The
+         * old file's preview is let go. The image an edit works on is not replaceable here.
+         */
+        replaceReferenceItem(slot, item, newEntry) {
+            if (item.isSource) {
+                return false;
+            }
+
+            const toFile = newEntry instanceof Blob;
+            const libraryList = this.libraryReferences[slot.key] || [];
+            const fileList = slot.key === 'images' ? this.images : (this.media[slot.inputKey] || []);
+            const fromFile = item.source === 'file';
+            const index = fromFile ? fileList.indexOf(item.file) : libraryList.findIndex(reference => reference.id === item.id);
+
+            if (index < 0) {
+                return false;
+            }
+
+            if (!toFile && libraryList.some(reference => reference.id === newEntry.id)) {
+                return false;
+            }
+
+            const picked = toFile ? null : this.createSourceImage(newEntry, slot.key);
+            const sameKind = fromFile === toFile;
+
+            if (fromFile) {
+                releaseReferencePreviewUrl(item.file);
+            }
+
+            let nextFiles = fileList;
+            let nextLibrary = libraryList;
+
+            if (fromFile) {
+                nextFiles = sameKind
+                    ? fileList.map((file, at) => (at === index ? newEntry : file))
+                    : fileList.filter((file, at) => at !== index);
+            } else {
+                nextLibrary = sameKind
+                    ? libraryList.map((reference, at) => (at === index ? picked : reference))
+                    : libraryList.filter((reference, at) => at !== index);
+            }
+
+            if (!sameKind) {
+                if (toFile) {
+                    nextFiles = [...nextFiles, newEntry];
+                } else {
+                    nextLibrary = [...nextLibrary, picked];
+                }
+            }
+
+            if (slot.key === 'images') {
+                this.images = nextFiles;
+            } else {
+                this.media = { ...this.media, [slot.inputKey]: nextFiles };
+            }
+
+            const references = { ...this.libraryReferences };
+            if (nextLibrary.length > 0) {
+                references[slot.key] = nextLibrary;
+            } else {
+                delete references[slot.key];
+            }
+            this.libraryReferences = references;
+
+            return true;
+        },
+
+        /** A file dropped on a thumbnail replaces that reference (first file the zone accepts). */
+        dropOnReferenceItem($event, slot, item) {
+            const file = Array.from($event.dataTransfer?.files || [])
+                .find(candidate => this.fileMatchesAccept(candidate, slot.accept));
+
+            if (!file) {
+                toast.show(
+                    __('No reference slot can take this file with the selected model.'),
+                    'ti ti-alert-square-rounded'
+                );
+                return;
+            }
+
+            this.replaceReferenceItem(slot, item, file);
         },
 
         openReferenceLibrary(slot) {
