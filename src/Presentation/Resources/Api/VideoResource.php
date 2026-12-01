@@ -8,7 +8,6 @@ use Ai\Domain\Entities\VideoEntity;
 use JsonSerializable;
 use Override;
 use Presentation\Resources\DateTimeResource;
-use Presentation\Security\AccessSerializationContext;
 
 class VideoResource implements JsonSerializable
 {
@@ -49,10 +48,6 @@ class VideoResource implements JsonSerializable
             'preset' => $preset,
             'input_files' => new InputFilesResource($v),
             'output_file' => $v->getOutputFile() ? new FileResource($v->getOutputFile()) : null,
-            // No rank: the position of a video in its batch is not recorded.
-            'download_name' => $v->getOutputFile()
-                ? MediaDownloadName::of($v, $v->getOutputFile(), null, AccessSerializationContext::viewer())
-                : null,
             'cover_image' => $v->getCoverImage() ? new ImageFileResource($v->getCoverImage()) : null,
             'user' => new UserResource($v->getUser()),
             'meta' => LibraryItemMetaResourceFilter::publicMeta($v->getMeta()),

@@ -19,8 +19,6 @@ class ImageFileResource implements JsonSerializable
     public function __construct(
         private ImageFileEntity $file,
         private ?string $contextUrl = null,
-        /** The name to download this file under, when it belongs to a library item. */
-        private ?string $downloadName = null,
     ) {
     }
 
@@ -57,7 +55,6 @@ class ImageFileResource implements JsonSerializable
 
             'extension' => $file->getExtension(),
             'meta' => $file->getMeta(),
-            ...($this->downloadName !== null ? ['download_name' => $this->downloadName] : []),
         ];
     }
 }

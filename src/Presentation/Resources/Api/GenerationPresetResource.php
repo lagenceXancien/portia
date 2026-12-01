@@ -34,7 +34,9 @@ final class GenerationPresetResource implements JsonSerializable
     /** Whether the recipe behind this generation is kept back. */
     public function isRecipeHidden(): bool
     {
-        return $this->item->isRecipeWithheld();
+        $preset = $this->item->getPreset();
+
+        return $preset instanceof PresetEntity && $preset->isLocked();
     }
 
     /**
