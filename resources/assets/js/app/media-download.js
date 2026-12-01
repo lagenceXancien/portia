@@ -37,6 +37,11 @@ export function mediaDownloadName(file, fallback = '') {
  * taken only for the viewer's own creation, the one it lets them read. Anything
  * else -- someone else's creation, a reference image, a canvas saved before the
  * route -- keeps the stored URL and the browser's name, as before.
+ *
+ * No name is suggested: the route, on the page's origin, names the file itself
+ * (Content-Disposition) at download time. A canvas does not store the name,
+ * which may hold a work folder other members cannot open, and a name kept in
+ * memory would go stale once the creation is renamed.
  */
 export function mediaDownloadOf(resource, url, viewerId = Alpine.store('user')?.id) {
     const files = [resource?.output_file, ...(Array.isArray(resource?.output_files) ? resource.output_files : [])];
@@ -47,7 +52,7 @@ export function mediaDownloadOf(resource, url, viewerId = Alpine.store('user')?.
         return { href: url || null, name: '' };
     }
 
-    return { href: mediaDownloadHref(file), name: mediaDownloadName(file, '') };
+    return { href: mediaDownloadHref(file), name: '' };
 }
 
 /** `$mediaDownload.href(file)` and `$mediaDownload.name(file, fallback)` in Twig. */

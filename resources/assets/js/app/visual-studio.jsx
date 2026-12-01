@@ -17509,8 +17509,10 @@ function sanitizeMediaFile(file) {
         width: file.width ?? null,
         height: file.height ?? null,
         blurhash: file.blurhash || null,
-        // The route that names the file on download, and that name (#449).
-        ...(file.download_url ? { download_url: file.download_url, download_name: file.download_name || null } : {}),
+        // The route that names the file on download (#449). Not the name: it is
+        // the author's, may hold a work folder other members cannot open, and
+        // goes stale on rename; the route names the file itself.
+        ...(file.download_url ? { download_url: file.download_url } : {}),
     };
 }
 

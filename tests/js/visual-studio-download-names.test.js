@@ -12,6 +12,11 @@ import path from 'node:path';
  * (`download_url`, named by the server), and fall back to the stored file
  * where the route is missing or not the viewer's to use. The real panels are
  * rendered with React; only the API is simulated.
+ *
+ * They suggest no name of their own: the route names the file when it is
+ * downloaded. A `download_name` the API sent (the author's, possibly naming a
+ * work folder others cannot open, and stale after a rename) is neither shown
+ * nor stored in the canvas.
  */
 const IMAGE = '01a09792-751a-715f-8dfb-988626c004e7';
 const VIDEO = '01a09792-751a-715f-8dfb-988626c00500';
@@ -84,17 +89,26 @@ afterEach(async () => {
 });
 
 describe('the rule (mediaDownloadOf)', () => {
-    it('takes the route and the server name of the file shown, for the viewer\'s own creation', () => {
+    it('takes the route of the file shown, for the viewer\'s own creation, and lets it name the file', () => {
         const item = image();
 
         expect(mediaDownloadOf(item, 'https://cdn.test/2.png')).toEqual({
             href: `/api/library/images/${IMAGE}/files/${fileId(2)}/content`,
-            name: 'Mon-Espace_Affiche_2026-11-11_2.png',
+            name: '',
         });
         expect(mediaDownloadOf(video(), 'https://cdn.test/1d43335a.mp4')).toEqual({
             href: `/api/library/videos/${VIDEO}/files/${fileId(9)}/content`,
-            name: 'Mon-Espace_Chien-sur-la-plage_2026-11-11.mp4',
+            name: '',
         });
+    });
+
+    it('never repeats the name the API sent, which a rename makes stale', () => {
+        const item = image();
+        // Renamed since: the route now answers with the new title, the object
+        // in memory still carries the old one.
+        item.output_files[1].download_name = 'Mon-Espace_Ancien-titre_2026-11-11_2.png';
+
+        expect(mediaDownloadOf(item, 'https://cdn.test/2.png').name).toBe('');
     });
 
     it('keeps the stored file for someone else\'s creation, a file without a route, or a URL of no creation', () => {
@@ -117,7 +131,7 @@ describe('the result tab of the inspector', () => {
         const container = await draw(h(studio.InspectorResultPreview, { node: node(output), onPreview() {}, onSelectOutput() {} }));
 
         expect(downloadLink(container).getAttribute('href')).toBe(output.output_files[1].download_url);
-        expect(downloadLink(container).getAttribute('download')).toBe('Mon-Espace_Affiche_2026-11-11_2.png');
+        expect(downloadLink(container).getAttribute('download')).toBe('');
     });
 
     it('keeps the stored file of a creation that is not the viewer\'s', async () => {
@@ -139,7 +153,7 @@ describe('the output node\'s previews', () => {
         const container = await draw(preview(video(), 'video'));
 
         expect(downloadLink(container).getAttribute('href')).toBe(`/api/library/videos/${VIDEO}/files/${fileId(9)}/content`);
-        expect(downloadLink(container).getAttribute('download')).toBe('Mon-Espace_Chien-sur-la-plage_2026-11-11.mp4');
+        expect(downloadLink(container).getAttribute('download')).toBe('');
     });
 
     it('keeps the stored file without a route', async () => {
@@ -158,7 +172,7 @@ describe('the full-screen preview', () => {
         const container = await draw(h(MediaPreviewModal, { media: media(item, 'https://cdn.test/3.png'), onClose() {}, onCopy() {}, onSave() {} }));
 
         expect(downloadLink(container).getAttribute('href')).toBe(item.output_files[2].download_url);
-        expect(downloadLink(container).getAttribute('download')).toBe('Mon-Espace_Affiche_2026-11-11_3.png');
+        expect(downloadLink(container).getAttribute('download')).toBe('');
     });
 
     it('keeps the URL of a reference image, which belongs to no creation', async () => {
@@ -187,16 +201,25 @@ describe('a canvas saved and opened again', () => {
         sanitizeResourceMeta: () => ({}),
     });
 
-    it('keeps the route, its name and whose creation it is', () => {
+    it('keeps the route and whose creation it is', () => {
         const stored = JSON.parse(JSON.stringify(store(image())));
 
         expect(stored.user).toEqual({ id: 'u' });
         expect(stored.output_files[1]).toMatchObject({
             download_url: `/api/library/images/${IMAGE}/files/${fileId(2)}/content`,
-            download_name: 'Mon-Espace_Affiche_2026-11-11_2.png',
         });
         expect(mediaDownloadOf(stored, 'https://cdn.test/2.png').href).toBe(`/api/library/images/${IMAGE}/files/${fileId(2)}/content`);
         expect(mediaDownloadOf(stored, 'https://cdn.test/2.png', 'another-member').href).toBe('https://cdn.test/2.png');
+    });
+
+    it('does not keep the name the API sent: it can name the author\'s work folder and goes stale', () => {
+        const item = image();
+        item.output_file = { ...item.output_file, download_name: 'Dossier-client-secret_Affiche_2026-11-11_1.png' };
+        const encoded = JSON.stringify(store(item));
+
+        expect(encoded).not.toContain('download_name');
+        expect(encoded).not.toContain('Dossier-client-secret');
+        expect(encoded).not.toContain('Mon-Espace_Affiche');
     });
 
     it('keeps only the author\'s id, not the rest of their profile', () => {

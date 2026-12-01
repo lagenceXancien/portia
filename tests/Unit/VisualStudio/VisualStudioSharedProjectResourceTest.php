@@ -90,8 +90,9 @@ final class VisualStudioSharedProjectResourceTest extends TestCase
 
     /**
      * #449: a canvas now stores, for each creation, its author's id and the
-     * download route and name of its files. The name can hold a private work
-     * folder's name; none of it reaches the public link.
+     * download route of its files. The studio no longer stores their download
+     * name, which can hold a private work folder's name, but a canvas written
+     * by hand or by an older build may; none of it reaches the public link.
      */
     public function testTheDownloadRouteNameAndAuthorOfACreationStayPrivate(): void
     {
