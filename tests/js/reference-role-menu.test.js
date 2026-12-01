@@ -103,10 +103,12 @@ function registryCard(key) {
 const SEEDANCE = 'bytedance/seedance-2.5';
 const PLAIN = 'video/plain';
 const VOICED = 'video/voiced';
+const SOUNDED = 'video/sounded';
 
 /**
- * Seedance 2.5 as the registry has it, a model that cites its images but takes no role, and one
- * whose images take roles beside a voice to edit (no card has both yet: the server rule counts it).
+ * Seedance 2.5 as the registry has it, a model that cites its images but takes no role, one
+ * whose images take roles beside a voice to edit (no card has both yet: the server rule counts it),
+ * and one whose images take roles beside reference sounds the prompt cites.
  */
 const catalog = () => [{
     key: 'svc',
@@ -121,6 +123,15 @@ const catalog = () => [{
             config: {
                 frames: { limit: 9, reference_tag: 'Image', reference_mode: 'image_urls', reference_auto: true, roles: ['start', 'end', 'reference'], roles_exclusive: true },
                 media_inputs: [{ key: 'audio', label: 'Voice', field: 'audio_url', mime: ['audio/mpeg'], limit: 1 }],
+            },
+        },
+        {
+            key: SOUNDED,
+            name: 'Sounded',
+            granted: true,
+            config: {
+                frames: { limit: 9, reference_tag: 'Image', reference_mode: 'image_urls', reference_auto: true, roles: ['start', 'end', 'reference'], roles_exclusive: true },
+                media_inputs: [{ key: 'reference_audios', label: 'Reference sounds', field: 'audio_urls', mime: ['audio/mpeg'], reference_tag: 'Audio', multiple: true, limit: 3 }],
             },
         },
     ],
@@ -175,6 +186,7 @@ async function mount(model = SEEDANCE, extra = '') {
 
 const png = name => new File(['x'], name, { type: 'image/png' });
 const mp4 = name => new File(['x'], name, { type: 'video/mp4' });
+const mp3 = name => new File(['x'], name, { type: 'audio/mpeg' });
 const frames = names => names.map(name => ({ source: 'file', file: png(name) }));
 /** An image of the fixture: a file by its name, or `{ library, picture }` for one picked in the Library. */
 const fixtureFrame = image => (typeof image === 'string' ? frames([image])[0] : libraryFrame(image.library, image.picture));
@@ -780,6 +792,51 @@ describe('beside a video or sound to edit, the images are references', () => {
         const body = await sent(studio);
         expect(body.get('source_audio_id')).toBe('aud-1');
         expect(body.getAll('frame_roles[]')).toEqual(['reference']);
+    });
+
+    it('a sound file dropped as the voice to edit does the same as one from the Library', async () => {
+        const { host, studio } = await mount(VOICED);
+        studio.frameItems = frames(['a.png']);
+        await settle();
+        await choose(host, 0, 'start');
+
+        studio.media = { audio: [mp3('voice.mp3')] };
+        await settle();
+
+        expect(feet(host)[0]).toBe('Not sent');
+        expect(cards(host)[0].querySelector('[data-reference-held]').getAttribute('aria-label')).toBe(EDITED);
+        const body = await sent(studio);
+        expect(names(body, 'media_audio[]')).toEqual(['voice.mp3']);
+        expect(body.has('frames[]')).toBe(false);
+    });
+
+    it('a reference sound is not a sound to edit: start stays available, and the sound is the one held', async () => {
+        const { host, studio } = await mount(SOUNDED);
+        studio.frameItems = frames(['a.png']);
+        studio.media = { reference_audios: [mp3('beat.mp3')] };
+        await settle();
+
+        expect(reason(cards(host)[0])).toBeNull();
+        expect(option(cards(host)[0], 'start').hasAttribute('aria-disabled')).toBe(false);
+        await choose(host, 0, 'start');
+        expect(feet(host)).toEqual(['@Image1 · Start', 'Not sent']);
+        const body = await sent(studio);
+        expect(body.getAll('frame_roles[]')).toEqual(['start']);
+        expect(body.has('media_reference_audios[]')).toBe(false);
+    });
+
+    it('a Library video kept for another model, that this one does not take, leaves start available', async () => {
+        const { host, studio } = await mount(VOICED);
+        studio.frameItems = frames(['a.png']);
+        studio.sourceVideo = libraryVideo('vid-1');
+        await settle();
+
+        expect(feet(host)).toEqual(['@Image1 · Start']);
+        expect(reason(cards(host)[0])).toBeNull();
+        expect(option(cards(host)[0], 'start').hasAttribute('aria-disabled')).toBe(false);
+        const body = await sent(studio);
+        expect(body.has('source_video_id')).toBe(false);
+        expect(body.has('frame_roles[]')).toBe(false);
     });
 });
 
