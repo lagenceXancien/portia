@@ -9,6 +9,7 @@ use Ai\Domain\Embedding\VectorStoreInterface;
 use Ai\Domain\Repositories\ArtifactRepositoryInterface;
 use Ai\Domain\Repositories\ConversationCompactionRepositoryInterface;
 use Ai\Domain\Repositories\ConversationSummaryRepositoryInterface;
+use Ai\Domain\Repositories\LibraryItemFavoriteRepositoryInterface;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\Repositories\WebIngestionJobRepositoryInterface;
 use Ai\Domain\Repositories\WebMonitorRepositoryInterface;
@@ -17,6 +18,7 @@ use Ai\Infrastructure\Embedding\FileVectorStore;
 use Ai\Infrastructure\Repositories\DoctrineOrm\ArtifactRepository;
 use Ai\Infrastructure\Repositories\DoctrineOrm\ConversationCompactionRepository;
 use Ai\Infrastructure\Repositories\DoctrineOrm\ConversationSummaryRepository;
+use Ai\Infrastructure\Repositories\DoctrineOrm\LibraryItemFavoriteRepository;
 use Ai\Infrastructure\Repositories\DoctrineOrm\LibraryItemRepository;
 use Ai\Infrastructure\Repositories\DoctrineOrm\WebIngestionJobRepository;
 use Ai\Infrastructure\Repositories\DoctrineOrm\WebMonitorRepository;
@@ -114,6 +116,11 @@ class AiModuleBootstrapper implements BootstrapperInterface
         $this->app->set(
             LibraryItemRepositoryInterface::class,
             LibraryItemRepository::class
+        );
+
+        $this->app->set(
+            LibraryItemFavoriteRepositoryInterface::class,
+            LibraryItemFavoriteRepository::class
         );
 
         $this->app->set(
