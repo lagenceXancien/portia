@@ -9,9 +9,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // changes model as the model picker does (no tool any more, #689): the files
 // follow to a zone of the same kind, or stay held « Not sent » with the
 // notice; the prompt stays, and each file is back in its own zone with the
-// first model. A video loaded to be edited never becomes a reference video
-// (main's rule, video-reference-tags.test.js). Only the network and the last
-// model remembered are stubbed.
+// first model. A video keeps its role: one loaded to be edited never becomes a
+// reference video (main's rule, video-reference-tags.test.js), and a reference
+// video never becomes the video to edit (owner's decision of 01/12). Only the
+// network and the last model remembered are stubbed.
 vi.mock('../../resources/assets/js/app/api.js', () => ({
     default: { get: vi.fn(() => new Promise(() => {})), post: vi.fn(() => new Promise(() => {})), delete: vi.fn() },
 }));
@@ -57,6 +58,8 @@ const SEEDANCE2_I2V = 'bytedance/seedance-2.0/image-to-video';
 const VEO_LITE = 'fal-ai/veo3.1/lite';
 // Topaz: a video to upscale, no image zone.
 const TOPAZ = 'fal-ai/topaz/upscale/video';
+// LatentSync: a source video and an audio track, both required.
+const LATENTSYNC = 'fal-ai/latentsync';
 
 /** The references part of the options panel, as the browser gets it, in English. */
 function options() {
@@ -232,7 +235,7 @@ describe('a model that requires a zone counts what moved into it', () => {
         expect(names(await send(), 'frames[]')).toEqual(['a.png']);
     });
 
-    it('Kling 4.0 Edit asks for its video: the first reference video of Seedance 2.5 is it, the others are held', async () => {
+    it('Kling 4.0 Edit asks for its video: a reference video of Seedance 2.5 is not it, the images move', async () => {
         const { host, studio, use, send } = await mount([SEEDANCE, KLING4_EDIT]);
         await use(SEEDANCE);
         studio.media = { reference_videos: [mp4('one.mp4'), mp4('two.mp4')] };
@@ -242,17 +245,17 @@ describe('a model that requires a zone counts what moved into it', () => {
         await use(KLING4_EDIT);
 
         expect(zones(studio)).toEqual([
-            { key: 'media:video', sent: ['one.mp4'], held: ['two.mp4'] },
             { key: 'media:references', sent: ['a.png'], held: [] },
         ]);
         expect(lines(host)).toEqual(expect.arrayContaining([
-            '1 video is used in “Vidéo”.',
+            '2 videos will not be sent with this model.',
             '1 image is used in “Images de référence”.',
         ]));
-        expect(studio.missingRequiredInputs()).toEqual([]);
+        expect(studio.missingRequiredInputs()).toEqual(['Vidéo']);
+        expect(studio.canSubmit()).toBe(false);
 
         const body = await send();
-        expect(names(body, 'media_video[]')).toEqual(['one.mp4']);
+        expect(body.getAll('media_video[]')).toEqual([]);
         expect(names(body, 'media_references[]')).toEqual(['a.png']);
 
         // Back on Seedance 2.5, they are reference videos again, both sent.
@@ -305,6 +308,41 @@ describe('a video loaded to be edited never becomes a reference video', () => {
         expect(names(body, 'media_reference_videos[]')).toEqual(['a.mp4']);
         expect(studio.sourceVideo).toEqual(source);
     });
+});
+
+describe('a reference video never becomes the video to edit (decision of 01/12)', () => {
+    // Each model with a video to edit and no reference-video zone, and what it requires besides.
+    const models = [
+        { key: KLING_O1, required: [] },
+        { key: KLING4_EDIT, required: ['Vidéo'] },
+        { key: TOPAZ, required: ['Vidéo'] },
+        { key: LATENTSYNC, required: ['Source video', 'Audio track'] },
+    ];
+
+    for (const { key, required } of models) {
+        it(`two reference videos of Seedance 2.5 on ${key}: « Not sent », with the notice, nothing to edit`, async () => {
+            const { host, studio, use, send } = await mount([SEEDANCE, key]);
+            await use(SEEDANCE);
+            studio.prompt = 'Animate the character';
+            studio.media = { reference_videos: [mp4('one.mp4'), mp4('two.mp4')] };
+            await settle();
+
+            await use(key);
+
+            expect(zones(studio)).toEqual([]);
+            expect(studio.referenceMovedNotices()).toEqual([]);
+            expect(lines(host)).toContain('2 videos will not be sent with this model.');
+            expect(lines(host).filter(text => /is used in|are used in|only the first/.test(text))).toEqual([]);
+            expect(studio.missingRequiredInputs()).toEqual(required);
+            // The send button reads canSubmit(): a paid edit or upscale cannot start without its video.
+            expect(studio.canSubmit()).toBe(required.length === 0);
+            expect((await send()).getAll('media_video[]')).toEqual([]);
+
+            // Back on Seedance 2.5, both are reference videos again.
+            await use(SEEDANCE);
+            expect(zones(studio)).toEqual([{ key: 'media:reference_videos', sent: ['one.mp4', 'two.mp4'], held: [] }]);
+        });
+    }
 });
 
 describe('what the target zone does not take stays held', () => {
@@ -424,7 +462,8 @@ describe('in French', () => {
 
         expect(lines(host)).toEqual(expect.arrayContaining([
             '2 images sont utilisées dans « Images de référence ».',
-            '1 vidéo est utilisée dans « Vidéo ».',
+            '1 vidéo ne sera pas envoyée avec ce modèle.',
         ]));
+        expect(lines(host)).not.toContain('1 vidéo est utilisée dans « Vidéo ».');
     });
 });

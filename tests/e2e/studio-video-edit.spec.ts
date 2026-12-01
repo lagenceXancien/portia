@@ -250,13 +250,15 @@ test.describe('Seedance 2.5 edits a video', () => {
         const sentences = () => panel.locator('p').allTextContents().then(texts => texts.map(text => text.trim()).filter(Boolean));
         const states = (key: string) => page.evaluate(`${data}.referenceSlots().find(slot => slot.key === '${key}')?.items.map(item => item.held ? 'held' : 'sent')`);
 
-        // Two reference videos on Seedance 2.5: Kling O1 Pro has no reference video, the first is its video to edit.
+        // Two reference videos on Seedance 2.5: Kling O1 Pro has no reference video, and a reference video
+        // never becomes its video to edit (decision of 01/12): both are held with the notice.
         await use('bytedance/seedance-2.5');
         await page.setInputFiles('[id="reference-input-media:reference_videos"]', ['one', 'two'].map(name => (
             { name: `${name}.mp4`, mimeType: 'video/mp4', buffer: Buffer.from(name) })));
         await use('fal-ai/kling-video/o1/image-to-video');
-        expect(await states('media:video')).toEqual(['sent', 'held']);
-        expect(await sentences()).toEqual(expect.arrayContaining([expect.stringMatching(/^1 (video is used in|vidéo est utilisée dans) /)]));
+        expect(await states('media:video')).toEqual([]);
+        expect(await sentences()).toEqual(expect.arrayContaining([expect.stringMatching(/^2 (videos will not be sent with this model|vidéos ne seront pas envoyées avec ce modèle)\.$/)]));
+        expect(await sentences()).not.toEqual(expect.arrayContaining([expect.stringMatching(/vid(eo|éo)s? (is used|are used|est utilisée|sont utilisées) /)]));
 
         // Four reference images on Kling O1 Pro: Seedance 2.5 takes them as key frames, with no arrow to show.
         await page.setInputFiles('[id="reference-input-media:references"]', ['a', 'b', 'c', 'd'].map(name => (

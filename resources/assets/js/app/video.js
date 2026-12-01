@@ -609,10 +609,10 @@ export function videoView() {
          * every file, and a moved item carries it as `home`.
          *
          * An image goes to the key frames, else to the first image input
-         * shown. A reference video goes to the first video input shown; a
-         * video loaded to be edited never becomes a reference video, as the
-         * Library's never does (isSourceVideoInput): it only goes to another
-         * video to edit. The target takes only what its accept list allows,
+         * shown. A video keeps its role (isSourceVideoInput): a reference
+         * video only goes to another reference-video input, and a video
+         * loaded to be edited only to another video to edit, as the Library's
+         * never becomes a reference video. The target takes only what its accept list allows,
          * and a Library frame stays home where the zone is files-only. Moved
          * files come after the zone's own ones, so the limit holds back the
          * moved ones first. What finds no zone stays home, held, with the
@@ -635,7 +635,7 @@ export function videoView() {
             const videoInputs = inputs.filter(input => kindOf(input) === 'video');
             const imageInput = inputs.find(input => kindOf(input) === 'image');
             const targets = {
-                video: zoneOf(videoInputs[0]),
+                video: zoneOf(videoInputs.find(input => !this.isSourceVideoInput(input))),
                 sourceVideo: zoneOf(videoInputs.find(input => this.isSourceVideoInput(input))),
                 image: framesConfig
                     ? { key: 'frames', accept: (framesConfig.mime || ['image/jpeg', 'image/png', 'image/webp']).join(',') }
