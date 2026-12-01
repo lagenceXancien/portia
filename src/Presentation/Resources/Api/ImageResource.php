@@ -8,6 +8,7 @@ use Ai\Domain\Entities\ImageEntity;
 use JsonSerializable;
 use Override;
 use Presentation\Resources\DateTimeResource;
+use Presentation\Security\AccessSerializationContext;
 
 class ImageResource implements JsonSerializable
 {
@@ -24,6 +25,13 @@ class ImageResource implements JsonSerializable
         $i = $this->image;
         $preset = new GenerationPresetResource($i);
         $hidden = $preset->isRecipeHidden();
+        $viewer = AccessSerializationContext::viewer();
+        $outputs = $i->getOutputFiles();
+        // Only a batch has ranks: image 2 of 4 ends in _2, a single image has none.
+        $names = [];
+        foreach ($outputs as $index => $file) {
+            $names[$index] = MediaDownloadName::of($i, $file, count($outputs) > 1 ? $index + 1 : null, $viewer);
+        }
 
         return [
             'object' => 'image',
@@ -45,8 +53,15 @@ class ImageResource implements JsonSerializable
             ),
             'preset' => $preset,
             'input_files' => new InputFilesResource($i),
-            'output_file' => $i->getOutputFile() ? new ImageFileResource($i->getOutputFile()) : null,
-            'output_files' => array_map(static fn ($file) => new ImageFileResource($file), $i->getOutputFiles()),
+            'output_file' => $i->getOutputFile()
+                ? new ImageFileResource($i->getOutputFile(), null, $names[0] ?? null)
+                : null,
+            'output_files' => array_map(
+                static fn ($file, int $index) => new ImageFileResource($file, null, $names[$index]),
+                $outputs,
+                array_keys($outputs),
+            ),
+            'download_name' => $names[0] ?? null,
             'user' => new UserResource($i->getUser()),
             'meta' => LibraryItemMetaResourceFilter::publicMeta($i->getMeta()),
             ...$this->resourceAccessEnvelope($i),
