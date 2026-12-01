@@ -14,6 +14,7 @@ use Composio\Domain\Entities\ComposioConnectionEntity;
 use Composio\Domain\Repositories\ComposioConnectionRepositoryInterface;
 use Composio\Infrastructure\Http\ComposioCatalog;
 use Composio\Infrastructure\Http\ComposioClient;
+use Composio\Infrastructure\Http\ComposioToolkitDirectory;
 use Laminas\Diactoros\RequestFactory;
 use Laminas\Diactoros\Response;
 use Laminas\Diactoros\StreamFactory;
@@ -121,6 +122,45 @@ final class AgentConnectorsTest extends TestCase
         // A routine only reads with its connectors, whatever the plan opens (r03): the form announces no writing.
         self::assertSame([], array_column($connectors->offered($this->workspace(['composio' => true, 'composio_write' => true]), $this->user()), 'writes'));
         self::assertSame([], $connectors->offered($this->workspace(['composio' => false]), $this->user()));
+    }
+
+    public function testOpenAllModeOffersConnectedAndCatalogueConnectorsExcludingDisabled(): void
+    {
+        $transport = $this->createMock(ClientInterface::class);
+        $transport->method('sendRequest')->willReturnCallback(function (\Psr\Http\Message\RequestInterface $request) {
+            $path = $request->getUri()->getPath();
+            $body = match (true) {
+                $path === '/api/v3.1/toolkits/notion' => ['name' => 'Notion', 'meta' => ['logo' => 'https://logos.composio.dev/api/notion']],
+                $path === '/api/v3.1/toolkits' => ['items' => [
+                    ['slug' => 'notion', 'name' => 'Notion', 'no_auth' => false, 'meta' => ['logo' => 'https://logos.composio.dev/api/notion']],
+                    ['slug' => 'blocked', 'name' => 'Blocked', 'no_auth' => false, 'meta' => []],
+                    ['slug' => 'public_only', 'name' => 'Public', 'no_auth' => true, 'meta' => []],
+                    ['slug' => 'slack', 'name' => 'Slack', 'no_auth' => false, 'meta' => ['logo' => 'https://logos.composio.dev/api/slack']],
+                ]],
+                default => ['items' => []],
+            };
+            $response = new Response('php://memory', 200);
+            $response->getBody()->write((string) json_encode($body));
+            $response->getBody()->rewind();
+            return $response;
+        });
+        $client = new ComposioClient($transport, new RequestFactory(), new StreamFactory(), 'ak_live');
+        $connection = $this->connection('notion');
+        $repository = $this->createMock(ComposioConnectionRepositoryInterface::class);
+        $repository->method('listForUser')->willReturn([$connection]);
+
+        $connectors = new AgentConnectors(
+            new ComposioCatalog($client),
+            $repository,
+            new ComposioToolkits(['blocked' => ['mode' => 'off']], 'ak_live'),
+            new ComposioActionKind(),
+            new ComposioToolkitDirectory($client),
+        );
+
+        self::assertSame([
+            ['toolkit' => 'notion', 'label' => 'Notion', 'logo' => 'https://logos.composio.dev/api/notion', 'connected' => true],
+            ['toolkit' => 'slack', 'label' => 'Slack', 'logo' => 'https://logos.composio.dev/api/slack', 'connected' => false],
+        ], $connectors->offered($this->workspace(['composio' => true]), $this->user()));
     }
 
     private function connectors(array $toolkits, ?ComposioConnectionEntity $connection): AgentConnectors

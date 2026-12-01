@@ -3,13 +3,47 @@
    they can add, and for each connected app what the assistant may do
    without asking. MCP servers are the page's other half. #}
 {% set rows = composio_connections|default([]) %}
+{% set open_all = composio_open_all|default(false) %}
 {% set strings = {
 	disconnect_success: __("The connection was removed."),
 	disconnect_error: __("The connection couldn’t be removed. Try again in a moment."),
 	permission_error: __("This choice couldn’t be saved. Try again in a moment.")
 } %}
 
-<div class="flex flex-col gap-8" x-data="composioCatalogue({{ (composio_granted ? rows : [])|json_encode }}, {{ strings|json_encode }})">
+{% macro remote_item() %}
+	<li class="flex gap-3.5 items-center py-3 border-b border-line-dimmed">
+		<span class="flex overflow-hidden justify-center items-center bg-white rounded-xl border shrink-0 size-10 border-line-dimmed" aria-hidden="true">
+			<template x-if="item.logo"><img :src="item.logo" alt="" class="object-contain size-6" loading="lazy"></template>
+			<template x-if="!item.logo"><span class="text-sm font-semibold text-neutral-900" x-text="initials(item.label || item.name)"></span></template>
+		</span>
+		<div class="min-w-0 grow">
+			<p class="flex gap-1.5 items-center text-sm font-medium">
+				<span class="truncate" x-text="item.label || item.name"></span>
+				<i class="text-xs ti text-content-dimmed" :class="item.writes ? 'ti-pencil' : 'ti-eye'"
+					:title="item.writes ? '{{ __('Read and write: the assistant can view this account, and also send, create and delete in it.')|e('js') }}' : '{{ __('Read only: the assistant can view this account. It cannot send or change anything in it.')|e('js') }}'"></i>
+			</p>
+			<p class="text-xs truncate text-content-dimmed" x-text="item.description || item.category" :title="item.description"></p>
+		</div>
+		<template x-if="item.connected || isConnected(item.slug)">
+			<span class="flex justify-center items-center shrink-0 size-8 text-success" x-tooltip.raw="{{ p__('mcp', 'Connected') }}"><i class="text-lg ti ti-circle-check"></i><span class="sr-only">{{ p__('mcp', 'Connected') }}</span></span>
+		</template>
+		<template x-if="!item.connected && !isConnected(item.slug)">
+			<a :href="'composio/connexion/' + item.slug" class="flex justify-center items-center rounded-full transition-colors shrink-0 size-8 text-content-dimmed hover:bg-intermediate hover:text-content"
+				:aria-label="'{{ p__('button', 'Connect')|e('js') }} ' + (item.label || item.name)" x-tooltip.raw="{{ p__('button', 'Connect') }}"><i class="text-lg ti ti-plus"></i></a>
+		</template>
+	</li>
+{% endmacro %}
+
+{% macro remote_skeleton() %}
+	<li class="flex gap-3.5 items-center py-3 border-b border-line-dimmed" aria-hidden="true">
+		<span class="rounded-xl animate-pulse shrink-0 size-10 bg-intermediate"></span>
+		<span class="flex flex-col gap-1.5 grow"><span class="w-1/3 h-3 rounded animate-pulse bg-intermediate"></span><span class="w-2/3 h-2.5 rounded animate-pulse bg-intermediate"></span></span>
+	</li>
+{% endmacro %}
+
+{% import _self as catalogue %}
+
+<div class="flex flex-col gap-8" x-data="composioCatalogue({{ (composio_granted ? rows : [])|json_encode }}, {{ strings|json_encode }}, {{ { openAll: open_all }|json_encode }})">
 	<div class="flex flex-col gap-1">
 		<h2>{{ p__('heading', 'Apps') }}</h2>
 		<p class="text-sm text-content-dimmed">{{ __('Your own accounts, such as Gmail, Outlook or Slack. Nobody else in the workspace uses them.') }}</p>
@@ -22,6 +56,8 @@
 				{{ __('Account connected. The assistant can use it starting with your next message.') }}
 			{% elseif composio_status == 'refused' %}
 				{{ __('The authorization wasn’t completed: nothing was connected.') }}
+			{% elseif composio_status == 'setup_required' %}
+				{{ __('This app requires a one-time OAuth setup by an administrator before it can be connected.') }}
 			{% else %}
 				{{ __('The connection service is unavailable right now. Try again in a moment.') }}
 			{% endif %}
@@ -43,7 +79,7 @@
 		<div class="relative">
 			<label class="sr-only" for="connectors-search">{{ __('Search for a tool') }}</label>
 			<i class="absolute left-3.5 top-1/2 -translate-y-1/2 ti ti-search text-content-dimmed" aria-hidden="true"></i>
-			<input id="connectors-search" type="search" class="ps-10 input" autocomplete="off" x-model="q" placeholder="{{ __('Search for a tool') }}">
+			<input id="connectors-search" type="search" class="ps-10 input" autocomplete="off" x-model="q" @input="queue()" @keydown.enter.prevent="openAll && searchable && searchRemote()" placeholder="{{ __('Search for a tool') }}">
 		</div>
 
 		{# Laid out as the admin catalogue: rows split by a rule, two per line, a store shelf per category (11/10). #}
@@ -79,51 +115,93 @@
 			<p x-cloak x-show="!lists.mine.length && q.trim()" class="py-3 text-sm text-content-dimmed">{{ p__('mcp', 'None of yours matches.') }}</p>
 		</section>
 
-		{# Browse: a shelf per category #}
-		<section class="flex flex-col gap-8" aria-labelledby="connectors-browse">
-			<h3 id="connectors-browse" class="sr-only">{{ p__('mcp', 'Browse') }}</h3>
+		{# Browse: full lazy-loaded Composio catalogue when open_all is active, or admin allowlist shelves otherwise. #}
+		{% if open_all %}
+			<section class="flex flex-col gap-8" aria-labelledby="connectors-browse">
+				<h3 id="connectors-browse" class="sr-only">{{ p__('mcp', 'Browse') }}</h3>
 
-			<template x-for="shelf in shelves" :key="shelf.id">
-				<div class="flex flex-col gap-1">
-					<h3 class="text-sm font-semibold" x-text="shelf.label"></h3>
+				<p x-cloak x-show="catalogueFailed" class="flex gap-2 items-start text-sm text-failure" role="alert">
+					<i class="mt-0.5 ti ti-alert-circle"></i>
+					<span>{{ __('The app catalogue is temporarily unavailable. Your connected apps still work.') }}</span>
+				</p>
+
+				<div x-cloak x-show="q.trim()" class="flex flex-col gap-2">
+					<h3 class="text-sm font-semibold">{{ p__('composio', 'In the catalogue') }} <span class="font-normal text-content-dimmed" x-show="remoteTotal !== null" x-text="remoteTotal?.toLocaleString()"></span></h3>
 					<ul class="grid gap-x-10 md:grid-cols-2">
-						<template x-for="entry in visible(shelf)" :key="entry.key">
-							<li class="flex gap-3.5 items-center py-3 border-b border-line-dimmed">
-								<span class="flex overflow-hidden justify-center items-center bg-white rounded-xl border shrink-0 size-10 border-line-dimmed" aria-hidden="true"><template x-if="entry.app.logo"><img :src="entry.app.logo" alt="" class="object-contain size-6" loading="lazy"></template><template x-if="!entry.app.logo"><span class="text-sm font-semibold text-neutral-900" x-text="initials(entry.app.label)"></span></template></span>
-								<div class="min-w-0 grow">
-									<p class="flex gap-1.5 items-center text-sm font-medium">
-										<span class="truncate" x-text="entry.app.label"></span>
-										<i class="text-xs ti text-content-dimmed" :class="entry.app.writes ? 'ti-pencil' : 'ti-eye'"
-											:title="entry.app.writes ? '{{ __('Read and write: the assistant can view this account, and also send, create and delete in it.')|e('js') }}' : '{{ __('Read only: the assistant can view this account. It cannot send or change anything in it.')|e('js') }}'"></i>
-									</p>
-									<p class="text-xs truncate text-content-dimmed" x-text="entry.app.description || entry.app.category" :title="entry.app.description"></p>
-								</div>
-								<template x-if="entry.done">
-									<span class="flex justify-center items-center shrink-0 size-8 text-success" x-tooltip.raw="{{ p__('mcp', 'Connected') }}"><i class="text-lg ti ti-circle-check"></i><span class="sr-only">{{ p__('mcp', 'Connected') }}</span></span>
-								</template>
-								<template x-if="!entry.done && entry.app.configured">
-									<a :href="'composio/connexion/' + entry.app.slug" class="flex justify-center items-center rounded-full transition-colors shrink-0 size-8 text-content-dimmed hover:bg-intermediate hover:text-content"
-										:aria-label="'{{ p__('button', 'Connect')|e('js') }} ' + entry.app.label" x-tooltip.raw="{{ p__('button', 'Connect') }}"><i class="text-lg ti ti-plus"></i></a>
-								</template>
-								<template x-if="!entry.done && !entry.app.configured">
-									<span class="shrink-0 badge badge-alert" x-tooltip.raw="{{ __('This tool is still waiting to be configured by an administrator.') }}">{{ __('To configure') }}</span>
-								</template>
-							</li>
-						</template>
+						<template x-for="item in remoteResults" :key="item.slug">{{ catalogue.remote_item() }}</template>
+						<template x-for="n in (searching && !remoteResults.length ? 4 : 0)" :key="'searching' + n">{{ catalogue.remote_skeleton() }}</template>
 					</ul>
-					<button type="button" class="flex gap-2 items-center py-2 text-xs w-fit text-content-dimmed hover:text-content" x-show="hidden(shelf).length" @click="more(shelf)">
-						<span class="flex -space-x-1.5" aria-hidden="true">
-							<template x-for="next in hidden(shelf).slice(0, 3)" :key="next.key">
-								<span class="flex overflow-hidden justify-center items-center bg-white rounded-md border size-5 border-line-dimmed"><template x-if="next.app.logo"><img :src="next.app.logo" alt="" class="object-contain size-3.5" loading="lazy"></template></span>
-							</template>
-						</span>
-						<span x-text="moreLabel(shelf)"></span>
-					</button>
+					<p x-show="!searchable" class="py-2 text-sm text-content-dimmed">{{ p__('composio', 'Type at least 3 characters to search the catalogue.') }}</p>
+					<p x-show="searchable && !searching && !catalogueFailed && !remoteResults.length" class="py-3 text-sm text-content-dimmed">{{ p__('mcp', 'No other tool matches.') }}</p>
+					<div class="flex justify-center pt-2" x-show="remoteCursor">
+						<button type="button" class="button button-ghost button-sm" @click="searchRemote(true)" :disabled="searching" :processing="searching">{% include "/snippets/spinner.twig" %}{{ p__('composio', 'Show more') }}</button>
+					</div>
 				</div>
-			</template>
 
-			<p x-cloak x-show="q.trim() && !lists.browse.length" class="py-3 text-sm text-content-dimmed">{{ p__('mcp', 'No other tool matches.') }}</p>
-		</section>
+				<template x-for="(shelf, index) in remoteShelves" :key="shelf.id">
+					<div class="flex flex-col gap-1" x-show="!q.trim() && (!shelf.loaded || shelf.items.length)" :data-shelf="index" x-init="watch($el)">
+						<h3 class="text-sm font-semibold" x-text="shelf.label"></h3>
+						<ul class="grid gap-x-10 md:grid-cols-2">
+							<template x-for="item in shelf.items.slice(0, shelf.shown)" :key="item.slug">{{ catalogue.remote_item() }}</template>
+							<template x-for="n in (shelf.loaded ? 0 : 6)" :key="'skeleton' + n">{{ catalogue.remote_skeleton() }}</template>
+						</ul>
+						<button type="button" class="flex gap-2 items-center py-2 text-xs w-fit text-content-dimmed hover:text-content" x-show="hasMoreRemote(shelf)" @click="moreRemote(shelf)" :disabled="shelf.loading">
+							<span class="flex -space-x-1.5" aria-hidden="true">
+								<template x-for="next in shelf.items.slice(shelf.shown, shelf.shown + 3)" :key="next.slug">
+									<span class="flex overflow-hidden justify-center items-center bg-white rounded-md border size-5 border-line-dimmed"><template x-if="next.logo"><img :src="next.logo" alt="" class="object-contain size-3.5" loading="lazy"></template></span>
+								</template>
+							</span>
+							<span x-text="moreRemoteLabel(shelf)"></span>
+						</button>
+					</div>
+				</template>
+			</section>
+		{% else %}
+			<section class="flex flex-col gap-8" aria-labelledby="connectors-browse">
+				<h3 id="connectors-browse" class="sr-only">{{ p__('mcp', 'Browse') }}</h3>
+
+				<template x-for="shelf in shelves" :key="shelf.id">
+					<div class="flex flex-col gap-1">
+						<h3 class="text-sm font-semibold" x-text="shelf.label"></h3>
+						<ul class="grid gap-x-10 md:grid-cols-2">
+							<template x-for="entry in visible(shelf)" :key="entry.key">
+								<li class="flex gap-3.5 items-center py-3 border-b border-line-dimmed">
+									<span class="flex overflow-hidden justify-center items-center bg-white rounded-xl border shrink-0 size-10 border-line-dimmed" aria-hidden="true"><template x-if="entry.app.logo"><img :src="entry.app.logo" alt="" class="object-contain size-6" loading="lazy"></template><template x-if="!entry.app.logo"><span class="text-sm font-semibold text-neutral-900" x-text="initials(entry.app.label)"></span></template></span>
+									<div class="min-w-0 grow">
+										<p class="flex gap-1.5 items-center text-sm font-medium">
+											<span class="truncate" x-text="entry.app.label"></span>
+											<i class="text-xs ti text-content-dimmed" :class="entry.app.writes ? 'ti-pencil' : 'ti-eye'"
+												:title="entry.app.writes ? '{{ __('Read and write: the assistant can view this account, and also send, create and delete in it.')|e('js') }}' : '{{ __('Read only: the assistant can view this account. It cannot send or change anything in it.')|e('js') }}'"></i>
+										</p>
+										<p class="text-xs truncate text-content-dimmed" x-text="entry.app.description || entry.app.category" :title="entry.app.description"></p>
+									</div>
+									<template x-if="entry.done">
+										<span class="flex justify-center items-center shrink-0 size-8 text-success" x-tooltip.raw="{{ p__('mcp', 'Connected') }}"><i class="text-lg ti ti-circle-check"></i><span class="sr-only">{{ p__('mcp', 'Connected') }}</span></span>
+									</template>
+									<template x-if="!entry.done && entry.app.configured">
+										<a :href="'composio/connexion/' + entry.app.slug" class="flex justify-center items-center rounded-full transition-colors shrink-0 size-8 text-content-dimmed hover:bg-intermediate hover:text-content"
+											:aria-label="'{{ p__('button', 'Connect')|e('js') }} ' + entry.app.label" x-tooltip.raw="{{ p__('button', 'Connect') }}"><i class="text-lg ti ti-plus"></i></a>
+									</template>
+									<template x-if="!entry.done && !entry.app.configured">
+										<span class="shrink-0 badge badge-alert" x-tooltip.raw="{{ __('This tool is still waiting to be configured by an administrator.') }}">{{ __('To configure') }}</span>
+									</template>
+								</li>
+							</template>
+						</ul>
+						<button type="button" class="flex gap-2 items-center py-2 text-xs w-fit text-content-dimmed hover:text-content" x-show="hidden(shelf).length" @click="more(shelf)">
+							<span class="flex -space-x-1.5" aria-hidden="true">
+								<template x-for="next in hidden(shelf).slice(0, 3)" :key="next.key">
+									<span class="flex overflow-hidden justify-center items-center bg-white rounded-md border size-5 border-line-dimmed"><template x-if="next.app.logo"><img :src="next.app.logo" alt="" class="object-contain size-3.5" loading="lazy"></template></span>
+								</template>
+							</span>
+							<span x-text="moreLabel(shelf)"></span>
+						</button>
+					</div>
+				</template>
+
+				<p x-cloak x-show="q.trim() && !lists.browse.length" class="py-3 text-sm text-content-dimmed">{{ p__('mcp', 'No other tool matches.') }}</p>
+			</section>
+		{% endif %}
 
 		<p class="text-xs text-content-dimmed">
 			{{ __('Avatawork doesn’t store any passwords or tokens: the authorization is held by Composio, our subprocessor. Disconnecting an account revokes it with them, and deleting your Avatawork account revokes them all.') }}
