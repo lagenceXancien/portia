@@ -199,6 +199,13 @@ describe('a canvas saved and opened again', () => {
         expect(mediaDownloadOf(stored, 'https://cdn.test/2.png', 'another-member').href).toBe('https://cdn.test/2.png');
     });
 
+    it('keeps only the author\'s id, not the rest of their profile', () => {
+        const item = image();
+        item.user = { id: 'u', name: 'Mia Member', email: 'mia@example.test', avatar: 'https://cdn.test/a.png', role: 'admin' };
+
+        expect(JSON.parse(JSON.stringify(store(item))).user).toEqual({ id: 'u' });
+    });
+
     it('stores nothing more for a file without a route', () => {
         const stored = store(image({ routed: false }));
 
