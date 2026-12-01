@@ -151,7 +151,8 @@ describe('options panel shows the missing-zone notice', () => {
         globalThis.locale = { messages: JSON.parse(readFileSync(resolve(process.cwd(), 'resources/assets/locales/generated/fr-FR.json'), 'utf8')) };
         const { host, studio, use } = await mount('video', [
             ['video/frames', { frames: { limit: 4 } }],
-            ['video/t2i', { media_inputs: [{ key: 'start', mime: ['image/png'], limit: 1 }] }],
+            // A sound zone, not an image one: the image would move to it (#440).
+            ['video/t2i', { media_inputs: [{ key: 'start', mime: ['audio/mpeg'], limit: 1 }] }],
         ]);
         await use('video/frames');
         studio.frameItems = [{ source: 'file', file: png('a.png') }];
