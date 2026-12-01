@@ -102,7 +102,10 @@ const links = (root) => [...root.querySelectorAll('a')].filter((a) => a.querySel
 const menuScope = (extra = {}) => ({
     closeMenu() {}, menuStyle() { return ''; }, copyImgToClipboard() {}, fileIntoSharePoint() {},
     montageFrom() {}, isMenuOpen() { return false; }, itemUrl(item) { return `app/x/${item.id}`; },
-    pendingDelete: null, deleteItem() {}, _itemType: 'images', ...extra,
+    pendingDelete: null, deleteItem() {}, _itemType: 'images',
+    // The tile menu's « Rename » (creation-rename-menu.test.js).
+    canRename() { return true; }, startMenuRename() {}, renameTarget: null, renameValue: '', isRenamingItem: false,
+    ...extra,
 });
 
 beforeAll(async () => {
