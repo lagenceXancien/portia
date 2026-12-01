@@ -391,7 +391,7 @@ export function imagineView() {
         inputCount() {
             const sent = this.referencePlan().images?.sent || [];
 
-            return sent.length + (this.sendsSourceImage() && this.sourceImageUsesImages() && !sent.some(item => item.isSource) ? 1 : 0);
+            return sent.length + (this.sourceImageUsesImages() && !sent.some(item => item.isSource) ? 1 : 0);
         },
 
         selectWorkflow(key) {
@@ -489,12 +489,9 @@ export function imagineView() {
                     key: `${target}:source`,
                     name: this.sourceImage.title,
                     url: this.sourceImage.url,
-                    id: this.sourceImage.id,
                     source: 'library',
-                    // The image to edit leaves by id, so it is never "kept".
-                    // A model that does not edit it (#697) gets it as a plain
-                    // reference when it takes one, or keeps it for another.
-                    isSource: this.sendsSourceImage(),
+                    // Leaves by id whatever the model, so never "kept".
+                    isSource: true,
                 });
             }
 
@@ -976,11 +973,7 @@ export function imagineView() {
                     : (this.labels.locked || '');
             }
 
-            if (this.sourceImage && !this.sendsSourceImage() && !this.sourceImageSentAsReference()) {
-                return __('This model can’t edit an image: yours won’t be sent. Describe the image to create');
-            }
-
-            return this.sendsSourceImage()
+            return this.sourceImage
                 ? __('Describe the change to make to this image')
                 : __('Describe the image to create');
         },
@@ -1008,7 +1001,7 @@ export function imagineView() {
                 ...studioProjectField(Alpine.store('studioProject')),
             };
 
-            if (this.sourceImage?.id && this.sendsSourceImage()) {
+            if (this.sourceImage?.id) {
                 data.source_image_id = this.sourceImage.id;
                 if (this.sourceImage.fileId) data.source_image_file_id = this.sourceImage.fileId;
                 data.source_image_target = this.sourceImageTarget();
@@ -1042,8 +1035,7 @@ export function imagineView() {
             // model (recette 02/11). The source image leaves by id, above.
             for (const [zone, { sent }] of Object.entries(this.referencePlan())) {
                 for (const item of sent) {
-                    // The source image, to a model that does not edit (#697), leaves as a reference.
-                    if (item.source === 'library-reference' || (item.source === 'library' && !item.isSource)) {
+                    if (item.source === 'library-reference') {
                         body.append('source_image_ids[]', item.id);
                         body.append('source_image_targets[]', zone);
                     } else if (item.source === 'file') {
@@ -1442,25 +1434,6 @@ export function imagineView() {
         hasGrantedMaskEditModel() {
             return this.workflowAdaptersFor('image.edit')
                 .some(adapter => adapter.model.granted && this.supportsTargetedEdit(adapter));
-        },
-
-        /**
-         * Whether the source image leaves as the image to edit (#697).
-         *
-         * The fal adapter reads `source_image_id` on any of its cards, and an
-         * Edit-workflow model keeps getting it as before. Any other model
-         * picked after « Edit » (Stability's SD Ultra refuses it) gets the
-         * image as a reference when it takes one, or not at all, and the
-         * prompt field says so.
-         */
-        sendsSourceImage(adapter = this.adapter) {
-            return !!this.sourceImage
-                && (this.adapterMatchesWorkflow(adapter, 'image.edit') || supportsLibrarySource(adapter));
-        },
-
-        sourceImageSentAsReference() {
-            return Object.values(this.referencePlan())
-                .some(zone => zone.sent.some(item => item.source === 'library' && !item.isSource));
         },
 
         sourceImageUsesImages() {
