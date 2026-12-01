@@ -490,6 +490,8 @@ export function imagineView() {
                     name: this.sourceImage.title,
                     url: this.sourceImage.url,
                     id: this.sourceImage.id,
+                    // The output chosen in a batch, not the item's first (#701).
+                    fileId: this.sourceImage.fileId || null,
                     source: 'library',
                     // The image to edit leaves by id, so it is never "kept".
                     // A model that does not edit it (#697) gets it as a plain
@@ -1046,6 +1048,8 @@ export function imagineView() {
                     if (item.source === 'library-reference' || (item.source === 'library' && !item.isSource)) {
                         body.append('source_image_ids[]', item.id);
                         body.append('source_image_targets[]', zone);
+                        // Paired with the id: which of its outputs (#701); empty is its main one.
+                        body.append('source_image_file_ids[]', item.fileId || '');
                     } else if (item.source === 'file') {
                         body.append(zone === 'images' ? 'images[]' : `media_${zone.slice('media:'.length)}[]`, item.file);
                     }
@@ -1057,6 +1061,7 @@ export function imagineView() {
             if (logo) {
                 body.append('source_image_ids[]', logo);
                 body.append('source_image_targets[]', 'images');
+                body.append('source_image_file_ids[]', '');
             }
 
             // The mask drawn, or else the one a Remix put back (recette 02/11).

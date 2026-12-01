@@ -25,6 +25,8 @@ final class SourceParamPolicy
         'source_image_ids',
         'source_image_ids[]',
         'source_image_file_id',
+        'source_image_file_ids',
+        'source_image_file_ids[]',
         'source_image_target',
         'source_image_targets',
         'source_image_targets[]',
