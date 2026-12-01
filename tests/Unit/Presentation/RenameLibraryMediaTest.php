@@ -295,6 +295,37 @@ final class RenameLibraryMediaTest extends TestCase
         self::assertSame('Chien sur la plage', $video->getTitle()->value);
     }
 
+    /** Spaces trim() does not know are still nothing to read (#449). */
+    public function testATitleOfInvisibleUnicodeCharactersIsRefused(): void
+    {
+        $video = $this->video();
+
+        $invisible = [
+            'non-breaking spaces' => "\u{00A0}\u{00A0}",
+            'a zero-width space' => "\u{200B}",
+            'narrow no-break and ideographic spaces' => "\u{202F} \u{3000}",
+            'a zero-width joiner and a byte order mark' => "\u{200D}\u{FEFF}",
+        ];
+        foreach ($invisible as $label => $blank) {
+            try {
+                $this->rename($video, $blank, $this->owner);
+                self::fail("A title of {$label} was accepted.");
+            } catch (ValidationException $e) {
+                self::assertSame('title', $e->getParam(), $label);
+            }
+        }
+        self::assertSame('Chien sur la plage', $video->getTitle()->value);
+    }
+
+    public function testATitleWithAnInnerNonBreakingSpaceIsKept(): void
+    {
+        $video = $this->video();
+
+        $this->rename($video, "Chat\u{00A0}au soleil", $this->owner);
+
+        self::assertSame("Chat\u{00A0}au soleil", $video->getTitle()->value);
+    }
+
     public function testATitleLongerThan255CharactersIsRefusedAndOneOf255IsKept(): void
     {
         $video = $this->video();
