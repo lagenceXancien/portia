@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import api from '../api';
 import { __ } from '../../base/translate';
 import { ICON_BUTTON, MODAL_CLOSE } from './v5.js';
+import { mediaDownloadOf } from '../media-download.js';
 
 const CATEGORIES = [
     ['result_quality', __('Result quality')],
@@ -19,6 +20,7 @@ const TYPE_LABELS = { audio: 'Audio', image: 'Image', video: __('Video') };
 
 export default function MediaPreviewModal({ media, onClose, onCopy, onSave }) {
     const canSave = Boolean(media.resource?.id);
+    const download = mediaDownloadOf(media.resource, media.url);
     const [feedback, setFeedback] = useState(null);
     const [draft, setDraft] = useState({ sentiment: null, category: null, comment: '' });
     const [formOpen, setFormOpen] = useState(false);
@@ -116,7 +118,7 @@ export default function MediaPreviewModal({ media, onClose, onCopy, onSave }) {
                                 <i className="ti ti-books"></i>
                             </button>
                         )}
-                        <a href={media.url} download className={ICON_BUTTON} title={__('Download')}>
+                        <a href={download.href} download={download.name || true} className={ICON_BUTTON} title={__('Download')}>
                             <i className="ti ti-download"></i>
                         </a>
                         <button type="button" className={MODAL_CLOSE} onClick={onClose} aria-label={__('Close')}>
