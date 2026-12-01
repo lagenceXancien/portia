@@ -43,6 +43,15 @@
 			</div>
 		</template>
 
+		{# #451: only what this member starred (creation-favorites.js). #}
+		<button type="button" class="button button-sm shrink-0" data-testid="creations-favorites-filter"
+			:class="creationsFavoritesOnly ? '' : 'button-outline'"
+			:aria-pressed="creationsFavoritesOnly ? 'true' : 'false'"
+			@click="setCreationsFavoritesOnly(!creationsFavoritesOnly)">
+			<i class="ti" :class="creationsFavoritesOnly ? 'ti-star-filled' : 'ti-star'"></i>
+			{{ p__('button', 'Favorites only') }}
+		</button>
+
 		{# The library pages' search, same make. #}
 		<div class="relative ms-auto w-full max-w-64">
 			<input type="search" placeholder="{{ __('Search...') }}" class="block p-0 ps-7 w-full h-8 bg-transparent border-none appearance-none placeholder:text-content-dimmed focus:outline-hidden focus:ring-0 peer text-content" autocomplete="off"
@@ -57,7 +66,7 @@
 	{% include "/snippets/montage-pick-bar.twig" with {place: 'sticky top-2 self-center'} %}
 
 	<template x-if="!creationsLoading && creationsLoaded && creations.length === 0">
-		<p class="py-20 text-center text-content-dimmed" x-text="creationsQuery.trim() ? '{{ __('No creations match this search.')|e('js') }}' : '{{ __('Your creations will appear here.')|e('js') }}'"></p>
+		<p class="py-20 text-center text-content-dimmed" x-text="creationsQuery.trim() ? '{{ __('No creations match this search.')|e('js') }}' : creationsFavoritesOnly ? '{{ __('Star a creation to find it here.')|e('js') }}' : '{{ __('Your creations will appear here.')|e('js') }}'"></p>
 	</template>
 
 	<template x-if="creationsLoading && creations.length === 0">
@@ -152,6 +161,13 @@
 									</button>
 
 									{% include "snippets/montage-pick.twig" with {id: "item.id", ready: "['image', 'video'].includes(item.object) && item.output_file && $itemState.success(item.state)"} %}
+
+									{# #451: the member's star, on the tile beside « Options » (the top-start corner is the montage pick's); kept in view once set. #}
+									<template x-if="canFavorite(item) && !$itemState.inFlight(item.state)">
+										<button type="button" class="absolute top-2 end-10 z-10 transition-opacity" :class="item.is_favorite ? null : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'" data-testid="creation-favorite" aria-label="{{ p__('label', 'Favorite') }}" :aria-pressed="item.is_favorite ? 'true' : 'false'" @click.stop="toggleFavorite(item)">
+											<i class="text-2xl text-white ti" :class="item.is_favorite ? 'ti-star-filled' : 'ti-star'"></i>
+										</button>
+									</template>
 
 									{# The library tiles' own hover control (V5). #}
 									<template x-if="!$itemState.inFlight(item.state)">

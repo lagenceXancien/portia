@@ -126,23 +126,25 @@ class ImageGeneratorService implements ImageServiceInterface
         $this->billing->reserve($workspace, $estimate, $model);
         $this->em->flush(); // Save the workspace with the allocated credits
 
-        $boundary = Uuid::uuid4()->toString();
-
-        $stream = $this->streamFactory->createStream(
-            "--" . $boundary . "\r\n" .
-                "Content-Disposition: form-data; name=\"prompt\"" . "\r\n" .
-                "\r\n" .
-                $params['prompt'] . "\r\n" .
-                "--" . $boundary . "--"
-        );
-
-        $request = $this->factory
-            ->createRequest('POST', self::BASE_URL . '/text-to-image/v1')
-            ->withHeader('X-Api-Key', $this->apiKey)
-            ->withHeader('Content-Type', "multipart/form-data; boundary=\"{$boundary}\"")
-            ->withBody($stream);
-
+        // Building the request can fail too (no API key set): the
+        // reservation goes back whatever happens.
         try {
+            $boundary = Uuid::uuid4()->toString();
+
+            $stream = $this->streamFactory->createStream(
+                "--" . $boundary . "\r\n" .
+                    "Content-Disposition: form-data; name=\"prompt\"" . "\r\n" .
+                    "\r\n" .
+                    $params['prompt'] . "\r\n" .
+                    "--" . $boundary . "--"
+            );
+
+            $request = $this->factory
+                ->createRequest('POST', self::BASE_URL . '/text-to-image/v1')
+                ->withHeader('X-Api-Key', $this->apiKey)
+                ->withHeader('Content-Type', "multipart/form-data; boundary=\"{$boundary}\"")
+                ->withBody($stream);
+
             $resp = $this->client->sendRequest($request);
         } finally {
             $this->billing->release($workspace, $estimate, $model);
