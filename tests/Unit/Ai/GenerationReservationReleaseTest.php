@@ -249,6 +249,22 @@ final class GenerationReservationReleaseTest extends TestCase
         $this->assertOnlyTheOtherJobIsReserved($ws);
     }
 
+    public function testFalVideoForABringYourOwnKeyWorkspaceNeverTouchesOtherReservations(): void
+    {
+        $ws = $this->workspace();
+
+        $this->expectFailure(fn () => $this->falVideo($ws, $this->falHttp(submitStatus: 500), deducts: false)->generateVideo(
+            $ws,
+            $this->createMock(UserEntity::class),
+            new Model('fal-ai/veo3.1/fast'),
+            ['prompt' => 'A slow dolly in'],
+        ));
+
+        // Nothing was reserved, so nothing may be handed back.
+        self::assertSame(['POST https://queue.fal.run/fal-ai/veo3.1/fast'], $this->calls);
+        self::assertEqualsWithDelta(self::OTHER_JOB, (float) $ws->getAllocatedCreditCount()->value, 0.0001);
+    }
+
     // ---------------------------------------------------------------- OpenAI
 
     public function testOpenAiImageWithAFileThatIsNotAnImageKeepsNothingReserved(): void
@@ -363,7 +379,7 @@ final class GenerationReservationReleaseTest extends TestCase
         );
     }
 
-    private function falVideo(WorkspaceEntity $ws, ?callable $http = null): FalVideoService
+    private function falVideo(WorkspaceEntity $ws, ?callable $http = null, bool $deducts = true): FalVideoService
     {
         $registry = $this->registry('falai', $this->falCard('fal-ai/veo3.1/fast'));
 
@@ -375,7 +391,7 @@ final class GenerationReservationReleaseTest extends TestCase
             $this->createMock(CdnInterface::class),
             $this->em($ws),
             $this->createMock(KlingVoiceService::class),
-            $this->billing(),
+            $this->billing($deducts),
         );
     }
 
