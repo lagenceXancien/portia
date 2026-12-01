@@ -51597,6 +51597,9 @@ msgstr "Une image de départ ou de fin ne se combine pas avec des images de réf
 msgid "A start or end image can’t be combined with reference videos or sounds: keep one or the other."
 msgstr "Une image de départ ou de fin ne se combine pas avec des vidéos ou des sons de référence : gardez l’un ou l’autre."
 
+msgid "With a video or sound to edit, the images go as references: no start or end image."
+msgstr "Avec une vidéo ou un son à modifier, les images partent comme références : pas d’image de départ ni de fin."
+
 msgid "This model takes :count image(s) at most: :left were left out."
 msgstr "Ce modèle accepte :count image(s) au plus : :left n’ont pas été reprises."
 

@@ -679,19 +679,50 @@ export function videoView() {
         },
 
         /**
+         * Whether an input takes what the model edits -- a video or a sound to edit --
+         * and not a reference the prompt cites (Seedance 2.5: « video », not
+         * « reference_videos »).
+         */
+        editedMediaInput(input) {
+            const key = String(input?.key || '').toLowerCase();
+
+            if (key.includes('reference') || input?.reference_tag) {
+                return false;
+            }
+
+            return this.isSourceVideoInput(input) || this.isSourceAudioInput(input);
+        },
+
+        /**
+         * A video or sound to edit goes with the request (#443, 01/12): the source
+         * video or voice, or a file in an input that takes one. The server then takes
+         * no start or end image beside it (VideoService::resolveFrameRoles counts every
+         * media input, the source ones included: MIXED_WITH_MEDIA), so the images go
+         * as references.
+         */
+        frameRolesEditSource(plan) {
+            if (this.sourceVideoInUse() || this.sourceAudioInUse()) {
+                return true;
+            }
+
+            return (this.activeModelConfig()?.media_inputs || [])
+                .some(input => this.editedMediaInput(input) && (plan[`media:${input.key}`]?.sent.length || 0) > 0);
+        },
+
+        /**
          * What the server makes of the images when no role is sent, to show it on
          * the cards (VideoService::resolveFrameType): one image is the start, two
          * are the start and the end; more than two, a prompt that cites a reference
-         * (@image1) or a reference video or sound next to them, and all are references.
-         * A model's images take roles only where it has no source video or voice
-         * (Seedance 2.5: create and reference), so only the reference zones count.
+         * (@image1), a reference video or sound next to them, or a video or sound
+         * to edit, and all are references.
          */
         deducedFrameRoles(plan) {
             const sent = plan.frames.sent;
             const options = this.frameRoleOptions();
             const cited = !!this.activeFramesConfig()?.reference_auto
                 && /[@#](image|element|video|audio)\d+/i.test(String(this.prompt || ''));
-            const media = Object.entries(plan).some(([key, zone]) => key.startsWith('media:') && zone.sent.length > 0);
+            const media = Object.entries(plan).some(([key, zone]) => key.startsWith('media:') && zone.sent.length > 0)
+                || this.frameRolesEditSource(plan);
             const keyFrames = sent.length <= 2
                 && !cited
                 && !media
@@ -711,6 +742,12 @@ export function videoView() {
          * held back (« Not sent », with that reason on the card), and so are the reference
          * videos and sounds when the card says so (`roles_exclusive`). Nothing is removed:
          * giving the images back the « reference » role sends them all again.
+         *
+         * A video or sound to edit goes the other way (01/12): it stays, and the images
+         * are references. Start and end are not offered (`keyFramesBlocked` says why), an
+         * image already given one is held with that reason, and the request says
+         * « reference » for each image sent, chosen or not: without it, the server would
+         * deduce a start frame and send it where the edit does not read it.
          */
         applyFrameRoles(plan) {
             const zone = plan.frames;
@@ -728,6 +765,20 @@ export function videoView() {
             zone.sent.forEach((item, index) => {
                 item.role = roles[index];
             });
+
+            if (this.frameRolesEditSource(plan)) {
+                const heldReason = __('With a video or sound to edit, the images go as references: no start or end image.');
+
+                zone.keyFramesBlocked = heldReason;
+                zone.held = [
+                    ...zone.sent.filter(item => item.role !== 'reference').map(item => ({ ...item, roleHeld: true, heldReason })),
+                    ...zone.held,
+                ];
+                zone.sent = zone.sent.filter(item => item.role === 'reference');
+                zone.roles = zone.sent.map(item => item.role);
+
+                return;
+            }
 
             if (!chosen) {
                 return;
@@ -769,7 +820,7 @@ export function videoView() {
         chooseFrameRole(item, role) {
             const zone = this.referencePlan().frames;
 
-            if (!zone || !this.frameRoleOptions().includes(role)) {
+            if (!zone || !this.frameRoleOptions().includes(role) || (role !== 'reference' && zone.keyFramesBlocked)) {
                 return;
             }
 
@@ -841,10 +892,13 @@ export function videoView() {
                 // départ », « Image de fin ». L'ordre décidait déjà du départ et
                 // de la fin, mais rien ne le disait.
                 const positions = Array.isArray(framesConfig.labels) ? framesConfig.labels : [];
+                // Why no image can be a start or end image now (01/12): its menu says so.
+                const keyFramesBlocked = plan.frames?.keyFramesBlocked || '';
 
                 items.forEach((item, index) => {
                     item.positionLabel = positions[index]?.short || null;
                     item.positionTitle = positions[index]?.label || null;
+                    item.keyFramesBlocked = keyFramesBlocked;
 
                     // The role of a start or end image, chosen or deduced (#443), is said
                     // under the @tag the prompt cites it by, which it keeps (D2, 30/11).
@@ -1543,9 +1597,9 @@ export function videoView() {
 
         /**
          * What the chosen roles leave the server to refuse (#443), said before the
-         * request: an end image alone. The reference videos and sounds next to a
-         * start or end image are held back by applyFrameRoles(), and the images take
-         * roles only where the model has no source video or voice.
+         * request: an end image alone. applyFrameRoles() settles the rest on the
+         * cards: the reference videos and sounds next to a start or end image are
+         * held back, and beside a video or sound to edit the start or end image is.
          */
         frameRoleConflicts() {
             const zone = this.referencePlan().frames;

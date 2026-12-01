@@ -17,6 +17,7 @@ use Ai\Infrastructure\Services\FalAi\KlingVoiceService;
 use Ai\Infrastructure\Services\FalAi\VideoService;
 use Billing\Domain\ValueObjects\CreditCount;
 use Doctrine\ORM\EntityManagerInterface;
+use File\Domain\Entities\FileEntity;
 use File\Domain\Entities\ImageFileEntity;
 use File\Domain\ValueObjects\BlurHash;
 use File\Domain\ValueObjects\Height;
@@ -53,7 +54,9 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  *
  * An image picked in the Library is in the fixture as `{"library": id, "picture": name}`: the
  * repository hands it over and its file carries the bytes of that picture, so the provider's body
- * tells where the `frame_library_item_positions[]` of the screen placed it.
+ * tells where the `frame_library_item_positions[]` of the screen placed it. A video to edit picked in
+ * the Library (01/12) is `"video": {"library": id, "picture": name}`: the repository hands over a
+ * video whose file is at that name, and the provider must get it as the video to edit.
  *
  * Doubles: the dispatcher (it hands over the command), the Library's repository and files, fal's
  * client and the workspace.
@@ -69,6 +72,7 @@ final class VideoFrameRolesClientContractTest extends TestCase
      * @param array<string,string> $library the picture of each Library image, by id
      * @param list<array{0:string,1:string}> $fields
      * @param array<string,string|list<string>> $provider
+     * @param array{library:string,picture:string}|null $video the video to edit, picked in the Library
      */
     public function testARequestWrittenByTheScreenIsAcceptedAndPlacesEachImageAsItsCardSaid(
         string $prompt,
@@ -77,8 +81,9 @@ final class VideoFrameRolesClientContractTest extends TestCase
         array $fields,
         string $endpoint,
         array $provider,
+        ?array $video = null,
     ): void {
-        $command = $this->post($prompt, $fields, $library);
+        $command = $this->post($prompt, $fields, $library, $video);
 
         [$sentTo, $body] = $this->generate($command->params);
 
@@ -102,6 +107,14 @@ final class VideoFrameRolesClientContractTest extends TestCase
         $roles = array_map(static fn (string $card): string => explode(' · ', $card)[1] ?? '', $cards);
         self::assertSame(in_array('Start', $roles, true), isset($body['image_url']));
         self::assertSame(in_array('End', $roles, true), isset($body['end_image_url']));
+
+        // The video to edit reaches the provider as such, whatever the images became.
+        if ($video !== null) {
+            self::assertSame([self::videoUrl($video['picture'])], $body['video_urls'] ?? null);
+            self::assertSame('editing', $body['task'] ?? null);
+        } else {
+            self::assertArrayNotHasKey('task', $body);
+        }
     }
 
     public static function requestsOfTheScreen(): iterable
@@ -120,7 +133,15 @@ final class VideoFrameRolesClientContractTest extends TestCase
                 }
             }
 
-            yield $case['name'] => [$case['prompt'], $case['cards'], $library, $case['fields'], $case['endpoint'], $case['provider']];
+            yield $case['name'] => [
+                $case['prompt'],
+                $case['cards'],
+                $library,
+                $case['fields'],
+                $case['endpoint'],
+                $case['provider'],
+                $case['video'] ?? null,
+            ];
         }
     }
 
@@ -137,6 +158,12 @@ final class VideoFrameRolesClientContractTest extends TestCase
         self::assertGreaterThanOrEqual(5, $withRoles);
         self::assertGreaterThanOrEqual(3, $without);
         self::assertGreaterThanOrEqual(3, $fromLibrary);
+        // A video to edit beside the images (01/12): with nothing chosen, and after a start or an
+        // end was chosen, which the video then holds back.
+        self::assertGreaterThanOrEqual(3, count(array_filter(
+            iterator_to_array(self::requestsOfTheScreen()),
+            static fn (array $case): bool => $case[6] !== null
+        )));
     }
 
     /**
@@ -144,8 +171,9 @@ final class VideoFrameRolesClientContractTest extends TestCase
      *
      * @param list<array{0:string,1:string}> $fields
      * @param array<string,string> $library
+     * @param array{library:string,picture:string}|null $video
      */
-    private function post(string $prompt, array $fields, array $library = []): GenerateVideoCommand
+    private function post(string $prompt, array $fields, array $library = [], ?array $video = null): GenerateVideoCommand
     {
         $query = [];
         $files = [];
@@ -182,7 +210,19 @@ final class VideoFrameRolesClientContractTest extends TestCase
         $pictures = [];
         $repository = $this->createMock(LibraryItemRepositoryInterface::class);
         $repository->method('ofId')->willReturnCallback(
-            static function ($id) use ($library, $user, &$pictures): ImageEntity {
+            static function ($id) use ($library, $video, $user, &$pictures): ImageEntity|VideoEntity {
+                if ($video !== null && (string) $id->getValue() === $video['library']) {
+                    $source = new VideoEntity($user->getCurrentWorkspace(), $user, new Model(self::MODEL));
+                    $source->setOutputFile(new FileEntity(
+                        new Storage('local'),
+                        new ObjectKey('videos/' . $video['picture']),
+                        new Url(self::videoUrl($video['picture'])),
+                        new Size(4096),
+                    ));
+
+                    return $source;
+                }
+
                 $picture = $library[(string) $id->getValue()] ?? self::fail('A Library image the screen did not pick.');
                 $file = new ImageFileEntity(
                     new Storage('local'),
@@ -287,6 +327,11 @@ final class VideoFrameRolesClientContractTest extends TestCase
     private static function url(string $name): string
     {
         return 'https://cdn.test/' . $name;
+    }
+
+    private static function videoUrl(string $name): string
+    {
+        return 'https://example.test/videos/' . $name;
     }
 
     /** A real picture for each name, each of its own width, so one is told from another by its bytes. */

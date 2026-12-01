@@ -102,14 +102,27 @@ function registryCard(key) {
 
 const SEEDANCE = 'bytedance/seedance-2.5';
 const PLAIN = 'video/plain';
+const VOICED = 'video/voiced';
 
-/** Seedance 2.5 as the registry has it, and a model that cites its images but takes no role. */
+/**
+ * Seedance 2.5 as the registry has it, a model that cites its images but takes no role, and one
+ * whose images take roles beside a voice to edit (no card has both yet: the server rule counts it).
+ */
 const catalog = () => [{
     key: 'svc',
     name: 'Svc',
     models: [
         { key: SEEDANCE, name: 'Seedance 2.5', granted: true, config: structuredClone(registryCard(SEEDANCE).config) },
         { key: PLAIN, name: 'Plain', granted: true, config: { frames: { limit: 9, reference_tag: 'Image', reference_mode: 'image_urls' } } },
+        {
+            key: VOICED,
+            name: 'Voiced',
+            granted: true,
+            config: {
+                frames: { limit: 9, reference_tag: 'Image', reference_mode: 'image_urls', reference_auto: true, roles: ['start', 'end', 'reference'], roles_exclusive: true },
+                media_inputs: [{ key: 'audio', label: 'Voice', field: 'audio_url', mime: ['audio/mpeg'], limit: 1 }],
+            },
+        },
     ],
 }];
 
@@ -153,7 +166,6 @@ async function mount(model = SEEDANCE, extra = '') {
 
     const studio = Alpine.$data(host);
     studio.selectModel(model);
-    studio.workflow = 'video.create';
     studio.prompt = 'a cat';
     studio.postBatch = vi.fn(() => new Promise(() => {}));
     await settle();
@@ -167,6 +179,8 @@ const frames = names => names.map(name => ({ source: 'file', file: png(name) }))
 /** An image of the fixture: a file by its name, or `{ library, picture }` for one picked in the Library. */
 const fixtureFrame = image => (typeof image === 'string' ? frames([image])[0] : libraryFrame(image.library, image.picture));
 const libraryFrame = (id, title) => ({ source: 'library', resource: { id, title, output_file: { url: `/files/${id}.png` } } });
+/** A video to edit as the Library picker leaves it on the studio (confirmReferenceLibrary). */
+const libraryVideo = id => ({ id, url: `/files/${id}.mp4`, poster: null, title: 'The video to edit', origin: 'library', target: 'media:video' });
 
 const cards = host => [...host.querySelectorAll('[data-reference-card]')];
 /** What each card says at its foot: its tag, its tag and its role on two lines (« @Image1 · Start »), or « Not sent ». */
@@ -211,6 +225,7 @@ const names = (body, field = 'frames[]') => body.getAll(field).map(file => file.
 
 const MIXED_IMAGES = 'A start or end image can’t be combined with reference images: keep one or the other.';
 const MIXED_MEDIA = 'A start or end image can’t be combined with reference videos or sounds: keep one or the other.';
+const EDITED = 'With a video or sound to edit, the images go as references: no start or end image.';
 
 afterEach(() => {
     viewer?.close();
@@ -259,35 +274,6 @@ describe('the role menu is on the cards that can take a role, and only there', (
         expect(cards(host)).toHaveLength(2);
         expect(trigger(cards(host)[0])).not.toBeNull();
         expect(trigger(cards(host)[1])).toBeNull();
-    });
-
-    // frameRoleConflicts() and deducedFrameRoles() count no source video or voice (D4, 30/11):
-    // a card whose images take roles never has its image zone where a source goes.
-    it('the images take roles only where the model has no source video or voice', async () => {
-        const sourced = ['video.edit', 'video.upscale', 'video.lipsync', 'video.swap', 'video.sound-effects'];
-        const cardsWithRoles = [];
-        const walk = node => {
-            if (!node || typeof node !== 'object') {
-                return;
-            }
-            if (node.config?.frames?.roles) {
-                cardsWithRoles.push(node);
-            }
-            Object.values(node).forEach(walk);
-        };
-        walk(registry);
-
-        expect(cardsWithRoles.map(card => card.key)).toContain(SEEDANCE);
-        for (const card of cardsWithRoles) {
-            expect(card.config.frames.workflows?.length).toBeGreaterThan(0);
-            expect(card.config.frames.workflows.filter(workflow => sourced.includes(workflow))).toEqual([]);
-        }
-
-        const { studio } = await mount();
-        studio.workflow = 'video.edit';
-        studio.frameItems = frames(['a.png']);
-        await settle();
-        expect(studio.frameRoleOptions()).toEqual([]);
     });
 
     it('an image past the limit is not in the request: « Not sent », and no menu', async () => {
@@ -608,6 +594,195 @@ describe('what the server would refuse is settled on the screen', () => {
     });
 });
 
+// Owner's decision of 01/12 (option a): since main's #689 the Studio shows every input of the
+// model at once, so on Seedance 2.5 the images sit beside « Vidéo à modifier ». The server takes
+// no start or end image beside a video or sound to edit (VideoService::resolveFrameRoles,
+// MIXED_WITH_MEDIA): the images are references, start and end are offered unavailable with the
+// reason, and an image already given one is held « Not sent » with it.
+describe('beside a video or sound to edit, the images are references', () => {
+    const option = (card, role) => menu(card).querySelector(`[data-reference-role-option="${role}"]`);
+    const reason = card => menu(card).querySelector('[data-reference-role-unavailable]');
+
+    it('a Library video to edit, nothing chosen: the image is a reference, start and end unavailable with the reason, the request says « reference »', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png']);
+        await settle();
+        expect(feet(host)).toEqual(['@Image1 · Start']);
+        expect(reason(cards(host)[0])).toBeNull();
+        expect(option(cards(host)[0], 'start').hasAttribute('aria-disabled')).toBe(false);
+
+        studio.sourceVideo = libraryVideo('vid-1');
+        await settle();
+
+        const [card] = cards(host);
+        expect(feet(host)).toEqual(['@Image1']);
+        expect(checked(card)).toEqual(['reference']);
+        for (const role of ['start', 'end']) {
+            expect(option(card, role).getAttribute('aria-disabled')).toBe('true');
+            expect(option(card, role).classList).toContain('opacity-50');
+        }
+        expect(option(card, 'reference').hasAttribute('aria-disabled')).toBe(false);
+        expect(option(card, 'reference').classList).not.toContain('opacity-50');
+        expect(reason(card).textContent).toBe(EDITED);
+        // Each unavailable role is described by the reason, by an id of its own card.
+        expect(option(card, 'start').getAttribute('aria-describedby')).toBe(reason(card).id);
+        expect(option(card, 'end').getAttribute('aria-describedby')).toBe(reason(card).id);
+        expect(option(card, 'reference').hasAttribute('aria-describedby')).toBe(false);
+        expect(reason(card).id).not.toBe('');
+
+        expect(studio.canSubmit()).toBe(true);
+        const body = await sent(studio);
+        expect(body.get('source_video_id')).toBe('vid-1');
+        expect(names(body)).toEqual(['a.png']);
+        expect(body.getAll('frame_roles[]')).toEqual(['reference']);
+    });
+
+    it('two images and a video to edit are never a start and an end, and an unavailable role chosen changes nothing', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png', 'b.png']);
+        studio.sourceVideo = libraryVideo('vid-1');
+        await settle();
+        expect(feet(host)).toEqual(['@Image1', '@Image2']);
+
+        trigger(cards(host)[0]).click();
+        await settle();
+        option(cards(host)[0], 'start').click();
+        await settle();
+        studio.chooseFrameRole(studio.referenceSlots()[0].items[1], 'end');
+        studio.chooseReferenceRole({ slot: studio.referenceSlots()[0], item: studio.referenceSlots()[0].items[0] }, 'start');
+        await settle();
+
+        expect(feet(host)).toEqual(['@Image1', '@Image2']);
+        expect(studio.frameItems.map(item => item.role || null)).toEqual([null, null]);
+        // The click on a role it can't take leaves the menu open, on the reason.
+        expect(isOpen(cards(host)[0])).toBe(true);
+        const body = await sent(studio);
+        expect(body.getAll('frame_roles[]')).toEqual(['reference', 'reference']);
+        expect(body.getAll('frame_roles[]')).not.toContain('start');
+    });
+
+    it('a start chosen, then a video to edit: the start is held with the reason everywhere, the send goes; the video removed, the roles come back', async () => {
+        const { host, studio, viewerEl } = await mount(SEEDANCE, `<div data-options>${optionsHtml()}</div>`);
+        studio.frameItems = frames(['a.png', 'b.png']);
+        await settle();
+        await choose(host, 1, 'start');
+        expect(feet(host)).toEqual(['Not sent', '@Image2 · Start']);
+
+        studio.sourceVideo = libraryVideo('vid-1');
+        await settle();
+
+        // The start is held for the video; the other image, a reference, leaves again.
+        expect(feet(host)).toEqual(['@Image1', 'Not sent']);
+        const held = cards(host)[1];
+        expect(held.querySelector('[data-reference-held]').getAttribute('aria-label')).toBe(EDITED);
+        // It keeps its menu, where the reference role is still there to take.
+        expect(trigger(held)).not.toBeNull();
+        expect(checked(held)).toEqual(['start']);
+        expect(option(held, 'start').getAttribute('aria-disabled')).toBe('true');
+        // The options pane, the larger preview and the viewer give the same reason.
+        const pane = host.querySelector('[data-options]');
+        expect([...pane.querySelectorAll('[role="note"]')].map(note => note.getAttribute('aria-label'))).toEqual([EDITED]);
+        const picture = held.querySelector('button');
+        picture.dispatchEvent(new Event('focus'));
+        await settle();
+        expect(host.querySelector('[data-reference-hover]').textContent).toContain(EDITED);
+        picture.click();
+        await settle();
+        expect(viewerEl.querySelector('.note').textContent).toBe(EDITED);
+        viewer.close();
+
+        expect(studio.canSubmit()).toBe(true);
+        expect(studio.submitBlockers()).toEqual([]);
+        let body = await sent(studio);
+        expect(body.get('source_video_id')).toBe('vid-1');
+        expect(names(body)).toEqual(['a.png']);
+        expect(body.getAll('frame_roles[]')).toEqual(['reference']);
+
+        studio.removeSourceVideo();
+        await settle();
+
+        expect(feet(host)).toEqual(['Not sent', '@Image2 · Start']);
+        expect(cards(host)[0].querySelector('[data-reference-held]').getAttribute('aria-label')).toBe(MIXED_IMAGES);
+        expect(reason(cards(host)[1])).toBeNull();
+        expect(option(cards(host)[1], 'start').hasAttribute('aria-disabled')).toBe(false);
+        body = await sent(studio);
+        expect(body.has('source_video_id')).toBe(false);
+        expect(names(body)).toEqual(['b.png']);
+        expect(body.getAll('frame_roles[]')).toEqual(['start']);
+    });
+
+    it('the held start given the reference role leaves with the video to edit', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png']);
+        await settle();
+        await choose(host, 0, 'start');
+        studio.sourceVideo = libraryVideo('vid-1');
+        await settle();
+        expect(feet(host)).toEqual(['Not sent']);
+        expect((await sent(studio)).has('frames[]')).toBe(false);
+
+        await choose(host, 0, 'reference');
+
+        expect(feet(host)).toEqual(['@Image1']);
+        const body = await sent(studio);
+        expect(names(body)).toEqual(['a.png']);
+        expect(body.getAll('frame_roles[]')).toEqual(['reference']);
+        expect(body.get('source_video_id')).toBe('vid-1');
+    });
+
+    it('a file dropped as the video to edit does the same, and leaves with the images as references', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png']);
+        await settle();
+        await choose(host, 0, 'start');
+
+        studio.media = { video: [mp4('edit-me.mp4')] };
+        await settle();
+
+        expect(feet(host)[0]).toBe('Not sent');
+        expect(cards(host)[0].querySelector('[data-reference-held]').getAttribute('aria-label')).toBe(EDITED);
+        let body = await sent(studio);
+        expect(names(body, 'media_video[]')).toEqual(['edit-me.mp4']);
+        expect(body.has('frames[]')).toBe(false);
+        expect(body.has('frame_roles[]')).toBe(false);
+
+        await choose(host, 0, 'reference');
+        body = await sent(studio);
+        expect(names(body)).toEqual(['a.png']);
+        expect(body.getAll('frame_roles[]')).toEqual(['reference']);
+        expect(names(body, 'media_video[]')).toEqual(['edit-me.mp4']);
+    });
+
+    it('a reference video is not a video to edit: start stays available, and the video is the one held', async () => {
+        const { host, studio } = await mount();
+        studio.frameItems = frames(['a.png']);
+        studio.media = { reference_videos: [mp4('clip.mp4')] };
+        await settle();
+
+        expect(reason(cards(host)[0])).toBeNull();
+        expect(option(cards(host)[0], 'start').hasAttribute('aria-disabled')).toBe(false);
+        await choose(host, 0, 'start');
+        expect(feet(host)).toEqual(['@Image1 · Start', 'Not sent']);
+    });
+
+    it('a source voice does the same on a model whose images take roles beside it', async () => {
+        const { host, studio } = await mount(VOICED);
+        studio.frameItems = frames(['a.png']);
+        await settle();
+        expect(feet(host)).toEqual(['@Image1 · Start']);
+
+        studio.sourceAudio = { id: 'aud-1', title: 'The voice', origin: 'library' };
+        await settle();
+
+        expect(feet(host)).toEqual(['@Image1']);
+        expect(option(cards(host)[0], 'start').getAttribute('aria-disabled')).toBe('true');
+        expect(reason(cards(host)[0]).textContent).toBe(EDITED);
+        const body = await sent(studio);
+        expect(body.get('source_audio_id')).toBe('aud-1');
+        expect(body.getAll('frame_roles[]')).toEqual(['reference']);
+    });
+});
+
 // The requests of tests/Fixtures/video-frame-roles-requests.json are the ones the
 // server half is fed in tests/Unit/Ai/VideoFrameRolesClientContractTest.php: what
 // the screen writes here is what VideoApi and VideoService read there.
@@ -624,11 +799,17 @@ describe('the request of the screen is the one the server is tested with', () =>
             await choose(host, index, role);
         }
 
+        // A video to edit picked in the Library, after the choices (01/12).
+        if (entry.video) {
+            studio.sourceVideo = libraryVideo(entry.video.library);
+            await settle();
+        }
+
         expect(feet(host)).toEqual(entry.cards);
 
         const body = await sent(studio);
         const fields = [...body.entries()]
-            .filter(([field]) => field.startsWith('frame'))
+            .filter(([field]) => field.startsWith('frame') || field.startsWith('source_'))
             .map(([field, value]) => [field, value instanceof File ? value.name : String(value)]);
 
         expect(fields).toEqual(entry.fields);
@@ -981,7 +1162,9 @@ describe('an image held for its role says why wherever it is shown, and still ta
         expect(feet(host)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(number => `@Image${number}`));
     });
 
-    it('ten videos held beside a start image keep their zone full too', async () => {
+    // The Studio shows every input of the model (no category since main's #689): a video dropped
+    // then goes to the video to edit, the one zone with room, and that video holds the start back.
+    it('ten videos held beside a start image keep their zone full too: one more goes to the video to edit', async () => {
         const { host, studio } = await mount();
         studio.frameItems = frames(['a.png']);
         studio.media = { reference_videos: Array.from({ length: 10 }, (_, index) => mp4(`clip-${index}.mp4`)) };
@@ -993,7 +1176,9 @@ describe('an image held for its role says why wherever it is shown, and still ta
         await settle();
 
         expect(studio.media.reference_videos).toHaveLength(10);
-        expect(toast.show).toHaveBeenCalledWith('No reference slot can take this file with the selected model.', expect.anything());
+        expect(studio.media.video.map(file => file.name)).toEqual(['one-more.mp4']);
+        expect(feet(host)[0]).toBe('Not sent');
+        expect(cards(host)[0].querySelector('[data-reference-held]').getAttribute('aria-label')).toBe(EDITED);
     });
 });
 

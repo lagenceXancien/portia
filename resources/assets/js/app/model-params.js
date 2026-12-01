@@ -1782,8 +1782,21 @@ export function modelParamBindings() {
                 : '';
         },
 
+        /**
+         * Why the card's menu offers this role unavailable, '' when it is available:
+         * start and end beside a video or sound to edit (01/12). The role stays in
+         * the menu, greyed, the reason under the roles.
+         */
+        referenceRoleUnavailable(entry, role) {
+            return role === 'reference' ? '' : (entry?.item?.keyFramesBlocked || '');
+        },
+
         chooseReferenceRole(entry, role) {
-            if (typeof this.chooseFrameRole === 'function' && this.referenceRoleOptions(entry).includes(role)) {
+            if (
+                typeof this.chooseFrameRole === 'function'
+                && this.referenceRoleOptions(entry).includes(role)
+                && !this.referenceRoleUnavailable(entry, role)
+            ) {
                 this.chooseFrameRole(entry.item, role);
             }
         },
