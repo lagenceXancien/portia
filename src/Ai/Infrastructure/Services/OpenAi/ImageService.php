@@ -120,7 +120,9 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
                     $resource = $this->cdn->readStream($key);
                     $resources[] = $resource;
 
-                    $data['image[]'] = $resource;
+                    // One `image[]` part per reference: a plain key would keep
+                    // only the last image.
+                    $data['image[]'][] = $resource;
                 }
 
                 if (count($resources) > 0) {
