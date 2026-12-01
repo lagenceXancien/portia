@@ -55,7 +55,21 @@ final class ComposioConnectionService
     }
 
     /**
-     * What the person sees: every open toolkit, connected or not.
+     * Whether all Composio toolkits are automatically open without per-toolkit
+     * activation by an administrator.
+     */
+    public function isOpenAll(): bool
+    {
+        return $this->toolkits->isOpenAll();
+    }
+
+    /**
+     * What the person sees in their own connections / configured apps list.
+     *
+     * When `isOpenAll()` is active, the full catalogue (~1,500 apps) is loaded
+     * lazily via the catalogue endpoint; `overview()` returns the person's own
+     * connections plus any explicitly configured toolkits so the initial screen
+     * renders immediately without 60+ synchronous HTTP calls.
      *
      * @return list<array{
      *     slug:string,
@@ -85,9 +99,20 @@ final class ComposioConnectionService
         }
 
         $planWrites = $this->allowsWritingFor($workspace);
+        $openAll = $this->toolkits->isOpenAll();
+
+        $slugs = $this->toolkits->available();
+        if ($openAll) {
+            foreach (array_keys($existing) as $slug) {
+                if ($this->toolkits->isAvailable($slug) && !in_array($slug, $slugs, true)) {
+                    $slugs[] = $slug;
+                }
+            }
+            sort($slugs);
+        }
 
         $rows = [];
-        foreach ($this->toolkits->available() as $slug) {
+        foreach ($slugs as $slug) {
             $connection = $existing[$slug] ?? null;
             $described = $this->profile($slug);
 
@@ -102,10 +127,9 @@ final class ComposioConnectionService
                 // Both gates have to open before an action that writes is
                 // ever offered, so the badge has to name both.
                 'writes' => $planWrites && $this->toolkits->allowsWriting($slug),
-                // A toolkit opened without its auth configuration cannot be
-                // connected at all: better said than offered as a button that
-                // fails on the other side.
-                'configured' => $this->toolkits->authConfig($slug) !== null,
+                // When open-all is active, auth configs are resolved/created on
+                // demand when the person connects.
+                'configured' => $openAll || $this->toolkits->authConfig($slug) !== null,
                 'description' => $described['description'],
                 'logo' => $described['logo'],
                 'url' => $described['url'],
@@ -125,6 +149,10 @@ final class ComposioConnectionService
      * newest first: an invitation, not a list. `more` says others wait on
      * the Connectors page.
      *
+     * When `isOpenAll()` is active and no explicit toolkits were added, fills
+     * from Composio's most-used catalogue page (cached 1h) so the empty chat
+     * still offers immediate one-click suggestions.
+     *
      * @return array{items: list<array{slug:string, label:string, logo:?string}>, more: bool}
      */
     public function suggestions(UserEntity $user, WorkspaceEntity $workspace, int $limit = 4): array
@@ -136,10 +164,12 @@ final class ComposioConnectionService
             }
         }
 
+        $openAll = $this->toolkits->isOpenAll();
         $items = [];
+        $seen = [];
         foreach ($this->toolkits->newestFirst() as $slug) {
             // Waiting on its auth configuration, nobody can connect it: no dead end.
-            if (isset($connected[$slug]) || $this->toolkits->authConfig($slug) === null) {
+            if (isset($connected[$slug]) || (!$openAll && $this->toolkits->authConfig($slug) === null)) {
                 continue;
             }
             if (count($items) === $limit) {
@@ -147,6 +177,40 @@ final class ComposioConnectionService
             }
             $described = $this->profile($slug);
             $items[] = ['slug' => $slug, 'label' => $described['name'], 'logo' => $described['logo']];
+            $seen[$slug] = true;
+        }
+
+        if ($openAll && count($items) < $limit) {
+            try {
+                $page = $this->directory->search('');
+                foreach ($page['items'] as $entry) {
+                    $slug = (string) ($entry['slug'] ?? '');
+                    if (
+                        $slug === ''
+                        || isset($connected[$slug])
+                        || isset($seen[$slug])
+                        || ($entry['no_auth'] ?? false) === true
+                        || !$this->toolkits->isAvailable($slug)
+                    ) {
+                        continue;
+                    }
+                    if (count($items) === $limit) {
+                        return ['items' => $items, 'more' => true];
+                    }
+                    $items[] = [
+                        'slug' => $slug,
+                        'label' => (string) ($entry['name'] ?? $this->toolkits->label($slug)),
+                        'logo' => is_string($entry['logo'] ?? null) ? $entry['logo'] : null,
+                    ];
+                    $seen[$slug] = true;
+                }
+            } catch (\Throwable) {
+                // Catalogue unavailable: return whatever suggestions were gathered.
+            }
+
+            if ($items !== []) {
+                return ['items' => $items, 'more' => true];
+            }
         }
 
         return ['items' => $items, 'more' => false];
@@ -189,6 +253,21 @@ final class ComposioConnectionService
             throw new DomainException('This plan does not include connected tools.');
         }
 
+        // Resolve or create the Composio auth configuration BEFORE touching
+        // any existing live connection: if this toolkit cannot be authorized
+        // automatically (e.g. requires a custom OAuth app), an active
+        // connection must never be revoked or deleted.
+        $authConfig = $this->toolkits->authConfig($toolkit);
+        if ($authConfig === null) {
+            if (!$this->toolkits->isOpenAll()) {
+                throw new ComposioAuthConfigRequiredException(
+                    'This Composio toolkit has no auth configuration yet.'
+                );
+            }
+
+            $authConfig = $this->directory->resolveAuthConfig($toolkit);
+        }
+
         $connection = $this->find($user, $workspace, $toolkit);
 
         if ($connection !== null) {
@@ -212,14 +291,6 @@ final class ComposioConnectionService
             $connection = new ComposioConnectionEntity($workspace, $user, $toolkit);
             $this->connections->add($connection);
             $this->entityManager->flush();
-        }
-
-        $authConfig = $this->toolkits->authConfig($toolkit);
-
-        if ($authConfig === null) {
-            throw new DomainException(
-                'This Composio toolkit has no auth configuration yet.'
-            );
         }
 
         $link = $this->accounts->createAuthorizationLink(
