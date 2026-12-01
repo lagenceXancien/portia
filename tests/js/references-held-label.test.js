@@ -211,7 +211,7 @@ describe('options panel: one caption box, « Not sent » on its second line', ()
 
         // A sent thumbnail has no reason, only its name.
         expect(sent.cover).toBeNull();
-        expect(tooltipsOver(sent.frame.querySelector('img'), sent.box)).toEqual(['sent.png']);
+        expect(tooltipsOver(sent.frame.querySelector('img'), sent.box)).toEqual(['Reference · sent.png']);
     });
 
     it('Video Studio, limit 2: the third frame, past the limit, gets the second line', async () => {
@@ -253,7 +253,7 @@ describe('options panel: one caption box, « Not sent » on its second line', ()
         // No reason left on a thumbnail now sent.
         expect(held.cover).toBeNull();
         expect([...host.querySelectorAll('*')].filter(el => el.__x_tippy?.state.isEnabled)).toHaveLength(0);
-        expect(held.frame.getAttribute('title')).toBe('held.png');
+        expect(held.frame.getAttribute('title')).toBe('Reference · held.png');
     });
 });
 
@@ -268,9 +268,9 @@ describe('composer row, expanded: the thumbnail tooltip is the one box', () => {
         const caption = src => chip(src).__x_tippy.props.content;
 
         // A sent chip's tooltip is its caption, one line; a held one adds the two lines under it.
-        expect(caption('a.png')).toBe('Images');
-        expect(caption('b.png')).toBe('Images');
-        expect(caption('c.png')).toBe(`Images\nNot sent\n${TWO}`);
+        expect(caption('a.png')).toBe('Images · a.png');
+        expect(caption('b.png')).toBe('Images · b.png');
+        expect(caption('c.png')).toBe(`Images · c.png\nNot sent\n${TWO}`);
 
         // The tooltip covers the whole thumbnail, its grey included.
         const held = chip('c.png');
@@ -296,14 +296,14 @@ describe('composer row, expanded: the thumbnail tooltip is the one box', () => {
         await settle();
 
         const tip = src => host.querySelector(`img[src="blob:${src}"]`).closest('button').__x_tippy.props.content;
-        expect(tip('sent.png')).toBe('Reference');
-        expect(tip('held.png')).toBe(`Reference\nNot sent\n${ONE}`);
+        expect(tip('sent.png')).toBe('Reference · sent.png');
+        expect(tip('held.png')).toBe(`Reference · held.png\nNot sent\n${ONE}`);
 
         studio.adapter.model.config.images.limit = 2;
         studio.images = [...studio.images];
         await settle();
 
-        expect(tip('held.png')).toBe('Reference');
+        expect(tip('held.png')).toBe('Reference · held.png');
         expect(notSent(host)).toHaveLength(0);
     });
 });
