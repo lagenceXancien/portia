@@ -126,6 +126,31 @@ final class ImagesApiChosenOutputTest extends TestCase
         }
     }
 
+    public function testAnInputFileOfTheItemIsNotOneOfItsOutputs(): void
+    {
+        $input = new ImageFileEntity(
+            new Storage('local'),
+            new ObjectKey('ws/out-3.png'),
+            new Url('https://cdn.test/ws/out-3.png'),
+            new Size(strlen(self::pixel(3))),
+            new Width(1),
+            new Height(1),
+            new BlurHash('LEHV6nWB2yk8pyo0adR*.7kCMdnj'),
+        );
+        $this->source->addInputFile($input);
+
+        try {
+            $this->sentImages([
+                'source_image_ids' => [(string) $this->source->getId()],
+                'source_image_targets' => ['images'],
+                'source_image_file_ids' => [(string) $input->getId()],
+            ]);
+            self::fail('Only an output of the item may leave.');
+        } catch (NotFoundException $error) {
+            self::assertSame('source_image_file_ids', $error->param);
+        }
+    }
+
     public function testFileIdsThatDoNotPairWithTheIdsAreRefused(): void
     {
         try {
