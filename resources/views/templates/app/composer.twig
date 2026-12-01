@@ -190,6 +190,7 @@
 
 		<div class="bg-main">
 			{% include "/snippets/media-composer.twig" with {
+			footer_line: true,
 				plan: 'composer',
 				submit: 'submit()',
 				placeholder: 'promptPlaceholder()',
@@ -199,7 +200,6 @@
 			{% include "/snippets/studio-project-modal.twig" %}
 			{% include "/snippets/library/work-folder-link-modal.twig" %}
 
-			{% include "/sections/footer.twig" %}
 		</div>
 	</div>
 {% endblock %}

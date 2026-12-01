@@ -28,6 +28,7 @@
 
 /* Unlayered on purpose — see the note at the top of canvas.css. */
 @import './canvas.css';
+@import './studio-bar.css';
 @utility container {
   @apply mx-auto px-4 md:px-6 max-w-4xl;
 }

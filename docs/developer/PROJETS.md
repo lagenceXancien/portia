@@ -192,7 +192,7 @@ style du projet » allumé, éteint à chaque visite.
 | Où | Interrupteur | Ce qui part | Ce qui l'applique |
 | --- | --- | --- | --- |
 | Menu « Créer » | `snippets/project/style-switch.twig` (`withStyle`) | `&project_style=1` sur les liens | Studio, Chat ou Éditeur ouverts |
-| Studios image et vidéo | puce `snippets/studio-style-chip.twig` (`$store.studioProject.withStyle`) | `project_style` ; en image, le logo en image de référence si le modèle en prend (`projectStyleLogo()`) | `ProjectFiling::styledPrompt()` → `WorkFolderBrandKit::forPicture()` |
+| Studios image et vidéo | ligne « Style du projet » du menu « + » de la barre, `snippets/studio-plus-menu.twig` (`$store.studioProject.withStyle`, #648) | `project_style` ; en image, le logo en image de référence si le modèle en prend (`projectStyleLogo()`) | `ProjectFiling::styledPrompt()` → `WorkFolderBrandKit::forPicture()` |
 | Chat | même puce (`withProjectStyle`) | `project_style` → méta `project_style` du message | `WorkFolderContext::getSystemInstructions($message)` → `WorkFolderBrandKit::forWriting()` ; Agents : `AgentToolProvider` joint le kit |
 | Éditeur | ouvert depuis « Créer » | `project_style` → méta du document | `DocumentInstructions` ; son Chat démarre allumé (`projectStyleOn`) |
 

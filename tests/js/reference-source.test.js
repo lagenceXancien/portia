@@ -53,15 +53,17 @@ describe('adding a reference asks where it comes from', () => {
             .toEqual([['file', 'Image de fin'], ['library', 'Image de fin']]);
     });
 
-    it('asks nothing when there is only one answer', () => {
-        // A zone with no library source opens the disk straight away (V5 "+").
+    it('opens the menu even when there is only one answer (#648: the menu also frames the creation)', () => {
+        // V5's « + » opened the disk straight away for a zone with no library source.
         const { panel, clicked } = studio([withoutLibrary]);
         global.window = { modal: { open: () => {}, close: () => {} } };
 
         panel.addReference();
 
-        expect(panel.referenceMenuOpen).toBe(false);
-        expect(clicked).toEqual(['[id="reference-input-media:audio"]']);
+        expect(panel.referenceMenuOpen).toBe(true);
+        expect(clicked).toEqual([]);
+        // One row for the zone; no library for it, so the row goes to the device.
+        expect(panel.plusAddActions().map(action => [action.key, action.label, action.supportsLibrary])).toEqual([['media:audio', 'Audio', false]]);
     });
 
     it('hands the chosen zone to the library picker', () => {
@@ -81,23 +83,30 @@ describe('adding a reference asks where it comes from', () => {
         expect(clicked).toEqual(['[id="reference-input-frames"]']);
     });
 
-    it('opens the options once every zone is full', () => {
+    it('says so once every zone is full, through a row of the menu, not by opening the options itself (#648)', () => {
         const opened = [];
         const { panel } = studio([{ ...withLibrary, canAdd: false }]);
         global.window = { modal: { open: name => opened.push(name), close: () => {} } };
 
         panel.addReference();
 
-        expect(opened).toEqual(['options']);
+        expect(panel.referenceMenuOpen).toBe(true);
+        expect(opened).toEqual([]);
+        expect(panel.plusHasZones()).toBe(true);
+        expect(panel.plusAddActions()).toEqual([]);
+        expect(panel.plusZonesFull()).toBe(true);
     });
 });
 
 describe('the composer carries the zones', () => {
     const template = read('resources/views/snippets/composer-attachments.twig');
+    const plus = read('resources/views/snippets/studio-plus-menu.twig');
 
-    it('keeps one file field per zone, which the « computer » answer opens', () => {
+    it('keeps one file field per zone, which the « from the device » row opens; the « + » lives in its own menu (#648)', () => {
         expect(template).toContain(':id="`reference-input-${slot.key}`"');
-        expect(template).toContain('@click="addReference()"');
+        expect(template).not.toContain('addReference()');
+        expect(plus).toContain('@click="addReference()"');
+        expect(plus).toContain('x-for="action in plusAddActions()"');
     });
 
     it('mounts it in both studios that show references', () => {

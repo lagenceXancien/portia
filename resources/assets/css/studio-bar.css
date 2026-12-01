@@ -1,0 +1,78 @@
+/*
+  The Studios' bar (Sana, 27/11). Outside the layers, so it wins over the
+  utilities the shared snippets carry (the « + » and the folder are size-8
+  wherever else they show).
+
+  - The prompt in 15 px.
+  - The line under the box (the « + », the project, the copyright, the
+    model, the cost) in 13 px; each icon takes 24 × 24, its box included.
+  - The same for the settings inside the box (Resolution, Aspect Ratio,
+    Duration, the count, More options): 13 px, icons 24 × 24.
+  - Little room under the box's buttons: 8 px.
+*/
+.studio-box {
+  padding-bottom: 8px;
+}
+
+.studio-prompt .composer-input-editable {
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.studio-footer-line {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.studio-footer-line :is([data-testid="studio-plus-button"], [data-testid="studio-project-open"]) {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+
+.studio-footer-line :is([data-testid="studio-plus-button"], [data-testid="studio-project-open"]) > i {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.studio-footer-line [data-testid="studio-project-chip"] {
+  height: 24px;
+  font-size: 13px;
+}
+
+.studio-footer-line [data-studio-model] {
+  height: 24px;
+  padding-inline: 4px;
+  font-size: 13px;
+}
+
+.studio-footer-line [data-studio-model] x-avatar {
+  width: 24px;
+  height: 24px;
+}
+
+.studio-footer-line [data-studio-cost] {
+  font-size: 13px;
+}
+
+.studio-footer-line [data-studio-cost] > i {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 24px;
+  height: 24px;
+  font-size: 18px;
+}
+
+.studio-settings-row :is(button:has(> i.ti-chevron-down), [data-testid="studio-more-options"]) {
+  font-size: 13px;
+}
+
+.studio-settings-row :is(button:has(> i.ti-chevron-down), [data-testid="studio-more-options"]) > i:first-child {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 24px;
+  height: 24px;
+  font-size: 18px;
+}

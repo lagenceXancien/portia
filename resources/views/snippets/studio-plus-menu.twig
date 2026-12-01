@@ -1,0 +1,127 @@
+{#
+	The « + » of a media composer (#648), after the Chat's own « + »: one
+	button, one menu, two sections.
+
+	« Add »: one row per reference zone that can take more, from the device,
+	and a second one from the library where the zone allows it
+	(referenceActions()). « For this creation »: the project the creation is
+	filed in, the project's style once it has one, the rendering style. What
+	the bar's folder chip, project-style switch and Style chip did, in one
+	place; the rows drive the same stores, nothing is duplicated.
+
+	Takes:
+	  project  true on a Studio page: the project rows ($store.studioProject)
+	  styles   true to offer the style row (studioStylesBindings)
+	  plan     'imagine', 'video' or 'composer'
+
+	Expects modelParamBindings(): referenceMenuOpen, plusAddActions(),
+	plusHasZones(), plusZonesFull(), openReferencePicker(); and the studio's
+	referenceSlots() where it has zones.
+#}
+{% set plus_project = project|default(false) %}
+{% set plus_styles = styles|default(false) %}
+{% set plus_prefix = studio_modal_prefix|default('') %}
+{% set plus_plan = plan|default('') %}
+
+<div class="relative shrink-0" @click.outside="referenceMenuOpen = false" @keydown.escape.window="referenceMenuOpen && (referenceMenuOpen = false)" data-testid="studio-plus">
+	{# Its menus are x-anchored, so the phone's scrolling row does not cut it (vague 3, lot 6). #}
+	<div class="w-80 max-w-[calc(100vw-2rem)] menu menu-tl max-h-[min(70vh,calc(100dvh-8rem))] overflow-y-auto whitespace-normal" x-anchored :data-open="referenceMenuOpen ? '' : null" role="menu" data-testid="studio-plus-menu">
+		<ul>
+			<li class="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed" role="presentation" x-show="plusHasZones()">{{ p__('heading', 'Add') }}</li>
+
+			{# One row per zone: the picker window, Library tab first, Upload beside it (a zone without library goes to the device). #}
+			<template x-for="action in plusAddActions()" :key="action.key">
+				<li>
+					<button type="button" class="menu-item" role="menuitem" @click="openReferencePicker(action.slot)" :data-plus-add="action.key">
+						<i class="text-base ti" :class="action.slot.icon || 'ti-photo'" aria-hidden="true"></i>
+						<span class="flex flex-col min-w-0">
+							<span x-text="action.label"></span>
+							<span class="text-xs text-content-dimmed" x-text="action.supportsLibrary ? '{{ __('From the library or your device')|e('js') }}' : '{{ __('From the device')|e('js') }}'"></span>
+						</span>
+					</button>
+				</li>
+			</template>
+
+			{# Every zone full: the options window still shows them, to swap one. #}
+			<li x-show="plusZonesFull()">
+				<button type="button" class="menu-item" role="menuitem" @click="referenceMenuOpen = false; modal.open('{{ plus_prefix }}options')" data-testid="studio-plus-full">
+					<i class="text-base ti ti-photo-check" aria-hidden="true"></i>
+					<span class="flex flex-col min-w-0">
+						<span>{{ __('Images') }}</span>
+						<span class="text-xs text-content-dimmed">{{ __('Every zone is full') }}</span>
+					</span>
+				</button>
+			</li>
+
+			{% if plus_project or plus_styles %}
+				{# Shown only when a row follows: a hosted box without a project, where styles are off, has none. The rule
+				   above it only where « Add » came first (Tailwind decides by its own order, not the class list's). #}
+				<li :class="plusHasZones() ? 'pt-2 mt-1 border-t border-line-super-dimmed' : ''" role="presentation" x-show="{{ plus_project ? 'true' : 'false' }} || {{ plus_styles ? 'stylesEnabled()' : 'false' }}">
+					<span class="block px-2.5 pb-1 text-[11px] font-semibold tracking-wide uppercase text-content-dimmed">{{ p__('heading', 'For this creation') }}</span>
+				</li>
+			{% endif %}
+
+			{% if plus_project %}
+				{# The project (lot 2 of « Projets »): its window, and a way back to none. #}
+				<li class="flex gap-1 items-center" x-init="$store.studioProject.fromAddress()">
+					<button type="button" class="menu-item" role="menuitem" @click="referenceMenuOpen = false; $store.studioProject.open()" data-testid="studio-plus-project">
+						<i class="text-base ti ti-folder" aria-hidden="true"></i>
+						<span class="flex flex-col min-w-0">
+							<span>{{ __('Project') }}</span>
+							<span class="text-xs truncate text-content-dimmed" x-text="$store.studioProject.id ? ($store.studioProject.path || $store.studioProject.name) : '{{ __('No project')|e('js') }}'"></span>
+						</span>
+					</button>
+					<template x-if="$store.studioProject.id">
+						<button type="button" class="flex justify-center items-center rounded-lg shrink-0 size-8 me-1 text-content-dimmed hover:bg-intermediate hover:text-content" @click="$store.studioProject.clear()" :aria-label="`{{ __('Remove :name')|e('js') }}`.replace(':name', $store.studioProject.name)" data-testid="studio-plus-project-clear">
+							<i class="ti ti-x"></i>
+						</button>
+					</template>
+				</li>
+
+				{% if plus_plan in ['imagine', 'video'] %}
+					{# « With the project's style » (lot 8 of « Projets »): shown once the project has a style. #}
+					<template x-if="$store.studioProject.style">
+						<li>
+							<button type="button" class="menu-item" role="menuitemcheckbox" :aria-checked="$store.studioProject.withStyle ? 'true' : 'false'" @click="$store.studioProject.withStyle = !$store.studioProject.withStyle" data-testid="studio-plus-project-style">
+								<i class="text-base ti ti-palette" aria-hidden="true"></i>
+								<span class="flex flex-col min-w-0">
+									<span>{{ __('Project style') }}</span>
+									<span class="text-xs truncate text-content-dimmed" x-text="`{{ (plus_plan == 'video' ? __('Colours and tone of « :name »') : __('Logo, colours and tone of « :name »'))|e('js') }}`.replace(':name', $store.studioProject.name)"></span>
+								</span>
+								<i class="ti ti-check ms-auto" x-show="$store.studioProject.withStyle"></i>
+							</button>
+						</li>
+					</template>
+				{% endif %}
+			{% endif %}
+
+			{% if plus_styles %}
+				{# A style: a rendering added to the prompt at send time; its window lists them all. #}
+				<template x-if="stylesEnabled()">
+					<li class="flex gap-1 items-center" x-init="fetchStyles()">
+						<button type="button" class="menu-item" role="menuitem" @click="referenceMenuOpen = false; openStyles('{{ plus_prefix }}styles')" data-testid="studio-plus-style">
+							<i class="text-base ti ti-brush" aria-hidden="true"></i>
+							<span class="flex flex-col min-w-0">
+								<span>{{ p__('label', 'Style') }}</span>
+								<span class="text-xs truncate text-content-dimmed" x-text="style ? styleLabel(style) : '{{ p__('option', 'None')|e('js') }}'"></span>
+							</span>
+						</button>
+						<template x-if="style">
+							<button type="button" class="flex justify-center items-center rounded-lg shrink-0 size-8 me-1 text-content-dimmed hover:bg-intermediate hover:text-content" @click="clearStyle()" :aria-label="`{{ __('Remove :name')|e('js') }}`.replace(':name', styleLabel(style))" data-testid="studio-plus-style-clear">
+								<i class="ti ti-x"></i>
+							</button>
+						</template>
+					</li>
+				</template>
+			{% endif %}
+		</ul>
+	</div>
+
+	{# A template that starts from a photo points at the « + » until one is added (15/10). Music has the templates
+	   mixin but no inputCount(): both are checked, the nudge is for the studios that count inputs. #}
+	<button type="button" class="flex justify-center items-center rounded-xl shrink-0 size-8 text-content-dimmed hover:bg-line-dimmed hover:text-content hover:border hover:border-line" @click="addReference()"
+		aria-haspopup="menu" :aria-expanded="referenceMenuOpen ? 'true' : 'false'" aria-label="{{ __('Add and choose') }}" x-tooltip.raw="{{ __('Add and choose') }}" data-testid="studio-plus-button"
+		:class="typeof inputsMissing === 'function' && typeof inputCount === 'function' && inputsMissing(inputCount()) > 0 && 'reference-nudge'">
+		<i class="text-2xl ti ti-plus"></i>
+	</button>
+</div>
