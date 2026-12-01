@@ -87,4 +87,50 @@ final class VisualStudioSharedProjectResourceTest extends TestCase
         self::assertSame(['id' => 'e1', 'source' => 'node-1', 'target' => 'node-1'], $resource['flow']['edges'][0]);
         self::assertSame([], $resource['metadata']);
     }
+
+    /**
+     * #449: a canvas now stores, for each creation, its author's id and the
+     * download route and name of its files. The name can hold a private work
+     * folder's name; none of it reaches the public link.
+     */
+    public function testTheDownloadRouteNameAndAuthorOfACreationStayPrivate(): void
+    {
+        [$user, $workspace] = Fixtures::userAndWorkspace();
+        $file = static fn (int $n) => [
+            'id' => 'file-' . $n,
+            'url' => 'https://cdn.example/' . $n . '.png',
+            'width' => 1024,
+            'height' => 768,
+            'download_url' => '/api/library/images/item-1/files/file-' . $n . '/content',
+            'download_name' => 'Dossier-client-secret_Affiche_2026-12-01_' . $n . '.png',
+        ];
+        $project = new VisualStudioProjectEntity($workspace, $user, 'Public Canvas', [
+            'nodes' => [[
+                'id' => 'node-1',
+                'type' => 'mediaNode',
+                'position' => ['x' => 0, 'y' => 0],
+                'data' => [
+                    'title' => 'Visuel',
+                    'output' => [
+                        'object' => 'image',
+                        'user' => ['id' => 'author-uuid'],
+                        'output_file' => $file(1),
+                        'output_files' => [$file(1), $file(2)],
+                    ],
+                ],
+            ]],
+            'edges' => [],
+        ]);
+
+        $resource = (new VisualStudioSharedProjectResource($project))->jsonSerialize();
+        $encoded = json_encode($resource, JSON_THROW_ON_ERROR);
+
+        foreach (['download', 'Dossier-client-secret', 'author-uuid', '/content', 'file-1', 'file-2'] as $private) {
+            self::assertStringNotContainsString($private, $encoded, "« {$private} » ne doit pas sortir.");
+        }
+        self::assertSame(
+            ['url' => 'https://cdn.example/1.png', 'width' => 1024, 'height' => 768],
+            $resource['flow']['nodes'][0]['data']['output']['output_file'],
+        );
+    }
 }
