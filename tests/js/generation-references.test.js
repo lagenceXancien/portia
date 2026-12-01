@@ -268,7 +268,9 @@ describe('which image models can take a library item as source', () => {
     it('routes listed library sources through their matching API upload fields', () => {
         const api = read('src/Presentation/RequestHandlers/Api/Ai/ImagesApi.php');
 
-        expect(api).toContain('resolveLibraryReferenceImages');
+        // #447: access checks first (no file read), then the files, once the reference order is checked.
+        expect(api).toContain('authorizedLibraryReferences');
+        expect(api).toContain('readLibraryReferences');
         expect(api).toContain("return 'media_' . $matches[1]");
         expect(api).toContain("'source_image_targets'");
         expect(api).toContain("'source_image_ids'");
