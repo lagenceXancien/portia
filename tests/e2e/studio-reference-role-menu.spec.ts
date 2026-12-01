@@ -280,8 +280,8 @@ test('Seedance 2.5: beside a video to edit the images are references, start and 
     if (shotsDir) {
         await page.locator('form:has([data-reference-card])').first().screenshot({ path: `${shotsDir}/role-video-to-edit-desktop-form.png` });
     }
-    // A click on a greyed role changes nothing.
-    await menu(1).locator('[data-reference-role-option="end"]').click();
+    // A click on a greyed role changes nothing (Playwright refuses an aria-disabled target: forced, as a pointer would).
+    await menu(1).locator('[data-reference-role-option="end"]').click({ force: true });
     expect(await imageFeet()).toEqual(['@Image1', 'Not sent']);
     await page.keyboard.press('Escape');
 
