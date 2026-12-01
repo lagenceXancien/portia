@@ -1322,12 +1322,16 @@ export function modelParamBindings() {
         /** One run. The model's own image count is not offered: a batch is the count (studio-batch.js). */
         runEstimate(params) {
             const model = this.adapter?.model;
-            const hasActivePricingMedia = input => (this.media?.[input.key]?.length || 0) > 0
+            // The video studio prices what leaves, the files moved to another zone included (#440).
+            const { media, frames } = typeof this.sentReferenceFiles === 'function'
+                ? this.sentReferenceFiles()
+                : { media: this.media, frames: this.frameItems?.length || 0 };
+            const hasActivePricingMedia = input => (media?.[input.key]?.length || 0) > 0
                 || Boolean(this.sourceVideoMatchesInput?.(input))
                 || Boolean(this.sourceAudioMatchesInput?.(input));
 
             return sourcePriced(model, this.workflow, Number(chosenPrice(model, params) ?? model?.estimation ?? 0), this.sourceSeconds, hasActivePricingMedia) * imageOutputCount(this.modelConfig())
-                + referenceExtra(model, this.media, this.frameItems?.length || 0, params);
+                + referenceExtra(model, media, frames, params);
         },
 
         /**
@@ -1591,6 +1595,11 @@ export function modelParamBindings() {
             return this.referenceSlots().length === 0 && kept
                 ? __('This model uses no reference: they are kept for another model.')
                 : '';
+        },
+
+        /** References moved to a zone of the same kind (#440): the video studio's, none elsewhere. */
+        referenceMovedNotices() {
+            return [];
         },
 
         /**
