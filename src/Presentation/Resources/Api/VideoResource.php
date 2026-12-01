@@ -8,13 +8,11 @@ use Ai\Domain\Entities\VideoEntity;
 use JsonSerializable;
 use Override;
 use Presentation\Resources\DateTimeResource;
-use Presentation\Security\AccessSerializationContext;
 
 class VideoResource implements JsonSerializable
 {
     use Traits\TwigResource;
     use Traits\SerializesResourceAccess;
-    use Traits\SerializesFavorite;
 
     public function __construct(private VideoEntity $video)
     {
@@ -35,7 +33,6 @@ class VideoResource implements JsonSerializable
             'is_temporary' => $v->isTemporary(),
             'expires_at' => new DateTimeResource($v->getExpiresAt()),
             'is_community' => $v->isSharedToCommunity(),
-            'is_favorite' => $this->isFavoriteForViewer($v),
             'title' => $v->getTitle(),
             'cost' => $v->getCost(),
             'created_at' => new DateTimeResource($v->getCreatedAt()),
@@ -49,10 +46,6 @@ class VideoResource implements JsonSerializable
             'preset' => $preset,
             'input_files' => new InputFilesResource($v),
             'output_file' => $v->getOutputFile() ? new FileResource($v->getOutputFile()) : null,
-            // No rank: the position of a video in its batch is not recorded.
-            'download_name' => $v->getOutputFile()
-                ? MediaDownloadName::of($v, $v->getOutputFile(), null, AccessSerializationContext::viewer())
-                : null,
             'cover_image' => $v->getCoverImage() ? new ImageFileResource($v->getCoverImage()) : null,
             'user' => new UserResource($v->getUser()),
             'meta' => LibraryItemMetaResourceFilter::publicMeta($v->getMeta()),

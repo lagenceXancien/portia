@@ -19,7 +19,6 @@ use Easy\Router\Attributes\Route;
 use Override;
 use Presentation\Resources\Api\ClassificationResource;
 use Presentation\Resources\Api\ConversationResource;
-use Presentation\Resources\Api\FavoritesPreload;
 use Presentation\Resources\Api\ImageResource;
 use Presentation\Resources\Api\IsolatedVoiceResource;
 use Presentation\Resources\Api\MemoryResource;
@@ -118,7 +117,7 @@ class SearchRequestHandler extends Api implements RequestHandlerInterface
 
         /** @var Iterator<int,AbstractLibraryItemEntity> $items */
         $items = $this->dispatcher->dispatch($cmd);
-        foreach (FavoritesPreload::page($items) as $item) {
+        foreach ($items as $item) {
             match (true) {
                 $item instanceof ImageEntity =>
                 $list->pushData(new ImageResource($item)),

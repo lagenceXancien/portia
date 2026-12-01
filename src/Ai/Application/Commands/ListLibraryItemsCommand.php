@@ -15,9 +15,6 @@ use Shared\Infrastructure\CommandBus\Attributes\Handler;
 #[Handler(ListLibraryItemsCommandHandler::class)]
 class ListLibraryItemsCommand extends CountLibraryItemsCommand
 {
-    /** Only what the requesting member starred (#451), still within what they can read here. */
-    public bool $favorites = false;
-
     public ?SortParameter $sortParameter = null;
     public ?SortDirection $sortDirection = SortDirection::DESC;
     public ?Id $cursor = null;

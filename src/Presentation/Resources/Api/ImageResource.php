@@ -8,13 +8,11 @@ use Ai\Domain\Entities\ImageEntity;
 use JsonSerializable;
 use Override;
 use Presentation\Resources\DateTimeResource;
-use Presentation\Security\AccessSerializationContext;
 
 class ImageResource implements JsonSerializable
 {
     use Traits\TwigResource;
     use Traits\SerializesResourceAccess;
-    use Traits\SerializesFavorite;
 
     public function __construct(private ImageEntity $image)
     {
@@ -26,13 +24,6 @@ class ImageResource implements JsonSerializable
         $i = $this->image;
         $preset = new GenerationPresetResource($i);
         $hidden = $preset->isRecipeHidden();
-        $viewer = AccessSerializationContext::viewer();
-        $outputs = $i->getOutputFiles();
-        // Only a batch has ranks: image 2 of 4 ends in _2, a single image has none.
-        $names = [];
-        foreach ($outputs as $index => $file) {
-            $names[$index] = MediaDownloadName::of($i, $file, count($outputs) > 1 ? $index + 1 : null, $viewer);
-        }
 
         return [
             'object' => 'image',
@@ -42,7 +33,6 @@ class ImageResource implements JsonSerializable
             'is_temporary' => $i->isTemporary(),
             'expires_at' => new DateTimeResource($i->getExpiresAt()),
             'is_community' => $i->isSharedToCommunity(),
-            'is_favorite' => $this->isFavoriteForViewer($i),
             'title' => $i->getTitle(),
             'cost' => $i->getCost(),
             'created_at' => new DateTimeResource($i->getCreatedAt()),
@@ -55,15 +45,8 @@ class ImageResource implements JsonSerializable
             ),
             'preset' => $preset,
             'input_files' => new InputFilesResource($i),
-            'output_file' => $i->getOutputFile()
-                ? new ImageFileResource($i->getOutputFile(), null, $names[0] ?? null)
-                : null,
-            'output_files' => array_map(
-                static fn ($file, int $index) => new ImageFileResource($file, null, $names[$index]),
-                $outputs,
-                array_keys($outputs),
-            ),
-            'download_name' => $names[0] ?? null,
+            'output_file' => $i->getOutputFile() ? new ImageFileResource($i->getOutputFile()) : null,
+            'output_files' => array_map(static fn ($file) => new ImageFileResource($file), $i->getOutputFiles()),
             'user' => new UserResource($i->getUser()),
             'meta' => LibraryItemMetaResourceFilter::publicMeta($i->getMeta()),
             ...$this->resourceAccessEnvelope($i),

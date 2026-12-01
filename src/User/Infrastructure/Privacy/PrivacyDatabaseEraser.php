@@ -63,7 +63,6 @@ final class PrivacyDatabaseEraser
         'learning_mastery_snapshots',
         'learning_memory_cards',
         'library_item',
-        'library_item_favorite',
         'mcp_connection',
         'mcp_connector',
         'microsoft_capability_control',
@@ -189,8 +188,6 @@ final class PrivacyDatabaseEraser
                         'editor_document_session',
                         'conversation_generation_run',
                         'federated_identity',
-                        // The subject's own stars (#451), in any workspace: the user row stays, no cascade drops them.
-                        'library_item_favorite',
                     ] as $table
                 ) {
                     if (!$this->tableHasColumns($table, ['user_id'])) {
