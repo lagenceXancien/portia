@@ -146,4 +146,21 @@ describe('Image Studio: « Edit » with a model used directly (#701)', () => {
         expect(body.getAll('source_image_ids[]')).toEqual(['gen-1', 'lib-9']);
         expect(body.getAll('source_image_file_ids[]')).toEqual(['file-2', 'file-9']);
     });
+
+    it('the project style logo beside it keeps the file ids paired, its own empty', async () => {
+        const studio = await mount();
+        Alpine.store('studioProject', { id: null, withStyle: true, style: { logo: 'logo-1' } });
+        try {
+            await editSecondOutput(studio, 'gpt-image-2');
+            studio.selectModel('reference-only');
+            await settle();
+
+            const body = await submit(studio);
+
+            expect(body.getAll('source_image_ids[]')).toEqual(['gen-1', 'logo-1']);
+            expect(body.getAll('source_image_file_ids[]')).toEqual(['file-2', '']);
+        } finally {
+            Alpine.store('studioProject', { id: null, withStyle: false });
+        }
+    });
 });
