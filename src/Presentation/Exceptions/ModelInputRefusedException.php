@@ -54,6 +54,9 @@ final class ModelInputRefusedException extends HttpException
             // Stability AI, SD Ultra: `source_image_id` (the Edit action).
             'SD Ultra cannot edit an existing image; attach it as a reference instead.'
                 => __('This model can’t edit an existing image. Attach it as a reference instead.'),
+            // OpenAI, xAI, Luma: an image to edit kept in another storage (#701).
+            'The image to edit cannot be read from storage; attach it as a reference instead.'
+                => __('This model can’t read the image to edit. Attach it as a reference instead.'),
             'The image strength must be between 0 and 1.'
                 => __('The image strength must be between 0 and 1.'),
             'The number of images requested exceeds the model’s limits.'

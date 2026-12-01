@@ -16,6 +16,7 @@ use Ai\Infrastructure\Services\CostCalculator;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderImageUpload;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderMediaFetcher;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderResponseReader;
+use Ai\Infrastructure\Services\ProviderNetwork\ProviderSourceImage;
 use Billing\Domain\Services\BillingService;
 use Billing\Domain\ValueObjects\CreditCount;
 use Doctrine\ORM\EntityManagerInterface;
@@ -67,6 +68,13 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
 
         if (!$params || !array_key_exists('prompt', $params)) {
             throw new DomainException('A prompt is required.');
+        }
+
+        // « Edit » (#701): the image to edit leads the source images, read
+        // and counted in the provider's limit before the credits are reserved.
+        $source = ProviderSourceImage::upload($this->cdn, $params);
+        if ($source !== null && is_array($params['images'] ?? [])) {
+            $params['images'] = [$source, ...array_values($params['images'] ?? [])];
         }
 
         $endpoint = '/v1/images/generations';

@@ -53999,6 +53999,9 @@ msgstr "Votre fichier est prêt. Il est joint à ce message et prêt à être t�
 msgid "This model can’t edit an existing image. Attach it as a reference instead."
 msgstr "Ce modèle ne sait pas modifier une image existante. Joignez-la plutôt comme référence."
 
+msgid "This model can’t read the image to edit. Attach it as a reference instead."
+msgstr "Ce modèle ne peut pas lire l’image à modifier. Joignez-la plutôt comme référence."
+
 msgid "The image strength must be between 0 and 1."
 msgstr "L’intensité de l’image doit être comprise entre 0 et 1."
 

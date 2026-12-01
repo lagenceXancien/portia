@@ -14,6 +14,7 @@ use Ai\Domain\ValueObjects\State;
 use Ai\Infrastructure\Services\AbstractBaseService;
 use Ai\Infrastructure\Services\CostCalculator;
 use Ai\Infrastructure\Services\InputMediaStore;
+use Ai\Infrastructure\Services\ProviderNetwork\ProviderSourceImage;
 use Billing\Domain\Services\BillingService;
 use Billing\Domain\ValueObjects\CreditCount;
 use Doctrine\ORM\EntityManagerInterface;
@@ -36,6 +37,9 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 
 class ImageService extends AbstractBaseService implements ImageServiceInterface
 {
+    /** OpenAI docs: « For GPT image models, you can provide up to 16 images » (read 2026-12-01). */
+    private const MAX_INPUT_IMAGES = 16;
+
     public function __construct(
         private Client $client,
         private CostCalculator $calc,
@@ -67,6 +71,18 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
 
         if (!$params || !array_key_exists('prompt', $params)) {
             throw new DomainException('A prompt is required.');
+        }
+
+        // « Edit » (#701): the image to edit goes first of the `image[]`
+        // parts; checked before the credits are reserved.
+        $sourceKey = ProviderSourceImage::objectKey($params);
+        $uploadCount = isset($params['images']) && is_array($params['images'])
+            ? count($params['images'])
+            : 0;
+        if ($uploadCount + ($sourceKey !== null ? 1 : 0) > self::MAX_INPUT_IMAGES) {
+            throw new DomainException(
+                'OpenAI accepts at most ' . self::MAX_INPUT_IMAGES . ' reference images.',
+            );
         }
 
         $estimate = $this->calc->estimate($model, CostCalculator::OUTPUT);
@@ -102,6 +118,12 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
         // A file the provider cannot take, or a storage read that fails, is
         // a failure like the request itself: the reservation goes back.
         try {
+            if ($sourceKey !== null) {
+                $source = $this->cdn->readStream($sourceKey);
+                $resources[] = $source;
+                $data['image[]'][] = $source;
+            }
+
             if (
                 isset($params['images'])
                 && is_array($params['images'])
@@ -120,13 +142,15 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
                     $resource = $this->cdn->readStream($key);
                     $resources[] = $resource;
 
-                    $data['image[]'] = $resource;
+                    // One `image[]` part per reference: a plain key would keep
+                    // only the last image.
+                    $data['image[]'][] = $resource;
                 }
+            }
 
-                if (count($resources) > 0) {
-                    $endpoint = '/v1/images/edits';
-                    $headers['Content-Type'] = 'multipart/form-data';
-                }
+            if (count($resources) > 0) {
+                $endpoint = '/v1/images/edits';
+                $headers['Content-Type'] = 'multipart/form-data';
             }
 
             // The image comes back in one block, once it is drawn.
