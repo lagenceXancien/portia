@@ -79,6 +79,47 @@ final class PrivacyErasureClassificationTest extends TestCase
         self::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM brand_new_feature'));
     }
 
+    /**
+     * #451: the personal stars carry a workspace_id. Built here by the real SQLite migration, the table
+     * is classified, and an erasure removes the subject's own stars wherever they are, and every star
+     * left in the workspaces the subject owns; the stars of others elsewhere are not touched.
+     */
+    public function testTheStarsOfTheSubjectAndOfTheirWorkspacesAreErased(): void
+    {
+        require_once dirname(__DIR__, 3) . '/migrations/sqlite/Version47160.php';
+        $migration = new \Migrations\Sqlite\Version47160($this->connection, new \Psr\Log\NullLogger());
+        $migration->up(new \Doctrine\DBAL\Schema\Schema());
+        foreach ($migration->getSql() as $query) {
+            $this->connection->executeStatement($query->getStatement());
+        }
+        self::assertSame([], $this->eraser()->unclassifiedWorkspaceTables());
+
+        [$subject, $other] = [Uuid::uuid7()->getBytes(), Uuid::uuid7()->getBytes()];
+        [$own, $elsewhere] = [Uuid::uuid7()->getBytes(), Uuid::uuid7()->getBytes()];
+        $binary = array_fill(0, 4, \Doctrine\DBAL\ParameterType::BINARY);
+        $this->connection->executeStatement('INSERT INTO workspace (id, owner_id) VALUES (?, ?)', [$own, $subject], $binary);
+        $this->connection->executeStatement('INSERT INTO workspace (id, owner_id) VALUES (?, ?)', [$elsewhere, $other], $binary);
+        $star = function (string $name, string $user, string $workspace) use ($binary): void {
+            $this->connection->executeStatement(
+                'INSERT INTO library_item_favorite (id, user_id, library_item_id, workspace_id, created_at)'
+                . " VALUES (?, ?, ?, ?, '2026-11-27 10:00:00')",
+                [$name, $user, Uuid::uuid7()->getBytes(), $workspace],
+                $binary
+            );
+        };
+        $star('subject at home', $subject, $own);
+        $star('subject elsewhere', $subject, $elsewhere);
+        $star('other in the subject\'s workspace', $other, $own);
+        $star('other elsewhere', $other, $elsewhere);
+
+        $this->eraser()->deletePrivateData(Uuid::uuid7()->toString(), $subject);
+
+        self::assertSame(
+            ['other elsewhere'],
+            $this->connection->fetchFirstColumn('SELECT id FROM library_item_favorite')
+        );
+    }
+
     private function eraser(): PrivacyDatabaseEraser
     {
         $entityManager = $this->createMock(EntityManagerInterface::class);
