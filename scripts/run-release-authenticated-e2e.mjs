@@ -49,8 +49,7 @@ try {
   // Edit tool (Kling O1 Pro beside Seedance 2.5, #444); FLUX 3 (ten references) and Ideogram 4.5 (one) for
   // studio-keep-references (#696). Both rank after Nano Banana Pro, which stays the Image studio's first
   // model (FLUX Kontext would sort before it and change what the other studio specs open on).
-  // FLUX 3 is also the second image model a Remix can be seen to bring back when the Studio stands on
-  // another one (#441). Their keys are dummies and no test lets them call out.
+  // Their keys are dummies and no test lets them call out.
   if (process.env.AVATAWORK_E2E_SHOWCASE === '1') {
     const fal = registry.directory.find(service => service.key === 'falai');
     for (const key of [

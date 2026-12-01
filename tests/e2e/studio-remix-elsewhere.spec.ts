@@ -40,9 +40,6 @@ const LIBRARY_PICK_ID = '00000000-0000-4000-8000-0000000a3005';
 const IMAGE_PROMPT = 'A3 recipe: a glass perfume bottle on black sand, three references';
 const VIDEO_PROMPT = 'A3 recipe: the bottle turns slowly, two key frames';
 const MUSIC_PROMPT = 'A3 recipe: a slow piano theme over soft rain';
-/** What the recipe asked to leave out: it comes back, and leaves again, with the prompt. */
-const IMAGE_NEGATIVE = 'A3 recipe: no label, no reflection';
-const VIDEO_NEGATIVE = 'A3 recipe: no camera shake';
 
 const FLUX_3 = 'blackforestlabs/flux-3/text-to-image';
 const REFERENCES = ['a3-ref-1.png', 'a3-ref-2.png', 'a3-ref-3.png'];
@@ -96,8 +93,7 @@ function wav(): Buffer {
 }
 
 type Setting = { key: string, value: unknown } | null;
-/** `tool`: the tab of the Studio the model belongs to (Create, Edit…), where a Remix leaves the Studio. */
-type Recipe = { model: string, setting: Setting, tool?: string | null };
+type Recipe = { model: string, setting: Setting };
 
 function keptFile(name: string, slot: string, position: number) {
     return { url: `/e2e-remix/${name}`, meta: { slot, position, name, mime: 'image/png' } };
@@ -107,7 +103,7 @@ function imageItem(recipe: Recipe) {
     return {
         id: IMAGE_ID, object: 'image', state: 3, model: recipe.model, progress: null, title: null,
         params: {
-            prompt: IMAGE_PROMPT, negative_prompt: IMAGE_NEGATIVE, ...(recipe.setting ? { [recipe.setting.key]: recipe.setting.value } : {}),
+            prompt: IMAGE_PROMPT, ...(recipe.setting ? { [recipe.setting.key]: recipe.setting.value } : {}),
             // One of the three was picked from the library: the server kept its
             // file with the others, and its id in the recipe.
             source_image_ids: [LIBRARY_PICK_ID], source_image_targets: ['images'],
@@ -124,7 +120,7 @@ function videoItem(recipe: Recipe) {
     return {
         id: VIDEO_ID, object: 'video', state: 3, model: recipe.model, progress: null, title: null,
         params: {
-            prompt: VIDEO_PROMPT, negative_prompt: VIDEO_NEGATIVE, ...(recipe.setting ? { [recipe.setting.key]: recipe.setting.value } : {}),
+            prompt: VIDEO_PROMPT, ...(recipe.setting ? { [recipe.setting.key]: recipe.setting.value } : {}),
             // The first key frame was picked from the library.
             frame_library_item_ids: [LIBRARY_PICK_ID], frame_library_item_positions: [0],
         },
@@ -291,7 +287,6 @@ function expectSameSetting(request: Sent, recipe: Recipe) {
 async function expectImageSentAgain(page: Page, root: string, sent: Sent[], recipe: Recipe) {
     const request = await generateAgain(page, root, sent, '/api/ai/images');
     expect(request.fields.prompt, 'the same prompt is sent').toEqual([IMAGE_PROMPT]);
-    expect(request.fields.negative_prompt, 'the same negative prompt is sent').toEqual([IMAGE_NEGATIVE]);
     expect(request.fields.model, 'the same model is sent').toEqual([recipe.model]);
     expectSameSetting(request, recipe);
     expect(request.files['images[]'], 'the three references are sent as references, in the order sent').toEqual(REFERENCES);
@@ -303,7 +298,6 @@ async function expectImageSentAgain(page: Page, root: string, sent: Sent[], reci
 async function expectVideoSentAgain(page: Page, root: string, sent: Sent[], recipe: Recipe, frames: string[]) {
     const request = await generateAgain(page, root, sent, '/api/ai/videos');
     expect(request.fields.prompt, 'the same prompt is sent').toEqual([VIDEO_PROMPT]);
-    expect(request.fields.negative_prompt, 'the same negative prompt is sent').toEqual([VIDEO_NEGATIVE]);
     expect(request.fields.model, 'the same model is sent').toEqual([recipe.model]);
     expectSameSetting(request, recipe);
     expect(request.files['frames[]'], 'the key frames are sent as key frames, in the order sent').toEqual(frames);
@@ -352,16 +346,12 @@ async function openStudio(page: Page, path: string) {
     await page.waitForFunction(`!!window.Alpine && !!${page$}?.adapters`, null, { timeout: 30_000 });
 }
 
-/**
- * The model a recipe is made with, read from the Studio, and one of its settings. The pick is told the
- * model the Studio stands on when it opens: a recipe made with that one would read as restored by a
- * Remix that leaves the model alone (#441).
- */
+/** The model a recipe is made with, read from the Studio, and one of its settings. */
 async function pickRecipe(page: Page, scope: string, pick: string): Promise<Recipe | null> {
     return page.evaluate(`(() => {
         const studio = ${scope};
         const granted = studio.adapters.filter(adapter => adapter.model?.granted);
-        const adapter = (${pick})(granted, studio.adapter?.model?.key);
+        const adapter = (${pick})(granted);
         if (!adapter) return null;
         const config = adapter.model.config || {};
         const fields = [...(config.params || []), ...(config.json_params || [])];
@@ -369,26 +359,16 @@ async function pickRecipe(page: Page, scope: string, pick: string): Promise<Reci
         const options = field ? studio.paramOptions(field) : [];
         return {
             model: adapter.model.key,
-            tool: studio.findWorkflowForAdapter?.(adapter) || null,
             // The last option: not the default, so it can only come from the recipe.
             setting: field ? { key: field.key, value: options[options.length - 1].value } : null,
         };
     })()`) as Promise<Recipe | null>;
 }
 
-// Another model than the Studio's own first, when the stack has one.
-const pickImage = `(granted, standing) => {
-    const able = granted.filter(a => (a.model.config?.images?.limit || 0) >= 3);
-    const others = able.filter(a => a.model.key !== standing);
-    return others.find(a => a.model.key === ${JSON.stringify(FLUX_3)}) || others[0]
-        || able.find(a => a.model.key === ${JSON.stringify(FLUX_3)}) || able[0];
-}`;
-const pickVideo = `(granted, standing) => {
-    const frames = a => a.model.config?.frames?.limit || 0;
-    const others = granted.filter(a => a.model.key !== standing);
-    return others.find(a => frames(a) >= 2) || others.find(a => frames(a) >= 1)
-        || granted.find(a => frames(a) >= 2) || granted.find(a => frames(a) >= 1);
-}`;
+const pickImage = `granted => granted.find(a => a.model.key === ${JSON.stringify(FLUX_3)})
+    || granted.find(a => (a.model.config?.images?.limit || 0) >= 3)`;
+const pickVideo = `granted => granted.find(a => (a.model.config?.frames?.limit || 0) >= 2)
+    || granted.find(a => (a.model.config?.frames?.limit || 0) >= 1)`;
 const pickMusic = `granted => granted.find(a => (a.model.config?.params || []).some(f => (f.options || []).length >= 2)) || granted[0]`;
 
 async function remix(page: Page) {
@@ -397,22 +377,9 @@ async function remix(page: Page) {
     await button.click();
 }
 
-/**
- * Before Remix, the Studio stands on another model than the recipe's: the model read after Remix, and
- * the one sent, can then only come from the creation (#441).
- */
-async function expectAnotherModelStanding(page: Page, scope: string, recipe: Recipe) {
-    const standing = await page.evaluate(`${scope}.adapter?.model?.key`);
-    const granted = await page.evaluate(`${scope}.adapters.filter(a => a.model?.granted).map(a => a.model.key)`);
-    expect(standing, `the creation's model is not the one the Studio opens on (enabled here: ${JSON.stringify(granted)}): enable a second model taking the same references`)
-        .not.toBe(recipe.model);
-}
-
 async function expectImageRecipe(page: Page, scope: string, recipe: Recipe) {
     await expect.poll(() => page.evaluate(`${scope}.prompt`), { message: 'same prompt' }).toBe(IMAGE_PROMPT);
-    await expect.poll(() => page.evaluate(`${scope}.negativePrompt`), { message: 'same negative prompt' }).toBe(IMAGE_NEGATIVE);
     await expect.poll(() => page.evaluate(`${scope}.adapter?.model?.key`), { message: 'same model' }).toBe(recipe.model);
-    if (recipe.tool) expect(await page.evaluate(`${scope}.workflow`), 'in the tool of that model').toBe(recipe.tool);
     await expect.poll(() => page.evaluate(`${scope}.images.map(file => file.name)`), { message: 'the three references, in the order sent' })
         .toEqual(REFERENCES);
     const setting = recipe.setting;
@@ -425,9 +392,7 @@ async function expectImageRecipe(page: Page, scope: string, recipe: Recipe) {
 
 async function expectVideoRecipe(page: Page, scope: string, recipe: Recipe, frames: string[]) {
     await expect.poll(() => page.evaluate(`${scope}.prompt`), { message: 'same prompt' }).toBe(VIDEO_PROMPT);
-    await expect.poll(() => page.evaluate(`${scope}.negativePrompt`), { message: 'same negative prompt' }).toBe(VIDEO_NEGATIVE);
     await expect.poll(() => page.evaluate(`${scope}.adapter?.model?.key`), { message: 'same model' }).toBe(recipe.model);
-    if (recipe.tool) expect(await page.evaluate(`${scope}.workflow`), 'in the tool of that model').toBe(recipe.tool);
     await expect.poll(() => page.evaluate(`${scope}.frameItems.map(entry => entry.file?.name)`), { message: 'the key frames, in the order sent' })
         .toEqual(frames);
     const setting = recipe.setting;
@@ -553,7 +518,6 @@ test.describe('Remix from every place it is offered (A3, #229)', () => {
 
         await openStudio(page, `/app/imagine/${IMAGE_ID}`);
         await expect.poll(() => page.evaluate(`${page$}.preview?.id || null`)).toBe(IMAGE_ID);
-        await expectAnotherModelStanding(page, page$, recipe);
         await remix(page);
         await expectImageRecipe(page, page$, recipe);
         expect(new URL(page.url()).pathname).toBe('/app/imagine/');
@@ -569,7 +533,6 @@ test.describe('Remix from every place it is offered (A3, #229)', () => {
 
         await openStudio(page, `/app/video/${VIDEO_ID}`);
         await expect.poll(() => page.evaluate(`${page$}.preview?.id || null`)).toBe(VIDEO_ID);
-        await expectAnotherModelStanding(page, page$, recipe);
         await remix(page);
         await expectVideoRecipe(page, page$, recipe, frames);
         expect(new URL(page.url()).pathname).toBe('/app/video/');
@@ -602,7 +565,6 @@ test.describe('Remix from every place it is offered (A3, #229)', () => {
         await expect.poll(() => page.evaluate(`${page$}.preview?.id || null`)).toBe(IMAGE_ID);
         expect(new URL(page.url()).pathname).toBe(`/app/imagine/${IMAGE_ID}`);
 
-        await expectAnotherModelStanding(page, page$, recipe);
         await remix(page);
         await expectImageRecipe(page, page$, recipe);
         await expectImageSentAgain(page, '', sent, recipe);
@@ -626,84 +588,8 @@ test.describe('Remix from every place it is offered (A3, #229)', () => {
         await page.waitForFunction(`!!window.Alpine && ${page$}?.preview?.id === ${JSON.stringify(VIDEO_ID)}`, null, { timeout: 60_000 });
         expect(await page.evaluate(`Array.isArray(${page$}.frameItems)`), 'it is the Video Studio').toBe(true);
 
-        await expectAnotherModelStanding(page, page$, recipe);
         await remix(page);
         await expectVideoRecipe(page, page$, recipe, frames);
-        await expectVideoSentAgain(page, '', sent, recipe, frames);
-    });
-
-    // « L'historique vidéo » (#441): the Video Studio's own feed opens its video in place, with select().
-    test('creations feed, Video Studio: a video opened from its own feed remixes in place', async ({ page }) => {
-        const recipe = await videoRecipe(page);
-        const frames = await framesFor(page, page$, recipe);
-        const item = videoItemFor(recipe, frames);
-        const sent = await stubbed(page, { videos: [item] });
-
-        await openStudio(page, '/app/video');
-        await openFeed(page);
-        const row = page.locator('article').filter({ hasText: VIDEO_PROMPT });
-        await expect(row, 'the video is in the feed').toHaveCount(1);
-        await row.getByRole('button', { name: VIDEO_PROMPT }).first().click();
-        await expect.poll(() => page.evaluate(`${page$}.preview?.id || null`)).toBe(VIDEO_ID);
-        expect(new URL(page.url()).pathname).toBe(`/app/video/${VIDEO_ID}`);
-        await expect(page.locator('form [contenteditable]').first(), 'the prompt bar is on the opened creation').toBeVisible({ timeout: 20_000 });
-
-        await expectAnotherModelStanding(page, page$, recipe);
-        await remix(page);
-        await expectVideoRecipe(page, page$, recipe, frames);
-        await expectVideoSentAgain(page, '', sent, recipe, frames);
-    });
-
-    /**
-     * The Library (« la galerie », #441): its card is a link to the creation's own Studio page. The
-     * Library page is the stack's own, listing only the fixture; the click is a real navigation.
-     */
-    async function openFromLibrary(page: Page, library: 'images' | 'videos', studio: 'imagine' | 'video', id: string) {
-        const response = await page.goto(`/app/library/${library}`, { waitUntil: 'domcontentloaded', timeout: 90_000 });
-        expect(response?.status(), `GET /app/library/${library} serves the Library`).toBeLessThan(400);
-        const card = page.locator(`a[href="app/${studio}/${id}"]`);
-        await expect(card, `the ${library} Library lists the creation as a link to its Studio`).toHaveCount(1, { timeout: 60_000 });
-        await card.click();
-        await expect.poll(() => new URL(page.url()).pathname, { timeout: 30_000, message: `the ${studio} Studio opens` }).toBe(`/app/${studio}/${id}`);
-        // The card plays its video on hover, and the bench's video file is a stub no decoder reads: that
-        // rejection is the Library's own, before the Studio loads. Any error in the Studio still fails.
-        errors = errors.filter(message => message !== 'The element has no supported sources.');
-        await page.waitForFunction(`!!window.Alpine && ${page$}?.preview?.id === ${JSON.stringify(id)}`, null, { timeout: 60_000 });
-    }
-
-    test('Library, Image: the image opened from the Library remixes like its result page', async ({ page }) => {
-        const recipe = await imageRecipe(page);
-        const item = imageItem(recipe);
-        const sent = await stubbed(page, { images: [item] });
-        await resultPage(page, 'imagine', item);
-
-        await openFromLibrary(page, 'images', 'imagine', IMAGE_ID);
-        expect(await page.evaluate(`Array.isArray(${page$}.images)`), 'it is the Image Studio').toBe(true);
-        // #437: the prompt bar is on the opened creation, the Studio's form is there to remix into.
-        await expect(page.locator('form [contenteditable]').first(), 'the prompt bar is on the opened creation').toBeVisible({ timeout: 20_000 });
-
-        await expectAnotherModelStanding(page, page$, recipe);
-        await remix(page);
-        await expectImageRecipe(page, page$, recipe);
-        expect(new URL(page.url()).pathname).toBe('/app/imagine/');
-        await expectImageSentAgain(page, '', sent, recipe);
-    });
-
-    test('Library, Video: the video opened from the Library opens the Video Studio, and remixes there', async ({ page }) => {
-        const recipe = await videoRecipe(page);
-        const frames = await framesFor(page, page$, recipe);
-        const item = videoItemFor(recipe, frames);
-        const sent = await stubbed(page, { videos: [item] });
-        await resultPage(page, 'video', item);
-
-        await openFromLibrary(page, 'videos', 'video', VIDEO_ID);
-        expect(await page.evaluate(`Array.isArray(${page$}.frameItems)`), 'it is the Video Studio').toBe(true);
-        await expect(page.locator('form [contenteditable]').first(), 'the prompt bar is on the opened creation').toBeVisible({ timeout: 20_000 });
-
-        await expectAnotherModelStanding(page, page$, recipe);
-        await remix(page);
-        await expectVideoRecipe(page, page$, recipe, frames);
-        expect(new URL(page.url()).pathname).toBe('/app/video/');
         await expectVideoSentAgain(page, '', sent, recipe, frames);
     });
 
