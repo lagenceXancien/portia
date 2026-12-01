@@ -89,16 +89,6 @@
 			</template>
 			{% endif %}
 
-			{# #451: the member's own star (creation-favorites.js). #}
-			<template x-if="canFavorite(menu)">
-				<li>
-					<button type="button" class="menu-item" data-testid="creation-menu-favorite" @click="const target = menu; closeMenu(); toggleFavorite(target)">
-						<i class="ti" :class="menu.is_favorite ? 'ti-star-filled' : 'ti-star'"></i>
-						<span x-text="menu.is_favorite ? '{{ p__('button', 'Remove from favorites')|e('js') }}' : '{{ p__('button', 'Add to favorites')|e('js') }}'"></span>
-					</button>
-				</li>
-			</template>
-
 			<li>
 				<button type="button" class="menu-item" @click="share(menu)">
 					<i class="ti ti-share-2"></i>

@@ -77,15 +77,7 @@ final class StudioSettingsPaneRemovedTemplateTest extends TestCase
     {
         $html = $this->twig()->render('snippets/head/studio.twig', ['brainstorm_module' => false]);
 
-        // The member's star on the open creation (#451) is the one button the bar carries.
-        $withoutStar = preg_replace(
-            '#<template x-if="item && !activeTab && canFavorite\(item\)[^"]*">.*?</template>#s',
-            '',
-            $html
-        );
-
-        self::assertStringContainsString('data-testid="creation-favorite-head"', $html);
-        self::assertStringNotContainsString('<button', (string) $withoutStar);
+        self::assertStringNotContainsString('<button', $html);
     }
 
     public function testTheBarOpensTheRestOfTheSettingsThroughALabelledChip(): void

@@ -2,7 +2,6 @@
 
 import api from './api';
 import { noticeGenerationEnd } from './generation-notice';
-import { creationFavorites } from './creation-favorites';
 import { imageOutputFiles } from './image-outputs';
 
 /** The studio each kind of creation opens in. */
@@ -30,9 +29,6 @@ const CREATION_STUDIOS = { images: 'imagine', videos: 'video', compositions: 'co
  * params the admin left free.
  */
 export const toolTemplates = {
-    // The member's own stars on creations, and the feed's « Favorites only » (#451).
-    ...creationFavorites,
-
     // The first few templates, rendered server-side for the shelf.
     shelf: [],
 
@@ -585,7 +581,7 @@ export const toolTemplates = {
 
             const project = this.creationsProject();
 
-            return [`/library/${this.creationsKind}`, { ...(query ? { query } : {}), ...(project ? { work_folder: project } : {}), ...(this.creationsFavoritesOnly ? { favorite: 1 } : {}) }];
+            return [`/library/${this.creationsKind}`, { ...(query ? { query } : {}), ...(project ? { work_folder: project } : {}) }];
         }
 
         return [`/community/${this._itemType}`, {}];

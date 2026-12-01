@@ -13,7 +13,6 @@ class ImageResource implements JsonSerializable
 {
     use Traits\TwigResource;
     use Traits\SerializesResourceAccess;
-    use Traits\SerializesFavorite;
 
     public function __construct(private ImageEntity $image)
     {
@@ -34,7 +33,6 @@ class ImageResource implements JsonSerializable
             'is_temporary' => $i->isTemporary(),
             'expires_at' => new DateTimeResource($i->getExpiresAt()),
             'is_community' => $i->isSharedToCommunity(),
-            'is_favorite' => $this->isFavoriteForViewer($i),
             'title' => $i->getTitle(),
             'cost' => $i->getCost(),
             'created_at' => new DateTimeResource($i->getCreatedAt()),

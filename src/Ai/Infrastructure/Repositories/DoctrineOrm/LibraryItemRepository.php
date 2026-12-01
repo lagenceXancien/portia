@@ -17,7 +17,6 @@ use Ai\Domain\Entities\MessageEntity;
 use Ai\Domain\Entities\SpeechEntity;
 use Ai\Domain\Entities\TranscriptionEntity;
 use Ai\Domain\Entities\VideoEntity;
-use Ai\Domain\Entities\LibraryItemFavoriteEntity;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
 use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
 use Ai\Domain\ValueObjects\ExternalId;
@@ -207,23 +206,6 @@ class LibraryItemRepository extends AbstractRepository implements
         return $this->filter(static function (QueryBuilder $qb) {
             $qb->andWhere(self::ALIAS . '.isPinned = :isPinned')
                 ->setParameter(':isPinned', true, Types::BOOLEAN);
-        });
-    }
-
-    #[Override]
-    public function filterByFavoriteOf(Id|UserEntity $user, Id|WorkspaceEntity $workspace): static
-    {
-        $userId = $user instanceof UserEntity ? $user->getId() : $user;
-        $workspaceId = $workspace instanceof WorkspaceEntity ? $workspace->getId() : $workspace;
-
-        return $this->filter(static function (QueryBuilder $qb) use ($userId, $workspaceId) {
-            $qb->andWhere(
-                'EXISTS (SELECT 1 FROM ' . LibraryItemFavoriteEntity::class . ' favorite'
-                . ' WHERE favorite.libraryItem = ' . self::ALIAS
-                . ' AND favorite.user = :favoriteUser AND favorite.workspace = :favoriteWorkspace)'
-            )
-                ->setParameter(':favoriteUser', $userId->getValue()->getBytes(), Types::BINARY)
-                ->setParameter(':favoriteWorkspace', $workspaceId->getValue()->getBytes(), Types::BINARY);
         });
     }
 

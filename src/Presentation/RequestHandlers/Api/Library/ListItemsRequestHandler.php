@@ -28,7 +28,6 @@ use Presentation\Resources\Api\ClassificationResource;
 use Presentation\Resources\Api\CompositionResource;
 use Presentation\Resources\Api\ConversationSummaryResource;
 use Presentation\Resources\Api\DocumentResource;
-use Presentation\Resources\Api\FavoritesPreload;
 use Presentation\Resources\Api\ImageResource;
 use Presentation\Resources\Api\IsolatedVoiceResource;
 use Presentation\Resources\Api\MemoryResource;
@@ -97,11 +96,6 @@ class ListItemsRequestHandler extends LibraryApi implements
         // however old they are.
         if (property_exists($params, 'pinned') && filter_var($params->pinned, FILTER_VALIDATE_BOOL)) {
             $cmd->pinned = true;
-        }
-
-        // The Studios' « Favorites only »: this member's own stars.
-        if (property_exists($params, 'favorite') && filter_var($params->favorite, FILTER_VALIDATE_BOOL)) {
-            $cmd->favorites = true;
         }
 
         if (property_exists($params, 'model')) {
@@ -178,7 +172,7 @@ class ListItemsRequestHandler extends LibraryApi implements
         }
 
         $res = new ListResource();
-        foreach (FavoritesPreload::page($items) as $item) {
+        foreach ($items as $item) {
             match (true) {
                 $item instanceof ImageEntity =>
                 $res->pushData(new ImageResource($item)),
