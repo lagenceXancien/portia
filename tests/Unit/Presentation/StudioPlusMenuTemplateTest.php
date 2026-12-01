@@ -40,9 +40,10 @@ final class StudioPlusMenuTemplateTest extends TestCase
         self::assertStringNotContainsString('data-testid="studio-project-chip"', $html);
         self::assertStringNotContainsString('data-testid="studio-style-chip"', $html);
         self::assertStringNotContainsString("openParam === 'style'", $html);
-        // The pile and the file fields stay.
+        // The references and the file fields stay: the references are the row of cards since #450 (the pile is gone).
         self::assertStringContainsString('reference-input-${slot.key}', $html);
-        self::assertStringContainsString('attachmentsExpanded = true', $html);
+        self::assertSame(1, substr_count($html, 'data-reference-cards'));
+        self::assertStringContainsString('x-for="entry in referenceItems()"', $html);
 
         // The row wraps from sm up and scrolls on a phone (main, #439); the long labels end in an ellipsis.
         self::assertMatchesRegularExpression('/<div class="flex flex-wrap gap-1 items-center min-w-0 grow max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:\[scrollbar-width:none\] max-sm:\[&>\*\]:shrink-0"/', $html);
