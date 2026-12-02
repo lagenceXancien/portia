@@ -286,6 +286,53 @@ $restricted->setContent(new \Ai\Domain\ValueObjects\Content('Version soumise à 
 $restricted->addMeta('agent_privacy_review', ['required' => true, 'reason' => 'local_test_fixture', 'subject_digests' => []]);
 $entityManager->persist($restricted); $entityManager->flush();
 
+// Showcase: a finished batch of two images and a finished video, their files
+// on the bench's own storage, so a download button can be clicked without any
+// generation (#449, studio-download-names).
+if ($showcase) {
+    $cdn = $container->get(\Shared\Infrastructure\FileSystem\CdnInterface::class);
+    $store = static function (string $extension, string $bytes) use ($cdn, $workspace, $user): array {
+        $key = $cdn->generatePath($extension, $workspace, $user);
+        $cdn->write($key, $bytes);
+
+        return [
+            new \File\Domain\ValueObjects\Storage($cdn->getAdapterLookupKey()),
+            new \File\Domain\ValueObjects\ObjectKey($key),
+            new \File\Domain\ValueObjects\Url((string) $cdn->getUrl($key)),
+            new \File\Domain\ValueObjects\Size(strlen($bytes)),
+        ];
+    };
+    // 1×1 PNG.
+    $png = (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+    $batch = new \Ai\Domain\Entities\ImageEntity($workspace, $user, new \Ai\Domain\ValueObjects\Model('fal-ai/nano-banana-pro'));
+    $batch->setTitle(new \Ai\Domain\ValueObjects\Title('Affiche du banc'));
+    $batch->setRequestParams(\Ai\Domain\ValueObjects\RequestParams::fromArray(['prompt' => 'Une affiche pour le banc']));
+    foreach ([0, 1] as $index) {
+        $file = new \File\Domain\Entities\ImageFileEntity(
+            ...$store('png', $png),
+            ...[
+                new \File\Domain\ValueObjects\Width(1),
+                new \File\Domain\ValueObjects\Height(1),
+                new \File\Domain\ValueObjects\BlurHash('LEHV6nWB2yk8pyo0adR*.7kCMdnj'),
+            ],
+        );
+        $file->addMeta('output_index', $index);
+        $batch->addOutputFile($file);
+    }
+    $batch->setState(\Ai\Domain\ValueObjects\State::COMPLETED);
+    $entityManager->persist($batch);
+
+    $clip = new \Ai\Domain\Entities\VideoEntity($workspace, $user, new \Ai\Domain\ValueObjects\Model('bytedance/seedance-2.5'));
+    $clip->setTitle(new \Ai\Domain\ValueObjects\Title('Chien du banc'));
+    $clip->setRequestParams(\Ai\Domain\ValueObjects\RequestParams::fromArray(['prompt' => 'Un chien sur la plage']));
+    $clip->setOutputFile(new \File\Domain\Entities\FileEntity(
+        ...$store('webm', (string) file_get_contents($root . '/tests/Fixtures/media/clip.webm')),
+    ));
+    $clip->setState(\Ai\Domain\ValueObjects\State::COMPLETED);
+    $entityManager->persist($clip);
+    $entityManager->flush();
+}
+
 // Disposable schema fixture, not evidence of a provider capability or tariff.
 // Its synthetic model has no real provider; the test container replaces AgentsClient.
 $modelProfile = ['qualified' => true, 'environment' => ['type' => 'none'], 'tools' => [],

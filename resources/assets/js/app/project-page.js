@@ -119,7 +119,9 @@ export function filedCard(item) {
     // A video without its cover shows its first frame.
     video: item.object === 'video' && !image ? (item.output_file?.url || null) : null,
     length: item.object === 'video' ? clipLength(item.params?.duration) : '',
-    file: item.output_file?.url || null,
+    // A creation downloads through the route that names it (#449); anything else from where it is stored.
+    file: item.output_file?.download_url || item.output_file?.url || null,
+    downloadName: item.output_file?.download_url ? (item.output_file.download_name || '') : null,
     href: page ? `/app/${page}/${item.id}` : '/app/library',
     at: stamp(item.updated_at || item.created_at),
     movable: true,
@@ -552,7 +554,7 @@ export const projectPage = () => ({
     files.forEach((card) => {
       const link = document.createElement('a');
       link.href = card.file;
-      link.download = card.title;
+      link.download = card.downloadName ?? card.title;
       document.body.appendChild(link);
       link.click();
       link.remove();

@@ -289,11 +289,19 @@ export const toolTemplates = {
         const list = feed.some(c => c.id === item.id) ? feed : [item];
 
         window.preview?.open({
-            items: list.map(c => ({
-                src: (c.id === item.id ? item : c).output_file.url,
-                title: c.title || c.params?.prompt || '',
-                type,
-            })),
+            items: list.map((c) => {
+                // The open one: the picture of its batch on screen.
+                const file = (c.id === item.id ? item : c).output_file;
+
+                return {
+                    src: file.url,
+                    title: c.title || c.params?.prompt || '',
+                    type,
+                    // Download goes through the route that names the file (#449).
+                    downloadUrl: file.download_url,
+                    downloadName: file.download_name,
+                };
+            }),
             index: Math.max(0, list.findIndex(c => c.id === item.id)),
         });
     },

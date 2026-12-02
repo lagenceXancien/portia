@@ -28552,6 +28552,14 @@
                     },
                     "size": {
                         "$ref": "#/components/schemas/Size"
+                    },
+                    "download_name": {
+                        "description": "Only on the output file of a video: the file name to download it under.",
+                        "type": "string"
+                    },
+                    "download_url": {
+                        "description": "Only on the output file of a video: the same-origin path that serves it under `download_name` (`/api/library/videos/{itemId}/files/{fileId}/content`).",
+                        "type": "string"
                     }
                 },
                 "x-apidog-orders": [
@@ -28561,7 +28569,9 @@
                     "storage",
                     "object_key",
                     "url",
-                    "size"
+                    "size",
+                    "download_name",
+                    "download_url"
                 ],
                 "required": [
                     "id",
@@ -28643,6 +28653,10 @@
                     "download_name": {
                         "description": "Only on the output files of an image: the file name to download this file under (its rank in the batch included).",
                         "type": "string"
+                    },
+                    "download_url": {
+                        "description": "Only on the output files of an image: the same-origin path that serves this file under `download_name` (`/api/library/images/{itemId}/files/{fileId}/content`).",
+                        "type": "string"
                     }
                 },
                 "x-apidog-orders": [
@@ -28657,7 +28671,8 @@
                     "height",
                     "blur_hash",
                     "extension",
-                    "download_name"
+                    "download_name",
+                    "download_url"
                 ],
                 "required": [
                     "id",

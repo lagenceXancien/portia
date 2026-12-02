@@ -14,7 +14,7 @@
 
   Expects `card`, as the media group in message.twig builds it.
 #}
-<div class="box w-full max-w-2xl overflow-hidden p-0" x-data="mediaCard(card)" data-media-item :data-media-url="isReady ? card.url : null" :data-media-title="label" :data-media-kind="card.kind || 'image'">
+<div class="box w-full max-w-2xl overflow-hidden p-0" x-data="mediaCard(card)" data-media-item :data-media-url="isReady ? card.url : null" :data-media-download-url="isReady ? card.download_url : null" :data-media-download-name="card.download_name" :data-media-title="label" :data-media-kind="card.kind || 'image'">
 
 	<div class="flex h-12 shrink-0 items-center gap-2 border-b border-line-dimmed px-4">
 		<i class="shrink-0 text-lg ti text-content-dimmed" :class="kindIcon"></i>
@@ -40,7 +40,7 @@
 
 					<ul class="menu" :data-open="menuOpen ? true : null">
 						<li>
-							<a :href="card.url" :download="label" class="menu-item w-full" @click="menuOpen = false">
+							<a :href="downloadHref" :download="downloadName" class="menu-item w-full" @click="menuOpen = false">
 								<i class="ti ti-download"></i>
 								<span>{{ p__('button', 'Download') }}</span>
 							</a>

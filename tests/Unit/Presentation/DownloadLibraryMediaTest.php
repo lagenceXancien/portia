@@ -12,6 +12,7 @@ use Ai\Domain\ValueObjects\RequestParams;
 use Ai\Domain\ValueObjects\Title;
 use Ai\Domain\ValueObjects\Visibility;
 use DateTimeImmutable;
+use Easy\Container\Container;
 use File\Domain\Entities\AbstractFileEntity;
 use File\Domain\Entities\FileEntity;
 use File\Domain\Entities\ImageFileEntity;
@@ -33,6 +34,7 @@ use Presentation\AccessControls\LibraryItemAccessControl;
 use Presentation\Exceptions\NotFoundException;
 use Presentation\RequestHandlers\Api\Library\DownloadLibraryFileRequestHandler;
 use Presentation\Resources\Api\ImageResource;
+use Presentation\Resources\Api\MessageResource;
 use Presentation\Resources\Api\VideoResource;
 use Presentation\Security\AccessSerializationContext;
 use Psr\Http\Message\ResponseInterface;
@@ -62,6 +64,7 @@ final class DownloadLibraryMediaTest extends TestCase
     private WorkspaceEntity $workspace;
     private InMemoryLibraryItemRepository $repository;
     private DownloadLibraryFileRequestHandler $handler;
+    private LibraryItemAccessControl $access;
 
     protected function setUp(): void
     {
@@ -90,9 +93,10 @@ final class DownloadLibraryMediaTest extends TestCase
                 throw new \LogicException('The file was loaded in memory.');
             }
         };
+        $this->access = new LibraryItemAccessControl($dispatcher);
         $this->handler = new DownloadLibraryFileRequestHandler(
             $dispatcher,
-            new LibraryItemAccessControl($dispatcher),
+            $this->access,
             $files,
         );
     }
@@ -100,6 +104,8 @@ final class DownloadLibraryMediaTest extends TestCase
     protected function tearDown(): void
     {
         AccessSerializationContext::clear();
+        // Back to what the container gives without a binding.
+        \Application::make(Container::class)->set(LibraryItemAccessControl::class);
         foreach (glob($this->root . '/*') ?: [] as $file) {
             unlink($file);
         }
@@ -323,6 +329,117 @@ final class DownloadLibraryMediaTest extends TestCase
 
         self::assertSame('Mon-Espace_Nouvelle-affiche_2026-11-11_1.png', (new ImageResource($image))->jsonSerialize()['download_name']);
         self::assertSame('Mon-Espace_Nouveau-film_2026-11-11.mp4', (new VideoResource($video))->jsonSerialize()['download_name']);
+    }
+
+    /**
+     * The download buttons follow `download_url` as given: it must be the route
+     * for this item and this file, and that route must serve the file under the
+     * very name the resource announces.
+     */
+    public function testEachOutputFileCarriesTheRouteThatServesItUnderItsName(): void
+    {
+        $image = $this->image(['ONE', 'TWO', 'THREE']);
+        $video = $this->video();
+        AccessSerializationContext::set($this->owner);
+
+        $data = (new ImageResource($image))->jsonSerialize();
+        $files = array_map(static fn ($file) => $file->jsonSerialize(), $data['output_files']);
+        $files[] = $data['output_file']->jsonSerialize();
+        $videoFile = (new VideoResource($video))->jsonSerialize()['output_file']->jsonSerialize();
+        $files[] = $videoFile;
+
+        self::assertSame(
+            '/api/library/videos/' . $video->getId() . '/files/' . $video->getOutputFile()->getId() . '/content',
+            $videoFile['download_url'],
+        );
+        self::assertSame('Mon-Espace_Chien-sur-la-plage_2026-11-11.mp4', $videoFile['download_name']);
+        self::assertSame(
+            '/api/library/images/' . $image->getId() . '/files/' . $image->getOutputFiles()[1]->getId() . '/content',
+            $files[1]['download_url'],
+        );
+
+        foreach ($files as $file) {
+            self::assertSame(
+                1,
+                preg_match('#^/api/library/(images|videos)/([0-9a-f-]{36})/files/([0-9a-f-]{36})/content$#', $file['download_url'], $route),
+            );
+            self::assertSame((string) $file['id'], $route[3]);
+
+            $response = $this->get($route[1], $route[2], $route[3], $this->owner);
+
+            self::assertStringContainsString(
+                'filename="' . $file['download_name'] . '"',
+                $response->getHeaderLine('Content-Disposition'),
+            );
+        }
+        self::assertSame(['_1.png', '_2.png', '_3.png', '_1.png'], array_map(
+            static fn (array $file) => substr($file['download_name'], -6),
+            array_slice($files, 0, 4),
+        ));
+    }
+
+    public function testAFileOutsideACreationHasNoDownloadRoute(): void
+    {
+        $video = $this->video();
+        $video->setCoverImage($this->imageFile('COVER'));
+        $image = $this->image(['ONE']);
+        $image->addInputFile($this->imageFile('INPUT'));
+        AccessSerializationContext::set($this->owner);
+
+        $cover = (new VideoResource($video))->jsonSerialize()['cover_image']->jsonSerialize();
+        $inputs = json_decode((string) json_encode((new ImageResource($image))->jsonSerialize()['input_files']), true);
+
+        self::assertArrayNotHasKey('download_url', $cover);
+        self::assertStringNotContainsString('download_url', (string) json_encode($inputs));
+    }
+
+    /**
+     * A conversation shared with the workspace shows what its author generated
+     * in it, private creations included, and a reader of the conversation may
+     * not fetch those from the route. That reader is not handed the route: the
+     * button keeps the stored file, as before, instead of a link answering 404.
+     */
+    public function testAReaderWhoMayNotReadTheCreationIsNotHandedItsRoute(): void
+    {
+        $video = $this->video('Brouillon', Visibility::PRIVATE);
+        $image = $this->image(['ONE', 'TWO'], 'Affiche', Visibility::PRIVATE);
+        $conversation = Fixtures::conversation($this->workspace, $this->owner);
+        $conversation->setVisibility(Visibility::WORKSPACE);
+        $message = Fixtures::assistantMessage(
+            $conversation,
+            Fixtures::userMessage($conversation, $this->owner, 'Un chien et une affiche'),
+        );
+        $message->addLibraryItem($video);
+        $message->addLibraryItem($image);
+        // The resources ask the read check the route itself uses.
+        \Application::make(Container::class)->set(LibraryItemAccessControl::class, $this->access);
+        $files = static function () use ($message): array {
+            $items = json_decode((string) json_encode(new MessageResource($message)), true)['items'];
+            $files = [];
+            foreach ($items as $item) {
+                $files[] = $item['output_file'];
+                foreach ($item['output_files'] ?? [] as $file) {
+                    $files[] = $file;
+                }
+            }
+
+            return $files;
+        };
+
+        // The route refuses this member.
+        $this->assertNotFound(fn () => $this->get('videos', (string) $video->getId(), (string) $video->getOutputFile()->getId(), $this->member));
+        AccessSerializationContext::set($this->member);
+        $seen = $files();
+        self::assertCount(4, $seen);
+        foreach ($seen as $file) {
+            self::assertArrayNotHasKey('download_url', $file);
+        }
+
+        // Their author still downloads them through it.
+        AccessSerializationContext::set($this->owner);
+        foreach ($files() as $file) {
+            self::assertArrayHasKey('download_url', $file);
+        }
     }
 
     public function testAResourceHasNoNameBeforeItHasAnOutputAndDoesNotNameTheWorkspaceToStrangers(): void

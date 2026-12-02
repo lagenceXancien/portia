@@ -27,6 +27,7 @@ class ImageResource implements JsonSerializable
         $hidden = $preset->isRecipeHidden();
         $viewer = AccessSerializationContext::viewer();
         $outputs = $i->getOutputFiles();
+        $routable = MediaDownloadName::routable($i, $viewer);
         // Only a batch has ranks: image 2 of 4 ends in _2, a single image has none.
         $names = [];
         foreach ($outputs as $index => $file) {
@@ -54,10 +55,20 @@ class ImageResource implements JsonSerializable
             'preset' => $preset,
             'input_files' => new InputFilesResource($i),
             'output_file' => $i->getOutputFile()
-                ? new ImageFileResource($i->getOutputFile(), null, $names[0] ?? null)
+                ? new ImageFileResource(
+                    $i->getOutputFile(),
+                    null,
+                    $names[0] ?? null,
+                    $routable ? MediaDownloadName::url($i, $i->getOutputFile()) : null,
+                )
                 : null,
             'output_files' => array_map(
-                static fn ($file, int $index) => new ImageFileResource($file, null, $names[$index]),
+                static fn ($file, int $index) => new ImageFileResource(
+                    $file,
+                    null,
+                    $names[$index],
+                    $routable ? MediaDownloadName::url($i, $file) : null,
+                ),
                 $outputs,
                 array_keys($outputs),
             ),
