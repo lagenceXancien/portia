@@ -34,6 +34,7 @@ import { useConfirmation } from './visual-studio/confirmation-dialog.jsx';
 import { projectLocation } from './visual-studio/project-location.js';
 import { contextDate } from './visual-studio/context-date.js';
 import { studioResultHref } from './visual-studio/studio-link.js';
+import { mediaDownloadOf } from './media-download.js';
 import { fileInProject } from './studio-project.js';
 import { updateRunProgress } from './visual-studio/run-progress.js';
 import FlowRunProgress from './visual-studio/run-progress.jsx';
@@ -734,7 +735,8 @@ const COLOR_PALETTE_OPTIONS = [
     { value: 'nordic', label: __('Nordic'), colors: ['#F0EDE8', '#C8BFB2', '#8DAE9E', '#4A7C6F'], text: 'Nordic palette — warm cream, birch grey, eucalyptus green, deep moss.' },
     { value: 'custom', label: VS_LOCALE === 'fr' ? 'Personnalisé…' : 'Custom…', colors: [], text: '' },
 ];
-const VisualStudioContext = createContext(null);
+// Exported for the tests of the result panels' download links (#449).
+export const VisualStudioContext = createContext(null);
 const resizeObserverGuard = {
     count: 0,
     native: null,
@@ -8472,7 +8474,7 @@ function InspectorTabs({ activeTab, onChange }) {
     );
 }
 
-function InspectorResultPreview({ node, onPreview, onSelectOutput }) {
+export function InspectorResultPreview({ node, onPreview, onSelectOutput }) {
     const output = node?.data?.output;
     const outputUrl = output?.output_file?.url;
 
@@ -8488,6 +8490,7 @@ function InspectorResultPreview({ node, onPreview, onSelectOutput }) {
 
     const kind = node.data?.kind;
     const studioHref = studioResultHref(kind, output);
+    const download = mediaDownloadOf(output, outputUrl);
     const coverUrl = output?.cover_image?.url || outputUrl;
     const preview = () => onPreview({
         label: node.data?.title,
@@ -8527,7 +8530,7 @@ function InspectorResultPreview({ node, onPreview, onSelectOutput }) {
                         <span className="text-sm font-medium">{S.expand}</span>
                     </button>
                 )}
-                <a className={ACTION_BUTTON} href={outputUrl} download>
+                <a className={ACTION_BUTTON} href={download.href} download={download.name || true}>
                     <i className="text-xl ti ti-download"></i>
                     <span className="text-sm font-medium">{S.download}</span>
                 </a>
@@ -12220,6 +12223,7 @@ function MediaNode({ id, data }) {
     const costEstimate = createAdapterCostEstimate(adapter, isAudio ? 'tts' : isImage ? 'image' : 'video', data.params || {});
     const actualCost = getResourceCost(output);
     const outputUrl = output?.output_file?.url;
+    const download = mediaDownloadOf(output, outputUrl);
     const coverUrl = output?.cover_image?.url || outputUrl;
     const isRunning = data.status === 'running';
     const roleAvailable = isNodeRoleAvailable(data.role, capabilities);
@@ -12309,7 +12313,7 @@ function MediaNode({ id, data }) {
                                     <button type="button" className="avs-preview-action" onClick={handlePreview} title={previewLabel} aria-label={previewLabel}>
                                         <i className="ti ti-maximize"></i>
                                     </button>
-                                    <a className="avs-preview-action" href={outputUrl} download title={S.download} aria-label={S.download}>
+                                    <a className="avs-preview-action" href={download.href} download={download.name || true} title={S.download} aria-label={S.download}>
                                         <i className="ti ti-download"></i>
                                     </a>
                                     {isImage && (
@@ -12434,9 +12438,10 @@ function OutputNode({ data, id }) {
     );
 }
 
-function OutputPreview({ clearDisabled = false, label, onClear, onRerun, onSave, poster, rerunDisabled = false, resource, type }) {
+export function OutputPreview({ clearDisabled = false, label, onClear, onRerun, onSave, poster, rerunDisabled = false, resource, type }) {
     const { openMediaPreview } = useVisualStudio();
     const url = resource?.output_file?.url;
+    const download = mediaDownloadOf(resource, url);
 
     return (
         <div className="avs-output-preview">
@@ -12474,7 +12479,7 @@ function OutputPreview({ clearDisabled = false, label, onClear, onRerun, onSave,
                                 >
                                     <i className="ti ti-check"></i>
                                 </button>
-                                <a href={url} download title={__('Download')}>
+                                <a href={download.href} download={download.name || true} title={__('Download')}>
                                     <i className="ti ti-download"></i>
                                 </a>
                                 {onClear && (
@@ -17464,7 +17469,7 @@ function sanitizeRunRecordForStorage(run) {
     };
 }
 
-function sanitizeMediaResourceForStorage(resource) {
+export function sanitizeMediaResourceForStorage(resource) {
     if (!resource || typeof resource !== 'object') {
         return resource || null;
     }
@@ -17484,10 +17489,12 @@ function sanitizeMediaResourceForStorage(resource) {
         output_files: (Array.isArray(resource.output_files) ? resource.output_files : []).map(sanitizeMediaFile).filter(Boolean),
         cover_image: sanitizeMediaFile(resource.cover_image),
         meta: sanitizeResourceMeta(resource.meta),
+        // Whose creation it is: its download route is only for them (#449).
+        user: resource.user?.id ? { id: resource.user.id } : null,
     };
 }
 
-function sanitizeMediaFile(file) {
+export function sanitizeMediaFile(file) {
     if (!file || typeof file !== 'object') {
         return null;
     }
@@ -17502,6 +17509,10 @@ function sanitizeMediaFile(file) {
         width: file.width ?? null,
         height: file.height ?? null,
         blurhash: file.blurhash || null,
+        // The route that names the file on download (#449). Not the name: it is
+        // the author's, may hold a work folder other members cannot open, and
+        // goes stale on rename; the route names the file itself.
+        ...(file.download_url ? { download_url: file.download_url } : {}),
     };
 }
 
