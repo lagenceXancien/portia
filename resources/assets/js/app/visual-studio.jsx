@@ -17469,7 +17469,7 @@ function sanitizeRunRecordForStorage(run) {
     };
 }
 
-function sanitizeMediaResourceForStorage(resource) {
+export function sanitizeMediaResourceForStorage(resource) {
     if (!resource || typeof resource !== 'object') {
         return resource || null;
     }
@@ -17494,7 +17494,7 @@ function sanitizeMediaResourceForStorage(resource) {
     };
 }
 
-function sanitizeMediaFile(file) {
+export function sanitizeMediaFile(file) {
     if (!file || typeof file !== 'object') {
         return null;
     }

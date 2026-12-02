@@ -3,8 +3,6 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import Alpine from 'alpinejs';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 
 /**
  * #449, point 7: Visual Studio's download buttons name a creation the way
@@ -183,23 +181,9 @@ describe('the full-screen preview', () => {
     });
 });
 
-/** A function of visual-studio.jsx, as written (helpers/canva-callback.js, which jsdom cannot load). */
-function canvasFunction(name, dependencies = {}) {
-    const source = readFileSync(path.join(process.cwd(), 'resources/assets/js/app/visual-studio.jsx'), 'utf8').replace(/\r\n/g, '\n');
-    const start = source.indexOf(`function ${name}(`);
-    const end = source.indexOf('\n}', start);
-    if (start < 0 || end < 0) throw new Error(`Fonction absente : ${name}`);
-
-    return new Function(...Object.keys(dependencies), `return (${source.slice(start, end + 2)});`)(...Object.values(dependencies));
-}
-
 describe('a canvas saved and opened again', () => {
-    const sanitizeMediaFile = canvasFunction('sanitizeMediaFile');
-    const store = canvasFunction('sanitizeMediaResourceForStorage', {
-        sanitizeMediaFile,
-        sanitizeResourceParams: () => ({}),
-        sanitizeResourceMeta: () => ({}),
-    });
+    // What visual-studio.jsx writes into the canvas for a creation and its files.
+    const store = (resource) => studio.sanitizeMediaResourceForStorage(resource);
 
     it('keeps the route and whose creation it is', () => {
         const stored = JSON.parse(JSON.stringify(store(image())));
@@ -234,5 +218,13 @@ describe('a canvas saved and opened again', () => {
 
         expect(stored.output_file).not.toHaveProperty('download_url');
         expect(stored.output_file).not.toHaveProperty('download_name');
+    });
+
+    it('keeps the route of a single file, not its name', () => {
+        const file = imageFile(2);
+
+        expect(studio.sanitizeMediaFile(file)).toMatchObject({ id: fileId(2), url: file.url, download_url: file.download_url });
+        expect(studio.sanitizeMediaFile(file)).not.toHaveProperty('download_name');
+        expect(studio.sanitizeMediaFile(imageFile(2, false))).not.toHaveProperty('download_url');
     });
 });
