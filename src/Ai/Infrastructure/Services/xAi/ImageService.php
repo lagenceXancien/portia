@@ -16,6 +16,7 @@ use Ai\Infrastructure\Services\CostCalculator;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderImageUpload;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderMediaFetcher;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderResponseReader;
+use Ai\Infrastructure\Services\ProviderNetwork\ProviderSourceImage;
 use Billing\Domain\Services\BillingService;
 use Billing\Domain\ValueObjects\CreditCount;
 use Doctrine\ORM\EntityManagerInterface;
@@ -38,6 +39,9 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 
 class ImageService extends AbstractBaseService implements ImageServiceInterface
 {
+    /** Source images xAI takes in one request, the image to edit included. */
+    private const MAX_REFERENCE_IMAGES = 3;
+
     public function __construct(
         private Client $client,
         private ProviderMediaFetcher $mediaFetcher,
@@ -69,6 +73,13 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
             throw new DomainException('A prompt is required.');
         }
 
+        // « Edit » (#701): the image to edit leads the source images, read
+        // and counted in the provider's limit before the credits are reserved.
+        $source = ProviderSourceImage::upload($this->cdn, $params);
+        if ($source !== null && is_array($params['images'] ?? [])) {
+            $params['images'] = [$source, ...array_values($params['images'] ?? [])];
+        }
+
         $endpoint = '/v1/images/generations';
 
         $data = [
@@ -92,9 +103,10 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
         if (!is_array($images)) {
             throw new DomainException('Invalid xAI image uploads.');
         }
-        if (count($images) > 3) {
+        if (count($images) > self::MAX_REFERENCE_IMAGES) {
             throw new DomainException(
-                'xAI accepts at most three reference images.',
+                'xAI accepts at most ' . self::MAX_REFERENCE_IMAGES
+                    . ' reference images.',
             );
         }
 

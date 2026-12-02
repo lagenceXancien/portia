@@ -1550,10 +1550,24 @@ export function modelParamBindings() {
             return this.referenceSlots().flatMap(slot => slot.items.map((item, index) => ({ slot, item, index })));
         },
 
+        /**
+         * A studio's own reason a zone's references stay home, ahead of the
+         * limit's; none here. The Image Studio gives one for a model that
+         * edits the image alone (#701).
+         */
+        studioHeldReason() {
+            return '';
+        },
+
         /** Under a zone holding more than the model takes (recette 02/11). */
         referenceZoneNotice(slot) {
             if (!slot?.heldCount) {
                 return '';
+            }
+
+            const own = this.studioHeldReason(slot);
+            if (own) {
+                return own;
             }
 
             return slot.limit === 1
@@ -1567,6 +1581,11 @@ export function modelParamBindings() {
          * zone the model lacks, or one a source already fills, says so.
          */
         referenceHeldReason(slot) {
+            const own = this.studioHeldReason(slot);
+            if (own) {
+                return own;
+            }
+
             const zone = typeof this.referencePlan === 'function' ? this.referencePlan()[slot?.key] : null;
             // sendableAttachments() gives a zone the model lacks a limit of 0.
             const limit = zone ? zone.limit : (slot?.limit || 0);

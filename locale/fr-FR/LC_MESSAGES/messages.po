@@ -49411,6 +49411,9 @@ msgstr "Ce modèle accepte :n références : celle-ci ne sera pas envoyée, elle
 msgid "This model does not use this reference: it is kept for another model."
 msgstr "Ce modèle n’utilise pas cette référence : elle est gardée pour un autre modèle."
 
+msgid "This model edits the image without references: they are kept for another model."
+msgstr "Ce modèle modifie l’image sans les références : elles sont gardées pour un autre modèle."
+
 msgctxt "heading"
 msgid "Remove the block"
 msgstr "Retirer le bloc"
@@ -53998,6 +54001,9 @@ msgstr "Votre fichier est prêt. Il est joint à ce message et prêt à être t�
 
 msgid "This model can’t edit an existing image. Attach it as a reference instead."
 msgstr "Ce modèle ne sait pas modifier une image existante. Joignez-la plutôt comme référence."
+
+msgid "This model can’t read the image to edit. Attach it as a reference instead."
+msgstr "Ce modèle ne peut pas lire l’image à modifier. Joignez-la plutôt comme référence."
 
 msgid "The image strength must be between 0 and 1."
 msgstr "L’intensité de l’image doit être comprise entre 0 et 1."
