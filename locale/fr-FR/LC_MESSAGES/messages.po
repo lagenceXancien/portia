@@ -49411,6 +49411,9 @@ msgstr "Ce modèle accepte :n références : celle-ci ne sera pas envoyée, elle
 msgid "This model does not use this reference: it is kept for another model."
 msgstr "Ce modèle n’utilise pas cette référence : elle est gardée pour un autre modèle."
 
+msgid "This model edits the image without references: they are kept for another model."
+msgstr "Ce modèle modifie l’image sans référence : elles sont gardées pour un autre modèle."
+
 msgctxt "heading"
 msgid "Remove the block"
 msgstr "Retirer le bloc"

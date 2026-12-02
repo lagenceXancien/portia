@@ -529,7 +529,7 @@ export function imagineView() {
             const limits = {};
 
             if (config.images) {
-                limits.images = config.images.limit || 1;
+                limits.images = this.editsTheImageAlone() ? 1 : (config.images.limit || 1);
             }
 
             for (const input of (config.media_inputs || [])) {
@@ -1250,7 +1250,7 @@ export function imagineView() {
                 return null;
             }
 
-            return (images.limit || 1) > this.imageInputCount() ? logo : null;
+            return !this.editsTheImageAlone() && (images.limit || 1) > this.imageInputCount() ? logo : null;
         },
 
         libraryReferenceItems(target) {
@@ -1461,6 +1461,24 @@ export function imagineView() {
         sendsSourceImage(adapter = this.adapter) {
             return !!this.sourceImage
                 && (this.adapterMatchesWorkflow(adapter, 'image.edit') || supportsLibrarySource(adapter));
+        },
+
+        /**
+         * Luma edits with `modify_image_ref`, the image to edit alone (#701):
+         * its adapter refuses any reference beside it, so none leaves with
+         * it. They stay « Not sent », kept for another model; without an
+         * image to edit they go as usual.
+         */
+        editsTheImageAlone(adapter = this.adapter) {
+            return this.sendsSourceImage(adapter)
+                && this.sourceImageTarget(adapter) === 'images'
+                && String(adapter?.model?.key || '').startsWith('luma/');
+        },
+
+        studioHeldReason(slot) {
+            return slot?.key === 'images' && this.editsTheImageAlone()
+                ? __('This model edits the image without references: they are kept for another model.')
+                : '';
         },
 
         sourceImageSentAsReference() {
