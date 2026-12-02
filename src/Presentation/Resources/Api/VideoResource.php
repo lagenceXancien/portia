@@ -13,6 +13,7 @@ class VideoResource implements JsonSerializable
 {
     use Traits\TwigResource;
     use Traits\SerializesResourceAccess;
+    use Traits\SerializesFavorite;
 
     public function __construct(private VideoEntity $video)
     {
@@ -33,6 +34,7 @@ class VideoResource implements JsonSerializable
             'is_temporary' => $v->isTemporary(),
             'expires_at' => new DateTimeResource($v->getExpiresAt()),
             'is_community' => $v->isSharedToCommunity(),
+            'is_favorite' => $this->isFavoriteForViewer($v),
             'title' => $v->getTitle(),
             'cost' => $v->getCost(),
             'created_at' => new DateTimeResource($v->getCreatedAt()),

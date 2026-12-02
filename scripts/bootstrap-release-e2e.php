@@ -286,6 +286,24 @@ $restricted->setContent(new \Ai\Domain\ValueObjects\Content('Version soumise à 
 $restricted->addMeta('agent_privacy_review', ['required' => true, 'reason' => 'local_test_fixture', 'subject_digests' => []]);
 $entityManager->persist($restricted); $entityManager->flush();
 
+// Finished images of the bench user, none generated: the Studios' personal favorite (#451) stars and filters them.
+foreach (['A', 'B', 'C'] as $suffix) {
+    $benchImage = new \Ai\Domain\Entities\ImageEntity($workspace, $user, new \Ai\Domain\ValueObjects\Model('e2e-image-model'));
+    $benchImage->setTitle(new \Ai\Domain\ValueObjects\Title('Banc favoris ' . $suffix));
+    $benchImage->setOutputFile(new \File\Domain\Entities\ImageFileEntity(
+        new \File\Domain\ValueObjects\Storage('e2e'),
+        new \File\Domain\ValueObjects\ObjectKey('e2e/favorite-' . $suffix . '.png'),
+        new \File\Domain\ValueObjects\Url('/assets/e2e-favorite-' . $suffix . '.png'),
+        new \File\Domain\ValueObjects\Size(1),
+        new \File\Domain\ValueObjects\Width(256),
+        new \File\Domain\ValueObjects\Height(256),
+        new \File\Domain\ValueObjects\BlurHash('LEHV6nWB2yk8pyo0adR*.7kCMdnj'),
+    ));
+    $benchImage->setState(\Ai\Domain\ValueObjects\State::COMPLETED);
+    $entityManager->persist($benchImage);
+}
+$entityManager->flush();
+
 // Disposable schema fixture, not evidence of a provider capability or tariff.
 // Its synthetic model has no real provider; the test container replaces AgentsClient.
 $modelProfile = ['qualified' => true, 'environment' => ['type' => 'none'], 'tools' => [],
