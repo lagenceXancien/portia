@@ -9,6 +9,7 @@ use Ai\Domain\Entities\AbstractLibraryItemEntity;
 use Ai\Domain\ValueObjects\State;
 use Ai\Infrastructure\Services\FalAi\QueueItemSynchronizer as FalQueue;
 use Ai\Infrastructure\Services\Luma\QueueItemSynchronizer as LumaQueue;
+use Billing\Domain\Services\BillingService;
 use Billing\Domain\ValueObjects\CreditCount;
 use Cron\Domain\Events\CronEvent;
 use Shared\Infrastructure\CommandBus\Dispatcher;
@@ -26,6 +27,7 @@ class EndFailedGenerations
 
     public function __construct(
         private Dispatcher $dispatcher,
+        private BillingService $billing,
         private ?FalQueue $fal = null,
         private ?LumaQueue $luma = null,
     ) {}
@@ -75,10 +77,14 @@ class EndFailedGenerations
 
             $item->setState(State::FAILED);
 
+            // The billing rules apply as for a webhook (#703): nothing goes back to
+            // a workspace that reserved nothing, and the balance changes under its
+            // row lock, so another request's reservation is never overwritten.
             $reserved = new CreditCount(
                 (float) ($item->getMeta('reserved_credit') ?: 0)
             );
-            $item->getWorkspace()->unallocate($reserved);
+            $release = fn () => $this->billing->release($item->getWorkspace(), $reserved, $item->getModel());
+            $item->hasMeta('paid_by_mission') ? $this->billing->paidElsewhere($release) : $release();
         }
     }
 }

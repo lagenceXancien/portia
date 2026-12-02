@@ -135,7 +135,10 @@ class ImageGeneratorService implements ImageServiceInterface
         $content = json_decode(ProviderResponseReader::read($resp));
 
         $this->client->queuePath((string) ($content->response_url ?? ''));
-        $entity->addMeta('reserved_credit', $estimate->value);
+        // Only what was really reserved (#703): a workspace on its own provider
+        // key, or an Agent's take paid by its mission, reserved nothing here.
+        $billable = $this->billing === null || $this->billing->isBillable($workspace, $model);
+        $entity->addMeta('reserved_credit', $billable ? $estimate->value : 0);
         $entity->addMeta('falai_id', $content->request_id);
         $entity->addMeta('falai_response_url', $content->response_url);
 
