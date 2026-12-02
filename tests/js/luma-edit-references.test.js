@@ -38,7 +38,7 @@ import Tooltip from '@ryangjchandler/alpine-tooltip/dist/module.esm.js';
 import { imagineView } from '../../resources/assets/js/app/imagine.js';
 
 const LUMA = 'This model edits the image without references: they are kept for another model.';
-const LUMA_FR = 'Ce modèle modifie l’image sans référence : elles sont gardées pour un autre modèle.';
+const LUMA_FR = 'Ce modèle modifie l’image sans les références : elles sont gardées pour un autre modèle.';
 
 const EDIT = { workflows: ['image.create', 'image.edit'] };
 
