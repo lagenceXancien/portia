@@ -209,6 +209,18 @@ async function drag(source, target) {
     await settle();
 }
 
+/** The pictures of the request submit() builds, in their order, without leaving the page. */
+async function sentFrames(studio) {
+    studio.postBatch = vi.fn(() => new Promise(() => {}));
+    studio.rememberModel = vi.fn();
+    studio.isProcessing = false;
+    await studio.submit();
+    expect(studio.postBatch, 'the request leaves').toHaveBeenCalledTimes(1);
+    studio.isProcessing = false;
+
+    return studio.postBatch.mock.calls[0][1].getAll('frames[]').map(file => file.name.replace('.png', ''));
+}
+
 /** Where the caret is, shown by typing a mark there. */
 async function mark(field) {
     await type(field, '|');
@@ -351,6 +363,9 @@ describe('Ctrl+Z after a reference card moved', () => {
         await type(field, ' near @image3');
 
         await drag(cards(host)[1], cards(host)[0]);
+        // The move did happen (or the history would be left alone by a drag that does nothing).
+        expect(pictures(host)).toEqual(['b', 'a', 'c']);
+        expect(await sentFrames(studio)).toEqual(['b', 'a', 'c']);
         expect(studio.prompt).toBe('a cat near @image3');
 
         await ctrlZ(field);
