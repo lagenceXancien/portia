@@ -263,6 +263,30 @@ describe('Image Studio: Luma Photon edits the image without references (#701)', 
         expect(studio.referenceZoneNotice(slot)).toBe(LUMA_FR);
     });
 
+    // The rule is the `luma/` key prefix: it must name every image card of the
+    // Luma provider, Photon Flash included, and no card of another provider.
+    const imageCards = JSON.parse(readFileSync(resolve(process.cwd(), 'config/registry/base.json'), 'utf8'))
+        .directory.flatMap(provider => (provider.models || [])
+            .filter(model => model.type === 'image')
+            .map(model => ({ provider: provider.key, key: model.key, config: model.config })));
+    const lumaCards = imageCards.filter(card => card.provider === 'luma');
+
+    it('the `luma/` prefix names the Luma image cards of the registry, and only those', () => {
+        expect(lumaCards.map(card => card.key).sort()).toEqual(['luma/photon-1', 'luma/photon-flash-1']);
+        expect(imageCards.filter(card => card.key.startsWith('luma/')).map(card => card.provider))
+            .toEqual(lumaCards.map(() => 'luma'));
+    });
+
+    it.each(lumaCards.map(card => [card.key, card.config]))('the real %s card edits the image alone', async (key, config) => {
+        const { host, studio } = await mount([[key, config]]);
+        await edit(studio, key, [png('a.png')]);
+
+        expect(notSent(host)).toEqual([LUMA]);
+        const body = await submit(studio);
+        expect(body.get('source_image_id')).toBe('gen-1');
+        expect(names(body, 'images[]')).toEqual([]);
+    });
+
     it('the real Photon card of this branch (one reference) gives the same reason and sends the image alone', async () => {
         const { host, studio } = await mount([['luma/photon-1', registryCard('luma/photon-1')]]);
         await edit(studio, 'luma/photon-1', [png('a.png')]);
