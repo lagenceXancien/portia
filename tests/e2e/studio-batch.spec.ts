@@ -209,27 +209,27 @@ test.describe.serial('studio batch', () => {
         };
         await page.evaluate(`(() => { const s = ${data}; s.creations = ${JSON.stringify([creation('a', 2), creation('b', 1), creation('c', 3)])}; s.creationsLoaded = true; s.paging.creations.more = false; s.select(s.creations[0]); })()`);
 
-        const shown = () => page.evaluate(`${data}.preview.output_file.id`);
+        const shown = () => page.evaluate(`${data}.preview?.output_file?.id ?? null`);
         const outside = async () => { await page.mouse.click(5, 5); };
+        // Each press is followed by the picture it leads to, waited for: the studio may answer a moment later.
+        const press = async (key: string, id: string) => {
+            await page.keyboard.press(key);
+            await expect.poll(shown, { message: `${key} shows ${id}` }).toBe(id);
+        };
 
         // On the page: a2, b1, c1, c2, c3, then the end of the feed.
         await outside();
-        const seen = [await shown()];
-        for (let i = 0; i < 5; i++) {
-            await page.keyboard.press('ArrowRight');
-            seen.push(await shown());
+        await expect.poll(shown).toBe('a1');
+        for (const id of ['a2', 'b1', 'c1', 'c2', 'c3']) {
+            await press('ArrowRight', id);
         }
-        expect(seen).toEqual(['a1', 'a2', 'b1', 'c1', 'c2', 'c3']);
-        await page.keyboard.press('ArrowRight');
-        expect(await shown()).toBe('c3');
+        // Past the end it stays on c3: had it gone anywhere, the ← below would not lead to c2.
+        await press('ArrowRight', 'c3');
 
         // And back, entering each creation on its last picture.
-        const back = [];
-        for (let i = 0; i < 5; i++) {
-            await page.keyboard.press('ArrowLeft');
-            back.push(await shown());
+        for (const id of ['c2', 'c1', 'b1', 'a2', 'a1']) {
+            await press('ArrowLeft', id);
         }
-        expect(back).toEqual(['c2', 'c1', 'b1', 'a2', 'a1']);
 
         // In the viewer every picture is a page, counted: 6 in all, opened on the shown one.
         await page.evaluate(`${data}.select(${data}.creations[2])`);
