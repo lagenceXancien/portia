@@ -137,13 +137,78 @@ final class SeedanceImagesBesideEditTest extends TestCase
         self::assertArrayNotHasKey('image_urls', $body);
     }
 
+    public function testAnApiClientNamingTheBareInputKeyAlsoSendsTheImagesAsReferences(): void
+    {
+        // The service places the video on `video` as on `media:video`; the deduction must read both alike.
+        $payload = ['prompt' => 'Put her in this scene', 'source_video_target' => 'video'];
+        [$endpoint, $body] = $this->send($payload, 1, 'cdn');
+
+        self::assertSame(self::REFERENCE, $endpoint);
+        self::assertSame([self::SOURCE_URL], $body['video_urls']);
+        self::assertSame(['https://fal.test/image-1.png'], $body['image_urls'] ?? null);
+        self::assertArrayNotHasKey('image_url', $body);
+    }
+
+    public function testASourceVideoWithoutATargetFillsTheVideoToEdit(): void
+    {
+        // A caller of the service that names no target: the video goes to `media:video`, as the service places it.
+        [$endpoint, $body] = $this->send(
+            ['prompt' => 'Put her in this scene'],
+            1,
+            'cdn',
+            tweak: function (array $params): array {
+                unset($params['source_video_target']);
+                return $params;
+            },
+        );
+
+        self::assertSame(self::REFERENCE, $endpoint);
+        self::assertSame('editing', $body['task'] ?? null);
+        self::assertSame(['https://fal.test/image-1.png'], $body['image_urls'] ?? null);
+        self::assertArrayNotHasKey('image_url', $body);
+    }
+
+    public function testKlingV4ALibraryVideoAimedAtTheReferenceVideosTakesTheImagesAsReferences(): void
+    {
+        [$endpoint, $body] = $this->send(
+            ['prompt' => 'She dances like this', 'source_video_target' => 'media:reference_videos'],
+            1,
+            'cdn',
+            'kling/v4',
+        );
+
+        self::assertSame('/kling/v4/reference-to-video', $endpoint);
+        self::assertSame([self::SOURCE_URL], $body['video_urls']);
+        self::assertSame(['https://fal.test/image-1.png'], $body['image_urls'] ?? null);
+        self::assertArrayNotHasKey('start_image_url', $body);
+    }
+
+    public function testAVideoAimedAtAnInputTheModelLacksDoesNotTurnTheFramesIntoReferences(): void
+    {
+        // Kling v4 has no video to edit: aimed at `media:video` (the API's default), the video fills
+        // nothing on its reference endpoint, so the images it was given stay start and end frames.
+        [$endpoint, $body] = $this->send(['prompt' => 'From day to night'], 2, 'cdn', 'kling/v4');
+
+        self::assertSame('https://fal.test/image-1.png', $body['start_image_url'] ?? null);
+        self::assertSame('https://fal.test/image-2.png', $body['end_image_url'] ?? null);
+        self::assertArrayNotHasKey('image_urls', $body);
+        self::assertNotSame('/kling/v4/reference-to-video', $endpoint);
+    }
+
     /**
      * Posts to `/ai/videos` and returns what reached fal.
      *
      * @param 'cdn'|'external'|'upload'|null $video where the video to edit comes from, null for none
+     * @param null|callable(array<string,mixed>):array<string,mixed> $tweak what a caller other than the API changes
      * @return array{0:string,1:array<string,mixed>}
      */
-    private function send(array $payload, int $images, ?string $video): array
+    private function send(
+        array $payload,
+        int $images,
+        ?string $video,
+        string $model = self::MODEL,
+        ?callable $tweak = null,
+    ): array
     {
         $user = new UserEntity(new Email('seedance-705@example.test'), new FirstName('Seed'), new LastName('Ance'));
         $workspace = $user->getCurrentWorkspace();
@@ -195,7 +260,7 @@ final class SeedanceImagesBesideEditTest extends TestCase
 
         $registry = $this->createMock(ModelRegistry::class);
         $registry->method('offsetGet')->with('directory')->willReturn([
-            ['key' => 'falai', 'models' => [$this->card()]],
+            ['key' => 'falai', 'models' => [$this->card($model)]],
         ]);
         $calc = $this->createMock(CostCalculator::class);
         $calc->method('estimate')->willReturn(new CreditCount(1));
@@ -217,12 +282,12 @@ final class SeedanceImagesBesideEditTest extends TestCase
                 $cmd->workspace,
                 $cmd->user,
                 $cmd->model,
-                $cmd->params,
+                $tweak ? $tweak($cmd->params) : $cmd->params,
             )
         );
 
         $uploads = ['frames' => array_map(fn () => $this->png(), range(1, $images))];
-        $payload += ['model' => self::MODEL];
+        $payload += ['model' => $model];
         if ($video === 'upload') {
             $uploads['media_video'] = [$this->upload($this->mp4(), 'edit.mp4', 'video/mp4')];
         } elseif ($video !== null) {
@@ -254,7 +319,7 @@ final class SeedanceImagesBesideEditTest extends TestCase
         return $sent;
     }
 
-    private function card(): array
+    private function card(string $key): array
     {
         $registry = json_decode(
             (string) file_get_contents(dirname(__DIR__, 3) . '/config/registry/base.json'),
@@ -263,13 +328,13 @@ final class SeedanceImagesBesideEditTest extends TestCase
         );
         foreach ($registry['directory'] as $service) {
             foreach (($service['key'] ?? null) === 'falai' ? $service['models'] : [] as $model) {
-                if (($model['key'] ?? null) === self::MODEL) {
+                if (($model['key'] ?? null) === $key) {
                     return $model;
                 }
             }
         }
 
-        self::fail('The Seedance 2.5 card is missing from the registry.');
+        self::fail("The $key card is missing from the registry.");
     }
 
     private function upload(string $contents, string $name, string $type): UploadedFileInterface
