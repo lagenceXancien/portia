@@ -1556,9 +1556,21 @@ export function modelParamBindings() {
                 return '';
             }
 
+            const excludedBy = this.referenceExcludedBy(slot);
+            if (excludedBy) {
+                return __('This model can’t take these with “:input”: they are kept until “:input” is removed.', { ':input': excludedBy });
+            }
+
             return slot.limit === 1
                 ? __('This model accepts 1 reference: only the first will be sent.')
                 : __('This model accepts :n references: only the first :n will be sent.', { ':n': slot.limit });
+        },
+
+        /** The label of the filled input that holds this zone back, if one does (#706). */
+        referenceExcludedBy(slot) {
+            const input = typeof this.referenceExclusions === 'function' ? this.referenceExclusions()[slot?.key] : null;
+
+            return input ? this.referenceMeta(input).label : '';
         },
 
         /**
@@ -1570,6 +1582,11 @@ export function modelParamBindings() {
             const zone = typeof this.referencePlan === 'function' ? this.referencePlan()[slot?.key] : null;
             // sendableAttachments() gives a zone the model lacks a limit of 0.
             const limit = zone ? zone.limit : (slot?.limit || 0);
+
+            const excludedBy = this.referenceExcludedBy(slot);
+            if (excludedBy) {
+                return __('This model can’t take it with “:input”: it is kept until “:input” is removed.', { ':input': excludedBy });
+            }
 
             if (limit < 1) {
                 return __('This model does not use this reference: it is kept for another model.');

@@ -76,7 +76,7 @@ function submitWithLibrarySource(key, workflow, names) {
     const labels = studio.referenceItems().map(entry => `${studio.referenceItemLabel(entry)}=${entry.item.name}`);
     studio.submit(null);
 
-    return { labels, sent };
+    return { labels, sent, studio };
 }
 
 function videoSlot(studio) {
@@ -291,14 +291,17 @@ describe('@video1 : texte d’aide et numérotation (retours de revue)', () => {
         expect(labels).toEqual(files.map((name, index) => `@Video${index + 1}=${name}`));
     });
 
-    it('invariant : sur Seedance 2.5 sans catégorie, sourceVideo cible media:video sans décaler @Video1/@Video2', () => {
-        const { labels, sent } = submitWithLibrarySource('bytedance/seedance-2.5', 'all', ['a.mp4', 'b.mp4']);
+    it('invariant : sur Seedance 2.5 sans catégorie, sourceVideo cible media:video et les vidéos de référence restent, non envoyées (#706)', () => {
+        // fal's edit takes one video in `video_urls`: the reference videos would be uploaded, then
+        // overwritten by the video to edit. They stay in their zone, held, until it is removed.
+        const { labels, sent, studio } = submitWithLibrarySource('bytedance/seedance-2.5', 'all', ['a.mp4', 'b.mp4']);
         const files = sent.body.getAll('media_reference_videos[]').map(file => file.name);
 
         expect(sent.body.get('source_video_id')).toBe('library-video');
         expect(sent.body.get('source_video_target')).toBe('media:video');
-        expect(files).toEqual(['a.mp4', 'b.mp4']);
+        expect(files).toEqual([]);
         expect(labels).toEqual(['@Video1=a.mp4', '@Video2=b.mp4']);
+        expect(videoSlot(studio).items.map(item => item.held)).toEqual([true, true]);
     });
 });
 

@@ -598,7 +598,42 @@ export function videoView() {
                 limits[`media:${input.key}`] = Math.max(0, (input.limit || 1) - taken);
             }
 
+            // A zone another filled input leaves out sends nothing while it is there (#706).
+            for (const key of Object.keys(this.referenceExclusions())) {
+                limits[key] = 0;
+            }
+
             return limits;
+        },
+
+        /**
+         * The zones a filled input of the card leaves out (`excludes`), each
+         * with that input (#706). Seedance 2.5 edits one video: its video to
+         * edit and its reference videos share fal's `video_urls`, so the
+         * references wait, kept, while a video to edit is there. VideoService
+         * refuses the pair the same way.
+         */
+        referenceExclusions() {
+            const inputs = (this.activeModelConfig() || {}).media_inputs || [];
+            const exclusions = {};
+
+            for (const input of inputs) {
+                const filled = this.mediaInputFiles(input).length > 0
+                    || this.sourceVideoMatchesInput(input)
+                    || this.sourceAudioMatchesInput(input);
+
+                if (!filled) {
+                    continue;
+                }
+
+                for (const key of (input.excludes || [])) {
+                    if (inputs.some(other => other.key === key)) {
+                        exclusions[`media:${key}`] = input;
+                    }
+                }
+            }
+
+            return exclusions;
         },
 
         referencePlan() {
