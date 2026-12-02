@@ -300,7 +300,8 @@ describe('@video1 : texte d’aide et numérotation (retours de revue)', () => {
         expect(sent.body.get('source_video_id')).toBe('library-video');
         expect(sent.body.get('source_video_target')).toBe('media:video');
         expect(files).toEqual([]);
-        expect(labels).toEqual(['@Video1=a.mp4', '@Video2=b.mp4']);
+        // Held, they carry no @Video tag: fal reads @Video1 as the video being edited.
+        expect(labels).toEqual(['Vidéos=a.mp4', 'Vidéos=b.mp4']);
         expect(videoSlot(studio).items.map(item => item.held)).toEqual([true, true]);
     });
 });
@@ -337,6 +338,17 @@ describe('@video1 : une étiquette partagée par deux zones', () => {
 
         expect(studio.activeMediaInputs().filter(input => input.reference_tag === 'Video')).toHaveLength(2);
         expect(studio.mediaTagNames()).toEqual(['video']);
+        expect(studio.tagNames()).toEqual(['image', 'video']);
+    });
+
+    it('une zone retenue par une exclusion perd son étiquette, l’autre zone la garde (#706)', () => {
+        const base = card('bytedance/seedance-2.5').config;
+        const second = { ...base.media_inputs[0], key: 'more_videos', field: 'more_video_urls' };
+        const studio = studioWithCard('test/two-video-zones', { ...base, media_inputs: [...base.media_inputs, second] });
+        studio.media = { reference_videos: [videoFile('held.mp4')], more_videos: [videoFile('sent.mp4')], video: [videoFile('clip.mp4')] };
+
+        const labels = studio.referenceItems().map(entry => `${studio.referenceItemLabel(entry)}=${entry.item.name}`);
+        expect(labels).toEqual(['Vidéos=held.mp4', 'Vidéo=clip.mp4', '@Video1=sent.mp4']);
         expect(studio.tagNames()).toEqual(['image', 'video']);
     });
 });

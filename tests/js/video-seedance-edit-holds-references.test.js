@@ -61,10 +61,30 @@ function options() {
         .replace(/\{%[\s\S]*?%\}/g, '');
 }
 
+/**
+ * The composer's prompt field as media-composer.twig writes it for the Video
+ * Studio (video.twig passes promptPlaceholder() and tagPattern()), then its
+ * pile of references, expanded: what the prompt can cite and each chip's caption.
+ */
+function composer() {
+    let field = readFileSync(resolve(process.cwd(), 'resources/views/snippets/media-composer.twig'), 'utf8');
+    field = field.slice(field.indexOf('<x-composer-input'), field.indexOf('</x-composer-input>') + '</x-composer-input>'.length)
+        .replace('{{ placeholder }}', 'promptPlaceholder()')
+        .replace(/\{% if pattern is defined %\}:pattern="\{\{ pattern \}\}"\{% endif %\}/, ':pattern="tagPattern()"')
+        .replace(/\{%[\s\S]*?%\}/g, '')
+        .replace(/\{\{[\s\S]*?\}\}/g, '');
+    const pile = readFileSync(resolve(process.cwd(), 'resources/views/snippets/composer-attachments.twig'), 'utf8')
+        .replace(/\{#[\s\S]*?#\}/g, '')
+        .replace(/\{\{\s*p?__\((?:'[^']*',\s*)?'([^']*)'\)(?:\|e\('js'\))?\s*\}\}/g, '$1')
+        .replace(/\{%[\s\S]*?%\}/g, '');
+
+    return field + pile;
+}
+
 let started = false;
 const settle = () => new Promise(done => setTimeout(done, 0));
 
-async function mount() {
+async function mount(html = options()) {
     if (!started) {
         window.Alpine = Alpine;
         Alpine.store('studioProject', studioProjectStore());
@@ -78,7 +98,7 @@ async function mount() {
     window.__services = [{ key: 'falai', name: 'fal', models: [{ ...seedance, granted: true }] }];
     const host = document.createElement('div');
     host.setAttribute('x-data', 'video(null, window.__services, null, {})');
-    host.innerHTML = options();
+    host.innerHTML = html;
     document.body.appendChild(host);
     await settle();
 
@@ -116,6 +136,34 @@ function referenceZone(host) {
         notice: zone.querySelector('p')?.textContent.trim() || '',
     };
 }
+
+/** The first line of each reference video's caption in the options panel: its @tag, else the zone's name. */
+function captions(host) {
+    const zone = [...host.querySelectorAll('label')]
+        .find(label => label.textContent.trim() === 'Vidéos de référence')
+        .parentElement;
+
+    return [...zone.querySelectorAll('div.w-28')]
+        .map(frame => frame.parentElement.querySelector(':scope > span > span').textContent.trim());
+}
+
+/** What the prompt field can cite: its tag pattern and its placeholder. */
+function promptField(host) {
+    const field = host.querySelector('x-composer-input');
+    const pattern = field.getAttribute('pattern');
+
+    return {
+        citesVideo: !!pattern && new RegExp(pattern, 'i').test('@video1'),
+        citesImage: !!pattern && new RegExp(pattern, 'i').test('@image1'),
+        placeholder: field.getAttribute('placeholder'),
+    };
+}
+
+/** The tooltip of one chip of the composer's expanded pile. */
+const chipCaption = (host, name) => host.querySelector(`button > video[src="blob:${name}"]`).parentElement.__x_tippy.props.content;
+
+const CITES_ALL = { citesVideo: true, citesImage: true, placeholder: 'Use @image1, @video1 to refer to the added files' };
+const CITES_IMAGES = { citesVideo: false, citesImage: true, placeholder: 'Use @image1 to reference the added images' };
 
 afterEach(() => {
     document.body.innerHTML = '';
@@ -194,5 +242,76 @@ describe('Seedance 2.5: a video to edit holds the reference videos back', () => 
         const body = await sent(studio);
         expect(names(body, 'media_video[]')).toEqual(['clip.mp4']);
         expect(names(body, 'media_reference_videos[]')).toEqual([]);
+    });
+
+    it('held references carry no @Video tag and the prompt does not offer one, until the video to edit is removed', async () => {
+        // fal reads @Video1 as the video being edited: a held reference captioned @Video1, or a prompt
+        // offering @video1 for it, would name a file that is not sent.
+        const { host, studio } = await mount(options() + composer());
+        studio.attachmentsExpanded = true;
+
+        // A video to edit alone holds nothing: the prompt field is as before.
+        studio.media = { video: [mp4('clip.mp4')] };
+        await settle();
+        expect(promptField(host)).toEqual(CITES_ALL);
+
+        studio.media = { reference_videos: [mp4('dance.mp4'), mp4('walk.mp4')] };
+        await settle();
+
+        expect(captions(host)).toEqual(['@Video1', '@Video2']);
+        expect(chipCaption(host, 'dance.mp4')).toBe('@Video1');
+        expect(promptField(host)).toEqual(CITES_ALL);
+
+        studio.media = { ...studio.media, video: [mp4('clip.mp4')] };
+        await settle();
+        expect(captions(host)).toEqual(['Vidéos', 'Vidéos']);
+        expect(chipCaption(host, 'dance.mp4')).toBe(`Vidéos
+Not sent
+${HELD}`);
+        expect(chipCaption(host, 'walk.mp4')).toBe(`Vidéos
+Not sent
+${HELD}`);
+        expect(studio.tagNames()).toEqual(['image']);
+        expect(promptField(host)).toEqual(CITES_IMAGES);
+
+        // The video to edit removed: the tags come back, in the panel, the pile and the prompt.
+        studio.media = { ...studio.media, video: [] };
+        await settle();
+        expect(captions(host)).toEqual(['@Video1', '@Video2']);
+        expect(chipCaption(host, 'walk.mp4')).toBe('@Video2');
+        expect(promptField(host)).toEqual(CITES_ALL);
+    });
+
+    it('a Library video to edit withholds the tags the same way, and gives them back when removed', async () => {
+        const { host, studio } = await mount(options() + composer());
+        studio.attachmentsExpanded = true;
+        studio.sourceVideo = { id: 'vid-1', title: 'Clip', output_file: { url: 'https://cdn.test/clip.mp4' } };
+        studio.media = { reference_videos: [mp4('dance.mp4')] };
+        await settle();
+
+        expect(captions(host)).toEqual(['Vidéos']);
+        expect(chipCaption(host, 'dance.mp4')).toBe(`Vidéos
+Not sent
+${HELD}`);
+        expect(promptField(host)).toEqual(CITES_IMAGES);
+
+        studio.removeSourceVideo();
+        await settle();
+        expect(captions(host)).toEqual(['@Video1']);
+        expect(chipCaption(host, 'dance.mp4')).toBe('@Video1');
+        expect(promptField(host)).toEqual(CITES_ALL);
+    });
+
+    it('past the limit too: none of the 11 held references is tagged while the video to edit is there', async () => {
+        const { host, studio } = await mount();
+        const references = Array.from({ length: 11 }, (_, index) => mp4(`ref-${index + 1}.mp4`));
+        studio.media = { reference_videos: references, video: [mp4('clip.mp4')] };
+        await settle();
+
+        expect(captions(host)).toEqual(references.map(() => 'Vidéos'));
+
+        studio.media = { ...studio.media, video: [] };
+        await settle();
+        expect(captions(host)).toEqual(references.map((_, index) => `@Video${index + 1}`));
     });
 });

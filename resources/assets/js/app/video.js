@@ -410,7 +410,12 @@ export function videoView() {
                 return [];
             }
 
+            const plan = this.referencePlan();
+
+            // A zone an exclusion holds sends nothing: its tag would name the
+            // video to edit at fal, so the prompt does not offer it (#706).
             return this.activeMediaInputs()
+                .filter(input => !this.referenceTagWithheld(plan, input))
                 .map(input => String(input.reference_tag || '').toLowerCase())
                 .filter((name, index, all) => name && all.indexOf(name) === index);
         },
@@ -631,6 +636,17 @@ export function videoView() {
             return exclusions;
         },
 
+        /**
+         * Whether a zone's references are held by an exclusion (#706): they
+         * leave without a number, so they carry no @Video1 tag, which fal
+         * reads as the video being edited.
+         */
+        referenceTagWithheld(plan, input) {
+            const key = `media:${input.key}`;
+
+            return !!this.referenceExclusions(plan)[key] && (plan[key]?.held.length || 0) > 0;
+        },
+
         referencePlan() {
             const plan = sendableAttachments(this.referenceZones(), this.referenceLimits());
 
@@ -732,7 +748,9 @@ export function videoView() {
                     // media leave as media_<key>[], with no id-based route.
                     supportsLibrary: this.takesLibraryVideo(input) && !this.sourceVideo && items.length < limit,
                     orderable: false,
-                    referenceTag: this.mediaTagNames().includes(String(input.reference_tag || '').toLowerCase())
+                    // Held by an exclusion: captioned by the zone's name, like an untagged zone.
+                    referenceTag: !this.referenceTagWithheld(plan, input)
+                        && this.mediaTagNames().includes(String(input.reference_tag || '').toLowerCase())
                         ? input.reference_tag
                         : null,
                     heldCount: items.filter(item => item.held).length,
