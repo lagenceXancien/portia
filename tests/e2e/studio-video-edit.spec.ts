@@ -146,12 +146,11 @@ test.describe('Seedance 2.5 edits a video', () => {
         await page.setViewportSize({ width: 1440, height: 900 });
         await studio(page);
 
-        /** The model, as the model picker sets it: no tool any more. */
+        /** The model, as the model picker sets it: no tool any more. Waited for, not timed. */
         const use = async (key: string) => {
             await page.evaluate(`${data}.selectModel('${key}')`);
-            await page.waitForTimeout(300);
-            expect(await page.evaluate(`${data}.adapter?.model?.key`)).toBe(key);
-            expect(await page.evaluate(`${data}.workflow`)).toBe('all');
+            await expect.poll(() => page.evaluate(`${data}.adapter?.model?.key`)).toBe(key);
+            await expect.poll(() => page.evaluate(`${data}.workflow`)).toBe('all');
         };
         const zones = () => page.evaluate(`${data}.referenceSlots().filter(slot => slot.items.length).map(slot => ({
             key: slot.key, sent: slot.items.filter(item => !item.held).map(item => item.name), held: slot.items.filter(item => item.held).length,
@@ -192,11 +191,11 @@ test.describe('Seedance 2.5 edits a video', () => {
 
         // Seedance 2.5: the images are key frames, the video is still the video to edit.
         await use('bytedance/seedance-2.5');
-        expect(await zones()).toEqual([
+        await expect.poll(zones).toEqual([
             { key: 'frames', sent: ['a.png', 'b.png'], held: 0 },
             { key: 'media:video', sent: ['clip.mp4'], held: 0 },
         ]);
-        expect(await page.evaluate(`${data}.referenceMovedNotices()`)).toEqual(['2 images are used in “Images de référence”.']);
+        await expect.poll(() => page.evaluate(`${data}.referenceMovedNotices()`)).toEqual(['2 images are used in “Images de référence”.']);
         expect(await page.evaluate(`${data}.referenceMissingZoneNotices()`)).toEqual([]);
         expect(await page.evaluate(`${data}.prompt`)).toBe('Make the sky stormy');
 
@@ -210,7 +209,7 @@ test.describe('Seedance 2.5 edits a video', () => {
 
         // Back to Kling O1 Pro: everything is in its first place, and sent from there.
         await use('fal-ai/kling-video/o1/image-to-video');
-        expect(await zones()).toEqual([
+        await expect.poll(zones).toEqual([
             { key: 'media:references', sent: ['a.png', 'b.png'], held: 0 },
             { key: 'media:video', sent: ['clip.mp4'], held: 0 },
         ]);
@@ -241,10 +240,10 @@ test.describe('Seedance 2.5 edits a video', () => {
         const scripts = await page.evaluate(() => [...document.scripts].map(script => script.src).filter(Boolean)) as string[];
         expect(scripts.some(src => src.includes(':5173'))).toBe(false);
 
+        /** The model, as the model picker sets it. Waited for, not timed; so is the panel below. */
         const use = async (key: string) => {
             await page.evaluate(`${data}.selectModel('${key}')`);
-            await page.waitForTimeout(300);
-            expect(await page.evaluate(`${data}.adapter?.model?.key`)).toBe(key);
+            await expect.poll(() => page.evaluate(`${data}.adapter?.model?.key`)).toBe(key);
         };
         const panel = page.getByTestId('studio-options-body');
         const sentences = () => panel.locator('p').allTextContents().then(texts => texts.map(text => text.trim()).filter(Boolean));
@@ -256,24 +255,25 @@ test.describe('Seedance 2.5 edits a video', () => {
         await page.setInputFiles('[id="reference-input-media:reference_videos"]', ['one', 'two'].map(name => (
             { name: `${name}.mp4`, mimeType: 'video/mp4', buffer: Buffer.from(name) })));
         await use('fal-ai/kling-video/o1/image-to-video');
+        // The notice first: once it shows, the change is drawn, and what must stay absent can be read.
+        await expect.poll(sentences).toEqual(expect.arrayContaining([expect.stringMatching(/^2 (videos will not be sent with this model|vidéos ne seront pas envoyées avec ce modèle)\.$/)]));
         expect(await states('media:video')).toEqual([]);
-        expect(await sentences()).toEqual(expect.arrayContaining([expect.stringMatching(/^2 (videos will not be sent with this model|vidéos ne seront pas envoyées avec ce modèle)\.$/)]));
         expect(await sentences()).not.toEqual(expect.arrayContaining([expect.stringMatching(/vid(eo|éo)s? (is used|are used|est utilisée|sont utilisées) /)]));
 
         // Four reference images on Kling O1 Pro: Seedance 2.5 takes them as key frames, with no arrow to show.
         await page.setInputFiles('[id="reference-input-media:references"]', ['a', 'b', 'c', 'd'].map(name => (
             { name: `${name}.png`, mimeType: 'image/png', buffer: Buffer.from(name) })));
         await use('bytedance/seedance-2.5');
-        expect(await states('frames')).toEqual(['sent', 'sent', 'sent', 'sent']);
-        expect(await sentences()).toEqual(expect.arrayContaining([expect.stringMatching(/^4 images (are used in|sont utilisées dans) /)]));
-        expect(await panel.locator('[aria-label="Move back"], [aria-label="Move forward"]').count()).toBe(0);
+        await expect.poll(() => states('frames')).toEqual(['sent', 'sent', 'sent', 'sent']);
+        await expect.poll(sentences).toEqual(expect.arrayContaining([expect.stringMatching(/^4 images (are used in|sont utilisées dans) /)]));
+        await expect(panel.locator('[aria-label="Move back"], [aria-label="Move forward"]')).toHaveCount(0);
 
         // LatentSync has no image zone: the 4 images stay held with the missing-zone notice.
         const adapters = await page.evaluate(`${data}.adapters.map(adapter => adapter.model.key)`) as string[];
         expect(adapters).toContain('fal-ai/latentsync');
         await use('fal-ai/latentsync');
-        expect(await page.evaluate(`${data}.referencePlan().frames`)).toBeUndefined();
-        expect(await sentences()).toEqual(expect.arrayContaining([expect.stringMatching(/^4 images (will not be sent with this model|ne seront pas envoyées avec ce modèle)\.$/)]));
+        await expect.poll(() => page.evaluate(`${data}.referencePlan().frames`)).toBeUndefined();
+        await expect.poll(sentences).toEqual(expect.arrayContaining([expect.stringMatching(/^4 images (will not be sent with this model|ne seront pas envoyées avec ce modèle)\.$/)]));
         expect(await sentences()).not.toEqual(expect.arrayContaining([expect.stringMatching(/images (are used in|sont utilisées dans)/)]));
         expect(errors).toEqual([]);
     });
