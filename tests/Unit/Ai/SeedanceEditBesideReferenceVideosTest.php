@@ -110,6 +110,59 @@ final class SeedanceEditBesideReferenceVideosTest extends TestCase
         }
     }
 
+    public function testTheCopiesStoredBeforeTheRefusalAreDiscarded(): void
+    {
+        // The command handler keeps its own copy of each upload before the service runs; a refused
+        // request must not leave them behind in the workspace's storage.
+        $written = [];
+        $deleted = [];
+        $cdn = $this->createMock(CdnInterface::class);
+        $cdn->method('generatePath')->willReturnCallback(fn (string $ext) => 'inputs/' . uniqid('', true) . '.' . $ext);
+        $cdn->method('getUrl')->willReturnCallback(fn (string $key) => 'https://cdn.test/' . $key);
+        $cdn->method('getAdapterLookupKey')->willReturn('local');
+        $cdn->method('writeStream')->willReturnCallback(function (string $key) use (&$written): void {
+            $written[] = $key;
+        });
+        $cdn->method('delete')->willReturnCallback(function (string $key) use (&$deleted): void {
+            $deleted[] = $key;
+        });
+
+        try {
+            $this->generate($this->workspace(reserves: false), [
+                'prompt' => 'Make @video1 dance like the reference',
+                'media_reference_videos' => [$this->mp4('dance.mp4', 'reference')],
+                'media_video' => [$this->mp4('clip.mp4', 'edited')],
+            ], $cdn);
+            self::fail('A video to edit beside reference videos must be refused.');
+        } catch (UnprocessableEntityException) {
+        }
+
+        self::assertCount(2, $written, 'both uploads were stored by the handler');
+        self::assertSame($written, $deleted, 'every stored copy is discarded on the refusal');
+        self::assertSame([], $this->uploads);
+    }
+
+    public function testALibraryReferenceVideoBesideAnUploadedVideoToEditIsRefusedToo(): void
+    {
+        // An API client chooses where the Library video goes (`source_video_target`): aimed at the
+        // reference videos, beside an uploaded video to edit, it would be fetched, then overwritten.
+        $service = $this->service();
+
+        $this->expectException(MediaInputExcludedException::class);
+        try {
+            $service->generateVideo($this->workspace(reserves: false), $this->user(), new Model(self::MODEL), [
+                'prompt' => 'Make @video1 dance like the reference',
+                'source_video_id' => 'generated-video',
+                'source_video_url' => 'https://cdn.test/generated.mp4',
+                'source_video_target' => 'media:reference_videos',
+                'media_video' => [$this->mp4('clip.mp4', 'edited')],
+            ]);
+        } finally {
+            self::assertSame([], $this->uploads);
+            self::assertSame([], $this->calls);
+        }
+    }
+
     public function testTheVideoToEditAloneIsSentAsTheOnlyVideoWithTaskEditing(): void
     {
         $this->generate($this->workspace(reserves: true), [
@@ -148,7 +201,7 @@ final class SeedanceEditBesideReferenceVideosTest extends TestCase
      *
      * @param array<string,mixed> $params uploads go in as uploaded files, the rest as the parsed body
      */
-    private function generate(WorkspaceEntity $workspace, array $params): void
+    private function generate(WorkspaceEntity $workspace, array $params, ?CdnInterface $storage = null): void
     {
         $user = $this->user();
         $service = $this->service();
@@ -167,7 +220,7 @@ final class SeedanceEditBesideReferenceVideosTest extends TestCase
             $this->createStub(UserRepositoryInterface::class),
             $this->createStub(LibraryItemRepositoryInterface::class),
             $this->createStub(BillingService::class),
-            new InputMediaStore($this->createStub(CdnInterface::class), new ImageUploadHelper()),
+            new InputMediaStore($storage ?? $this->createStub(CdnInterface::class), new ImageUploadHelper()),
             new LibraryItemReadPolicy(),
         );
 

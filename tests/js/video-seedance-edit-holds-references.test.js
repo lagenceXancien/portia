@@ -178,4 +178,21 @@ describe('Seedance 2.5: a video to edit holds the reference videos back', () => 
         expect(body.get('source_video_target')).toBe('media:video');
         expect(names(body, 'media_reference_videos[]')).toEqual([]);
     });
+
+    it('references past the limit stay shown, held, while the video to edit is there', async () => {
+        // Seedance takes 10 reference videos: an 11th was already held for the limit, and must not
+        // vanish from the zone when the video to edit holds the other ten.
+        const { host, studio } = await mount();
+        const references = Array.from({ length: 11 }, (_, index) => mp4(`ref-${index + 1}.mp4`));
+        studio.media = { reference_videos: references, video: [mp4('clip.mp4')] };
+        await settle();
+
+        expect(studio.referencePlan()['media:reference_videos'].held.map(item => item.name))
+            .toEqual(references.map(file => file.name));
+        expect(referenceZone(host).notSent).toHaveLength(11);
+
+        const body = await sent(studio);
+        expect(names(body, 'media_video[]')).toEqual(['clip.mp4']);
+        expect(names(body, 'media_reference_videos[]')).toEqual([]);
+    });
 });
