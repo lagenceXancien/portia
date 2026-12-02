@@ -23,6 +23,8 @@ use Ai\Infrastructure\Services\Luma\VideoService as LumaVideoService;
 use Ai\Infrastructure\Services\OpenAi\Client as OpenAiClient;
 use Ai\Infrastructure\Services\OpenAi\VideoService as OpenAiVideoService;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderMediaFetcher;
+use Ai\Infrastructure\Services\xAi\Client as XaiClient;
+use Ai\Infrastructure\Services\xAi\VideoService as XaiVideoService;
 use Billing\Domain\Services\BillingService;
 use Billing\Domain\Services\ByokCreditEligibility;
 use Billing\Domain\Services\UsageWindowService;
@@ -36,6 +38,7 @@ use Doctrine\ORM\UnitOfWork;
 use Laminas\Diactoros\Response;
 use Laminas\Diactoros\StreamFactory;
 use PHPUnit\Framework\TestCase;
+use Presentation\Security\CanonicalPublicUrl;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use ReflectionClass;
 use ReflectionProperty;
@@ -262,6 +265,42 @@ final class CreditReleaseBillingRulesTest extends TestCase
         self::assertSame(250.0, $this->allocated($workspace));
     }
 
+    public function testLumaAndXaiVideosOrderedForAMissionRecordNothingReserved(): void
+    {
+        [$user, $workspace] = $this->workspace(allocated: 150);
+        $billing = $this->billing();
+        $luma = $this->createMock(LumaClient::class);
+        $luma->method('sendRequest')->willReturnCallback(fn () => $this->response('{"id":"gen-1"}'));
+        $xai = $this->createMock(XaiClient::class);
+        $xai->method('sendRequest')->willReturnCallback(fn () => $this->response('{"request_id":"req-1"}'));
+        $grok = new XaiVideoService(
+            $xai,
+            $this->estimate(100),
+            $this->registry([['key' => 'xai', 'models' => [['key' => 'grok-imagine-video', 'type' => 'video', 'enabled' => true]]]]),
+            $billing,
+            $this->em,
+            new CanonicalPublicUrl('app.example.test', true),
+            'xai-webhook-secret',
+            true,
+        );
+        $orders = [
+            'luma' => fn () => $this->lumaVideo($luma, $billing)->generateVideo($workspace, $user, new Model('luma/ray-1-6'), ['prompt' => 'A fox']),
+            'xai' => fn () => $grok->generateVideo($workspace, $user, new Model('grok-imagine-video'), ['prompt' => 'A fox']),
+        ];
+
+        foreach ($orders as $provider => $order) {
+            $take = $billing->paidElsewhere($order);
+            $this->em->flush();
+            self::assertSame(0.0, (float) $take->getMeta('reserved_credit'), $provider);
+            self::assertSame(150.0, $this->allocated($workspace), $provider);
+        }
+
+        $paid = $orders['xai']();
+        $this->em->flush();
+        self::assertSame(100.0, (float) $paid->getMeta('reserved_credit'));
+        self::assertSame(250.0, $this->allocated($workspace));
+    }
+
     // ---- Luma video: a reply that cannot be read ------------------------
 
     public function testALumaJobAcceptedWithAnUnreadableReplyIsNotHandedBack(): void
@@ -426,13 +465,13 @@ final class CreditReleaseBillingRulesTest extends TestCase
         )['directory'];
     }
 
-    private function lumaVideo(LumaClient $client): LumaVideoService
+    private function lumaVideo(LumaClient $client, ?BillingService $billing = null): LumaVideoService
     {
         return new LumaVideoService(
             $client,
             $this->estimate(100),
             $this->createMock(CdnInterface::class),
-            $this->billing(),
+            $billing ?? $this->billing(),
             $this->em,
         );
     }
