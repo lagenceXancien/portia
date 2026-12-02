@@ -410,7 +410,12 @@ export function videoView() {
                 return [];
             }
 
+            const plan = this.referencePlan();
+
+            // A zone an exclusion holds sends nothing: its tag would name the
+            // video to edit at fal, so the prompt does not offer it (#706).
             return this.activeMediaInputs()
+                .filter(input => !this.referenceTagWithheld(plan, input))
                 .map(input => String(input.reference_tag || '').toLowerCase())
                 .filter((name, index, all) => name && all.indexOf(name) === index);
         },
@@ -601,8 +606,56 @@ export function videoView() {
             return limits;
         },
 
+        /**
+         * The zones a filled input of the card leaves out (`excludes`), each
+         * with that input (#706). Seedance 2.5 edits one video: its video to
+         * edit and its reference videos share fal's `video_urls`, so the
+         * references wait, kept, while a video to edit leaves with the
+         * request. VideoService refuses the pair the same way.
+         */
+        referenceExclusions(plan = this.referencePlan()) {
+            const inputs = (this.activeModelConfig() || {}).media_inputs || [];
+            const exclusions = {};
+
+            for (const input of inputs) {
+                const filled = (plan[`media:${input.key}`]?.sent.length || 0) > 0
+                    || this.sourceVideoMatchesInput(input)
+                    || this.sourceAudioMatchesInput(input);
+
+                if (!filled) {
+                    continue;
+                }
+
+                for (const key of (input.excludes || [])) {
+                    if (inputs.some(other => other.key === key)) {
+                        exclusions[`media:${key}`] = input;
+                    }
+                }
+            }
+
+            return exclusions;
+        },
+
+        /**
+         * Whether a zone's references are held by an exclusion (#706): they
+         * leave without a number, so they carry no @Video1 tag, which fal
+         * reads as the video being edited.
+         */
+        referenceTagWithheld(plan, input) {
+            const key = `media:${input.key}`;
+
+            return !!this.referenceExclusions(plan)[key] && (plan[key]?.held.length || 0) > 0;
+        },
+
         referencePlan() {
-            return sendableAttachments(this.referenceZones(), this.referenceLimits());
+            const plan = sendableAttachments(this.referenceZones(), this.referenceLimits());
+
+            // What a filled input leaves out is held, not sent (#706).
+            for (const key of Object.keys(this.referenceExclusions(plan)).filter(key => plan[key])) {
+                plan[key] = { ...plan[key], sent: [], held: [...plan[key].sent, ...plan[key].held] };
+            }
+
+            return plan;
         },
 
         /** A zone's items, the ones past the limit marked as held. */
@@ -695,7 +748,9 @@ export function videoView() {
                     // media leave as media_<key>[], with no id-based route.
                     supportsLibrary: this.takesLibraryVideo(input) && !this.sourceVideo && items.length < limit,
                     orderable: false,
-                    referenceTag: this.mediaTagNames().includes(String(input.reference_tag || '').toLowerCase())
+                    // Held by an exclusion: captioned by the zone's name, like an untagged zone.
+                    referenceTag: !this.referenceTagWithheld(plan, input)
+                        && this.mediaTagNames().includes(String(input.reference_tag || '').toLowerCase())
                         ? input.reference_tag
                         : null,
                     heldCount: items.filter(item => item.held).length,

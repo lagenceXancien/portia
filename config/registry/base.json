@@ -3905,6 +3905,7 @@
                                 "endpoint": "/bytedance/seedance-2.5/reference-to-video",
                                 "mime": ["video/mp4", "video/quicktime"],
                                 "fixed": { "task": "editing" },
+                                "excludes": ["reference_videos"],
                                 "pricing": { "output_follows_input": true, "bills_input": true, "factor": 0.6 },
                                 "workflows": ["video.edit"]
                             }
