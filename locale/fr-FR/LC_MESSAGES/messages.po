@@ -50074,6 +50074,16 @@ msgctxt "deal"
 msgid "Stage"
 msgstr "Étape"
 
+msgid ":n video is used in “:zone”."
+msgid_plural ":n videos are used in “:zone”."
+msgstr[0] ":n vidéo est utilisée dans « :zone »."
+msgstr[1] ":n vidéos sont utilisées dans « :zone »."
+
+msgid ":n image is used in “:zone”."
+msgid_plural ":n images are used in “:zone”."
+msgstr[0] ":n image est utilisée dans « :zone »."
+msgstr[1] ":n images sont utilisées dans « :zone »."
+
 msgid ":n image will not be sent with this model."
 msgid_plural ":n images will not be sent with this model."
 msgstr[0] ":n image ne sera pas envoyée avec ce modèle."

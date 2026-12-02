@@ -126,7 +126,8 @@ describe('a video model switch keeps the frames', () => {
         expect(studio.inputCount()).toBe(2);
         expect(studio.hasAnyReferenceInput()).toBe(true);
 
-        studio.adapter = adapter('video/media-only', { media_inputs: [{ key: 'reference', mime: ['image/png'] }] });
+        // A sound zone takes no image: they are kept (an image zone would be given them, #440).
+        studio.adapter = adapter('video/media-only', { media_inputs: [{ key: 'reference', mime: ['audio/mpeg'] }] });
         expect(studio.inputCount()).toBe(0);
         expect(studio.hasAnyReferenceInput()).toBe(false);
 

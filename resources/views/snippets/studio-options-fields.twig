@@ -89,13 +89,14 @@
 							<span class="absolute inset-0" x-tooltip="referenceHeldReason(slot)"></span>
 						</template>
 
-						<template x-if="slot.orderable && slot.items.length > 1">
+						{# No arrows on a file moved in from another zone: it keeps the order of its own zone (#440). #}
+						<template x-if="slot.orderable && !item.home && (slot.ownCount ?? slot.items.length) > 1">
 							<div class="hidden absolute top-2 gap-1 start-2 group-hover:flex">
 								<button type="button" class="flex justify-center items-center rounded-full size-6 bg-button text-button-content disabled:opacity-50" :disabled="index === 0" @click="moveReferenceItem(slot, item, -1)" aria-label="{{ __('Move forward') }}">
 									<i class="ti ti-chevron-left"></i>
 								</button>
 
-								<button type="button" class="flex justify-center items-center rounded-full size-6 bg-button text-button-content disabled:opacity-50" :disabled="index === slot.items.length - 1" @click="moveReferenceItem(slot, item, 1)" aria-label="{{ __('Move back') }}">
+								<button type="button" class="flex justify-center items-center rounded-full size-6 bg-button text-button-content disabled:opacity-50" :disabled="index === (slot.ownCount ?? slot.items.length) - 1" @click="moveReferenceItem(slot, item, 1)" aria-label="{{ __('Move back') }}">
 									<i class="ti ti-chevron-right"></i>
 								</button>
 							</div>
@@ -136,6 +137,11 @@
 				<p class="text-xs text-content-dimmed" x-text="referenceZoneNotice(slot)"></p>
 			</template>
 		</div>
+	</template>
+
+	{# Moved from the zone they were loaded in to one of the same kind (#440). #}
+	<template x-for="notice in referenceMovedNotices()" :key="notice">
+		<p class="text-xs text-content-dimmed" x-text="notice"></p>
 	</template>
 
 	{# Kept in a zone this model lacks, while it has others (#255). #}
