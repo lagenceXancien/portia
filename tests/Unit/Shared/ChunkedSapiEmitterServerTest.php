@@ -13,7 +13,8 @@ use Symfony\Component\Process\Process;
  * the size of a chunk. In the CLI tests header() does nothing, so only a
  * server shows the headers are still sent.
  *
- * Skipped when the built-in server cannot be started.
+ * A built-in server that cannot be started fails the test, with the reason:
+ * it never passes without having downloaded anything.
  */
 final class ChunkedSapiEmitterServerTest extends TestCase
 {
@@ -111,9 +112,9 @@ final class ChunkedSapiEmitterServerTest extends TestCase
             fclose($handle);
         }
 
-        $socket = @stream_socket_server('tcp://127.0.0.1:0');
+        $socket = @stream_socket_server('tcp://127.0.0.1:0', $code, $error);
         if ($socket === false) {
-            self::markTestSkipped('No local port for the built-in server.');
+            self::fail("No free local port for PHP's built-in server ($code: $error).");
         }
         $address = (string) stream_socket_get_name($socket, false);
         fclose($socket);
@@ -140,7 +141,12 @@ final class ChunkedSapiEmitterServerTest extends TestCase
             usleep(100000);
         }
 
-        self::markTestSkipped('The built-in server did not start: ' . $this->server->getErrorOutput());
+        self::fail(sprintf(
+            "PHP's built-in server did not answer on %s within 5 s (%s). Its output: %s",
+            $address,
+            $this->server->isRunning() ? 'still running' : 'exited with code ' . $this->server->getExitCode(),
+            trim($this->server->getErrorOutput() . $this->server->getOutput()) ?: '(none)',
+        ));
     }
 
     /**
