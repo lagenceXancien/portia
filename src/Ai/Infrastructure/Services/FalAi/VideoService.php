@@ -440,13 +440,28 @@ class VideoService implements VideoServiceInterface
                 $timed
                 && $endpoint !== null
                 && ($input['endpoint'] ?? null) === $endpoint
-                && (!empty($params['media_' . ($input['key'] ?? '')]) || !empty($params[$input['key'] ?? '']))
+                && (!empty($params['media_' . ($input['key'] ?? '')]) || !empty($params[$input['key'] ?? ''])
+                    || $this->sourceVideoFills($params, (string) ($input['key'] ?? '')))
             ) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * A video taken from the Library (or any source the server resolved) fills the input it
+     * targets, as an uploaded one does (#705): Seedance 2.5 edits it on its reference endpoint,
+     * where the pictures beside it are read from `image_urls`, never as start/end frames.
+     */
+    private function sourceVideoFills(array $params, string $key): bool
+    {
+        $target = trim((string) ($params['source_video_target'] ?? 'media:video')) ?: 'media:video';
+
+        return $key !== ''
+            && $this->hasSourceVideoParams($params)
+            && in_array($target, [$key, 'media:' . $key], true);
     }
 
     /**
