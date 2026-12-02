@@ -37,6 +37,7 @@ use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use ReflectionClass;
+use ReflectionClassConstant;
 use ReflectionProperty;
 use RuntimeException;
 use Shared\Infrastructure\FileSystem\CdnInterface;
@@ -223,12 +224,16 @@ final class DirectProviderEditSourceTest extends TestCase
         );
     }
 
-    /** Six is past xAI's limit on main (3) and after PR #664 (5). */
+    /**
+     * As many references as xAI takes, plus the image to edit: only counting
+     * the image to edit puts the request past the limit.
+     */
     public function testXaiCountsTheImageToEditInItsLimitBeforeReserving(): void
     {
+        $limit = self::xaiLimit();
         $api = $this->createMock(XAiClient::class);
         $api->expects(self::never())->method('sendRequest');
-        $images = array_map(fn() => $this->upload(self::pixel(3)), range(1, 5));
+        $images = array_map(fn() => $this->upload(self::pixel(3)), range(1, $limit));
 
         $error = $this->refusal(fn() => $this->xai($api, $this->billing(reserved: 0))->generateImage(
             $this->workspace(),
@@ -237,7 +242,35 @@ final class DirectProviderEditSourceTest extends TestCase
             ['prompt' => 'p', ...$this->source('ws/out-2.png'), 'images' => $images],
         ));
 
-        self::assertNotNull(ModelInputRefusedException::fromAdapter($error));
+        self::assertSame(
+            'This model accepts at most ' . $limit . ' reference images.',
+            ModelInputRefusedException::fromAdapter($error)?->getMessage(),
+        );
+    }
+
+    public function testXaiTakesTheImageToEditBesideOneReferenceLessThanItsLimit(): void
+    {
+        $limit = self::xaiLimit();
+        $data = null;
+        $api = $this->createMock(XAiClient::class);
+        $api->expects(self::once())->method('sendRequest')->willReturnCallback(
+            static function (string $method, string $path, array $body) use (&$data): never {
+                $data = $body;
+                throw new RuntimeException('stop after the request');
+            },
+        );
+        $images = array_map(fn() => $this->upload(self::pixel(3)), range(1, $limit - 1));
+
+        $this->stopsAfterTheRequest(fn() => $this->xai($api, $this->billing(reserved: 1))->generateImage(
+            $this->workspace(),
+            $this->user(),
+            new Model('xai/grok-imagine-image'),
+            ['prompt' => 'p', ...$this->source('ws/out-2.png'), 'images' => $images],
+        ));
+
+        $urls = array_column($data['images'], 'url');
+        self::assertCount($limit, $urls);
+        self::assertSame('data:image/png;base64,' . base64_encode(self::pixel(2)), $urls[0]);
     }
 
     // Luma: `modify_image_ref` {url, weight}, a URL Luma can fetch.
@@ -587,6 +620,16 @@ final class DirectProviderEditSourceTest extends TestCase
             'reference.png',
             'image/png',
         );
+    }
+
+    /** xAI's own limit: 3 on this branch, 5 once #711 is merged. */
+    private static function xaiLimit(): int
+    {
+        $limit = (new ReflectionClassConstant(XAiImageService::class, 'MAX_REFERENCE_IMAGES'))->getValue();
+        self::assertIsInt($limit);
+        self::assertGreaterThan(1, $limit);
+
+        return $limit;
     }
 
     /** A one-pixel PNG whose bytes differ with $shade. */
