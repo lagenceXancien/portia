@@ -598,11 +598,6 @@ export function videoView() {
                 limits[`media:${input.key}`] = Math.max(0, (input.limit || 1) - taken);
             }
 
-            // A zone another filled input leaves out sends nothing while it is there (#706).
-            for (const key of Object.keys(this.referenceExclusions())) {
-                limits[key] = 0;
-            }
-
             return limits;
         },
 
@@ -610,15 +605,15 @@ export function videoView() {
          * The zones a filled input of the card leaves out (`excludes`), each
          * with that input (#706). Seedance 2.5 edits one video: its video to
          * edit and its reference videos share fal's `video_urls`, so the
-         * references wait, kept, while a video to edit is there. VideoService
-         * refuses the pair the same way.
+         * references wait, kept, while a video to edit leaves with the
+         * request. VideoService refuses the pair the same way.
          */
-        referenceExclusions() {
+        referenceExclusions(plan = this.referencePlan()) {
             const inputs = (this.activeModelConfig() || {}).media_inputs || [];
             const exclusions = {};
 
             for (const input of inputs) {
-                const filled = this.mediaInputFiles(input).length > 0
+                const filled = (plan[`media:${input.key}`]?.sent.length || 0) > 0
                     || this.sourceVideoMatchesInput(input)
                     || this.sourceAudioMatchesInput(input);
 
@@ -637,7 +632,14 @@ export function videoView() {
         },
 
         referencePlan() {
-            return sendableAttachments(this.referenceZones(), this.referenceLimits());
+            const plan = sendableAttachments(this.referenceZones(), this.referenceLimits());
+
+            // What a filled input leaves out is held, not sent (#706).
+            for (const key of Object.keys(this.referenceExclusions(plan)).filter(key => plan[key])) {
+                plan[key] = { ...plan[key], sent: [], held: [...plan[key].sent, ...plan[key].held] };
+            }
+
+            return plan;
         },
 
         /** A zone's items, the ones past the limit marked as held. */

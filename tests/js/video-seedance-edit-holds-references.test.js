@@ -129,9 +129,16 @@ describe('Seedance 2.5: a video to edit holds the reference videos back', () => 
         await settle();
 
         expect(referenceZone(host)).toEqual({ notSent: [], notice: '' });
-        const body = await sent(studio);
+        let body = await sent(studio);
         expect(names(body, 'media_reference_videos[]')).toEqual(['dance.mp4']);
         expect(names(body, 'media_video[]')).toEqual([]);
+
+        // A video to edit alone leaves alone.
+        studio.media = { video: [mp4('clip.mp4')] };
+        await settle();
+        body = await sent(studio);
+        expect(names(body, 'media_video[]')).toEqual(['clip.mp4']);
+        expect(names(body, 'media_reference_videos[]')).toEqual([]);
     });
 
     it('an uploaded video to edit: the references are « Not sent » with the reason, and only the edit leaves', async () => {
