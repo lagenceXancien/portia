@@ -76,6 +76,9 @@ final class CreditReleaseBillingRulesTest extends TestCase
 
     private EntityManagerInterface $em;
 
+    /** @var (callable(): void)|null called on each flush, before the rows are written */
+    private $onFlush = null;
+
     protected function setUp(): void
     {
         $this->em = $this->entityManager();
@@ -151,6 +154,41 @@ final class CreditReleaseBillingRulesTest extends TestCase
 
         self::assertSame(State::FAILED, $take->getState());
         self::assertSame(150.0, $this->allocated($workspace), 'The mission paid for it, not the workspace.');
+    }
+
+    public function testTheCronReleasesExactlyWhatEachItemReserved(): void
+    {
+        [$user, $workspace] = $this->workspace(allocated: 190);
+        // 40 reserved by this one, nothing by the other (it recorded 0).
+        $some = $this->video($workspace, $user, 'fal-ai/veo3.1/fast', '-2 hours', reserved: 40);
+        $none = $this->video($workspace, $user, 'fal-ai/veo3.1/fast', '-2 hours', reserved: 0);
+
+        $this->runCron([$some, $none]);
+
+        self::assertSame(State::FAILED, $none->getState());
+        self::assertSame(150.0, $this->allocated($workspace), 'Only the 40 leave; the 150 of other jobs stay.');
+    }
+
+    public function testTheCronWritesTheFailureNoLaterThanTheRelease(): void
+    {
+        [$user, $workspace] = $this->workspace(allocated: 250);
+        $lost = $this->video($workspace, $user, 'fal-ai/veo3.1/fast', '-2 hours', reserved: 100);
+        // The flush that writes the released credits writes every pending
+        // change with them: the item must be failed by then, or a run that
+        // stops before its last flush leaves it in flight, released, and the
+        // next run releases it again.
+        $statesWithTheRelease = [];
+        $this->onFlush = function () use ($workspace, $lost, &$statesWithTheRelease): void {
+            $allocated = (float) $workspace->getAllocatedCreditCount()->value;
+            if ($allocated !== $this->known[spl_object_id($workspace)]['allocated.value']) {
+                $statesWithTheRelease[] = $lost->getState();
+            }
+        };
+
+        $this->runCron([$lost]);
+
+        self::assertSame(150.0, $this->allocated($workspace));
+        self::assertSame([State::FAILED], $statesWithTheRelease);
     }
 
     // ---- The fal video webhook ------------------------------------------
@@ -479,9 +517,15 @@ final class CreditReleaseBillingRulesTest extends TestCase
     /** The real billing rules, with the row lock of the fake database. */
     private function billing(): BillingService
     {
+        // As ByokCreditEligibility: the workspace's own key covers only its
+        // provider's models (OpenAI here), and a call without a model deducts.
         $byok = $this->createMock(ByokCreditEligibility::class);
         $byok->method('willDeductCredits')->willReturnCallback(
-            fn (WorkspaceEntity $workspace) => !in_array($workspace, $this->ownKey, true),
+            fn (WorkspaceEntity $workspace, ?Model $model) => !(
+                in_array($workspace, $this->ownKey, true)
+                && $model !== null
+                && str_starts_with($model->value, 'sora-')
+            ),
         );
 
         return new BillingService(
@@ -569,6 +613,9 @@ final class CreditReleaseBillingRulesTest extends TestCase
         $em->method('getConnection')->willReturn($connection);
         $em->method('getUnitOfWork')->willReturn($unitOfWork);
         $em->method('flush')->willReturnCallback(function (): void {
+            if ($this->onFlush !== null) {
+                ($this->onFlush)();
+            }
             foreach ($this->stored as $key => $workspace) {
                 $oid = spl_object_id($workspace);
                 $credit = $workspace->getCreditCount()->value;
