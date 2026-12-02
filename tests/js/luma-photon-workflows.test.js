@@ -5,9 +5,8 @@ import { activeModelConfig, adapterMatchesWorkflow } from '../../resources/asset
 
 /*
  * Luma's Photon models take up to four reference images, which Portia sends as
- * `image_ref`: references steer a new picture, they do not modify a source one.
- * So Photon lives in « Créer » only and is not offered in « Modifier ». These
- * read the real registry cards.
+ * `image_ref` in « Créer ». Photon stays offered in « Modifier » too (Sana, 02/12),
+ * where the image to edit is what Luma modifies. These read the real registry cards.
  */
 const registry = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../config/registry/base.json'), 'utf8'));
 const cards = registry.directory.flatMap(service => service.models || []);
@@ -23,9 +22,9 @@ const adapter = key => {
 const PHOTON = ['luma/photon-1', 'luma/photon-flash-1'];
 
 describe('Photon dans les studios', () => {
-    it.each(PHOTON)('%s est dans Créer et plus dans Modifier', key => {
+    it.each(PHOTON)('%s est dans Créer et dans Modifier', key => {
         expect(adapterMatchesWorkflow(adapter(key), 'image.create')).toBe(true);
-        expect(adapterMatchesWorkflow(adapter(key), 'image.edit')).toBe(false);
+        expect(adapterMatchesWorkflow(adapter(key), 'image.edit')).toBe(true);
     });
 
     it.each(PHOTON)('%s garde ses quatre références, facultatives, dans Créer', key => {

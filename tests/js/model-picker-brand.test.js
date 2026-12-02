@@ -116,10 +116,8 @@ describe('rien ne change encore à l’écran', () => {
             const before = legacyAdapterWorkflows(card, kind);
             return JSON.stringify(declared) !== JSON.stringify(before);
         });
-        // Seedance 2.5 gains « Modifier » on purpose (#444); Photon 1 and Photon Flash 1 lose it on
-        // purpose (#674: their references steer a new picture, they modify no source): the only cards
-        // whose tools move.
-        expect(moved.map(card => card.key)).toEqual(['bytedance/seedance-2.5', 'luma/photon-1', 'luma/photon-flash-1']);
+        // Seedance 2.5 gains « Modifier » on purpose (#444): the only card whose tools move.
+        expect(moved.map(card => card.key)).toEqual(['bytedance/seedance-2.5']);
         expect(NEW_SHEETS.every(key => realAdapter(key).model.config.product)).toBe(true);
     });
 

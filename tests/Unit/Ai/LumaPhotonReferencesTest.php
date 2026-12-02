@@ -60,13 +60,15 @@ final class LumaPhotonReferencesTest extends TestCase
         self::assertSame(4, ImageService::MAX_REFERENCES);
     }
 
-    public function testPhotonIsOfferedInCreateOnlyNotInEdit(): void
+    public function testPhotonIsOfferedInCreateAndInEdit(): void
     {
-        // References steer a new picture (`image_ref`); nothing modifies a source image.
+        // Create sends the references as `image_ref`; Edit stays offered (Sana, 02/12): it modifies the
+        // source image, which is the Edit adapter's job, not this one's.
         foreach (self::MODELS as $key) {
             $product = $this->registryCard($key)['config']['product'];
-            self::assertSame(['image.create'], $product['workflows'], $key);
-            self::assertNotContains('image-edit', $product['features'], $key);
+            self::assertSame(['image.create', 'image.edit'], $product['workflows'], $key);
+            self::assertContains('text-to-image', $product['features'], $key);
+            self::assertContains('image-edit', $product['features'], $key);
         }
     }
 

@@ -21167,10 +21167,12 @@
                                 "visual"
                             ],
                             "workflows": [
-                                "image.create"
+                                "image.create",
+                                "image.edit"
                             ],
                             "features": [
-                                "text-to-image"
+                                "text-to-image",
+                                "image-edit"
                             ],
                             "required_inputs": [
                                 "prompt"
@@ -21256,10 +21258,12 @@
                                 "visual"
                             ],
                             "workflows": [
-                                "image.create"
+                                "image.create",
+                                "image.edit"
                             ],
                             "features": [
-                                "text-to-image"
+                                "text-to-image",
+                                "image-edit"
                             ],
                             "required_inputs": [
                                 "prompt"
