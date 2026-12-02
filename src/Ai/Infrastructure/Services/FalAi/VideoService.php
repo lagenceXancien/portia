@@ -9,6 +9,7 @@ use Ai\Domain\Entities\VideoEntity;
 use Ai\Domain\Exceptions\DomainException;
 use Ai\Domain\Exceptions\FrameLimitExceededException;
 use Ai\Domain\Exceptions\InsufficientCreditsException;
+use Ai\Domain\Exceptions\MediaInputExcludedException;
 use Ai\Domain\ValueObjects\RequestParams;
 use Ai\Domain\ValueObjects\State;
 use Ai\Domain\Video\VideoServiceInterface;
@@ -70,6 +71,8 @@ class VideoService implements VideoServiceInterface
                 (int) ($card['config']['frames']['limit'] ?? 1)
             );
         }
+
+        $this->assertNoExcludedMediaInput($card['config']['media_inputs'] ?? [], $params);
 
         $requiresPrompt = ($card['config']['prompt'] ?? true) !== false;
         if ($requiresPrompt && !$this->hasPromptInput($params)) {
@@ -427,6 +430,50 @@ class VideoService implements VideoServiceInterface
                 'This model can’t combine key frames with references: keep one or the other.'
             );
         }
+    }
+
+    /**
+     * An input whose card lists `excludes` takes the provider field alone (#706). Seedance 2.5's video
+     * to edit and its reference videos both write `video_urls`, and fal describes an edit as modifying
+     * "a reference video", with no way to tell it from extra references: the pair is refused here,
+     * before a file is uploaded to fal or a credit reserved, not sent with the references overwritten.
+     */
+    private function assertNoExcludedMediaInput(array $inputs, array $params): void
+    {
+        $filled = fn (array $input): bool => !empty($params['media_' . ($input['key'] ?? '')])
+            || $this->sourceFills($input, $params, 'video')
+            || $this->sourceFills($input, $params, 'audio');
+
+        foreach ($inputs as $input) {
+            if (empty($input['excludes']) || !$filled($input)) {
+                continue;
+            }
+
+            foreach ($inputs as $other) {
+                if (in_array($other['key'] ?? null, (array) $input['excludes'], true) && $filled($other)) {
+                    throw new MediaInputExcludedException(
+                        (string) $other['key'],
+                        (string) ($other['label'] ?? $other['key']),
+                        (string) $input['key'],
+                        (string) ($input['label'] ?? $input['key']),
+                    );
+                }
+            }
+        }
+    }
+
+    /** Whether the Library source video (or sound) goes to this input, as resolveMediaInputUrls() places it. */
+    private function sourceFills(array $input, array $params, string $kind): bool
+    {
+        $present = $kind === 'video' ? $this->hasSourceVideoParams($params) : $this->hasSourceAudioParams($params);
+        if (!$present) {
+            return false;
+        }
+
+        $target = trim((string) ($params["source_{$kind}_target"] ?? '')) ?: "media:{$kind}";
+        $key = (string) ($input['key'] ?? '');
+
+        return in_array($target, [$key, 'media:' . $key], true);
     }
 
     private function hasReferenceMedia(array $params, array $card, array $framesConfig): bool
