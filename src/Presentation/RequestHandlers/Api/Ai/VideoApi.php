@@ -394,7 +394,10 @@ class VideoApi extends AiServicesApi implements
                 }
 
                 $items = is_array($value) ? $value : [$value];
-                $uploads = array_filter($items, static fn (mixed $item): bool => $item instanceof UploadedFileInterface);
+                $uploads = array_filter(
+                    $items,
+                    static fn (mixed $item): bool => $item instanceof UploadedFileInterface
+                );
                 if (count($uploads) === count($items) && str_starts_with($name, 'media_')) {
                     continue;
                 }

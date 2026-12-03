@@ -1208,8 +1208,12 @@ export function jsonItemTemplate(field, fallback = {}) {
 
 // What a stored recipe holds about its files rather than its settings: the
 // uploads, the library picks and the sources the server resolved from them.
-// `video` is the raw key an API client could send; the server now refuses it (#723).
-const REMIX_FILE_KEYS = ['images', 'frames', 'batch', 'video'];
+// The bare names of the video cards' file inputs, which an API client could have stored as text and the
+// server now refuses (#723). Not `audio`: Wan 3.0 has a setting of that name.
+const REMIX_FILE_KEYS = [
+    'images', 'frames', 'batch',
+    'video', 'image', 'references', 'references_v2v', 'reference_images', 'reference_videos', 'reference_audios',
+];
 const REMIX_FILE_PREFIXES = ['media_', 'source_image_', 'source_video_', 'source_audio_', 'frame_library_item_'];
 
 /**

@@ -41,4 +41,19 @@ describe('Remix keeps the settings, not the files', () => {
         expect(remixParams({ prompt: 'a cat', video: 'https://cdn.test/any.mp4', duration: '5' }))
             .toEqual({ duration: '5' });
     });
+
+    // The same for the other file inputs of the video cards, stored as text by an API client; a setting that
+    // merely shares a name with an input of another card (Wan 3.0 `audio`) stays.
+    it('drops file inputs stored as text and keeps the settings', () => {
+        expect(remixParams({
+            reference_videos: 'https://cdn.test/a.mp4',
+            reference_audios: ['https://cdn.test/a.mp3'],
+            reference_images: 'https://cdn.test/a.png',
+            references: 'https://cdn.test/b.png',
+            references_v2v: 'https://cdn.test/c.png',
+            image: 'https://cdn.test/d.png',
+            audio: true,
+            duration: '5',
+        })).toEqual({ audio: true, duration: '5' });
+    });
 });
