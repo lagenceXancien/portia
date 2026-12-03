@@ -54116,3 +54116,18 @@ msgstr "Les e-mails partent en HTTPS par l'application de service Microsoft Grap
 #: /resources/views/templates/admin/settings/mail.twig
 msgid "The sender email below must be a Microsoft 365 mailbox of this tenant."
 msgstr "L'adresse d'envoi ci-dessous doit être une boîte Microsoft 365 de ce locataire."
+
+msgid "This model can’t edit an existing image. Attach it as a reference instead."
+msgstr "Ce modèle ne sait pas modifier une image existante. Joignez-la plutôt comme référence."
+
+msgid "The image strength must be between 0 and 1."
+msgstr "L’intensité de l’image doit être comprise entre 0 et 1."
+
+msgid "This model accepts only one reference image."
+msgstr "Ce modèle n’accepte qu’une seule image de référence."
+
+msgid "This model accepts at most :max reference images."
+msgstr "Ce modèle accepte au plus :max images de référence."
+
+msgid "This model can’t edit an image: yours won’t be sent. Describe the image to create"
+msgstr "Ce modèle ne sait pas modifier une image : la vôtre ne sera pas envoyée. Décrivez l’image à créer"

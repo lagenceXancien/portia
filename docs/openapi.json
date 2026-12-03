@@ -6996,6 +6996,32 @@
                         },
                         "headers": [],
                         "x-apidog-name": "Success"
+                    },
+                    "422": {
+                        "description": "The request could not be carried out. With `code` `model_input_refused`, the selected model refused the input (too many reference images, an image to edit sent to a model that cannot edit, a value out of range, no prompt...): `message` is the reason, in the user's language. Nothing is reserved or charged.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "code": {
+                                            "type": "string",
+                                            "examples": ["model_input_refused"]
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "examples": ["This model accepts at most 5 reference images."]
+                                        },
+                                        "param": {
+                                            "type": ["string", "null"]
+                                        }
+                                    },
+                                    "required": ["message"]
+                                }
+                            }
+                        },
+                        "headers": [],
+                        "x-apidog-name": "Unprocessable"
                     }
                 },
                 "security": [
