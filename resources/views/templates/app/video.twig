@@ -140,6 +140,14 @@
 				<div class="flex flex-col gap-4">
 					{# Above the result, visible without scrolling (recette 02/11). #}
 					<div class="flex flex-wrap gap-2 justify-end items-center px-4">
+						{# The player offers no download of its own: it would save the
+						   stored file under its identifier (#449, recette 10/11). #}
+						<template x-if="$itemState.success(preview.state) && preview.output_file">
+							<a :href="$mediaDownload.href(preview.output_file)" :download="$mediaDownload.name(preview.output_file, 'video.mp4')" data-testid="creation-download" class="inline-flex gap-2 items-center px-2.5 py-2 rounded-[10px] border transition-colors cursor-pointer bg-main border-line hover:bg-line-super-dimmed hover:no-underline">
+								<i class="text-xl ti ti-download"></i>
+								<span class="text-sm font-medium">{{ p__('button', 'Download') }}</span>
+							</a>
+						</template>
 						{% include "/snippets/remix-button.twig" with {remix_tooltip: __('Reuse this prompt, model and settings')} %}
 					</div>
 
@@ -171,7 +179,7 @@
 					<template x-for="file in (preview.output_file ? [preview.output_file] : [])" :key="preview.id + ':' + file.url">
 						{# Whole on the screen, centred; its own full screen, or large in the viewer (28/10). #}
 						<div class="overflow-hidden relative mx-auto max-w-full rounded-3xl border-2 w-fit border-line-dimmed group/creation">
-							<video controls autoplay data-creation-player class="block w-auto h-auto max-w-full max-h-[calc(100dvh-11rem)]" :src="preview.output_file.url" :poster="preview.cover_image?.url" :width="preview.cover_image?.width" :height="preview.cover_image?.height"></video>
+							<video controls controlslist="nodownload" autoplay data-creation-player class="block w-auto h-auto max-w-full max-h-[calc(100dvh-11rem)]" :src="preview.output_file.url" :poster="preview.cover_image?.url" :width="preview.cover_image?.width" :height="preview.cover_image?.height"></video>
 
 							<button type="button" x-tooltip.raw="{{ __('Open in full size') }}" aria-label="{{ __('Open in full size') }}" class="flex absolute top-3 end-3 z-10 justify-center items-center rounded-full shadow-sm backdrop-blur-md opacity-80 transition-all duration-200 size-9 bg-main/60 text-content ring-1 ring-line-dimmed hover:opacity-100 hover:bg-main/90 group-hover/creation:opacity-100" @click="viewCreation()">
 								<i class="text-lg ti ti-arrows-maximize"></i>

@@ -57,6 +57,8 @@ beforeAll(async () => {
     const { itemHeadView } = await import('../../resources/assets/js/app/item-head.js');
     const { audienceView } = await import('../../resources/assets/js/app/audience.js');
     const { initInsights } = await import('../../resources/assets/js/app/insights.js');
+    // The pane's Download quick action reads `$mediaDownload`, which the app registers.
+    const { initMediaDownload } = await import('../../resources/assets/js/app/media-download.js');
 
     pane = execFileSync('php', ['-r', render], { encoding: 'utf8' });
 
@@ -78,6 +80,7 @@ beforeAll(async () => {
     itemHeadView();
     audienceView();
     initInsights();
+    initMediaDownload();
     Alpine.data('studio', (preview) => ({
         preview,
         findAdapter: () => ({ model: { name: 'GPT Image 2' } }),

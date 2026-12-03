@@ -26,6 +26,12 @@ class VideoResource implements JsonSerializable
         $v = $this->video;
         $preset = new GenerationPresetResource($v);
         $hidden = $preset->isRecipeHidden();
+        $output = $v->getOutputFile();
+        $viewer = AccessSerializationContext::viewer();
+        // No rank: the position of a video in its batch is not recorded.
+        $name = $output
+            ? MediaDownloadName::of($v, $output, null, $viewer)
+            : null;
 
         return [
             'object' => 'video',
@@ -48,11 +54,15 @@ class VideoResource implements JsonSerializable
             ),
             'preset' => $preset,
             'input_files' => new InputFilesResource($v),
-            'output_file' => $v->getOutputFile() ? new FileResource($v->getOutputFile()) : null,
-            // No rank: the position of a video in its batch is not recorded.
-            'download_name' => $v->getOutputFile()
-                ? MediaDownloadName::of($v, $v->getOutputFile(), null, AccessSerializationContext::viewer())
+            'output_file' => $output
+                ? new FileResource(
+                    $output,
+                    null,
+                    $name,
+                    MediaDownloadName::routable($v, $viewer) ? MediaDownloadName::url($v, $output) : null,
+                )
                 : null,
+            'download_name' => $name,
             'cover_image' => $v->getCoverImage() ? new ImageFileResource($v->getCoverImage()) : null,
             'user' => new UserResource($v->getUser()),
             'meta' => LibraryItemMetaResourceFilter::publicMeta($v->getMeta()),

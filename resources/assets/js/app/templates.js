@@ -308,7 +308,14 @@ export const toolTemplates = {
             }
 
             for (const file of files) {
-                items.push({ src: file.url, title: c.title || c.params?.prompt || '', type });
+                items.push({
+                    src: file.url,
+                    title: c.title || c.params?.prompt || '',
+                    type,
+                    // Download goes through the route that names the file (#449).
+                    downloadUrl: file.download_url,
+                    downloadName: file.download_name,
+                });
             }
         }
 

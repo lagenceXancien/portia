@@ -20,7 +20,7 @@
                 </button></li>
             </template>
             <template x-if="mediaReady(menu) && mediaCan(menu, 'download') && mediaFiles(menu).length <= 1">
-                <li><a :href="menu.output_file.url" :download="mediaFilename(menu)" target="_blank" rel="noopener" class="menu-item" @click="closeMenu()">
+                <li><a :href="$mediaDownload.href(menu.output_file)" :download="$mediaDownload.name(menu.output_file, mediaFilename(menu))" target="_blank" rel="noopener" class="menu-item" @click="closeMenu()">
                     <i aria-hidden="true" class="ti ti-download"></i>{{ p__('button', 'Download') }}
                 </a></li>
             </template>
@@ -29,7 +29,7 @@
                     <summary class="menu-item cursor-pointer"><i aria-hidden="true" class="ti ti-download"></i>{{ p__('button', 'Download an image from the batch') }}</summary>
                     <ul class="ps-4">
                         <template x-for="(file, index) in mediaFiles(menu)" :key="file.id || file.url">
-                            <li><a :href="file.url" :download="mediaFilename(menu, file, index)" target="_blank" rel="noopener" class="menu-item" @click="closeMenu()">
+                            <li><a :href="$mediaDownload.href(file)" :download="$mediaDownload.name(file, mediaFilename(menu, file, index))" target="_blank" rel="noopener" class="menu-item" @click="closeMenu()">
                                 <i aria-hidden="true" class="ti ti-photo"></i><span x-text="'{{ __('Image :number')|e('js') }}'.replace(':number', index + 1)"></span>
                             </a></li>
                         </template>

@@ -12,6 +12,7 @@ vi.mock('../../resources/assets/js/app/api', () => ({ default: { get: vi.fn(() =
 const { toolTemplates } = await import('../../resources/assets/js/app/templates.js');
 const { PreviewElement, PreviewController } = await import('../../resources/assets/js/base/preview-element.js');
 const Alpine = (await import('alpinejs')).default;
+const { initMediaDownload } = await import('../../resources/assets/js/app/media-download.js');
 
 /**
  * #438: the real markup, not a hand-built DOM. The result player and the
@@ -54,8 +55,10 @@ let paused;
 
 beforeAll(async () => {
     window.__ = text => text;
-    Alpine.magic('itemState', () => ({ inFlight: state => state === 2, terminal: state => state >= 3, failed: state => state === 4 }));
+    Alpine.magic('itemState', () => ({ inFlight: state => state === 2, terminal: state => state >= 3, failed: state => state === 4, success: state => state === 3 }));
     Alpine.magic('__', () => text => text);
+    // The visible Download above the result (#449).
+    initMediaDownload();
 
     Alpine.data('studio', () => ({
         ...toolTemplates,
