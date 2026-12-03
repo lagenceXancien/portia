@@ -39,8 +39,11 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 
 class ImageService extends AbstractBaseService implements ImageServiceInterface
 {
-    /** Source images xAI takes in one request, the image to edit included. */
-    private const MAX_REFERENCE_IMAGES = 3;
+    /**
+     * xAI docs: up to 5 source images for one image edit (read 2026-11-27),
+     * the image to edit included.
+     */
+    private const MAX_REFERENCE_IMAGES = 5;
 
     public function __construct(
         private Client $client,
