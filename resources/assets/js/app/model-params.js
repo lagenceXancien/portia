@@ -1508,24 +1508,87 @@ export function modelParamBindings() {
         },
 
         /**
-         * The composer's "+": straight to the file dialog when there is one
-         * answer (V5), a menu when there is a choice to make, the options
-         * modal once every zone is full.
+         * The composer's « + »: its menu, always (#648, after the Chat's « + »).
+         * V5 went straight to the file dialog when a model had one zone; the
+         * menu now also frames the creation (project, style), so it opens
+         * whatever the zones.
          */
         addReference() {
-            const actions = this.referenceActions();
-
-            if (actions.length === 0) {
-                window.modal.open('options');
-                return;
-            }
-
-            if (actions.length === 1) {
-                this.runReferenceAction(actions[0]);
-                return;
-            }
-
             this.referenceMenuOpen = !this.referenceMenuOpen;
+        },
+
+        /**
+         * The « Add » rows of the « + »: one per zone that can take more, none
+         * where the studio has no zone (Music). A row opens the picker window,
+         * Library tab first, Upload tab beside it (#648); a zone the library
+         * cannot serve goes straight to the device.
+         */
+        plusAddActions() {
+            if (typeof this.referenceSlots !== 'function') {
+                return [];
+            }
+
+            return this.referenceSlots()
+                .filter(slot => slot.canAdd)
+                .map(slot => ({ key: slot.key, slot, label: slot.nextTitle || slot.label, supportsLibrary: !!slot.supportsLibrary }));
+        },
+
+        openReferencePicker(slot) {
+            this.referenceMenuOpen = false;
+
+            if (!slot.supportsLibrary || typeof this.openReferenceLibrary !== 'function') {
+                this.runReferenceAction({ key: `${slot.key}:file`, slot, source: 'file' });
+                return;
+            }
+
+            if (this.libraryPicker) {
+                this.libraryPicker.tab = 'library';
+            }
+
+            this.openReferenceLibrary(slot);
+        },
+
+        /** The zone the picker window is open for. */
+        pickerSlot() {
+            const key = this.libraryPicker?.slotKey;
+
+            return key && typeof this.referenceSlots === 'function'
+                ? this.referenceSlots().find(slot => slot.key === key) || null
+                : null;
+        },
+
+        /** The Upload tab's button: the window closes, the zone's own file field opens. */
+        choosePickerFiles() {
+            const slot = this.pickerSlot();
+
+            if (!slot) {
+                return;
+            }
+
+            window.modal?.close();
+            document.querySelector(`[id="reference-input-${slot.key}"]`)?.click();
+        },
+
+        /** Files dropped on the Upload tab go to the zone as the field's would. */
+        dropOnPicker(event) {
+            const slot = this.pickerSlot();
+            const files = Array.from(event?.dataTransfer?.files || []);
+
+            if (!slot || !files.length || typeof this.attachReferenceFiles !== 'function') {
+                return;
+            }
+
+            window.modal?.close();
+            this.attachReferenceFiles(slot, files);
+        },
+
+        plusHasZones() {
+            return typeof this.referenceSlots === 'function' && this.referenceSlots().length > 0;
+        },
+
+        /** Every zone full: the « + » points at the options window, where one can be swapped. */
+        plusZonesFull() {
+            return this.plusHasZones() && this.referenceActions().length === 0;
         },
 
         runReferenceAction(action) {
