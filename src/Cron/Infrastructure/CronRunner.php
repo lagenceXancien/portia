@@ -19,6 +19,12 @@ use Throwable;
  * (sinon la tâche suivante les enregistrait). Si l'erreur a fermé la connexion
  * à la base, les tâches restantes attendent le passage suivant, une minute plus
  * tard, au lieu d'échouer toutes à leur tour (relecture du 15/10).
+ *
+ * Même chose si l'échec laisse une transaction ouverte (une impasse MySQL dans
+ * un point de sauvegarde imbriqué : DBAL garde alors son niveau d'imbrication).
+ * Les tâches suivantes écriraient hors transaction en la croyant active, et
+ * leurs verrous FOR UPDATE ne retiendraient rien. La connexion n'est pas
+ * fermée : CronRunGuard y tient le verrou de session du passage.
  */
 final class CronRunner
 {
@@ -35,9 +41,9 @@ final class CronRunner
         $failed = [];
 
         foreach ($this->listeners->getListenersForEvent($event) as $listener) {
-            if ($this->em !== null && !$this->em->isOpen()) {
+            if (!$this->canPersist()) {
                 $failed[] = $name = self::nameOf($listener);
-                $this->logger?->critical('Scheduled task deferred to the next run: the database connection was closed by an earlier failure.', [
+                $this->logger?->critical('Scheduled task deferred to the next run: the database connection was closed, or left in a transaction, by an earlier failure.', [
                     'event' => 'cron_listener_deferred',
                     'listener' => $name,
                 ]);
@@ -60,6 +66,17 @@ final class CronRunner
         }
 
         return $failed;
+    }
+
+    /**
+     * Faux quand une défaillance a fermé l'EntityManager ou laissé une
+     * transaction ouverte : rien n'est plus sûr à écrire, pas même le flush
+     * final de cron.php.
+     */
+    public function canPersist(): bool
+    {
+        return $this->em === null
+            || ($this->em->isOpen() && !$this->em->getConnection()->isTransactionActive());
     }
 
     private static function nameOf(callable $listener): string
