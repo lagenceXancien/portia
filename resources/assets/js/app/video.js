@@ -413,13 +413,33 @@ export function videoView() {
                 || !!frames?.elements_also;
         },
 
+        /**
+         * The tag names of the card's media zones the server rewrites, whatever
+         * is held: what numbers a zone (referenceZoneTagged), which the plan
+         * itself is built on, so it cannot read the plan.
+         */
+        cardMediaTagNames() {
+            if (!this.rewritesMediaTags(this.activeFramesConfig())) {
+                return [];
+            }
+
+            return this.activeMediaInputs()
+                .map(input => String(input.reference_tag || '').toLowerCase())
+                .filter((name, index, all) => name && all.indexOf(name) === index);
+        },
+
         /** Lower-cased tag names of the active media zones that carry a `reference_tag`, where the server rewrites them. */
         mediaTagNames() {
             if (!this.rewritesMediaTags(this.activeFramesConfig())) {
                 return [];
             }
 
+            const plan = this.referencePlan();
+
+            // A zone an exclusion holds sends nothing: its tag would name the
+            // video to edit at fal, so the prompt does not offer it (#706).
             return this.activeMediaInputs()
+                .filter(input => !this.referenceTagWithheld(plan, input))
                 .map(input => String(input.reference_tag || '').toLowerCase())
                 .filter((name, index, all) => name && all.indexOf(name) === index);
         },
@@ -623,7 +643,7 @@ export function videoView() {
                 .find(candidate => `media:${candidate.key}` === key);
             const tag = String(input?.reference_tag || '').toLowerCase();
 
-            return !!tag && this.mediaTagNames().includes(tag);
+            return !!tag && this.cardMediaTagNames().includes(tag);
         },
 
         /**
@@ -722,6 +742,47 @@ export function videoView() {
             return { zones, moved };
         },
 
+        /**
+         * The zones a filled input of the card leaves out (`excludes`), each
+         * with that input (#706). Seedance 2.5 edits one video: its video to
+         * edit and its reference videos share fal's `video_urls`, so the
+         * references wait, kept, while a video to edit leaves with the
+         * request. VideoService refuses the pair the same way.
+         */
+        referenceExclusions(plan = this.referencePlan()) {
+            const inputs = (this.activeModelConfig() || {}).media_inputs || [];
+            const exclusions = {};
+
+            for (const input of inputs) {
+                const filled = (plan[`media:${input.key}`]?.sent.length || 0) > 0
+                    || this.sourceVideoMatchesInput(input)
+                    || this.sourceAudioMatchesInput(input);
+
+                if (!filled) {
+                    continue;
+                }
+
+                for (const key of (input.excludes || [])) {
+                    if (inputs.some(other => other.key === key)) {
+                        exclusions[`media:${key}`] = input;
+                    }
+                }
+            }
+
+            return exclusions;
+        },
+
+        /**
+         * Whether a zone's references are held by an exclusion (#706): they
+         * leave without a number, so they carry no @Video1 tag, which fal
+         * reads as the video being edited.
+         */
+        referenceTagWithheld(plan, input) {
+            const key = `media:${input.key}`;
+
+            return !!this.referenceExclusions(plan)[key] && (plan[key]?.held.length || 0) > 0;
+        },
+
         referencePlan() {
             // The references where the current model takes them (#440).
             const plan = sendableAttachments(this.referencePlacement().zones, this.referenceLimits());
@@ -738,6 +799,11 @@ export function videoView() {
             }
 
             this.applyFrameRoles(plan);
+
+            // What a filled input leaves out is held, not sent (#706).
+            for (const key of Object.keys(this.referenceExclusions(plan)).filter(key => plan[key])) {
+                plan[key] = { ...plan[key], sent: [], held: [...plan[key].sent, ...plan[key].held] };
+            }
 
             return plan;
         },
@@ -997,6 +1063,7 @@ export function videoView() {
             const slots = [];
             const framesConfig = config.frames;
             const plan = this.referencePlan();
+            const excluded = this.referenceExclusions(plan);
 
             if (framesConfig) {
                 const limit = framesConfig.limit || 1;
@@ -1062,7 +1129,9 @@ export function videoView() {
             for (const input of this.activeMediaInputs()) {
                 const limit = input.limit || 1;
                 const items = this.referenceZoneItems(plan, `media:${input.key}`);
-                const mediaTag = this.mediaTagNames().includes(String(input.reference_tag || '').toLowerCase())
+                // Held by an exclusion (#706): captioned by the zone's name, like an untagged zone.
+                const mediaTag = !this.referenceTagWithheld(plan, input)
+                    && this.mediaTagNames().includes(String(input.reference_tag || '').toLowerCase())
                     ? input.reference_tag
                     : null;
 
@@ -1074,7 +1143,9 @@ export function videoView() {
                     accept: this.mediaAccept(input),
                     multiple: limit > 1,
                     required: !!input.required,
-                    canAdd: items.filter(item => !item.held || item.roleHeld).length + (this.sourceVideoMatchesInput(input) ? 1 : 0) < limit,
+                    // A zone an exclusion holds (#706) is full with what it keeps.
+                    canAdd: (excluded[`media:${input.key}`] ? items : items.filter(item => !item.held || item.roleHeld)).length
+                        + (this.sourceVideoMatchesInput(input) ? 1 : 0) < limit,
                     // The video an edit or an upscale works on can come from the
                     // Library: it leaves by id as the source video (27/10). Other
                     // media leave as media_<key>[], with no id-based route.

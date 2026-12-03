@@ -49479,6 +49479,15 @@ msgstr "Ce modèle n’utilise pas cette référence : elle est gardée pour un 
 msgid "This model edits the image without references: they are kept for another model."
 msgstr "Ce modèle modifie l’image sans les références : elles sont gardées pour un autre modèle."
 
+msgid "This model can’t take it with “:input”: it is kept until “:input” is removed."
+msgstr "Ce modèle ne la prend pas avec « :input » : elle est gardée jusqu’au retrait de « :input »."
+
+msgid "This model can’t take these with “:input”: they are kept until “:input” is removed."
+msgstr "Ce modèle ne les prend pas avec « :input » : elles sont gardées jusqu’au retrait de « :input »."
+
+msgid "“:excluded” and “:input” can’t be sent together on this model: remove one or the other."
+msgstr "« :excluded » et « :input » ne peuvent pas partir ensemble sur ce modèle : retirez l’un ou l’autre."
+
 msgctxt "heading"
 msgid "Remove the block"
 msgstr "Retirer le bloc"
