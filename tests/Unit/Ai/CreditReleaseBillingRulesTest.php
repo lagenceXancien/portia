@@ -453,7 +453,7 @@ final class CreditReleaseBillingRulesTest extends TestCase
         $fal = $this->createMock(FalQueue::class);
         $fal->method('sync')->willReturnArgument(0);
 
-        (new EndFailedGenerations($dispatcher, $this->billing(), $fal))(new CronEvent());
+        (new EndFailedGenerations($dispatcher, $this->billing(), $this->em, $fal))(new CronEvent());
         $this->em->flush();
     }
 
@@ -622,6 +622,10 @@ final class CreditReleaseBillingRulesTest extends TestCase
     {
         $connection = $this->createMock(Connection::class);
         $connection->method('isTransactionActive')->willReturn(true);
+        // The cron now decides inside a transaction: run the closure as DBAL does.
+        $connection->method('transactional')->willReturnCallback(
+            static fn (\Closure $work) => $work($connection),
+        );
         $connection->method('fetchAssociative')->willReturnCallback(function (string $sql, array $params): array {
             $row = $this->rows[$params[0]];
 
@@ -635,6 +639,10 @@ final class CreditReleaseBillingRulesTest extends TestCase
 
         $unitOfWork = $this->createMock(UnitOfWork::class);
         $unitOfWork->method('isScheduledForInsert')->willReturn(false);
+        // The cron checks that the generation's row still exists: it does here.
+        $persister = $this->createMock(\Doctrine\ORM\Persisters\Entity\EntityPersister::class);
+        $persister->method('exists')->willReturn(true);
+        $unitOfWork->method('getEntityPersister')->willReturn($persister);
         $unitOfWork->method('setOriginalEntityProperty')->willReturnCallback(
             function (int $oid, string $field, mixed $value): void {
                 $this->known[$oid][$field] = $value === null ? null : (float) $value;
@@ -643,7 +651,8 @@ final class CreditReleaseBillingRulesTest extends TestCase
 
         $em = $this->createMock(EntityManagerInterface::class);
         $em->method('contains')->willReturnCallback(
-            fn (object $entity) => $entity instanceof WorkspaceEntity && isset($this->stored[$this->key($entity)]),
+            fn (object $entity) => $entity instanceof AbstractLibraryItemEntity
+                || ($entity instanceof WorkspaceEntity && isset($this->stored[$this->key($entity)])),
         );
         $em->method('isOpen')->willReturn(true);
         $em->method('getConnection')->willReturn($connection);
