@@ -61,7 +61,11 @@ const tick = async () => {
 /** The feed's itemHead scope, inside a studio whose open item is `preview`. */
 async function mount(preview = null) {
     const root = document.createElement('div');
-    window.__studio = { _itemType: 'images', preview, closeTab() {}, attachHandoffImage() {} };
+    window.__studio = {
+        _itemType: 'images', preview, closeTab() {}, attachHandoffImage() {},
+        // The Studio's favourite star (#451, creation-favorites.js) is in the same menu.
+        canFavorite() { return false; }, toggleFavorite() {},
+    };
     root.setAttribute('x-data', 'window.__studio');
     root.innerHTML = `<div x-data="itemHead(null, { select: false, delete_modal: 'creation-delete-modal', api_type: 'images', item_url: 'app/imagine' })">${html.creationMenu}</div>`;
     document.body.append(root);
