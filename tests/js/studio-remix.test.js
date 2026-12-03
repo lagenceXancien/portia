@@ -42,6 +42,14 @@ describe('Remix keeps the settings, not the files', () => {
             .toEqual({ duration: '5' });
     });
 
+    it('drops a bare name that is an input of an offered model unless it is a setting of the selected one', () => {
+        const stored = { audio: 'https://cdn.test/a.mp3', duration: '5' };
+
+        expect(remixParams(stored, ['audio'], [])).toEqual({ duration: '5' });
+        expect(remixParams(stored, ['audio'], ['audio'])).toEqual(stored);
+        expect(remixParams(stored)).toEqual(stored);
+    });
+
     // The same for the other file inputs of the video cards, stored as text by an API client; a setting that
     // merely shares a name with an input of another card (Wan 3.0 `audio`) stays.
     it('drops file inputs stored as text and keeps the settings', () => {

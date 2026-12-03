@@ -600,4 +600,34 @@ describe('Remix drops a stored bare name that is a file input of the model, and 
 
         expect(params.audio).toBe(true);
     });
+
+    // The model of the recipe is not offered: the studio stays on the one it was on (Kling v4, which has no
+    // `audio` at all), and what it sends must be what POST /ai/videos takes there.
+    async function remixedOnAModelThatIsNotOffered(modelKey, params) {
+        const kling = adapter('kling/v4', card('kling/v4').config);
+        const lipsync = adapter('fal-ai/latentsync', card('fal-ai/latentsync').config);
+        const studio = mount(videoView, kling, [lipsync]);
+        studio.preview = { id: 'gen', model: modelKey, state: 'completed', params, input_files: [] };
+        await studio.actionRemix();
+        await settle();
+
+        expect(studio.adapter.model.key).toBe('kling/v4');
+
+        return studio.params;
+    }
+
+    it('a Wan 3.0 recipe on a studio that cannot select it does not send audio=true to a model without it', async () => {
+        const params = await remixedOnAModelThatIsNotOffered('alibaba/wan-3.0', { prompt: 'p', audio: true });
+
+        expect(params.audio).toBeUndefined();
+    });
+
+    it('a lipsync recipe on a studio that cannot select it does not send its audio address', async () => {
+        const params = await remixedOnAModelThatIsNotOffered('fal-ai/sync-lipsync/v2', {
+            prompt: 'p',
+            audio: 'https://cdn.test/a.mp3',
+        });
+
+        expect(params.audio).toBeUndefined();
+    });
 });

@@ -47,12 +47,26 @@ function posted(studio) {
     return body ? [...body.entries()] : [];
 }
 
+const everyInputKey = new Set(cards.flatMap(card => (card.config?.media_inputs || []).map(input => input.key || input.field)));
+
+// What the server refuses as text: on the card's own inputs (`<key>`, `media_<key>`) any value, and under a bare
+// name that is another card's input key (and no setting of this one) a value that looks like a file.
 function textOnAMediaInput(card, entries) {
     const keys = (card.config?.media_inputs || []).map(input => input.key || input.field);
     const names = keys.flatMap(key => [key, `media_${key}`]);
+    const settings = [...(card.config?.params || []), ...(card.config?.json_params || [])].map(field => field.key);
+    const fileLike = value => /^\s*(https?|data|blob|ftp):|\.(mp4|mov|m4v|webm|gif|png|jpe?g|webp|avif|mp3|wav|m4a|aac|ogg)\s*$/i.test(value);
 
     return entries
-        .filter(([name, value]) => names.includes(name.replace(/\[\]$/, '')) && typeof value === 'string')
+        .filter(([name, value]) => {
+            const bare = name.replace(/\[\]$/, '');
+
+            return typeof value === 'string' && (
+                names.includes(bare)
+                || bare.startsWith('media_')
+                || (everyInputKey.has(bare) && !settings.includes(bare) && fileLike(value))
+            );
+        })
         .map(([name]) => `${card.key}: ${name}`);
 }
 
@@ -116,19 +130,16 @@ describe('The Studio never posts text on a media input of the model', () => {
         expect(found).toEqual([]);
     });
 
-    it('with files left in every zone of every model, and the settings of every model, carried from another one', () => {
-        const everyKey = [...new Set(cards.flatMap(card => (card.config?.media_inputs || []).map(input => input.key)))];
-        const everySetting = cards.flatMap(card => [...(card.config?.params || []), ...(card.config?.json_params || [])])
-            .filter(field => field.default !== undefined && field.default !== null);
+    // Switching model resets the settings (reset() empties what the new model has no default for), so none is
+    // carried over: this is about the files, which the studio keeps in their zones for another model (recette 02/11).
+    it('with files left in every zone of every model, carried over to another one', () => {
+        const everyKey = [...everyInputKey];
         const found = [];
         let files = 0;
 
         for (const card of cards) {
             const studio = studioFor(cards[0]);
             studio.selectModel(cards[0].key);
-            for (const field of everySetting) {
-                studio.params[field.key] = field.default;
-            }
             studio.media = Object.fromEntries(everyKey.map(key => [key, Array.from({ length: 12 }, (_, i) => new File(['x'], `${key}-${i}.mp4`, { type: 'video/mp4' }))]));
             studio.sourceVideo = { id: 'library-video', url: 'https://cdn.test/library.mp4', origin: 'library' };
 
