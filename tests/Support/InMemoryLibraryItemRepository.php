@@ -122,6 +122,11 @@ final class InMemoryLibraryItemRepository implements LibraryItemRepositoryInterf
         return $clone;
     }
 
+    public function filterByFavoriteOf(Id|UserEntity $user, Id|WorkspaceEntity $workspace): static
+    {
+        return $this;
+    }
+
     public function filterByModel(Model $model): static
     {
         return $this;
