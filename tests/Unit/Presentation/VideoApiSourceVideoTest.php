@@ -266,6 +266,136 @@ final class VideoApiSourceVideoTest extends TestCase
         }
     }
 
+    /** @return iterable<string,array{string,string}> */
+    public static function textOnAMediaInput(): iterable
+    {
+        yield 'Seedance 2.5 reference_videos' => [self::SEEDANCE, 'reference_videos'];
+        yield 'Seedance 2.5 media_reference_videos' => [self::SEEDANCE, 'media_reference_videos'];
+        yield 'Seedance 2.5 media_video' => [self::SEEDANCE, 'media_video'];
+        yield 'Kling v4 reference_videos' => [self::KLING_V4, 'reference_videos'];
+        yield 'Kling v4 media_reference_videos' => [self::KLING_V4, 'media_reference_videos'];
+        yield 'an image input, bare' => [self::KLING_V4, 'references'];
+        yield 'an image input, media_' => [self::KLING_V4, 'media_references'];
+        yield 'an image input of the swap model' => ['fal-ai/pixverse/swap', 'image'];
+        yield 'an audio input of a lipsync model' => ['fal-ai/latentsync', 'audio'];
+        yield 'an audio input, media_' => ['fal-ai/latentsync', 'media_audio'];
+        yield 'MiniMax reference audios' => ['minimax/h3', 'reference_audios'];
+        yield 'MiniMax reference images' => ['minimax/h3', 'media_reference_images'];
+    }
+
+    /** @dataProvider textOnAMediaInput */
+    public function testTextOnAMediaInputOfTheCardIsRefusedNotDropped(string $model, string $key): void
+    {
+        foreach (['https://cdn.test/a.mp4', ['https://cdn.test/a.mp4', 'https://cdn.test/b.mp4']] as $value) {
+            $error = $this->refusedBeforeAnyRead(['model' => $model, 'prompt' => 'p', $key => $value]);
+
+            self::assertSame($key, $error->param);
+            self::assertStringContainsString('“' . $key . '”', $error->getMessage());
+            self::assertStringContainsString('media_', $error->getMessage());
+        }
+    }
+
+    public function testAVideoInputIsToldTheLibraryRoadAndAnotherInputIsNot(): void
+    {
+        $video = $this->refusedBeforeAnyRead(['model' => self::KLING_V4, 'reference_videos' => 'https://cdn.test/a.mp4']);
+        $image = $this->refusedBeforeAnyRead(['model' => self::KLING_V4, 'references' => 'https://cdn.test/a.png']);
+
+        self::assertStringContainsString('source_video_id', $video->getMessage());
+        self::assertStringContainsString('media_reference_videos[]', $video->getMessage());
+        self::assertStringNotContainsString('source_video_id', $image->getMessage());
+        self::assertStringContainsString('media_references[]', $image->getMessage());
+    }
+
+    public function testAFileUnderTheBareKeyOfAMediaInputIsRefusedToo(): void
+    {
+        // Only `media_<key>` is placed by the service: a file under `reference_videos` would be dropped.
+        $error = $this->refusedBeforeAnyRead(
+            ['model' => self::KLING_V4, 'prompt' => 'p'],
+            ['reference_videos' => [$this->clip()]],
+        );
+
+        self::assertSame('reference_videos', $error->param);
+    }
+
+    public function testARealUploadInTheMediaKeyIsStillAccepted(): void
+    {
+        [$owner] = $this->actors();
+
+        $cmd = $this->accepted(null, $owner->getCurrentWorkspace(), $owner, ['model' => self::KLING_V4, 'prompt' => 'p'], uploads: [
+            'media_reference_videos' => [$this->clip()],
+        ]);
+
+        self::assertCount(1, $cmd->params['media_reference_videos']);
+    }
+
+    /** @return iterable<string,array{mixed}> */
+    public static function emptyValues(): iterable
+    {
+        yield 'empty string' => [''];
+        yield 'empty list' => [[]];
+        yield 'null' => [null];
+    }
+
+    /** @dataProvider emptyValues */
+    public function testAnEmptyValueOnAMediaInputIsNotRefused(mixed $value): void
+    {
+        [$owner] = $this->actors();
+
+        foreach (['reference_videos', 'media_reference_videos', 'references'] as $key) {
+            $this->accepted(null, $owner->getCurrentWorkspace(), $owner, ['model' => self::KLING_V4, $key => $value]);
+        }
+    }
+
+    public function testAKeyThatIsNoMediaInputOfTheCardIsNotRefused(): void
+    {
+        [$owner] = $this->actors();
+        $workspace = $owner->getCurrentWorkspace();
+
+        // Seedance 2.0 text-to-video has no media input at all, `audio` is a setting of Wan 3.0 (not an input),
+        // and the source_* keys are the server's own.
+        $this->accepted(null, $workspace, $owner, ['model' => self::NO_VIDEO_INPUT, 'reference_videos' => 'x', 'audio' => 'x']);
+        $cmd = $this->accepted(null, $workspace, $owner, ['model' => 'alibaba/wan-3.0', 'audio' => 'true', 'media_audio' => 'x']);
+        self::assertSame('true', $cmd->params['audio']);
+    }
+
+    public function testTheMediaInputCheckSpeaksForTheCardsOwnInputsOnly(): void
+    {
+        [$owner] = $this->actors();
+
+        // `reference_videos` is an input of Kling v4, not of Kling 3 text-to-video.
+        $this->accepted(null, $owner->getCurrentWorkspace(), $owner, [
+            'model' => 'fal-ai/kling-video/v3/standard',
+            'reference_videos' => 'https://cdn.test/a.mp4',
+        ]);
+    }
+
+    public function testThePresetRoadChecksTheComposedModelNotTheOneTheClientNamed(): void
+    {
+        [$owner, , $workspace] = $this->actors();
+
+        // The preset locks Kling v4: its `references` input refuses text, whatever model the client named.
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+        $handler = $this->handler($dispatcher, $this->createMock(LibraryItemRepositoryInterface::class), preset: $this->lockedPreset(self::KLING_V4));
+        try {
+            $handler->handle($this->request($workspace, $owner, [
+                'model' => self::NO_VIDEO_INPUT,
+                'preset' => 'preset-id',
+                'references' => 'https://cdn.test/a.png',
+            ]));
+            self::fail('Text on an input of the composed model must be refused.');
+        } catch (UnprocessableEntityException $error) {
+            self::assertSame('references', $error->param);
+        }
+
+        // The preset locks a model without that input, the client named Kling v4: nothing to refuse.
+        $this->accepted(null, $workspace, $owner, [
+            'model' => self::KLING_V4,
+            'preset' => 'preset-id',
+            'references' => 'https://cdn.test/a.png',
+        ], $this->lockedPreset(self::NO_VIDEO_INPUT));
+    }
+
     public function testAnEmptyVideoFieldIsNotARawVideo(): void
     {
         [$owner] = $this->actors();
@@ -411,6 +541,7 @@ final class VideoApiSourceVideoTest extends TestCase
         UserEntity $user,
         array $payload,
         ?PresetEntity $preset = null,
+        array $uploads = [],
     ): GenerateVideoCommand {
         $sent = [];
         $dispatcher = $this->createMock(Dispatcher::class);
@@ -429,11 +560,50 @@ final class VideoApiSourceVideoTest extends TestCase
         if ($source !== null) {
             $payload += ['source_video_id' => (string) $source->getId()];
         }
-        $handler->handle($this->request($workspace, $user, $payload));
+        $handler->handle($this->request($workspace, $user, $payload)->withUploadedFiles($uploads));
 
         self::assertCount(1, $sent, 'the command reaches the dispatcher');
 
         return $sent[0];
+    }
+
+    /**
+     * Refused with a 422 before any library item is read and before anything is dispatched.
+     *
+     * @param array<string,mixed> $payload
+     * @param array<string,mixed> $uploads
+     */
+    private function refusedBeforeAnyRead(array $payload, array $uploads = []): UnprocessableEntityException
+    {
+        [$owner] = $this->actors();
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+        $repository = $this->createMock(LibraryItemRepositoryInterface::class);
+        $repository->expects(self::never())->method('ofId');
+
+        try {
+            $this->handler($dispatcher, $repository)->handle(
+                $this->request($owner->getCurrentWorkspace(), $owner, $payload + [
+                    'source_video_id' => '0b8f2f1e-5a0e-4c7b-9d6c-1f2e3d4c5b6a',
+                    'frame_library_item_ids' => ['5d2c3b4a-1e0f-4a9b-8c7d-6e5f4a3b2c1d'],
+                ])->withUploadedFiles($uploads)
+            );
+        } catch (UnprocessableEntityException $error) {
+            return $error;
+        }
+
+        self::fail('The request must be refused with a 422.');
+    }
+
+    private function clip(): \Psr\Http\Message\UploadedFileInterface
+    {
+        return (new UploadedFileFactory())->createUploadedFile(
+            (new StreamFactory())->createStream('bytes'),
+            5,
+            UPLOAD_ERR_OK,
+            'x.mp4',
+            'video/mp4',
+        );
     }
 
     private function handler(

@@ -128,16 +128,14 @@ final class VideoServiceRawMediaKeyTest extends TestCase
     }
 
     /** @dataProvider textSpellingsTheHandlerLetsThrough */
-    public function testThroughTheRealHandlerThenTheRealServiceATextVideoKeyNeverBecomesAReferenceBody(string $key): void
+    public function testThroughTheRealHandlerATextVideoKeyIsRefusedBeforeTheServiceIsReached(string $key): void
     {
-        $cmd = $this->throughTheHandler(['model' => self::MODEL, 'prompt' => 'p', $key => self::ATTACKER]);
-        self::assertSame(self::ATTACKER, $cmd->params[$key], 'the handler passes it on');
-
-        [$endpoint, $body] = $this->build($cmd->params);
-
-        // The service leaves it out, so the request is the plain image one.
-        self::assertNotSame(self::REFERENCE_ENDPOINT, $endpoint);
-        self::assertStringNotContainsString('attacker.test', json_encode($body));
+        try {
+            $this->throughTheHandler(['model' => self::MODEL, 'prompt' => 'p', $key => self::ATTACKER]);
+            self::fail('A text value on a media input must be refused by the handler.');
+        } catch (\Presentation\Exceptions\UnprocessableEntityException $refused) {
+            self::assertSame($key, $refused->param);
+        }
     }
 
     public function testThroughTheRealHandlerThenTheRealServiceAnUploadedVideoBesideAnImageIsAReferenceBody(): void
