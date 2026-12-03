@@ -51567,6 +51567,39 @@ msgstr "Nouveau projet dans l’équipe"
 msgid "This model accepts at most :max image(s); :sent were sent."
 msgstr "Ce modèle accepte au plus :max image(s) ; :sent ont été envoyées."
 
+msgid "This model has no video input: it can’t take a source video."
+msgstr "Ce modèle n’a pas d’entrée vidéo : il ne peut pas recevoir de vidéo source."
+
+msgid "“:target” is not a video input of this model. Send source_video_target as one of: :inputs."
+msgstr "« :target » n’est pas une entrée vidéo de ce modèle. Envoyez source_video_target avec l’une de ces valeurs : :inputs."
+
+msgid "“:key” takes files: upload them in :field, or use source_video_id."
+msgstr "« :key » reçoit des fichiers : téléversez-les dans :field, ou utilisez source_video_id."
+
+msgid "This model has no audio input: it can’t take a source voice."
+msgstr "Ce modèle n’a pas d’entrée audio : il ne peut pas recevoir de voix source."
+
+msgid "“:target” is not an audio input of this model. Send source_audio_target as one of: :inputs."
+msgstr "« :target » n’est pas une entrée audio de ce modèle. Envoyez source_audio_target avec l’une de ces valeurs : :inputs."
+
+msgid "“:key” is a setting that takes one of its values, not a file."
+msgstr "« :key » est un réglage qui prend l’une de ses valeurs, pas un fichier."
+
+msgid "“:key” is a setting, not a file: upload the file in :field."
+msgstr "« :key » est un réglage, pas un fichier : téléversez le fichier dans :field."
+
+msgid "This model has no “:key” input."
+msgstr "Ce modèle n’a pas d’entrée « :key »."
+
+msgid "“:key” takes at most :limit file(s) in all; :sent were sent."
+msgstr "« :key » accepte au plus :limit fichier(s) en tout ; :sent ont été envoyés."
+
+msgid "“:key” takes files: upload them in :field."
+msgstr "« :key » reçoit des fichiers : téléversez-les dans :field."
+
+msgid "The “video” field is not accepted. Use source_video_id, or upload the file in a media_* field."
+msgstr "Le champ « video » n’est pas accepté. Utilisez source_video_id, ou téléversez le fichier dans un champ media_*."
+
 msgid "This model takes :count image(s) at most: :left were left out."
 msgstr "Ce modèle accepte :count image(s) au plus : :left n’ont pas été reprises."
 

@@ -1,0 +1,78 @@
+{
+    "alibaba/wan-3.0": [
+        "reference_videos"
+    ],
+    "alibaba/wan-3.0-prime": [
+        "reference_videos"
+    ],
+    "blackforestlabs/flux-video-upscale": [
+        "video"
+    ],
+    "bria/video/background-removal/v3": [
+        "video"
+    ],
+    "bytedance/seedance-2.5": [
+        "reference_videos",
+        "video"
+    ],
+    "fal-ai/kling-video/lipsync/audio-to-video": [
+        "video"
+    ],
+    "fal-ai/kling-video/o1/image-to-video": [
+        "video"
+    ],
+    "fal-ai/kling-video/o1/standard/image-to-video": [
+        "video"
+    ],
+    "fal-ai/kling-video/o1/standard/video-to-video/edit": [
+        "video"
+    ],
+    "fal-ai/kling-video/o1/standard/video-to-video/reference": [
+        "video"
+    ],
+    "fal-ai/kling-video/o1/video-to-video/edit": [
+        "video"
+    ],
+    "fal-ai/kling-video/o1/video-to-video/reference": [
+        "video"
+    ],
+    "fal-ai/kling-video/v3/pro/motion-control": [
+        "video"
+    ],
+    "fal-ai/latentsync": [
+        "video"
+    ],
+    "fal-ai/musetalk": [
+        "video"
+    ],
+    "fal-ai/pixverse/sound-effects": [
+        "video"
+    ],
+    "fal-ai/pixverse/swap": [
+        "video"
+    ],
+    "fal-ai/sync-lipsync/v2": [
+        "video"
+    ],
+    "fal-ai/sync-lipsync/v3": [
+        "video"
+    ],
+    "fal-ai/topaz/upscale/video": [
+        "video"
+    ],
+    "kling/v4": [
+        "reference_videos"
+    ],
+    "kling/v4/video-to-video/edit": [
+        "video"
+    ],
+    "minimax/h3": [
+        "reference_videos"
+    ],
+    "minimax/h3-max": [
+        "reference_videos"
+    ],
+    "veed/lipsync": [
+        "video"
+    ]
+}
