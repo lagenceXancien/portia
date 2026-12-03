@@ -154,7 +154,10 @@ class VideoService extends AbstractBaseService implements VideoServiceInterface
         }
 
         $entity->addMeta('request_id', $requestId);
-        $entity->addMeta('reserved_credit', $estimate->value);
+        // Only what was really reserved (#703): a workspace on its own provider
+        // key, or an Agent's take paid by its mission, reserved nothing here.
+        $billable = $this->billing->isBillable($workspace, $model);
+        $entity->addMeta('reserved_credit', $billable ? $estimate->value : 0);
         $entity->setExternalId(new ExternalId('xai/' . $requestId));
 
         return $entity;
