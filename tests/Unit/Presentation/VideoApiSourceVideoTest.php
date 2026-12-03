@@ -365,22 +365,167 @@ final class VideoApiSourceVideoTest extends TestCase
         [$owner] = $this->actors();
         $workspace = $owner->getCurrentWorkspace();
 
-        // Seedance 2.0 text-to-video has no media input at all, `audio` is a setting of Wan 3.0 (not an input),
-        // and the source_* keys are the server's own.
-        $this->accepted(null, $workspace, $owner, ['model' => self::NO_VIDEO_INPUT, 'reference_videos' => 'x', 'audio' => 'x']);
-        $cmd = $this->accepted(null, $workspace, $owner, ['model' => 'alibaba/wan-3.0', 'audio' => 'true', 'media_audio' => 'x']);
+        // Seedance 2.0 text-to-video has no media input at all: its own settings and the prompt go through.
+        $this->accepted(null, $workspace, $owner, ['model' => self::NO_VIDEO_INPUT, 'prompt' => 'p', 'duration' => '5']);
+        // `audio` is a setting of Wan 3.0 (not an input of its card, though one of lipsync cards).
+        $cmd = $this->accepted(null, $workspace, $owner, ['model' => 'alibaba/wan-3.0', 'audio' => 'true']);
         self::assertSame('true', $cmd->params['audio']);
     }
 
-    public function testTheMediaInputCheckSpeaksForTheCardsOwnInputsOnly(): void
+    /** @return iterable<string,array{string,string}> */
+    public static function nameOfAnInputTheCardHasNot(): iterable
+    {
+        yield 'text on the media_ name of another card' => ['fal-ai/kling-video/v3/standard', 'media_reference_videos'];
+        yield 'text on the bare name of another card' => ['fal-ai/kling-video/v3/standard', 'reference_videos'];
+        yield 'bare name, bracketed' => [self::NO_VIDEO_INPUT, 'reference_videos[]'];
+        yield 'a media_ name no card has' => [self::KLING_V4, 'media_nothing'];
+        yield 'the audio input of a card that only has a setting of that name' => ['alibaba/wan-3.0', 'media_audio'];
+    }
+
+    /** @dataProvider nameOfAnInputTheCardHasNot */
+    public function testTextOnANameThatIsNoInputOfTheCardIsRefusedWithThatName(string $model, string $name): void
+    {
+        $error = $this->refusedBeforeAnyRead(['model' => $model, 'prompt' => 'p', $name => 'https://cdn.test/a.mp4']);
+
+        self::assertSame($name, $error->param);
+        self::assertStringContainsString('has no “' . $name . '” input', $error->getMessage());
+    }
+
+    /** @return iterable<string,array{string,string}> */
+    public static function uploadOnAnInputTheCardHasNot(): iterable
+    {
+        yield 'reference videos on Topaz' => ['fal-ai/topaz/upscale/video', 'media_reference_videos'];
+        yield 'bracketed' => ['fal-ai/topaz/upscale/video', 'media_reference_videos[]'];
+        yield 'a video on a text-to-video model' => [self::NO_VIDEO_INPUT, 'media_video'];
+        yield 'a video on Kling v4, which has reference_videos' => [self::KLING_V4, 'media_video'];
+    }
+
+    /** @dataProvider uploadOnAnInputTheCardHasNot */
+    public function testARealUploadOnAnInputTheCardHasNotIsRefusedNotDropped(string $model, string $name): void
+    {
+        $error = $this->refusedBeforeAnyRead(['model' => $model, 'prompt' => 'p'], [$name => [$this->clip()]]);
+
+        self::assertSame($name, $error->param);
+        self::assertStringContainsString('has no “' . $name . '” input', $error->getMessage());
+    }
+
+    public function testAFileUnderTheBareNameOfAnotherCardsInputIsRefusedAndASettingOfTheCardIsNot(): void
+    {
+        $error = $this->refusedBeforeAnyRead(['model' => self::NO_VIDEO_INPUT], ['reference_videos' => [$this->clip()]]);
+        self::assertSame('reference_videos', $error->param);
+
+        // Wan 3.0's `audio` is one of its settings, whatever the lipsync cards call their input.
+        [$owner] = $this->actors();
+        $this->accepted(null, $owner->getCurrentWorkspace(), $owner, ['model' => 'alibaba/wan-3.0', 'audio' => 'true']);
+    }
+
+    public function testMoreFilesThanTheInputTakesAreRefusedNotCutOff(): void
+    {
+        // Topaz takes one video; the second used to be cut off after the request was paid for.
+        $error = $this->refusedBeforeAnyRead(
+            ['model' => 'fal-ai/topaz/upscale/video', 'prompt' => 'p', 'source_video_id' => ''],
+            ['media_video' => [$this->clip(), $this->clip()]],
+        );
+
+        self::assertSame('media_video', $error->param);
+        self::assertStringContainsString('at most 1 file', $error->getMessage());
+        self::assertStringContainsString('2 were sent', $error->getMessage());
+    }
+
+    public function testExactlyTheLimitIsAcceptedAndOneMoreIsNot(): void
     {
         [$owner] = $this->actors();
+        $limit = self::inputLimit(self::KLING_V4, 'reference_videos');
+        self::assertGreaterThan(1, $limit);
 
-        // `reference_videos` is an input of Kling v4, not of Kling 3 text-to-video.
-        $this->accepted(null, $owner->getCurrentWorkspace(), $owner, [
-            'model' => 'fal-ai/kling-video/v3/standard',
-            'reference_videos' => 'https://cdn.test/a.mp4',
+        $files = fn (int $count): array => array_fill(0, $count, $this->clip());
+        $cmd = $this->accepted(null, $owner->getCurrentWorkspace(), $owner, ['model' => self::KLING_V4], uploads: [
+            'media_reference_videos' => $files($limit),
         ]);
+        self::assertCount($limit, $cmd->params['media_reference_videos']);
+
+        $error = $this->refusedBeforeAnyRead(['model' => self::KLING_V4], ['media_reference_videos' => $files($limit + 1)]);
+        self::assertSame('media_reference_videos', $error->param);
+        self::assertStringContainsString('at most ' . $limit . ' file', $error->getMessage());
+    }
+
+    public function testASourceVideoAimedAtAnInputTakesOneOfItsPlaces(): void
+    {
+        [$owner, , $workspace] = $this->actors();
+        $source = $this->libraryVideo($workspace, $owner);
+        $limit = self::inputLimit('fal-ai/topaz/upscale/video', 'video');
+        self::assertSame(1, $limit);
+
+        // One place, taken by the library video: an uploaded file beside it would be cut off.
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+        try {
+            $this->handler($dispatcher, $this->repositoryReturning($source))->handle(
+                $this->request($workspace, $owner, [
+                    'model' => 'fal-ai/topaz/upscale/video',
+                    'source_video_id' => (string) $source->getId(),
+                ])->withUploadedFiles(['media_video' => [$this->clip()]])
+            );
+            self::fail('A source video and an upload on a one-place input must be refused.');
+        } catch (UnprocessableEntityException $error) {
+            self::assertSame('media_video', $error->param);
+            self::assertStringContainsString('2 were sent', $error->getMessage());
+        }
+    }
+
+    private static function inputLimit(string $model, string $key): int
+    {
+        foreach (self::cards() as $card) {
+            foreach ($card['key'] === $model ? ($card['config']['media_inputs'] ?? []) : [] as $input) {
+                if ($input['key'] === $key) {
+                    return (int) ($input['limit'] ?? 1);
+                }
+            }
+        }
+
+        self::fail("No input $key on $model.");
+    }
+
+    public function testAPresetThatPinsTextOnAMediaInputIsRefused(): void
+    {
+        [$owner, , $workspace] = $this->actors();
+        $preset = (new PresetEntity(Type::VIDEO_GENERATION, new Title('Pinned')))
+            ->setModel(new Model(self::KLING_V4))
+            ->setTemplate(new Template('a shot'))
+            ->setSettings(new Settings(['params' => ['reference_videos' => 'https://cdn.test/a.mp4']]))
+            ->setLocked(true);
+
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+        try {
+            $this->handler($dispatcher, $this->createMock(LibraryItemRepositoryInterface::class), preset: $preset)
+                ->handle($this->request($workspace, $owner, ['preset' => 'preset-id']));
+            self::fail('A preset pinning text on a media input must be refused.');
+        } catch (UnprocessableEntityException $error) {
+            self::assertSame('reference_videos', $error->param);
+        }
+    }
+
+    public function testAnUploadOnAnInputTheComposedModelHasNotIsRefusedOnThePresetRoad(): void
+    {
+        [$owner, , $workspace] = $this->actors();
+
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+        $handler = $this->handler(
+            $dispatcher,
+            $this->createMock(LibraryItemRepositoryInterface::class),
+            preset: $this->lockedPreset('fal-ai/topaz/upscale/video'),
+        );
+        try {
+            $handler->handle(
+                $this->request($workspace, $owner, ['preset' => 'preset-id'])
+                    ->withUploadedFiles(['media_reference_videos' => [$this->clip()]])
+            );
+            self::fail('An upload on an input the composed model has not must be refused.');
+        } catch (UnprocessableEntityException $error) {
+            self::assertSame('media_reference_videos', $error->param);
+        }
     }
 
     public function testThePresetRoadChecksTheComposedModelNotTheOneTheClientNamed(): void
@@ -402,12 +547,59 @@ final class VideoApiSourceVideoTest extends TestCase
             self::assertSame('references', $error->param);
         }
 
-        // The preset locks a model without that input, the client named Kling v4: nothing to refuse.
-        $this->accepted(null, $workspace, $owner, [
-            'model' => self::KLING_V4,
-            'preset' => 'preset-id',
-            'references' => 'https://cdn.test/a.png',
-        ], $this->lockedPreset(self::NO_VIDEO_INPUT));
+        // The preset locks a model without that input, the client named Kling v4 (which has it): the
+        // composed model has none, so it is refused as a name that is no input of the model.
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+        try {
+            $this->handler($dispatcher, $this->createMock(LibraryItemRepositoryInterface::class), preset: $this->lockedPreset(self::NO_VIDEO_INPUT))
+                ->handle($this->request($workspace, $owner, [
+                    'model' => self::KLING_V4,
+                    'preset' => 'preset-id',
+                    'references' => 'https://cdn.test/a.png',
+                ]));
+            self::fail('Text on a name the composed model has no input for must be refused.');
+        } catch (UnprocessableEntityException $error) {
+            self::assertSame('references', $error->param);
+            self::assertStringContainsString('has no “references” input', $error->getMessage());
+        }
+    }
+
+    /** @return iterable<string,array{string}> */
+    public static function bracketSpellings(): iterable
+    {
+        // A JSON body keeps `[]` in the key: the handler copies it as is, and the service never reads it.
+        yield 'bare key with brackets' => ['reference_videos[]'];
+        yield 'media key with brackets' => ['media_reference_videos[]'];
+    }
+
+    /** @dataProvider bracketSpellings */
+    public function testTextUnderABracketedNameOfAMediaInputIsRefusedWithThatName(string $name): void
+    {
+        $error = $this->refusedBeforeAnyRead(['model' => self::KLING_V4, 'prompt' => 'p', $name => 'https://cdn.test/a.mp4']);
+
+        self::assertSame($name, $error->param);
+        self::assertStringContainsString('“' . $name . '”', $error->getMessage());
+    }
+
+    public function testAFileUnderTheBareKeyIsRefusedOnThePresetRoadToo(): void
+    {
+        [$owner, , $workspace] = $this->actors();
+
+        // The pre-check is skipped under a preset; only the post-compose check over the uploads stands.
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+        $handler = $this->handler($dispatcher, $this->createMock(LibraryItemRepositoryInterface::class), preset: $this->lockedPreset(self::KLING_V4));
+
+        try {
+            $handler->handle(
+                $this->request($workspace, $owner, ['preset' => 'preset-id', 'prompt' => 'p'])
+                    ->withUploadedFiles(['reference_videos' => [$this->clip()]])
+            );
+            self::fail('A file under the bare key of an input of the composed model must be refused.');
+        } catch (UnprocessableEntityException $error) {
+            self::assertSame('reference_videos', $error->param);
+        }
     }
 
     public function testAnEmptyVideoFieldIsNotARawVideo(): void

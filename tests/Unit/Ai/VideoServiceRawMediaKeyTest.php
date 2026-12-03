@@ -151,7 +151,7 @@ final class VideoServiceRawMediaKeyTest extends TestCase
         self::assertContains('https://fal.cdn.test/clip.mp4', $body['video_urls'] ?? []);
     }
 
-    public function testAPresetPinningATextVideoKeyDoesNotReachTheReferenceEndpointEither(): void
+    public function testAPresetPinningATextVideoKeyIsRefusedByTheHandler(): void
     {
         $preset = (new PresetEntity(Type::VIDEO_GENERATION, new Title('Pinned')))
             ->setModel(new Model(self::MODEL))
@@ -159,13 +159,15 @@ final class VideoServiceRawMediaKeyTest extends TestCase
             ->setSettings(new Settings(['params' => ['reference_videos' => self::ATTACKER]]))
             ->setLocked(true);
 
-        $cmd = $this->throughTheHandler(['preset' => 'preset-id'], [], $preset);
-        self::assertSame(self::ATTACKER, $cmd->params['reference_videos'], 'the pinned key reaches the service');
+        try {
+            $this->throughTheHandler(['preset' => 'preset-id'], [], $preset);
+            self::fail('A pinned text value on a media input must be refused by the handler.');
+        } catch (\Presentation\Exceptions\UnprocessableEntityException $refused) {
+            self::assertSame('reference_videos', $refused->param);
+        }
 
-        [$endpoint, $body] = $this->build($cmd->params);
-
-        self::assertNotSame(self::REFERENCE_ENDPOINT, $endpoint);
-        self::assertStringNotContainsString('attacker.test', json_encode($body));
+        // Should such params reach the service by another road (they do not go through the handler), it
+        // still leaves them out rather than send the call to the reference endpoint: see the spellings above.
     }
 
     /**

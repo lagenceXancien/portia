@@ -51576,6 +51576,12 @@ msgstr "« :target » n’est pas une entrée vidéo de ce modèle. Envoyez sour
 msgid "“:key” takes files: upload them in :field, or use source_video_id."
 msgstr "« :key » reçoit des fichiers : téléversez-les dans :field, ou utilisez source_video_id."
 
+msgid "This model has no “:key” input."
+msgstr "Ce modèle n’a pas d’entrée « :key »."
+
+msgid "“:key” takes at most :limit file(s) in all; :sent were sent."
+msgstr "« :key » accepte au plus :limit fichier(s) en tout ; :sent ont été envoyés."
+
 msgid "“:key” takes files: upload them in :field."
 msgstr "« :key » reçoit des fichiers : téléversez-les dans :field."
 

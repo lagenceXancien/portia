@@ -104,8 +104,9 @@ class VideoApi extends AiServicesApi implements
         // Same for text on a media input of the model's card. A locked preset names its model later:
         // the check is repeated once it is known.
         if (empty($payload->preset)) {
-            $this->refuseTextMediaInputs((string) ($payload->model ?? ''), (array) $payload);
-            $this->refuseTextMediaInputs((string) ($payload->model ?? ''), $request->getUploadedFiles());
+            $sent = (array) $payload;
+            $this->refuseUnplacedMedia((string) ($payload->model ?? ''), $sent, $sent);
+            $this->refuseUnplacedMedia((string) ($payload->model ?? ''), $request->getUploadedFiles(), $sent);
         }
 
         $cmd = new GenerateVideoCommand(
@@ -184,9 +185,9 @@ class VideoApi extends AiServicesApi implements
             }
 
             $cmd->model = new Model($model);
-            // A locked preset names its own model, known only now: what the client sent is checked against it.
-            $this->refuseTextMediaInputs($cmd->model->value, (array) $payload);
-            $this->refuseTextMediaInputs($cmd->model->value, $request->getUploadedFiles());
+            // A locked preset names its own model, known only now: the params as composed (what the client
+            // sent, uploads included, and what the preset pins) are checked against it.
+            $this->refuseUnplacedMedia($cmd->model->value, $cmd->params, $cmd->params);
             // Only when a source video came along: a stray target without one is ignored, with or without a preset.
             if (
                 trim((string) ($cmd->params['source_video_id'] ?? '')) !== ''
@@ -335,16 +336,45 @@ class VideoApi extends AiServicesApi implements
     {
         $inputs = $this->mediaInputs($model);
 
-        return $inputs === null ? null : array_keys(array_filter($inputs));
+        return $inputs === null
+            ? null
+            : array_keys(array_filter($inputs, static fn (array $input): bool => $input['video']));
     }
 
     /**
      * Every media input of a model's card, by key, with whether it takes a video (a `video/*` mime, or
-     * "video" in its key when it declares none); null when the registry has no such model.
+     * "video" in its key when it declares none) and how many files it takes; null when the registry has
+     * no such model.
      *
-     * @return array<string,bool>|null
+     * @return array<string,array{video:bool,limit:int}>|null
      */
     private function mediaInputs(string $model): ?array
+    {
+        $card = $this->videoCard($model);
+        if ($card === null) {
+            return null;
+        }
+
+        $inputs = [];
+        foreach ($card['config']['media_inputs'] ?? [] as $input) {
+            $key = (string) ($input['key'] ?? $input['field'] ?? '');
+            $mimes = (array) ($input['mime'] ?? []);
+            $videoMimes = array_filter($mimes, static fn ($mime): bool => str_starts_with((string) $mime, 'video/'));
+            if ($key !== '') {
+                $inputs[$key] = [
+                    'video' => $mimes === [] ? str_contains($key, 'video') : $videoMimes !== [],
+                    'limit' => (int) ($input['limit'] ?? 1),
+                ];
+            }
+        }
+
+        return $inputs;
+    }
+
+    /**
+     * @return array<string,mixed>|null
+     */
+    private function videoCard(string $model): ?array
     {
         if ($this->registry === null || $model === '') {
             return null;
@@ -352,24 +382,9 @@ class VideoApi extends AiServicesApi implements
 
         foreach ($this->registry['directory'] ?? [] as $service) {
             foreach ($service['models'] ?? [] as $card) {
-                if (($card['key'] ?? null) !== $model || ($card['type'] ?? null) !== 'video') {
-                    continue;
+                if (($card['key'] ?? null) === $model && ($card['type'] ?? null) === 'video') {
+                    return $card;
                 }
-
-                $inputs = [];
-                foreach ($card['config']['media_inputs'] ?? [] as $input) {
-                    $key = (string) ($input['key'] ?? $input['field'] ?? '');
-                    $mimes = (array) ($input['mime'] ?? []);
-                    $videoMimes = array_filter(
-                        $mimes,
-                        static fn ($mime): bool => str_starts_with((string) $mime, 'video/')
-                    );
-                    if ($key !== '') {
-                        $inputs[$key] = $mimes === [] ? str_contains($key, 'video') : $videoMimes !== [];
-                    }
-                }
-
-                return $inputs;
             }
         }
 
@@ -377,40 +392,102 @@ class VideoApi extends AiServicesApi implements
     }
 
     /**
-     * A media input of the model's card (`<key>`, or `media_<key>`) holds files, placed by VideoService
-     * from `media_<key>` uploads only. Text there, or a file under the bare `<key>`, is placed nowhere:
-     * the request would run, and be billed, without it (#723). Keys that are no media input of the card,
-     * and the ones the server resolves itself (`source_*`, frames), are not concerned.
+     * Files go to a media input of the model's card as `media_<key>` uploads, and nowhere else: that is the
+     * only place VideoService reads them. Whatever else a request puts on a media input would run, and be
+     * billed, without it (#723), so it is refused, naming the field:
+     * - text on `<key>` or `media_<key>`, or a file under the bare `<key>`;
+     * - a `media_<key>` for a key the card has no input for, and a bare name that is an input of other
+     *   video cards (a setting of this card with such a name, like Wan 3.0's `audio`, is not concerned);
+     * - more files than the input takes, a source video or voice aimed at it counting for one.
+     * Keys the server resolves itself (`source_*`, frames) are not concerned.
      *
-     * @param array<array-key,mixed> $fields what the client sent, as text or as uploads
+     * @param array<array-key,mixed> $fields what is checked: the client's text, its uploads, or composed params
+     * @param array<array-key,mixed> $sources the params that say whether a source video or voice is aimed at an input
      */
-    private function refuseTextMediaInputs(string $model, array $fields): void
+    private function refuseUnplacedMedia(string $model, array $fields, array $sources): void
     {
-        foreach ($this->mediaInputs($model) ?? [] as $key => $takesVideo) {
-            foreach ([$key, $key . '[]', 'media_' . $key, 'media_' . $key . '[]'] as $name) {
-                $value = $fields[$name] ?? null;
-                if ($value === null || $value === '' || $value === []) {
-                    continue;
+        $card = $this->videoCard($model);
+        if ($card === null) {
+            return;
+        }
+
+        $inputs = $this->mediaInputs($model) ?? [];
+        $settings = array_column([...($card['config']['params'] ?? []), ...($card['config']['json_params'] ?? [])], 'key');
+        $taken = [];
+        foreach (['video', 'audio'] as $kind) {
+            if (trim((string) ($sources["source_{$kind}_id"] ?? '')) !== '') {
+                $taken[] = trim((string) ($sources["source_{$kind}_target"] ?? '')) ?: 'media:' . $kind;
+            }
+        }
+
+        $count = [];
+        $sentAs = [];
+        foreach ($fields as $name => $value) {
+            if (!is_string($name) || $value === null || $value === '' || $value === []) {
+                continue;
+            }
+
+            $base = str_ends_with($name, '[]') ? substr($name, 0, -2) : $name;
+            $isMedia = str_starts_with($base, 'media_');
+            $key = $isMedia ? substr($base, 6) : $base;
+
+            if (!isset($inputs[$key])) {
+                $elsewhere = !$isMedia && !in_array($base, $settings, true) && $this->isAVideoInputKey($base);
+                if ($isMedia || $elsewhere) {
+                    throw new UnprocessableEntityException(__('This model has no “:key” input.', [':key' => $name]), $name);
                 }
 
-                $items = is_array($value) ? $value : [$value];
-                $uploads = array_filter(
-                    $items,
-                    static fn (mixed $item): bool => $item instanceof UploadedFileInterface
-                );
-                if (count($uploads) === count($items) && str_starts_with($name, 'media_')) {
-                    continue;
-                }
+                continue;
+            }
 
+            $items = is_array($value) ? $value : [$value];
+            $uploads = array_filter($items, static fn (mixed $item): bool => $item instanceof UploadedFileInterface);
+            if (!$isMedia || count($uploads) !== count($items)) {
                 $params = [':key' => $name, ':field' => 'media_' . $key . '[]'];
                 throw new UnprocessableEntityException(
-                    $takesVideo
+                    $inputs[$key]['video']
                         ? __('“:key” takes files: upload them in :field, or use source_video_id.', $params)
                         : __('“:key” takes files: upload them in :field.', $params),
                     $name,
                 );
             }
+
+            $count[$key] = ($count[$key] ?? 0) + count($uploads);
+            $sentAs[$key] = $name;
         }
+
+        foreach ($count as $key => $files) {
+            $files += count(array_filter($taken, static fn (string $target): bool => in_array($target, [$key, 'media:' . $key], true)));
+            if ($files > $inputs[$key]['limit']) {
+                throw new UnprocessableEntityException(
+                    __('“:key” takes at most :limit file(s) in all; :sent were sent.', [
+                        ':key' => $sentAs[$key],
+                        ':limit' => $inputs[$key]['limit'],
+                        ':sent' => $files,
+                    ]),
+                    $sentAs[$key],
+                );
+            }
+        }
+    }
+
+    /** Whether a bare name is the key of a media input of some video card. */
+    private function isAVideoInputKey(string $name): bool
+    {
+        foreach ($this->registry['directory'] ?? [] as $service) {
+            foreach ($service['models'] ?? [] as $card) {
+                if (($card['type'] ?? null) !== 'video') {
+                    continue;
+                }
+                foreach ($card['config']['media_inputs'] ?? [] as $input) {
+                    if (($input['key'] ?? $input['field'] ?? null) === $name) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
