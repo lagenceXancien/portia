@@ -4,9 +4,12 @@ namespace AgentWork\Application;
 use AgentWork\Domain\MissionException;
 use AgentWork\Infrastructure\Persistence\MissionStore;
 use Ai\Domain\Entities\DocumentEntity;
+use Ai\Domain\Entities\ImageEntity;
+use Ai\Domain\Entities\VideoEntity;
 use Ai\Domain\ValueObjects\Visibility;
 use Doctrine\ORM\EntityManagerInterface;
 use Presentation\AccessControls\{LibraryItemAccessControl, Permission};
+use Presentation\Resources\Api\MediaDownloadName;
 use Shared\Domain\ValueObjects\Id;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
@@ -75,8 +78,10 @@ final class MissionDeliverableSharing
             if (is_string($light = $item->getMeta('light_url'))) { $payload['preview_url'] = $light; }
             // Downloaded through the Library's route, under the creation's name (#718), checked
             // again for this viewer at download time. Only the route: the name is the route's to give.
-            $output = $item instanceof \Ai\Domain\Entities\ImageEntity || $item instanceof \Ai\Domain\Entities\VideoEntity ? $item->getOutputFile() : null;
-            if ($output !== null) { $payload['download_url'] = \Presentation\Resources\Api\MediaDownloadName::url($item, $output); }
+            $output = $item instanceof ImageEntity || $item instanceof VideoEntity ? $item->getOutputFile() : null;
+            if ($output !== null) {
+                $payload['download_url'] = MediaDownloadName::url($item, $output);
+            }
             $payload['operations'] = match ($payload['kind'] ?? '') {
                 'image' => ['download', 'chat_canvas', 'image_studio'],
                 'video' => ['download', 'chat_canvas', 'video_studio'],
