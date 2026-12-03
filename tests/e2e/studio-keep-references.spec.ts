@@ -18,9 +18,10 @@ import { expect, test, type Page } from '@playwright/test';
  * studio-batch.spec.ts. The references are local files picked in the
  * composer's file field; they only leave inside the stubbed request.
  *
- * Runs only with AVATAWORK_E2E_STUDIO_REFERENCES=1 against a running server
- * (AVATAWORK_E2E_BASE_URL). It signs in with AVATAWORK_E2E_EMAIL and
- * AVATAWORK_E2E_PASSWORD, or uses the storage state of the project it runs in.
+ * Runs on the showcase bench (AVATAWORK_E2E_SHOWCASE=1, which enables FLUX 3
+ * and Ideogram 4.5), or with AVATAWORK_E2E_STUDIO_REFERENCES=1 against a
+ * running server (AVATAWORK_E2E_BASE_URL). It signs in with AVATAWORK_E2E_EMAIL
+ * and AVATAWORK_E2E_PASSWORD, or uses the storage state of the project it runs in.
  */
 const outputDir = path.join('test-results', 'studio-keep-references');
 
@@ -69,8 +70,8 @@ async function adapters(page: Page): Promise<Adapter[]> {
 async function chooseModel(page: Page, model: Adapter) {
     await page.evaluate(`modal.open('models')`);
     const picker = page.locator('modal-element[name="models"]');
-    await picker.getByPlaceholder(/Search models|Rechercher/).fill(model.name);
-    const box = picker.locator('button', { has: page.locator('h3', { hasText: new RegExp(`^${model.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).first();
+    await picker.getByRole('searchbox').fill(model.name);
+    const box = picker.locator('button', { has: page.locator('[data-model-name]', { hasText: new RegExp(`^${model.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).first();
     if (await box.isVisible().catch(() => false)) {
         await box.click();
     } else {
@@ -89,7 +90,8 @@ async function zoneNames(page: Page): Promise<string[]> {
 }
 
 test.describe.serial('studio keeps the references across a model switch (A1, #227)', () => {
-    test.skip(process.env.AVATAWORK_E2E_STUDIO_REFERENCES !== '1', 'set AVATAWORK_E2E_STUDIO_REFERENCES=1 and AVATAWORK_E2E_BASE_URL to run');
+    const gated = process.env.AVATAWORK_E2E_SHOWCASE === '1' || process.env.AVATAWORK_E2E_STUDIO_REFERENCES === '1';
+    test.skip(!gated, 'showcase bench only, or set AVATAWORK_E2E_STUDIO_REFERENCES=1 and AVATAWORK_E2E_BASE_URL');
 
     test.beforeAll(async () => {
         await mkdir(outputDir, { recursive: true });
@@ -216,9 +218,10 @@ test.describe.serial('studio keeps the references across a model switch (A1, #22
         expect(await heldNames(page), 'the three past the limit are held').toEqual(NAMES.slice(1));
         await expect(page.getByText('The added images were removed')).toHaveCount(0);
 
-        // The composer pile, expanded: amber border on the three held, and no
-        // separate « Non envoyée » label: the note is for a screen reader, the
-        // thumbnail's own tooltip is the one box (owner's decision on #268).
+        // The composer pile, expanded: amber border on the three held. Each held
+        // one carries a « Non envoyée » note that only a screen reader reads
+        // (sr-only); on screen, the thumbnail's own tooltip is the one box: its
+        // caption, « Non envoyée », then the reason (owner's decision on #268).
         await page.evaluate(`${data}.attachmentsExpanded = true`);
         const pile = composer.locator('span.border-alert');
         await expect(pile).toHaveCount(3);
