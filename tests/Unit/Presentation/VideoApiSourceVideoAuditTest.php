@@ -173,6 +173,38 @@ final class VideoApiSourceVideoAuditTest extends TestCase
         self::assertStringContainsString('media:nope', $error->getMessage());
     }
 
+    /** An input that declares no limit takes one file, as VideoService reads it (`limit ?? 1`). */
+    public function testAnInputThatDeclaresNoLimitTakesOneFile(): void
+    {
+        [$user, $workspace] = $this->actors();
+        $registry = $this->registryOf([$this->card('audit/nolimit', 'video', [['key' => 'clip', 'mime' => ['video/mp4']]])]);
+        $clip = static fn () => (new UploadedFileFactory())->createUploadedFile(
+            (new StreamFactory())->createStream('bytes'),
+            5,
+            UPLOAD_ERR_OK,
+            'x.mp4',
+            'video/mp4',
+        );
+        $send = function (int $files, bool $expectDispatch) use ($user, $workspace, $registry, $clip): void {
+            $dispatcher = $this->createMock(Dispatcher::class);
+            $dispatcher->expects($expectDispatch ? self::once() : self::never())->method('dispatch')
+                ->willReturnCallback(static fn (GenerateVideoCommand $c): VideoEntity => new VideoEntity($workspace, $user, $c->model));
+            $this->handler($dispatcher, $this->createMock(LibraryItemRepositoryInterface::class), $registry)->handle(
+                $this->request($workspace, $user, ['model' => 'audit/nolimit'])
+                    ->withUploadedFiles(['media_clip' => array_map($clip, array_fill(0, $files, 0))])
+            );
+        };
+
+        $send(1, true);
+        try {
+            $send(2, false);
+            self::fail('Two files on an input with no declared limit must be refused.');
+        } catch (UnprocessableEntityException $error) {
+            self::assertSame('media_clip', $error->param);
+            self::assertStringContainsString('at most 1 file', $error->getMessage());
+        }
+    }
+
     /** @param array<string,mixed> $pinned */
     private function lockedPreset(string $model, array $pinned): \Preset\Domain\Entities\PresetEntity
     {

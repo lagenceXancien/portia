@@ -432,6 +432,16 @@ final class VideoApiSourceVideoTest extends TestCase
         self::assertStringContainsString('2 were sent', $error->getMessage());
     }
 
+    public function testFilesSentUnderTheTwoSpellingsOfOneInputAreCountedTogether(): void
+    {
+        $error = $this->refusedBeforeAnyRead(
+            ['model' => 'fal-ai/topaz/upscale/video', 'source_video_id' => ''],
+            ['media_video' => [$this->clip()], 'media_video[]' => [$this->clip()]],
+        );
+
+        self::assertStringContainsString('2 were sent', $error->getMessage());
+    }
+
     public function testExactlyTheLimitIsAcceptedAndOneMoreIsNot(): void
     {
         [$owner] = $this->actors();

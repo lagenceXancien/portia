@@ -412,7 +412,10 @@ class VideoApi extends AiServicesApi implements
         }
 
         $inputs = $this->mediaInputs($model) ?? [];
-        $settings = array_column([...($card['config']['params'] ?? []), ...($card['config']['json_params'] ?? [])], 'key');
+        $settings = array_column(
+            [...($card['config']['params'] ?? []), ...($card['config']['json_params'] ?? [])],
+            'key'
+        );
         $taken = [];
         foreach (['video', 'audio'] as $kind) {
             if (trim((string) ($sources["source_{$kind}_id"] ?? '')) !== '') {
@@ -434,7 +437,10 @@ class VideoApi extends AiServicesApi implements
             if (!isset($inputs[$key])) {
                 $elsewhere = !$isMedia && !in_array($base, $settings, true) && $this->isAVideoInputKey($base);
                 if ($isMedia || $elsewhere) {
-                    throw new UnprocessableEntityException(__('This model has no “:key” input.', [':key' => $name]), $name);
+                    throw new UnprocessableEntityException(
+                        __('This model has no “:key” input.', [':key' => $name]),
+                        $name,
+                    );
                 }
 
                 continue;
@@ -457,7 +463,8 @@ class VideoApi extends AiServicesApi implements
         }
 
         foreach ($count as $key => $files) {
-            $files += count(array_filter($taken, static fn (string $target): bool => in_array($target, [$key, 'media:' . $key], true)));
+            $aimedHere = static fn (string $target): bool => in_array($target, [$key, 'media:' . $key], true);
+            $files += count(array_filter($taken, $aimedHere));
             if ($files > $inputs[$key]['limit']) {
                 throw new UnprocessableEntityException(
                     __('“:key” takes at most :limit file(s) in all; :sent were sent.', [
