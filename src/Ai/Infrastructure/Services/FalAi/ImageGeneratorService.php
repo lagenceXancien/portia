@@ -19,6 +19,7 @@ use Ai\Infrastructure\Services\ProviderNetwork\ProviderResponseReader;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderStorageReader;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderUploadReader;
 use Billing\Domain\Services\BillingService;
+use Billing\Domain\ValueObjects\CreditCount;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Container\Attributes\Inject;
 use Override;
@@ -96,31 +97,34 @@ class ImageGeneratorService implements ImageServiceInterface
         }
         $this->em->flush(); // Save the workspace with the allocated credits
 
-        $storedParams = $params;
-        $this->stripSourceImageParams($storedParams);
-
-        $entity = new ImageEntity(
-            $workspace,
-            $user,
-            $model,
-            RequestParams::fromArray($storedParams),
-        );
-
-        [$endpoint, $data] = $this->buildRequestPayload(
-            $card,
-            $model,
-            $params,
-            $workspace,
-            $user
-        );
-
-        $query = [];
-        $callbackUrl = $this->helper->getCallBackUrl($entity);
-        if ($callbackUrl !== null) {
-            $query['fal_webhook'] = $callbackUrl;
-        }
-
+        // Until fal accepts the job, any failure (a refused file, an upload
+        // that breaks, the submit itself) hands the reservation back here:
+        // the entity is not stored yet, so no later sweep would find it.
         try {
+            $storedParams = $params;
+            $this->stripSourceImageParams($storedParams);
+
+            $entity = new ImageEntity(
+                $workspace,
+                $user,
+                $model,
+                RequestParams::fromArray($storedParams),
+            );
+
+            [$endpoint, $data] = $this->buildRequestPayload(
+                $card,
+                $model,
+                $params,
+                $workspace,
+                $user
+            );
+
+            $query = [];
+            $callbackUrl = $this->helper->getCallBackUrl($entity);
+            if ($callbackUrl !== null) {
+                $query['fal_webhook'] = $callbackUrl;
+            }
+
             $resp = $this->client->sendRequest(
                 'POST',
                 $endpoint,
@@ -128,7 +132,7 @@ class ImageGeneratorService implements ImageServiceInterface
                 $query
             );
         } catch (Throwable $th) {
-            $workspace->unallocate($estimate);
+            $this->releaseReservation($workspace, $estimate, $model);
             throw $th;
         }
 
@@ -155,6 +159,23 @@ class ImageGeneratorService implements ImageServiceInterface
         $entity->setState(State::QUEUED);
 
         return $entity;
+    }
+
+    /**
+     * The reverse of the reservation above, written at once: an error
+     * response discards every change left unflushed.
+     */
+    private function releaseReservation(
+        WorkspaceEntity $workspace,
+        CreditCount $estimate,
+        Model $model,
+    ): void {
+        if ($this->billing !== null) {
+            $this->billing->release($workspace, $estimate, $model);
+        } else {
+            $workspace->unallocate($estimate);
+        }
+        $this->em->flush();
     }
 
     /**
