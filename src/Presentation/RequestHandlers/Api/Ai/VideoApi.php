@@ -101,6 +101,12 @@ class VideoApi extends AiServicesApi implements
         // `video` is a key the server writes for a provider, never one a client sends: the service no
         // longer places it, so a request carrying it would run, and be billed, without that video (#723).
         $this->refuseRawVideo($payload, $request->getUploadedFiles());
+        // Same for text on a media input of the model's card. A locked preset names its model later:
+        // the check is repeated once it is known.
+        if (empty($payload->preset)) {
+            $this->refuseTextMediaInputs((string) ($payload->model ?? ''), (array) $payload);
+            $this->refuseTextMediaInputs((string) ($payload->model ?? ''), $request->getUploadedFiles());
+        }
 
         $cmd = new GenerateVideoCommand(
             $ws,
@@ -178,7 +184,9 @@ class VideoApi extends AiServicesApi implements
             }
 
             $cmd->model = new Model($model);
-            // A locked preset names its own model, known only now: the source video is checked against it.
+            // A locked preset names its own model, known only now: what the client sent is checked against it.
+            $this->refuseTextMediaInputs($cmd->model->value, (array) $payload);
+            $this->refuseTextMediaInputs($cmd->model->value, $request->getUploadedFiles());
             // Only when a source video came along: a stray target without one is ignored, with or without a preset.
             if (
                 trim((string) ($cmd->params['source_video_id'] ?? '')) !== ''
@@ -325,6 +333,19 @@ class VideoApi extends AiServicesApi implements
      */
     private function videoInputKeys(string $model): ?array
     {
+        $inputs = $this->mediaInputs($model);
+
+        return $inputs === null ? null : array_keys(array_filter($inputs));
+    }
+
+    /**
+     * Every media input of a model's card, by key, with whether it takes a video (a `video/*` mime, or
+     * "video" in its key when it declares none); null when the registry has no such model.
+     *
+     * @return array<string,bool>|null
+     */
+    private function mediaInputs(string $model): ?array
+    {
         if ($this->registry === null || $model === '') {
             return null;
         }
@@ -335,7 +356,7 @@ class VideoApi extends AiServicesApi implements
                     continue;
                 }
 
-                $keys = [];
+                $inputs = [];
                 foreach ($card['config']['media_inputs'] ?? [] as $input) {
                     $key = (string) ($input['key'] ?? $input['field'] ?? '');
                     $mimes = (array) ($input['mime'] ?? []);
@@ -343,17 +364,50 @@ class VideoApi extends AiServicesApi implements
                         $mimes,
                         static fn ($mime): bool => str_starts_with((string) $mime, 'video/')
                     );
-                    $takesVideo = $mimes === [] ? str_contains($key, 'video') : $videoMimes !== [];
-                    if ($key !== '' && $takesVideo) {
-                        $keys[] = $key;
+                    if ($key !== '') {
+                        $inputs[$key] = $mimes === [] ? str_contains($key, 'video') : $videoMimes !== [];
                     }
                 }
 
-                return $keys;
+                return $inputs;
             }
         }
 
         return null;
+    }
+
+    /**
+     * A media input of the model's card (`<key>`, or `media_<key>`) holds files, placed by VideoService
+     * from `media_<key>` uploads only. Text there, or a file under the bare `<key>`, is placed nowhere:
+     * the request would run, and be billed, without it (#723). Keys that are no media input of the card,
+     * and the ones the server resolves itself (`source_*`, frames), are not concerned.
+     *
+     * @param array<array-key,mixed> $fields what the client sent, as text or as uploads
+     */
+    private function refuseTextMediaInputs(string $model, array $fields): void
+    {
+        foreach ($this->mediaInputs($model) ?? [] as $key => $takesVideo) {
+            foreach ([$key, $key . '[]', 'media_' . $key, 'media_' . $key . '[]'] as $name) {
+                $value = $fields[$name] ?? null;
+                if ($value === null || $value === '' || $value === []) {
+                    continue;
+                }
+
+                $items = is_array($value) ? $value : [$value];
+                $uploads = array_filter($items, static fn (mixed $item): bool => $item instanceof UploadedFileInterface);
+                if (count($uploads) === count($items) && str_starts_with($name, 'media_')) {
+                    continue;
+                }
+
+                $params = [':key' => $name, ':field' => 'media_' . $key . '[]'];
+                throw new UnprocessableEntityException(
+                    $takesVideo
+                        ? __('“:key” takes files: upload them in :field, or use source_video_id.', $params)
+                        : __('“:key” takes files: upload them in :field.', $params),
+                    $name,
+                );
+            }
+        }
     }
 
     /**
