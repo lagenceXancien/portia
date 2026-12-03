@@ -347,6 +347,61 @@ export class ComposerInputElement extends HTMLElement {
         this.focus();
     }
 
+    /**
+     * Replace the content with the same text whose tags were renumbered (a
+     * reference card moved, #447). Unlike every other way in:
+     *  - the field's history is forgotten: Ctrl+Z must not bring back the old
+     *    numbers while the cards keep their new order (owner's decision, 30/11).
+     *    What is typed afterwards is undone as usual;
+     *  - the caret, or the selection, stays where it was. `shift` says where a
+     *    place of the old text is in the new one, a tag before it having
+     *    changed length (@image9 to @image10).
+     */
+    rewriteText(next, shift = offset => offset) {
+        next = next == null ? '' : String(next);
+
+        if (!this._editor) {
+            this._setText(next);
+            return;
+        }
+
+        const lex = this._lex;
+        // Read on what is typed up to now, an update still waiting included.
+        const places = this._editor.read('pending', () => {
+            const selection = lex.$getSelection();
+
+            return lex.$isRangeSelection(selection)
+                ? [this._$offsetOf(selection.anchor), this._$offsetOf(selection.focus)]
+                : null;
+        });
+
+        this._setText(next);
+
+        if (places) {
+            // A second update: the tags of the new text are nodes by now.
+            this._editor.update(() => {
+                const length = this._value.length;
+                const [anchor, focus] = places.map(place => (
+                    this._$pointAt(Math.max(0, Math.min(length, Number(shift(place)) || 0)))
+                ));
+                const selection = lex.$createRangeSelection();
+
+                selection.anchor.set(...anchor);
+                selection.focus.set(...focus);
+                lex.$setSelection(selection);
+            }, {
+                // The keyboard may be elsewhere (on the card's arrow, or nowhere
+                // after a drag): the field keeps its place and does not take the
+                // focus to show it.
+                tag: ['history-merge', lex.SKIP_SELECTION_FOCUS_TAG],
+            });
+        }
+
+        // Before the two updates above are committed: they then become the
+        // state the history starts from, with nothing behind it.
+        this._editor.dispatchCommand(lex.CLEAR_HISTORY_COMMAND, undefined);
+    }
+
     /** The field's own undo, the one Ctrl+Z runs. False when there is no editor yet. */
     undo() {
         if (!this._editor) {
@@ -416,6 +471,63 @@ export class ComposerInputElement extends HTMLElement {
 
         this._syncEmptyState();
         this._touch();
+    }
+
+    /**
+     * How many characters of the value come before a point of the selection.
+     * Counted the way the value is read: blocks are two line breaks apart.
+     */
+    _$offsetOf(point) {
+        const lex = this._lex;
+        const size = node => node.getTextContentSize();
+        const between = parent => (lex.$isRootNode(parent) ? 2 : 0);
+        const startOf = (node) => {
+            const parent = node.getParent();
+
+            return parent
+                ? node.getPreviousSiblings().reduce((at, sibling) => at + size(sibling) + between(parent), startOf(parent))
+                : 0;
+        };
+        const node = point.getNode();
+
+        if (point.type === 'text') {
+            return startOf(node) + point.offset;
+        }
+
+        return node.getChildren().slice(0, point.offset)
+            .reduce((at, child) => at + size(child) + between(node), startOf(node));
+    }
+
+    /**
+     * The point of the selection at that many characters into the value, as
+     * _setText writes it: one paragraph of texts, tags and line breaks. In a
+     * text where there is one (at the end of the one before, between two),
+     * else between two nodes of the paragraph.
+     */
+    _$pointAt(offset) {
+        const lex = this._lex;
+        const paragraph = lex.$getRoot().getFirstChild();
+        const children = paragraph.getChildren();
+        let at = 0;
+        let index = children.length;
+
+        for (let i = 0; i < children.length; i++) {
+            const child = children[i];
+            const size = child.getTextContentSize();
+
+            if (lex.$isTextNode(child) && offset <= at + size) {
+                return [child.getKey(), offset - at, 'text'];
+            }
+
+            if (offset <= at) {
+                index = i;
+                break;
+            }
+
+            at += size;
+        }
+
+        return [paragraph.getKey(), index, 'element'];
     }
 
     _registerChangeListener() {
