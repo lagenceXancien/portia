@@ -43,7 +43,7 @@ function renderTwig(file) {
         .replace(/\{%[\s\S]*?%\}/g, '');
 }
 
-const composer = () => renderTwig('resources/views/snippets/composer-attachments.twig');
+const composer = () => renderTwig('resources/views/snippets/composer-reference-cards.twig');
 
 const LABELS = [{ short: 'Start', label: 'Start frame' }, { short: 'End', label: 'End frame' }];
 
@@ -145,18 +145,17 @@ describe('referenceItemTitle', () => {
     });
 });
 
-describe('the hover card, expanded row', () => {
-    async function expanded() {
+describe('the hover card on the cards', () => {
+    async function cards() {
         const mounted = await mount('video', videoServices(2));
         mounted.studio.frameItems = ['a', 'b', 'c'].map(name => ({ source: 'file', file: png(`${name}.png`) }));
-        mounted.studio.attachmentsExpanded = true;
         await settle();
 
         return mounted;
     }
 
     it('shows the enlarged image and "role · name" after a short rest, and goes on leaving', async () => {
-        const { host } = await expanded();
+        const { host } = await cards();
 
         await fire(thumb(host, 'a.png'), 'mouseenter');
         expect(card(host)).toBeNull();
@@ -174,7 +173,7 @@ describe('the hover card, expanded row', () => {
     });
 
     it('does not open for a pointer that only passes through', async () => {
-        const { host } = await expanded();
+        const { host } = await cards();
 
         await fire(thumb(host, 'a.png'), 'mouseenter');
         await settle(50);
@@ -189,8 +188,8 @@ describe('the hover card, expanded row', () => {
         expect(card(host)).not.toBeNull();
     });
 
-    it('a held reference says "Not sent" and why, as its tooltip does', async () => {
-        const { host } = await expanded();
+    it('a held reference says "Not sent" and why', async () => {
+        const { host } = await cards();
 
         await fire(thumb(host, 'c.png'), 'mouseenter');
         await settle(250);
@@ -198,11 +197,10 @@ describe('the hover card, expanded row', () => {
         expect(card(host).textContent).toContain('c.png');
         expect(card(host).textContent).toContain('Not sent');
         expect(card(host).textContent).toContain('This model accepts 2 references: this one will not be sent');
-        expect(thumb(host, 'c.png').__x_tippy.props.content).toContain('Not sent');
     });
 
     it('is reachable by keyboard focus at once, and closed by Escape', async () => {
-        const { host } = await expanded();
+        const { host } = await cards();
 
         await fire(thumb(host, 'b.png'), 'focus');
         expect(card(host).textContent).toContain('End frame · b.png');
@@ -214,7 +212,7 @@ describe('the hover card, expanded row', () => {
     });
 
     it('Escape closes a card opened by the pointer, with the focus elsewhere', async () => {
-        const { host } = await expanded();
+        const { host } = await cards();
 
         await fire(thumb(host, 'a.png'), 'mouseenter');
         await settle(250);
@@ -226,7 +224,7 @@ describe('the hover card, expanded row', () => {
     });
 
     it('closes when focus leaves', async () => {
-        const { host } = await expanded();
+        const { host } = await cards();
 
         await fire(thumb(host, 'a.png'), 'focus');
         expect(card(host)).not.toBeNull();
@@ -235,7 +233,7 @@ describe('the hover card, expanded row', () => {
     });
 
     it('stays away while referenceHoverBlocked is set (a drag)', async () => {
-        const { host, studio } = await expanded();
+        const { host, studio } = await cards();
         studio.referenceHoverBlocked = true;
 
         await fire(thumb(host, 'a.png'), 'focus');
@@ -251,7 +249,7 @@ describe('the hover card, expanded row', () => {
     });
 
     it('moves to the reference the pointer goes to next', async () => {
-        const { host } = await expanded();
+        const { host } = await cards();
 
         await fire(thumb(host, 'a.png'), 'mouseenter');
         await settle(250);
@@ -267,7 +265,6 @@ describe('the hover card, expanded row', () => {
         const name = '<img src="x" onerror="window.__xss = 1">.png';
         const { host, studio } = await mount('imagine', imageServices(4));
         studio.images = [png(name)];
-        studio.attachmentsExpanded = true;
         await settle();
 
         await fire(host.querySelector('button[aria-label]'), 'focus');
@@ -278,25 +275,8 @@ describe('the hover card, expanded row', () => {
         expect(window.__xss).toBeUndefined();
     });
 
-    it('goes when the row folds under it, and does not come back when it unfolds', async () => {
-        const { host, studio } = await expanded();
-
-        await fire(thumb(host, 'a.png'), 'mouseenter');
-        await settle(250);
-        expect(card(host)).not.toBeNull();
-
-        // Folded from elsewhere (a generation starts): the thumbnail goes with no mouseleave.
-        studio.attachmentsExpanded = false;
-        await settle();
-        expect(card(host)).toBeNull();
-
-        studio.attachmentsExpanded = true;
-        await settle(250);
-        expect(card(host)).toBeNull();
-    });
-
     it('goes with its reference when that one is removed, and stays away when it is added again', async () => {
-        const { host, studio } = await expanded();
+        const { host, studio } = await cards();
 
         await fire(thumb(host, 'c.png'), 'mouseenter');
         await settle(250);
@@ -314,7 +294,6 @@ describe('the hover card, expanded row', () => {
     it('a reference video is a still image: loaded, muted, not playing', async () => {
         const { host, studio } = await mount('video', videoServices(2));
         studio.frameItems = [{ source: 'file', file: mp4('clip.mp4') }];
-        studio.attachmentsExpanded = true;
         await settle();
 
         await fire(thumb(host, 'clip.mp4'), 'focus');
@@ -329,76 +308,12 @@ describe('the hover card, expanded row', () => {
     it('plays muted only when referenceHoverPlaysVideo is turned on', async () => {
         const { host, studio } = await mount('video', videoServices(2));
         studio.frameItems = [{ source: 'file', file: mp4('clip.mp4') }];
-        studio.attachmentsExpanded = true;
         studio.referenceHoverPlaysVideo = true;
         await settle();
 
         await fire(thumb(host, 'clip.mp4'), 'focus');
 
         expect(card(host).querySelector('video').hasAttribute('autoplay')).toBe(true);
-    });
-});
-
-describe('the hover card, collapsed pile', () => {
-    it('shows the reference under the pointer, with its name', async () => {
-        const { host, studio } = await mount('imagine', imageServices(4));
-        studio.images = [png('a.png'), png('b.png')];
-        await settle();
-
-        const chip = host.querySelector('img[src="blob:b.png"]').closest('span.relative');
-        await fire(chip, 'mouseenter');
-        await settle(250);
-
-        expect(card(host).textContent).toContain('Reference · b.png');
-        expect(card(host).querySelector('img').getAttribute('src')).toBe('blob:b.png');
-    });
-
-    it('shows the chip under the pointer, not the last one, and goes when the pointer leaves the pile', async () => {
-        const { host, studio } = await mount('imagine', imageServices(4));
-        studio.images = [png('a.png'), png('b.png')];
-        await settle();
-
-        const pile = host.querySelector('img[src="blob:a.png"]').closest('button');
-        await fire(host.querySelector('img[src="blob:a.png"]').closest('span.relative'), 'mouseenter');
-        await settle(250);
-        expect(card(host).textContent).toContain('Reference · a.png');
-
-        await fire(pile, 'mouseleave');
-        expect(card(host)).toBeNull();
-    });
-
-    it('a click unfolds the pile and takes the card away, open or still resting', async () => {
-        const { host, studio } = await mount('imagine', imageServices(4));
-        studio.images = [png('a.png'), png('b.png')];
-        await settle();
-
-        // Open (a mouse click focuses the pile first), then the click.
-        const pile = host.querySelector('img[src="blob:b.png"]').closest('button');
-        await fire(pile, 'focus');
-        expect(card(host)).not.toBeNull();
-        pile.click();
-        await settle(250);
-        expect(studio.attachmentsExpanded).toBe(true);
-        expect(card(host)).toBeNull();
-
-        // Still resting its 150 ms when the pile unfolds.
-        studio.attachmentsExpanded = false;
-        await settle();
-        await fire(host.querySelector('img[src="blob:b.png"]').closest('span.relative'), 'mouseenter');
-        studio.attachmentsExpanded = true;
-        await settle(250);
-        expect(card(host)).toBeNull();
-        expect(studio.referenceHover).toBeNull();
-    });
-
-    it('focus on the pile shows the last reference', async () => {
-        const { host, studio } = await mount('imagine', imageServices(4));
-        studio.images = [png('a.png'), png('b.png'), png('last.png')];
-        await settle();
-
-        await fire(host.querySelector('img[src="blob:last.png"]').closest('button'), 'focus');
-
-        expect(card(host).textContent).toContain('Reference · last.png');
     });
 });
 
@@ -409,7 +324,6 @@ describe('a click opens the viewer on the whole set, in send order', () => {
     it('on the clicked reference, the start frame first; the arrows page through all of them, the held one too', async () => {
         const { host, studio, viewerEl } = await mount('video', videoServices(2));
         studio.frameItems = ['a', 'b', 'c'].map(name => ({ source: 'file', file: png(`${name}.png`) }));
-        studio.attachmentsExpanded = true;
         await settle();
 
         expect(studio.referenceGallery().map(found => found.options.name)).toEqual(['a.png', 'b.png', 'c.png']);
@@ -433,7 +347,6 @@ describe('a click opens the viewer on the whole set, in send order', () => {
     it('on the right index when the middle reference is clicked', async () => {
         const { host, studio, viewerEl } = await mount('imagine', imageServices(4));
         studio.images = [png('a.png'), png('b.png'), png('c.png')];
-        studio.attachmentsExpanded = true;
         await settle();
 
         thumb(host, 'b.png').click();
@@ -448,7 +361,6 @@ describe('a click opens the viewer on the whole set, in send order', () => {
     it('opens on a held reference when that one is clicked', async () => {
         const { host, studio, viewerEl } = await mount('video', videoServices(2));
         studio.frameItems = ['a', 'b', 'c'].map(name => ({ source: 'file', file: png(`${name}.png`) }));
-        studio.attachmentsExpanded = true;
         await settle();
 
         expect(studio.referenceItems()[2].item.held).toBe(true);
@@ -462,7 +374,6 @@ describe('a click opens the viewer on the whole set, in send order', () => {
     it('two references of one name: the one clicked opens', async () => {
         const { host, studio } = await mount('imagine', imageServices(4));
         studio.images = [png('same.png'), png('other.png'), png('same.png')];
-        studio.attachmentsExpanded = true;
         await settle();
 
         [...host.querySelectorAll('img[src="blob:same.png"]')][1].closest('button').click();
@@ -484,7 +395,6 @@ describe('a click opens the viewer on the whole set, in send order', () => {
         }]);
         studio.media = { style: [png('style.png')] };
         studio.frameItems = ['a', 'b'].map(name => ({ source: 'file', file: png(`${name}.png`) }));
-        studio.attachmentsExpanded = true;
         await settle();
 
         expect(studio.referenceGallery().map(found => found.options.name)).toEqual(['a.png', 'b.png', 'style.png']);
@@ -499,7 +409,6 @@ describe('a click opens the viewer on the whole set, in send order', () => {
     it('a reference the viewer cannot show does not shift the index', async () => {
         const { host, studio, viewerEl } = await mount('imagine', imageServices(4));
         studio.images = [new File(['x'], 'notes.pdf', { type: 'application/pdf' }), png('a.png'), png('c.png')];
-        studio.attachmentsExpanded = true;
         await settle();
 
         thumb(host, 'a.png').click();

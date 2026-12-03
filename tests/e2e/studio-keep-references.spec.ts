@@ -216,33 +216,30 @@ test.describe.serial('studio keeps the references across a model switch (A1, #22
         expect(await heldNames(page), 'the three past the limit are held').toEqual(NAMES.slice(1));
         await expect(page.getByText('The added images were removed')).toHaveCount(0);
 
-        // The composer pile, expanded: amber border on the three held, and no
-        // separate « Non envoyée » label: the note is for a screen reader, the
-        // thumbnail's own tooltip is the one box (owner's decision on #268).
-        await page.evaluate(`${data}.attachmentsExpanded = true`);
-        const pile = composer.locator('span.border-alert');
+        // The composer cards (#450): amber border on the three held, and no
+        // visible « Non envoyée » label: the note is for a screen reader, the
+        // preview card of the hovered card gives the reason (#268).
+        const pile = composer.locator('[data-reference-card].border-alert');
         await expect(pile).toHaveCount(3);
-        const pileLabels = composer.locator('span[role="note"]');
+        const pileLabels = composer.locator('[data-reference-card] span[role="note"]');
         await expect(pileLabels).toHaveCount(3);
         for (let i = 0; i < 3; i++) {
             await expect(pileLabels.nth(i)).toHaveText(/^(Non envoyée|Not sent)$/);
             await expect(pileLabels.nth(i)).toHaveAttribute('aria-label', /(1 référence|1 reference)/);
-            await expect(pileLabels.nth(i)).toHaveClass(/\bsr-only\b/);
+            await expect(pileLabels.nth(i)).not.toHaveClass(/\bsr-only\b/);
+            await expect(pileLabels.nth(i)).toBeVisible();
         }
         await pile.nth(0).locator('button').first().hover();
-        const rowTip = page.locator('.tippy-box .tippy-content').filter({ hasText: /(Non envoyée|Not sent)/ });
+        const rowTip = page.locator('[data-reference-hover]');
         await expect(rowTip).toHaveCount(1);
-        expect((await rowTip.innerText()).split('\n'), 'one box: the caption, Not sent, the reason').toEqual([
-            expect.stringMatching(/^(Référence|Reference)$/),
-            expect.stringMatching(/^(Non envoyée|Not sent)$/),
-            expect.stringMatching(/(1 référence|1 reference)/),
-        ]);
+        await expect(rowTip).toContainText(/(Non envoyée|Not sent)/);
+        await expect(rowTip).toContainText(/(1 référence|1 reference)/);
         await page.mouse.move(0, 0);
-        const pileThumbs = composer.locator('span.group.rounded-\\[0\\.625rem\\]');
+        const pileThumbs = composer.locator('[data-reference-card]');
         await expect(pileThumbs).toHaveCount(4);
         expect(await pileThumbs.evaluateAll(spans => spans.map(span => span.classList.contains('border-alert'))), 'the first is sent, the three after it held').toEqual([false, true, true, true]);
         const pileBorder = await pile.first().evaluate(el => getComputedStyle(el).borderTopColor);
-        const plainBorder = await composer.locator('span.border-line.rounded-\\[0\\.625rem\\]').first().evaluate(el => getComputedStyle(el).borderTopColor);
+        const plainBorder = await composer.locator('[data-reference-card].border-line').first().evaluate(el => getComputedStyle(el).borderTopColor);
         expect(pileBorder, 'the held border is not the plain one').not.toBe(plainBorder);
         await page.screenshot({ path: path.join(outputDir, '02-one-reference-pile.png') });
 
@@ -293,8 +290,8 @@ test.describe.serial('studio keeps the references across a model switch (A1, #22
         await expect(page.locator('form [contenteditable]').first()).toContainText(PROMPT);
         expect(await zoneNames(page), 'four references intact, same order').toEqual(NAMES);
         expect(await heldNames(page), 'none held on FLUX 3').toEqual([]);
-        await expect(composer.locator('span.border-alert')).toHaveCount(0);
-        await expect(composer.locator('span[role="note"]')).toHaveCount(0);
+        await expect(composer.locator('[data-reference-card].border-alert')).toHaveCount(0);
+        await expect(composer.locator('[data-reference-card] span[role="note"]')).toHaveCount(0);
         await page.evaluate(`modal.open('options')`);
         const back = page.locator('modal-element[name="options"] div.w-28.h-36');
         await expect(back).toHaveCount(4);

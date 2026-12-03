@@ -8,7 +8,7 @@
 	  submit      Alpine expression run on submit, e.g. 'submit()'
 	  placeholder Alpine expression for the prompt placeholder
 	  pattern     optional Alpine expression for x-composer-input tags (video)
-	  attachments true for the "+" and the pile of references
+	  attachments true for the "+" and the cards of the references
 	  brush       true for the brush button (imagine)
 	  styles      true for the style chip
 	  cinema      true for the list of the cinema settings kept (cinemaBindings())
@@ -31,6 +31,11 @@
 <template x-if="form && adapter?.model">
 	<form @submit.prevent="{% if prompt_tools_on %}clearPromptUndo(); {% endif %}{{ plan_enabled ? submit : '' }}">
 		<div class="bg-main relative p-4 rounded-3xl border border-line has-[[contenteditable]:focus]:shadow-lg has-[[contenteditable]:focus]:shadow-content/10 flex flex-col gap-4 shadow-xs min-h-[7.625rem] transition-all duration-300"{% if attachments|default(false) %} @dragover.prevent @drop.prevent="dropOnReferences($event)"{% endif %}>
+			{% if attachments|default(false) %}
+				{# The references, as cards over the prompt (#450). #}
+				{% include "/snippets/composer-reference-cards.twig" %}
+			{% endif %}
+
 			<div class="overflow-y-auto max-h-36 scrollbar text-content grow cursor-text me-[0.875rem]" @click="$refs.prompt.focus()">
 				<x-composer-input
 					x-ref="prompt"
