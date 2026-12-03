@@ -1208,7 +1208,14 @@ export function jsonItemTemplate(field, fallback = {}) {
 
 // What a stored recipe holds about its files rather than its settings: the
 // uploads, the library picks and the sources the server resolved from them.
-const REMIX_FILE_KEYS = ['images', 'frames', 'batch'];
+// Among them the bare names of the video cards' file inputs, which an API client could have stored as text and
+// the server now refuses (#723). Not `audio`: Wan 3.0 has a setting of that name, so a bare name goes only when
+// it is the file input of some model the studio offers and no setting of the model selected (the two last
+// arguments of remixParams).
+const REMIX_FILE_KEYS = [
+    'images', 'frames', 'batch',
+    'video', 'image', 'references', 'references_v2v', 'reference_images', 'reference_videos', 'reference_audios',
+];
 const REMIX_FILE_PREFIXES = ['media_', 'source_image_', 'source_video_', 'source_audio_', 'frame_library_item_'];
 
 /**
@@ -1217,13 +1224,17 @@ const REMIX_FILE_PREFIXES = ['media_', 'source_image_', 'source_video_', 'source
  * the server refuses, and an edit source comes along without being shown
  * (recette 02/11).
  */
-export function remixParams(params = {}) {
+export function remixParams(params = {}, inputKeys = [], settingKeys = []) {
     const kept = { ...params };
     delete kept.prompt;
     delete kept.negative_prompt;
 
     for (const key of Object.keys(kept)) {
-        if (REMIX_FILE_KEYS.includes(key) || REMIX_FILE_PREFIXES.some(prefix => key.startsWith(prefix))) {
+        if (
+            REMIX_FILE_KEYS.includes(key)
+            || (inputKeys.includes(key) && !settingKeys.includes(key))
+            || REMIX_FILE_PREFIXES.some(prefix => key.startsWith(prefix))
+        ) {
             delete kept[key];
         }
     }
@@ -1347,8 +1358,16 @@ export function modelParamBindings() {
             this.removeSourceVideo?.();
             this.removeSourceAudio?.();
 
-            const params = remixParams(stored);
             this.selectModel(resource?.model);
+            // A bare name that is a file input of a model offered here and no setting of the one selected
+            // (`audio` of a lipsync card, whereas Wan 3.0 has it as a setting) was never a setting to send.
+            // The model may not be selectable here: what counts is the one the studio is on.
+            const config = this.activeModelConfig?.() || {};
+            const settingKeys = [...(config.params || []), ...(config.json_params || [])].map(field => field.key);
+            const inputKeys = (this.adapters || [])
+                .flatMap(adapter => adapter?.model?.config?.media_inputs || [])
+                .map(input => input.key || input.field);
+            const params = remixParams(stored, inputKeys, settingKeys);
             this.$nextTick(() => {
                 this.params = params;
             });
