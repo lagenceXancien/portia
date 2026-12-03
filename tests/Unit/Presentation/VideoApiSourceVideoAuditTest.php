@@ -173,6 +173,34 @@ final class VideoApiSourceVideoAuditTest extends TestCase
         self::assertStringContainsString('media:nope', $error->getMessage());
     }
 
+    /** A setting may list a value that looks like a file name: that value is a setting, any other one is not. */
+    public function testAListedValueThatLooksLikeAFileIsASettingValue(): void
+    {
+        [$user, $workspace] = $this->actors();
+        $card = ['type' => 'video', 'key' => 'audit/listed', 'config' => [
+            'params' => [['key' => 'overlay', 'options' => [['value' => 'logo.png', 'label' => 'Logo'], ['value' => 'none', 'label' => 'None']]]],
+            'media_inputs' => [['key' => 'clip', 'mime' => ['video/mp4']]],
+        ]];
+        $registry = $this->registryOf([$card]);
+        $send = function (string $value, bool $expectDispatch) use ($user, $workspace, $registry): void {
+            $dispatcher = $this->createMock(Dispatcher::class);
+            $dispatcher->expects($expectDispatch ? self::once() : self::never())->method('dispatch')
+                ->willReturnCallback(static fn (GenerateVideoCommand $c): VideoEntity => new VideoEntity($workspace, $user, $c->model));
+            $this->handler($dispatcher, $this->createMock(LibraryItemRepositoryInterface::class), $registry)->handle(
+                $this->request($workspace, $user, ['model' => 'audit/listed', 'overlay' => $value])
+            );
+        };
+
+        $send('logo.png', true);
+        try {
+            $send('other.png', false);
+            self::fail('An address or file name that is not a listed value is a file, refused.');
+        } catch (UnprocessableEntityException $error) {
+            self::assertSame('overlay', $error->param);
+            self::assertStringContainsString('is a setting', $error->getMessage());
+        }
+    }
+
     /** An input that declares no limit takes one file, as VideoService reads it (`limit ?? 1`). */
     public function testAnInputThatDeclaresNoLimitTakesOneFile(): void
     {
