@@ -47,6 +47,7 @@ use Ramsey\Uuid\Exception\InvalidUuidStringException;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\FileSystem\CdnInterface;
+use Shared\Infrastructure\Services\ModelRegistry;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 use Throwable;
@@ -70,6 +71,7 @@ class VideoApi extends AiServicesApi implements
         private PresetRequestComposer $composer,
         private ?\Presentation\Services\StudioFeatureGate $features = null,
         private ?\Presentation\Services\ProjectFiling $filing = null,
+        private ?ModelRegistry $registry = null,
     ) {
     }
 
@@ -95,6 +97,10 @@ class VideoApi extends AiServicesApi implements
                 'frame_urls',
             );
         }
+
+        // `video` is a key the server writes for a provider, never one a client sends: the service no
+        // longer places it, so a request carrying it would run, and be billed, without that video (#723).
+        $this->refuseRawVideo($payload, $request->getUploadedFiles());
 
         $cmd = new GenerateVideoCommand(
             $ws,
@@ -172,6 +178,10 @@ class VideoApi extends AiServicesApi implements
             }
 
             $cmd->model = new Model($model);
+            // A locked preset names its own model, known only now: the source video is checked against it.
+            if (is_string($cmd->params['source_video_target'] ?? null)) {
+                $this->assertSourceVideoFitsModel($cmd->model->value, $cmd->params['source_video_target']);
+            }
         }
 
         try {
@@ -241,6 +251,13 @@ class VideoApi extends AiServicesApi implements
             throw new NotFoundException(param: 'source_video_id');
         }
 
+        // Said after the 404s above, so a foreign item stays a 404, and before the file is looked at.
+        // A locked preset picks the model later; the check is repeated once it is known.
+        $target = trim((string) ($payload->source_video_target ?? '')) ?: 'media:video';
+        if (empty($payload->preset)) {
+            $this->assertSourceVideoFitsModel($cmd->model->value, $target);
+        }
+
         $file = $source->getOutputFile();
         if (!$file instanceof FileEntity) {
             throw new UnprocessableEntityException(
@@ -265,9 +282,87 @@ class VideoApi extends AiServicesApi implements
         }
 
         $cmd->param('source_video_url', $url);
-        $cmd->param(
+        $cmd->param('source_video_target', $target);
+    }
+
+    /**
+     * A source video goes to one named input of the model. One the model does not have used to be
+     * dropped without a word while the generation ran, and was billed, without it (#723).
+     */
+    private function assertSourceVideoFitsModel(string $model, string $target): void
+    {
+        $inputs = $this->videoInputKeys($model);
+        if ($inputs === null) {
+            return;
+        }
+
+        foreach ($inputs as $key) {
+            if (in_array($target, [$key, 'media:' . $key], true)) {
+                return;
+            }
+        }
+
+        throw new UnprocessableEntityException(
+            $inputs === []
+                ? __('This model has no video input: it can’t take a source video.')
+                : __('“:target” is not a video input of this model. Send source_video_target as one of: :inputs.', [
+                    ':target' => $target,
+                    ':inputs' => implode(', ', array_map(static fn (string $key): string => 'media:' . $key, $inputs)),
+                ]),
             'source_video_target',
-            trim((string) ($payload->source_video_target ?? 'media:video')) ?: 'media:video'
+        );
+    }
+
+    /**
+     * The keys of the inputs of a model's card that take a video; null when the registry has no such
+     * model, which the generation itself refuses.
+     *
+     * @return list<string>|null
+     */
+    private function videoInputKeys(string $model): ?array
+    {
+        if ($this->registry === null || $model === '') {
+            return null;
+        }
+
+        foreach ($this->registry['directory'] ?? [] as $service) {
+            foreach ($service['models'] ?? [] as $card) {
+                if (($card['key'] ?? null) !== $model || ($card['type'] ?? null) !== 'video') {
+                    continue;
+                }
+
+                $keys = [];
+                foreach ($card['config']['media_inputs'] ?? [] as $input) {
+                    $key = (string) ($input['key'] ?? $input['field'] ?? '');
+                    $mimes = (array) ($input['mime'] ?? []);
+                    $takesVideo = $mimes === []
+                        ? str_contains($key, 'video')
+                        : array_filter($mimes, static fn ($mime): bool => str_starts_with((string) $mime, 'video/')) !== [];
+                    if ($key !== '' && $takesVideo) {
+                        $keys[] = $key;
+                    }
+                }
+
+                return $keys;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<string,mixed> $uploads
+     */
+    private function refuseRawVideo(object $payload, array $uploads): void
+    {
+        $empty = static fn (mixed $value): bool => $value === null || $value === '' || $value === [];
+        if ($empty($payload->video ?? null) && $empty($uploads['video'] ?? null)) {
+            return;
+        }
+
+        throw new UnprocessableEntityException(
+            __('The “video” field is not accepted. Send a library video as source_video_id, or upload the file in a media_* field.'),
+            'video',
         );
     }
 
