@@ -34,7 +34,7 @@ import { useConfirmation } from './visual-studio/confirmation-dialog.jsx';
 import { projectLocation } from './visual-studio/project-location.js';
 import { contextDate } from './visual-studio/context-date.js';
 import { studioResultHref } from './visual-studio/studio-link.js';
-import { mediaDownloadOf } from './media-download.js';
+import { mediaDownloadClick, mediaDownloadOf } from './media-download.js';
 import { fileInProject } from './studio-project.js';
 import { updateRunProgress } from './visual-studio/run-progress.js';
 import FlowRunProgress from './visual-studio/run-progress.jsx';
@@ -8530,7 +8530,7 @@ export function InspectorResultPreview({ node, onPreview, onSelectOutput }) {
                         <span className="text-sm font-medium">{S.expand}</span>
                     </button>
                 )}
-                <a className={ACTION_BUTTON} href={download.href} download={download.name || true}>
+                <a className={ACTION_BUTTON} href={download.href} download={download.name || true} onClick={mediaDownloadClick(output, outputUrl)}>
                     <i className="text-xl ti ti-download"></i>
                     <span className="text-sm font-medium">{S.download}</span>
                 </a>
@@ -12313,7 +12313,7 @@ function MediaNode({ id, data }) {
                                     <button type="button" className="avs-preview-action" onClick={handlePreview} title={previewLabel} aria-label={previewLabel}>
                                         <i className="ti ti-maximize"></i>
                                     </button>
-                                    <a className="avs-preview-action" href={download.href} download={download.name || true} title={S.download} aria-label={S.download}>
+                                    <a className="avs-preview-action" href={download.href} download={download.name || true} onClick={mediaDownloadClick(output, outputUrl)} title={S.download} aria-label={S.download}>
                                         <i className="ti ti-download"></i>
                                     </a>
                                     {isImage && (
@@ -12479,7 +12479,7 @@ export function OutputPreview({ clearDisabled = false, label, onClear, onRerun, 
                                 >
                                     <i className="ti ti-check"></i>
                                 </button>
-                                <a href={download.href} download={download.name || true} title={__('Download')}>
+                                <a href={download.href} download={download.name || true} onClick={mediaDownloadClick(resource, url)} title={__('Download')}>
                                     <i className="ti ti-download"></i>
                                 </a>
                                 {onClear && (
