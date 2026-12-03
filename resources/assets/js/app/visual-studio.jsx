@@ -12191,7 +12191,7 @@ const MEDIA_NODE_MISSING_INPUT_ISSUES = {
     missing_video_source: 'missingVideo',
 };
 
-function MediaNode({ id, data }) {
+export function MediaNode({ id, data }) {
     const {
         activeRun,
         animateNodeToVideo,

@@ -2,6 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { ReactFlowProvider } from '@xyflow/react';
 import Alpine from 'alpinejs';
 
 /**
@@ -90,6 +91,14 @@ const outputPreview = (resource) => h(
     { value: { openMediaPreview() {} } },
     h(studio.OutputPreview, { label: 'Vidéo', resource, type: 'video', onSave() {} }),
 );
+// A media node of the canvas, its result shown with its own buttons.
+const mediaNode = (output) => h(
+    ReactFlowProvider,
+    null,
+    h(studio.VisualStudioContext.Provider, { value: {} }, h(studio.MediaNode, {
+        id: 'n', data: { kind: output.object, status: 'done', title: 'Chien', output },
+    })),
+);
 const fullScreen = (resource, url) => h(MediaPreviewModal, {
     media: { label: 'Affiche', poster: '', resource, type: 'image', url }, onClose() {}, onCopy() {}, onSave() {},
 });
@@ -166,6 +175,19 @@ describe('someone else\'s creation the viewer may read', () => {
         expect(followed.map((link) => link.href)).toEqual([route('images', id, 2), route('images', id, 3)]);
         // Asked once for the creation, whichever panel asks.
         expect(reads()).toEqual([`/library/${id}`]);
+    });
+
+    it('comes through the route from the media node on the canvas too', async () => {
+        const id = uuid(11);
+        answers[`/library/${id}`] = video({ id, routed: true });
+        const link = downloadLink(await draw(mediaNode(video({ id }))));
+
+        expect(link.getAttribute('href')).toBe('https://cdn.test/chien.mp4');
+        const event = await click(link);
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(reads()).toEqual([`/library/${id}`]);
+        expect(followed).toEqual([{ href: route('videos', id, 9), download: '', attached: true }]);
     });
 
     it('finds the file shown by its id when its stored address has changed since', async () => {
