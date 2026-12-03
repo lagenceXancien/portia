@@ -335,9 +335,8 @@ class VideoApi extends AiServicesApi implements
                 foreach ($card['config']['media_inputs'] ?? [] as $input) {
                     $key = (string) ($input['key'] ?? $input['field'] ?? '');
                     $mimes = (array) ($input['mime'] ?? []);
-                    $takesVideo = $mimes === []
-                        ? str_contains($key, 'video')
-                        : array_filter($mimes, static fn ($mime): bool => str_starts_with((string) $mime, 'video/')) !== [];
+                    $videoMimes = array_filter($mimes, static fn ($mime): bool => str_starts_with((string) $mime, 'video/'));
+                    $takesVideo = $mimes === [] ? str_contains($key, 'video') : $videoMimes !== [];
                     if ($key !== '' && $takesVideo) {
                         $keys[] = $key;
                     }

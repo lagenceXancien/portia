@@ -1,0 +1,535 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Presentation;
+
+use Ai\Application\Commands\GenerateVideoCommand;
+use Ai\Domain\Entities\ImageEntity;
+use Ai\Domain\Entities\VideoEntity;
+use Ai\Domain\Repositories\LibraryItemRepositoryInterface;
+use Ai\Domain\Services\LibraryItemReadPolicy;
+use Ai\Domain\ValueObjects\Model;
+use Ai\Domain\ValueObjects\Visibility;
+use File\Domain\Entities\FileEntity;
+use File\Domain\ValueObjects\ObjectKey;
+use File\Domain\ValueObjects\Size;
+use File\Domain\ValueObjects\Storage;
+use File\Domain\ValueObjects\Url;
+use File\Infrastructure\FileService;
+use Laminas\Diactoros\ServerRequest;
+use Laminas\Diactoros\StreamFactory;
+use Laminas\Diactoros\UploadedFileFactory;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\TestCase;
+use Presentation\AccessControls\LibraryItemAccessControl;
+use Presentation\AccessControls\PresetAccessControl;
+use Presentation\Exceptions\NotFoundException;
+use Presentation\Exceptions\UnprocessableEntityException;
+use Presentation\RequestHandlers\Api\Ai\VideoApi;
+use Presentation\Validation\Validator;
+use Preset\Application\Services\PresetRequestComposer;
+use Preset\Domain\Entities\PresetEntity;
+use Preset\Domain\ValueObjects\Settings;
+use Preset\Domain\ValueObjects\Template;
+use Preset\Domain\ValueObjects\Title;
+use Preset\Domain\ValueObjects\Type;
+use Shared\Infrastructure\CommandBus\Dispatcher;
+use Shared\Infrastructure\FileSystem\CdnInterface;
+use Shared\Infrastructure\Services\ModelRegistry;
+use User\Domain\Entities\UserEntity;
+use User\Domain\ValueObjects\Email;
+use User\Domain\ValueObjects\FirstName;
+use User\Domain\ValueObjects\LastName;
+use Workspace\Domain\Entities\WorkspaceEntity;
+
+/**
+ * #723: a source video the chosen model has no input for used to be dropped without a word (the
+ * generation ran, and was billed, without it), and so did a raw `video` field. Both are now a 422
+ * from POST /ai/videos, said before anything is reserved or read.
+ *
+ * The cards are the real ones, from config/registry/base.json.
+ */
+final class VideoApiSourceVideoTest extends TestCase
+{
+    private const KLING_V4 = 'kling/v4';
+    private const SEEDANCE = 'bytedance/seedance-2.5';
+    private const NO_VIDEO_INPUT = 'bytedance/seedance-2.0/text-to-video';
+
+    public function testKlingV4WithALibraryVideoAndNoTargetIsRefusedNotDropped(): void
+    {
+        [$owner, , $workspace] = $this->actors();
+        $error = $this->refused(
+            $this->libraryVideo($workspace, $owner),
+            $workspace,
+            $owner,
+            ['model' => self::KLING_V4, 'prompt' => 'edit it'],
+        );
+
+        self::assertSame('source_video_target', $error->param);
+        self::assertStringContainsString('media:video', $error->getMessage());
+        // It says where the video can go: the one video input Kling v4 has.
+        self::assertStringContainsString('media:reference_videos', $error->getMessage());
+    }
+
+    /** @return iterable<string,array{string,string}> */
+    public static function targetsThatNameNoVideoInput(): iterable
+    {
+        yield 'an input that is not there' => [self::KLING_V4, 'media:nope'];
+        yield 'an image input of the model' => [self::KLING_V4, 'media:references'];
+        yield 'the bare name of an image input' => [self::KLING_V4, 'references'];
+        yield 'an audio input a video model does not have' => [self::SEEDANCE, 'media:audio'];
+        yield 'a video input of another model' => [self::KLING_V4, 'media:video'];
+        yield 'a Seedance reference name Seedance has not' => [self::SEEDANCE, 'media:references'];
+    }
+
+    /** @dataProvider targetsThatNameNoVideoInput */
+    public function testATargetThatNamesNoVideoInputOfTheModelIsRefused(string $model, string $target): void
+    {
+        [$owner, , $workspace] = $this->actors();
+        $error = $this->refused(
+            $this->libraryVideo($workspace, $owner),
+            $workspace,
+            $owner,
+            ['model' => $model, 'source_video_target' => $target],
+        );
+
+        self::assertSame('source_video_target', $error->param);
+        self::assertStringContainsString($target, $error->getMessage());
+    }
+
+    public function testAModelWithNoVideoInputAtAllRefusesASourceVideo(): void
+    {
+        [$owner, , $workspace] = $this->actors();
+        foreach ([[], ['source_video_target' => 'media:video']] as $extra) {
+            $error = $this->refused(
+                $this->libraryVideo($workspace, $owner),
+                $workspace,
+                $owner,
+                ['model' => self::NO_VIDEO_INPUT] + $extra,
+            );
+
+            self::assertSame('source_video_target', $error->param);
+            self::assertStringContainsString('no video input', $error->getMessage());
+        }
+    }
+
+    /** @return iterable<string,array{string,string}> */
+    public static function everyVideoInputOfEveryModel(): iterable
+    {
+        foreach (self::cards() as $card) {
+            foreach (self::videoInputKeys($card) as $key) {
+                yield $card['key'] . ' ' . $key => [$card['key'], $key];
+            }
+        }
+    }
+
+    /**
+     * The Studio always sends `media:<key>` for a video input of the model's card; the API may name
+     * the bare key too. Neither is refused, and the source video reaches the command.
+     *
+     * @dataProvider everyVideoInputOfEveryModel
+     */
+    public function testEveryVideoInputOfTheRealCardsStillTakesItsSourceVideo(string $model, string $key): void
+    {
+        [$owner, , $workspace] = $this->actors();
+        $source = $this->libraryVideo($workspace, $owner);
+
+        foreach (['media:' . $key, $key] as $target) {
+            $cmd = $this->accepted($source, $workspace, $owner, ['model' => $model, 'source_video_target' => $target]);
+
+            self::assertSame((string) $source->getId(), $cmd->params['source_video_id']);
+            self::assertSame('https://cdn.test/source.mp4', $cmd->params['source_video_url']);
+            self::assertSame($target, $cmd->params['source_video_target']);
+        }
+    }
+
+    /** @return iterable<string,array{string}> */
+    public static function modelsWithAVideoInputNamedVideo(): iterable
+    {
+        foreach (self::cards() as $card) {
+            if (in_array('video', self::videoInputKeys($card), true)) {
+                yield $card['key'] => [$card['key']];
+            }
+        }
+    }
+
+    /** @dataProvider modelsWithAVideoInputNamedVideo */
+    public function testWithoutATargetTheVideoInputNamedVideoIsTheDefault(string $model): void
+    {
+        [$owner, , $workspace] = $this->actors();
+        $source = $this->libraryVideo($workspace, $owner);
+
+        $cmd = $this->accepted($source, $workspace, $owner, ['model' => $model]);
+
+        self::assertSame('media:video', $cmd->params['source_video_target']);
+        self::assertSame('https://cdn.test/source.mp4', $cmd->params['source_video_url']);
+    }
+
+    public function testARequestWithoutASourceVideoIsNotConcerned(): void
+    {
+        [$owner] = $this->actors();
+        $cmd = $this->accepted(null, $owner->getCurrentWorkspace(), $owner, [
+            'model' => self::KLING_V4,
+            'source_video_target' => 'media:nope',
+        ]);
+
+        self::assertArrayNotHasKey('source_video_url', $cmd->params);
+    }
+
+    public function testAColleaguesPrivateVideoIsStillANotFoundWhateverTheTarget(): void
+    {
+        [$owner, $colleague, $workspace] = $this->actors();
+        $private = $this->libraryVideo($workspace, $owner, Visibility::PRIVATE);
+
+        foreach ([[], ['source_video_target' => 'media:nope']] as $extra) {
+            $error = $this->notFound($private, $workspace, $colleague, ['model' => self::KLING_V4] + $extra);
+
+            self::assertSame('source_video_id', $error->param);
+        }
+    }
+
+    public function testAnotherWorkspacesVideoIsStillANotFoundWhateverTheTarget(): void
+    {
+        [$owner, , $workspace] = $this->actors();
+        $video = $this->libraryVideo($workspace, $owner);
+        $stranger = $this->user('stranger@example.test');
+
+        foreach ([[], ['source_video_target' => 'media:nope']] as $extra) {
+            $error = $this->notFound($video, $stranger->getCurrentWorkspace(), $stranger, ['model' => self::KLING_V4] + $extra);
+
+            self::assertSame('source_video_id', $error->param);
+        }
+    }
+
+    public function testAnItemThatIsNotAVideoIsStillANotFoundWhateverTheTarget(): void
+    {
+        [$owner, , $workspace] = $this->actors();
+        $image = new ImageEntity($workspace, $owner, new Model('source-image'));
+
+        $error = $this->notFound($image, $workspace, $owner, [
+            'model' => self::KLING_V4,
+            'source_video_target' => 'media:nope',
+        ]);
+
+        self::assertSame('source_video_id', $error->param);
+    }
+
+    /** @return iterable<string,array{array<string,mixed>,array<string,mixed>}> */
+    public static function aRawVideoField(): iterable
+    {
+        yield 'a URL beside one Seedance image' => [
+            ['model' => self::SEEDANCE, 'prompt' => 'go', 'video' => 'https://cdn.test/any.mp4'],
+            [],
+        ];
+        yield 'a list' => [['model' => self::SEEDANCE, 'video' => ['https://cdn.test/any.mp4']], []];
+        yield 'on a model whose input is called video' => [
+            ['model' => 'fal-ai/topaz/upscale/video', 'video' => 'https://cdn.test/any.mp4'],
+            [],
+        ];
+        yield 'as an upload' => [['model' => self::SEEDANCE], ['video' => 'upload']];
+        yield 'as an upload beside an empty field' => [['model' => self::SEEDANCE, 'video' => ''], ['video' => 'upload']];
+    }
+
+    /**
+     * @param array<string,mixed> $payload
+     * @param array<string,string> $uploads
+     * @dataProvider aRawVideoField
+     */
+    public function testARawVideoFieldIsRefusedBeforeAnythingIsReserved(array $payload, array $uploads): void
+    {
+        [$owner] = $this->actors();
+        $request = $this->request($owner->getCurrentWorkspace(), $owner, $payload);
+        if ($uploads !== []) {
+            $request = $request->withUploadedFiles([
+                'video' => (new UploadedFileFactory())->createUploadedFile(
+                    (new StreamFactory())->createStream('bytes'),
+                    5,
+                    UPLOAD_ERR_OK,
+                    'x.mp4',
+                    'video/mp4',
+                ),
+            ]);
+        }
+
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+        $repository = $this->createMock(LibraryItemRepositoryInterface::class);
+        $repository->expects(self::never())->method('ofId');
+
+        try {
+            $this->handler($dispatcher, $repository)->handle($request);
+            self::fail('A raw video field must be refused.');
+        } catch (UnprocessableEntityException $error) {
+            self::assertSame('video', $error->param);
+            self::assertStringContainsString('source_video_id', $error->getMessage());
+        }
+    }
+
+    public function testAnEmptyVideoFieldIsNotARawVideo(): void
+    {
+        [$owner] = $this->actors();
+
+        $cmd = $this->accepted(null, $owner->getCurrentWorkspace(), $owner, ['model' => self::SEEDANCE, 'video' => '']);
+
+        self::assertArrayNotHasKey('source_video_url', $cmd->params);
+    }
+
+    public function testALockedPresetsModelDecidesWhetherItTakesTheSourceVideo(): void
+    {
+        [$owner, , $workspace] = $this->actors();
+        $source = $this->libraryVideo($workspace, $owner);
+
+        // The preset's model is Kling v4: no `video` input, so the default target is refused,
+        // whatever model the client named beside it.
+        $error = $this->refused($source, $workspace, $owner, [
+            'model' => self::SEEDANCE,
+            'preset' => 'preset-id',
+        ], $this->lockedPreset(self::KLING_V4));
+        self::assertSame('source_video_target', $error->param);
+
+        // The preset's model is Seedance 2.5, which has one: a client naming Kling v4 is not refused.
+        $cmd = $this->accepted($source, $workspace, $owner, [
+            'model' => self::KLING_V4,
+            'preset' => 'preset-id',
+        ], $this->lockedPreset(self::SEEDANCE));
+        self::assertSame(self::SEEDANCE, $cmd->model->value);
+        self::assertSame('https://cdn.test/source.mp4', $cmd->params['source_video_url']);
+    }
+
+    /**
+     * @param array<string,mixed> $payload
+     */
+    private function refused(
+        VideoEntity $source,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        array $payload,
+        ?PresetEntity $preset = null,
+    ): UnprocessableEntityException {
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+        // The output file is not looked at before the target is: no URL is built from it. A locked
+        // preset names its model only after that, so its refusal comes once the URL is built.
+        $cdn = $this->createMock(CdnInterface::class);
+        $cdn->expects($preset === null ? self::never() : self::any())->method('getAdapterLookupKey');
+        $cdn->expects(self::never())->method('getUrl');
+        $files = $this->createMock(FileService::class);
+        $files->expects(self::never())->method('getFileContents');
+
+        $handler = $this->handler($dispatcher, $this->repositoryReturning($source), $cdn, $files, $preset);
+
+        try {
+            $handler->handle($this->request($workspace, $user, $payload + ['source_video_id' => (string) $source->getId()]));
+        } catch (UnprocessableEntityException $error) {
+            return $error;
+        }
+
+        self::fail('The request must be refused with a 422.');
+    }
+
+    /**
+     * @param array<string,mixed> $payload
+     */
+    private function notFound(
+        \Ai\Domain\Entities\AbstractLibraryItemEntity $source,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        array $payload,
+    ): NotFoundException {
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+        $handler = $this->handler($dispatcher, $this->repositoryReturning($source));
+
+        try {
+            $handler->handle($this->request($workspace, $user, $payload + ['source_video_id' => (string) $source->getId()]));
+        } catch (NotFoundException $error) {
+            return $error;
+        }
+
+        self::fail('The request must be a 404.');
+    }
+
+    /**
+     * @param array<string,mixed> $payload
+     */
+    private function accepted(
+        ?VideoEntity $source,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        array $payload,
+        ?PresetEntity $preset = null,
+    ): GenerateVideoCommand {
+        $sent = [];
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->expects(self::once())->method('dispatch')->willReturnCallback(
+            function (GenerateVideoCommand $command) use (&$sent, $workspace, $user): VideoEntity {
+                $sent[] = $command;
+
+                return new VideoEntity($workspace, $user, $command->model);
+            }
+        );
+        $repository = $source === null
+            ? $this->createMock(LibraryItemRepositoryInterface::class)
+            : $this->repositoryReturning($source);
+
+        $handler = $this->handler($dispatcher, $repository, preset: $preset);
+        if ($source !== null) {
+            $payload += ['source_video_id' => (string) $source->getId()];
+        }
+        $handler->handle($this->request($workspace, $user, $payload));
+
+        self::assertCount(1, $sent, 'the command reaches the dispatcher');
+
+        return $sent[0];
+    }
+
+    private function handler(
+        Dispatcher $dispatcher,
+        LibraryItemRepositoryInterface $repository,
+        ?CdnInterface $cdn = null,
+        ?FileService $files = null,
+        ?PresetEntity $preset = null,
+    ): VideoApi {
+        $validator = $this->createMock(Validator::class);
+        $validator->method('validateRequest');
+
+        $presets = $this->createStub(PresetAccessControl::class);
+        if ($preset !== null) {
+            $presets->method('denyUnlessPlanGrants')->willReturn($preset);
+        }
+
+        return new VideoApi(
+            $validator,
+            $dispatcher,
+            $repository,
+            $cdn ?? $this->createStub(CdnInterface::class),
+            new LibraryItemAccessControl($this->createStub(Dispatcher::class), new LibraryItemReadPolicy()),
+            $files ?? $this->createStub(FileService::class),
+            new StreamFactory(),
+            new UploadedFileFactory(),
+            $presets,
+            new PresetRequestComposer(),
+            null,
+            null,
+            $this->registry(),
+        );
+    }
+
+    /** The real cards of config/registry/base.json, behind the registry the handler reads. */
+    private function registry(): ModelRegistry
+    {
+        $directory = self::registryData()['directory'];
+        $registry = $this->createMock(ModelRegistry::class);
+        $registry->method('offsetExists')->willReturn(true);
+        $registry->method('offsetGet')->willReturnCallback(static fn (mixed $key): mixed => $key === 'directory' ? $directory : null);
+
+        return $registry;
+    }
+
+    /** @return array<string,mixed> */
+    private static function registryData(): array
+    {
+        return json_decode(
+            (string) file_get_contents(dirname(__DIR__, 3) . '/config/registry/base.json'),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+    }
+
+    /** @return list<array<string,mixed>> */
+    private static function cards(): array
+    {
+        $cards = [];
+        foreach (self::registryData()['directory'] as $service) {
+            foreach ($service['models'] ?? [] as $card) {
+                if (($card['type'] ?? null) === 'video') {
+                    $cards[] = $card;
+                }
+            }
+        }
+
+        return $cards;
+    }
+
+    /**
+     * @param array<string,mixed> $card
+     * @return list<string>
+     */
+    private static function videoInputKeys(array $card): array
+    {
+        $keys = [];
+        foreach ($card['config']['media_inputs'] ?? [] as $input) {
+            $takesVideo = false;
+            foreach ((array) ($input['mime'] ?? []) as $mime) {
+                $takesVideo = $takesVideo || str_starts_with((string) $mime, 'video/');
+            }
+            if ($takesVideo) {
+                $keys[] = (string) $input['key'];
+            }
+        }
+
+        return $keys;
+    }
+
+    private function lockedPreset(string $model): PresetEntity
+    {
+        return (new PresetEntity(Type::VIDEO_GENERATION, new Title('Locked')))
+            ->setModel(new Model($model))
+            ->setTemplate(new Template('a shot'))
+            ->setSettings(new Settings([]))
+            ->setLocked(true);
+    }
+
+    private function repositoryReturning(\Ai\Domain\Entities\AbstractLibraryItemEntity $source): LibraryItemRepositoryInterface&MockObject
+    {
+        $repository = $this->createMock(LibraryItemRepositoryInterface::class);
+        $repository->method('ofId')->willReturn($source);
+
+        return $repository;
+    }
+
+    private function libraryVideo(
+        WorkspaceEntity $workspace,
+        UserEntity $owner,
+        Visibility $visibility = Visibility::WORKSPACE,
+    ): VideoEntity {
+        $video = new VideoEntity($workspace, $owner, new Model('source-video'), visibility: $visibility);
+        $video->setOutputFile(new FileEntity(
+            new Storage('external'),
+            new ObjectKey('ws-a/u/source.mp4'),
+            new Url('https://cdn.test/source.mp4'),
+            new Size(10),
+        ));
+
+        return $video;
+    }
+
+    /**
+     * @param array<string,mixed> $payload
+     */
+    private function request(WorkspaceEntity $workspace, UserEntity $user, array $payload): ServerRequest
+    {
+        return (new ServerRequest())
+            ->withAttribute(WorkspaceEntity::class, $workspace)
+            ->withAttribute(UserEntity::class, $user)
+            ->withParsedBody($payload);
+    }
+
+    /** @return array{UserEntity,UserEntity,WorkspaceEntity} */
+    private function actors(): array
+    {
+        $owner = $this->user('video-owner@example.test');
+        $workspace = $owner->getCurrentWorkspace();
+        $colleague = $this->user('video-colleague@example.test');
+        $workspace->addUser($colleague);
+        $colleague->setCurrentWorkspace($workspace);
+
+        return [$owner, $colleague, $workspace];
+    }
+
+    private function user(string $email): UserEntity
+    {
+        return new UserEntity(new Email($email), new FirstName('Video'), new LastName('Tester'));
+    }
+}
