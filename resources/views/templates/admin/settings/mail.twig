@@ -18,7 +18,7 @@
 		<form class="flex flex-col gap-8" @submit.prevent="{% if admin_can_write() %}submit{% endif %}" x-ref="form">
 			{% if not admin_can_write() %}{% include "/snippets/admin/read-only.twig" %}{% endif %}
 			<div class="flex flex-col gap-2">
-				<section class="grid gap-6 md:grid-cols-2 box" data-density="comfortable">
+				<section class="grid gap-6 md:grid-cols-2 box" data-density="comfortable" x-data="{ transport: '{{ option.mail.transport ?? 'null' }}' }">
 					<h2 class="md:col-span-2">
 						{{ p__('heading', 'General') }}
 					</h2>
@@ -28,7 +28,7 @@
 							{{ p__('label', 'Mailer transport') }}
 						</label>
 
-						<select id="mail.transport" name="mail[transport]" class="mt-2 input">
+						<select id="mail.transport" name="mail[transport]" class="mt-2 input" x-model="transport">
 							<option value="null" {{ option.mail.transport is defined and option.mail.transport == "null" ? 'selected' : '' }}>
 								{{ __('Null Transport') }}
 							</option>
@@ -36,7 +36,24 @@
 							<option value="smtp" {{ option.mail.transport is defined and option.mail.transport == "smtp" ? 'selected' : '' }}>
 								{{ __('SMTP Transport') }}
 							</option>
+
+							<option value="microsoft" {{ option.mail.transport is defined and option.mail.transport == "microsoft" ? 'selected' : '' }}>
+								{{ __('Microsoft 365') }}
+							</option>
 						</select>
+					</div>
+
+					<div x-show="transport === 'microsoft'" x-cloak>
+						<label for="mail.microsoft.tenant_id">
+							{{ p__('label', 'Microsoft 365 tenant ID') }}
+						</label>
+
+						<input type="text" id="mail.microsoft.tenant_id" name="mail[microsoft][tenant_id]" class="mt-2 input" autocomplete="off" spellcheck="false" placeholder="00000000-0000-0000-0000-000000000000" value="{{ option.mail.microsoft.tenant_id ?? '' }}" :required="transport === 'microsoft'"/>
+
+						<ul class="info mt-2">
+							<li>{{ __('Mail is sent over HTTPS by the Microsoft Graph service app, which needs the Mail.Send application permission.') }}</li>
+							<li>{{ __('The sender email below must be a Microsoft 365 mailbox of this tenant.') }}</li>
+						</ul>
 					</div>
 				</section>
 
