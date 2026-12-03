@@ -92,11 +92,11 @@
 						{# No arrows on a file moved in from another zone: it keeps the order of its own zone (#440). #}
 						<template x-if="slot.orderable && !item.home && (slot.ownCount ?? slot.items.length) > 1">
 							<div class="hidden absolute top-2 gap-1 start-2 group-hover:flex">
-								<button type="button" class="flex justify-center items-center rounded-full size-6 bg-button text-button-content disabled:opacity-50" :disabled="index === 0" @click="moveReferenceItem(slot, item, -1)" aria-label="{{ __('Move forward') }}">
+								<button type="button" class="flex justify-center items-center rounded-full size-6 bg-button text-button-content disabled:opacity-50" :disabled="!referenceCanMove(slot, item, -1)" @click="moveReferenceItem(slot, item, -1)" aria-label="{{ __('Move forward') }}">
 									<i class="ti ti-chevron-left"></i>
 								</button>
 
-								<button type="button" class="flex justify-center items-center rounded-full size-6 bg-button text-button-content disabled:opacity-50" :disabled="index === (slot.ownCount ?? slot.items.length) - 1" @click="moveReferenceItem(slot, item, 1)" aria-label="{{ __('Move back') }}">
+								<button type="button" class="flex justify-center items-center rounded-full size-6 bg-button text-button-content disabled:opacity-50" :disabled="!referenceCanMove(slot, item, 1)" @click="moveReferenceItem(slot, item, 1)" aria-label="{{ __('Move back') }}">
 									<i class="ti ti-chevron-right"></i>
 								</button>
 							</div>

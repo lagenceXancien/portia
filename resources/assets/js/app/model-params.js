@@ -1846,6 +1846,162 @@ export function modelParamBindings() {
             }
         },
 
+        // The card being dragged to another place of its zone (#447):
+        // { slotKey, key, over } or null. `over` is the card it would take the place of.
+        referenceDrag: null,
+
+        /**
+         * Whether a reference can change place in its zone, or step one place
+         * (`direction` -1 or 1). Only among what the model is sent: a « Not sent »
+         * reference has no place in that order. The studio does the move itself
+         * (moveReferenceItemTo); one that has none moves nothing.
+         */
+        referenceCanMove(slot, item, direction = 0) {
+            if (!slot?.orderable || !item || item.held || typeof this.moveReferenceItemTo !== 'function') {
+                return false;
+            }
+
+            const sent = slot.items.filter(candidate => !candidate.held);
+            const from = sent.findIndex(candidate => candidate.key === item.key);
+            const to = from + direction;
+
+            return sent.length > 1 && from >= 0 && to >= 0 && to < sent.length;
+        },
+
+        /**
+         * A card starts to be dragged. The drag carries no file and no picture
+         * address, only a mark of ours: dropped on the prompt it writes nothing.
+         * The larger preview stays away until the drag ends.
+         */
+        startReferenceDrag($event, entry, card) {
+            if (!this.referenceCanMove(entry.slot, entry.item)) {
+                return;
+            }
+
+            this.hideReferenceHover();
+            this.referenceHoverBlocked = true;
+            this.referenceDrag = { slotKey: entry.slot.key, key: entry.item.key, over: null };
+
+            const transfer = $event.dataTransfer;
+
+            if (transfer) {
+                transfer.clearData?.();
+                transfer.setData?.('application/x-reference-card', entry.item.key);
+                transfer.effectAllowed = 'move';
+
+                if (card) {
+                    transfer.setDragImage?.(card, card.offsetWidth / 2, card.offsetHeight / 2);
+                }
+            }
+        },
+
+        endReferenceDrag() {
+            this.referenceDrag = null;
+            this.referenceHoverBlocked = false;
+        },
+
+        /** Whether the dragged card can take the place of this one. */
+        referenceDropPlace(entry) {
+            const drag = this.referenceDrag;
+
+            return !!drag
+                && drag.slotKey === entry.slot.key
+                && drag.key !== entry.item.key
+                && this.referenceCanMove(entry.slot, entry.item);
+        },
+
+        /**
+         * Something is dragged over a card. A file can always be let go there (it
+         * replaces the reference). A dragged card only where it can take the place.
+         */
+        overReferenceCard($event, entry) {
+            const drag = this.referenceDrag;
+
+            if (!drag || Array.from($event.dataTransfer?.types || []).includes('Files')) {
+                $event.preventDefault();
+                return;
+            }
+
+            // Not up to the box around the cards, which takes any drop.
+            $event.stopPropagation();
+
+            if (!this.referenceDropPlace(entry)) {
+                return;
+            }
+
+            $event.preventDefault();
+
+            if ($event.dataTransfer) {
+                $event.dataTransfer.dropEffect = 'move';
+            }
+
+            if (drag.over !== entry.item.key) {
+                drag.over = entry.item.key;
+            }
+        },
+
+        leaveReferenceCard($event, entry, card) {
+            if (this.referenceDrag?.over === entry.item.key && !card?.contains($event.relatedTarget)) {
+                this.referenceDrag.over = null;
+            }
+        },
+
+        /**
+         * Let go over a card: a file from outside replaces that reference, a card
+         * of the row takes its place. Files win: a drag of ours carries none.
+         */
+        dropOnReferenceCard($event, entry) {
+            const drag = this.referenceDrag;
+            const files = $event.dataTransfer?.files;
+
+            if (!drag || (files && files.length > 0)) {
+                this.endReferenceDrag();
+                this.dropOnReferenceItem($event, entry.slot, entry.item);
+                return;
+            }
+
+            const place = this.referenceDropPlace(entry);
+            this.endReferenceDrag();
+
+            if (!place) {
+                return;
+            }
+
+            const dragged = entry.slot.items.find(candidate => candidate.key === drag.key);
+            const to = entry.slot.items.findIndex(candidate => candidate.key === entry.item.key);
+
+            if (dragged) {
+                this.moveReferenceItemTo(entry.slot, dragged, to);
+            }
+        },
+
+        /**
+         * The card's arrows, for the keyboard: one place earlier or later. The
+         * card is drawn again at its new place, so the focus is put back on its
+         * arrow, or on the other one at an end of the row.
+         */
+        moveReferenceCard(entry, direction, button) {
+            const row = button?.closest('[data-reference-cards]');
+            const { slot, item } = entry;
+
+            if (!this.referenceCanMove(slot, item, direction) || !this.moveReferenceItem(slot, item, direction)) {
+                return;
+            }
+
+            this.hideReferenceHover();
+
+            this.$nextTick(() => {
+                const at = this.referenceItems().findIndex(found => found.slot.key === slot.key && (
+                    item.file ? found.item.file === item.file : found.item.resource?.id === item.resource?.id
+                ));
+                const card = row?.querySelectorAll('[data-reference-card]')[at];
+                const arrows = [...(card?.querySelectorAll('[data-reference-move]') || [])];
+
+                (arrows.find(arrow => Number(arrow.dataset.referenceMove) === direction && !arrow.disabled)
+                    || arrows.find(arrow => !arrow.disabled))?.focus();
+            });
+        },
+
         // Which edges of the cards row hide cards beyond them: a fade there.
         referenceOverflow: { start: false, end: false },
 
