@@ -90,6 +90,25 @@ describe('The inputs the Studio offers a source video are inputs the server take
         expect(disagreements).toEqual([]);
     });
 
+    // Audit (4th round): the other way round, a voice the server would place is never left on screen only.
+    it('sends the source voice on every card whose audio input the server takes it on', () => {
+        const kept = [];
+
+        for (const [key, accepted] of Object.entries(serverAudioInputs)) {
+            const card = cards.find(item => item.key === key);
+            expect(card, key).toBeDefined();
+            const studio = studioFor(card);
+            studio.sourceAudio = { id: 'library-audio', url: 'https://cdn.test/library.mp3' };
+
+            if (!studio.sourceAudioInUse() || !accepted.includes(studio.sourceAudioTarget().replace(/^media:/, ''))) {
+                kept.push(`${key}: ${studio.sourceAudioInUse() ? studio.sourceAudioTarget() : 'not sent'}`);
+            }
+        }
+
+        expect(Object.keys(serverAudioInputs).length).toBeGreaterThan(5);
+        expect(kept).toEqual([]);
+    });
+
     it('sends a target the server accepts, for every card where it keeps a source video', () => {
         const refused = [];
         let sent = 0;

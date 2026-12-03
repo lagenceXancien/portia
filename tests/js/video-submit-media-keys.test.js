@@ -49,13 +49,14 @@ function posted(studio) {
 
 const everyInputKey = new Set(cards.flatMap(card => (card.config?.media_inputs || []).map(input => input.key || input.field)));
 
-// What the server refuses as text: on the card's own inputs (`<key>`, `media_<key>`) any value, and under a bare
-// name that is another card's input key (and no setting of this one) a value that looks like a file.
+// The Studio posts settings and `media_<key>[]` files, nothing else: no text under a media input of the card
+// (`<key>`, `media_<key>`), none under `media_` at all, and none under a bare name that is another card's input
+// key unless it is a setting of this one. The server refuses less (a plain value there is ignored): what
+// "looks like a file" is its rule, tested in VideoApiSourceVideoTest, and is not copied here.
 function textOnAMediaInput(card, entries) {
     const keys = (card.config?.media_inputs || []).map(input => input.key || input.field);
     const names = keys.flatMap(key => [key, `media_${key}`]);
     const settings = [...(card.config?.params || []), ...(card.config?.json_params || [])].map(field => field.key);
-    const fileLike = value => /^\s*(https?|data|blob|ftp):|\.(mp4|mov|m4v|webm|gif|png|jpe?g|webp|avif|mp3|wav|m4a|aac|ogg)\s*$/i.test(value);
 
     return entries
         .filter(([name, value]) => {
@@ -64,7 +65,7 @@ function textOnAMediaInput(card, entries) {
             return typeof value === 'string' && (
                 names.includes(bare)
                 || bare.startsWith('media_')
-                || (everyInputKey.has(bare) && !settings.includes(bare) && fileLike(value))
+                || (everyInputKey.has(bare) && !settings.includes(bare))
             );
         })
         .map(([name]) => `${card.key}: ${name}`);

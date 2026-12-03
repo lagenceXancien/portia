@@ -51582,6 +51582,12 @@ msgstr "Ce modèle n’a pas d’entrée audio : il ne peut pas recevoir de voix
 msgid "“:target” is not an audio input of this model. Send source_audio_target as one of: :inputs."
 msgstr "« :target » n’est pas une entrée audio de ce modèle. Envoyez source_audio_target avec l’une de ces valeurs : :inputs."
 
+msgid "“:key” is a setting that takes one of its values, not a file."
+msgstr "« :key » est un réglage qui prend l’une de ses valeurs, pas un fichier."
+
+msgid "“:key” is a setting, not a file: upload the file in :field."
+msgstr "« :key » est un réglage, pas un fichier : téléversez le fichier dans :field."
+
 msgid "This model has no “:key” input."
 msgstr "Ce modèle n’a pas d’entrée « :key »."
 

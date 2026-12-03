@@ -58,6 +58,13 @@ class VideoApi extends AiServicesApi implements
 {
     private const MAX_PROVIDER_FRAME_BYTES = 25 * 1024 * 1024;
 
+    /** What a name pointing to a file ends in: what the cards' mime lists take, and the usual others. */
+    private const MEDIA_EXTENSIONS = [
+        'mp4', 'm4v', 'mov', 'qt', 'webm', 'mkv', 'avi', 'mpeg', 'mpg', 'gif',
+        'png', 'jpg', 'jpeg', 'webp', 'avif', 'heic', 'heif', 'bmp', 'tif', 'tiff', 'svg',
+        'mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'flac',
+    ];
+
     public function __construct(
         private Validator $validator,
         private Dispatcher $dispatcher,
@@ -428,6 +435,7 @@ class VideoApi extends AiServicesApi implements
         $inputs = $this->mediaInputs($model) ?? [];
         $settings = array_column(
             [...($card['config']['params'] ?? []), ...($card['config']['json_params'] ?? [])],
+            null,
             'key'
         );
         $taken = [];
@@ -448,11 +456,28 @@ class VideoApi extends AiServicesApi implements
             $isMedia = str_starts_with($base, 'media_');
             $key = $isMedia ? substr($base, 6) : $base;
 
+            // A setting of the card takes its own values: a file there is dropped (VideoService keeps only
+            // one of the setting's options) and the generation runs without it.
+            if (!$isMedia && isset($settings[$base]) && !isset($inputs[$base])) {
+                if ($this->isAFileForASetting($value, $settings[$base])) {
+                    $field = $this->inputNamedLike($inputs, $base);
+                    $params = [':key' => $name, ':field' => 'media_' . $field . '[]'];
+                    throw new UnprocessableEntityException(
+                        $field === null
+                            ? __('“:key” is a setting that takes one of its values, not a file.', $params)
+                            : __('“:key” is a setting, not a file: upload the file in :field.', $params),
+                        $name,
+                    );
+                }
+
+                continue;
+            }
+
             if (!isset($inputs[$key])) {
                 // A bare name that is another card's input key may be that card's setting (Wan 3.0 `audio=true`
                 // is one, and is ignored here): only an upload or a file reference is a file sent to nowhere.
                 $elsewhere = !$isMedia
-                    && !in_array($base, $settings, true)
+                    && !isset($settings[$base])
                     && $this->couldBeAFile($value)
                     && $this->isAVideoInputKey($base);
                 if ($isMedia || $elsewhere) {
@@ -498,24 +523,60 @@ class VideoApi extends AiServicesApi implements
     }
 
     /**
-     * An upload, or a string that points to a file: an address (`http(s):`, `data:`, `blob:`, `ftp:`) or a
-     * name ending in a media extension. `true`, `0`, `1`, numbers and plain words are settings.
+     * An upload, or a string that points to a file: an address (`<scheme>://`, `data:`, `blob:`), a library
+     * id (a UUID) or a name ending in a media extension. `true`, `0`, `1`, `16:9`, `v1.5`, `mp4` and plain
+     * words are settings: every pattern is anchored.
      */
     private function couldBeAFile(mixed $value): bool
     {
-        $address = '^\s*(https?|data|blob|ftp):';
-        $name = '\.(mp4|mov|m4v|webm|gif|png|jpe?g|webp|avif|mp3|wav|m4a|aac|ogg)\s*$';
+        $address = '^\s*([a-z][a-z0-9+.-]*://|data:|blob:)';
+        $uuid = '^\s*[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\s*$';
+        $name = '\.(' . implode('|', self::MEDIA_EXTENSIONS) . ')\s*$';
         foreach (is_array($value) ? $value : [$value] as $item) {
             if ($item instanceof UploadedFileInterface) {
                 return true;
             }
 
-            if (is_string($item) && preg_match("~$address|$name~i", $item) === 1) {
+            if (is_string($item) && preg_match("~$address|$uuid|$name~i", $item) === 1) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * Whether what is sent under a setting's name is a file the setting cannot take: any upload, and for a
+     * setting that lists its values, a file reference that is not one of them.
+     *
+     * @param array<string,mixed> $setting
+     */
+    private function isAFileForASetting(mixed $value, array $setting): bool
+    {
+        $allowed = array_column($setting['options'] ?? [], 'value');
+        foreach (is_array($value) ? $value : [$value] as $item) {
+            if ($item instanceof UploadedFileInterface) {
+                return true;
+            }
+
+            if ($allowed !== [] && $this->couldBeAFile($item) && !in_array($item, $allowed, false)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** The key of the first media input whose name contains the setting's (`audio` and `reference_audios`). */
+    private function inputNamedLike(array $inputs, string $setting): ?string
+    {
+        foreach (array_keys($inputs) as $key) {
+            if (str_contains((string) $key, $setting)) {
+                return (string) $key;
+            }
+        }
+
+        return null;
     }
 
     /** Whether a bare name is the key of a media input of some video card. */

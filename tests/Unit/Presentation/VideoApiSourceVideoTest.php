@@ -770,6 +770,260 @@ final class VideoApiSourceVideoTest extends TestCase
         ], $this->lockedPreset(self::KLING_V4));
     }
 
+    /** Audit (4th round): the voice's place is counted, as the video's is, on both roads. */
+    public function testASourceVoiceTakesOneOfThePlacesOfItsAudioInput(): void
+    {
+        [$owner, , $workspace] = $this->actors();
+        $limit = self::inputLimit('minimax/h3', 'reference_audios');
+        self::assertGreaterThan(1, $limit);
+        $voices = fn (int $count): array => ['media_reference_audios' => array_map(fn () => $this->clip(), range(1, $count))];
+
+        foreach ([null, $this->lockedPreset('minimax/h3')] as $preset) {
+            $payload = ['source_audio_target' => 'media:reference_audios']
+                + ($preset === null ? ['model' => 'minimax/h3'] : ['preset' => 'preset-id']);
+            $audio = $this->libraryAudio($workspace, $owner);
+            $dispatcher = $this->createMock(Dispatcher::class);
+            $dispatcher->expects(self::never())->method('dispatch');
+            try {
+                $this->handler($dispatcher, $this->repositoryReturning($audio), preset: $preset)->handle(
+                    $this->request($workspace, $owner, $payload + ['source_audio_id' => (string) $audio->getId()])
+                        ->withUploadedFiles($voices($limit))
+                );
+                self::fail('A source voice beside a full audio input must be refused, not cut off.');
+            } catch (UnprocessableEntityException $error) {
+                self::assertSame('media_reference_audios', $error->param);
+                self::assertStringContainsString(($limit + 1) . ' were sent', $error->getMessage());
+            }
+
+            // One place left for the voice: accepted, every upload kept.
+            $sent = null;
+            $dispatcher = $this->createMock(Dispatcher::class);
+            $dispatcher->expects(self::once())->method('dispatch')->willReturnCallback(
+                function (GenerateVideoCommand $command) use (&$sent, $workspace, $owner): VideoEntity {
+                    $sent = $command;
+
+                    return new VideoEntity($workspace, $owner, $command->model);
+                }
+            );
+            $this->handler($dispatcher, $this->repositoryReturning($audio), preset: $preset)->handle(
+                $this->request($workspace, $owner, $payload + ['source_audio_id' => (string) $audio->getId()])
+                    ->withUploadedFiles($voices($limit - 1))
+            );
+            self::assertCount($limit - 1, $sent->params['media_reference_audios']);
+            self::assertSame('media:reference_audios', $sent->params['source_audio_target']);
+        }
+    }
+
+    /** @return iterable<string,array{string}> */
+    public static function fileNamesWithEachMediaExtension(): iterable
+    {
+        foreach (['mp4', 'mov', 'm4v', 'webm', 'gif', 'png', 'jpg', 'jpeg', 'webp', 'avif', 'mp3', 'wav', 'm4a', 'aac', 'ogg'] as $extension) {
+            yield $extension => ['clip.' . $extension];
+        }
+        yield 'upper case' => ['FRAME.PNG'];
+        yield 'trailing space' => ['voice.mp3 '];
+    }
+
+    /**
+     * Audit (4th round): every extension the refusal claims, not only `.wav`.
+     *
+     * @dataProvider fileNamesWithEachMediaExtension
+     */
+    public function testAFileNameOnAnotherCardsInputNameIsRefusedWhateverItsMediaExtension(string $value): void
+    {
+        $error = $this->refusedBeforeAnyRead(['model' => self::KLING_V4, 'audio' => $value]);
+
+        self::assertSame('audio', $error->param);
+    }
+
+    /** Audit (4th round): a plain value that merely contains a dot or a colon is a setting, not a file. */
+    public function testAValueThatOnlyLooksLikeAFileHalfwayIsNotRefused(): void
+    {
+        [$owner] = $this->actors();
+
+        foreach (['16:9', 'v1.5', 'mp4', 'clip.mp4.txt', 'https'] as $value) {
+            $cmd = $this->accepted(null, $owner->getCurrentWorkspace(), $owner, ['model' => self::KLING_V4, 'audio' => $value]);
+            self::assertSame($value, $cmd->params['audio']);
+        }
+    }
+
+    /** @return iterable<string,array{array<string,mixed>,bool}> */
+    public static function filesUnderASettingName(): iterable
+    {
+        yield 'an address' => [['audio' => 'https://cdn.test/voice.mp3'], false];
+        yield 'a list of addresses' => [['audio' => ['https://cdn.test/voice.mp3']], false];
+        yield 'a library id' => [['audio' => '0b8f2f1e-5a0e-4c7b-9d6c-1f2e3d4c5b6a'], false];
+        yield 'an upload' => [['audio' => 'upload'], true];
+        yield 'a bracketed upload' => [['audio[]' => 'upload'], true];
+    }
+
+    /**
+     * Wan 3.0's `audio` takes 1 or 0 (VideoService keeps only a listed value): a voice there was billed away.
+     *
+     * @param array<string,mixed> $fields
+     * @dataProvider filesUnderASettingName
+     */
+    public function testAFileUnderASettingNameIsRefusedNotDropped(array $fields, bool $upload): void
+    {
+        $uploads = $upload ? array_map(fn () => [$this->clip()], $fields) : [];
+        $error = $this->refusedBeforeAnyRead(['model' => 'alibaba/wan-3.0'] + ($upload ? [] : $fields), $uploads);
+
+        self::assertContains($error->param, ['audio', 'audio[]']);
+        self::assertStringContainsString('is a setting', $error->getMessage());
+        // Wan 3.0 takes voices on reference_audios: the message says where.
+        self::assertStringContainsString('media_reference_audios[]', $error->getMessage());
+    }
+
+    public function testASettingTakesItsListedValuesAndNothingIsSaidAboutThem(): void
+    {
+        [$owner] = $this->actors();
+
+        foreach ([1, 0, '1', '0', 'true', 'false', true] as $value) {
+            $cmd = $this->accepted(null, $owner->getCurrentWorkspace(), $owner, ['model' => 'alibaba/wan-3.0', 'audio' => $value]);
+
+            self::assertSame($value, $cmd->params['audio']);
+        }
+    }
+
+    public function testAFileUnderASettingThatListsNoValueIsStillRefusedButTextIsNot(): void
+    {
+        [$owner] = $this->actors();
+        $model = 'fal-ai/kling-video/v3/standard';
+
+        // `voice_source_id` is free text: nothing to guess about what an address there means.
+        $this->accepted(null, $owner->getCurrentWorkspace(), $owner, ['model' => $model, 'voice_source_id' => 'https://cdn.test/x.mp4']);
+
+        $error = $this->refusedBeforeAnyRead(['model' => $model], ['voice_source_id' => [$this->clip()]]);
+        self::assertSame('voice_source_id', $error->param);
+        self::assertStringContainsString('is a setting', $error->getMessage());
+    }
+
+    /** @return iterable<string,array{string}> */
+    public static function fileReferencesTheRuleMissedBefore(): iterable
+    {
+        yield 'an ftp address' => ['ftp://host/voice'];
+        yield 'an s3 address' => ['s3://bucket/key'];
+        yield 'a library id' => ['0b8f2f1e-5a0e-4c7b-9d6c-1f2e3d4c5b6a'];
+        yield 'a library id in capitals' => ['0B8F2F1E-5A0E-4C7B-9D6C-1F2E3D4C5B6A'];
+        foreach (['flac', 'opus', 'mkv', 'avi', 'mpeg', 'mpg', 'heic', 'bmp', 'tiff', 'tif', 'svg', 'oga', 'qt'] as $extension) {
+            yield 'a .' . $extension . ' name' => ['voice.' . $extension];
+        }
+    }
+
+    /** @dataProvider fileReferencesTheRuleMissedBefore */
+    public function testWiderFileReferencesOnAnotherCardsInputNameAreRefused(string $value): void
+    {
+        $error = $this->refusedBeforeAnyRead(['model' => self::KLING_V4, 'audio' => $value]);
+
+        self::assertSame('audio', $error->param);
+    }
+
+    /** What each mime the cards declare means as a file name: a name that ends so is a file reference. */
+    private const EXTENSIONS_OF_MIMES = [
+        'video/mp4' => 'mp4', 'video/quicktime' => 'mov', 'video/webm' => 'webm', 'video/x-m4v' => 'm4v',
+        'image/gif' => 'gif', 'image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp', 'image/avif' => 'avif',
+        'audio/mpeg' => 'mp3', 'audio/mp3' => 'mp3', 'audio/wav' => 'wav', 'audio/x-wav' => 'wav',
+        'audio/m4a' => 'm4a', 'audio/aac' => 'aac', 'audio/ogg' => 'ogg',
+    ];
+
+    public function testEveryMimeTheCardsTakeIsAFileNameTheRuleRefuses(): void
+    {
+        $mimes = [];
+        foreach (self::cards() as $card) {
+            foreach ($card['config']['media_inputs'] ?? [] as $input) {
+                foreach ((array) ($input['mime'] ?? []) as $mime) {
+                    $mimes[$mime] = true;
+                }
+            }
+        }
+
+        // A mime a card takes that this table does not know: say what its file names end in, and widen the rule.
+        self::assertSame([], array_values(array_diff(array_keys($mimes), array_keys(self::EXTENSIONS_OF_MIMES))));
+
+        $method = new \ReflectionMethod(VideoApi::class, 'couldBeAFile');
+        $method->setAccessible(true);
+        $api = $this->handler($this->createStub(Dispatcher::class), $this->createStub(LibraryItemRepositoryInterface::class));
+        foreach (array_unique(self::EXTENSIONS_OF_MIMES) as $extension) {
+            self::assertTrue($method->invoke($api, 'voice.' . $extension), $extension);
+        }
+    }
+
+    public function testNoSettingValueOfAnyRealCardLooksLikeAFile(): void
+    {
+        $method = new \ReflectionMethod(VideoApi::class, 'couldBeAFile');
+        $method->setAccessible(true);
+        $api = $this->handler($this->createStub(Dispatcher::class), $this->createStub(LibraryItemRepositoryInterface::class));
+
+        $values = 0;
+        foreach (self::cards() as $card) {
+            foreach ([...($card['config']['params'] ?? []), ...($card['config']['json_params'] ?? [])] as $setting) {
+                $candidates = array_column($setting['options'] ?? [], 'value');
+                if (array_key_exists('default', $setting)) {
+                    $candidates[] = $setting['default'];
+                }
+                foreach ($candidates as $value) {
+                    $values++;
+                    if (is_scalar($value)) {
+                        self::assertFalse($method->invoke($api, is_bool($value) ? ($value ? 'true' : 'false') : (string) $value), $card['key'] . ' ' . $setting['key'] . ' ' . var_export($value, true));
+                    }
+                }
+            }
+        }
+
+        self::assertGreaterThan(500, $values);
+    }
+
+    public function testAVoiceWithNoTargetOnWanAndMiniMaxIsRefusedNamingTheTargetThatWorks(): void
+    {
+        [$owner, , $workspace] = $this->actors();
+
+        foreach (['alibaba/wan-3.0', 'alibaba/wan-3.0-prime', 'minimax/h3', 'minimax/h3-max'] as $model) {
+            [$error] = $this->withASourceVoice($this->libraryAudio($workspace, $owner), $workspace, $owner, ['model' => $model]);
+
+            self::assertInstanceOf(UnprocessableEntityException::class, $error, $model);
+            self::assertSame('source_audio_target', $error->param);
+            self::assertStringContainsString('media:reference_audios', $error->getMessage(), $model);
+        }
+    }
+
+    /** Audit (4th round): the count with the source's place comes before a library frame's file is read. */
+    public function testTheSourcePlaceIsCountedBeforeAnyLibraryFrameIsRead(): void
+    {
+        [$owner, , $workspace] = $this->actors();
+        $video = $this->libraryVideo($workspace, $owner);
+        $frame = new ImageEntity($workspace, $owner, new Model('frame'));
+        $frame->setOutputFile(new \File\Domain\Entities\ImageFileEntity(
+            new Storage('external'),
+            new ObjectKey('ws-a/u/frame.png'),
+            new Url('https://cdn.test/frame.png'),
+            new Size(10),
+            new \File\Domain\ValueObjects\Width(8),
+            new \File\Domain\ValueObjects\Height(8),
+            new \File\Domain\ValueObjects\BlurHash('LEHV6nWB2yk8pyo0adR*.7kCMdnj'),
+        ));
+        $repository = $this->createMock(LibraryItemRepositoryInterface::class);
+        $repository->method('ofId')->willReturnCallback(
+            static fn ($id) => $id->getValue()->toString() === $video->getId()->getValue()->toString() ? $video : $frame
+        );
+        $files = $this->createMock(FileService::class);
+        $files->expects(self::never())->method('getFileContents');
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+
+        try {
+            $this->handler($dispatcher, $repository, files: $files)->handle(
+                $this->request($workspace, $owner, [
+                    'model' => 'fal-ai/topaz/upscale/video',
+                    'source_video_id' => (string) $video->getId(),
+                    'frame_library_item_ids' => [(string) $frame->getId()],
+                ])->withUploadedFiles(['media_video' => [$this->clip()]])
+            );
+            self::fail('The source video and the upload overflow the one place: a 422.');
+        } catch (UnprocessableEntityException $error) {
+            self::assertSame('media_video', $error->param);
+        }
+    }
+
     private static function inputLimit(string $model, string $key): int
     {
         foreach (self::cards() as $card) {
