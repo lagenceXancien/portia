@@ -6,14 +6,18 @@ namespace Shared\Infrastructure\Bootstrappers;
 
 use Application;
 use Easy\Container\Attributes\Inject;
+use Microsoft\Application\Graph\GraphClientAssertionProviderInterface;
+use Microsoft\Application\Graph\MicrosoftTokenEndpointInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
 use Shared\Infrastructure\BootstrapperInterface;
+use Shared\Infrastructure\Email\MicrosoftGraphTransport;
 use Symfony\Component\Mailer\Mailer;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mailer\Transport\NullTransport;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Symfony\Component\Mailer\Transport\TransportInterface;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 class MailerBootstrapper implements BootstrapperInterface
 {
@@ -21,7 +25,7 @@ class MailerBootstrapper implements BootstrapperInterface
      * @param Application $app 
      * @param EventDispatcherInterface $dispatcher 
      * @param LoggerInterface $logger 
-     * @param null|string $transport 
+     * @param array $mail 
      * @param array $smtp 
      * @return void 
      */
@@ -29,18 +33,24 @@ class MailerBootstrapper implements BootstrapperInterface
         private Application $app,
         private EventDispatcherInterface $dispatcher,
         private LoggerInterface $logger,
+        private HttpClientInterface $http,
+        private MicrosoftTokenEndpointInterface $tokenEndpoint,
+        private GraphClientAssertionProviderInterface $graphAssertions,
 
-        #[Inject('option.mail.transport')]
-        private ?string $transport = null,
+        #[Inject('option.mail')]
+        private array $mail = [],
 
         #[Inject('option.smtp')]
         private array $smtp = [],
+
+        #[Inject('option.microsoft.graph.service.client_id')]
+        private ?string $microsoftClientId = null,
     ) {}
 
     /** @return void  */
     public function bootstrap(): void
     {
-        switch ($this->transport) {
+        switch ($this->mail['transport'] ?? null) {
             case 'smtp':
                 $transport = new EsmtpTransport(
                     $this->smtp['host'] ?? 'localhost',
@@ -56,6 +66,19 @@ class MailerBootstrapper implements BootstrapperInterface
                     $transport->setPassword($this->smtp['password']);
                 }
 
+                break;
+
+            case 'microsoft':
+                $transport = new MicrosoftGraphTransport(
+                    $this->http,
+                    $this->tokenEndpoint,
+                    $this->graphAssertions,
+                    trim((string) ($this->mail['microsoft']['tenant_id'] ?? '')),
+                    trim((string) $this->microsoftClientId),
+                    trim((string) ($this->mail['from']['address'] ?? '')),
+                    $this->dispatcher,
+                    $this->logger,
+                );
                 break;
 
             default:
