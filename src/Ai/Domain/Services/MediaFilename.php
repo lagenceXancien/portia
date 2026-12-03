@@ -35,6 +35,8 @@ final class MediaFilename
      *   people: a creation read across workspaces does not tell whose it is.
      * @param bool $folderVisible Whether the viewer may open the item's work
      *   folder: a creation shared on its own does not name the folder it is in.
+     * @param bool $cover The creation's cover image rather than its output:
+     *   « cover » stands where a rank would (#718).
      */
     public static function forItem(
         AbstractLibraryItemEntity $item,
@@ -42,6 +44,7 @@ final class MediaFilename
         ?int $rank = null,
         ?UserEntity $viewer = null,
         bool $folderVisible = false,
+        bool $cover = false,
     ): string {
         // An account left without a workspace (SET NULL) reads as a stranger.
         $inWorkspace = $viewer?->getCurrentWorkspace()?->getId()->equals($item->getWorkspace()->getId()) === true;
@@ -69,12 +72,14 @@ final class MediaFilename
                 $item instanceof VideoEntity => 'video',
                 default => 'media',
             },
+            $cover,
         );
     }
 
     /**
      * @param string $kind image|video|media: the extension and the word used
      *   when a creation has neither a title nor a usable prompt.
+     * @param bool $cover A cover image: « cover » in the rank's place.
      */
     public static function build(
         string $project,
@@ -84,10 +89,11 @@ final class MediaFilename
         ?int $rank,
         string $extension,
         string $kind,
+        bool $cover = false,
     ): string {
         $extension = strtolower((string) preg_replace('/[^A-Za-z0-9]/', '', $extension));
         if ($extension === '') {
-            $extension = ['image' => 'png', 'video' => 'mp4'][$kind] ?? 'bin';
+            $extension = $cover ? 'png' : (['image' => 'png', 'video' => 'mp4'][$kind] ?? 'bin');
         }
 
         $project = self::segment($project);
@@ -104,12 +110,13 @@ final class MediaFilename
         }
 
         $project = self::cut($project, self::MAX_PROJECT_BYTES);
-        $fixed = self::layout($project, '', $date, $rank);
+        $slot = $cover ? 'cover' : ($rank !== null && $rank > 0 ? (string) $rank : '');
+        $fixed = self::layout($project, '', $date, $slot);
         // What is left once project, date, rank and extension have their share.
         $room = self::MAX_BYTES - strlen($fixed) - strlen($extension) - 2; // the dot, the title's separator
         $slug = self::cut($slug, max(10, $room));
 
-        return self::safe(self::layout($project, $slug, $date, $rank) . '.' . $extension);
+        return self::safe(self::layout($project, $slug, $date, $slot) . '.' . $extension);
     }
 
     /**
@@ -131,13 +138,13 @@ final class MediaFilename
         return $name === '_' ? 'download' : $name;
     }
 
-    private static function layout(string $project, string $slug, DateTimeInterface $date, ?int $rank): string
+    private static function layout(string $project, string $slug, DateTimeInterface $date, string $rank): string
     {
         $name = strtr(self::PATTERN, [
             '{project}' => $project,
             '{title}' => $slug,
             '{date}' => $date->format('Y-m-d'),
-            '{rank}' => $rank !== null && $rank > 0 ? (string) $rank : '',
+            '{rank}' => $rank,
         ]);
 
         return trim((string) preg_replace('/_{2,}/', '_', $name), '_');

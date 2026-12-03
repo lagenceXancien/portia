@@ -80,6 +80,37 @@ test.describe('download names (#449)', () => {
         expect(errors).toEqual([]);
     });
 
+    test('the second video of a Studio batch downloads with its rank, its cover with « cover » (#718)', async ({ page }) => {
+        const errors: string[] = [];
+        page.on('pageerror', error => errors.push(error.message));
+        type Video = Item & { created_at: number | string; cover_image?: { download_url?: string; download_name?: string } | null };
+        const response = await page.request.get('/api/library/videos', { params: { limit: 50 } });
+        expect(response.ok()).toBe(true);
+        // The bench seeds two videos of one batch (« 2 times »), the second with a cover.
+        const lot = ((await response.json()).data as Video[]).filter(entry => entry.title === 'Chien du lot');
+        expect(lot).toHaveLength(2);
+        const [first, second] = lot.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+        expect(first.output_file.download_name).toMatch(/^[^_]+_Chien-du-lot_\d{4}-\d{2}-\d{2}_1\.webm$/);
+        expect(second.output_file.download_name).toMatch(/^[^_]+_Chien-du-lot_\d{4}-\d{2}-\d{2}_2\.webm$/);
+
+        await page.goto(`/app/video/${second.id}`, { waitUntil: 'domcontentloaded' });
+        await expect(page.locator('[data-testid="creation-download"]')).toBeVisible({ timeout: 20_000 });
+        const file = await received(page, () => page.locator('[data-testid="creation-download"]').click());
+        expect(file.name).toBe(second.output_file.download_name);
+        expect(new URL(file.url).pathname).toBe(`/api/library/videos/${second.id}/files/${second.output_file.id}/content`);
+        expect(file.size).toBe(fs.statSync(path.resolve('tests/Fixtures/media/clip.webm')).size);
+
+        // The cover comes through the same route, under the creation's name.
+        const cover = second.cover_image!;
+        expect(cover.download_name).toMatch(/^[^_]+_Chien-du-lot_\d{4}-\d{2}-\d{2}_cover\.png$/);
+        const served = await page.request.get(cover.download_url!);
+        expect(served.status()).toBe(200);
+        expect(served.headers()['content-disposition']).toContain(`filename="${cover.download_name}"`);
+
+        console.log(`Video Studio, video 2 of a batch: ${file.name}; its cover: ${cover.download_name}`);
+        expect(errors).toEqual([]);
+    });
+
     // Last: it renames a seeded creation, and gives it its title back.
     test('a creation renamed from its tile menu is downloaded under its new title', async ({ page, baseURL }) => {
         const errors: string[] = [];

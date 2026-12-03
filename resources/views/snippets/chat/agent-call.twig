@@ -338,7 +338,7 @@
 								<button type="button" class="flex justify-center items-center rounded-lg size-8 text-content-dimmed hover:bg-intermediate hover:text-content" @click="menuOpen = !menuOpen" :aria-expanded="menuOpen.toString()" aria-label="{{ __('More actions') }}"><i class="ti ti-dots-vertical" aria-hidden="true"></i></button>
 								<div class="w-60 menu" :data-open="menuOpen ? '' : null" @click="menuOpen = false">
 									<ul>
-										<li><a class="menu-item" :href="file.url" target="_blank" download @click="markOpened(file)"><i class="ti ti-download" aria-hidden="true"></i>{{ __('Download') }}</a></li>
+										<li><a class="menu-item" :href="file.downloadUrl || file.url" target="_blank" download @click="markOpened(file)"><i class="ti ti-download" aria-hidden="true"></i>{{ __('Download') }}</a></li>
 										<template x-if="$store.canvas?.isAvailable && (file.missionId && ['md', 'txt'].includes(file.extension?.toLowerCase()) || file.kind === 'image' || file.media === 'video')">
 											<li><button type="button" class="menu-item" @click="openDeliverable(file)"><i class="ti ti-layout-sidebar-right" aria-hidden="true"></i>{{ __('Open in the Canvas') }}</button></li>
 										</template>

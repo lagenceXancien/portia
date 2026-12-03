@@ -134,5 +134,7 @@ export function agentMessageFiles(artifacts = []) {
         ...(['video', 'audio'].includes(artifact.kind) ? { media: artifact.kind } : {}),
         // A rendered film plays from its light copy (t24); url stays the original, for download.
         ...(artifact.preview_url ? { previewUrl: artifact.preview_url } : {}),
+        // An image or a video of the Library downloads through its route, which names it (#718).
+        ...(artifact.download_url ? { downloadUrl: artifact.download_url } : {}),
     }));
 }

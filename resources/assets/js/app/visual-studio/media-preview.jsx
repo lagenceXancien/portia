@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import api from '../api';
 import { __ } from '../../base/translate';
 import { ICON_BUTTON, MODAL_CLOSE } from './v5.js';
-import { mediaDownloadOf } from '../media-download.js';
+import { mediaDownloadClick, mediaDownloadOf } from '../media-download.js';
 
 const CATEGORIES = [
     ['result_quality', __('Result quality')],
@@ -118,7 +118,7 @@ export default function MediaPreviewModal({ media, onClose, onCopy, onSave }) {
                                 <i className="ti ti-books"></i>
                             </button>
                         )}
-                        <a href={download.href} download={download.name || true} className={ICON_BUTTON} title={__('Download')}>
+                        <a href={download.href} download={download.name || true} onClick={mediaDownloadClick(media.resource, media.url)} className={ICON_BUTTON} title={__('Download')}>
                             <i className="ti ti-download"></i>
                         </a>
                         <button type="button" className={MODAL_CLOSE} onClick={onClose} aria-label={__('Close')}>

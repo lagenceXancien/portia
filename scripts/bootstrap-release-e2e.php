@@ -330,6 +330,30 @@ if ($showcase) {
     ));
     $clip->setState(\Ai\Domain\ValueObjects\State::COMPLETED);
     $entityManager->persist($clip);
+
+    // Two videos of one Studio batch (« 2 times », one mark), the second with a cover:
+    // they download as _1 and _2, the cover with « cover » (#718).
+    foreach ([1, 2] as $take) {
+        $lot = new \Ai\Domain\Entities\VideoEntity($workspace, $user, new \Ai\Domain\ValueObjects\Model('bytedance/seedance-2.5'));
+        $lot->setTitle(new \Ai\Domain\ValueObjects\Title('Chien du lot'));
+        $lot->setRequestParams(\Ai\Domain\ValueObjects\RequestParams::fromArray(['prompt' => 'Un chien en lot', 'batch' => 'bench-batch-718']));
+        $lot->setOriginalDates(new DateTimeImmutable(sprintf('-%d minutes', 10 - $take)));
+        $lot->setOutputFile(new \File\Domain\Entities\FileEntity(
+            ...$store('webm', (string) file_get_contents($root . '/tests/Fixtures/media/clip.webm')),
+        ));
+        if ($take === 2) {
+            $lot->setCoverImage(new \File\Domain\Entities\ImageFileEntity(
+                ...$store('png', $png),
+                ...[
+                    new \File\Domain\ValueObjects\Width(1),
+                    new \File\Domain\ValueObjects\Height(1),
+                    new \File\Domain\ValueObjects\BlurHash('LEHV6nWB2yk8pyo0adR*.7kCMdnj'),
+                ],
+            ));
+        }
+        $lot->setState(\Ai\Domain\ValueObjects\State::COMPLETED);
+        $entityManager->persist($lot);
+    }
     $entityManager->flush();
 }
 
