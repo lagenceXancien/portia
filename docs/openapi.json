@@ -4084,7 +4084,7 @@
             "patch": {
                 "summary": "Update a library item",
                 "deprecated": false,
-                "description": "",
+                "description": "Renames the item when `title` is given (the « Rename » of a creation's menu and the head bar's title). Needs the right to edit the item: another workspace gets 404. A blank title is refused (400), as is one longer than 255 characters. For an image or a video, the answer carries the download names worked out from the new title (`download_name`, and on each output file), which the download route then uses.",
                 "operationId": "update-library-item",
                 "tags": [
                     "Library"
@@ -4100,6 +4100,7 @@
                             "enum": [
                                 "documents",
                                 "images",
+                                "videos",
                                 "transcriptions",
                                 "speeches",
                                 "conversations",
@@ -4110,6 +4111,7 @@
                                 "enumDescriptions": {
                                     "documents": "",
                                     "images": "",
+                                    "videos": "",
                                     "transcriptions": "",
                                     "speeches": "",
                                     "conversations": "",

@@ -106,8 +106,8 @@ export function libraryMediaActions(basePath) {
             try {
                 const response = await api.post(`/library/${item.id}`, { title });
                 const payload = response.data ?? await response.json();
-                item.title = (payload.data ?? payload).title ?? title;
-                this.syncTwin(item, { title: item.title });
+                // The title, and the download names the server made from it.
+                this.applyRename(item, payload, title);
                 window.modal.close();
                 this.cancelRename();
                 this.renameResource = null;

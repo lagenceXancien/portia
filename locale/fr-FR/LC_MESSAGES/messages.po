@@ -54173,3 +54173,6 @@ msgstr "Ce modèle accepte au plus :max images de référence."
 
 msgid "This model can’t edit an image: yours won’t be sent. Describe the image to create"
 msgstr "Ce modèle ne sait pas modifier une image : la vôtre ne sera pas envoyée. Décrivez l’image à créer"
+
+msgid "A title cannot be empty."
+msgstr "Un titre ne peut pas être vide."

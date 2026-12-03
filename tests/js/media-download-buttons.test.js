@@ -104,7 +104,10 @@ const menuScope = (extra = {}) => ({
     montageFrom() {}, isMenuOpen() { return false; }, itemUrl(item) { return `app/x/${item.id}`; },
     pendingDelete: null, deleteItem() {}, _itemType: 'images',
     // The Studio's favourite star (#451, creation-favorites.js) is in the same menu.
-    canFavorite() { return false; }, toggleFavorite() {}, ...extra,
+    canFavorite() { return false; }, toggleFavorite() {},
+    // The tile menu's « Rename » (creation-rename-menu.test.js).
+    canRename() { return true; }, startMenuRename() {}, renameTarget: null, renameValue: '', isRenamingItem: false,
+    ...extra,
 });
 
 beforeAll(async () => {
