@@ -266,7 +266,9 @@ test.describe('Seedance 2.5 edits a video', () => {
         await use('bytedance/seedance-2.5');
         await expect.poll(() => states('frames')).toEqual(['sent', 'sent', 'sent', 'sent']);
         await expect.poll(sentences).toEqual(expect.arrayContaining([expect.stringMatching(/^4 images (are used in|sont utilisées dans) /)]));
-        await expect(panel.locator('[aria-label="Move back"], [aria-label="Move forward"]')).toHaveCount(0);
+        // On the moved images only: the two reference videos are the zone's own, and a zone the prompt
+        // cites by number (@video1) can be put in order (#447).
+        await expect(panel.locator('div.w-28:has(img)').locator('[aria-label="Move back"], [aria-label="Move forward"]')).toHaveCount(0);
 
         // LatentSync has no image zone: the 4 images stay held with the missing-zone notice.
         const adapters = await page.evaluate(`${data}.adapters.map(adapter => adapter.model.key)`) as string[];

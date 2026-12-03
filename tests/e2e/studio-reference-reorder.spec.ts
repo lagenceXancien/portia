@@ -119,6 +119,12 @@ test('Seedance 2.5: a card dragged onto another, then moved with the keyboard; t
     const shown = cards.nth(2).locator('[data-reference-moves]');
     await expect(shown, 'the arrows show once the keyboard is on the card').toHaveCSS('opacity', '1');
     await page.keyboard.press('Tab');
+    // Seedance 2.5's images take a role (#443): the card's role menu comes before its arrows.
+    const roleTrigger = cards.nth(2).locator('[data-reference-role-trigger]');
+    if (await roleTrigger.count()) {
+        await expect(roleTrigger).toBeFocused();
+        await page.keyboard.press('Tab');
+    }
     await expect(arrows.first()).toBeFocused();
     if (shots) {
         await page.screenshot({ path: `${shots}/2-keyboard-arrows.png` });
