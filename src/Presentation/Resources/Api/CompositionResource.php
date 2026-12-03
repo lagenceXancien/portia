@@ -8,6 +8,7 @@ use Ai\Domain\Entities\CompositionEntity;
 use JsonSerializable;
 use Override;
 use Presentation\Resources\DateTimeResource;
+use Presentation\Security\AccessSerializationContext;
 
 class CompositionResource implements JsonSerializable
 {
@@ -20,6 +21,8 @@ class CompositionResource implements JsonSerializable
     public function jsonSerialize(): array
     {
         $i = $this->composition;
+        $cover = $i->getCoverImage();
+        $viewer = AccessSerializationContext::viewer();
 
         return [
             'object' => 'composition',
@@ -35,7 +38,16 @@ class CompositionResource implements JsonSerializable
             'tags' => $i->getTags(),
             'user' => new UserResource($i->getUser()),
             'output_file' => new FileResource($i->getOutputFile()),
-            'cover_image' => $i->getCoverImage() ? new ImageFileResource($i->getCoverImage()) : null,
+            // The cover downloads under the creation's name, « cover » in the
+            // rank's place (#718); the sound keeps its stored file.
+            'cover_image' => $cover
+                ? new ImageFileResource(
+                    $cover,
+                    null,
+                    MediaDownloadName::of($i, $cover, null, $viewer, null, true),
+                    MediaDownloadName::routable($i, $viewer) ? MediaDownloadName::url($i, $cover) : null,
+                )
+                : null,
             // The viewer's rights, for the Library's menu (r14), as the other items carry them.
             ...$this->resourceAccessEnvelope($i),
         ];

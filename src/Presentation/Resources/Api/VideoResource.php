@@ -28,10 +28,12 @@ class VideoResource implements JsonSerializable
         $hidden = $preset->isRecipeHidden();
         $output = $v->getOutputFile();
         $viewer = AccessSerializationContext::viewer();
-        // No rank: the position of a video in its batch is not recorded.
+        $routable = MediaDownloadName::routable($v, $viewer);
+        // A video of a Studio batch ends in its rank, as the batch's images do (#718).
         $name = $output
-            ? MediaDownloadName::of($v, $output, null, $viewer)
+            ? MediaDownloadName::of($v, $output, MediaDownloadName::rank($v, $output), $viewer)
             : null;
+        $cover = $v->getCoverImage();
 
         return [
             'object' => 'video',
@@ -59,11 +61,19 @@ class VideoResource implements JsonSerializable
                     $output,
                     null,
                     $name,
-                    MediaDownloadName::routable($v, $viewer) ? MediaDownloadName::url($v, $output) : null,
+                    $routable ? MediaDownloadName::url($v, $output) : null,
                 )
                 : null,
             'download_name' => $name,
-            'cover_image' => $v->getCoverImage() ? new ImageFileResource($v->getCoverImage()) : null,
+            // Downloaded under the creation's name too, « cover » in the rank's place.
+            'cover_image' => $cover
+                ? new ImageFileResource(
+                    $cover,
+                    null,
+                    MediaDownloadName::of($v, $cover, null, $viewer, null, true),
+                    $routable ? MediaDownloadName::url($v, $cover) : null,
+                )
+                : null,
             'user' => new UserResource($v->getUser()),
             'meta' => LibraryItemMetaResourceFilter::publicMeta($v->getMeta()),
             ...$this->resourceAccessEnvelope($v),

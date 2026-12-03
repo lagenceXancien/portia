@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Presentation\Resources\Api;
 
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
+use Ai\Domain\Entities\CompositionEntity;
+use Ai\Domain\Entities\ImageEntity;
 use Ai\Domain\Entities\VideoEntity;
+use Ai\Domain\Services\BatchRank;
 use Ai\Domain\Services\MediaFilename;
 use File\Domain\Entities\AbstractFileEntity;
 use Presentation\AccessControls\LibraryItemAccessControl;
@@ -26,8 +29,43 @@ final class MediaDownloadName
         ?int $rank,
         ?UserEntity $viewer,
         ?WorkFolderAccessControl $folders = null,
+        bool $cover = false,
     ): string {
-        return MediaFilename::forItem($item, $file, $rank, $viewer, self::folderVisible($item, $viewer, $folders));
+        $folderVisible = self::folderVisible($item, $viewer, $folders);
+
+        return MediaFilename::forItem($item, $file, $rank, $viewer, $folderVisible, $cover);
+    }
+
+    /**
+     * The rank an output file carries in its name: its place among the images
+     * one request made, else the creation's place in the Studio batch it was
+     * launched with (#718: « 4 times » is four creations of one file each).
+     * Null for a creation made on its own.
+     */
+    public static function rank(
+        AbstractLibraryItemEntity $item,
+        AbstractFileEntity $file,
+        ?BatchRank $batches = null,
+    ): ?int {
+        $outputs = $item instanceof ImageEntity ? array_values($item->getOutputFiles()) : [];
+        if (count($outputs) > 1) {
+            $index = array_search($file, $outputs, true);
+
+            return $index === false ? null : $index + 1;
+        }
+
+        if (BatchRank::mark($item) === null) {
+            return null;
+        }
+
+        try {
+            $batches ??= \Application::make(BatchRank::class);
+
+            return $batches instanceof BatchRank ? $batches->of($item) : null;
+        } catch (Throwable) {
+            // Unsure means unranked: the name stays valid without it.
+            return null;
+        }
     }
 
     /**
@@ -38,7 +76,12 @@ final class MediaDownloadName
      */
     public static function url(AbstractLibraryItemEntity $item, AbstractFileEntity $file): string
     {
-        $type = $item instanceof VideoEntity ? 'videos' : 'images';
+        $type = match (true) {
+            $item instanceof VideoEntity => 'videos',
+            // A music's cover (#718); its sound keeps its stored file.
+            $item instanceof CompositionEntity => 'compositions',
+            default => 'images',
+        };
 
         return '/api/library/' . $type . '/' . $item->getId() . '/files/' . $file->getId() . '/content';
     }

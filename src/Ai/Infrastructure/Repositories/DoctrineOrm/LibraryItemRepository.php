@@ -390,6 +390,18 @@ class LibraryItemRepository extends AbstractRepository implements
     }
 
     #[Override]
+    public function filterByRequestParam(string $key, string $value): static
+    {
+        // MySQL and SQLite do not write the JSON alike (spaces, escapes): the
+        // value alone narrows the rows, the caller checks the key on the entity.
+        // A % or _ in the value only widens the match.
+        return $this->filter(static function (QueryBuilder $qb) use ($value) {
+            $qb->andWhere(self::ALIAS . '.requestParams LIKE :requestParam')
+                ->setParameter(':requestParam', '%' . $value . '%', Types::STRING);
+        });
+    }
+
+    #[Override]
     public function createdAfter(DateTimeInterface $date): static
     {
         return $this->filter(static function (QueryBuilder $qb) use ($date) {

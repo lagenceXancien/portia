@@ -6,12 +6,14 @@ namespace Presentation\RequestHandlers\Api\Library;
 
 use Ai\Application\Commands\ReadLibraryItemCommand;
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
+use Ai\Domain\Entities\CompositionEntity;
 use Ai\Domain\Entities\ConversationEntity;
 use Ai\Domain\Entities\ImageEntity;
 use Ai\Domain\Entities\IsolatedVoiceEntity;
 use Ai\Domain\Entities\VideoEntity;
 use Ai\Domain\Entities\TranscriptionEntity;
 use Ai\Domain\Exceptions\LibraryItemNotFoundException;
+use Ai\Domain\Services\BatchRank;
 use Easy\Http\Message\RequestMethod;
 use Easy\Router\Attributes\Route;
 use File\Domain\Entities\AbstractFileEntity;
@@ -30,7 +32,7 @@ use Shared\Infrastructure\CommandBus\Dispatcher;
 use User\Domain\Entities\UserEntity;
 
 #[Route(
-    path: '/library/[conversations|transcriptions|isolated-voices|documents|images|videos:type]'
+    path: '/library/[conversations|transcriptions|isolated-voices|documents|images|videos|compositions:type]'
         . '/[uuid:itemId]/files/[uuid:fileId]/content',
     method: RequestMethod::GET,
 )]
@@ -42,6 +44,7 @@ final class DownloadLibraryFileRequestHandler extends Api implements
         private LibraryItemAccessControl $access,
         private FileService $files,
         private ?WorkFolderAccessControl $folders = null,
+        private ?BatchRank $batches = null,
     ) {
     }
 
@@ -81,19 +84,20 @@ final class DownloadLibraryFileRequestHandler extends Api implements
         }
 
         // A creation is named by the one rule (project, title, date, rank) and is
-        // streamed, never loaded whole: a video can be large.
-        if ($item instanceof ImageEntity || $item instanceof VideoEntity) {
-            $outputs = $item instanceof ImageEntity ? $item->getOutputFiles() : [$item->getOutputFile()];
-            $rank = array_search($file, $outputs, true);
+        // streamed, never loaded whole: a video can be large. Its cover takes the
+        // same name, « cover » in the rank's place (#718).
+        if ($item instanceof ImageEntity || $item instanceof VideoEntity || $item instanceof CompositionEntity) {
+            $cover = !$item instanceof ImageEntity && $item->getCoverImage() === $file;
 
             return new PrivateFileResponse(
                 $this->files->getFileStream($file),
                 MediaDownloadName::of(
                     $item,
                     $file,
-                    $item instanceof ImageEntity && count($outputs) > 1 ? $rank + 1 : null,
+                    $cover ? null : MediaDownloadName::rank($item, $file, $this->batches),
                     $user,
                     $this->folders,
+                    $cover,
                 ),
                 false,
             );
@@ -131,6 +135,7 @@ final class DownloadLibraryFileRequestHandler extends Api implements
             'isolated-voices' => $item instanceof IsolatedVoiceEntity,
             'images' => $item instanceof ImageEntity,
             'videos' => $item instanceof VideoEntity,
+            'compositions' => $item instanceof CompositionEntity,
             default => false,
         };
     }
@@ -139,11 +144,13 @@ final class DownloadLibraryFileRequestHandler extends Api implements
         AbstractLibraryItemEntity $item,
         string $fileId,
     ): ?AbstractFileEntity {
-        // The output of a creation, not what it was made from: an input file
-        // belongs to its own item and its own rights.
+        // The output of a creation and its cover, not what it was made from: an
+        // input file belongs to its own item and its own rights. A music gives
+        // its cover only (#718): its sound is not named by this rule.
         $files = match (true) {
             $item instanceof ImageEntity => $item->getOutputFiles(),
-            $item instanceof VideoEntity => array_filter([$item->getOutputFile()]),
+            $item instanceof VideoEntity => array_filter([$item->getOutputFile(), $item->getCoverImage()]),
+            $item instanceof CompositionEntity => array_filter([$item->getCoverImage()]),
             default => $item->getFiles(),
         };
 
