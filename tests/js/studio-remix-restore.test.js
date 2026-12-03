@@ -574,4 +574,30 @@ describe('Remix drops a stored bare name that is a file input of the model, and 
 
         expect(params.audio).toBe(true);
     });
+
+    // The studio is on another model when Remix is clicked: the inputs read are the restored model's, not the
+    // one on screen before (restoreGeneration selects the model first, then reads its inputs).
+    async function remixedFrom(onScreen, modelKey, params) {
+        const restored = adapter(modelKey, card(modelKey).config);
+        const studio = mount(videoView, adapter(onScreen, card(onScreen).config), [restored]);
+        studio.preview = { id: 'gen', model: modelKey, state: 'completed', params, input_files: [] };
+        await studio.actionRemix();
+        await settle();
+
+        expect(studio.adapter.model.key).toBe(modelKey);
+
+        return studio.params;
+    }
+
+    it('a lipsync recipe remixed while Wan 3.0 is on screen does not send its audio back', async () => {
+        const params = await remixedFrom('alibaba/wan-3.0', 'fal-ai/latentsync', { prompt: 'p', audio: 'https://cdn.test/a.mp3' });
+
+        expect(params.audio).toBeUndefined();
+    });
+
+    it('a Wan 3.0 recipe remixed while a lipsync model is on screen keeps its audio setting', async () => {
+        const params = await remixedFrom('fal-ai/latentsync', 'alibaba/wan-3.0', { prompt: 'p', audio: true });
+
+        expect(params.audio).toBe(true);
+    });
 });

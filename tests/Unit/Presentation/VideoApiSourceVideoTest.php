@@ -483,6 +483,293 @@ final class VideoApiSourceVideoTest extends TestCase
         }
     }
 
+    public function testOnThePresetRoadASourceVideoAimedAtAnInputTakesOneOfItsPlacesToo(): void
+    {
+        [$owner, , $workspace] = $this->actors();
+        $source = $this->libraryVideo($workspace, $owner);
+
+        // A locked Topaz preset: the model is known only after compose, so only the post-compose check
+        // stands. The library video takes the one place of `video`; the upload beside it would be cut off.
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->expects(self::never())->method('dispatch');
+        try {
+            $this->handler($dispatcher, $this->repositoryReturning($source), preset: $this->lockedPreset('fal-ai/topaz/upscale/video'))
+                ->handle(
+                    $this->request($workspace, $owner, [
+                        'preset' => 'preset-id',
+                        'source_video_id' => (string) $source->getId(),
+                    ])->withUploadedFiles(['media_video' => [$this->clip()]])
+                );
+            self::fail('A source video and an upload on a one-place input must be refused on the preset road too.');
+        } catch (UnprocessableEntityException $error) {
+            self::assertSame('media_video', $error->param);
+            self::assertStringContainsString('2 were sent', $error->getMessage());
+        }
+
+        // The upload alone fits the one place.
+        $cmd = $this->accepted(null, $workspace, $owner, ['preset' => 'preset-id'], $this->lockedPreset('fal-ai/topaz/upscale/video'), [
+            'media_video' => [$this->clip()],
+        ]);
+        self::assertCount(1, $cmd->params['media_video']);
+    }
+
+    public function testAStrangersSourceVideoIsANotFoundEvenBesideAnUploadAtTheLimit(): void
+    {
+        [$owner, , $workspace] = $this->actors();
+        $video = $this->libraryVideo($workspace, $owner);
+        $stranger = $this->user('stranger-limit@example.test');
+
+        // The upload fills Topaz's one place; counted with the source's place it would be a 422 ("2 were sent"),
+        // but the source is not the caller's: that is a 404, and what it would take is not said.
+        $error = $this->notFound(
+            $video,
+            $stranger->getCurrentWorkspace(),
+            $stranger,
+            ['model' => 'fal-ai/topaz/upscale/video'],
+            ['media_video' => [$this->clip()]],
+        );
+
+        self::assertSame('source_video_id', $error->param);
+    }
+
+    /** @return iterable<string,array{mixed}> */
+    public static function settingValuesOnAnotherCardsInputName(): iterable
+    {
+        yield 'true' => ['true'];
+        yield 'false' => ['false'];
+        yield 'zero' => ['0'];
+        yield 'one' => ['1'];
+        yield 'a boolean' => [true];
+        yield 'an integer' => [0];
+        yield 'a plain word' => ['auto'];
+    }
+
+    /**
+     * Wan 3.0's `audio` is a setting, and an API or MCP client may reuse it on another model: that was ignored
+     * before and stays so. Only what could be a file is refused under a bare name of another card's input.
+     *
+     * @dataProvider settingValuesOnAnotherCardsInputName
+     */
+    public function testAPlainSettingValueOnAnotherCardsInputNameIsIgnoredAsBefore(mixed $value): void
+    {
+        [$owner] = $this->actors();
+
+        $cmd = $this->accepted(null, $owner->getCurrentWorkspace(), $owner, [
+            'model' => self::KLING_V4,
+            'audio' => $value,
+            'reference_images' => $value,
+        ]);
+
+        self::assertSame($value, $cmd->params['audio']);
+    }
+
+    /** @return iterable<string,array{mixed}> */
+    public static function fileReferencesOnAnotherCardsInputName(): iterable
+    {
+        yield 'an https address' => ['https://cdn.test/a.mp3'];
+        yield 'an http address' => ['http://cdn.test/a'];
+        yield 'a data URI' => ['data:audio/mpeg;base64,AAAA'];
+        yield 'a file name' => ['voice.wav'];
+        yield 'a list holding an address' => [['true', 'https://cdn.test/a.mp3']];
+    }
+
+    /** @dataProvider fileReferencesOnAnotherCardsInputName */
+    public function testAFileReferenceOnAnotherCardsInputNameIsRefused(mixed $value): void
+    {
+        $error = $this->refusedBeforeAnyRead(['model' => self::KLING_V4, 'audio' => $value]);
+
+        self::assertSame('audio', $error->param);
+        self::assertStringContainsString('has no “audio” input', $error->getMessage());
+    }
+
+    public function testTheMediaNamespaceStaysStrictForAPlainValue(): void
+    {
+        $error = $this->refusedBeforeAnyRead(['model' => self::KLING_V4, 'media_audio' => 'true']);
+
+        self::assertSame('media_audio', $error->param);
+    }
+
+    private function libraryAudio(WorkspaceEntity $workspace, UserEntity $owner): \Ai\Domain\Entities\CompositionEntity
+    {
+        return new \Ai\Domain\Entities\CompositionEntity(
+            $workspace,
+            $owner,
+            new Model('source-audio'),
+            new \Ai\Domain\ValueObjects\Title('Voice'),
+            new \Ai\Domain\ValueObjects\CompositionDetails(),
+            new FileEntity(
+                new Storage('external'),
+                new ObjectKey('ws-a/u/voice.mp3'),
+                new Url('https://cdn.test/voice.mp3'),
+                new Size(10),
+            ),
+        );
+    }
+
+    /**
+     * @param array<string,mixed> $payload
+     * @return array{0:?\Throwable,1:?GenerateVideoCommand}
+     */
+    private function withASourceVoice(
+        \Ai\Domain\Entities\CompositionEntity $audio,
+        WorkspaceEntity $workspace,
+        UserEntity $user,
+        array $payload,
+        ?PresetEntity $preset = null,
+        bool $accepting = false,
+    ): array {
+        $sent = null;
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->method('dispatch')->willReturnCallback(
+            function (GenerateVideoCommand $command) use (&$sent, $workspace, $user): VideoEntity {
+                $sent = $command;
+
+                return new VideoEntity($workspace, $user, $command->model);
+            }
+        );
+        // The voice's file is not read: no URL is built from it before the refusal.
+        $cdn = $this->createMock(CdnInterface::class);
+        if (!$accepting) {
+            $cdn->expects($preset === null ? self::never() : self::any())->method('getAdapterLookupKey');
+            $cdn->expects(self::never())->method('getUrl');
+        }
+
+        try {
+            $this->handler($dispatcher, $this->repositoryReturning($audio), $cdn, preset: $preset)->handle(
+                $this->request($workspace, $user, $payload + ['source_audio_id' => (string) $audio->getId()])
+            );
+        } catch (\Throwable $error) {
+            return [$error, $sent];
+        }
+
+        return [null, $sent];
+    }
+
+    public function testASourceVoiceOnAModelWithNoAudioInputIsRefusedNotDropped(): void
+    {
+        [$owner, , $workspace] = $this->actors();
+
+        foreach ([[], ['source_audio_target' => 'media:audio']] as $extra) {
+            [$error, $sent] = $this->withASourceVoice($this->libraryAudio($workspace, $owner), $workspace, $owner, ['model' => self::KLING_V4] + $extra);
+
+            self::assertInstanceOf(UnprocessableEntityException::class, $error);
+            self::assertSame('source_audio_target', $error->param);
+            self::assertStringContainsString('no audio input', $error->getMessage());
+            self::assertNull($sent);
+        }
+    }
+
+    /** @return iterable<string,array{string,string}> */
+    public static function targetsThatNameNoAudioInput(): iterable
+    {
+        yield 'a video input' => ['fal-ai/latentsync', 'media:video'];
+        yield 'an input that is not there' => ['fal-ai/latentsync', 'media:nope'];
+        yield 'a near miss' => ['fal-ai/latentsync', 'media:audio2'];
+        yield 'MiniMax: the default is not its audio input' => ['minimax/h3', 'media:audio'];
+    }
+
+    /** @dataProvider targetsThatNameNoAudioInput */
+    public function testASourceVoiceAimedAtNoAudioInputOfTheModelIsRefused(string $model, string $target): void
+    {
+        [$owner, , $workspace] = $this->actors();
+
+        [$error, $sent] = $this->withASourceVoice(
+            $this->libraryAudio($workspace, $owner),
+            $workspace,
+            $owner,
+            ['model' => $model, 'source_audio_target' => $target],
+        );
+
+        self::assertInstanceOf(UnprocessableEntityException::class, $error);
+        self::assertSame('source_audio_target', $error->param);
+        self::assertStringContainsString($target, $error->getMessage());
+        self::assertNull($sent);
+    }
+
+    /** @return iterable<string,array{string,string}> */
+    public static function everyAudioInputOfEveryModel(): iterable
+    {
+        foreach (self::cards() as $card) {
+            foreach ($card['config']['media_inputs'] ?? [] as $input) {
+                foreach ((array) ($input['mime'] ?? []) as $mime) {
+                    if (str_starts_with((string) $mime, 'audio/')) {
+                        yield $card['key'] . ' ' . $input['key'] => [$card['key'], $input['key']];
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    /** @dataProvider everyAudioInputOfEveryModel */
+    public function testEveryAudioInputOfTheRealCardsStillTakesItsSourceVoice(string $model, string $key): void
+    {
+        [$owner, , $workspace] = $this->actors();
+
+        foreach (['media:' . $key, $key] as $target) {
+            $audio = $this->libraryAudio($workspace, $owner);
+            [$error, $sent] = $this->withASourceVoice($audio, $workspace, $owner, ['model' => $model, 'source_audio_target' => $target], null, true);
+
+            self::assertNull($error, "$model $target");
+            self::assertSame($target, $sent->params['source_audio_target']);
+            self::assertSame('https://cdn.test/voice.mp3', $sent->params['source_audio_url']);
+        }
+    }
+
+    public function testAStrangersSourceVoiceIsANotFoundWhateverTheTarget(): void
+    {
+        [$owner, , $workspace] = $this->actors();
+        $stranger = $this->user('stranger-voice@example.test');
+
+        [$error] = $this->withASourceVoice(
+            $this->libraryAudio($workspace, $owner),
+            $stranger->getCurrentWorkspace(),
+            $stranger,
+            ['model' => self::KLING_V4, 'source_audio_target' => 'media:nope'],
+        );
+
+        self::assertInstanceOf(NotFoundException::class, $error);
+        self::assertSame('source_audio_id', $error->param);
+    }
+
+    public function testTheSourceVoiceIsCheckedAgainstTheComposedModelOnThePresetRoad(): void
+    {
+        [$owner, , $workspace] = $this->actors();
+
+        // The preset locks Kling v4 (no audio input), the client named a lipsync model.
+        [$error, $sent] = $this->withASourceVoice(
+            $this->libraryAudio($workspace, $owner),
+            $workspace,
+            $owner,
+            ['model' => 'fal-ai/latentsync', 'preset' => 'preset-id'],
+            $this->lockedPreset(self::KLING_V4),
+        );
+        self::assertInstanceOf(UnprocessableEntityException::class, $error);
+        self::assertSame('source_audio_target', $error->param);
+        self::assertNull($sent);
+
+        // The preset locks a lipsync model, the client named Kling v4: nothing to refuse.
+        [$error, $sent] = $this->withASourceVoice(
+            $this->libraryAudio($workspace, $owner),
+            $workspace,
+            $owner,
+            ['model' => self::KLING_V4, 'preset' => 'preset-id'],
+            $this->lockedPreset('fal-ai/latentsync'),
+        );
+        self::assertNull($error);
+        self::assertSame('media:audio', $sent->params['source_audio_target']);
+    }
+
+    public function testAStrayVoiceTargetWithoutASourceVoiceIsIgnoredUnderAPreset(): void
+    {
+        [$owner, , $workspace] = $this->actors();
+
+        $this->accepted(null, $workspace, $owner, [
+            'preset' => 'preset-id',
+            'source_audio_target' => 'media:nope',
+        ], $this->lockedPreset(self::KLING_V4));
+    }
+
     private static function inputLimit(string $model, string $key): int
     {
         foreach (self::cards() as $card) {
@@ -673,6 +960,39 @@ final class VideoApiSourceVideoTest extends TestCase
         self::assertSame($fixture, $accepted, 'A card changed: update tests/Fixtures/video-source-inputs.json.');
     }
 
+    /** The same for the source voice: tests/js/video-source-inputs.test.js reads this file for the Studio's side. */
+    public function testTheAudioFixtureListsExactlyTheAudioInputsTheHandlerAccepts(): void
+    {
+        [$owner, , $workspace] = $this->actors();
+
+        $accepted = [];
+        foreach (self::cards() as $card) {
+            foreach ($card['config']['media_inputs'] ?? [] as $input) {
+                $key = (string) $input['key'];
+                [$error] = $this->withASourceVoice(
+                    $this->libraryAudio($workspace, $owner),
+                    $workspace,
+                    $owner,
+                    ['model' => $card['key'], 'source_audio_target' => 'media:' . $key],
+                    null,
+                    true,
+                );
+                if ($error === null) {
+                    $accepted[$card['key']][] = $key;
+                }
+            }
+        }
+        ksort($accepted);
+
+        $fixture = json_decode(
+            (string) file_get_contents(dirname(__DIR__, 2) . '/Fixtures/audio-source-inputs.json'),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+
+        self::assertSame($fixture, $accepted, 'A card changed: update tests/Fixtures/audio-source-inputs.json.');
+    }
+
     private function handlerAccepts(VideoEntity $source, WorkspaceEntity $workspace, UserEntity $user, string $model, string $target): bool
     {
         $dispatcher = $this->createMock(Dispatcher::class);
@@ -734,13 +1054,17 @@ final class VideoApiSourceVideoTest extends TestCase
         WorkspaceEntity $workspace,
         UserEntity $user,
         array $payload,
+        array $uploads = [],
     ): NotFoundException {
         $dispatcher = $this->createMock(Dispatcher::class);
         $dispatcher->expects(self::never())->method('dispatch');
         $handler = $this->handler($dispatcher, $this->repositoryReturning($source));
 
         try {
-            $handler->handle($this->request($workspace, $user, $payload + ['source_video_id' => (string) $source->getId()]));
+            $handler->handle(
+                $this->request($workspace, $user, $payload + ['source_video_id' => (string) $source->getId()])
+                    ->withUploadedFiles($uploads)
+            );
         } catch (NotFoundException $error) {
             return $error;
         }

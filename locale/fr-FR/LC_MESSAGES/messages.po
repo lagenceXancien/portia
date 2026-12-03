@@ -51576,6 +51576,12 @@ msgstr "« :target » n’est pas une entrée vidéo de ce modèle. Envoyez sour
 msgid "“:key” takes files: upload them in :field, or use source_video_id."
 msgstr "« :key » reçoit des fichiers : téléversez-les dans :field, ou utilisez source_video_id."
 
+msgid "This model has no audio input: it can’t take a source voice."
+msgstr "Ce modèle n’a pas d’entrée audio : il ne peut pas recevoir de voix source."
+
+msgid "“:target” is not an audio input of this model. Send source_audio_target as one of: :inputs."
+msgstr "« :target » n’est pas une entrée audio de ce modèle. Envoyez source_audio_target avec l’une de ces valeurs : :inputs."
+
 msgid "This model has no “:key” input."
 msgstr "Ce modèle n’a pas d’entrée « :key »."
 

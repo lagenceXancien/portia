@@ -22,6 +22,7 @@ import { videoView } from '../../resources/assets/js/app/video.js';
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const registry = read('../../config/registry/base.json');
 const serverInputs = read('../Fixtures/video-source-inputs.json');
+const serverAudioInputs = read('../Fixtures/audio-source-inputs.json');
 
 const cards = registry.directory.flatMap(service => service.models).filter(card => card.type === 'video');
 
@@ -58,6 +59,34 @@ describe('The inputs the Studio offers a source video are inputs the server take
             }
         }
 
+        expect(disagreements).toEqual([]);
+    });
+
+    it('never picks an audio input the server refuses for a source voice, on any card', () => {
+        const disagreements = [];
+        let sent = 0;
+
+        for (const card of cards) {
+            const studio = studioFor(card);
+            const accepted = serverAudioInputs[card.key] || [];
+
+            for (const input of (card.config?.media_inputs || []).filter(item => studio.isSourceAudioInput(item))) {
+                if (!accepted.includes(input.key)) {
+                    disagreements.push(`${card.key}: the Studio sees "${input.key}" as an audio input, the server takes ${JSON.stringify(accepted)}`);
+                }
+            }
+
+            studio.sourceAudio = { id: 'library-audio', url: 'https://cdn.test/library.mp3' };
+            if (studio.sourceAudioInUse()) {
+                sent += 1;
+                const key = studio.sourceAudioTarget().replace(/^media:/, '');
+                if (!accepted.includes(key)) {
+                    disagreements.push(`${card.key}: the Studio aims the voice at ${studio.sourceAudioTarget()}`);
+                }
+            }
+        }
+
+        expect(sent).toBeGreaterThan(5);
         expect(disagreements).toEqual([]);
     });
 
