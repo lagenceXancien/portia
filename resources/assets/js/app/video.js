@@ -1207,7 +1207,8 @@ export function videoView() {
 
             const entries = this.referenceEntries(current);
             // What is sent comes first in the list, so a place there is an index here.
-            const numbers = current.items.filter(candidate => !candidate.held).map(candidate => candidate.number);
+            // A file moved in from another zone (#440) is not one of this zone's entries.
+            const numbers = current.items.filter(candidate => !candidate.held && !candidate.home).map(candidate => candidate.number);
             const from = this.referenceEntryIndex(current, item);
 
             if (from < 0 || from >= numbers.length || !Number.isInteger(to) || to < 0 || to >= numbers.length || to === from) {

@@ -1854,14 +1854,15 @@ export function modelParamBindings() {
          * Whether a reference can change place in its zone, or step one place
          * (`direction` -1 or 1). Only among what the model is sent: a « Not sent »
          * reference has no place in that order. The studio does the move itself
-         * (moveReferenceItemTo); one that has none moves nothing.
+         * (moveReferenceItemTo); one that has none moves nothing. A file moved in
+         * from another zone (#440, `home`) keeps the order of its own zone.
          */
         referenceCanMove(slot, item, direction = 0) {
-            if (!slot?.orderable || !item || item.held || typeof this.moveReferenceItemTo !== 'function') {
+            if (!slot?.orderable || !item || item.held || item.home || typeof this.moveReferenceItemTo !== 'function') {
                 return false;
             }
 
-            const sent = slot.items.filter(candidate => !candidate.held);
+            const sent = slot.items.filter(candidate => !candidate.held && !candidate.home);
             const from = sent.findIndex(candidate => candidate.key === item.key);
             const to = from + direction;
 
