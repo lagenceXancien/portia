@@ -60,7 +60,7 @@ const options = () => renderTwig(
     '{% if references|default(false) %}',
     '{% endif %}',
 );
-const composer = () => renderTwig('resources/views/snippets/composer-attachments.twig');
+const composer = () => renderTwig('resources/views/snippets/composer-reference-cards.twig');
 
 const ONE = 'This model accepts 1 reference: this one will not be sent, it is kept for another model.';
 const TWO = 'This model accepts 2 references: this one will not be sent, it is kept for another model.';
@@ -257,111 +257,50 @@ describe('options panel: one caption box, « Not sent » on its second line', ()
     });
 });
 
-describe('composer row, expanded: the thumbnail tooltip is the one box', () => {
-    it('Video Studio, limit 2: caption, « Not sent », then why, from the whole chip', async () => {
+describe('composer cards: « Not sent » is written on the card, the reason is on the preview', () => {
+    it('Video Studio, limit 2: the third card is held, the first two are not', async () => {
         const { host, studio } = await mount(composer(), 'video', videoServices(2));
         studio.frameItems = ['a', 'b', 'c'].map(name => ({ source: 'file', file: png(`${name}.png`) }));
-        studio.attachmentsExpanded = true;
         await settle();
 
-        const chip = src => host.querySelector(`img[src="blob:${src}"]`).closest('button');
-        const caption = src => chip(src).__x_tippy.props.content;
+        const button = src => host.querySelector(`img[src="blob:${src}"]`).closest('button');
+        const held = button('c.png');
 
-        // A sent chip's tooltip is its caption, one line; a held one adds the two lines under it.
-        expect(caption('a.png')).toBe('Images · a.png');
-        expect(caption('b.png')).toBe('Images · b.png');
-        expect(caption('c.png')).toBe(`Images · c.png\nNot sent\n${TWO}`);
-
-        // The tooltip covers the whole thumbnail, its grey included.
-        const held = chip('c.png');
-        expect(held.classList).toContain('size-full');
         expect(held.classList).toContain('opacity-50');
         expect(held.parentElement.classList).toContain('border-alert');
-        expect(tooltipsOver(held.querySelector('img'), held.parentElement)).toEqual([caption('c.png')]);
+        expect(button('a.png').classList).not.toContain('opacity-50');
+        expect(button('b.png').parentElement.classList).toContain('border-line');
 
-        // No visible pill: « Not sent » stays for a screen reader only, with the reason, and no tooltip of its own.
+        // « Not sent » is written on the card (owner, 29/11: a touch screen has no hover), once, outside the
+        // greyed picture; a screen reader gets the reason; the preview card shows both.
         const marks = notSent(host);
         expect(marks).toHaveLength(1);
-        expect(marks[0].classList).toContain('sr-only');
+        expect(marks[0].classList).not.toContain('sr-only');
+        expect(dimmed(marks[0], host)).toBe(false);
         expect(marks[0].getAttribute('role')).toBe('note');
         expect(marks[0].getAttribute('aria-label')).toBe(TWO);
-        expect(marks[0].__x_tippy).toBeUndefined();
         expect(marks[0].parentElement).toBe(held.parentElement);
+
+        held.dispatchEvent(new Event('focus'));
+        await settle();
+        expect(notSent(host.querySelector('[data-reference-hover]'))).toHaveLength(1);
+        expect(host.querySelector('[data-reference-hover]').textContent).toContain(TWO);
     });
 
-    it('Image Studio, limit 1, and back to one line when the model takes it', async () => {
+    it('Image Studio, limit 1, and back to a plain card when the model takes it', async () => {
         const { host, studio } = await mount(composer(), 'imagine', imageServices(1));
         studio.images = [png('sent.png'), png('held.png')];
-        studio.attachmentsExpanded = true;
         await settle();
 
-        const tip = src => host.querySelector(`img[src="blob:${src}"]`).closest('button').__x_tippy.props.content;
-        expect(tip('sent.png')).toBe('Reference · sent.png');
-        expect(tip('held.png')).toBe(`Reference · held.png\nNot sent\n${ONE}`);
+        const heldCard = () => host.querySelector('img[src="blob:held.png"]').closest('[data-reference-card]');
+        expect(heldCard().classList).toContain('border-alert');
+        expect(heldCard().querySelector('[role="note"]').getAttribute('aria-label')).toBe(ONE);
 
         studio.adapter.model.config.images.limit = 2;
         studio.images = [...studio.images];
         await settle();
 
-        expect(tip('held.png')).toBe('Reference · held.png');
+        expect(heldCard().classList).not.toContain('border-alert');
         expect(notSent(host)).toHaveLength(0);
-    });
-});
-
-describe('composer pile, collapsed: a held chip gives its reason alone', () => {
-    it('no text drawn, the reason on the chip, the pile\'s « Images » steps aside on it', async () => {
-        const { host, studio } = await mount(composer(), 'imagine', imageServices(1));
-        studio.images = [png('sent.png'), png('held.png')];
-        await settle();
-
-        const pile = host.querySelector('img[src="blob:held.png"]').closest('button');
-        expect(pile.textContent).not.toContain('Not sent');
-        expect(pile.__x_tippy.props.content).toBe('Images');
-
-        const notes = [...pile.querySelectorAll('[role="note"]')];
-        expect(notes).toHaveLength(1);
-        const [note] = notes;
-        expect(note.__x_tippy.props.content).toBe(ONE);
-        expect(note.getAttribute('aria-label')).toBe(ONE);
-        expect(note.parentElement.querySelector('img').getAttribute('src')).toBe('blob:held.png');
-        expect(note.parentElement.classList).toContain('border-alert');
-
-        const sentImg = host.querySelector('img[src="blob:sent.png"]');
-        expect(tooltipsOver(sentImg, pile)).toEqual(['Images']);
-
-        // The pointer on the held chip: one tooltip, the reason.
-        note.dispatchEvent(new MouseEvent('mouseenter', { relatedTarget: sentImg }));
-        expect(tooltipsOver(note, pile)).toEqual([ONE]);
-
-        // Back on the rest of the pile: « Images » again, shown at once.
-        note.dispatchEvent(new MouseEvent('mouseleave', { relatedTarget: sentImg }));
-        expect(tooltipsOver(sentImg, pile)).toEqual(['Images']);
-        expect(pile.__x_tippy.state.isShown || pile.__x_tippy.state.isVisible).toBe(true);
-    });
-
-    it('leaving the pile from the held chip does not pop « Images » back', async () => {
-        const { host, studio } = await mount(composer(), 'imagine', imageServices(1));
-        studio.images = [png('sent.png'), png('held.png')];
-        await settle();
-
-        const pile = host.querySelector('img[src="blob:held.png"]').closest('button');
-        const note = pile.querySelector('[role="note"]');
-
-        note.dispatchEvent(new MouseEvent('mouseenter', { relatedTarget: document.body }));
-        expect(pile.__x_tippy.state.isEnabled).toBe(false);
-        note.dispatchEvent(new MouseEvent('mouseleave', { relatedTarget: document.body }));
-
-        expect(pile.__x_tippy.state.isEnabled).toBe(true);
-        expect(pile.__x_tippy.state.isVisible).toBe(false);
-    });
-
-    it('a sent chip has no note and leaves « Images » alone', async () => {
-        const { host, studio } = await mount(composer(), 'imagine', imageServices(2));
-        studio.images = [png('a.png'), png('b.png')];
-        await settle();
-
-        const pile = host.querySelector('img[src="blob:a.png"]').closest('button');
-        expect(pile.querySelectorAll('[role="note"]')).toHaveLength(0);
-        expect(tooltipsOver(host.querySelector('img[src="blob:b.png"]'), pile)).toEqual(['Images']);
     });
 });
