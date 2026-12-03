@@ -135,7 +135,10 @@ class VideoService implements VideoServiceInterface
         $content = json_decode($content);
 
         $this->client->queuePath((string) ($content->response_url ?? ''));
-        $entity->addMeta('reserved_credit', $estimate->value);
+        // Only what was really reserved (#703): a workspace on its own provider
+        // key, or an Agent's take paid by its mission, reserved nothing here.
+        $billable = $this->billing === null || $this->billing->isBillable($workspace, $model);
+        $entity->addMeta('reserved_credit', $billable ? $estimate->value : 0);
         // Sa facture, rapportée à cette durée, fera l'estimation suivante (CostCalculator).
         if ($inputSeconds !== null) { $entity->addMeta('input_seconds', $inputSeconds); }
         $entity->addMeta('falai_id', $content->request_id);

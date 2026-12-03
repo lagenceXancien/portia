@@ -184,7 +184,10 @@ class VideoService implements VideoServiceInterface
             throw $th;
         }
 
-        $entity->addMeta('reserved_credit', $estimate->value);
+        // Only what was really reserved (#703): an Agent's take paid by its
+        // mission reserved nothing here.
+        $billable = $this->billing->isBillable($workspace, $model);
+        $entity->addMeta('reserved_credit', $billable ? $estimate->value : 0);
         $entity->addMeta('luma_id', trim((string) $content->id));
         if ($temporaryInputKeys !== []) {
             $entity->addMeta(
