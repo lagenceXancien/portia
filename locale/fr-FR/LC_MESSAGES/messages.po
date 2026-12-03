@@ -54097,6 +54097,9 @@ msgstr "La création n’a pas pu être ajoutée à vos favoris."
 msgid "The creation could not be removed from your favorites."
 msgstr "La création n’a pas pu être retirée de vos favoris."
 
+msgid "Fill the empty :tags, or remove that number and the next ones from the prompt"
+msgstr "Complétez la référence vide :tags, ou retirez ce numéro et les suivants de l’invite"
+
 # Composio : ouverture automatique de tous les outils sans activation un par un.
 msgctxt "composio"
 msgid "Every Composio toolkit is available automatically to users whose plan includes connected tools. Each person connects their own account and approves write actions in chat."

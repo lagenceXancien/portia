@@ -824,6 +824,25 @@ export function referencePreviewUrl(file) {
     return referenceObjectUrls.get(file);
 }
 
+const referenceFileIds = new WeakMap();
+let referenceFileCounter = 0;
+
+/**
+ * A number that belongs to one File for as long as it lives: the key of a thumbnail, so a new file
+ * dropped on a reference with the same name, in the same place, still redraws it.
+ */
+export function referenceFileId(file) {
+    if (!(file instanceof Blob)) {
+        return '';
+    }
+
+    if (!referenceFileIds.has(file)) {
+        referenceFileIds.set(file, ++referenceFileCounter);
+    }
+
+    return referenceFileIds.get(file);
+}
+
 export function releaseReferencePreviewUrl(file) {
     if (!(file instanceof Blob) || !referenceObjectUrls.has(file)) {
         return;
@@ -1746,7 +1765,7 @@ export function modelParamBindings() {
         /** What a reference is for: its position, its @tag, or its role. */
         referenceItemLabel(entry) {
             return entry.item.positionLabel
-                || (entry.slot.referenceTag ? `@${entry.slot.referenceTag}${entry.index + 1}` : entry.slot.shortLabel);
+                || (entry.slot.referenceTag ? `@${entry.slot.referenceTag}${entry.item.number || entry.index + 1}` : entry.slot.shortLabel);
         },
 
         /**

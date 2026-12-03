@@ -20,7 +20,7 @@ import { isInFlight, isSuccess } from './item-state';
 import { askNoticePermission, noticeGenerationEnd } from './generation-notice';
 import { toolTemplates } from './templates';
 import { promptTools } from './prompt-tools';
-import { isMaskReferenceInput, modelParamBindings, referenceMediaKind, releaseReferencePreviewUrl, sendableAttachments } from './model-params';
+import { isMaskReferenceInput, modelParamBindings, referenceFileId, referenceMediaKind, releaseReferencePreviewUrl, sendableAttachments } from './model-params';
 import { studioBatchBindings } from './studio-batch';
 import {
     activeModelConfig as workflowActiveModelConfig,
@@ -36,6 +36,12 @@ import {
 
 /** VideoApi rejects a request carrying more library frames than this. */
 const MAX_LIBRARY_FRAMES = 16;
+
+/**
+ * The holes a removal leaves before a reference file of a media zone: its number stays
+ * reserved, the next file added takes it. Key frames keep the same count on their entry (`gap`).
+ */
+const mediaGaps = new WeakMap();
 
 export function videoView() {
     Alpine.data('video', (model, services = [], video = null, templates = {}) => ({
@@ -547,36 +553,72 @@ export function videoView() {
             const zones = {};
 
             if (this.frameItems.length) {
-                zones.frames = this.frameItems.map((entry, index) => (entry.source === 'library'
-                    ? {
-                        key: `frames:library:${entry.resource.id}`,
-                        name: entry.resource.title,
-                        url: entry.resource.output_file?.url || null,
-                        source: 'library',
-                        resource: entry.resource,
-                        position: index,
-                    }
-                    : {
-                        key: `frames:file:${index}:${entry.file.name}`,
-                        name: entry.file.name,
-                        file: entry.file,
-                        source: 'file',
-                        position: index,
-                    }));
+                // `number` is the place the reference holds, a freed one counted.
+                // A model that gives the zone no tag has no number to keep free.
+                const tagged = this.referenceZoneTagged('frames');
+                let place = 0;
+
+                zones.frames = this.frameItems.map((entry, index) => {
+                    const gap = tagged ? (entry.gap || 0) : 0;
+                    place += gap + 1;
+                    const numbered = { gap, number: place };
+
+                    return entry.source === 'library'
+                        ? {
+                            key: `frames:library:${entry.resource.id}`,
+                            name: entry.resource.title,
+                            url: entry.resource.output_file?.url || null,
+                            source: 'library',
+                            resource: entry.resource,
+                            position: index,
+                            ...numbered,
+                        }
+                        : {
+                            key: `frames:file:${index}:${entry.file.name}:${referenceFileId(entry.file)}`,
+                            name: entry.file.name,
+                            file: entry.file,
+                            source: 'file',
+                            position: index,
+                            ...numbered,
+                        };
+                });
             }
 
             for (const [inputKey, files] of Object.entries(this.media)) {
                 if (files.length) {
-                    zones[`media:${inputKey}`] = files.map((file, index) => ({
-                        key: `media:${inputKey}:file:${index}:${file.name}`,
-                        name: file.name,
-                        file,
-                        source: 'file',
-                    }));
+                    const tagged = this.referenceZoneTagged(`media:${inputKey}`);
+                    let place = 0;
+
+                    zones[`media:${inputKey}`] = files.map((file, index) => {
+                        const gap = tagged ? (mediaGaps.get(file) || 0) : 0;
+                        place += gap + 1;
+
+                        return {
+                            key: `media:${inputKey}:file:${index}:${file.name}:${referenceFileId(file)}`,
+                            name: file.name,
+                            file,
+                            source: 'file',
+                            gap,
+                            number: place,
+                        };
+                    });
                 }
             }
 
             return zones;
+        },
+
+        /** Whether the current model cites this zone's references by number (@image3, @video2). */
+        referenceZoneTagged(key) {
+            if (key === 'frames') {
+                return !!this.activeFramesConfig()?.reference_tag;
+            }
+
+            const input = (this.activeModelConfig()?.media_inputs || [])
+                .find(candidate => `media:${candidate.key}` === key);
+            const tag = String(input?.reference_tag || '').toLowerCase();
+
+            return !!tag && this.mediaTagNames().includes(tag);
         },
 
         /**
@@ -663,7 +705,9 @@ export function videoView() {
                     const fits = target && (item.file ? this.fileMatchesAccept(item.file, target.accept) : target.key === 'frames');
                     const key = fits ? target.key : zone;
 
-                    zones[key] = [...(zones[key] || []), fits ? { ...item, home: zone } : item];
+                    const list = zones[key] || [];
+                    // A moved item takes the next number of the zone it shows in, with no free one before it.
+                    zones[key] = [...list, fits ? { ...item, home: zone, gap: 0, number: (list[list.length - 1]?.number || list.length) + 1 } : item];
                     if (fits) {
                         moved.push(item.key);
                     }
@@ -674,7 +718,21 @@ export function videoView() {
         },
 
         referencePlan() {
-            return sendableAttachments(this.referencePlacement().zones, this.referenceLimits());
+            // The references where the current model takes them (#440).
+            const plan = sendableAttachments(this.referencePlacement().zones, this.referenceLimits());
+
+            // A freed number still takes one of the zone's places: what lies past the
+            // limit by number is held, so a hole never lets the 9th of 8 through.
+            for (const zone of Object.values(plan)) {
+                const cut = zone.sent.findIndex(item => item.number > zone.limit);
+
+                if (cut >= 0) {
+                    zone.held = [...zone.sent.slice(cut), ...zone.held];
+                    zone.sent = zone.sent.slice(0, cut);
+                }
+            }
+
+            return plan;
         },
 
         /** What moved to a zone it was not loaded in and will be sent, one sentence per zone and kind (#440). */
@@ -750,6 +808,8 @@ export function videoView() {
             if (framesConfig) {
                 const limit = framesConfig.limit || 1;
                 const items = this.referenceZoneItems(plan, 'frames');
+                // What the zone sends, a freed number counted: only a held one is past the limit.
+                const sentCount = items.filter(item => !item.held).length;
 
                 // Ce que chaque frame est, déclaré par la carte : « Image de
                 // départ », « Image de fin ». L'ordre décidait déjà du départ et
@@ -772,10 +832,10 @@ export function videoView() {
                     accept: (framesConfig.mime || ['image/jpeg', 'image/png', 'image/webp']).join(','),
                     multiple: limit > 1,
                     required: !!framesConfig.required,
-                    canAdd: items.length < limit,
+                    canAdd: sentCount < limit,
                     // Provider-agnostic: VideoApi turns the library item into a
                     // real upload whoever the provider is.
-                    supportsLibrary: items.length < limit,
+                    supportsLibrary: sentCount < limit,
                     // Order decides start vs end frame, and indexes the @image
                     // placeholders a prompt can address. Only worth a control
                     // where more than one frame fits.
@@ -806,7 +866,7 @@ export function videoView() {
                     accept: this.mediaAccept(input),
                     multiple: limit > 1,
                     required: !!input.required,
-                    canAdd: items.length + (this.sourceVideoMatchesInput(input) ? 1 : 0) < limit,
+                    canAdd: items.filter(item => !item.held).length + (this.sourceVideoMatchesInput(input) ? 1 : 0) < limit,
                     // The video an edit or an upscale works on can come from the
                     // Library: it leaves by id as the source video (27/10). Other
                     // media leave as media_<key>[], with no id-based route.
@@ -820,7 +880,70 @@ export function videoView() {
                 });
             }
 
+            // The tag the next one added takes: the lowest freed number, said on the add tile.
+            for (const slot of slots) {
+                const freed = slot.referenceTag ? slot.items.find(item => item.gap > 0 && !item.held) : null;
+                slot.nextTag = freed ? `@${slot.referenceTag}${freed.number - freed.gap}` : null;
+            }
+
             return slots;
+        },
+
+        /**
+         * The freed numbers a request would have to carry: the server numbers the
+         * references by their order, with no gap, so a number past a hole would not
+         * point to the same image there. [{ tag: 'image', number: 3 }, ...]
+         */
+        openReferenceHoles() {
+            const holes = [];
+
+            for (const slot of this.referenceSlots()) {
+                if (!slot.referenceTag) {
+                    continue;
+                }
+
+                for (const item of slot.items.filter(entry => !entry.held)) {
+                    for (let number = item.number - item.gap; number < item.number; number++) {
+                        holes.push({ tag: String(slot.referenceTag).toLowerCase(), number });
+                    }
+                }
+            }
+
+            return holes;
+        },
+
+        /**
+         * A prompt that names a number from the first hole on would, once the holes
+         * are closed for the server, point to another image: the request is held back
+         * and says which. A prompt that names none of them leaves as it is.
+         */
+        referenceHoleConflicts() {
+            // The storyboard's shots cite the references like the prompt does.
+            const storyboard = this.params?.multi_prompt;
+            const prompt = [
+                String(this.prompt || ''),
+                storyboard ? (typeof storyboard === 'string' ? storyboard : JSON.stringify(storyboard)) : '',
+            ].join(' ');
+            const holes = this.openReferenceHoles();
+            const named = [];
+            // The pictures answer to every name the server reads for them: @image3 is
+            // @Element3 in elements mode, and @element3 the 3rd picture where both are taken.
+            const pictureNames = this.tagNames().filter(name => ['image', 'element'].includes(name));
+
+            for (const tag of new Set(holes.map(hole => hole.tag))) {
+                const own = holes.filter(hole => hole.tag === tag);
+                const names = pictureNames.includes(tag) ? pictureNames.join('|') : tag;
+                const reached = [...prompt.matchAll(new RegExp(`[@#](?:${names})(\\d+)`, 'gi'))]
+                    .some(match => Number(match[1]) >= own[0].number);
+
+                if (reached) {
+                    named.push(...own.map(hole => `@${tag}${hole.number}`));
+                }
+            }
+
+            return named.length
+                ? [__('Fill the empty :tags, or remove that number and the next ones from the prompt',{ ':tags': named.join(', ') })]
+                : [];
         },
 
         /** The frames slot, for the views that still address frames directly. */
@@ -881,7 +1004,7 @@ export function videoView() {
                 return;
             }
 
-            const remaining = Math.max(0, slot.limit - slot.items.length);
+            const remaining = Math.max(0, slot.limit - slot.items.filter(item => !item.held).length);
             const accepted = files.slice(0, remaining);
 
             if (!accepted.length) {
@@ -894,45 +1017,162 @@ export function videoView() {
                 return;
             }
 
+            this.placeReferences(slot, accepted.map(file => (slot.key === 'frames' ? { source: 'file', file } : file)));
+        },
+
+        /** The entries of a zone, in order: key frames, or the files of a media input. */
+        referenceEntries(slot) {
+            return slot.key === 'frames' ? this.frameItems : (this.media[slot.inputKey] || []);
+        },
+
+        setReferenceEntries(slot, entries) {
             if (slot.key === 'frames') {
-                this.frameItems = [
-                    ...this.frameItems,
-                    ...accepted.map(file => ({ source: 'file', file })),
-                ];
+                this.frameItems = entries;
                 return;
             }
 
-            const inputKey = slot.inputKey;
-            this.media = {
-                ...this.media,
-                [inputKey]: [...(this.media[inputKey] || []), ...accepted],
+            this.media = { ...this.media, [slot.inputKey]: entries };
+        },
+
+        /** Where a thumbnail's reference sits in its zone's entries, -1 when it is gone. */
+        referenceEntryIndex(slot, item) {
+            return this.referenceEntries(slot).findIndex(entry => {
+                if (slot.key !== 'frames') {
+                    return entry === item.file;
+                }
+
+                return item.source === 'library'
+                    ? entry.resource?.id === item.resource?.id
+                    : entry.file === item.file;
+            });
+        },
+
+        /**
+         * The zone an item was loaded in. A moved one (#440) is removed or
+         * replaced there; its number belongs to the zone it shows in, so it
+         * keeps no free number at home.
+         */
+        referenceHomeSlot(slot, item) {
+            if (!item.home || item.home === slot.key) {
+                return slot;
+            }
+
+            return {
+                key: item.home,
+                inputKey: item.home.startsWith('media:') ? item.home.slice('media:'.length) : null,
+                referenceTag: null,
             };
+        },
+
+        /** The freed numbers before an entry (see `mediaGaps`). */
+        referenceEntryGap(slot, entry) {
+            return (slot.key === 'frames' ? entry?.gap : mediaGaps.get(entry)) || 0;
+        },
+
+        /** The entry with that many freed numbers before it, a copy for a key frame. */
+        withReferenceGap(slot, entry, gap) {
+            if (slot.key === 'frames') {
+                return { ...entry, gap };
+            }
+
+            mediaGaps.set(entry, gap);
+
+            return entry;
+        },
+
+        /**
+         * Add references to a zone. A number a removal freed is taken first, the
+         * lowest one, so the new reference lands where the old one was; with no
+         * freed number it goes to the end.
+         */
+        placeReferences(slot, added) {
+            const entries = [...this.referenceEntries(slot)];
+
+            for (const entry of added) {
+                // The first freed number lies right before the first entry that carries a gap.
+                const at = slot.referenceTag
+                    ? entries.findIndex(candidate => this.referenceEntryGap(slot, candidate) > 0)
+                    : -1;
+
+                if (at < 0 || at >= slot.limit) {
+                    entries.push(entry);
+                    continue;
+                }
+
+                entries[at] = this.withReferenceGap(slot, entries[at], this.referenceEntryGap(slot, entries[at]) - 1);
+                entries.splice(at, 0, entry);
+            }
+
+            this.setReferenceEntries(slot, entries);
         },
 
         removeReferenceItem(slot, item) {
             // A moved item is removed from the zone it was loaded in (#440).
-            const home = item.home || slot.key;
+            const home = this.referenceHomeSlot(slot, item);
+            const entries = this.referenceEntries(home);
+            const index = this.referenceEntryIndex(home, item);
 
-            if (home === 'frames') {
-                if (item.source === 'file') {
-                    releaseReferencePreviewUrl(item.file);
-                }
-
-                this.frameItems = this.frameItems.filter(entry => (
-                    item.source === 'library'
-                        ? entry.resource?.id !== item.resource?.id
-                        : entry.file !== item.file
-                ));
+            if (index < 0) {
                 return;
             }
 
             releaseReferencePreviewUrl(item.file);
 
-            const inputKey = home.slice('media:'.length);
-            this.media = {
-                ...this.media,
-                [inputKey]: (this.media[inputKey] || []).filter(file => file !== item.file),
-            };
+            const next = entries.filter((entry, at) => at !== index);
+
+            // The number stays reserved: the entry after it carries the hole, so the
+            // following ones keep theirs. A reference past the limit has no number to keep.
+            const carried = this.referenceEntryGap(home, entries[index]) + (home.referenceTag && !item.held ? 1 : 0);
+            if (carried > 0 && next[index]) {
+                next[index] = this.withReferenceGap(home, next[index], this.referenceEntryGap(home, next[index]) + carried);
+            }
+
+            this.setReferenceEntries(home, next);
+        },
+
+        /**
+         * Put a new reference where another one is, with the same number. The old
+         * file's preview is let go. Works with a full zone and on a held reference:
+         * nothing is added, one is swapped.
+         */
+        replaceReferenceItem(slot, item, newEntry) {
+            // A moved item is replaced in the zone it was loaded in (#440).
+            const home = this.referenceHomeSlot(slot, item);
+            const entries = this.referenceEntries(home);
+            const index = this.referenceEntryIndex(home, item);
+
+            if (index < 0) {
+                return false;
+            }
+
+            const old = entries[index];
+            const entry = this.withReferenceGap(home, newEntry, this.referenceEntryGap(home, old));
+
+            if (item.file && item.file !== (entry.file || entry)) {
+                releaseReferencePreviewUrl(item.file);
+            }
+
+            this.setReferenceEntries(home, entries.map((candidate, at) => (at === index ? entry : candidate)));
+
+            return true;
+        },
+
+        /** A file dropped on a thumbnail replaces that reference (first file the zone accepts). */
+        dropOnReferenceItem($event, slot, item) {
+            const file = Array.from($event.dataTransfer?.files || [])
+                .find(candidate => this.fileMatchesAccept(candidate, slot.accept));
+
+            if (!file) {
+                toast.show(
+                    __('No reference slot can take this file with the selected model.'),
+                    'ti ti-alert-square-rounded'
+                );
+                return;
+            }
+
+            // The entry takes the form of the zone it goes back to (#440).
+            const home = this.referenceHomeSlot(slot, item);
+            this.replaceReferenceItem(slot, item, home.key === 'frames' ? { source: 'file', file } : file);
         },
 
         /**
@@ -960,6 +1200,11 @@ export function videoView() {
 
             const next = [...this.frameItems];
             [next[from], next[to]] = [next[to], next[from]];
+            // The freed numbers stay where they were: they belong to places, not to pictures.
+            [next[from], next[to]] = [
+                { ...next[from], gap: this.frameItems[from].gap || 0 },
+                { ...next[to], gap: this.frameItems[to].gap || 0 },
+            ];
             this.frameItems = next;
         },
 
@@ -982,7 +1227,7 @@ export function videoView() {
             // VideoApi accepts at most sixteen library frames per request.
             this.libraryPicker.remaining = Math.min(
                 MAX_LIBRARY_FRAMES,
-                Math.max(0, slot.limit - slot.items.length)
+                Math.max(0, slot.limit - slot.items.filter(item => !item.held).length)
             );
             this.libraryPicker.selected = [];
 
@@ -1084,10 +1329,7 @@ export function videoView() {
             );
             const added = selected.filter(resource => !known.has(resource.id));
 
-            this.frameItems = [
-                ...this.frameItems,
-                ...added.map(resource => ({ source: 'library', resource })),
-            ];
+            this.placeReferences(this.framesSlot() || { key: 'frames', limit: 0 }, added.map(resource => ({ source: 'library', resource })));
             this.libraryPicker.selected = [];
 
             window.modal.close();
@@ -1247,6 +1489,8 @@ export function videoView() {
             if (config.frames?.excludes_media_inputs && mediaCount > 0 && this.inputCount() > 0) {
                 conflicts.push(__('Use key frames or references, not both'));
             }
+
+            conflicts.push(...this.referenceHoleConflicts());
 
             return conflicts;
         },
