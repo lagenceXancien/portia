@@ -56,6 +56,37 @@ function textOnAMediaInput(card, entries) {
         .map(([name]) => `${card.key}: ${name}`);
 }
 
+// A file posted anywhere but `media_<key>[]` of an input of the current card, or more of them than the input takes
+// (a source video or voice aimed at it counts for one): VideoApi refuses both, they would be dropped.
+function misplacedFiles(card, entries, sourceTakes = {}) {
+    const inputs = Object.fromEntries((card.config?.media_inputs || []).map(input => [input.key || input.field, input]));
+    const count = {};
+    const found = [];
+
+    for (const [name, value] of entries) {
+        if (typeof value === 'string') {
+            continue;
+        }
+
+        const key = name.match(/^media_(.+)\[\]$/)?.[1];
+        if (!key || !inputs[key]) {
+            found.push(`${card.key}: a file under "${name}"`);
+            continue;
+        }
+
+        count[key] = (count[key] || 0) + 1;
+    }
+
+    for (const [key, files] of Object.entries(count)) {
+        const limit = inputs[key].limit || 1;
+        if (files + (sourceTakes[key] || 0) > limit) {
+            found.push(`${card.key}: ${files} files in media_${key}[], it takes ${limit}`);
+        }
+    }
+
+    return found;
+}
+
 describe('The Studio never posts text on a media input of the model', () => {
     it('reads the real cards', () => {
         expect(cards.length).toBeGreaterThan(50);
@@ -78,9 +109,40 @@ describe('The Studio never posts text on a media input of the model', () => {
             const entries = posted(studio);
             submitted += entries.length > 0 ? 1 : 0;
             found.push(...textOnAMediaInput(card, entries));
+            found.push(...misplacedFiles(card, entries, studio.sourceVideoInUse() ? { [studio.sourceVideoTarget().replace(/^media:/, '')]: 1 } : {}));
         }
 
         expect(submitted).toBeGreaterThan(50);
+        expect(found).toEqual([]);
+    });
+
+    it('with files left in every zone of every model, and the settings of every model, carried from another one', () => {
+        const everyKey = [...new Set(cards.flatMap(card => (card.config?.media_inputs || []).map(input => input.key)))];
+        const everySetting = cards.flatMap(card => [...(card.config?.params || []), ...(card.config?.json_params || [])])
+            .filter(field => field.default !== undefined && field.default !== null);
+        const found = [];
+        let files = 0;
+
+        for (const card of cards) {
+            const studio = studioFor(cards[0]);
+            studio.selectModel(cards[0].key);
+            for (const field of everySetting) {
+                studio.params[field.key] = field.default;
+            }
+            studio.media = Object.fromEntries(everyKey.map(key => [key, Array.from({ length: 12 }, (_, i) => new File(['x'], `${key}-${i}.mp4`, { type: 'video/mp4' }))]));
+            studio.sourceVideo = { id: 'library-video', url: 'https://cdn.test/library.mp4', origin: 'library' };
+
+            studio.adapter = { model: { key: card.key, name: card.key, granted: true, config: card.config } };
+            studio.adapters = [studio.adapter];
+            studio.selectModel(card.key);
+
+            const entries = posted(studio);
+            files += entries.filter(([, value]) => typeof value !== 'string').length;
+            found.push(...textOnAMediaInput(card, entries));
+            found.push(...misplacedFiles(card, entries, studio.sourceVideoInUse() ? { [studio.sourceVideoTarget().replace(/^media:/, '')]: 1 } : {}));
+        }
+
+        expect(files).toBeGreaterThan(50);
         expect(found).toEqual([]);
     });
 

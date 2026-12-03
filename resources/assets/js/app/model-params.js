@@ -1208,8 +1208,9 @@ export function jsonItemTemplate(field, fallback = {}) {
 
 // What a stored recipe holds about its files rather than its settings: the
 // uploads, the library picks and the sources the server resolved from them.
-// The bare names of the video cards' file inputs, which an API client could have stored as text and the
-// server now refuses (#723). Not `audio`: Wan 3.0 has a setting of that name.
+// Among them the bare names of the video cards' file inputs, which an API client could have stored as text and
+// the server now refuses (#723). Not `audio`: Wan 3.0 has a setting of that name, so it goes only when the
+// model being restored has an `audio` input (the second argument of remixParams).
 const REMIX_FILE_KEYS = [
     'images', 'frames', 'batch',
     'video', 'image', 'references', 'references_v2v', 'reference_images', 'reference_videos', 'reference_audios',
@@ -1222,13 +1223,17 @@ const REMIX_FILE_PREFIXES = ['media_', 'source_image_', 'source_video_', 'source
  * the server refuses, and an edit source comes along without being shown
  * (recette 02/11).
  */
-export function remixParams(params = {}) {
+export function remixParams(params = {}, inputKeys = []) {
     const kept = { ...params };
     delete kept.prompt;
     delete kept.negative_prompt;
 
     for (const key of Object.keys(kept)) {
-        if (REMIX_FILE_KEYS.includes(key) || REMIX_FILE_PREFIXES.some(prefix => key.startsWith(prefix))) {
+        if (
+            REMIX_FILE_KEYS.includes(key)
+            || inputKeys.includes(key)
+            || REMIX_FILE_PREFIXES.some(prefix => key.startsWith(prefix))
+        ) {
             delete kept[key];
         }
     }
@@ -1352,8 +1357,10 @@ export function modelParamBindings() {
             this.removeSourceVideo?.();
             this.removeSourceAudio?.();
 
-            const params = remixParams(stored);
             this.selectModel(resource?.model);
+            // A bare name that is a file input of this model (`audio` on a lipsync card) was never a setting.
+            const inputKeys = (this.activeModelConfig?.()?.media_inputs || []).map(input => input.key || input.field);
+            const params = remixParams(stored, inputKeys);
             this.$nextTick(() => {
                 this.params = params;
             });
