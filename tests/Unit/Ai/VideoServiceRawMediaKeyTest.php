@@ -108,11 +108,14 @@ final class VideoServiceRawMediaKeyTest extends TestCase
 
             self::assertSame(self::REFERENCE_ENDPOINT, $endpoint, $key);
             self::assertStringContainsString('https://fal.cdn.test/clip.mp4', json_encode($body, JSON_UNESCAPED_SLASHES), $key);
+            // The image goes along as a reference, not as the start frame.
+            self::assertSame([self::IMAGE], $body['image_urls'] ?? null, $key);
         }
 
         // A single upload, not wrapped in a list, is an upload as well.
-        [$endpoint] = $this->build(['prompt' => 'p', 'media_reference_videos' => $this->uploadedVideo()]);
+        [$endpoint, $body] = $this->build(['prompt' => 'p', 'media_reference_videos' => $this->uploadedVideo()]);
         self::assertSame(self::REFERENCE_ENDPOINT, $endpoint);
+        self::assertSame([self::IMAGE], $body['image_urls'] ?? null);
     }
 
     public function testAnEmptyListOrANonUploadOnTheMediaKeyIsNotAnUpload(): void
