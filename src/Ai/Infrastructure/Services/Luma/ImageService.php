@@ -14,6 +14,7 @@ use Ai\Infrastructure\Services\CostCalculator;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderMediaFetcher;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderImageUpload;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderResponseReader;
+use Ai\Infrastructure\Services\ProviderNetwork\ProviderSourceImage;
 use Billing\Domain\Services\BillingService;
 use Doctrine\ORM\EntityManagerInterface;
 use DomainException;
@@ -103,11 +104,18 @@ class ImageService implements ImageServiceInterface
         }
 
         // Refused before any credit is reserved or any file written.
+        // « Edit » (#701): the image to edit is the one Luma modifies
+        // (`modify_image_ref`, a single image), read before the credits are
+        // reserved. A reference beside it would not be sent: refused.
+        $source = ProviderSourceImage::upload($this->cdn, $params);
         $images = $params['images'] ?? [];
         if (!is_array($images)) {
             throw new DomainException('Invalid Luma image uploads.');
         }
         $images = array_values($images);
+        if ($source !== null && $images !== []) {
+            throw new DomainException('Luma accepts at most one reference image.');
+        }
         if (count($images) > self::MAX_REFERENCES) {
             throw new DomainException(
                 'Luma accepts at most ' . self::MAX_REFERENCES
@@ -139,7 +147,9 @@ class ImageService implements ImageServiceInterface
         $temporaryInputKeys = [];
         try {
             $references = [];
-            foreach ($images as $upload) {
+            // With an image to edit, it alone is sent (`modify_image_ref`);
+            // otherwise the references go in `image_ref`.
+            foreach ($source !== null ? [$source] : $images as $upload) {
                 $image = ProviderImageUpload::fromUploadedFile($upload);
 
                 $key = LumaTemporaryInputSweeper::temporaryPath(
@@ -161,7 +171,12 @@ class ImageService implements ImageServiceInterface
                 ];
             }
 
-            if ($references !== []) {
+            if ($source !== null && $references !== []) {
+                $body['modify_image_ref'] = [
+                    'url' => $references[0]['url'],
+                    'weight' => 1,
+                ];
+            } elseif ($references !== []) {
                 $body['image_ref'] = $references;
             }
 
@@ -227,7 +242,7 @@ class ImageService implements ImageServiceInterface
 
         $storedRequest = $body;
         // The temporary input URLs are gone once the call returns.
-        unset($storedRequest['image_ref']);
+        unset($storedRequest['image_ref'], $storedRequest['modify_image_ref']);
 
         $entity = new ImageEntity(
             $workspace,

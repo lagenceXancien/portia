@@ -490,6 +490,8 @@ export function imagineView() {
                     name: this.sourceImage.title,
                     url: this.sourceImage.url,
                     id: this.sourceImage.id,
+                    // The output chosen in a batch, not the item's first (#701).
+                    fileId: this.sourceImage.fileId || null,
                     source: 'library',
                     // The image to edit leaves by id, so it is never "kept".
                     // A model that does not edit it (#697) gets it as a plain
@@ -527,7 +529,7 @@ export function imagineView() {
             const limits = {};
 
             if (config.images) {
-                limits.images = config.images.limit || 1;
+                limits.images = this.editsTheImageAlone() ? 1 : (config.images.limit || 1);
             }
 
             for (const input of (config.media_inputs || [])) {
@@ -1046,6 +1048,8 @@ export function imagineView() {
                     if (item.source === 'library-reference' || (item.source === 'library' && !item.isSource)) {
                         body.append('source_image_ids[]', item.id);
                         body.append('source_image_targets[]', zone);
+                        // Paired with the id: which of its outputs (#701); empty is its main one.
+                        body.append('source_image_file_ids[]', item.fileId || '');
                     } else if (item.source === 'file') {
                         body.append(zone === 'images' ? 'images[]' : `media_${zone.slice('media:'.length)}[]`, item.file);
                     }
@@ -1057,6 +1061,7 @@ export function imagineView() {
             if (logo) {
                 body.append('source_image_ids[]', logo);
                 body.append('source_image_targets[]', 'images');
+                body.append('source_image_file_ids[]', '');
             }
 
             // The mask drawn, or else the one a Remix put back (recette 02/11).
@@ -1245,7 +1250,7 @@ export function imagineView() {
                 return null;
             }
 
-            return (images.limit || 1) > this.imageInputCount() ? logo : null;
+            return !this.editsTheImageAlone() && (images.limit || 1) > this.imageInputCount() ? logo : null;
         },
 
         libraryReferenceItems(target) {
@@ -1456,6 +1461,24 @@ export function imagineView() {
         sendsSourceImage(adapter = this.adapter) {
             return !!this.sourceImage
                 && (this.adapterMatchesWorkflow(adapter, 'image.edit') || supportsLibrarySource(adapter));
+        },
+
+        /**
+         * Luma edits with `modify_image_ref`, the image to edit alone (#701):
+         * its adapter refuses any reference beside it, so none leaves with
+         * it. They stay « Not sent », kept for another model; without an
+         * image to edit they go as usual.
+         */
+        editsTheImageAlone(adapter = this.adapter) {
+            return this.sendsSourceImage(adapter)
+                && this.sourceImageTarget(adapter) === 'images'
+                && String(adapter?.model?.key || '').startsWith('luma/');
+        },
+
+        studioHeldReason(slot) {
+            return slot?.key === 'images' && this.editsTheImageAlone()
+                ? __('This model edits the image without references: they are kept for another model.')
+                : '';
         },
 
         sourceImageSentAsReference() {
