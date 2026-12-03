@@ -267,14 +267,9 @@ final class LumaPollingSecurityTest extends TestCase
             ->expects(self::once())
             ->method('reserve')
             ->with($workspace, $estimate, $model);
-        // A 2xx reply: Luma took the job, the reservation becomes the charge (#703).
         $billing
             ->expects(self::once())
             ->method('release')
-            ->with($workspace, $estimate, $model);
-        $billing
-            ->expects(self::once())
-            ->method('consume')
             ->with($workspace, $estimate, $model);
         $cdn = $this->createMock(CdnInterface::class);
         $cdn->method('generatePath')->willReturn('temporary/frame.png');

@@ -37,6 +37,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\UnitOfWork;
 use Laminas\Diactoros\Response;
 use Laminas\Diactoros\StreamFactory;
+use Laminas\Diactoros\UploadedFile;
 use PHPUnit\Framework\TestCase;
 use Presentation\Security\CanonicalPublicUrl;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -53,8 +54,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * #703: every release of a generation's reservation follows the billing
  * rules (BillingService::release(): nothing for a workspace whose credits are
  * not deducted, the balance changed under the row lock), the item only
- * records what was really reserved, and a job the provider accepted is not
- * handed back because its reply could not be read.
+ * records what was really reserved, and a failed generation is never charged,
+ * even a Luma job whose 2xx reply could not be read (owner's decision, 03/12).
  *
  * The workspace rows live in a small fake database: the credit ledger rereads
  * them under its "lock", and flush() writes the entities back, as Doctrine
@@ -341,22 +342,33 @@ final class CreditReleaseBillingRulesTest extends TestCase
 
     // ---- Luma video: a reply that cannot be read ------------------------
 
-    public function testALumaJobAcceptedWithAnUnreadableReplyIsNotHandedBack(): void
+    public function testALumaJobAcceptedWithAnUnreadableReplyIsHandedBack(): void
     {
         [$user, $workspace] = $this->workspace(allocated: 0);
         $client = $this->createMock(LumaClient::class);
         $client->method('sendRequest')->willReturn($this->response('<html>gateway</html>'));
+        $cdn = $this->createMock(CdnInterface::class);
+        $cdn->method('generatePath')->willReturn('temporary/frame.png');
+        $cdn->method('getUrl')->willReturn('https://cdn.test/temporary/frame.png');
+        $cdn->expects(self::once())->method('write');
+        $cdn->expects(self::once())->method('delete')->with('provider-input/luma/temporary/frame.png');
 
         try {
-            $this->lumaVideo($client)->generateVideo($workspace, $user, new Model('luma/ray-1-6'), ['prompt' => 'A fox']);
+            $this->lumaVideo($client, cdn: $cdn)->generateVideo(
+                $workspace,
+                $user,
+                new Model('luma/ray-1-6'),
+                ['prompt' => 'A fox', 'frames' => [$this->uploadedPng()]],
+            );
             self::fail('The unreadable reply is reported.');
         } catch (ApiException) {
         }
         $this->em->flush();
 
-        // Luma took the job and bills it: the reservation becomes the charge.
-        self::assertSame(900.0, $this->credit($workspace), 'The estimate is charged, not handed back.');
-        self::assertSame(0.0, $this->allocated($workspace));
+        // A failed generation is never charged (owner's decision, 03/12): the
+        // reservation goes back, nothing is consumed, the public input goes.
+        self::assertSame(1000.0, $this->credit($workspace), 'Nothing is charged.');
+        self::assertSame(0.0, $this->allocated($workspace), 'The reservation is handed back.');
     }
 
     public function testALumaRequestRefusedHandsTheReservationBack(): void
@@ -503,12 +515,15 @@ final class CreditReleaseBillingRulesTest extends TestCase
         )['directory'];
     }
 
-    private function lumaVideo(LumaClient $client, ?BillingService $billing = null): LumaVideoService
-    {
+    private function lumaVideo(
+        LumaClient $client,
+        ?BillingService $billing = null,
+        ?CdnInterface $cdn = null,
+    ): LumaVideoService {
         return new LumaVideoService(
             $client,
             $this->estimate(100),
-            $this->createMock(CdnInterface::class),
+            $cdn ?? $this->createMock(CdnInterface::class),
             $billing ?? $this->billing(),
             $this->em,
         );
@@ -551,6 +566,27 @@ final class CreditReleaseBillingRulesTest extends TestCase
         $registry->method('offsetExists')->willReturnCallback(fn ($key) => $key === 'directory');
 
         return $registry;
+    }
+
+    private function uploadedPng(): UploadedFile
+    {
+        $image = imagecreatetruecolor(1, 1);
+        imagefill($image, 0, 0, imagecolorallocate($image, 255, 255, 255));
+        ob_start();
+        imagepng($image);
+        $contents = ob_get_clean();
+        imagedestroy($image);
+        if (!is_string($contents)) {
+            self::fail('Could not create a PNG fixture.');
+        }
+
+        return new UploadedFile(
+            (new StreamFactory())->createStream($contents),
+            strlen($contents),
+            UPLOAD_ERR_OK,
+            'frame.png',
+            'image/png',
+        );
     }
 
     private function response(string $body): Response

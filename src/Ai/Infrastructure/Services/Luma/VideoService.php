@@ -168,16 +168,7 @@ class VideoService implements VideoServiceInterface
                 '/dream-machine/v1/generations',
                 $body
             );
-        } catch (Throwable $th) {
-            $this->deleteTemporaryInputs($temporaryInputKeys);
-            $this->billing->release($workspace, $estimate, $model);
-            throw $th;
-        }
 
-        // A 2xx reply means Luma took the job and will bill it. One we cannot
-        // read leaves no id to follow it: the reservation becomes the charge
-        // instead of going back (#703). The public inputs go as before.
-        try {
             $content = json_decode(ProviderResponseReader::read($resp));
             if (
                 !is_object($content)
@@ -190,7 +181,6 @@ class VideoService implements VideoServiceInterface
         } catch (Throwable $th) {
             $this->deleteTemporaryInputs($temporaryInputKeys);
             $this->billing->release($workspace, $estimate, $model);
-            $this->billing->consume($workspace, $estimate, $model);
             throw $th;
         }
 
