@@ -1208,7 +1208,8 @@ export function jsonItemTemplate(field, fallback = {}) {
 
 // What a stored recipe holds about its files rather than its settings: the
 // uploads, the library picks and the sources the server resolved from them.
-const REMIX_FILE_KEYS = ['images', 'frames', 'batch'];
+// `video` is the raw key an API client could send; the server now refuses it (#723).
+const REMIX_FILE_KEYS = ['images', 'frames', 'batch', 'video'];
 const REMIX_FILE_PREFIXES = ['media_', 'source_image_', 'source_video_', 'source_audio_', 'frame_library_item_'];
 
 /**

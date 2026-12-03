@@ -440,8 +440,23 @@ class VideoService implements VideoServiceInterface
                 $timed
                 && $endpoint !== null
                 && ($input['endpoint'] ?? null) === $endpoint
-                && (!empty($params['media_' . ($input['key'] ?? '')]) || !empty($params[$input['key'] ?? '']))
+                && $this->holdsUploads($params['media_' . ($input['key'] ?? '')] ?? null)
             ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Only a real upload fills a media input (uploadFiles): a text value on `media_<key>` is placed nowhere,
+     * so it must not send the call to the reference endpoint either (#723).
+     */
+    private function holdsUploads(mixed $value): bool
+    {
+        foreach (is_array($value) ? $value : [$value] as $file) {
+            if ($file instanceof UploadedFileInterface) {
                 return true;
             }
         }

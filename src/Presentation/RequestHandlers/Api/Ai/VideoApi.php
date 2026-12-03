@@ -179,7 +179,11 @@ class VideoApi extends AiServicesApi implements
 
             $cmd->model = new Model($model);
             // A locked preset names its own model, known only now: the source video is checked against it.
-            if (is_string($cmd->params['source_video_target'] ?? null)) {
+            // Only when a source video came along: a stray target without one is ignored, with or without a preset.
+            if (
+                trim((string) ($cmd->params['source_video_id'] ?? '')) !== ''
+                && is_string($cmd->params['source_video_target'] ?? null)
+            ) {
                 $this->assertSourceVideoFitsModel($cmd->model->value, $cmd->params['source_video_target']);
             }
         }
@@ -335,7 +339,10 @@ class VideoApi extends AiServicesApi implements
                 foreach ($card['config']['media_inputs'] ?? [] as $input) {
                     $key = (string) ($input['key'] ?? $input['field'] ?? '');
                     $mimes = (array) ($input['mime'] ?? []);
-                    $videoMimes = array_filter($mimes, static fn ($mime): bool => str_starts_with((string) $mime, 'video/'));
+                    $videoMimes = array_filter(
+                        $mimes,
+                        static fn ($mime): bool => str_starts_with((string) $mime, 'video/')
+                    );
                     $takesVideo = $mimes === [] ? str_contains($key, 'video') : $videoMimes !== [];
                     if ($key !== '' && $takesVideo) {
                         $keys[] = $key;
@@ -360,7 +367,7 @@ class VideoApi extends AiServicesApi implements
         }
 
         throw new UnprocessableEntityException(
-            __('The “video” field is not accepted. Send a library video as source_video_id, or upload the file in a media_* field.'),
+            __('The “video” field is not accepted. Use source_video_id, or upload the file in a media_* field.'),
             'video',
         );
     }

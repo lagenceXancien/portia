@@ -51573,8 +51573,8 @@ msgstr "Ce modèle n’a pas d’entrée vidéo : il ne peut pas recevoir de vid
 msgid "“:target” is not a video input of this model. Send source_video_target as one of: :inputs."
 msgstr "« :target » n’est pas une entrée vidéo de ce modèle. Envoyez source_video_target avec l’une de ces valeurs : :inputs."
 
-msgid "The “video” field is not accepted. Send a library video as source_video_id, or upload the file in a media_* field."
-msgstr "Le champ « video » n’est pas accepté. Envoyez une vidéo de la bibliothèque avec source_video_id, ou téléversez le fichier dans un champ media_*."
+msgid "The “video” field is not accepted. Use source_video_id, or upload the file in a media_* field."
+msgstr "Le champ « video » n’est pas accepté. Utilisez source_video_id, ou téléversez le fichier dans un champ media_*."
 
 msgid "This model takes :count image(s) at most: :left were left out."
 msgstr "Ce modèle accepte :count image(s) au plus : :left n’ont pas été reprises."
