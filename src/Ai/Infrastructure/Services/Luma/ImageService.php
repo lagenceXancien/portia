@@ -242,7 +242,8 @@ class ImageService implements ImageServiceInterface
 
         $storedRequest = $body;
         // The temporary input URLs are gone once the call returns.
-        unset($storedRequest['image_ref'], $storedRequest['modify_image_ref']);
+        unset($storedRequest['image_ref']);
+        unset($storedRequest['modify_image_ref']);
 
         $entity = new ImageEntity(
             $workspace,
