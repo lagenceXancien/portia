@@ -191,4 +191,59 @@ test.describe.serial('studio batch', () => {
 
         expect(errors).toEqual([]);
     });
+    test('arrows go picture by picture through a creation with several images', async ({ page }) => {
+        const errors: string[] = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.route('**/api/generation-feedback/*', route => route.fulfill({
+            status: 200, contentType: 'application/json', body: JSON.stringify({ feedback: null }),
+        }));
+
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await studio(page);
+
+        // Three creations, newest first: two pictures, one, three. No generation: they are simulated rows.
+        const svg = (id: string) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><title>${id}</title><rect width="160" height="90" fill="#8a9"/></svg>`);
+        const creation = (id: string, count: number) => {
+            const files = Array.from({ length: count }, (_, i) => ({ id: `${id}${i + 1}`, url: svg(`${id}${i + 1}`), width: 160, height: 90 }));
+            return { id: `00000000-0000-4000-8000-00000000000${id === 'a' ? 1 : id === 'b' ? 2 : 3}`, object: 'image', state: 3, params: { prompt: id }, meta: {}, input_files: [], output_file: files[0], output_files: files, created_at: new Date().toISOString() };
+        };
+        await page.evaluate(`(() => { const s = ${data}; s.creations = ${JSON.stringify([creation('a', 2), creation('b', 1), creation('c', 3)])}; s.creationsLoaded = true; s.paging.creations.more = false; s.select(s.creations[0]); })()`);
+
+        const shown = () => page.evaluate(`${data}.preview?.output_file?.id ?? null`);
+        const outside = async () => { await page.mouse.click(5, 5); };
+        // Each press is followed by the picture it leads to, waited for: the studio may answer a moment later.
+        const press = async (key: string, id: string) => {
+            await page.keyboard.press(key);
+            await expect.poll(shown, { message: `${key} shows ${id}` }).toBe(id);
+        };
+
+        // On the page: a2, b1, c1, c2, c3, then the end of the feed.
+        await outside();
+        await expect.poll(shown).toBe('a1');
+        for (const id of ['a2', 'b1', 'c1', 'c2', 'c3']) {
+            await press('ArrowRight', id);
+        }
+        // Past the end it stays on c3: had it gone anywhere, the ← below would not lead to c2.
+        await press('ArrowRight', 'c3');
+
+        // And back, entering each creation on its last picture.
+        for (const id of ['c2', 'c1', 'b1', 'a2', 'a1']) {
+            await press('ArrowLeft', id);
+        }
+
+        // In the viewer every picture is a page, counted: 6 in all, opened on the shown one.
+        await page.evaluate(`${data}.select(${data}.creations[2])`);
+        await page.locator('main img.cursor-zoom-in').first().click();
+        const viewer = page.locator('x-preview.open');
+        await expect(viewer).toBeVisible({ timeout: 30_000 });
+        await expect(viewer.locator('.counter')).toHaveText('4 / 6');
+        await page.keyboard.press('ArrowRight');
+        await expect(viewer.locator('.counter')).toHaveText('5 / 6');
+        await page.keyboard.press('ArrowLeft');
+        await page.keyboard.press('ArrowLeft');
+        await expect(viewer.locator('.counter')).toHaveText('3 / 6');
+        await page.keyboard.press('Escape');
+
+        expect(errors).toEqual([]);
+    });
 });
