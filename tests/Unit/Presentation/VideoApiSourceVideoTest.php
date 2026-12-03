@@ -227,6 +227,9 @@ final class VideoApiSourceVideoTest extends TestCase
             ['model' => 'fal-ai/topaz/upscale/video', 'video' => 'https://cdn.test/any.mp4'],
             [],
         ];
+        // Kling v4 and Seedance 2.0 text-to-video have no input named video: only this refusal catches it.
+        yield 'on a model with no video input' => [['model' => self::NO_VIDEO_INPUT, 'video' => 'https://cdn.test/any.mp4'], []];
+        yield 'on Kling v4' => [['model' => self::KLING_V4, 'video' => 'https://cdn.test/any.mp4'], []];
         yield 'as an upload' => [['model' => self::SEEDANCE], ['video' => 'upload']];
         yield 'as an upload beside an empty field' => [['model' => self::SEEDANCE, 'video' => ''], ['video' => 'upload']];
     }
@@ -326,6 +329,17 @@ final class VideoApiSourceVideoTest extends TestCase
         ]);
 
         self::assertCount(1, $cmd->params['media_reference_videos']);
+    }
+
+    public function testAnUploadWithTextBesideItInTheMediaKeyIsRefused(): void
+    {
+        // A list of one real upload and one string: the string would be dropped.
+        $error = $this->refusedBeforeAnyRead([
+            'model' => self::KLING_V4,
+            'media_reference_videos' => [$this->clip(), 'https://cdn.test/a.mp4'],
+        ]);
+
+        self::assertSame('media_reference_videos', $error->param);
     }
 
     /** @return iterable<string,array{mixed}> */
