@@ -31,7 +31,7 @@ class ImageResource implements JsonSerializable
         // Only a batch has ranks: image 2 of 4 ends in _2, a single image has none.
         $names = [];
         foreach ($outputs as $index => $file) {
-            $names[$index] = MediaDownloadName::of($i, $file, count($outputs) > 1 ? $index + 1 : null, $viewer);
+            $names[$index] = MediaDownloadName::of($i, $file, MediaDownloadName::rank($i, $file), $viewer);
         }
 
         return [

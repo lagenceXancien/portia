@@ -215,6 +215,23 @@ final class MediaFilenameTest extends TestCase
         self::assertStringEndsWith('_Affiche_2026-11-11_2.png', $name);
     }
 
+    /** #718: a cover takes the creation's name, « cover » where a rank would be. */
+    public function testACoverIsNamedAfterItsCreationWithCoverInTheRanksPlace(): void
+    {
+        $video = new VideoEntity($this->workspace, $this->user, new Model('test-video-model'));
+        $video->setTitle(new Title('Chien'));
+        $video->setOriginalDates(new DateTimeImmutable('2026-11-11 08:00:00'));
+
+        self::assertSame('Mon-Espace_Chien_2026-11-11_cover.jpg', MediaFilename::forItem($video, $this->file('a/b.jpg'), null, $this->user, true, true));
+        // Never a rank beside it, and an image even without an extension.
+        self::assertSame('Mon-Espace_Chien_2026-11-11_cover.jpg', MediaFilename::forItem($video, $this->file('a/b.jpg'), 3, $this->user, true, true));
+        self::assertSame('Chien_2026-11-11_cover.png', MediaFilename::build('', 'Chien', null, new DateTimeImmutable('2026-11-11'), null, '', 'video', true));
+        // Untitled, the creation's own word stands in.
+        self::assertSame('Mon-Espace_video_2026-11-11_cover.png', MediaFilename::build('Mon Espace', '', null, new DateTimeImmutable('2026-11-11'), null, 'png', 'video', true));
+        // Not a cover: unchanged.
+        self::assertSame('Mon-Espace_Chien_2026-11-11_3.mp4', MediaFilename::forItem($video, $this->file('a/b.mp4'), 3, $this->user, true));
+    }
+
     /** @dataProvider reserved */
     public function testSafeAvoidsReservedWindowsNamesAndTrailingDots(string $in, string $out): void
     {

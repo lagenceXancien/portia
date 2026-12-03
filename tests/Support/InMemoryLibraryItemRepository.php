@@ -160,6 +160,18 @@ final class InMemoryLibraryItemRepository implements LibraryItemRepositoryInterf
         return $clone;
     }
 
+    public function filterByRequestParam(string $key, string $value): static
+    {
+        $clone = clone $this;
+        $clone->items = array_filter(
+            $clone->items,
+            static fn(AbstractLibraryItemEntity $item): bool
+                => ($item->getRequestParams()->{$key} ?? null) === $value
+        );
+
+        return $clone;
+    }
+
     public function createdAfter(DateTimeInterface $date): static
     {
         return $this;

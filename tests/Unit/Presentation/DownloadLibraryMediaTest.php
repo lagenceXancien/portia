@@ -299,10 +299,11 @@ final class DownloadLibraryMediaTest extends TestCase
         // An image is not a video, nor the other way round.
         $this->assertNotFound(fn () => $this->get('videos', (string) $image->getId(), (string) $image->getOutputFile()->getId(), $this->owner));
         $this->assertNotFound(fn () => $this->get('images', (string) $video->getId(), $videoFile, $this->owner));
-        // Another item's file, an input file, a cover: not an output of this creation.
+        // Another item's file or cover, an input file: not a file of this creation
+        // (its own cover is, #718).
         $this->assertNotFound(fn () => $this->get('videos', (string) $video->getId(), (string) $other->getOutputFile()->getId(), $this->owner));
         $this->assertNotFound(fn () => $this->get('images', (string) $image->getId(), (string) $input->getId(), $this->owner));
-        $this->assertNotFound(fn () => $this->get('videos', (string) $video->getId(), (string) $cover->getId(), $this->owner));
+        $this->assertNotFound(fn () => $this->get('videos', (string) $other->getId(), (string) $cover->getId(), $this->owner));
         $this->assertNotFound(fn () => $this->get('images', (string) $image->getId(), (string) $other->getOutputFile()->getId(), $this->owner));
     }
 
@@ -380,16 +381,13 @@ final class DownloadLibraryMediaTest extends TestCase
 
     public function testAFileOutsideACreationHasNoDownloadRoute(): void
     {
-        $video = $this->video();
-        $video->setCoverImage($this->imageFile('COVER'));
         $image = $this->image(['ONE']);
         $image->addInputFile($this->imageFile('INPUT'));
         AccessSerializationContext::set($this->owner);
 
-        $cover = (new VideoResource($video))->jsonSerialize()['cover_image']->jsonSerialize();
+        // A cover has one since #718 (DownloadNamesRestTest); what a creation was made from has none.
         $inputs = json_decode((string) json_encode((new ImageResource($image))->jsonSerialize()['input_files']), true);
 
-        self::assertArrayNotHasKey('download_url', $cover);
         self::assertStringNotContainsString('download_url', (string) json_encode($inputs));
     }
 

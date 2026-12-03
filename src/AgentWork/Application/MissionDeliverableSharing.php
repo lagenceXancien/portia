@@ -73,6 +73,10 @@ final class MissionDeliverableSharing
             }
             // A rendered film is watched in its light copy (t24); downloaded, it is the original.
             if (is_string($light = $item->getMeta('light_url'))) { $payload['preview_url'] = $light; }
+            // Downloaded through the Library's route, under the creation's name (#718), checked
+            // again for this viewer at download time. Only the route: the name is the route's to give.
+            $output = $item instanceof \Ai\Domain\Entities\ImageEntity || $item instanceof \Ai\Domain\Entities\VideoEntity ? $item->getOutputFile() : null;
+            if ($output !== null) { $payload['download_url'] = \Presentation\Resources\Api\MediaDownloadName::url($item, $output); }
             $payload['operations'] = match ($payload['kind'] ?? '') {
                 'image' => ['download', 'chat_canvas', 'image_studio'],
                 'video' => ['download', 'chat_canvas', 'video_studio'],
