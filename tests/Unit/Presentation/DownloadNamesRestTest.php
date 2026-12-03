@@ -206,6 +206,24 @@ final class DownloadNamesRestTest extends TestCase
         self::assertSame(1, $this->batches->of($mine));
     }
 
+    public function testABatchIsFoundAmongManyMoreCreationsThanTheLookupReads(): void
+    {
+        // More than the 64 rows the lookup reads, stored first: the author's
+        // other videos, and another workspace's videos that repeat the mark.
+        [$stranger, $elsewhere] = $this->strangerWorkspace();
+        for ($i = 0; $i < 70; $i++) {
+            $this->video('Chien', '07:00:00');
+            $foreign = new VideoEntity($elsewhere, $stranger, new Model('test-video-model'));
+            $this->dress($foreign, 'Chien', '07:00:00', 'batch-a', $this->videoFile());
+        }
+        $this->video('Chien', '08:00:00', 'batch-a');
+        $second = $this->video('Chien', '08:00:01', 'batch-a');
+        $this->em->flush();
+
+        $name = $this->filename('videos', $second, $second->getOutputFile(), $this->owner);
+        self::assertSame('Mon-Espace_Chien_2026-11-11_2.mp4', $name);
+    }
+
     public function testACreationAnsweredBeforeItIsStoredAlreadyHasItsRank(): void
     {
         // The answer to a generation request is written before the flush.
@@ -262,6 +280,8 @@ final class DownloadNamesRestTest extends TestCase
         $music->setVisibility(Visibility::WORKSPACE);
         $music->setOriginalDates(new DateTimeImmutable('2026-11-11 08:00:00'));
         $this->em->persist($music);
+        $video = $this->video('Chien', '08:00:01');
+        $image = $this->image(['ONE'], 'Affiche', '08:00:02');
         $this->em->flush();
 
         AccessSerializationContext::set($this->owner);
@@ -274,6 +294,10 @@ final class DownloadNamesRestTest extends TestCase
         // The sound is not served by this rule, nor is the music under another type.
         $this->assertNotFound(fn () => $this->get('compositions', $music, $sound, $this->owner));
         $this->assertNotFound(fn () => $this->get('videos', $music, $cover, $this->owner));
+
+        // The new type is a music's only: a video or an image is not served under it.
+        $this->assertNotFound(fn () => $this->get('compositions', $video, $video->getOutputFile(), $this->owner));
+        $this->assertNotFound(fn () => $this->get('compositions', $image, $image->getOutputFile(), $this->owner));
     }
 
     public function testACoverIsRefusedToWhoMayNotReadTheCreationAndUnderAnotherCreation(): void
