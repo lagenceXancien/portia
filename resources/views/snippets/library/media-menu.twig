@@ -42,7 +42,7 @@
                 </button></li>
             </template>
             <template x-if="menu.cover_image?.url && mediaCan(menu, 'download')">
-                <li><a :href="menu.cover_image.url" :download="mediaFilename(menu, menu.cover_image)" target="_blank" rel="noopener" class="menu-item" @click="closeMenu()">
+                <li><a :href="$mediaDownload.href(menu.cover_image)" :download="$mediaDownload.name(menu.cover_image, mediaFilename(menu, menu.cover_image))" target="_blank" rel="noopener" class="menu-item" @click="closeMenu()">
                     <i aria-hidden="true" class="ti ti-photo-down"></i>{{ p__('button', 'Download cover image') }}
                 </a></li>
             </template>
