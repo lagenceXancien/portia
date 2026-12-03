@@ -28,6 +28,7 @@ use Ai\Domain\ValueObjects\Visibility;
 use Ai\Infrastructure\Repositories\DoctrineOrm\LibraryItemRepository;
 use DateTimeImmutable;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Logging\Middleware as LoggingMiddleware;
 use Doctrine\DBAL\Types\Type;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\EntityManagerInterface;
@@ -46,17 +47,22 @@ use File\Domain\ValueObjects\Storage;
 use File\Domain\ValueObjects\Url;
 use File\Domain\ValueObjects\Width;
 use File\Infrastructure\FileService;
+use Laminas\Diactoros\Response;
 use Laminas\Diactoros\ServerRequest;
 use League\Flysystem\Local\LocalFilesystemAdapter;
 use PHPUnit\Framework\TestCase;
 use Presentation\AccessControls\LibraryItemAccessControl;
 use Presentation\Exceptions\NotFoundException;
+use Presentation\Middlewares\UserMiddleware;
 use Presentation\RequestHandlers\Api\Library\DownloadLibraryFileRequestHandler;
 use Presentation\Resources\Api\CompositionResource;
 use Presentation\Resources\Api\ImageResource;
 use Presentation\Resources\Api\VideoResource;
 use Presentation\Security\AccessSerializationContext;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Log\AbstractLogger;
 use Ramsey\Uuid\Doctrine\UuidBinaryType;
 use Shared\Domain\ValueObjects\Id;
 use Shared\Infrastructure\CommandBus\Dispatcher;
@@ -90,6 +96,8 @@ final class DownloadNamesRestTest extends TestCase
     private LibraryItemAccessControl $access;
     private DownloadLibraryFileRequestHandler $handler;
     private BatchRank $batches;
+    /** The SQL sent to the database. */
+    private AbstractLogger $queries;
 
     protected function setUp(): void
     {
@@ -222,6 +230,49 @@ final class DownloadNamesRestTest extends TestCase
 
         $name = $this->filename('videos', $second, $second->getOutputFile(), $this->owner);
         self::assertSame('Mon-Espace_Chien_2026-11-11_2.mp4', $name);
+    }
+
+    public function testTheLookupReadsTheAuthorsCreationsOnly(): void
+    {
+        // Another member of the workspace repeats the mark more than the 64
+        // rows the lookup reads, stored first: the database leaves them out.
+        for ($i = 0; $i < 70; $i++) {
+            $this->video('Chien', '07:00:00', 'batch-a', $this->member);
+        }
+        $this->video('Chien', '08:00:00', 'batch-a');
+        $second = $this->video('Chien', '08:00:01', 'batch-a');
+        $this->em->flush();
+
+        self::assertSame(2, $this->batches->of($second));
+    }
+
+    public function testABatchIsReadOncePerRequestAndAfreshInTheNext(): void
+    {
+        $a = [$this->video('Chien', '08:00:00', 'batch-a'), $this->video('Chien', '08:00:01', 'batch-a'), $this->video('Chien', '08:00:02', 'batch-a')];
+        $b = [$this->video('Chat', '08:00:03', 'batch-b'), $this->video('Chat', '08:00:04', 'batch-b')];
+        // The same mark elsewhere is another lookup: another author, another type, another workspace.
+        [, $elsewhere] = $this->strangerWorkspace();
+        $elsewhere->addUser($this->owner);
+        $mine = new VideoEntity($elsewhere, $this->owner, new Model('test-video-model'));
+        $this->dress($mine, 'Chien', '08:00:05', 'batch-a', $this->videoFile());
+        $others = [$this->video('Chien', '08:00:05', 'batch-a', $this->member), $this->image(['ONE'], 'Chien', '08:00:05', 'batch-a'), $mine];
+        $this->em->flush();
+        $middleware = new UserMiddleware($this->createStub(Dispatcher::class), batches: $this->batches);
+        $ranks = fn (array $items): array => array_map(fn (AbstractLibraryItemEntity $item): ?int => $this->batches->of($item), $items);
+
+        // A list of five videos from two batches: two lookups, the same ranks.
+        self::assertSame([[1, 2, 3, 1, 2], 2], $this->inRequest($middleware, fn () => $ranks([...$a, ...$b])));
+        self::assertSame([[1, 2, 3, 1, 2, 1, 1, 1], 5], $this->inRequest($middleware, fn () => $ranks([...$a, ...$b, ...$others])));
+
+        // Outside a request (a cron run, a worker) every rank reads the database.
+        $before = $this->batchReads();
+        self::assertSame([1, 2, 3, 1, 2], $ranks([...$a, ...$b]));
+        self::assertSame(5, $this->batchReads() - $before);
+
+        // The next request reads afresh: a creation trashed in between leaves its place.
+        $a[1]->trash($this->owner);
+        $this->em->flush();
+        self::assertSame([[1, 2, 1, 2], 2], $this->inRequest($middleware, fn () => $ranks([$a[0], $a[2], ...$b])));
     }
 
     public function testACreationAnsweredBeforeItIsStoredAlreadyHasItsRank(): void
@@ -405,6 +456,35 @@ final class DownloadNamesRestTest extends TestCase
         return $this->handler->handle($request);
     }
 
+    /** @return array{mixed, int} What the work gives, and how many batch lookups it made, within one request. */
+    private function inRequest(UserMiddleware $middleware, callable $work): array
+    {
+        $before = $this->batchReads();
+        $handler = new class ($work) implements RequestHandlerInterface {
+            public mixed $result = null;
+
+            /** @param callable $work */
+            public function __construct(private $work)
+            {
+            }
+
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                $this->result = ($this->work)();
+
+                return new Response();
+            }
+        };
+        $middleware->process(new ServerRequest(), $handler);
+
+        return [$handler->result, $this->batchReads() - $before];
+    }
+
+    private function batchReads(): int
+    {
+        return count(array_filter($this->queries->sql, static fn (string $sql): bool => (bool) preg_match('/request_params LIKE/i', $sql)));
+    }
+
     private function assertNotFound(callable $call): void
     {
         try {
@@ -512,6 +592,18 @@ final class DownloadNamesRestTest extends TestCase
         }
         $config = ORMSetup::createAttributeMetadataConfiguration(paths: [dirname(__DIR__, 3) . '/src'], isDevMode: true);
         $config->setAutoGenerateProxyClasses(ProxyFactory::AUTOGENERATE_EVAL);
+        $this->queries = new class extends AbstractLogger {
+            /** @var list<string> */
+            public array $sql = [];
+
+            public function log($level, string|\Stringable $message, array $context = []): void
+            {
+                if (isset($context['sql'])) {
+                    $this->sql[] = (string) $context['sql'];
+                }
+            }
+        };
+        $config->setMiddlewares([new LoggingMiddleware($this->queries)]);
         $em = new EntityManager(DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true], $config), $config);
         $em->getConnection()->getDatabasePlatform()->registerDoctrineTypeMapping('uuid_binary', 'binary');
         (new SchemaTool($em))->createSchema($em->getMetadataFactory()->getAllMetadata());
