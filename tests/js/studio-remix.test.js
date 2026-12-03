@@ -35,4 +35,10 @@ describe('Remix keeps the settings, not the files', () => {
 
         expect(params).toEqual({ aspect_ratio: '16:9', num_images: 2 });
     });
+
+    // #723: an item an API client made with `video=<url>` stored it; POST /ai/videos now answers 422 to that key.
+    it('drops a raw video key an API client stored', () => {
+        expect(remixParams({ prompt: 'a cat', video: 'https://cdn.test/any.mp4', duration: '5' }))
+            .toEqual({ duration: '5' });
+    });
 });

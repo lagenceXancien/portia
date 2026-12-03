@@ -298,6 +298,58 @@ final class VideoApiSourceVideoTest extends TestCase
     }
 
     /**
+     * The Studio's own rule for which inputs of a card take a source video (video.js isSourceVideoInput) is
+     * checked against this same file in tests/js/video-source-inputs.test.js: a target it sends must be one
+     * the handler accepts. This side keeps the file true to the handler, over every input of every card.
+     */
+    public function testTheSharedFixtureListsExactlyTheVideoInputsTheHandlerAccepts(): void
+    {
+        [$owner, , $workspace] = $this->actors();
+        $source = $this->libraryVideo($workspace, $owner);
+
+        $accepted = [];
+        foreach (self::cards() as $card) {
+            foreach ($card['config']['media_inputs'] ?? [] as $input) {
+                $key = (string) $input['key'];
+                if ($this->handlerAccepts($source, $workspace, $owner, $card['key'], 'media:' . $key)) {
+                    $accepted[$card['key']][] = $key;
+                }
+            }
+        }
+        ksort($accepted);
+
+        $fixture = json_decode(
+            (string) file_get_contents(dirname(__DIR__, 2) . '/Fixtures/video-source-inputs.json'),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+
+        self::assertSame($fixture, $accepted, 'A card changed: update tests/Fixtures/video-source-inputs.json.');
+    }
+
+    private function handlerAccepts(VideoEntity $source, WorkspaceEntity $workspace, UserEntity $user, string $model, string $target): bool
+    {
+        $dispatcher = $this->createMock(Dispatcher::class);
+        $dispatcher->method('dispatch')->willReturnCallback(
+            static fn (GenerateVideoCommand $command): VideoEntity => new VideoEntity($workspace, $user, $command->model)
+        );
+
+        try {
+            $this->handler($dispatcher, $this->repositoryReturning($source))->handle($this->request($workspace, $user, [
+                'model' => $model,
+                'source_video_id' => (string) $source->getId(),
+                'source_video_target' => $target,
+            ]));
+        } catch (UnprocessableEntityException $error) {
+            self::assertSame('source_video_target', $error->param);
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
      * @param array<string,mixed> $payload
      */
     private function refused(
