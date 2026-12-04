@@ -54019,3 +54019,16 @@ msgstr "Projet en cours"
 
 msgid "Preference"
 msgstr "Préférence"
+
+#: /resources/views/templates/admin/settings/mail.twig
+msgctxt "label"
+msgid "Microsoft 365 tenant ID"
+msgstr "ID du locataire Microsoft 365"
+
+#: /resources/views/templates/admin/settings/mail.twig
+msgid "Mail is sent over HTTPS by the Microsoft Graph service app, which needs the Mail.Send application permission."
+msgstr "Les e-mails partent en HTTPS par l'application de service Microsoft Graph, qui doit avoir l'autorisation d'application Mail.Send."
+
+#: /resources/views/templates/admin/settings/mail.twig
+msgid "The sender email below must be a Microsoft 365 mailbox of this tenant."
+msgstr "L'adresse d'envoi ci-dessous doit être une boîte Microsoft 365 de ce locataire."
