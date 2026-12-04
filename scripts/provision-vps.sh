@@ -88,6 +88,8 @@ install_realtime() {
     # Un fichier deja present garde ses droits et son proprietaire : il est refait, vide et a root seul,
     # avant que la cle y soit ecrite.
     install -m 0600 -o root -g root /dev/null /etc/avatawork/centrifugo.env
+    [ "$(stat -c '%U:%G:%a' /etc/avatawork /etc/avatawork/centrifugo.env | tr '\n' ' ')" = 'root:root:755 root:root:600 ' ] \
+        || die "/etc/avatawork ou centrifugo.env n'est pas a root seul : la cle n'est pas ecrite."
     printf 'CENTRIFUGO_HTTP_API_KEY=%s\n' "$key" > /etc/avatawork/centrifugo.env
     /usr/local/bin/centrifugo checkconfig --config /etc/avatawork/centrifugo.json \
         || die "centrifugo.json refuse par Centrifugo : rien n'est demarre."

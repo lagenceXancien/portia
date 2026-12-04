@@ -125,9 +125,9 @@ jamais :
 
 | Écriture | Pourquoi |
 | --- | --- |
-| une espace, une tabulation ou un autre caractère de contrôle, n'importe où dans l'adresse | chaque lecteur le retire ou le remplace à sa façon |
+| une espace, une tabulation ou un autre caractère de contrôle à l'intérieur de l'adresse (ceux du début et de la fin de la ligne sont retirés à la lecture du `.env`) | chaque lecteur le retire ou le remplace à sa façon |
 | le port `0` | ce qui ouvre l'adresse le lit comme le port habituel (80 ou 443), donc pas celui qui a été contrôlé |
-| un `?` ou un `#` dans `REALTIME_API_URL` | l'application ajoute `/publish` ou `/disconnect` à la fin de l'adresse : après un `?` ou un `#`, ce n'est plus un chemin et aucun signal ne partirait |
+| un `?`, un `#` ou une barre oblique inversée dans `REALTIME_API_URL` | l'application ajoute `/publish` ou `/disconnect` à la fin de l'adresse : après un `?` ou un `#`, ce n'est plus un chemin, et une adresse qui contient une barre oblique inversée n'est pas ouverte. Aucun signal ne partirait |
 
 | `REALTIME_STREAM_URL` | `REALTIME_API_URL` | Démarre ? |
 | --- | --- | --- |
@@ -192,7 +192,7 @@ Le script rappelle l'étape 2 en fin de course.
 | --- | --- |
 | Installe Centrifugo 6.10.4 | binaire officiel, somme SHA-256 vérifiée, utilisateur système `centrifugo` |
 | Copie la configuration | `/etc/avatawork/centrifugo.json` : une copie, pour qu'un déploiement ne change jamais la configuration d'un Centrifugo qui tourne |
-| Donne la clé à Centrifugo | `/etc/avatawork/centrifugo.env` (lisible par root seul), recopiée de `REALTIME_API_KEY` du `.env`. Le dossier et le fichier sont rendus à root avant que la clé soit écrite, même s'ils existaient déjà sous un autre propriétaire |
+| Donne la clé à Centrifugo | `/etc/avatawork/centrifugo.env` (lisible par root seul), recopiée de `REALTIME_API_KEY` du `.env`. Le dossier et le fichier sont rendus à root avant que la clé soit écrite, même s'ils existaient déjà sous un autre propriétaire ; le script le contrôle et s'arrête sans écrire la clé si ce n'est pas le cas |
 | Installe deux services | `avatawork-centrifugo.service` et `avatawork-realtime.service` (RoadRunner, utilisateur `www-data`) |
 | Règle Nginx | `POST` seulement, 4 Ko au plus, 10 ouvertures par seconde et par adresse avec une réserve de 200 (au-delà : 429), 4 096 connexions par processus |
 
@@ -207,7 +207,10 @@ passage à faire sur la recette, pas sur la production. Seules les lignes qui
 écrivent la clé ont été lancées à part, en root, dans un conteneur Debian 12 :
 un dossier et un fichier laissés par un autre utilisateur, lisibles par tous,
 reviennent à root (`0755` et `0600`) avant l'écriture, et cet utilisateur ne
-lit plus la clé.
+lit plus la clé. Le contrôle qui précède l'écriture y a tourné aussi : quand le
+dossier ou le fichier ne revient pas à root seul, le script s'arrête et la clé
+n'est pas écrite. Ce contrôle n'a pas de test automatique, et il n'a pas tourné
+sur Ubuntu.
 
 ## 6. À chaque déploiement
 
@@ -284,12 +287,20 @@ et si les workers répondent.
 
 La base absente ou débordée est un choix : une panne de base ne coupe pas tous
 les abonnés. Y donnent droit les réponses de MySQL qui disent qu'il n'est pas
-là : trop de connexions (1040, et 1203 quand c'est la limite de notre compte),
-arrêt en cours (1053), injoignable (2002, 2003, 2005), connexion perdue (2006,
-2013, 4031). Une base qui est là et refuse (mauvais mot de passe, droit
-manquant, table absente, machine bloquée après trop d'erreurs — 1129 —, limite
-de ressources du compte atteinte — 1226, qui peut durer une heure) n'y donne
-pas droit : elle refuserait de la même façon à chaque question.
+là : trop de connexions (1040 pour le serveur entier, 1203 quand notre compte
+dépasse la limite par compte réglée pour tout le serveur), arrêt en cours
+(1053), injoignable (2002, 2003, 2005), connexion perdue (2006, 2013, 4031).
+Une base qui est là et refuse (mauvais mot de passe, droit manquant, table
+absente, machine bloquée après trop d'erreurs — 1129 —, limite propre à notre
+compte atteinte — 1226) n'y donne pas droit : elle refuserait de la même façon
+à chaque question.
+
+Le 1226 couvre deux cas que MySQL ne distingue que par son message (mesuré sur
+MySQL 8.4, pas sur MariaDB) : la limite de connexions simultanées donnée à
+notre compte lui-même, et sa limite par heure. Le second peut durer une heure,
+d'où le choix de couper. Conséquence : si le compte de l'application reçoit un
+jour sa propre limite de connexions simultanées, l'atteindre coupera les
+abonnés au lieu de leur donner le délai court.
 
 Ce qu'un abonné révoqué reçoit pendant ces délais se limite à des signaux sans
 contenu ; c'est à l'API de lui refuser le reste, d'où la règle : aucune donnée

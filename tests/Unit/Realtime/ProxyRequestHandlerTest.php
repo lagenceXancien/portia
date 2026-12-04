@@ -282,8 +282,11 @@ final class ProxyRequestHandlerTest extends TestCase
         yield 'table not found' => [1146];
         yield 'query not understood' => [1064];
         yield 'lock not obtained' => [1205];
+        yield 'no right on the database' => [1044];
+        yield 'our host is not allowed' => [1130];
         yield 'our host is blocked' => [1129];
-        yield 'our account spent its allowance' => [1226];
+        // Its own limit of connections at a time, or per hour: MySQL gives both the same number.
+        yield 'our account reached a limit of its own' => [1226];
         yield 'encryption refused' => [2026];
         yield 'an error without a number' => [0];
     }
@@ -321,6 +324,28 @@ final class ProxyRequestHandlerTest extends TestCase
             ],
         ];
         self::assertSame([$line('connect'), $line('refresh')], $this->logs);
+    }
+
+    public function testADatabaseErrorIsWrittenDownByItsNameNeverByTheQueryItQuotes(): void
+    {
+        $failure = $this->asDoctrineReads(2002);
+        $this->devices->failsWith = $failure;
+
+        $this->handler->handle($this->refresh('device:pc-42'), self::NOW);
+
+        self::assertStringContainsString('pc-42', $failure->getMessage(), 'The error does quote the query.');
+        self::assertSame(
+            [[
+                'level' => 'error',
+                'message' => 'Realtime: the application could not answer the event server.',
+                'context' => [
+                    'question' => 'refresh',
+                    'failure' => 'Doctrine\DBAL\Exception\ConnectionException',
+                    'at' => 'ExceptionConverter.php:' . $failure->getLine(),
+                ],
+            ]],
+            $this->logs,
+        );
     }
 
     public function testNothingReadForOneQuestionIsKeptForTheNext(): void

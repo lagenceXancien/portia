@@ -47,9 +47,10 @@ final class RealtimeConfigurationGuard
             self::refuse('REALTIME_API_URL must be an internal address, not the one subscribers connect to.');
         }
 
-        // The method called is added at the end of this address: after a "?" or a "#" it is no longer a path.
-        if (strpbrk($apiUrl, '?#') !== false) {
-            self::refuse('REALTIME_API_URL must end with its path, without a query or a fragment.');
+        // The method called is added at the end of this address: after a "?" or a "#" it is no longer a
+        // path, and what opens the address refuses a backslash.
+        if (strpbrk($apiUrl, '?#\\') !== false) {
+            self::refuse('REALTIME_API_URL must end with its path, without a query, a fragment or a backslash.');
         }
     }
 

@@ -118,19 +118,20 @@ final class CentrifugoSignalTest extends TestCase
         self::assertFalse($rung, 'The caller is told the event server did not take the ring.');
         self::assertFalse($disconnected, 'The caller is told the subscriber may still be connected.');
         self::assertCount(2, $this->calls);
-        self::assertSame(['warning', 'warning'], array_column($this->logs, 'level'));
-        self::assertSame(['publish', 'disconnect'], array_column(array_column($this->logs, 'context'), 'method'));
-        // Both calls met the failure the case is about, not a leftover of the first one.
-        foreach ($this->logs as $line) {
-            self::assertSame($failure, $line['context']['failure'] ?? 'code ' . $line['context']['code']);
-            self::assertSame(
-                isset($line['context']['code'])
-                    ? 'Realtime: the event server refused a signal.'
-                    : 'Realtime: the event server did not take a signal.',
-                $line['message'],
-            );
-        }
-        self::assertStringNotContainsString(self::KEY, json_encode($this->logs, JSON_THROW_ON_ERROR));
+        // Both calls met the failure the case is about, not a leftover of the first one; and nothing
+        // else is written down: what a failure says may quote the address or the key.
+        $line = static fn (string $method): array => str_starts_with($failure, 'code ')
+            ? [
+                'level' => 'warning',
+                'message' => 'Realtime: the event server refused a signal.',
+                'context' => ['method' => $method, 'code' => (int) substr($failure, 5)],
+            ]
+            : [
+                'level' => 'warning',
+                'message' => 'Realtime: the event server did not take a signal.',
+                'context' => ['method' => $method, 'failure' => $failure],
+            ];
+        self::assertSame([$line('publish'), $line('disconnect')], $this->logs);
     }
 
     /** @return iterable<string, array{Closure(): MockResponse, string}> */

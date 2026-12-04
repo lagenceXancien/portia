@@ -135,24 +135,56 @@ final class RealtimeConfigurationGuardTest extends TestCase
             "https://app.example.test\t.elsewhere.test/connection/uni_sse",
             'REALTIME_STREAM_URL',
         ];
+        yield 'server API, a carriage return after the host' => [
+            "http://app.example.test\r:3701/api",
+            self::STREAM,
+            'REALTIME_API_URL',
+        ];
+        yield 'server API, the first control character' => [
+            "http://app.example.test\x01:3701/api",
+            self::STREAM,
+            'REALTIME_API_URL',
+        ];
+        yield 'server API, the last control character' => [
+            "http://app.example.test\x1f:3701/api",
+            self::STREAM,
+            'REALTIME_API_URL',
+        ];
+        yield 'server API, a space in the path' => ['http://127.0.0.1:3701/a pi', self::STREAM, 'REALTIME_API_URL'];
+        yield 'public address, a tab in the path' => [
+            self::API,
+            "https://app.example.test/connection/uni\t_sse",
+            'REALTIME_STREAM_URL',
+        ];
     }
 
     /** @dataProvider apiUrlsThatDoNotEndWithTheirPath */
-    public function testTheServerApiAddressEndsWithItsPathSinceTheMethodIsAddedAfterIt(string $apiUrl): void
-    {
+    public function testTheServerApiAddressEndsWithItsPathSinceTheMethodIsAddedAfterIt(
+        string $apiUrl,
+        string $streamUrl = self::STREAM,
+    ): void {
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('REALTIME_API_URL must end with its path, without a query or a fragment');
+        $this->expectExceptionMessage(
+            'REALTIME_API_URL must end with its path, without a query, a fragment or a backslash',
+        );
 
-        RealtimeConfigurationGuard::assertSafe(true, $apiUrl, self::KEY, self::STREAM, self::JWT);
+        RealtimeConfigurationGuard::assertSafe(true, $apiUrl, self::KEY, $streamUrl, self::JWT);
     }
 
-    /** @return iterable<string, array{string}> */
+    /** @return iterable<string, list<string>> */
     public static function apiUrlsThatDoNotEndWithTheirPath(): iterable
     {
         yield 'a query' => ['http://127.0.0.1:3701/api?x=1'];
         yield 'a fragment' => ['http://127.0.0.1:3701/api#frag'];
         yield 'a query that looks like credentials' => ['http://127.0.0.1:3701?@app.example.test/api'];
         yield 'a fragment that looks like credentials' => ['http://127.0.0.1:3701#@app.example.test/api'];
+        yield 'an empty query' => ['http://127.0.0.1:3701/api?'];
+        yield 'an empty fragment' => ['http://127.0.0.1:3701/api#'];
+        yield 'a backslash in the path' => ['http://127.0.0.1:3701/api\\x'];
+        yield "a query, on a developer's machine" => [
+            'http://centrifugo:3701/api?x=1',
+            'http://localhost:8000/connection/uni_sse',
+        ];
     }
 
     public function testThePublicAddressMayCarryAQuery(): void
