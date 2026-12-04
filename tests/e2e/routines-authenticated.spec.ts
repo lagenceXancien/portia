@@ -49,7 +49,8 @@ test.describe('Routines', () => {
 
     // « Nouvelle routine » opens the Agent routine's form at once (the Veille went on 16/11), laid out as Claude's.
     await page.getByRole('tab', { name: 'Les vôtres' }).click();
-    await page.locator('button:visible', { hasText: 'Nouvelle routine' }).first().click();
+    await expect(page.locator('[data-state="empty"], [data-state="loaded"]').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Nouvelle routine' }).click();
     await expect(page.locator('#routine-name')).toBeVisible();
     await expect(page.locator('#routine-task')).toBeVisible();
     await expect(page.getByRole('radio', { name: 'En semaine' })).toHaveAttribute('aria-checked', 'true');

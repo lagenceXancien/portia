@@ -10,7 +10,8 @@ test('The routine form offers every month and every quarter, with the day, and s
   await page.request.put('/api/account', { headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf }, data: { language: 'fr-FR' } });
   await page.reload();
 
-  await page.locator('button:visible', { hasText: 'Nouvelle routine' }).first().click();
+  await expect(page.locator('[data-state="empty"], [data-state="loaded"]').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Nouvelle routine' }).click();
   await page.getByRole('radio', { name: 'Chaque mois' }).click();
   await page.locator('#routine-month-day').selectOption('5', { force: true });
   await expect(page.getByText('Le 5 de chaque mois à 09:00')).toBeVisible();
