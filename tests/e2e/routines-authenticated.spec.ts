@@ -49,10 +49,10 @@ test.describe('Routines', () => {
 
     // « Nouvelle routine » opens the Agent routine's form at once (the Veille went on 16/11), laid out as Claude's.
     await page.getByRole('tab', { name: 'Les vôtres' }).click();
-    await page.getByRole('button', { name: 'Nouvelle routine' }).click();
+    await page.locator('button:visible', { hasText: 'Nouvelle routine' }).first().click();
     await expect(page.locator('#routine-name')).toBeVisible();
     await expect(page.locator('#routine-task')).toBeVisible();
-    await expect(page.locator('#routine-every')).toHaveValue('weekdays');
+    await expect(page.getByRole('radio', { name: 'En semaine' })).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByText('En semaine à 09:00')).toBeVisible();
     // Connecteurs comes first, as on Claude's form; the bench has no Agent, so none is offered.
     await expect(page.getByRole('tab', { name: /Connecteurs/ })).toHaveAttribute('aria-selected', 'true');
@@ -66,8 +66,8 @@ test.describe('Routines', () => {
     await page.getByRole('button', { name: 'Lancer aussi quand…' }).click();
     await page.getByRole('button', { name: 'Avancé' }).click();
     await expect(page.getByRole('button', { name: /Appeler via l’API/ })).toBeEnabled();
-    await page.locator('#routine-every').selectOption('once');
-    await expect(page.locator('input#routine-date')).toBeVisible();
+    await page.getByRole('radio', { name: 'Une seule fois' }).click();
+    await expect(page.locator('#routine-date')).toBeVisible();
     await page.screenshot({ path: 'test-results/routines/form.png', fullPage: true });
     await page.getByRole('button', { name: 'Annuler' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Routines' })).toBeVisible();

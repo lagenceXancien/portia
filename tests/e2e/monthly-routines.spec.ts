@@ -10,8 +10,8 @@ test('The routine form offers every month and every quarter, with the day, and s
   await page.request.put('/api/account', { headers: { Origin: baseURL ?? '', 'X-CSRF-Token': csrf }, data: { language: 'fr-FR' } });
   await page.reload();
 
-  await page.getByRole('button', { name: 'Nouvelle routine' }).click();
-  await page.locator('#routine-every').selectOption('month', { force: true });
+  await page.locator('button:visible', { hasText: 'Nouvelle routine' }).first().click();
+  await page.getByRole('radio', { name: 'Chaque mois' }).click();
   await page.locator('#routine-month-day').selectOption('5', { force: true });
   await expect(page.getByText('Le 5 de chaque mois à 09:00')).toBeVisible();
   await page.screenshot({ path: 'test-results/monthly-routines/1-chaque-mois.png' });
@@ -19,7 +19,7 @@ test('The routine form offers every month and every quarter, with the day, and s
   await page.locator('#routine-month-day').selectOption({ label: 'Dernier jour' }, { force: true });
   await expect(page.getByText('Le dernier jour de chaque mois à 09:00')).toBeVisible();
 
-  await page.locator('#routine-every').selectOption('quarter', { force: true });
+  await page.getByRole('radio', { name: 'Chaque trimestre' }).click();
   await expect(page.getByText('Le dernier jour de chaque trimestre (mars, juin, septembre, décembre) à 09:00')).toBeVisible();
   await page.locator('#routine-month-day').selectOption('5', { force: true });
   await expect(page.getByText('Le 5 janvier, avril, juillet et octobre à 09:00')).toBeVisible();

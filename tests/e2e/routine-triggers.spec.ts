@@ -13,7 +13,7 @@ test('A routine can start on a transcript, the client’s answer, a task done or
   const client = await (await page.request.post('/api/work-folders', { headers, data: { name: `Client déclencheurs ${stamp}`, type: 'project' } })).json();
   await page.reload();
 
-  await page.getByRole('button', { name: 'Nouvelle routine' }).click();
+  await page.locator('button:visible', { hasText: 'Nouvelle routine' }).first().click();
   await page.getByRole('tab', { name: 'Budget' }).click();
 
   // Without a folder, every folder event waits for one.
