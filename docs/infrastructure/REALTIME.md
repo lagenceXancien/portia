@@ -218,9 +218,14 @@ Centrifugo, à une heure choisie : c'est voulu.
 **À confirmer avec Yves.** Le déploiement automatique (`.github/workflows/deploy-vps.yml`)
 lance `/usr/local/bin/deploy-portia-vps.sh`, un script qui n'est pas dans le
 dépôt. Tant qu'il ne redémarre pas `avatawork-realtime.service`, seul le filet
-des 10 minutes joue. Ce qui se trouve devant le VPS de production (Nginx seul,
-ou un autre relais) n'est pas non plus lisible depuis le dépôt : un relais qui
-met les réponses en tampon ou coupe les connexions longues casserait le flux.
+des 10 minutes joue.
+
+Devant la production, c'est Nginx (confirmé le 04/12/2026) : la route du § 5
+s'y applique donc telle quelle. Reste à lire sur la machine que le site Nginx
+de production contient bien la ligne `include /etc/nginx/avatawork.d/*.conf;`
+(`provision-vps.sh --realtime` le dit à la fin), et que rien d'autre placé
+devant Nginx ne met les réponses en tampon ni ne coupe les connexions longues :
+cela casserait le flux.
 
 ## 7. Ce que tout abonné doit respecter
 
