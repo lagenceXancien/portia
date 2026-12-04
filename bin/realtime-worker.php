@@ -3,7 +3,7 @@
 
 declare(strict_types=1);
 
-use Realtime\Infrastructure\Centrifugo\ProxyRequestHandler;
+use Realtime\Infrastructure\Centrifugo\ProxyWorker;
 use RoadRunner\Centrifugo\CentrifugoWorker;
 use RoadRunner\Centrifugo\Request\RequestFactory;
 use Spiral\RoadRunner\Worker;
@@ -15,15 +15,5 @@ ini_set('display_errors', 'stderr');
 
 $container = require dirname(__DIR__) . '/bootstrap/app.php';
 
-/** @var ProxyRequestHandler $handler */
-$handler = $container->get(ProxyRequestHandler::class);
-
 $worker = Worker::create();
-$centrifugo = new CentrifugoWorker($worker, new RequestFactory($worker));
-
-while ($request = $centrifugo->waitRequest()) {
-    if (!$handler->handle($request, time())) {
-        // RoadRunner replaces a worker that leaves.
-        break;
-    }
-}
+$container->get(ProxyWorker::class)->serve(new CentrifugoWorker($worker, new RequestFactory($worker)));

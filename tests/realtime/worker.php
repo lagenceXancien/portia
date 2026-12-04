@@ -14,7 +14,7 @@ use Realtime\Application\ConnectionAuthenticatorInterface;
 use Realtime\Application\Grant;
 use Realtime\Domain\Channel;
 use Realtime\Domain\ChannelNamespace;
-use Realtime\Infrastructure\Centrifugo\ProxyRequestHandler;
+use Realtime\Infrastructure\Centrifugo\ProxyWorker;
 use RoadRunner\Centrifugo\CentrifugoWorker;
 use RoadRunner\Centrifugo\Request\RequestFactory;
 use Shared\Infrastructure\Collections\ServiceCollectionInterface;
@@ -53,14 +53,5 @@ $container->get(ServiceCollectionInterface::class)->add(
     ConnectionAuthenticatorInterface::class,
 );
 
-/** @var ProxyRequestHandler $handler */
-$handler = $container->get(ProxyRequestHandler::class);
-
 $worker = Worker::create();
-$centrifugo = new CentrifugoWorker($worker, new RequestFactory($worker));
-
-while ($request = $centrifugo->waitRequest()) {
-    if (!$handler->handle($request, time())) {
-        break;
-    }
-}
+$container->get(ProxyWorker::class)->serve(new CentrifugoWorker($worker, new RequestFactory($worker)));

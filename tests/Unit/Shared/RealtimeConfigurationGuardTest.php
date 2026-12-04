@@ -105,18 +105,63 @@ final class RealtimeConfigurationGuardTest extends TestCase
         yield 'same origin' => ['https://app.example.test/api'];
         yield 'same origin, port written' => ['https://app.example.test:443/api'];
         yield 'same origin, other case' => ['https://APP.example.test/api'];
+        // The key would travel in clear to the public interface.
+        yield 'same public host, another port' => ['http://app.example.test:3701/api'];
+        yield 'same public host, another port, encrypted' => ['https://app.example.test:3701/api'];
     }
 
-    public function testTheSameHostOnAnotherPortIsAnInternalAddress(): void
+    /** @dataProvider developerMachines */
+    public function testOnADevelopersMachineTheServerApiIsTheSameHostOnAnotherPort(string $host): void
     {
         RealtimeConfigurationGuard::assertSafe(
             true,
-            'http://localhost:3701/api',
+            'http://' . $host . ':3701/api',
             self::KEY,
-            'http://localhost:8000/connection/uni_sse',
+            'http://' . $host . ':8000/connection/uni_sse',
             self::JWT,
         );
-
         self::addToAssertionCount(1);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('REALTIME_API_URL must be an internal address');
+
+        RealtimeConfigurationGuard::assertSafe(
+            true,
+            'http://' . $host . ':8000/api',
+            self::KEY,
+            'http://' . $host . ':8000/connection/uni_sse',
+            self::JWT,
+        );
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function developerMachines(): iterable
+    {
+        yield 'by name' => ['localhost'];
+        yield 'IPv4' => ['127.0.0.1'];
+        yield 'IPv6' => ['[::1]'];
+    }
+
+    /** @dataProvider namesThatOnlyLookLocal */
+    public function testAPublicNameThatLooksLikeThisMachineStillNeedsEncryption(string $host): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('REALTIME_STREAM_URL must use https');
+
+        RealtimeConfigurationGuard::assertSafe(
+            true,
+            self::API,
+            self::KEY,
+            'http://' . $host . '/connection/uni_sse',
+            self::JWT,
+        );
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function namesThatOnlyLookLocal(): iterable
+    {
+        yield 'localhost as a subdomain' => ['localhost.example.test'];
+        yield 'localhost as a suffix' => ['notlocalhost'];
+        yield 'an address that starts like the loopback' => ['127.0.0.1.example.test'];
     }
 }

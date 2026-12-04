@@ -22,6 +22,9 @@ final class RealtimeTokenAuthenticator implements ConnectionAuthenticatorInterfa
     /** @var list<string> */
     public array $asked = [];
 
+    /** @var list<Channel> What everyone it lets in hears besides their own channel. */
+    public array $alsoHeard = [];
+
     /** @param array<string, string> $tokens Token => identifier */
     public function __construct(private array $tokens, private ChannelNamespace $namespace)
     {
@@ -29,26 +32,27 @@ final class RealtimeTokenAuthenticator implements ConnectionAuthenticatorInterfa
 
     public function authenticate(ConnectionAttempt $attempt): ?Grant
     {
-        $this->fail();
+        $this->fail((string) $attempt->bearerToken());
         $identifier = $this->tokens[$attempt->bearerToken() ?? ''] ?? null;
 
         return $identifier === null
             ? null
-            : new Grant($identifier, new Channel($this->namespace, $identifier));
+            : new Grant($identifier, new Channel($this->namespace, $identifier), ...$this->alsoHeard);
     }
 
     public function mayContinue(string $identifier): bool
     {
-        $this->fail();
+        $this->fail($identifier);
         $this->asked[] = $identifier;
 
         return in_array($identifier, $this->tokens, true) && !in_array($identifier, $this->revoked, true);
     }
 
-    private function fail(): void
+    /** Fails the way a database does: its message quotes what was looked for. */
+    private function fail(string $lookedFor): void
     {
         if ($this->broken) {
-            throw new RuntimeException('SQLSTATE[HY000] [2002] Connection refused');
+            throw new RuntimeException("SQLSTATE[HY000] [2002] Connection refused (WHERE t = '$lookedFor')");
         }
     }
 }

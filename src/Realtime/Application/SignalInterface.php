@@ -20,8 +20,13 @@ use Realtime\Domain\Subject;
  */
 interface SignalInterface
 {
-    public function ring(Channel $channel, SignalKind $kind): void;
+    /** False when the event server did not take the signal: it is not sent again. */
+    public function ring(Channel $channel, SignalKind $kind): bool;
 
-    /** Closes every connection of the subscriber, which is told not to come back with the same credentials. */
-    public function disconnect(Subject $subject): void;
+    /**
+     * Closes every connection of the subscriber, which is told not to come back with the same credentials.
+     * False when the event server did not take it: the connections then last until they are next asked
+     * about (ConnectionProxy::TTL), unless the caller tries again.
+     */
+    public function disconnect(Subject $subject): bool;
 }

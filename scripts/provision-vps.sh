@@ -63,13 +63,16 @@ install_units() {
 install_realtime() {
     [[ -d "$ROOT/deploy/realtime" ]] || die "Code absent de $ROOT : deployez d'abord, puis relancez avec --realtime."
     [[ "$(dpkg --print-architecture)" == amd64 ]] || die "Le binaire Centrifugo epingle ici est celui d'amd64."
-    local key tmp
+    [[ -f "$ROOT/.env" ]] || die "$ROOT/.env absent : creez-le depuis .env.example, puis relancez avec --realtime."
+    local key tmp installed
     # The key lives in the application's .env only; Centrifugo receives a copy.
     key="$(sed -n 's/^REALTIME_API_KEY=//p' "$ROOT/.env" | tail -n 1 | tr -d "'\"\r")"
     (( ${#key} >= 32 )) || die "REALTIME_API_KEY absent ou trop court dans $ROOT/.env (php scripts/generate-env-secrets.php en donne un)."
 
     step "Centrifugo $CENTRIFUGO_VERSION"
-    if ! /usr/local/bin/centrifugo version 2>/dev/null | grep -q "v$CENTRIFUGO_VERSION "; then
+    # Read whole before it is compared: a reader that stops early would fail the pipe.
+    installed="$(/usr/local/bin/centrifugo version 2>/dev/null || true)"
+    if [[ "$installed" != *"v$CENTRIFUGO_VERSION "* ]]; then
         tmp="$(mktemp -d)"
         curl -fsSL "https://github.com/centrifugal/centrifugo/releases/download/v$CENTRIFUGO_VERSION/centrifugo_${CENTRIFUGO_VERSION}_linux_amd64.tar.gz" -o "$tmp/centrifugo.tar.gz"
         echo "$CENTRIFUGO_SHA256  $tmp/centrifugo.tar.gz" | sha256sum -c --quiet - \
@@ -123,6 +126,8 @@ Serveur d'evenements installe.
 2. Dans $ROOT/.env : REALTIME_API_URL=http://127.0.0.1:3701/api,
    REALTIME_STREAM_URL=https://<domaine>/connection/uni_sse, puis REALTIME_ENABLED=true
    (tant qu'il est a false, rien n'est envoye et personne ne se connecte).
+   REALTIME_WORKERS et REALTIME_PROXY_ADDRESS ne sont pas lus dans ce .env : pour
+   les changer, ecrivez-les dans /etc/avatawork/realtime.env puis redemarrez le service.
 
 3. Apres chaque deploiement : systemctl restart avatawork-realtime.service
    Jamais avatawork-centrifugo.service : le redemarrer coupe tous les abonnes. Il ne

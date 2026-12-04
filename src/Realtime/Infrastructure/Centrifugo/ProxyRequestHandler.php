@@ -116,10 +116,11 @@ final class ProxyRequestHandler
 
     private function failed(string $question, Throwable $failure): void
     {
+        // Never the message: a database error quotes the query, and the query may hold the token.
         $this->logger->error('Realtime: the application could not answer the event server.', [
             'question' => $question,
             'failure' => $failure::class,
-            'message' => $failure->getMessage(),
+            'at' => basename($failure->getFile()) . ':' . $failure->getLine(),
         ]);
     }
 }

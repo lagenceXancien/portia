@@ -47,6 +47,9 @@ services:
       # REALTIME_ENABLED is off.
       REALTIME_API_URL: "http://centrifugo:3701/api"
       REALTIME_PROXY_ADDRESS: "tcp://0.0.0.0:3702"
+    networks:
+      - default
+      - realtime
     volumes:
       - avatawork_var:/var/www/html/var
       - avatawork_uploads:/var/www/html/public/uploads
@@ -63,7 +66,11 @@ services:
     profiles: ["realtime"]
     restart: unless-stopped
     # No "ports" entry on purpose: subscribers come through the application's
-    # Nginx, and the API is for the application only.
+    # Nginx, and the API is for the application only. Its metrics and its
+    # health page answer without a key, so no other container shares its
+    # network.
+    networks:
+      - realtime
     entrypoint:
       - /bin/sh
       - -c
@@ -104,6 +111,10 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
+
+networks:
+  # The application and Centrifugo only.
+  realtime:
 
 volumes:
   avatawork_var:

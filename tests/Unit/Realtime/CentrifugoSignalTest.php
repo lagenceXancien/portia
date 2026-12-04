@@ -80,14 +80,24 @@ final class CentrifugoSignalTest extends TestCase
         );
     }
 
+    public function testTheCallerIsToldWhenTheEventServerTookTheSignal(): void
+    {
+        $signal = $this->signal(new MockResponse('{"result":{}}'));
+
+        self::assertTrue($signal->ring(new Channel(ChannelNamespace::Device, 'pc-42'), SignalKind::Jobs));
+        self::assertTrue($signal->disconnect(new Subject('device', 'pc-42')));
+    }
+
     /** @dataProvider failures */
     public function testAnEventServerThatFailsNeverBreaksTheCallerAndLeavesATrace(MockResponse $response): void
     {
         $signal = $this->signal($response);
 
-        $signal->ring(new Channel(ChannelNamespace::Device, 'pc-42'), SignalKind::Jobs);
-        $signal->disconnect(new Subject('device', 'pc-42'));
+        $rung = $signal->ring(new Channel(ChannelNamespace::Device, 'pc-42'), SignalKind::Jobs);
+        $disconnected = $signal->disconnect(new Subject('device', 'pc-42'));
 
+        self::assertFalse($rung, 'The caller is told the event server did not take the ring.');
+        self::assertFalse($disconnected, 'The caller is told the subscriber may still be connected.');
         self::assertCount(2, $this->calls);
         self::assertCount(2, $this->logs);
         self::assertSame(['warning', 'warning'], array_column($this->logs, 'level'));

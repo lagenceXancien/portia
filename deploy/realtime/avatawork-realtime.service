@@ -8,7 +8,9 @@ Type=simple
 User=www-data
 Group=www-data
 WorkingDirectory=/var/www/avatawork
-EnvironmentFile=/var/www/avatawork/.env
+# The application reads its own .env, the way it does under PHP-FPM: systemd
+# does not parse it. This optional file only holds what RoadRunner itself
+# reads (REALTIME_PROXY_ADDRESS, REALTIME_WORKERS).
 EnvironmentFile=-/etc/avatawork/realtime.env
 ExecStart=/usr/local/bin/rr serve -w /var/www/avatawork -c deploy/realtime/roadrunner.yaml
 Restart=on-failure

@@ -36,12 +36,15 @@ final class RealtimeConfigurationGuard
         }
 
         $stream = self::origin($streamUrl, 'REALTIME_STREAM_URL');
-        if ($stream['scheme'] !== 'https' && !in_array($stream['host'], self::LOOPBACK_HOSTS, true)) {
+        $onThisMachine = in_array($stream['host'], self::LOOPBACK_HOSTS, true);
+        if ($stream['scheme'] !== 'https' && !$onThisMachine) {
             self::refuse('REALTIME_STREAM_URL must use https.');
         }
 
+        // A public name leads to the public interface on every port: only a machine that is its own
+        // public address may reach the server API under the name subscribers use, on another port.
         $api = self::origin($apiUrl, 'REALTIME_API_URL');
-        if ($api['host'] === $stream['host'] && $api['port'] === $stream['port']) {
+        if ($api['host'] === $stream['host'] && (!$onThisMachine || $api['port'] === $stream['port'])) {
             self::refuse('REALTIME_API_URL must be an internal address, not the one subscribers connect to.');
         }
     }

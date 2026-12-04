@@ -3,7 +3,8 @@ server:
   command: "php bin/realtime-worker.php"
   relay: pipes
 # Centrifugo asks this address who may connect and who may stay connected.
-# Read from the process environment (EnvironmentFile of the systemd unit).
+# Read from the environment of the process, not from .env: the Compose file
+# sets it for Docker, /etc/avatawork/realtime.env for the systemd unit.
 centrifuge:
   proxy_address: ${REALTIME_PROXY_ADDRESS:-tcp://127.0.0.1:3702}
   pool:

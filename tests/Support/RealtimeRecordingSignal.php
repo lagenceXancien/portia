@@ -15,13 +15,20 @@ final class RealtimeRecordingSignal implements SignalInterface
     /** @var list<string> */
     public array $sent = [];
 
-    public function ring(Channel $channel, SignalKind $kind): void
+    /** False: an event server that takes nothing. */
+    public bool $taken = true;
+
+    public function ring(Channel $channel, SignalKind $kind): bool
     {
         $this->sent[] = 'ring ' . $channel->name() . ' ' . $kind->value;
+
+        return $this->taken;
     }
 
-    public function disconnect(Subject $subject): void
+    public function disconnect(Subject $subject): bool
     {
         $this->sent[] = 'disconnect ' . $subject->user();
+
+        return $this->taken;
     }
 }

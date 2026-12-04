@@ -22,6 +22,13 @@ final class ChannelTest extends TestCase
         self::assertSame('mission:m_42', (new Channel(ChannelNamespace::Mission, 'm_42'))->name());
     }
 
+    public function testAnIdentifierIsKeptAsWrittenTwoKeysThatDifferByCaseAreTwoThings(): void
+    {
+        self::assertSame('device:Pc-42_A', (new Channel(ChannelNamespace::Device, 'Pc-42_A'))->name());
+        self::assertSame('device:Pc-42_A', (new Subject('device', 'Pc-42_A'))->user());
+        self::assertSame('Pc-42_A', (new Grant('Pc-42_A'))->identifier);
+    }
+
     public function testASubscriberIsNamedByItsKindSoTwoKindsNeverCollide(): void
     {
         self::assertSame('device:42', (new Subject('device', '42'))->user());

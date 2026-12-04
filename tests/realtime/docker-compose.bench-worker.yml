@@ -15,6 +15,11 @@ services:
     entrypoint: ["node", "load.mjs"]
     environment:
       REALTIME_API_KEY: "${REALTIME_API_KEY:-}"
+    # It rings through Centrifugo's API itself, which only the application
+    # reaches otherwise.
+    networks:
+      - default
+      - realtime
     volumes:
       - ./tests/realtime:/bench:ro
     ulimits:

@@ -262,6 +262,23 @@ En production :
 - protéger l'origine pour qu'elle ne soit pas accessible en contournant le proxy ;
 - renseigner `TRUSTED_PROXY_IPS` avec le proxy réel.
 
+### 10.1 Serveur d'événements
+
+Éteint par défaut (`REALTIME_ENABLED`). Allumé, il ajoute une surface décrite
+dans [REALTIME.md](../infrastructure/REALTIME.md) :
+
+| Surface | Règle |
+| --- | --- |
+| `POST /connection/uni_sse` (public, derrière Nginx) | l'application décide de chaque connexion et de ses canaux ; aucun jeton Centrifugo, aucun canal choisi par l'abonné |
+| API de Centrifugo (port interne 3701) | jamais routée de l'extérieur ; clé `REALTIME_API_KEY`, distincte de `JWT_TOKEN`, 32 caractères au moins ; santé et métriques y répondent sans clé |
+| Port de RoadRunner (3702) | jamais publié ; boucle locale sur le VPS |
+| Contenu d'un signal | aucune donnée : seulement la nature de ce qui a changé |
+| Limite d'ouvertures | 10 par seconde et par adresse dans le Nginx du VPS seulement ; avec Docker, à poser dans le relais placé devant |
+| Journaux | ni jeton ni message d'exception : la classe de l'erreur et l'endroit où elle s'est produite |
+
+Un changement de droits d'un abonné doit appeler `SignalInterface::disconnect()` :
+les canaux d'une connexion sont fixés à son ouverture.
+
 ## 11. Uploads et documents
 
 La politique d'upload vérifie taille, extension, MIME détecté et signatures. Les archives Office sont inspectées avec des plafonds contre les zip bombs, observés à environ 10 000 entrées et 100 Mo décompressés. Les SVG venant de fournisseurs sont assainis.

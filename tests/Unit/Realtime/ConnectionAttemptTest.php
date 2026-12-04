@@ -42,11 +42,20 @@ final class ConnectionAttemptTest extends TestCase
         yield 'no header' => [[]];
         yield 'no value' => [['authorization' => []]];
         yield 'another scheme' => [['authorization' => ['Basic abc']]];
+        yield 'a scheme that only ends like Bearer' => [['authorization' => ['XBearer abc']]];
         yield 'empty token' => [['authorization' => ['Bearer ']]];
         yield 'two tokens' => [['authorization' => ['Bearer abc def']]];
         yield 'line break' => [['authorization' => ["Bearer abc\n"]]];
         yield 'too long' => [['authorization' => ['Bearer ' . str_repeat('a', 513)]]];
         yield 'not text' => [['authorization' => [['Bearer abc']]]];
+    }
+
+    public function testOfSeveralValuesOfAHeaderOnlyTheFirstIsRead(): void
+    {
+        $attempt = new ConnectionAttempt(['authorization' => ['Bearer first', 'Bearer second']]);
+
+        self::assertSame('first', $attempt->bearerToken());
+        self::assertNull((new ConnectionAttempt(['authorization' => ['Basic abc', 'Bearer second']]))->bearerToken());
     }
 
     public function testATokenOf512CharactersIsRead(): void

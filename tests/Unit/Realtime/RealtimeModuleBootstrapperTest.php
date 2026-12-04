@@ -14,6 +14,7 @@ use Realtime\Application\SignalInterface;
 use Realtime\Domain\Channel;
 use Realtime\Domain\ChannelNamespace;
 use Realtime\Domain\SignalKind;
+use Realtime\Domain\Subject;
 use Realtime\Infrastructure\RealtimeModuleBootstrapper;
 use Shared\Infrastructure\Config\Config;
 use Shared\Infrastructure\Config\ConfigResolver;
@@ -31,8 +32,11 @@ final class RealtimeModuleBootstrapperTest extends TestCase
     {
         $container = $this->boot(['enabled' => false, 'api_url' => '', 'api_key' => '']);
 
-        $container->get(SignalInterface::class)->ring($this->channel(), SignalKind::Jobs);
-        $container->get(AfterCommitSignal::class)->ring($this->channel(), SignalKind::Jobs);
+        // Nobody is connected, so nothing is lost: a caller that tries again on "not taken" never loops.
+        self::assertTrue($container->get(SignalInterface::class)->ring($this->channel(), SignalKind::Jobs));
+        self::assertTrue($container->get(SignalInterface::class)->disconnect(new Subject('device', 'pc-42')));
+        self::assertTrue($container->get(AfterCommitSignal::class)->ring($this->channel(), SignalKind::Jobs));
+        self::assertTrue($container->get(AfterCommitSignal::class)->disconnect(new Subject('device', 'pc-42')));
 
         self::assertSame([], $this->calls);
     }

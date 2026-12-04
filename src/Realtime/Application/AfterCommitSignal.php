@@ -18,24 +18,39 @@ final class AfterCommitSignal implements SignalInterface
 {
     private bool $holding = false;
 
-    /** @var array<string, Closure(): void> */
-    private array $pending = [];
+    /** @var array<string, Closure(): bool> */
+    private array $rings = [];
+
+    /** @var array<string, Closure(): bool> */
+    private array $disconnections = [];
 
     public function __construct(private SignalInterface $signal)
     {
     }
 
-    public function ring(Channel $channel, SignalKind $kind): void
+    /** True while the signal is held: what became of it is not known yet. */
+    public function ring(Channel $channel, SignalKind $kind): bool
     {
-        $this->send(
-            'ring ' . $channel->name() . ' ' . $kind->value,
-            fn () => $this->signal->ring($channel, $kind),
-        );
+        $signal = fn (): bool => $this->signal->ring($channel, $kind);
+        if (!$this->holding) {
+            return $signal();
+        }
+
+        // The same signal asked twice in a request rings once.
+        $this->rings[$channel->name() . ' ' . $kind->value] = $signal;
+        return true;
     }
 
-    public function disconnect(Subject $subject): void
+    /** True while the disconnection is held: what became of it is not known yet. */
+    public function disconnect(Subject $subject): bool
     {
-        $this->send('disconnect ' . $subject->user(), fn () => $this->signal->disconnect($subject));
+        $signal = fn (): bool => $this->signal->disconnect($subject);
+        if (!$this->holding) {
+            return $signal();
+        }
+
+        $this->disconnections[$subject->user()] = $signal;
+        return true;
     }
 
     /** The front controller holds every signal until it knows what became of the request's changes. */
@@ -44,30 +59,46 @@ final class AfterCommitSignal implements SignalInterface
         $this->holding = true;
     }
 
+    /**
+     * What became of the request: its changes are committed unless it answers with an error. $release
+     * closes the response first, so that whoever made the request never waits for the event server.
+     *
+     * @param null|Closure(): mixed $release
+     */
+    public function settle(int $status, ?Closure $release = null): void
+    {
+        if ($status >= 400) {
+            $this->discarded();
+            return;
+        }
+
+        if ($release !== null && ($this->rings !== [] || $this->disconnections !== [])) {
+            $release();
+        }
+        $this->committed();
+    }
+
     public function committed(): void
     {
-        $pending = $this->pending;
-        $this->pending = [];
+        [$rings, $disconnections] = [$this->rings, $this->disconnections];
+        $this->discarded();
 
-        foreach ($pending as $signal) {
-            $signal();
+        // Someone who lost a right is cut off before anything else, whatever becomes of the rest.
+        foreach ($disconnections as $disconnection) {
+            $disconnection();
+        }
+
+        foreach ($rings as $ring) {
+            if (!$ring()) {
+                // An event server that does not answer would make every other ring wait as long.
+                return;
+            }
         }
     }
 
     public function discarded(): void
     {
-        $this->pending = [];
-    }
-
-    /** @param Closure(): void $signal */
-    private function send(string $key, Closure $signal): void
-    {
-        if (!$this->holding) {
-            $signal();
-            return;
-        }
-
-        // The same signal asked twice in a request rings once.
-        $this->pending[$key] = $signal;
+        $this->rings = [];
+        $this->disconnections = [];
     }
 }

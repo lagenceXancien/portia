@@ -9,7 +9,7 @@ déjà sur le poste (autre projet Compose, autre port, autres volumes).
 | --- | --- |
 | `docker-compose.bench.yml` | la pile livrée, sans nom de conteneur fixe, sur `127.0.0.1:8190` |
 | `docker-compose.bench-worker.yml` | remplace le worker par celui du banc et ajoute la machine qui ouvre les connexions |
-| `worker.php` | le worker réel, plus une authentification qui n'existe qu'ici : `Bearer bench-<nom>` entre sur le canal `device:<nom>` ; un nom écrit dans `var/realtime-bench-revoked` n'est pas prolongé |
+| `worker.php` | le worker réel (la boucle livrée, `ProxyWorker`), plus une authentification qui n'existe qu'ici : `Bearer bench-<nom>` entre sur le canal `device:<nom>` ; un nom écrit dans `var/realtime-bench-revoked` n'est pas prolongé |
 | `signal.php` | sonne par le point de publication de l'application (`SignalInterface`) |
 | `load.mjs` | ouvre N connexions, mesure, et affiche une ligne par seconde |
 

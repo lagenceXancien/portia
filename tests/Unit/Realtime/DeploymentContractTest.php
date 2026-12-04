@@ -6,6 +6,7 @@ namespace Tests\Unit\Realtime;
 
 use PHPUnit\Framework\TestCase;
 use Realtime\Domain\ChannelNamespace;
+use Symfony\Component\Yaml\Yaml;
 
 /**
  * What the application takes for granted about the Centrifugo it is deployed with
@@ -28,7 +29,7 @@ final class DeploymentContractTest extends TestCase
     public function testCentrifugoKnowsEveryChannelTheApplicationCanRing(): void
     {
         $known = array_column($this->centrifugo['channel']['namespaces'], 'name');
-        $rung = array_map(static fn (ChannelNamespace $namespace): string => $namespace->value, ChannelNamespace::cases());
+        $rung = array_column(ChannelNamespace::cases(), 'value');
 
         sort($known);
         sort($rung);
@@ -56,13 +57,95 @@ final class DeploymentContractTest extends TestCase
         self::assertArrayNotHasKey('insecure', $this->centrifugo['client']);
     }
 
+    /**
+     * Every header passed on is something an authenticator may trust or must check: the token, and the
+     * address Nginx saw. A cookie is passed on the day a browser connects, with the check of where the
+     * page comes from (docs/infrastructure/REALTIME.md, § 9).
+     */
+    public function testTheApplicationIsShownTheTokenAndTheAddressAndNothingElse(): void
+    {
+        $proxy = $this->centrifugo['client']['proxy'];
+
+        self::assertSame(['Authorization', 'X-Real-Ip'], $proxy['connect']['http_headers']);
+        self::assertArrayNotHasKey('http_headers', $proxy['refresh']);
+    }
+
+    public function testOnAVpsCentrifugoAsksItsQuestionsWhereTheWorkersListen(): void
+    {
+        $roadRunner = Yaml::parseFile(dirname(__DIR__, 3) . '/deploy/realtime/roadrunner.yaml');
+        $listening = $roadRunner['centrifuge']['proxy_address'];
+        self::assertSame(
+            1,
+            preg_match('/\A\$\{REALTIME_PROXY_ADDRESS:-tcp:\/\/([^}]+)\}\z/', $listening, $found),
+            'Unless told otherwise, the workers listen on an address written here.',
+        );
+
+        $proxy = $this->centrifugo['client']['proxy'];
+        self::assertSame('grpc://' . $found[1], $proxy['connect']['endpoint']);
+        self::assertSame('grpc://' . $found[1], $proxy['refresh']['endpoint']);
+        self::assertStringStartsWith('127.0.0.1:', $found[1], 'The workers answer this machine only.');
+    }
+
+    public function testInDockerCentrifugoAsksItsQuestionsWhereTheWorkersListen(): void
+    {
+        $services = Yaml::parseFile(dirname(__DIR__, 3) . '/docker-compose.yml')['services'];
+        $port = (int) parse_url($services['app']['environment']['REALTIME_PROXY_ADDRESS'], PHP_URL_PORT);
+
+        self::assertGreaterThan(0, $port);
+        foreach (['CONNECT', 'REFRESH'] as $question) {
+            self::assertSame(
+                'grpc://app:' . $port,
+                $services['centrifugo']['environment']['CENTRIFUGO_CLIENT_PROXY_' . $question . '_ENDPOINT'],
+            );
+        }
+    }
+
     public function testOnlyTheListeningDoorIsOpenToSubscribers(): void
     {
         self::assertTrue($this->centrifugo['uni_sse']['enabled']);
         self::assertTrue($this->centrifugo['websocket']['disabled']);
-        foreach (['sse', 'http_stream', 'webtransport', 'uni_websocket', 'uni_http_stream', 'uni_grpc', 'admin'] as $door) {
+        $doors = ['sse', 'http_stream', 'webtransport', 'uni_websocket', 'uni_http_stream', 'uni_grpc', 'admin'];
+        foreach ($doors as $door) {
             self::assertArrayNotHasKey($door, $this->centrifugo, $door . ' is off unless somebody turns it on.');
         }
+    }
+
+    /**
+     * The application is the only one to say who connects and to what. Centrifugo has other ways in
+     * (its own tokens, a user id read from a header, personal channels, questions proxied per channel,
+     * a gRPC API, a debug door): each one is off as long as its section is absent, so a section that
+     * appears here must be weighed before this list grows.
+     */
+    public function testNothingIsTurnedOnBesidesWhatTheApplicationReliesOn(): void
+    {
+        self::assertSame(
+            [
+                'channel',
+                'client',
+                'engine',
+                'health',
+                'http_server',
+                'log',
+                'prometheus',
+                'uni_sse',
+                'usage_stats',
+                'websocket',
+            ],
+            $this->sorted(array_keys($this->centrifugo)),
+        );
+        self::assertSame(
+            ['ping_interval', 'proxy', 'user_connection_limit'],
+            $this->sorted(array_keys($this->centrifugo['client'])),
+        );
+        self::assertSame(['connect', 'refresh'], $this->sorted(array_keys($this->centrifugo['client']['proxy'])));
+        self::assertSame(['namespaces'], array_keys($this->centrifugo['channel']));
+        self::assertSame(['memory'], array_values($this->centrifugo['engine']));
+    }
+
+    public function testASubscriberCannotOpenConnectionsWithoutEnd(): void
+    {
+        self::assertIsInt($this->centrifugo['client']['user_connection_limit']);
+        self::assertGreaterThan(0, $this->centrifugo['client']['user_connection_limit']);
     }
 
     public function testTheApiIsServedOnItsOwnPortOfTheMachineOnly(): void
@@ -78,5 +161,16 @@ final class DeploymentContractTest extends TestCase
     public function testTheFileHoldsNoSecret(): void
     {
         self::assertArrayNotHasKey('http_api', $this->centrifugo, 'The key comes from the environment.');
+    }
+
+    /**
+     * @param list<string> $keys
+     * @return list<string>
+     */
+    private function sorted(array $keys): array
+    {
+        sort($keys);
+
+        return $keys;
     }
 }

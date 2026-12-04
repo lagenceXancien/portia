@@ -63,5 +63,9 @@ $container->get(PerformanceRecorder::class)->recordRequest(
 $emitter->emit($response);
 
 // Subscribers are told once the changes are in the database, never before
-// and never for changes that were discarded.
-$response->getStatusCode() < 400 ? $signals->committed() : $signals->discarded();
+// and never for changes that were discarded. Whoever made the request does not
+// wait for the event server: their response is closed first.
+$signals->settle(
+    $response->getStatusCode(),
+    function_exists('fastcgi_finish_request') ? fastcgi_finish_request(...) : null,
+);

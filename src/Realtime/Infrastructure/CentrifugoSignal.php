@@ -35,18 +35,18 @@ final class CentrifugoSignal implements SignalInterface
     }
 
     #[Override]
-    public function ring(Channel $channel, SignalKind $kind): void
+    public function ring(Channel $channel, SignalKind $kind): bool
     {
-        $this->call('publish', [
+        return $this->call('publish', [
             'channel' => $channel->name(),
             'data' => ['t' => $kind->value],
         ]);
     }
 
     #[Override]
-    public function disconnect(Subject $subject): void
+    public function disconnect(Subject $subject): bool
     {
-        $this->call('disconnect', [
+        return $this->call('disconnect', [
             'user' => $subject->user(),
             'disconnect' => [
                 'code' => Disconnect::Refused->value,
@@ -56,7 +56,7 @@ final class CentrifugoSignal implements SignalInterface
     }
 
     /** @param array<string, mixed> $body */
-    private function call(string $method, array $body): void
+    private function call(string $method, array $body): bool
     {
         try {
             $answer = $this->client->request('POST', rtrim($this->apiUrl, '/') . '/' . $method, [
@@ -74,7 +74,7 @@ final class CentrifugoSignal implements SignalInterface
                 'method' => $method,
                 'failure' => $failure::class,
             ]);
-            return;
+            return false;
         }
 
         if (isset($answer['error'])) {
@@ -82,6 +82,9 @@ final class CentrifugoSignal implements SignalInterface
                 'method' => $method,
                 'code' => $answer['error']['code'] ?? null,
             ]);
+            return false;
         }
+
+        return true;
     }
 }

@@ -6,9 +6,12 @@ qu'il ait à redemander toutes les quelques secondes. C'est une sonnette : la
 base reste la seule vérité, un signal ne transporte aucune donnée.
 
 **État au 04/12/2026.** Tout est livré éteint : sans `REALTIME_ENABLED`,
-l'application tourne exactement comme avant. Allumé, le serveur n'admet encore
-personne : la première façon d'y entrer (le jeton d'un ordinateur appairé)
-arrive avec Portia Desktop. Rien n'est installé sur un serveur réel.
+l'application n'envoie rien et n'admet personne. Deux choses changent quand
+même pour tout le monde dans l'image Docker : le Nginx du conteneur accepte
+4 096 connexions par processus au lieu de 768 (`docker/nginx-main.conf`), et
+l'image contient RoadRunner, qui reste endormi. Allumé, le serveur n'admet
+encore personne : la première façon d'y entrer (le jeton d'un ordinateur
+appairé) arrive avec Portia Desktop. Rien n'est installé sur un serveur réel.
 
 ## 1. Les pièces
 
@@ -24,7 +27,7 @@ application (requête, cron, worker) ──POST :3701/api + clé──► Centri
 | Pièce | Rôle | Écoute |
 | --- | --- | --- |
 | Centrifugo 6.10.4 | tient les connexions ouvertes et distribue les signaux ; ne connaît ni la base ni le code | `127.0.0.1:3700` (abonnés, derrière Nginx), `127.0.0.1:3701` (API, santé, métriques : jamais routé) |
-| RoadRunner 2025.1.15 | garde des workers PHP déjà démarrés pour répondre à Centrifugo | `127.0.0.1:3702` (gRPC) |
+| RoadRunner 2025.1.15 | garde des workers PHP déjà démarrés pour répondre à Centrifugo | `127.0.0.1:3702` (gRPC) sur le VPS ; `0.0.0.0:3702` dans le conteneur `app` (voir § 4) |
 | Worker PHP | l'application elle-même : dit qui peut ouvrir une connexion, sur quels canaux, et qui peut la garder | — |
 | Nginx | seule porte publique : `POST /connection/uni_sse`, rien d'autre | 443 |
 
@@ -38,13 +41,32 @@ choisit pas ses canaux, ne publie rien, n'appelle rien.
 | --- | --- | --- |
 | Prévenir depuis un gestionnaire de requête | `Realtime\Application\AfterCommitSignal` | le gestionnaire n'enregistre pas en base : le signal part après l'enregistrement, et ne part pas si la réponse est une erreur (statut ≥ 400) |
 | Prévenir depuis le cron, la console, un worker | `Realtime\Application\SignalInterface` | appeler **après** le `flush()` : un abonné qui arrive avant ne trouve rien |
-| Couper un abonné tout de suite (révocation) | `SignalInterface::disconnect()` | ferme toutes ses connexions avec le code 4501 |
+| Couper un abonné tout de suite (révocation, changement de droits) | `SignalInterface::disconnect()` | ferme toutes ses connexions avec le code 4501 ; répond `false` si Centrifugo ne l'a pas pris |
 | Admettre un nouveau type d'abonné | une classe `ConnectionAuthenticatorInterface`, inscrite dans la collection de services sous le nom du type (`device`, `session`…) par le bootstrapper de son module | c'est elle qui choisit les canaux ; elle est rappelée toutes les 15 minutes pour chaque connexion ouverte |
 
-Un signal ne lève jamais d'exception et n'attend jamais plus de 0,5 seconde
-(`CentrifugoSignal::TIMEOUT`). Perdu, il n'est pas renvoyé : **tout abonné
-garde une vérification périodique** qui rattrape ce qu'il a manqué. Éteint,
+Un signal ne lève jamais d'exception. **Chaque** signal attend au plus
+0,5 seconde (`CentrifugoSignal::TIMEOUT`) et répond `true` ou `false` : pris
+par Centrifugo, ou non. Perdu, il n'est pas renvoyé : **tout abonné garde une
+vérification périodique** qui rattrape ce qu'il a manqué. Éteint,
 `SignalInterface` est `NullSignal` : le code appelant n'a rien à tester.
+
+Dans une requête web, celui qui a fait la requête n'attend jamais Centrifugo :
+
+| Règle de `AfterCommitSignal` | Détail |
+| --- | --- |
+| La réponse est fermée d'abord | `fastcgi_finish_request()`, puis seulement les signaux ; seul le processus PHP attend |
+| Les déconnexions partent en premier, toutes | couper quelqu'un qui a perdu un droit passe avant le reste |
+| Un Centrifugo muet n'est interrogé qu'une fois | après la première sonnerie non prise, les autres sonneries de la requête sont abandonnées (la vérification périodique rattrape) |
+| Un même signal demandé plusieurs fois | part une seule fois |
+| Réponse diffusée en continu (flux du Chat, des missions) | les signaux ne partent qu'à la fin du flux : un gestionnaire qui diffuse et doit prévenir avant la fin enregistre lui-même, puis appelle `SignalInterface` |
+
+Trois règles pour qui écrit un `ConnectionAuthenticatorInterface` :
+
+| Règle | Pourquoi |
+| --- | --- |
+| Ne donner que des canaux auxquels cet abonné a droit | rien d'autre ne le vérifie : Centrifugo abonne à ce que l'application répond |
+| Tout changement de droits appelle `disconnect()` | les canaux sont fixés à l'ouverture, pour toute la vie de la connexion ; la question des 15 minutes dit seulement « peut-il rester », pas « à quoi » |
+| Ne jamais lever d'exception pour un jeton mal formé ou inconnu : répondre `null` | une exception est lue comme une panne : la connexion reçoit 4001 et le worker est remplacé |
 
 Un signal ne dit que sa nature (`SignalKind`) : `{"t":"jobs"}` (du travail
 attend) ou `{"t":"policy"}` (les règles ont changé). L'abonné lit le reste par
@@ -67,17 +89,35 @@ est `ChannelNamespace` ; Centrifugo connaît la même
 | --- | --- | --- |
 | `REALTIME_ENABLED` | allume le serveur d'événements | éteint |
 | `REALTIME_API_KEY` | clé de l'API de Centrifugo, 32 caractères au moins ; `scripts/generate-env-secrets.php` en produit une | — |
-| `REALTIME_API_URL` | adresse interne de l'API : `http://127.0.0.1:3701/api` sur le VPS ; en local, Compose la fournit | — |
+| `REALTIME_API_URL` | adresse interne de l'API : `http://127.0.0.1:3701/api` sur le VPS ; avec Docker, Compose l'impose (`http://centrifugo:3701/api`) et ce qui est écrit dans `.env` est ignoré | — |
 | `REALTIME_STREAM_URL` | adresse que les abonnés ouvrent : `https://<domaine>/connection/uni_sse` | — |
 | `REALTIME_PROXY_ADDRESS` | où RoadRunner écoute Centrifugo | `tcp://127.0.0.1:3702` |
 | `REALTIME_WORKERS` | nombre de workers PHP | 4 |
 
+Les quatre premières sont lues par l'application, dans `.env`. Les deux
+dernières sont lues par RoadRunner, dans l'environnement de son processus :
+
+| Installation | Où écrire `REALTIME_WORKERS` et `REALTIME_PROXY_ADDRESS` |
+| --- | --- |
+| Docker | `.env` pour le nombre de workers ; l'adresse est imposée par Compose |
+| VPS | `/etc/avatawork/realtime.env` (facultatif), puis `systemctl restart avatawork-realtime.service` ; l'unité systemd ne lit pas `.env` |
+
 Allumée, l'application refuse de démarrer — le site entier, pas seulement le
 serveur d'événements — si la clé fait moins de 32 caractères ou reprend
 `JWT_TOKEN`, si l'une des deux adresses manque, si l'adresse des abonnés n'est
-pas en `https` (sauf `localhost`), ou si l'API et les abonnés partagent la même
-adresse (`RealtimeConfigurationGuard`). `REALTIME_ENABLED` se met donc en
-dernier, une fois les trois autres en place.
+pas en `https` (sauf sur la machine elle-même : `localhost`, `127.0.0.1`,
+`[::1]`), ou si l'API est jointe sous le nom que les abonnés utilisent
+(`RealtimeConfigurationGuard`). `REALTIME_ENABLED` se met donc en dernier, une
+fois les trois autres en place.
+
+| `REALTIME_STREAM_URL` | `REALTIME_API_URL` | Démarre ? |
+| --- | --- | --- |
+| `https://app.example.com/…` | `http://127.0.0.1:3701/api` | oui |
+| `https://app.example.com/…` | `http://centrifugo:3701/api` | oui |
+| `https://app.example.com/…` | `https://app.example.com/api` | non : c'est l'adresse des abonnés |
+| `https://app.example.com/…` | `http://app.example.com:3701/api` | non : un nom public mène à l'interface publique, la clé y partirait en clair |
+| `http://localhost:8000/…` | `http://localhost:3701/api` | oui : sur la machine elle-même, un autre port suffit |
+| `http://localhost:8000/…` | `http://localhost:8000/api` | non |
 
 ## 4. En local (Docker)
 
@@ -92,6 +132,17 @@ RoadRunner tourne dans le conteneur `app`, sous Supervisor (programme
 `realtime`) ; il ne démarre que si `REALTIME_ENABLED` est allumé. Centrifugo
 est le service `centrifugo`, sans port publié, et refuse de démarrer sans clé
 de 32 caractères. Sans le profil `realtime`, `/connection/uni_sse` répond 502.
+
+Qui atteint quoi entre conteneurs (mesuré le 04/12) :
+
+| Port | Atteint par | Protégé par |
+| --- | --- | --- |
+| `centrifugo:3701` (API, santé, métriques) | le conteneur `app` seulement : Centrifugo vit sur un réseau à part (`realtime`) que la base ne voit pas | la clé pour l'API ; santé et métriques répondent sans clé |
+| `centrifugo:3700` (abonnés) | le conteneur `app` seulement ; ne sert que `/connection/uni_sse` | l'application, interrogée à chaque connexion |
+| `app:3702` (RoadRunner) | tout conteneur du projet Compose, base comprise | rien : ce port ne sait que répondre « qui est-ce », et n'est jamais publié sur la machine |
+
+Tout conteneur ajouté au réseau `realtime` voit les métriques de Centrifugo :
+n'y mettre que ce qui doit lui parler.
 
 Le banc de mesure et ses outils sont dans [`tests/realtime/`](../../tests/realtime/README.md).
 
@@ -173,12 +224,29 @@ met les réponses en tampon ou coupe les connexions longues casserait le flux.
 | déconnexion `3004` | les workers n'ont pas répondu en 2 s | revenir, règle 5 |
 | déconnexion `3001` | Centrifugo s'arrête | revenir, règle 5 |
 | déconnexion `3005` | la connexion n'a pas été prolongée (jeton révoqué entre-temps) | revenir une fois : la réponse sera 4501 si le jeton n'est plus valable |
+| déconnexion `3504 connection limit` | cet abonné tient déjà 8 connexions | fermer les anciennes ; ne pas en ouvrir d'autres |
+| déconnexion `3500 invalid token` | le corps de la requête contenait un `token` : seul l'en-tête `Authorization` compte | corriger l'abonné |
 | HTTP 429 | trop d'ouvertures depuis cette adresse | revenir, règle 5 |
 | HTTP 502, 503, 504 | serveur d'événements absent | revenir, règle 5 ; la vérification périodique suffit en attendant |
 
-Une révocation prend effet tout de suite si le code qui révoque appelle
-`SignalInterface::disconnect()`, au plus tard au bout de 15 minutes sinon
-(`ConnectionProxy::TTL`).
+Quand une révocation prend effet :
+
+| Situation | Délai |
+| --- | --- |
+| Le code qui révoque appelle `SignalInterface::disconnect()` et Centrifugo le prend (`true`) | tout de suite |
+| `disconnect()` n'est pas appelé, ou répond `false` | à la prochaine question, 15 minutes au plus (`ConnectionProxy::TTL`) |
+| L'application ne peut pas répondre à cette question (base injoignable) | pas de borne : la connexion est prolongée de 60 secondes à chaque échec (`ProxyRequestHandler::GRACE`), tant que la panne dure |
+
+La dernière ligne est un choix : une panne de base ne coupe pas tous les
+abonnés. Ce qu'un abonné révoqué reçoit pendant la panne se limite à des
+signaux sans contenu ; c'est à l'API de lui refuser le reste, d'où la règle :
+aucune donnée dans un signal. Une révocation qui doit tenir même si Centrifugo
+est muet au moment où elle est prononcée (réessai enregistré en base) reste à
+construire avec Portia Desktop.
+
+La limite de 10 ouvertures par seconde et par adresse n'existe que dans le
+Nginx du VPS (§ 5). Avec Docker, rien ne limite les ouvertures : c'est au
+relais placé devant de le faire.
 
 ## 8. Mesures (banc local, 04/12/2026)
 
@@ -206,6 +274,14 @@ lira, les temps d'ouverture seront à remesurer avec elle.
 | Centrifugo absent (profil `realtime` non lancé) | le site répond normalement ; `/connection/uni_sse` répond 502 |
 | Démarrage d'un worker | 160 ms ; 61 Mo par worker, 56 Mo pour RoadRunner |
 | Limite Nginx du VPS, 400 ouvertures au même instant | 204 passent, 196 reçoivent 429 |
+| L'en-tête `Authorization` arrive-t-il jusqu'au worker | oui : admis sur le canal de son jeton |
+| En-têtes glissés dans le corps de la requête (`{"headers":{"Authorization":…}}`) | ignorés : sans vrai en-tête, 4501 ; avec, c'est le vrai qui compte |
+| Canaux demandés par l'abonné dans le corps (`subs`) | ignorés : il n'obtient que ceux donnés par l'application |
+| `token` dans le corps | 3500, jamais admis |
+| 9ᵉ connexion du même abonné | 3504 |
+| Port des abonnés (3700), autres chemins : `/api/*`, `/metrics`, `/health`, `/connection/websocket`, `/admin` | 404 |
+| Port interne (3701) sans clé | `/api/*` : 401 ; `/health` et `/metrics` : 200 |
+| Depuis le conteneur de la base | `centrifugo:3700` et `:3701` injoignables ; `app:3702` joignable |
 
 Pour 1 000 abonnés, compter environ 60 Mo de plus pour Centrifugo et 30 Mo
 pour Nginx, plus 300 Mo fixes pour RoadRunner et ses 4 workers.
@@ -220,10 +296,21 @@ pour la session ; dans `centrifugo.json`, les en-têtes `Cookie` et `Origin`
 parmi ceux transmis au worker (`client.proxy.connect.http_headers`) ; un
 redémarrage choisi de Centrifugo.
 
-Cette classe devra vérifier l'origine elle-même. Mesuré le 04/12 : Centrifugo
-sert le flux quel que soit l'en-tête `Origin` de la requête ; avec
-`client.allowed_origins` vide, il se contente de ne renvoyer aucun en-tête
-CORS (une page d'un autre site ne peut pas lire le flux, et Nginx refuse sa
-pré-requête `OPTIONS`). Une page du même domaine n'a pas besoin de CORS : la
-liste `allowed_origins` ne sert que si le flux est un jour ouvert depuis un
-autre domaine.
+Mesuré le 04/12 : Centrifugo sert le flux quel que soit l'en-tête `Origin` de
+la requête ; avec `client.allowed_origins` vide, il se contente de ne renvoyer
+aucun en-tête CORS, donc une page d'un autre site ne peut pas **lire** le flux.
+Elle peut en revanche l'**ouvrir** : un `POST` simple part sans pré-requête
+`OPTIONS`, et le refus d'`OPTIONS` par Nginx ne protège donc de rien. Chaque
+ouverture coûte une question à un worker et une des 8 connexions de la
+personne.
+
+À faire avant de brancher le navigateur :
+
+| Protection | Où |
+| --- | --- |
+| Refuser toute requête dont `Origin` n'est pas exactement celle du site | dans Nginx, avant Centrifugo, et de nouveau dans la classe d'authentification |
+| Le cookie de session ne part pas depuis un autre site | il est aujourd'hui `SameSite=Lax` (`UserCookie`), ce qui exclut déjà les `POST` venus d'ailleurs : à garder, et à vérifier si le réglage change |
+| Limite d'ouvertures par adresse | celle du VPS suffit pour des ordinateurs ; à revoir pour des bureaux entiers derrière une seule adresse |
+
+Une page du même domaine n'a pas besoin de CORS : la liste `allowed_origins`
+ne sert que si le flux est un jour ouvert depuis un autre domaine.

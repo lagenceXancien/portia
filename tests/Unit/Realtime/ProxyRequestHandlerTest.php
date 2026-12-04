@@ -10,6 +10,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 use Realtime\Application\ConnectionAuthenticatorInterface;
 use Realtime\Application\ConnectionProxy;
+use Realtime\Domain\Channel;
 use Realtime\Domain\ChannelNamespace;
 use Realtime\Infrastructure\Centrifugo\ProxyRequestHandler;
 use RoadRunner\Centrifugal\Proxy\DTO\V1 as Wire;
@@ -110,6 +111,21 @@ final class ProxyRequestHandlerTest extends TestCase
         self::assertSame(['device:pc-42'], iterator_to_array($answer->getResult()->getChannels()));
     }
 
+    public function testASubscriberGrantedSeveralChannelsIsSubscribedToEachOfThemAndToNoOther(): void
+    {
+        $this->devices->alsoHeard = [
+            new Channel(ChannelNamespace::User, 'u-7'),
+            new Channel(ChannelNamespace::Mission, 'm-3'),
+        ];
+
+        $this->handler->handle($this->connect(['authorization' => ['Bearer device-token']]), self::NOW);
+
+        self::assertSame(
+            ['device:pc-42', 'user:u-7', 'mission:m-3'],
+            iterator_to_array($this->connectAnswer()->getResult()->getChannels()),
+        );
+    }
+
     /**
      * @dataProvider strangers
      * @param array<string, list<string>> $headers
@@ -186,6 +202,30 @@ final class ProxyRequestHandlerTest extends TestCase
         self::assertFalse($answer->getResult()->getExpired());
         self::assertSame(self::NOW + 60, (int) $answer->getResult()->getExpireAt());
         self::assertSame(['error'], array_column($this->logs, 'level'));
+    }
+
+    public function testWhatAFailureSaysNeverReachesTheLogOnlyWhatItIsAndWhereItHappened(): void
+    {
+        $this->devices->broken = true;
+
+        $this->handler->handle($this->connect(['authorization' => ['Bearer device-token']]), self::NOW);
+        $this->worker->answers = [];
+        $this->handler->handle($this->refresh('device:pc-42'), self::NOW);
+
+        $logged = json_encode($this->logs, JSON_THROW_ON_ERROR);
+        self::assertCount(2, $this->logs);
+        self::assertStringNotContainsString('device-token', $logged, 'A database error quotes the token.');
+        self::assertStringNotContainsString('SQLSTATE', $logged);
+        self::assertSame(['connect', 'refresh'], array_column(array_column($this->logs, 'context'), 'question'));
+        self::assertSame(
+            ['RuntimeException', 'RuntimeException'],
+            array_column(array_column($this->logs, 'context'), 'failure'),
+        );
+        $where = array_column(array_column($this->logs, 'context'), 'at');
+        self::assertCount(2, $where);
+        foreach ($where as $at) {
+            self::assertMatchesRegularExpression('/\ARealtimeTokenAuthenticator\.php:\d+\z/', $at);
+        }
     }
 
     public function testNothingReadForOneQuestionIsKeptForTheNext(): void
