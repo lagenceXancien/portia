@@ -226,7 +226,10 @@ try {
     ],
     {
       cwd: root,
-      env: runtimeEnvironment,
+      env: {
+        ...runtimeEnvironment,
+        ...(process.platform === 'linux' ? { PHP_CLI_SERVER_WORKERS: '4' } : {}),
+      },
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   );
