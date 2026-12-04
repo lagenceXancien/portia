@@ -2,6 +2,7 @@
 
 import Alpine from 'alpinejs';
 import api from './api.js';
+import { transcribe } from './transcription-job.js';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
 import {
@@ -1199,7 +1200,7 @@ export function coachView() {
                 body.append('model', this.coachDefaults.transcription_model);
             }
 
-            api.post('/ai/transcriptions', body, { errorHandler: false })
+            transcribe(body, { errorHandler: false })
                 .then((r) => {
                     const transcript = String(r.data?.content || '').trim();
                     if (!transcript) {

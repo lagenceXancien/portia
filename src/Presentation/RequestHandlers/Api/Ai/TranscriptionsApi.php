@@ -9,19 +9,23 @@ use Ai\Domain\Entities\TranscriptionEntity;
 use Ai\Domain\Exceptions\InsufficientCreditsException;
 use Ai\Domain\Exceptions\ApiException;
 use Ai\Domain\Exceptions\ModelNotAccessibleException;
+use Doctrine\ORM\EntityManagerInterface;
 use Easy\Http\Message\RequestMethod;
 use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Route;
-use Presentation\Resources\Api\TranscriptionResource;
 use Presentation\Exceptions\HttpException;
 use Presentation\Response\JsonResponse;
+use Presentation\Services\BackgroundJobs;
 use Presentation\Validation\Validator;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\UploadedFileInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Log\LoggerInterface;
 use Shared\Infrastructure\CommandBus\Dispatcher;
+use Shared\Infrastructure\Http\AfterResponse;
 use Shared\Infrastructure\Uploads\UploadValidationException;
+use Throwable;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -29,12 +33,18 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 class TranscriptionsApi extends AiServicesApi implements
     RequestHandlerInterface
 {
+    public const JOB = 'transcription';
+
     public function __construct(
         private Validator $validator,
         private Dispatcher $dispatcher,
+        private BackgroundJobs $jobs,
+        private AfterResponse $after,
+        private EntityManagerInterface $entityManager,
         private ?\Presentation\Services\StudioFeatureGate $features = null,
         private ?\Ai\Application\Services\ModelGate $gate = null,
         private ?\Presentation\Services\ProjectFiling $filing = null,
+        private ?LoggerInterface $logger = null,
     ) {
     }
 
@@ -51,8 +61,6 @@ class TranscriptionsApi extends AiServicesApi implements
         $this->validateRequest($request);
         // The project chosen on the Studio's page, checked before anything is generated (lot 2 of « Projets »).
         $folder = $this->filing?->folder($request);
-        // Once received, the meeting is transcribed and kept even if the tab closes meanwhile (t05).
-        ignore_user_abort(true);
 
         /** @var UploadedFileInterface */
         $file = $request->getUploadedFiles()['file'];
@@ -70,46 +78,68 @@ class TranscriptionsApi extends AiServicesApi implements
             $model,
         );
 
-        try {
-            /** @var TranscriptionEntity */
-            $transcription = $this->dispatcher->dispatch($cmd);
-        } catch (InsufficientCreditsException $th) {
-            throw new HttpException(
+        // A meeting takes minutes to transcribe, longer than a front proxy
+        // waits (100 s at Cloudflare, 04/12): the page gets a job at once and
+        // asks TranscriptionJobApi until it ends. Once received, the meeting
+        // is transcribed and kept even if the tab closes meanwhile (t05).
+        $job = $this->jobs->start(self::JOB, (string) $user->getId());
+        $this->after->defer(function () use ($cmd, $job, $folder, $user): void {
+            try {
+                /** @var TranscriptionEntity */
+                $transcription = $this->dispatcher->dispatch($cmd);
+                $this->filing?->file($folder, $transcription, $user);
+                $this->entityManager->flush();
+                $this->jobs->done($job, (string) $transcription->getId());
+            } catch (Throwable $error) {
+                $this->entityManager->clear();
+                $this->jobs->fail($job, $this->failure($error));
+            }
+        });
+
+        return new JsonResponse(
+            ['object' => 'transcription_job', 'id' => $job, 'status' => 'pending'],
+            StatusCode::ACCEPTED,
+        );
+    }
+
+    private function failure(Throwable $error): HttpException
+    {
+        return match (true) {
+            $error instanceof InsufficientCreditsException => new HttpException(
                 message: 'Insufficient credits to perform this operation.',
                 statusCode: StatusCode::FORBIDDEN,
-                previous: $th,
+                previous: $error,
                 errorCode: 'insufficient_credits',
-            );
-        } catch (ModelNotAccessibleException $th) {
-            throw new HttpException(
+            ),
+            $error instanceof ModelNotAccessibleException => new HttpException(
                 message: 'The selected transcription model is not available.',
                 statusCode: StatusCode::FORBIDDEN,
-                previous: $th,
+                previous: $error,
                 errorCode: 'model_not_accessible',
-            );
-        } catch (UploadValidationException $th) {
-            throw new HttpException(
+            ),
+            $error instanceof UploadValidationException => new HttpException(
                 message: 'The uploaded audio file is invalid.',
                 statusCode: StatusCode::UNPROCESSABLE_ENTITY,
                 param: 'file',
-                previous: $th,
+                previous: $error,
                 errorCode: 'upload_invalid',
-            );
-        } catch (ApiException $th) {
-            throw new HttpException(
+            ),
+            $error instanceof ApiException => new HttpException(
                 'The audio file could not be decoded or its format is not supported.',
                 StatusCode::UNPROCESSABLE_ENTITY,
                 param: 'file',
-                previous: $th,
-            );
-        }
+                previous: $error,
+            ),
+            $error instanceof HttpException => $error,
+            default => $this->unexpected($error),
+        };
+    }
 
+    private function unexpected(Throwable $error): HttpException
+    {
+        $this->logger?->error('Meeting transcription failed', ['exception' => $error]);
 
-        $this->filing?->file($folder, $transcription, $user);
-
-        return new JsonResponse(new TranscriptionResource(
-            $transcription
-        ), StatusCode::CREATED);
+        return $this->jobs->unexpected();
     }
 
     private function validateRequest(ServerRequestInterface $req): void
