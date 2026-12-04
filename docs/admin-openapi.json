@@ -2978,7 +2978,8 @@
                     "phone_number": "string|max:30",
                     "workspace_cap": "integer|min:0",
                     "status": "integer|in:",
-                    "role": "integer|in:"
+                    "role": "integer|in:",
+                    "admin_role_id": "nullable|uuid"
                 }
             }
         },
@@ -12796,7 +12797,8 @@
                     "phone_number": "string|max:30",
                     "workspace_cap": "integer|min:0",
                     "status": "integer|in:",
-                    "role": "integer|in:"
+                    "role": "integer|in:",
+                    "admin_role_id": "nullable|uuid"
                 }
             },
             "get": {
@@ -13001,7 +13003,8 @@
                     "phone_number": "string|max:30",
                     "workspace_cap": "integer|min:0",
                     "status": "integer|in:",
-                    "role": "integer|in:"
+                    "role": "integer|in:",
+                    "admin_role_id": "nullable|uuid"
                 }
             }
         },
@@ -13638,6 +13641,7 @@
                     "specs.max_output_tokens": "sometimes|nullable|integer|min:0",
                     "attributes": "array",
                     "attributes.deprecated": "boolean",
+                    "attributes.recommended": "boolean",
                     "attributes.preview": "boolean",
                     "attributes.turbo": "boolean",
                     "enabled": "boolean"
@@ -16759,6 +16763,11 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "name": "string|max:64",
+                    "description": "nullable|string|max:255",
+                    "permissions": "array"
                 }
             }
         },
@@ -16851,6 +16860,11 @@
                     "5XX": {
                         "description": "Server failure"
                     }
+                },
+                "x-avatawork-fields": {
+                    "name": "required|string|max:64",
+                    "description": "nullable|string|max:255",
+                    "permissions": "nullable|array"
                 }
             }
         },
@@ -19836,8 +19850,8 @@
     ],
     "x-avatawork-route-inventory": {
         "source": "Easy\\Router route attributes",
-        "operation_count": 158,
-        "generated_operation_count": 112,
+        "operation_count": 165,
+        "generated_operation_count": 119,
         "policy": "Detailed schemas are preserved; generated stubs block undocumented route drift."
     }
 }
