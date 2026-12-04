@@ -53923,6 +53923,9 @@ msgstr "Accès au dossier"
 msgid "Authorize « :name »"
 msgstr "Autoriser « :name »"
 
+msgid "Your name or the project’s"
+msgstr "Votre nom ou celui du projet"
+
 # Composio : ouverture automatique de tous les outils sans activation un par un.
 msgctxt "composio"
 msgid "Every Composio toolkit is available automatically to users whose plan includes connected tools. Each person connects their own account and approves write actions in chat."
@@ -53995,6 +53998,27 @@ msgstr "Votre document HTML est prêt. Il est joint à ce message et prêt à ê
 
 msgid "Your file is ready. It is attached to this message and available to download."
 msgstr "Votre fichier est prêt. Il est joint à ce message et prêt à être téléchargé."
+
+msgid "Compact conversation"
+msgstr "Compacter la conversation"
+
+msgid "Compacting..."
+msgstr "Compactage…"
+
+msgid "Conversation compacted · :count earlier messages summarized"
+msgstr "Conversation compactée · :count messages précédents résumés"
+
+msgid "Expired"
+msgstr "Expirée"
+
+msgid "Fact"
+msgstr "Fait"
+
+msgid "Ongoing project"
+msgstr "Projet en cours"
+
+msgid "Preference"
+msgstr "Préférence"
 
 #: /resources/views/templates/admin/settings/mail.twig
 msgctxt "label"

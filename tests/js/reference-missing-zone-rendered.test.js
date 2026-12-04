@@ -52,6 +52,7 @@ async function mount(studioName, models) {
     if (!started) {
         window.Alpine = Alpine;
         Alpine.plugin(Tooltip);
+        Alpine.store('studioProject', { id: null });
         imagineView();
         videoView();
         Alpine.start();

@@ -34,6 +34,7 @@
           { "context": "Locked dependency and SBOM audit" },
           { "context": "Secret scan" },
           { "context": "PHP code coverage (PCOV) and non-regression gate" },
+          { "context": "Object storage integration tests (S3)" },
           { "context": "Trivy CVE gate (dependencies and binaries)" },
           { "context": "Semgrep SAST (PHP security rules)" },
           { "context": "Docker first start, backup and restore (production compose file)" }

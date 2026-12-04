@@ -164,7 +164,7 @@ final class ChatResourcePrivacyTest extends TestCase
         $listed = $this->normalize(new WorkspaceResource($workspace));
 
         self::assertSame(
-            ['id', 'name', 'kind', 'is_personal', 'team_labels', 'created_at', 'updated_at'],
+            ['id', 'name', 'kind', 'is_personal', 'owner_id', 'team_labels', 'created_at', 'updated_at'],
             array_keys($listed)
         );
 

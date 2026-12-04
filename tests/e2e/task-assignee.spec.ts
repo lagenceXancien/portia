@@ -41,8 +41,8 @@ test('The owner gives a task to a member who sees the folder, then finds their o
   const field = pane.locator('div.relative', { hasText: 'Responsable' }).first();
   await field.getByRole('button').first().click();
   const given = page.waitForResponse((r) => r.url().endsWith(`/api/work-folder-tasks/${task.id}`) && r.request().method() === 'PATCH');
-  await field.getByRole('button', { name: 'member Validation' }).click();
-  expect((await (await given).json()).assignee.id).toBe(member.id);
+  await field.getByRole('menuitemcheckbox', { name: /member Validation/ }).click();
+  expect((await (await given).json()).assignees.map((p: { id: string }) => p.id)).toContain(member.id);
   await page.screenshot({ path: 'test-results/task-assignee/1-tache-confiee.png' });
   await page.keyboard.press('Escape');
   await expect(row).toContainText('member Validation');
@@ -63,7 +63,7 @@ test('The owner gives a task to a member who sees the folder, then finds their o
   await page.goto('/app/tasks');
   await expect(page.getByRole('heading', { name: 'Mes tâches' })).toBeVisible();
   const line = page.locator('li', { hasText: 'Maquette de la page d’accueil' });
-  await expect(line.getByText(`Refonte du site ${stamp}`)).toBeVisible();
+  await expect(line).toContainText(`Refonte du site ${stamp}`);
   await page.screenshot({ path: 'test-results/task-assignee/3-page-mes-taches.png' });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'test-results/task-assignee/4-telephone.png' });

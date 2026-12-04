@@ -84,6 +84,15 @@ paragraphe 5. Aucun n'a été corrigé ici.
 | Journaux dans `var/log` | dispersés |
 | Migrations au démarrage sans verrou | à lancer une seule fois par le déploiement |
 
+### Périmètre confirmé le 10/11/2026 (C-076)
+
+Le registre des modèles n'est plus écrit dans l'image : il vit dans
+`var/registry/registry.json`. Les quatre travaux applicatifs qui restent
+avant une seconde instance, avec leur test d'acceptation, sont dans
+[HIGH_AVAILABILITY.md, paragraphe 9](../../infrastructure/HIGH_AVAILABILITY.md) :
+stockage objet partagé (C-103), cache partagé, migrations hors de
+l'entrypoint, essai multi-instances de bout en bout.
+
 ### Constat hors périmètre
 
 Vérifié dans le conteneur de recette : l'utilisateur web ne peut écrire ni

@@ -244,7 +244,7 @@ class ImagesApi extends AiServicesApi implements
 
         $url = $file->getUrl()->value;
         if ($file->getStorage()->value === $this->cdn->getAdapterLookupKey()) {
-            $url = $this->cdn->getUrl($file->getObjectKey()->value);
+            $url = $this->cdn->getTemporaryUrl($file->getObjectKey()->value, 3600);
             $cmd->param('source_image_object_key', $file->getObjectKey()->value);
             $cmd->param('source_image_filename', basename($file->getObjectKey()->value));
             $cmd->param('source_image_content_type', $this->imageContentType($file->getExtension()));

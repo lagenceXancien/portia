@@ -1,6 +1,6 @@
 # Stockage objet des fichiers
 
-**Statut dans la version fusionnée (branche `fusion/v51`) : reporté après l'ouverture du 28/10.** La version fusionnée garde les fichiers sur le disque du serveur (stockage local seulement) : le code S3 de la remédiation n'y est pas repris et la sonde du stockage objet a été retirée des contrôles de santé. Ce qui suit décrit la branche du lot 2. Voir [FUSION-V51.md](../audit/remediation/FUSION-V51.md).
+**Statut sur `main` : revenu le 10/11/2026 (point C-103).** Le stockage local reste le défaut. `PRIVATE_STORAGE_DRIVER` / `PRIVATE_STORAGE_S3_*` (V5.1) sont un ancien réglage déprécié des seuls fichiers privés, lu seulement quand `STORAGE_DRIVER` ne vaut pas `s3`. Tests et limites du retour : [US-071-object-storage.md](../audit/remediation/US-071-object-storage.md).
 
 Comment les fichiers des utilisateurs sont stockés, protégés, migrés et
 supprimés (US-071 à US-076). Les comportements décrits ont été vérifiés le

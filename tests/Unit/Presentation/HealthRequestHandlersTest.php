@@ -12,6 +12,8 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Psr16Cache;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use RuntimeException;
+use Shared\Infrastructure\FileSystem\CdnInterface;
+use Shared\Infrastructure\FileSystem\ObjectStorage\ObjectStorageConfiguration;
 use Psr\SimpleCache\CacheInterface;
 use Presentation\RequestHandlers\Health\ConfigurationProbe;
 use Workspace\Infrastructure\Security\EnvironmentKeyEncryptionKeyProvider;
@@ -268,6 +270,58 @@ final class HealthRequestHandlersTest extends TestCase
     }
 
 
+    /** C2-20: with object storage the witness lives in the bucket, shared by every instance. */
+    public function testTheLumaWitnessIsSharedThroughTheObjectStorage(): void
+    {
+        $objects = [];
+        $cdn = $this->createMock(CdnInterface::class);
+        $cdn->method('write')->willReturnCallback(
+            static function (string $path, string $contents) use (&$objects): void {
+                $objects[$path] = $contents;
+            },
+        );
+        $cdn->method('fileExists')->willReturnCallback(static function (string $path) use (&$objects): bool {
+            return isset($objects[$path]);
+        });
+        $cdn->method('read')->willReturnCallback(static function (string $path) use (&$objects): string {
+            return $objects[$path];
+        });
+        $storage = $this->objectStorage();
+        $writer = new LumaSweeperHeartbeat($this->writableDirectory, $cdn, $storage);
+        $otherInstance = new LumaSweeperHeartbeat('/nonexistent/private', $cdn, $storage);
+
+        self::assertFalse($otherInstance->isFresh(3_600));
+        self::assertTrue($writer->recordSuccess(3));
+
+        self::assertTrue($otherInstance->isFresh(3_600), 'another instance reads the witness from the bucket');
+        self::assertSame(['.storage-check/luma-input-sweeper-heartbeat.json'], array_keys($objects));
+        self::assertFileDoesNotExist($this->writableDirectory . '/luma-input-sweeper-heartbeat.json');
+    }
+
+    /** US-071: with object storage the three areas are the bucket, answered by one request. */
+    public function testTheStorageProbeAsksTheBucketWithObjectStorage(): void
+    {
+        $reachable = $this->createMock(CdnInterface::class);
+        $reachable->method('fileExists')->willReturn(false);
+        $down = $this->createMock(CdnInterface::class);
+        $down->method('fileExists')->willThrowException(new RuntimeException('connection refused'));
+        $missing = '/nonexistent/private';
+
+        $cache = $this->writableDirectory;
+        $up = (new StorageProbe($missing, $missing, $cache, $missing, $this->objectStorage(), $reachable))->checks();
+        $failed = (new StorageProbe($missing, $missing, $cache, $missing, $this->objectStorage(), $down))->checks();
+
+        self::assertSame(
+            ['private_uploads' => true, 'private_embeddings' => true, 'cache' => true, 'public_uploads' => true],
+            $up,
+            'local directories are not required when the files live in the bucket',
+        );
+        self::assertSame(
+            ['private_uploads' => false, 'private_embeddings' => false, 'cache' => true, 'public_uploads' => false],
+            $failed,
+        );
+    }
+
     public function testHealthSummaryAggregatesLivenessAndReadiness(): void
     {
         $healthy = (new HealthRequestHandler($this->readiness($this->entityManager(true))))
@@ -314,6 +368,21 @@ final class HealthRequestHandlersTest extends TestCase
             $storage ?? $this->storage(),
             $configuration ?? new ConfigurationProbe(new EnvironmentKeyEncryptionKeyProvider(self::KEYRING, 1)),
         );
+    }
+
+    private function objectStorage(): ObjectStorageConfiguration
+    {
+        return new ObjectStorageConfiguration([
+            'driver' => 's3',
+            's3' => [
+                'bucket' => 'avatawork',
+                'region' => 'fr-par',
+                'endpoint' => 'https://s3.example.test',
+                'access_key_id' => 'k',
+                'secret_access_key' => 's',
+                'server_side_encryption' => 'AES256',
+            ],
+        ]);
     }
 
     private function storage(): StorageProbe
