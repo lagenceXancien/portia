@@ -24,9 +24,20 @@ ALTER TABLE coach_generation_attempts RENAME INDEX idx_coach_generation_session 
 ALTER TABLE coach_session_feedback RENAME INDEX fk_coach_session_feedback_goal TO IDX_B7345B08667D1AFE
 ALTER TABLE coach_session_feedback RENAME INDEX fk_coach_session_feedback_user TO IDX_B7345B08A76ED395
 ALTER TABLE coach_sessions RENAME INDEX fk_coach_sessions_user TO IDX_E2DC8459A76ED395
+ALTER TABLE companion_action DROP FOREIGN KEY FK_COMPANION_ACTION_DEVICE
+ALTER TABLE companion_action DROP FOREIGN KEY FK_COMPANION_ACTION_USER
+ALTER TABLE companion_action DROP FOREIGN KEY FK_COMPANION_ACTION_WORKSPACE
+ALTER TABLE companion_device DROP FOREIGN KEY FK_COMPANION_DEVICE_USER
+ALTER TABLE companion_pairing DROP FOREIGN KEY FK_COMPANION_PAIRING_USER
+ALTER TABLE companion_project_folder DROP FOREIGN KEY FK_COMPANION_PROJECT_FOLDER_DEVICE
+ALTER TABLE companion_project_folder DROP FOREIGN KEY FK_COMPANION_PROJECT_FOLDER_FOLDER
+ALTER TABLE companion_project_folder DROP FOREIGN KEY FK_COMPANION_PROJECT_FOLDER_USER
 ALTER TABLE composio_connection CHANGE connected_account_id connected_account_id VARCHAR(64) DEFAULT NULL
 ALTER TABLE composio_connection RENAME INDEX idx_composio_connection_user TO IDX_CF78FF1AA76ED395
 ALTER TABLE composio_execution RENAME INDEX fk_composio_execution_user TO IDX_EE70AA75A76ED395
+ALTER TABLE conversation_compaction RENAME INDEX fk_conv_compaction_message TO IDX_1A148D02457A374B
+ALTER TABLE conversation_summary CHANGE keywords keywords LONGTEXT DEFAULT NULL
+ALTER TABLE conversation_summary DROP FOREIGN KEY FK_CONV_SUMMARY_CONVERSATION
 ALTER TABLE data_unit CHANGE deleted_at deleted_at DATETIME DEFAULT NULL, CHANGE deleted_by_user_id deleted_by_user_id BINARY(16) DEFAULT NULL, CHANGE purge_at purge_at DATETIME DEFAULT NULL
 ALTER TABLE data_unit RENAME INDEX idx_data_unit_deleted_by TO IDX_67F4C7B1FCF2A97A
 ALTER TABLE fal_kling_voice CHANGE id id BINARY(16) NOT NULL, CHANGE workspace_id workspace_id BINARY(16) NOT NULL, CHANGE user_id user_id BINARY(16) NOT NULL, CHANGE created_at created_at DATETIME NOT NULL
@@ -101,6 +112,9 @@ ALTER TABLE sharepoint_document_user_access RENAME INDEX idx_sp_access_document 
 ALTER TABLE sharepoint_document_user_access RENAME INDEX idx_sp_access_user TO IDX_F2A7EBFA76ED395
 ALTER TABLE sharepoint_drive_selection CHANGE drive_id drive_id VARCHAR(255) NOT NULL, CHANGE root_item_id root_item_id VARCHAR(255) DEFAULT NULL
 ALTER TABLE sharepoint_drive_selection RENAME INDEX idx_sp_drive_workspace TO IDX_D940C3BC82D40A1F
+ALTER TABLE sharepoint_filing_default CHANGE folder_item_id folder_item_id VARCHAR(255) NOT NULL
+ALTER TABLE sharepoint_filing_default RENAME INDEX fk_sp_filing_default_workspace TO IDX_D72FDBF582D40A1F
+ALTER TABLE sharepoint_filing_default RENAME INDEX idx_sp_filing_default_drive TO IDX_D72FDBF542B338BF
 ALTER TABLE sharepoint_import_job CHANGE item_id item_id VARCHAR(255) NOT NULL, CHANGE idempotency_key idempotency_key VARCHAR(128) NOT NULL
 ALTER TABLE sharepoint_import_job RENAME INDEX fk_sp_import_actor TO IDX_8EA6DA810DAF24A
 ALTER TABLE sharepoint_import_job RENAME INDEX fk_sp_import_binding TO IDX_8EA6DA84AC8159D
@@ -117,6 +131,7 @@ ALTER TABLE sharepoint_write_operation CHANGE parent_item_id parent_item_id VARC
 ALTER TABLE sharepoint_write_operation RENAME INDEX fk_sp_write_actor TO IDX_EF4002AF10DAF24A
 ALTER TABLE sharepoint_write_operation RENAME INDEX fk_sp_write_binding TO IDX_EF4002AF4AC8159D
 ALTER TABLE sharepoint_write_operation RENAME INDEX fk_sp_write_unit TO IDX_EF4002AFB162C865
+ALTER TABLE sharepoint_write_operation RENAME INDEX idx_sp_write_drive TO IDX_EF4002AF42B338BF
 ALTER TABLE user CHANGE account_origin account_origin VARCHAR(255) DEFAULT 'local' NOT NULL
 ALTER TABLE visual_studio_project CHANGE schema_version schema_version INT NOT NULL, CHANGE status status VARCHAR(32) NOT NULL, CHANGE deleted_at deleted_at DATETIME DEFAULT NULL, CHANGE deleted_by_user_id deleted_by_user_id BINARY(16) DEFAULT NULL, CHANGE purge_at purge_at DATETIME DEFAULT NULL, CHANGE work_folder_id work_folder_id BINARY(16) DEFAULT NULL
 ALTER TABLE visual_studio_project RENAME INDEX fk_visual_studio_project_user TO IDX_2E218C1BA76ED395
@@ -124,19 +139,9 @@ ALTER TABLE visual_studio_project RENAME INDEX idx_visual_studio_project_deleted
 ALTER TABLE visual_studio_project RENAME INDEX idx_visual_studio_work_folder TO IDX_2E218C1B74241117
 ALTER TABLE voice CHANGE deleted_at deleted_at DATETIME DEFAULT NULL, CHANGE deleted_by_user_id deleted_by_user_id BINARY(16) DEFAULT NULL, CHANGE purge_at purge_at DATETIME DEFAULT NULL
 ALTER TABLE voice RENAME INDEX idx_voice_deleted_by TO IDX_E7FB583BFCF2A97A
-ALTER TABLE watch CHANGE id id BINARY(16) NOT NULL, CHANGE workspace_id workspace_id BINARY(16) NOT NULL, CHANGE folder_id folder_id BINARY(16) NOT NULL, CHANGE owner_user_id owner_user_id BINARY(16) DEFAULT NULL, CHANGE next_run_at next_run_at DATETIME DEFAULT NULL, CHANGE last_run_at last_run_at DATETIME DEFAULT NULL, CHANGE created_at created_at DATETIME NOT NULL, CHANGE updated_at updated_at DATETIME NOT NULL, CHANGE archived_at archived_at DATETIME DEFAULT NULL, CHANGE next_digest_at next_digest_at DATETIME DEFAULT NULL, CHANGE legacy_web_monitor_id legacy_web_monitor_id BINARY(16) DEFAULT NULL
-ALTER TABLE watch_alert CHANGE id id BINARY(16) NOT NULL, CHANGE watch_id watch_id BINARY(16) NOT NULL, CHANGE signal_id signal_id BINARY(16) NOT NULL, CHANGE dedup_until dedup_until DATETIME NOT NULL, CHANGE delivered_at delivered_at DATETIME DEFAULT NULL, CHANGE acknowledged_at acknowledged_at DATETIME DEFAULT NULL, CHANGE created_at created_at DATETIME NOT NULL
-ALTER TABLE watch_digest CHANGE id id BINARY(16) NOT NULL, CHANGE watch_id watch_id BINARY(16) NOT NULL, CHANGE window_start window_start DATETIME NOT NULL, CHANGE window_end window_end DATETIME NOT NULL, CHANGE scheduled_at scheduled_at DATETIME NOT NULL, CHANGE delivered_at delivered_at DATETIME DEFAULT NULL, CHANGE created_at created_at DATETIME NOT NULL
-ALTER TABLE watch_document CHANGE id id BINARY(16) NOT NULL, CHANGE watch_id watch_id BINARY(16) NOT NULL, CHANGE run_id run_id BINARY(16) NOT NULL, CHANGE source_id source_id BINARY(16) DEFAULT NULL, CHANGE evidence_deleted_at evidence_deleted_at DATETIME DEFAULT NULL, CHANGE published_at published_at DATETIME DEFAULT NULL, CHANGE collected_at collected_at DATETIME NOT NULL, CHANGE raw_expires_at raw_expires_at DATETIME NOT NULL, CHANGE metadata_expires_at metadata_expires_at DATETIME NOT NULL
-ALTER TABLE watch_feedback CHANGE id id BINARY(16) NOT NULL, CHANGE watch_id watch_id BINARY(16) NOT NULL, CHANGE signal_id signal_id BINARY(16) NOT NULL, CHANGE alert_id alert_id BINARY(16) DEFAULT NULL, CHANGE user_id user_id BINARY(16) NOT NULL, CHANGE created_at created_at DATETIME NOT NULL
-ALTER TABLE watch_read_state CHANGE id id BINARY(16) NOT NULL, CHANGE user_id user_id BINARY(16) NOT NULL, CHANGE watch_id watch_id BINARY(16) NOT NULL, CHANGE last_read_at last_read_at DATETIME NOT NULL
-ALTER TABLE watch_run CHANGE id id BINARY(16) NOT NULL, CHANGE watch_id watch_id BINARY(16) NOT NULL, CHANGE started_at started_at DATETIME DEFAULT NULL, CHANGE completed_at completed_at DATETIME DEFAULT NULL, CHANGE created_at created_at DATETIME NOT NULL, CHANGE pipeline_artifacts_deleted_at pipeline_artifacts_deleted_at DATETIME DEFAULT NULL, CHANGE follow_ups follow_ups JSON DEFAULT NULL, CHANGE quota_period_start quota_period_start DATETIME NOT NULL, CHANGE provider_credits_reserved provider_credits_reserved NUMERIC(23, 11) NOT NULL, CHANGE provider_credits_committed provider_credits_committed NUMERIC(23, 11) NOT NULL, CHANGE quota_status quota_status VARCHAR(16) NOT NULL, CHANGE quota_expires_at quota_expires_at DATETIME DEFAULT NULL, CHANGE quota_settled_at quota_settled_at DATETIME DEFAULT NULL
-ALTER TABLE watch_signal CHANGE id id BINARY(16) NOT NULL, CHANGE watch_id watch_id BINARY(16) NOT NULL, CHANGE run_id run_id BINARY(16) NOT NULL, CHANGE reviewed_at reviewed_at DATETIME DEFAULT NULL, CHANGE created_at created_at DATETIME NOT NULL, CHANGE source_domains source_domains JSON DEFAULT NULL, CHANGE published_at published_at DATETIME DEFAULT NULL, CHANGE article article JSON DEFAULT NULL, CHANGE source_urls source_urls JSON DEFAULT NULL
-ALTER TABLE watch_source CHANGE id id BINARY(16) NOT NULL, CHANGE watch_id watch_id BINARY(16) NOT NULL, CHANGE last_fetched_at last_fetched_at DATETIME DEFAULT NULL, CHANGE created_at created_at DATETIME NOT NULL, CHANGE updated_at updated_at DATETIME NOT NULL
-ALTER TABLE watch_worker_heartbeat CHANGE id id BINARY(16) NOT NULL, CHANGE last_seen_at last_seen_at DATETIME NOT NULL
 ALTER TABLE web_ingestion_job CHANGE id id BINARY(16) NOT NULL, CHANGE workspace_id workspace_id BINARY(16) NOT NULL, CHANGE user_id user_id BINARY(16) NOT NULL, CHANGE folder_id folder_id BINARY(16) NOT NULL, CHANGE created_at created_at DATETIME NOT NULL, CHANGE sync_lease_expires_at sync_lease_expires_at DATETIME DEFAULT NULL
 ALTER TABLE web_ingestion_job RENAME INDEX fk_web_ingestion_job_user TO IDX_E49F80D3A76ED395
-ALTER TABLE web_monitor CHANGE id id BINARY(16) NOT NULL, CHANGE workspace_id workspace_id BINARY(16) NOT NULL, CHANGE user_id user_id BINARY(16) NOT NULL, CHANGE folder_id folder_id BINARY(16) DEFAULT NULL, CHANGE last_checked_at last_checked_at DATETIME DEFAULT NULL, CHANGE next_check_at next_check_at DATETIME NOT NULL, CHANGE created_at created_at DATETIME NOT NULL, CHANGE updated_at updated_at DATETIME NOT NULL
+ALTER TABLE web_monitor CHANGE id id BINARY(16) NOT NULL, CHANGE workspace_id workspace_id BINARY(16) NOT NULL, CHANGE user_id user_id BINARY(16) NOT NULL, CHANGE last_checked_at last_checked_at DATETIME DEFAULT NULL, CHANGE next_check_at next_check_at DATETIME NOT NULL, CHANGE created_at created_at DATETIME NOT NULL, CHANGE updated_at updated_at DATETIME NOT NULL
 ALTER TABLE work_folder CHANGE deleted_at deleted_at DATETIME DEFAULT NULL, CHANGE deleted_by_user_id deleted_by_user_id BINARY(16) DEFAULT NULL, CHANGE purge_at purge_at DATETIME DEFAULT NULL
 ALTER TABLE work_folder RENAME INDEX idx_work_folder_deleted_by TO IDX_475BCFEFFCF2A97A
 ALTER TABLE work_folder_closure DROP FOREIGN KEY FK_FOLDER_CLOSURE_ANCESTOR
@@ -146,6 +151,7 @@ ALTER TABLE work_folder_context_block CHANGE id id BINARY(16) NOT NULL, CHANGE w
 ALTER TABLE work_folder_item CHANGE is_done is_done TINYINT(1) NOT NULL
 ALTER TABLE work_folder_link CHANGE share_mode share_mode VARCHAR(24) NOT NULL
 ALTER TABLE work_folder_link RENAME INDEX idx_work_folder_link_task TO IDX_30F25F278DB60186
+ALTER TABLE work_folder_task_assignee RENAME INDEX idx_work_folder_task_assignee_user TO IDX_423A11B4A76ED395
 ALTER TABLE workspace_membership RENAME INDEX idx_workspace_membership_connection TO IDX_6F485B8A3781B8F5
 ALTER TABLE workspace_membership RENAME INDEX idx_workspace_membership_user TO IDX_6F485B8AA76ED395
 DROP INDEX IDX_ASSISTANT_PURGE_AT ON assistant
@@ -172,6 +178,10 @@ DROP TABLE agent_work_record
 DROP TABLE assistant_skill
 DROP TABLE assistant_skill_data_unit
 DROP TABLE canvas_documents
+DROP TABLE companion_action
+DROP TABLE companion_device
+DROP TABLE companion_pairing
+DROP TABLE companion_project_folder
 DROP TABLE conversation_generation_run
 DROP TABLE credit_reservation
 DROP TABLE microsoft_identity_migration_issue

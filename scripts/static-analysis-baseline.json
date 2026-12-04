@@ -1595,8 +1595,8 @@
         "--no-colors",
         "--report=json"
       ],
-      "baselineFindingCount": 14569,
-      "baselineFingerprintCount": 5600,
+      "baselineFindingCount": 14567,
+      "baselineFingerprintCount": 5598,
       "baselineToolErrorCount": 0,
       "fingerprints": [
         {
@@ -46396,8 +46396,8 @@
         "phpmd.xml",
         "--suffixes=php"
       ],
-      "baselineFindingCount": 6965,
-      "baselineFingerprintCount": 5966,
+      "baselineFindingCount": 6948,
+      "baselineFingerprintCount": 5949,
       "baselineToolErrorCount": 0,
       "fingerprints": [
         {
