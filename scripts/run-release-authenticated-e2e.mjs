@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
-import { createWriteStream, mkdirSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { createReadStream, createWriteStream, mkdirSync, statSync } from 'node:fs';
+import { createServer, request as httpRequest } from 'node:http';
 import { mkdtemp, rm, mkdir, copyFile, readFile, writeFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, extname, join, resolve, sep } from 'node:path';
 import { createRequire } from 'node:module';
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer as createPortProbe } from 'node:net';
@@ -32,7 +32,9 @@ const providerApiKey = randomBytes(32).toString('base64url');
 const providerRequests = [];
 
 let appServer;
+let proxyServer;
 let providerServer;
+let shuttingDown = false;
 let exitCode = 1;
 const serverOutput = [];
 const testOutput = [];
@@ -205,34 +207,6 @@ try {
     persisted_billing_checks: fixtureResult.mission_credit_checks, settlement_races: fixtureResult.mission_settlement_races }) + '\n');
   runtimeEnvironment.AVATAWORK_E2E_MISSION_SOURCE_ID = fixtureResult.mission_source_id;
 
-  appServer = spawn(
-    php,
-    [
-      '-d',
-      'variables_order=EGPCS',
-      '-d',
-      'memory_limit=512M',
-      '-d',
-      'opcache.enable_cli=0',
-      '-d',
-      `upload_tmp_dir="${join(scratch, 'uploads').replaceAll('\\', '/')}"`,
-      '-d',
-      'display_errors=0',
-      '-S',
-      `127.0.0.1:${appPort}`,
-      '-t',
-      'public',
-      'tests/e2e/php-router.php',
-    ],
-    {
-      cwd: root,
-      env: {
-        ...runtimeEnvironment,
-        ...(process.platform === 'linux' ? { PHP_CLI_SERVER_WORKERS: '4' } : {}),
-      },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    },
-  );
   // La sortie du serveur n'existait qu'en mémoire, et seulement jusqu'au
   // démarrage : une exception survenue pendant les scénarios ne laissait que
   // « unexpected_error » et un identifiant de corrélation sans destination.
@@ -240,8 +214,145 @@ try {
   mkdirSync(dirname(serverLogPath), { recursive: true });
   const serverLog = createWriteStream(serverLogPath, { flags: 'w' });
   const keep = (chunk) => { serverOutput.push(String(chunk)); serverLog.write(chunk); };
-  appServer.stdout.on('data', keep);
-  appServer.stderr.on('data', keep);
+
+  const phpPort = await freePort();
+  const publicRoot = resolve(root, 'public');
+  const mimeTypes = {
+    '.js': 'application/javascript; charset=utf-8',
+    '.mjs': 'application/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.ico': 'image/x-icon',
+    '.woff': 'font/woff',
+    '.woff2': 'font/woff2',
+    '.ttf': 'font/ttf',
+    '.txt': 'text/plain; charset=utf-8',
+    '.webmanifest': 'application/manifest+json',
+  };
+  let restartPromise = null;
+  const spawnPhp = () => {
+    const child = spawn(
+      php,
+      [
+        '-d',
+        'variables_order=EGPCS',
+        '-d',
+        'memory_limit=512M',
+        '-d',
+        'opcache.enable_cli=0',
+        '-d',
+        `upload_tmp_dir="${join(scratch, 'uploads').replaceAll('\\', '/')}"`,
+        '-d',
+        'display_errors=0',
+        '-S',
+        `127.0.0.1:${phpPort}`,
+        '-t',
+        'public',
+        'tests/e2e/php-router.php',
+      ],
+      {
+        cwd: root,
+        env: runtimeEnvironment,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
+    child.stdout.on('data', keep);
+    child.stderr.on('data', keep);
+    appServer = child;
+    return child;
+  };
+  const ensurePhpReady = async (forceRestart = false) => {
+    if (shuttingDown) return;
+    if (restartPromise) return restartPromise;
+    if (!forceRestart && appServer && appServer.exitCode === null) return;
+    restartPromise = (async () => {
+      if (appServer && appServer.exitCode === null && forceRestart) {
+        try { appServer.kill(); } catch {}
+      }
+      const child = spawnPhp();
+      await waitForApplication(`http://127.0.0.1:${phpPort}`, child, serverOutput);
+    })().finally(() => {
+      restartPromise = null;
+    });
+    return restartPromise;
+  };
+  await ensurePhpReady(true);
+
+  // Serve static files directly from Node.js and supervise php -S for dynamic
+  // requests so PHP 8.2 built-in server crashes under asset bursts never fail E2E.
+  proxyServer = createServer(async (req, res) => {
+    try {
+      const reqUrl = new URL(req.url ?? '/', `http://127.0.0.1:${appPort}`);
+      if (req.method === 'GET' || req.method === 'HEAD') {
+        const decoded = decodeURIComponent(reqUrl.pathname);
+        if (decoded !== '/' && !decoded.endsWith('.php')) {
+          const candidate = resolve(publicRoot, `.${decoded}`);
+          if (candidate.startsWith(`${publicRoot}${sep}`)) {
+            try {
+              const stat = statSync(candidate);
+              if (stat.isFile()) {
+                const contentType = mimeTypes[extname(candidate).toLowerCase()] ?? 'application/octet-stream';
+                res.writeHead(200, { 'Content-Type': contentType, 'Content-Length': stat.size });
+                if (req.method === 'HEAD') { res.end(); return; }
+                createReadStream(candidate).pipe(res);
+                return;
+              }
+            } catch {}
+          }
+        }
+      }
+
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const body = Buffer.concat(chunks);
+
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        await ensurePhpReady(attempt > 0);
+        try {
+          await new Promise((resolveReq, rejectReq) => {
+            const upstream = httpRequest(
+              {
+                hostname: '127.0.0.1',
+                port: phpPort,
+                method: req.method,
+                path: req.url,
+                headers: { ...req.headers, connection: 'close' },
+              },
+              (upRes) => {
+                res.writeHead(upRes.statusCode ?? 502, upRes.headers);
+                upRes.pipe(res);
+                upRes.once('end', resolveReq);
+                upRes.once('error', rejectReq);
+              },
+            );
+            upstream.once('error', rejectReq);
+            if (body.length > 0) upstream.write(body);
+            upstream.end();
+          });
+          return;
+        } catch (err) {
+          if (res.headersSent || attempt === 2) throw err;
+        }
+      }
+    } catch {
+      if (!res.headersSent) {
+        res.writeHead(502, { 'Content-Type': 'text/plain' });
+      }
+      res.end('E2E upstream error');
+    }
+  });
+  await new Promise((resolveListen, rejectListen) => {
+    proxyServer.once('error', rejectListen);
+    proxyServer.listen(appPort, '127.0.0.1', () => {
+      proxyServer.off('error', rejectListen);
+      resolveListen();
+    });
+  });
   await waitForApplication(baseUrl, appServer, serverOutput);
 
   const playwrightCli = require.resolve('@playwright/test/cli');
@@ -311,6 +422,10 @@ try {
     }
   }
   await writeFile(join(root, `var/reports/agents-api-authenticated-${mysql ? 'mysql' : 'sqlite'}-errors.txt`), failures.join('\n'));
+  shuttingDown = true;
+  if (proxyServer) {
+    await new Promise((resolveClose) => proxyServer.close(resolveClose));
+  }
   if (appServer && appServer.exitCode === null) {
     appServer.kill();
   }
