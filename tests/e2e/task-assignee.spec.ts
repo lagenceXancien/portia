@@ -63,7 +63,7 @@ test('The owner gives a task to a member who sees the folder, then finds their o
   await page.goto('/app/tasks');
   await expect(page.getByRole('heading', { name: 'Mes tâches' })).toBeVisible();
   const line = page.locator('li', { hasText: 'Maquette de la page d’accueil' });
-  await expect(line.getByText(`Refonte du site ${stamp}`)).toBeVisible();
+  await expect(line.getByText(`Refonte du site ${stamp}`).first()).toBeVisible();
   await page.screenshot({ path: 'test-results/task-assignee/3-page-mes-taches.png' });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'test-results/task-assignee/4-telephone.png' });
