@@ -31,11 +31,12 @@ final class ProxyRequestHandler
     public const GRACE = 60;
 
     /**
-     * What MySQL answers when it is away or overwhelmed: too many connections, shutting down, cannot be
-     * reached, unknown host, gone away, lost during the query, closed for inactivity. A database that
-     * refuses us (wrong password, missing right) is not away.
+     * What MySQL answers when it is away or overwhelmed: too many connections, shutting down, too many
+     * connections for our account, cannot be reached (by socket, by network), unknown host, gone away,
+     * lost during the query, closed for inactivity. A database that refuses us (wrong password, missing
+     * right, blocked host, spent allowance) is not away.
      */
-    private const DATABASE_AWAY = [1040, 1053, 2002, 2005, 2006, 2013, 4031];
+    private const DATABASE_AWAY = [1040, 1053, 1203, 2002, 2003, 2005, 2006, 2013, 4031];
 
     public function __construct(
         private ConnectionProxy $proxy,

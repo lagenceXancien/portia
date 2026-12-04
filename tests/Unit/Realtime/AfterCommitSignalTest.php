@@ -226,7 +226,10 @@ final class AfterCommitSignalTest extends TestCase
             ],
             $this->logs,
         );
-        self::assertNotContains('', $this->sentences);
+        self::assertSame(
+            array_fill(0, 2, 'Realtime: a subscriber that lost a right stays connected.'),
+            $this->sentences,
+        );
     }
 
     /** @dataProvider answersThatDiscard */
@@ -249,7 +252,7 @@ final class AfterCommitSignalTest extends TestCase
             ]],
             $this->logs,
         );
-        self::assertNotContains('', $this->sentences);
+        self::assertSame(['Realtime: disconnections were dropped with a request that failed.'], $this->sentences);
         self::assertSame([], $this->sent->sent);
     }
 

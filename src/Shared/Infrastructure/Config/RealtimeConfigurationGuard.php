@@ -46,6 +46,11 @@ final class RealtimeConfigurationGuard
         if (self::isWhereSubscribersConnect(self::origin($apiUrl, 'REALTIME_API_URL'), $stream)) {
             self::refuse('REALTIME_API_URL must be an internal address, not the one subscribers connect to.');
         }
+
+        // The method called is added at the end of this address: after a "?" or a "#" it is no longer a path.
+        if (strpbrk($apiUrl, '?#') !== false) {
+            self::refuse('REALTIME_API_URL must end with its path, without a query or a fragment.');
+        }
     }
 
     /**
@@ -68,12 +73,14 @@ final class RealtimeConfigurationGuard
     /** @return array{scheme: string, host: string, port: int} */
     private static function origin(string $url, string $variable): array
     {
-        $parts = parse_url($url);
+        // A space or a control character is dropped or rewritten, by each reader in its own way.
+        $parts = preg_match('/[\x00-\x20\x7f]/', $url) ? false : parse_url($url);
         $scheme = strtolower((string) ($parts['scheme'] ?? ''));
         // "example.com." is example.com.
         $host = rtrim(strtolower((string) ($parts['host'] ?? '')), '.');
 
-        if (!in_array($scheme, ['http', 'https'], true) || $host === '') {
+        // Port 0 is no port: what opens the address falls back on the port of the scheme.
+        if (!in_array($scheme, ['http', 'https'], true) || $host === '' || ($parts['port'] ?? null) === 0) {
             self::refuse($variable . ' must be an http(s) URL.');
         }
 

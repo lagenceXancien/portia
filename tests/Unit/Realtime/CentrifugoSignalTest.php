@@ -52,6 +52,7 @@ final class CentrifugoSignalTest extends TestCase
             ->ring(new Channel(ChannelNamespace::Device, 'pc-42'), SignalKind::Policy);
 
         self::assertContains('X-API-Key: ' . self::KEY, $this->calls[0]['options']['headers']);
+        self::assertContains('Content-Type: application/json', $this->calls[0]['options']['headers']);
         self::assertStringNotContainsString(self::KEY, $this->calls[0]['url']);
         self::assertStringNotContainsString(self::KEY, $this->calls[0]['options']['body']);
     }
@@ -122,6 +123,12 @@ final class CentrifugoSignalTest extends TestCase
         // Both calls met the failure the case is about, not a leftover of the first one.
         foreach ($this->logs as $line) {
             self::assertSame($failure, $line['context']['failure'] ?? 'code ' . $line['context']['code']);
+            self::assertSame(
+                isset($line['context']['code'])
+                    ? 'Realtime: the event server refused a signal.'
+                    : 'Realtime: the event server did not take a signal.',
+                $line['message'],
+            );
         }
         self::assertStringNotContainsString(self::KEY, json_encode($this->logs, JSON_THROW_ON_ERROR));
     }

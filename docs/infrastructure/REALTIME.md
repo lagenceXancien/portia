@@ -90,7 +90,7 @@ est `ChannelNamespace` ; Centrifugo connaît la même
 | Variable | Rôle | Défaut |
 | --- | --- | --- |
 | `REALTIME_ENABLED` | allume le serveur d'événements | éteint |
-| `REALTIME_API_KEY` | clé de l'API de Centrifugo, 32 caractères au moins ; `scripts/generate-env-secrets.php` en produit une | — |
+| `REALTIME_API_KEY` | clé de l'API de Centrifugo, 32 octets au moins (32 caractères sans accent) ; `scripts/generate-env-secrets.php` en produit une | — |
 | `REALTIME_API_URL` | adresse interne de l'API : `http://127.0.0.1:3701/api` sur le VPS ; avec Docker, Compose l'impose (`http://centrifugo:3701/api`) et ce qui est écrit dans `.env` est ignoré | — |
 | `REALTIME_STREAM_URL` | adresse que les abonnés ouvrent : `https://<domaine>/connection/uni_sse` | — |
 | `REALTIME_PROXY_ADDRESS` | où RoadRunner écoute Centrifugo | `tcp://127.0.0.1:3702` |
@@ -105,7 +105,7 @@ dernières sont lues par RoadRunner, dans l'environnement de son processus :
 | VPS | `/etc/avatawork/realtime.env` (facultatif), puis `systemctl restart avatawork-realtime.service` ; l'unité systemd ne lit pas `.env` |
 
 Allumée, l'application refuse de démarrer — le site entier, pas seulement le
-serveur d'événements — si la clé fait moins de 32 caractères ou reprend
+serveur d'événements — si la clé fait moins de 32 octets ou reprend
 `JWT_TOKEN`, si l'une des deux adresses manque, si l'adresse des abonnés n'est
 pas en `https` (sauf sur la machine elle-même : `localhost`, `127.0.0.1`,
 `[::1]`), si l'API est jointe sous le nom que les abonnés utilisent, ou si une
@@ -119,6 +119,15 @@ inversée, un caractère encodé (`%2e`) ou un caractère hors ASCII (lettre
 accentuée, point idéographique) sont refusés : PHP, Centrifugo et un navigateur
 ne les lisent pas de la même façon, et le nom contrôlé ne serait pas forcément
 le nom joint.
+
+Sont refusés aussi, pour la même raison ou parce que l'adresse ne marcherait
+jamais :
+
+| Écriture | Pourquoi |
+| --- | --- |
+| une espace, une tabulation ou un autre caractère de contrôle, n'importe où dans l'adresse | chaque lecteur le retire ou le remplace à sa façon |
+| le port `0` | ce qui ouvre l'adresse le lit comme le port habituel (80 ou 443), donc pas celui qui a été contrôlé |
+| un `?` ou un `#` dans `REALTIME_API_URL` | l'application ajoute `/publish` ou `/disconnect` à la fin de l'adresse : après un `?` ou un `#`, ce n'est plus un chemin et aucun signal ne partirait |
 
 | `REALTIME_STREAM_URL` | `REALTIME_API_URL` | Démarre ? |
 | --- | --- | --- |
@@ -183,7 +192,7 @@ Le script rappelle l'étape 2 en fin de course.
 | --- | --- |
 | Installe Centrifugo 6.10.4 | binaire officiel, somme SHA-256 vérifiée, utilisateur système `centrifugo` |
 | Copie la configuration | `/etc/avatawork/centrifugo.json` : une copie, pour qu'un déploiement ne change jamais la configuration d'un Centrifugo qui tourne |
-| Donne la clé à Centrifugo | `/etc/avatawork/centrifugo.env` (lisible par root seul), recopiée de `REALTIME_API_KEY` du `.env` |
+| Donne la clé à Centrifugo | `/etc/avatawork/centrifugo.env` (lisible par root seul), recopiée de `REALTIME_API_KEY` du `.env`. Le dossier et le fichier sont rendus à root avant que la clé soit écrite, même s'ils existaient déjà sous un autre propriétaire |
 | Installe deux services | `avatawork-centrifugo.service` et `avatawork-realtime.service` (RoadRunner, utilisateur `www-data`) |
 | Règle Nginx | `POST` seulement, 4 Ko au plus, 10 ouvertures par seconde et par adresse avec une réserve de 200 (au-delà : 429), 4 096 connexions par processus |
 
@@ -194,7 +203,11 @@ site : il affiche la ligne à ajouter à la main dans le bloc `server` en 443,
 **Non vérifié sur une machine réelle.** Les fichiers Nginx, la configuration de
 Centrifugo et les deux images ont été éprouvés dans le banc ; le script
 `--realtime` lui-même et les deux unités systemd n'ont jamais tourné. Premier
-passage à faire sur la recette, pas sur la production.
+passage à faire sur la recette, pas sur la production. Seules les lignes qui
+écrivent la clé ont été lancées à part, en root, dans un conteneur Debian 12 :
+un dossier et un fichier laissés par un autre utilisateur, lisibles par tous,
+reviennent à root (`0755` et `0600`) avant l'écriture, et cet utilisateur ne
+lit plus la clé.
 
 ## 6. À chaque déploiement
 
@@ -271,10 +284,12 @@ et si les workers répondent.
 
 La base absente ou débordée est un choix : une panne de base ne coupe pas tous
 les abonnés. Y donnent droit les réponses de MySQL qui disent qu'il n'est pas
-là : trop de connexions (1040), arrêt en cours (1053), injoignable (2002, 2005),
-connexion perdue (2006, 2013, 4031). Une base qui est là et refuse (mauvais mot
-de passe, droit manquant, table absente) n'y donne pas droit : elle refuserait
-de la même façon à chaque question.
+là : trop de connexions (1040, et 1203 quand c'est la limite de notre compte),
+arrêt en cours (1053), injoignable (2002, 2003, 2005), connexion perdue (2006,
+2013, 4031). Une base qui est là et refuse (mauvais mot de passe, droit
+manquant, table absente, machine bloquée après trop d'erreurs — 1129 —, limite
+de ressources du compte atteinte — 1226, qui peut durer une heure) n'y donne
+pas droit : elle refuserait de la même façon à chaque question.
 
 Ce qu'un abonné révoqué reçoit pendant ces délais se limite à des signaux sans
 contenu ; c'est à l'API de lui refuser le reste, d'où la règle : aucune donnée

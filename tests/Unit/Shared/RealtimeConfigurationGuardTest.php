@@ -88,6 +88,108 @@ final class RealtimeConfigurationGuardTest extends TestCase
         yield 'websocket scheme' => [self::API, 'wss://app.example.test/connection', 'REALTIME_STREAM_URL'];
         yield 'no server API' => ['', self::STREAM, 'REALTIME_API_URL'];
         yield 'server API on another protocol' => ['grpc://127.0.0.1:3701', self::STREAM, 'REALTIME_API_URL'];
+        // What opens the address reads port 0 as the port of the scheme: here 80, where subscribers connect.
+        yield 'server API on port 0' => [
+            'http://127.0.0.1:0/api',
+            'http://localhost/connection/uni_sse',
+            'REALTIME_API_URL',
+        ];
+        yield 'server API on port 0, written twice' => [
+            'http://127.0.0.1:00/api',
+            'http://localhost:80/connection/uni_sse',
+            'REALTIME_API_URL',
+        ];
+        yield 'public address on port 0' => [
+            self::API,
+            'https://app.example.test:0/connection/uni_sse',
+            'REALTIME_STREAM_URL',
+        ];
+        // PHP reads another host, app.example.test_ ; others drop the character and reach the subscribers' one.
+        yield 'server API, a tab after the host' => [
+            "http://app.example.test\t:3701/api",
+            self::STREAM,
+            'REALTIME_API_URL',
+        ];
+        yield 'server API, a line break after the host' => [
+            "http://app.example.test\n:3701/api",
+            self::STREAM,
+            'REALTIME_API_URL',
+        ];
+        yield 'server API, a null byte after the host' => [
+            "http://app.example.test\0:3701/api",
+            self::STREAM,
+            'REALTIME_API_URL',
+        ];
+        yield 'server API, a delete character after the host' => [
+            "http://app.example.test\x7f:3701/api",
+            self::STREAM,
+            'REALTIME_API_URL',
+        ];
+        yield 'server API, a space in the host' => [
+            'http://app.example.test :3701/api',
+            self::STREAM,
+            'REALTIME_API_URL',
+        ];
+        yield 'public address, a tab in the host' => [
+            self::API,
+            "https://app.example.test\t.elsewhere.test/connection/uni_sse",
+            'REALTIME_STREAM_URL',
+        ];
+    }
+
+    /** @dataProvider apiUrlsThatDoNotEndWithTheirPath */
+    public function testTheServerApiAddressEndsWithItsPathSinceTheMethodIsAddedAfterIt(string $apiUrl): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('REALTIME_API_URL must end with its path, without a query or a fragment');
+
+        RealtimeConfigurationGuard::assertSafe(true, $apiUrl, self::KEY, self::STREAM, self::JWT);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function apiUrlsThatDoNotEndWithTheirPath(): iterable
+    {
+        yield 'a query' => ['http://127.0.0.1:3701/api?x=1'];
+        yield 'a fragment' => ['http://127.0.0.1:3701/api#frag'];
+        yield 'a query that looks like credentials' => ['http://127.0.0.1:3701?@app.example.test/api'];
+        yield 'a fragment that looks like credentials' => ['http://127.0.0.1:3701#@app.example.test/api'];
+    }
+
+    public function testThePublicAddressMayCarryAQuery(): void
+    {
+        $this->expectNotToPerformAssertions();
+
+        RealtimeConfigurationGuard::assertSafe(
+            true,
+            self::API,
+            self::KEY,
+            'https://app.example.test/connection/uni_sse?region=eu',
+            self::JWT,
+        );
+    }
+
+    public function testASchemeIsReadWhateverItsCase(): void
+    {
+        RealtimeConfigurationGuard::assertSafe(
+            true,
+            'HTTP://127.0.0.1:3701/api',
+            self::KEY,
+            'HTTPS://app.example.test/connection/uni_sse',
+            self::JWT,
+        );
+        self::addToAssertionCount(1);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('REALTIME_API_URL must be an internal address');
+
+        // Port 443 is the port of HTTPS however it is written.
+        RealtimeConfigurationGuard::assertSafe(
+            true,
+            'http://127.0.0.1:443/api',
+            self::KEY,
+            'HTTPS://localhost/connection/uni_sse',
+            self::JWT,
+        );
     }
 
     /** @dataProvider publicApiUrls */
@@ -109,6 +211,7 @@ final class RealtimeConfigurationGuardTest extends TestCase
         yield 'same public host, another port' => ['http://app.example.test:3701/api'];
         yield 'same public host, another port, encrypted' => ['https://app.example.test:3701/api'];
         yield 'same public host, written with its final dot' => ['http://app.example.test.:3701/api'];
+        yield 'same public host, written with two final dots' => ['http://app.example.test..:3701/api'];
     }
 
     public function testAPublicNameThatLooksLikeThisMachineIsNotReachedOnAnotherPortEither(): void
@@ -189,6 +292,7 @@ final class RealtimeConfigurationGuardTest extends TestCase
         yield 'a Compose service' => ['http://centrifugo:3701/api'];
         yield 'a Compose service with an underscore and a hyphen' => ['http://portia_centrifugo-1:3701/api'];
         yield 'a private address' => ['https://10.0.0.12:3701/api'];
+        yield 'a private address, IPv4 written inside IPv6' => ['http://[::ffff:10.0.0.12]:3701/api'];
         yield 'an internal name, upper case' => ['http://Events.Internal.Test:3701/api'];
     }
 
@@ -217,6 +321,9 @@ final class RealtimeConfigurationGuardTest extends TestCase
             'REALTIME_API_URL',
         ];
         yield 'server API, credentials' => ['http://someone@127.0.0.1:3701/api', self::STREAM, 'REALTIME_API_URL'];
+        yield 'server API, empty credentials' => ['http://@127.0.0.1:3701/api', self::STREAM, 'REALTIME_API_URL'];
+        // The part after "%" names a network card: not every reader keeps it.
+        yield 'server API, IPv6 with a zone' => ['http://[fe80::1%eth0]:3701/api', self::STREAM, 'REALTIME_API_URL'];
         yield 'server API, backslash after the port' => [
             'http://127.0.0.1:3701\\@app.example.test/api',
             self::STREAM,
@@ -307,6 +414,20 @@ final class RealtimeConfigurationGuardTest extends TestCase
         );
     }
 
+    public function testOnADevelopersMachineAnotherMachineMayListenOnTheSubscribersPort(): void
+    {
+        $this->expectNotToPerformAssertions();
+
+        // Docker: the service named centrifugo is not this machine, whatever its port.
+        RealtimeConfigurationGuard::assertSafe(
+            true,
+            'http://centrifugo:8000/api',
+            self::KEY,
+            'http://localhost:8000/connection/uni_sse',
+            self::JWT,
+        );
+    }
+
     /** @return iterable<string, array{string}> */
     public static function developerMachines(): iterable
     {
@@ -337,5 +458,6 @@ final class RealtimeConfigurationGuardTest extends TestCase
         yield 'localhost as a suffix' => ['notlocalhost'];
         yield 'a name under localhost' => ['app.localhost'];
         yield 'an address that starts like the loopback' => ['127.0.0.1.example.test'];
+        yield 'every interface of this machine at once' => ['0.0.0.0'];
     }
 }

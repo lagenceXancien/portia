@@ -250,7 +250,9 @@ final class ProxyRequestHandlerTest extends TestCase
     {
         yield 'too many connections' => [1040];
         yield 'shutting down' => [1053];
+        yield 'too many connections for our account' => [1203];
         yield 'cannot be reached' => [2002];
+        yield 'cannot be reached over the network' => [2003];
         yield 'unknown host' => [2005];
         yield 'gone away' => [2006];
         yield 'lost during the query' => [2013];
@@ -280,6 +282,10 @@ final class ProxyRequestHandlerTest extends TestCase
         yield 'table not found' => [1146];
         yield 'query not understood' => [1064];
         yield 'lock not obtained' => [1205];
+        yield 'our host is blocked' => [1129];
+        yield 'our account spent its allowance' => [1226];
+        yield 'encryption refused' => [2026];
+        yield 'an error without a number' => [0];
     }
 
     public function testADatabaseThatIsAwayNeverLetsAnybodyIn(): void
@@ -297,29 +303,24 @@ final class ProxyRequestHandlerTest extends TestCase
 
     public function testWhatAFailureSaysNeverReachesTheLogOnlyWhatItIsAndWhereItHappened(): void
     {
-        $this->devices->broken = true;
+        // A database error quotes what was looked for.
+        $failure = new RuntimeException("SQLSTATE[HY000] [2002] Connection refused (WHERE t = 'device-token')");
+        $this->devices->failsWith = $failure;
 
         $this->handler->handle($this->connect(['authorization' => ['Bearer device-token']]), self::NOW);
         $this->worker->answers = [];
         $this->handler->handle($this->refresh('device:pc-42'), self::NOW);
 
-        // The sentence written to the log is read too, not only what goes with it.
-        $logged = json_encode($this->logs, JSON_THROW_ON_ERROR);
-        self::assertCount(2, $this->logs);
-        self::assertNotContains('', array_column($this->logs, 'message'));
-        self::assertStringNotContainsString('device-token', $logged, 'A database error quotes the token.');
-        self::assertStringNotContainsString('pc-42', $logged);
-        self::assertStringNotContainsString('SQLSTATE', $logged);
-        self::assertSame(['connect', 'refresh'], array_column(array_column($this->logs, 'context'), 'question'));
-        self::assertSame(
-            ['RuntimeException', 'RuntimeException'],
-            array_column(array_column($this->logs, 'context'), 'failure'),
-        );
-        $where = array_column(array_column($this->logs, 'context'), 'at');
-        self::assertCount(2, $where);
-        foreach ($where as $at) {
-            self::assertMatchesRegularExpression('/\ARealtimeTokenAuthenticator\.php:\d+\z/', $at);
-        }
+        $line = static fn (string $question): array => [
+            'level' => 'error',
+            'message' => 'Realtime: the application could not answer the event server.',
+            'context' => [
+                'question' => $question,
+                'failure' => 'RuntimeException',
+                'at' => 'ProxyRequestHandlerTest.php:' . $failure->getLine(),
+            ],
+        ];
+        self::assertSame([$line('connect'), $line('refresh')], $this->logs);
     }
 
     public function testNothingReadForOneQuestionIsKeptForTheNext(): void
@@ -353,7 +354,14 @@ final class ProxyRequestHandlerTest extends TestCase
 
         self::assertFalse($this->handler->handle($unreadable, self::NOW));
         self::assertSame([], $this->worker->answers);
-        self::assertSame(['error'], array_column($this->logs, 'level'));
+        self::assertSame(
+            [[
+                'level' => 'error',
+                'message' => 'Realtime: unreadable request from the event server.',
+                'context' => ['failure' => 'RuntimeException'],
+            ]],
+            $this->logs,
+        );
     }
 
     /** The error as Doctrine's own reading of MySQL hands it to the application. */

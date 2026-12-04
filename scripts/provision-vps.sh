@@ -82,7 +82,8 @@ install_realtime() {
         rm -rf "$tmp"
     fi
     id centrifugo >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin centrifugo
-    install -d -m 0755 /etc/avatawork
+    # Un dossier deja present garde lui aussi son proprietaire, qui pourrait y remplacer les fichiers.
+    install -d -m 0755 -o root -g root /etc/avatawork
     install -m 0644 "$ROOT/deploy/realtime/centrifugo.json" /etc/avatawork/centrifugo.json
     # Un fichier deja present garde ses droits et son proprietaire : il est refait, vide et a root seul,
     # avant que la cle y soit ecrite.
