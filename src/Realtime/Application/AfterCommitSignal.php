@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Realtime\Application;
 
 use Closure;
+use Psr\Log\LoggerInterface;
 use Realtime\Domain\Channel;
 use Realtime\Domain\SignalKind;
 use Realtime\Domain\Subject;
@@ -24,7 +25,7 @@ final class AfterCommitSignal implements SignalInterface
     /** @var array<string, Closure(): bool> */
     private array $disconnections = [];
 
-    public function __construct(private SignalInterface $signal)
+    public function __construct(private SignalInterface $signal, private LoggerInterface $logger)
     {
     }
 
@@ -41,7 +42,10 @@ final class AfterCommitSignal implements SignalInterface
         return true;
     }
 
-    /** True while the disconnection is held: what became of it is not known yet. */
+    /**
+     * True while the disconnection is held: what became of it is not known yet, and whoever asked will
+     * have gone when it is. A held disconnection the event server does not take is only logged.
+     */
     public function disconnect(Subject $subject): bool
     {
         $signal = fn (): bool => $this->signal->disconnect($subject);
@@ -68,6 +72,14 @@ final class AfterCommitSignal implements SignalInterface
     public function settle(int $status, ?Closure $release = null): void
     {
         if ($status >= 400) {
+            if ($this->disconnections !== []) {
+                // Harmless when nothing was committed. A handler that commits by itself and then fails
+                // leaves them connected: it must disconnect through SignalInterface, after its commit.
+                $this->logger->warning('Realtime: disconnections were dropped with a request that failed.', [
+                    'subscribers' => array_map(strval(...), array_keys($this->disconnections)),
+                    'status' => $status,
+                ]);
+            }
             $this->discarded();
             return;
         }
@@ -84,13 +96,18 @@ final class AfterCommitSignal implements SignalInterface
         $this->discarded();
 
         // Someone who lost a right is cut off before anything else, whatever becomes of the rest.
-        foreach ($disconnections as $disconnection) {
-            $disconnection();
+        foreach ($disconnections as $subscriber => $disconnection) {
+            if (!$disconnection()) {
+                $this->logger->warning('Realtime: a subscriber that lost a right stays connected.', [
+                    'subscriber' => (string) $subscriber,
+                ]);
+            }
         }
 
         foreach ($rings as $ring) {
             if (!$ring()) {
-                // An event server that does not answer would make every other ring wait as long.
+                // Mute or refusing, the event server would most likely treat the next ring the same way,
+                // and a mute one makes each of them wait: the others are left to the periodic check.
                 return;
             }
         }

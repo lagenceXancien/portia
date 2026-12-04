@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Realtime\Infrastructure\Centrifugo;
 
+use Doctrine\DBAL\Exception\ConnectionException;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Realtime\Application\ConnectionAttempt;
@@ -20,10 +21,13 @@ use Throwable;
 /**
  * Answers what Centrifugo asks through RoadRunner: may this connection open, may it go on. Lives in a
  * long-running worker, so nothing read for one question is kept for the next.
+ *
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects) translates the event server's questions and answers into
+ * the application's own: it names both sides
  */
 final class ProxyRequestHandler
 {
-    /** Seconds a connection is left open when the application could not say whether it may go on. */
+    /** Seconds a connection is left open when the database could not be reached to say whether it may go on. */
     public const GRACE = 60;
 
     public function __construct(
@@ -95,9 +99,15 @@ final class ProxyRequestHandler
         try {
             $expiresAt = $this->proxy->refresh($request->user, $now);
         } catch (Throwable $failure) {
-            // Not knowing is not a reason to cut everybody off: the question comes back shortly.
+            // A database that is away is not a reason to cut everybody off: the question comes back
+            // shortly. Any other failure would fail again at every question, and keep the connection
+            // open for ever: it ends here.
             $this->failed('refresh', $failure);
-            $request->respond(new RefreshResponse(expireAt: $now + self::GRACE));
+            $request->respond(
+                $failure instanceof ConnectionException
+                    ? new RefreshResponse(expireAt: $now + self::GRACE)
+                    : new RefreshResponse(expired: true),
+            );
             return false;
         }
 

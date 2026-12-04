@@ -64,8 +64,9 @@ final class CentrifugoSignal implements SignalInterface
                 'json' => $body,
                 'timeout' => self::TIMEOUT,
                 'max_duration' => self::TIMEOUT,
-                // The key never follows a redirect.
+                // The key never follows a redirect, nor a proxy set for the calls that leave the machine.
                 'max_redirects' => 0,
+                'no_proxy' => '*',
             ])->toArray();
         } catch (Throwable $failure) {
             // Lost on purpose: what the signal announced is in the database, and the subscriber's

@@ -85,6 +85,8 @@ install_realtime() {
     install -d -m 0755 /etc/avatawork
     install -m 0644 "$ROOT/deploy/realtime/centrifugo.json" /etc/avatawork/centrifugo.json
     (umask 077; printf 'CENTRIFUGO_HTTP_API_KEY=%s\n' "$key" > /etc/avatawork/centrifugo.env)
+    # Un fichier deja present garde ses droits : on les remet.
+    chmod 600 /etc/avatawork/centrifugo.env
     /usr/local/bin/centrifugo checkconfig --config /etc/avatawork/centrifugo.json \
         || die "centrifugo.json refuse par Centrifugo : rien n'est demarre."
 

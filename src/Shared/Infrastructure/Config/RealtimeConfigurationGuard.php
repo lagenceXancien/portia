@@ -36,17 +36,30 @@ final class RealtimeConfigurationGuard
         }
 
         $stream = self::origin($streamUrl, 'REALTIME_STREAM_URL');
-        $onThisMachine = in_array($stream['host'], self::LOOPBACK_HOSTS, true);
-        if ($stream['scheme'] !== 'https' && !$onThisMachine) {
+        if ($stream['scheme'] !== 'https' && !in_array($stream['host'], self::LOOPBACK_HOSTS, true)) {
             self::refuse('REALTIME_STREAM_URL must use https.');
         }
 
-        // A public name leads to the public interface on every port: only a machine that is its own
-        // public address may reach the server API under the name subscribers use, on another port.
-        $api = self::origin($apiUrl, 'REALTIME_API_URL');
-        if ($api['host'] === $stream['host'] && (!$onThisMachine || $api['port'] === $stream['port'])) {
+        if (self::isWhereSubscribersConnect(self::origin($apiUrl, 'REALTIME_API_URL'), $stream)) {
             self::refuse('REALTIME_API_URL must be an internal address, not the one subscribers connect to.');
         }
+    }
+
+    /**
+     * A public name leads to the public interface on every port: only a machine that is its own
+     * public address may reach the server API under the name subscribers use, on another port.
+     *
+     * @param array{scheme: string, host: string, port: int} $api
+     * @param array{scheme: string, host: string, port: int} $stream
+     */
+    private static function isWhereSubscribersConnect(array $api, array $stream): bool
+    {
+        if (!in_array($stream['host'], self::LOOPBACK_HOSTS, true)) {
+            return $api['host'] === $stream['host'];
+        }
+
+        // This machine answers to several names.
+        return in_array($api['host'], self::LOOPBACK_HOSTS, true) && $api['port'] === $stream['port'];
     }
 
     /** @return array{scheme: string, host: string, port: int} */
@@ -54,10 +67,17 @@ final class RealtimeConfigurationGuard
     {
         $parts = parse_url($url);
         $scheme = strtolower((string) ($parts['scheme'] ?? ''));
-        $host = strtolower((string) ($parts['host'] ?? ''));
+        // "example.com." is example.com.
+        $host = rtrim(strtolower((string) ($parts['host'] ?? '')), '.');
 
         if (!in_array($scheme, ['http', 'https'], true) || $host === '') {
             self::refuse($variable . ' must be an http(s) URL.');
+        }
+
+        // What stands before an "@" or after a "\" is not read the same way by everything that opens
+        // the address: the host checked here might not be the host reached.
+        if (isset($parts['user']) || str_contains($url, '\\')) {
+            self::refuse($variable . ' must hold neither credentials nor a backslash.');
         }
 
         return [

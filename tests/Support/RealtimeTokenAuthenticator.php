@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use Doctrine\DBAL\Driver\PDO\Exception as DriverException;
+use Doctrine\DBAL\Exception\ConnectionException;
 use Realtime\Application\ConnectionAttempt;
 use Realtime\Application\ConnectionAuthenticatorInterface;
 use Realtime\Application\Grant;
@@ -18,6 +20,9 @@ final class RealtimeTokenAuthenticator implements ConnectionAuthenticatorInterfa
     public array $revoked = [];
 
     public bool $broken = false;
+
+    /** True: the database cannot be reached, which is not the same as an authenticator that fails. */
+    public bool $databaseAway = false;
 
     /** @var list<string> */
     public array $asked = [];
@@ -51,8 +56,13 @@ final class RealtimeTokenAuthenticator implements ConnectionAuthenticatorInterfa
     /** Fails the way a database does: its message quotes what was looked for. */
     private function fail(string $lookedFor): void
     {
+        $message = "SQLSTATE[HY000] [2002] Connection refused (WHERE t = '$lookedFor')";
+        if ($this->databaseAway) {
+            throw new ConnectionException(new DriverException($message, 'HY000', 2002), null);
+        }
+
         if ($this->broken) {
-            throw new RuntimeException("SQLSTATE[HY000] [2002] Connection refused (WHERE t = '$lookedFor')");
+            throw new RuntimeException($message);
         }
     }
 }

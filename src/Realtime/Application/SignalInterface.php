@@ -27,6 +27,9 @@ interface SignalInterface
      * Closes every connection of the subscriber, which is told not to come back with the same credentials.
      * False when the event server did not take it: the connections then last until they are next asked
      * about (ConnectionProxy::TTL), unless the caller tries again.
+     *
+     * Only a caller that has committed is told so. Through AfterCommitSignal, in a web request, the answer
+     * is always true: the disconnection leaves after the response, and one that is not taken is logged.
      */
     public function disconnect(Subject $subject): bool;
 }

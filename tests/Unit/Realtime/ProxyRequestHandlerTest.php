@@ -191,9 +191,9 @@ final class ProxyRequestHandlerTest extends TestCase
         yield 'anonymous' => [''];
     }
 
-    public function testWhenTheApplicationCannotAnswerAnOpenConnectionGetsAShortDelayNotAFullPeriod(): void
+    public function testWhenTheDatabaseIsAwayAnOpenConnectionGetsAShortDelayNotAFullPeriod(): void
     {
-        $this->devices->broken = true;
+        $this->devices->databaseAway = true;
 
         $keepGoing = $this->handler->handle($this->refresh('device:pc-42'), self::NOW);
 
@@ -202,6 +202,31 @@ final class ProxyRequestHandlerTest extends TestCase
         self::assertFalse($answer->getResult()->getExpired());
         self::assertSame(self::NOW + 60, (int) $answer->getResult()->getExpireAt());
         self::assertSame(['error'], array_column($this->logs, 'level'));
+    }
+
+    public function testAnAuthenticatorThatFailsForAnotherReasonNeverKeepsAConnectionOpen(): void
+    {
+        // It would fail the same way at every question: a revoked computer would stay for ever.
+        $this->devices->broken = true;
+
+        $keepGoing = $this->handler->handle($this->refresh('device:pc-42'), self::NOW);
+
+        $answer = $this->refreshAnswer();
+        self::assertFalse($keepGoing);
+        self::assertTrue($answer->getResult()->getExpired());
+        self::assertSame(0, (int) $answer->getResult()->getExpireAt());
+        self::assertSame(['error'], array_column($this->logs, 'level'));
+    }
+
+    public function testADatabaseThatIsAwayNeverLetsAnybodyIn(): void
+    {
+        $this->devices->databaseAway = true;
+
+        $this->handler->handle($this->connect(['authorization' => ['Bearer device-token']]), self::NOW);
+
+        $answer = $this->connectAnswer();
+        self::assertFalse($answer->hasResult());
+        self::assertSame(4001, $answer->getDisconnect()->getCode());
     }
 
     public function testWhatAFailureSaysNeverReachesTheLogOnlyWhatItIsAndWhereItHappened(): void

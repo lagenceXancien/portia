@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Tests\Unit\Realtime;
 
 use PHPUnit\Framework\TestCase;
+use Psr\Log\AbstractLogger;
 use Realtime\Application\AfterCommitSignal;
 use Realtime\Domain\Channel;
 use Realtime\Domain\ChannelNamespace;
 use Realtime\Domain\SignalKind;
 use Realtime\Domain\Subject;
+use Stringable;
 use Tests\Support\RealtimeRecordingSignal;
 
 final class AfterCommitSignalTest extends TestCase
@@ -17,10 +19,25 @@ final class AfterCommitSignalTest extends TestCase
     private RealtimeRecordingSignal $sent;
     private AfterCommitSignal $signal;
 
+    /** @var list<array{level: mixed, context: array<mixed>}> */
+    private array $logs = [];
+
     protected function setUp(): void
     {
+        $logger = new class ($this->logs) extends AbstractLogger {
+            /** @param list<array{level: mixed, context: array<mixed>}> $logs */
+            public function __construct(private array &$logs)
+            {
+            }
+
+            public function log($level, string|Stringable $message, array $context = []): void
+            {
+                $this->logs[] = ['level' => $level, 'context' => $context];
+            }
+        };
+
         $this->sent = new RealtimeRecordingSignal();
-        $this->signal = new AfterCommitSignal($this->sent);
+        $this->signal = new AfterCommitSignal($this->sent, $logger);
     }
 
     public function testOutsideAWebRequestASignalLeavesAtOnce(): void
@@ -178,6 +195,51 @@ final class AfterCommitSignalTest extends TestCase
             ['disconnect device:pc-1', 'disconnect device:pc-2', 'ring device:pc-1 jobs'],
             $this->sent->sent,
         );
+    }
+
+    public function testWhoStaysConnectedAfterLosingARightIsWrittenDownSinceNobodyIsLeftToTell(): void
+    {
+        $this->signal->hold();
+        $this->signal->disconnect(new Subject('device', 'pc-1'));
+        $this->signal->disconnect(new Subject('user', '42'));
+        $this->signal->settle(200);
+
+        self::assertSame([], $this->logs, 'Taken by the event server: nothing to write down.');
+
+        $this->sent->taken = false;
+        $this->signal->disconnect(new Subject('device', 'pc-1'));
+        $this->signal->disconnect(new Subject('user', '42'));
+        $this->signal->settle(200);
+
+        self::assertSame(
+            [
+                ['level' => 'warning', 'context' => ['subscriber' => 'device:pc-1']],
+                ['level' => 'warning', 'context' => ['subscriber' => 'user:42']],
+            ],
+            $this->logs,
+        );
+    }
+
+    public function testADisconnectionDroppedWithAFailedRequestLeavesATraceARingDoesNot(): void
+    {
+        $this->signal->hold();
+        $this->signal->ring($this->device('pc-1'), SignalKind::Jobs);
+        $this->signal->settle(422);
+
+        self::assertSame([], $this->logs);
+
+        $this->signal->disconnect(new Subject('device', 'pc-1'));
+        $this->signal->disconnect(new Subject('device', 'pc-2'));
+        $this->signal->settle(500);
+
+        self::assertSame(
+            [[
+                'level' => 'warning',
+                'context' => ['subscribers' => ['device:pc-1', 'device:pc-2'], 'status' => 500],
+            ]],
+            $this->logs,
+        );
+        self::assertSame([], $this->sent->sent);
     }
 
     public function testTheSameDisconnectionAskedSeveralTimesInARequestIsSentOnce(): void

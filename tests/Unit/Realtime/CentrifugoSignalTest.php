@@ -61,6 +61,14 @@ final class CentrifugoSignalTest extends TestCase
         self::assertSame(0, $this->calls[0]['options']['max_redirects']);
     }
 
+    public function testTheKeyNeverGoesThroughAProxySetForTheCallsThatLeaveTheMachine(): void
+    {
+        $this->signal(new MockResponse('{"result":{}}'))->disconnect(new Subject('device', 'pc-42'));
+
+        self::assertSame('*', $this->calls[0]['options']['no_proxy']);
+        self::assertNull($this->calls[0]['options']['proxy'] ?? null);
+    }
+
     public function testATrailingSlashInTheConfiguredAddressDoesNotBreakTheCall(): void
     {
         $this->signal(new MockResponse('{"result":{}}'), 'http://centrifugo:3701/api/')

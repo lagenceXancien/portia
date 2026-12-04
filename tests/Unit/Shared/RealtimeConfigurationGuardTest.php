@@ -108,6 +108,84 @@ final class RealtimeConfigurationGuardTest extends TestCase
         // The key would travel in clear to the public interface.
         yield 'same public host, another port' => ['http://app.example.test:3701/api'];
         yield 'same public host, another port, encrypted' => ['https://app.example.test:3701/api'];
+        yield 'same public host, written with its final dot' => ['http://app.example.test.:3701/api'];
+    }
+
+    public function testAPublicNameThatLooksLikeThisMachineIsNotReachedOnAnotherPortEither(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('REALTIME_API_URL must be an internal address');
+
+        RealtimeConfigurationGuard::assertSafe(
+            true,
+            'http://localhost.example.test:3701/api',
+            self::KEY,
+            'https://localhost.example.test/connection/uni_sse',
+            self::JWT,
+        );
+    }
+
+    /** @dataProvider addressesNotReadTheSameWayByEveryone */
+    public function testAnAddressWhoseHostDependsOnWhoReadsItIsRefused(
+        string $apiUrl,
+        string $streamUrl,
+        string $variable,
+    ): void {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage($variable . ' must hold neither credentials nor a backslash');
+
+        RealtimeConfigurationGuard::assertSafe(true, $apiUrl, self::KEY, $streamUrl, self::JWT);
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function addressesNotReadTheSameWayByEveryone(): iterable
+    {
+        // PHP reads localhost; a browser reads elsewhere.test, without encryption.
+        yield 'stream, backslash before the at sign' => [
+            self::API,
+            'http://elsewhere.test\\@localhost/connection/uni_sse',
+            'REALTIME_STREAM_URL',
+        ];
+        yield 'stream, credentials' => [
+            self::API,
+            'https://someone@app.example.test/connection/uni_sse',
+            'REALTIME_STREAM_URL',
+        ];
+        yield 'server API, backslash before the at sign' => [
+            'http://app.example.test\\@127.0.0.1:3701/api',
+            self::STREAM,
+            'REALTIME_API_URL',
+        ];
+        yield 'server API, credentials' => ['http://someone@127.0.0.1:3701/api', self::STREAM, 'REALTIME_API_URL'];
+        // PHP reads one long host name; what takes "\" for "/" reaches the subscribers' address.
+        yield 'server API, backslash alone' => [
+            'http://app.example.test\\.internal.test:3701/api',
+            'https://app.example.test/connection/uni_sse',
+            'REALTIME_API_URL',
+        ];
+    }
+
+    public function testThisMachineUnderTwoOfItsNamesIsStillOneMachine(): void
+    {
+        RealtimeConfigurationGuard::assertSafe(
+            true,
+            'http://127.0.0.1:3701/api',
+            self::KEY,
+            'http://localhost.:8000/connection/uni_sse',
+            self::JWT,
+        );
+        self::addToAssertionCount(1);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('REALTIME_API_URL must be an internal address');
+
+        RealtimeConfigurationGuard::assertSafe(
+            true,
+            'http://127.0.0.1:8000/api',
+            self::KEY,
+            'http://localhost:8000/connection/uni_sse',
+            self::JWT,
+        );
     }
 
     /** @dataProvider developerMachines */

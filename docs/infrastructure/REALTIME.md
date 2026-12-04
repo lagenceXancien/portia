@@ -41,12 +41,13 @@ choisit pas ses canaux, ne publie rien, n'appelle rien.
 | --- | --- | --- |
 | Prévenir depuis un gestionnaire de requête | `Realtime\Application\AfterCommitSignal` | le gestionnaire n'enregistre pas en base : le signal part après l'enregistrement, et ne part pas si la réponse est une erreur (statut ≥ 400) |
 | Prévenir depuis le cron, la console, un worker | `Realtime\Application\SignalInterface` | appeler **après** le `flush()` : un abonné qui arrive avant ne trouve rien |
-| Couper un abonné tout de suite (révocation, changement de droits) | `SignalInterface::disconnect()` | ferme toutes ses connexions avec le code 4501 ; répond `false` si Centrifugo ne l'a pas pris |
+| Couper un abonné tout de suite (révocation, changement de droits) | `SignalInterface::disconnect()` | ferme toutes ses connexions avec le code 4501 ; répond `false` si Centrifugo ne l'a pas pris. Par `AfterCommitSignal`, la réponse est toujours `true` : la coupure part après la réponse, et un échec est écrit au journal avec le nom de l'abonné |
 | Admettre un nouveau type d'abonné | une classe `ConnectionAuthenticatorInterface`, inscrite dans la collection de services sous le nom du type (`device`, `session`…) par le bootstrapper de son module | c'est elle qui choisit les canaux ; elle est rappelée toutes les 15 minutes pour chaque connexion ouverte |
 
 Un signal ne lève jamais d'exception. **Chaque** signal attend au plus
 0,5 seconde (`CentrifugoSignal::TIMEOUT`) et répond `true` ou `false` : pris
-par Centrifugo, ou non. Perdu, il n'est pas renvoyé : **tout abonné garde une
+par Centrifugo, ou non. Il ne passe jamais par un proxy sortant
+(`http_proxy`…) : la clé reste sur le chemin interne. Perdu, il n'est pas renvoyé : **tout abonné garde une
 vérification périodique** qui rattrape ce qu'il a manqué. Éteint,
 `SignalInterface` est `NullSignal` : le code appelant n'a rien à tester.
 
@@ -55,8 +56,9 @@ Dans une requête web, celui qui a fait la requête n'attend jamais Centrifugo :
 | Règle de `AfterCommitSignal` | Détail |
 | --- | --- |
 | La réponse est fermée d'abord | `fastcgi_finish_request()`, puis seulement les signaux ; seul le processus PHP attend |
-| Les déconnexions partent en premier, toutes | couper quelqu'un qui a perdu un droit passe avant le reste |
-| Un Centrifugo muet n'est interrogé qu'une fois | après la première sonnerie non prise, les autres sonneries de la requête sont abandonnées (la vérification périodique rattrape) |
+| Les déconnexions partent en premier, toutes | couper quelqu'un qui a perdu un droit passe avant le reste ; chacune attend au plus 0,5 seconde, et celle que Centrifugo ne prend pas est écrite au journal |
+| Une sonnerie non prise arrête les suivantes | que Centrifugo soit muet ou qu'il refuse, les autres sonneries de la requête sont abandonnées (la vérification périodique rattrape) |
+| Une réponse en erreur abandonne tout | sonneries et déconnexions ; les déconnexions abandonnées sont écrites au journal. Un gestionnaire qui enregistre lui-même puis répond une erreur doit couper par `SignalInterface`, après son enregistrement |
 | Un même signal demandé plusieurs fois | part une seule fois |
 | Réponse diffusée en continu (flux du Chat, des missions) | les signaux ne partent qu'à la fin du flux : un gestionnaire qui diffuse et doit prévenir avant la fin enregistre lui-même, puis appelle `SignalInterface` |
 
@@ -66,7 +68,7 @@ Trois règles pour qui écrit un `ConnectionAuthenticatorInterface` :
 | --- | --- |
 | Ne donner que des canaux auxquels cet abonné a droit | rien d'autre ne le vérifie : Centrifugo abonne à ce que l'application répond |
 | Tout changement de droits appelle `disconnect()` | les canaux sont fixés à l'ouverture, pour toute la vie de la connexion ; la question des 15 minutes dit seulement « peut-il rester », pas « à quoi » |
-| Ne jamais lever d'exception pour un jeton mal formé ou inconnu : répondre `null` | une exception est lue comme une panne : la connexion reçoit 4001 et le worker est remplacé |
+| Ne jamais lever d'exception pour un jeton mal formé ou inconnu : répondre `null` (et `false` pour un abonné qui n'existe plus) | une exception est lue comme une panne : à l'ouverture la connexion reçoit 4001, à la prolongation elle est fermée, et dans les deux cas le worker est remplacé |
 
 Un signal ne dit que sa nature (`SignalKind`) : `{"t":"jobs"}` (du travail
 attend) ou `{"t":"policy"}` (les règles ont changé). L'abonné lit le reste par
@@ -106,7 +108,8 @@ Allumée, l'application refuse de démarrer — le site entier, pas seulement le
 serveur d'événements — si la clé fait moins de 32 caractères ou reprend
 `JWT_TOKEN`, si l'une des deux adresses manque, si l'adresse des abonnés n'est
 pas en `https` (sauf sur la machine elle-même : `localhost`, `127.0.0.1`,
-`[::1]`), ou si l'API est jointe sous le nom que les abonnés utilisent
+`[::1]`), si l'API est jointe sous le nom que les abonnés utilisent, ou si une
+adresse contient un identifiant (`nom@`) ou une barre oblique inversée
 (`RealtimeConfigurationGuard`). `REALTIME_ENABLED` se met donc en dernier, une
 fois les trois autres en place.
 
@@ -118,6 +121,15 @@ fois les trois autres en place.
 | `https://app.example.com/…` | `http://app.example.com:3701/api` | non : un nom public mène à l'interface publique, la clé y partirait en clair |
 | `http://localhost:8000/…` | `http://localhost:3701/api` | oui : sur la machine elle-même, un autre port suffit |
 | `http://localhost:8000/…` | `http://localhost:8000/api` | non |
+| `http://localhost:8000/…` | `http://127.0.0.1:8000/api` | non : deux noms de la même machine, même port |
+| `https://app.example.com/…` | `http://app.example.com.:3701/api` | non : le point final ne change pas le nom |
+
+Ce contrôle compare des noms. Il ne voit pas qu'une adresse IP publique ou un
+autre nom (`www.…`) mène à la même machine : la vraie barrière reste le port
+3701, qui n'écoute que sur `127.0.0.1` (VPS) ou n'est pas publié (Docker).
+L'adresse de l'API n'a pas à être en `https` : elle est interne. Si Centrifugo
+vit un jour sur une autre machine, la clé traversera le réseau : passer alors
+l'API en `https`.
 
 ## 4. En local (Docker)
 
@@ -234,11 +246,13 @@ Quand une révocation prend effet :
 | Situation | Délai |
 | --- | --- |
 | Le code qui révoque appelle `SignalInterface::disconnect()` et Centrifugo le prend (`true`) | tout de suite |
-| `disconnect()` n'est pas appelé, ou répond `false` | à la prochaine question, 15 minutes au plus (`ConnectionProxy::TTL`) |
-| L'application ne peut pas répondre à cette question (base injoignable) | pas de borne : la connexion est prolongée de 60 secondes à chaque échec (`ProxyRequestHandler::GRACE`), tant que la panne dure |
+| `disconnect()` n'est pas appelé, ou Centrifugo ne le prend pas (`false` hors requête web, une ligne au journal dans une requête web) | à la prochaine question, 15 minutes au plus (`ConnectionProxy::TTL`) |
+| La base est injoignable au moment de cette question | pas de borne : la connexion est prolongée de 60 secondes à chaque échec (`ProxyRequestHandler::GRACE`), tant que la panne dure |
+| L'application échoue à cette question pour une autre raison (une erreur dans la classe d'authentification) | à cette question : la connexion est fermée (3005), jamais prolongée |
 
-La dernière ligne est un choix : une panne de base ne coupe pas tous les
-abonnés. Ce qu'un abonné révoqué reçoit pendant la panne se limite à des
+L'avant-dernière ligne est un choix : une panne de base ne coupe pas tous les
+abonnés. Seule une erreur de connexion à la base (`ConnectionException` de
+Doctrine) y donne droit. Ce qu'un abonné révoqué reçoit pendant la panne se limite à des
 signaux sans contenu ; c'est à l'API de lui refuser le reste, d'où la règle :
 aucune donnée dans un signal. Une révocation qui doit tenir même si Centrifugo
 est muet au moment où elle est prononcée (réessai enregistré en base) reste à
