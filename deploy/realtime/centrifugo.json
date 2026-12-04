@@ -1,0 +1,55 @@
+{
+  "http_server": {
+    "address": "127.0.0.1",
+    "port": 3700,
+    "internal_address": "127.0.0.1",
+    "internal_port": "3701"
+  },
+  "log": {
+    "level": "info"
+  },
+  "engine": {
+    "type": "memory"
+  },
+  "health": {
+    "enabled": true
+  },
+  "prometheus": {
+    "enabled": true
+  },
+  "usage_stats": {
+    "disabled": true
+  },
+  "uni_sse": {
+    "enabled": true,
+    "max_request_body_size": 4096
+  },
+  "websocket": {
+    "disabled": true
+  },
+  "client": {
+    "ping_interval": "25s",
+    "user_connection_limit": 8,
+    "proxy": {
+      "connect": {
+        "enabled": true,
+        "endpoint": "grpc://127.0.0.1:3702",
+        "timeout": "2s",
+        "http_headers": ["Authorization", "X-Real-Ip"]
+      },
+      "refresh": {
+        "enabled": true,
+        "endpoint": "grpc://127.0.0.1:3702",
+        "timeout": "2s"
+      }
+    }
+  },
+  "channel": {
+    "namespaces": [
+      { "name": "device" },
+      { "name": "user" },
+      { "name": "conversation" },
+      { "name": "mission" }
+    ]
+  }
+}

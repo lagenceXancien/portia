@@ -1,0 +1,26 @@
+[Unit]
+Description=Centrifugo (Avatawork event server)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=centrifugo
+Group=centrifugo
+# Holds CENTRIFUGO_HTTP_API_KEY, the value of REALTIME_API_KEY in the application's .env.
+EnvironmentFile=/etc/avatawork/centrifugo.env
+# Without a key of 32 characters the API would answer anybody who reaches its port.
+ExecStartPre=/bin/sh -c '[ "$${#CENTRIFUGO_HTTP_API_KEY}" -ge 32 ]'
+ExecStart=/usr/local/bin/centrifugo --config /etc/avatawork/centrifugo.json
+# A restart closes every open connection: it is never part of a deployment.
+Restart=always
+RestartSec=2
+# One file descriptor per connected subscriber.
+LimitNOFILE=65536
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

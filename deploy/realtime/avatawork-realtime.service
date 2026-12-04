@@ -1,0 +1,22 @@
+[Unit]
+Description=Avatawork realtime workers (who may connect to the event server)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/avatawork
+EnvironmentFile=/var/www/avatawork/.env
+EnvironmentFile=-/etc/avatawork/realtime.env
+ExecStart=/usr/local/bin/rr serve -w /var/www/avatawork -c deploy/realtime/roadrunner.yaml
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

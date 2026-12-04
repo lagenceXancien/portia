@@ -14,6 +14,7 @@ use Shared\Infrastructure\Config\ProviderRemoteAssetConfigurationGuard;
 use Shared\Infrastructure\Config\ProductionAccessPolicyGuard;
 use Shared\Infrastructure\Config\ProductionConfigurationGuard;
 use Shared\Infrastructure\Config\ProductionDatabaseGuard;
+use Shared\Infrastructure\Config\RealtimeConfigurationGuard;
 use Shared\Infrastructure\Performance\PerformanceRecorder;
 use Workspace\Infrastructure\Security\EnvironmentKeyEncryptionKeyProvider;
 
@@ -75,6 +76,22 @@ ProductionConfigurationGuard::assertSafe(
     $rootDir,
     $environment,
     $modelRegistryLegacyReadEnabled,
+);
+
+// Event server (docs/infrastructure/REALTIME.md): off unless asked for, and
+// never turned on with a weak key or an unencrypted public address.
+$realtime = [
+    'enabled' => EnvironmentBoolean::read('REALTIME_ENABLED'),
+    'api_url' => trim((string) env('REALTIME_API_URL', '')),
+    'api_key' => (string) env('REALTIME_API_KEY', ''),
+    'stream_url' => trim((string) env('REALTIME_STREAM_URL', '')),
+];
+RealtimeConfigurationGuard::assertSafe(
+    $realtime['enabled'],
+    $realtime['api_url'],
+    $realtime['api_key'],
+    $realtime['stream_url'],
+    (string) env('JWT_TOKEN', ''),
 );
 
 // Production runs on MySQL; SQLite needs a dated and approved exception,
@@ -146,6 +163,7 @@ $config->set('performance', [
         $rumSampleRate === false ? ($environment === 'prod' ? 0.10 : 1.0) : (float) $rumSampleRate,
     )),
 ]);
+$config->set('realtime', $realtime);
 $config->set('security', [
     // Critical integration surfaces remain fail-closed until their dedicated
     // remediation and deployment checks have been completed.

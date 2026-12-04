@@ -9,6 +9,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Presentation\ServerRequestHandler;
 use Psr\Container\NotFoundExceptionInterface;
+use Realtime\Application\AfterCommitSignal;
 use Shared\Infrastructure\Persistence\ResponsePersistenceFinalizer;
 use Shared\Infrastructure\Performance\PerformanceRecorder;
 
@@ -27,6 +28,12 @@ $handler = $container->get(ServerRequestHandler::class);
  * @var ServerRequestInterface $request
  */
 $request = ServerRequestFactory::fromGlobals(cookies: $_COOKIE);
+
+// Handlers do not flush: what they signal to subscribers waits for the
+// outcome of the request.
+/** @var AfterCommitSignal $signals */
+$signals = $container->get(AfterCommitSignal::class);
+$signals->hold();
 
 /** @var ResponseInterface $response */
 $response = $handler->handle($request);
@@ -54,3 +61,7 @@ $container->get(PerformanceRecorder::class)->recordRequest(
 // The response is emitted only after persistence has succeeded or has been
 // explicitly discarded.
 $emitter->emit($response);
+
+// Subscribers are told once the changes are in the database, never before
+// and never for changes that were discarded.
+$response->getStatusCode() < 400 ? $signals->committed() : $signals->discarded();

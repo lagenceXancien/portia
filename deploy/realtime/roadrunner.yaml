@@ -1,0 +1,19 @@
+version: "3"
+server:
+  command: "php bin/realtime-worker.php"
+  relay: pipes
+# Centrifugo asks this address who may connect and who may stay connected.
+# Read from the process environment (EnvironmentFile of the systemd unit).
+centrifuge:
+  proxy_address: ${REALTIME_PROXY_ADDRESS:-tcp://127.0.0.1:3702}
+  pool:
+    num_workers: ${REALTIME_WORKERS:-4}
+    # A worker is replaced after this many answers, and after ten minutes at
+    # most: code deployed without a restart is not served for longer.
+    max_jobs: 1000
+    supervisor:
+      ttl: 600s
+      max_worker_memory: 128
+logs:
+  mode: production
+  level: info

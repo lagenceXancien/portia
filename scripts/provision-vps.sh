@@ -16,6 +16,11 @@
 #   bash provision-vps.sh --units
 #
 # installe les services des Agents depuis deploy/agent-work/.
+#
+#   bash provision-vps.sh --realtime
+#
+# installe le serveur d'evenements (Centrifugo et ses workers PHP) depuis
+# deploy/realtime/ : docs/infrastructure/REALTIME.md.
 # Suite : docs/MONTER-UN-SERVEUR.md, section « VPS Ubuntu ».
 #
 set -Eeuo pipefail
@@ -28,6 +33,9 @@ DB_NAME="${DB_NAME:-avatawork}"
 DB_USER="${DB_USER:-avatawork}"
 PHP_VERSION=8.3
 RR_VERSION=2025.1.15
+CENTRIFUGO_VERSION=6.10.4
+# SHA-256 of centrifugo_6.10.4_linux_amd64.tar.gz, as published in the release's centrifugo_6.10.4_checksums.txt.
+CENTRIFUGO_SHA256=99cbf3107d6288726802936d13c7f4aa348a70456fcd3c9223d75c5bffe39d47
 TEMPORAL_NAMESPACE="${TEMPORAL_NAMESPACE:-avatawork}"
 
 die() { printf 'ERREUR: %s\n' "$1" >&2; exit 1; }
@@ -52,8 +60,83 @@ install_units() {
     printf 'Services installes. Apres chaque deploiement : systemctl restart avatawork-missions.service avatawork-missions-events.service avatawork-missions-renders.service\n'
 }
 
+install_realtime() {
+    [[ -d "$ROOT/deploy/realtime" ]] || die "Code absent de $ROOT : deployez d'abord, puis relancez avec --realtime."
+    [[ "$(dpkg --print-architecture)" == amd64 ]] || die "Le binaire Centrifugo epingle ici est celui d'amd64."
+    local key tmp
+    # The key lives in the application's .env only; Centrifugo receives a copy.
+    key="$(sed -n 's/^REALTIME_API_KEY=//p' "$ROOT/.env" | tail -n 1 | tr -d "'\"\r")"
+    (( ${#key} >= 32 )) || die "REALTIME_API_KEY absent ou trop court dans $ROOT/.env (php scripts/generate-env-secrets.php en donne un)."
+
+    step "Centrifugo $CENTRIFUGO_VERSION"
+    if ! /usr/local/bin/centrifugo version 2>/dev/null | grep -q "v$CENTRIFUGO_VERSION "; then
+        tmp="$(mktemp -d)"
+        curl -fsSL "https://github.com/centrifugal/centrifugo/releases/download/v$CENTRIFUGO_VERSION/centrifugo_${CENTRIFUGO_VERSION}_linux_amd64.tar.gz" -o "$tmp/centrifugo.tar.gz"
+        echo "$CENTRIFUGO_SHA256  $tmp/centrifugo.tar.gz" | sha256sum -c --quiet - \
+            || { rm -rf "$tmp"; die "Empreinte de l'archive Centrifugo inattendue : rien n'est installe."; }
+        tar -xzf "$tmp/centrifugo.tar.gz" -C "$tmp" centrifugo
+        install -m 0755 "$tmp/centrifugo" /usr/local/bin/centrifugo
+        rm -rf "$tmp"
+    fi
+    id centrifugo >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin centrifugo
+    install -d -m 0755 /etc/avatawork
+    install -m 0644 "$ROOT/deploy/realtime/centrifugo.json" /etc/avatawork/centrifugo.json
+    (umask 077; printf 'CENTRIFUGO_HTTP_API_KEY=%s\n' "$key" > /etc/avatawork/centrifugo.env)
+    /usr/local/bin/centrifugo checkconfig --config /etc/avatawork/centrifugo.json \
+        || die "centrifugo.json refuse par Centrifugo : rien n'est demarre."
+
+    step "Services du serveur d'evenements"
+    for unit in "$ROOT"/deploy/realtime/*.service; do
+        sed -e "s#^User=www-data#User=$APP_USER#" -e "s#^Group=www-data#Group=$APP_USER#" \
+            -e "s#/var/www/avatawork#$ROOT#g" "$unit" > "/etc/systemd/system/$(basename "$unit")"
+    done
+    systemctl daemon-reload
+    # A running Centrifugo is left alone: restarting it closes every open connection.
+    systemctl enable --now avatawork-centrifugo.service
+    systemctl enable avatawork-realtime.service
+    systemctl restart avatawork-realtime.service
+
+    step "Nginx"
+    install -d -m 0755 /etc/nginx/avatawork.d
+    install -m 0644 "$ROOT/deploy/realtime/nginx-http.conf" /etc/nginx/conf.d/avatawork-realtime.conf
+    install -m 0644 "$ROOT/deploy/realtime/nginx-location.conf" /etc/nginx/avatawork.d/realtime.conf
+    # A subscriber holds two connections and two files for as long as it listens;
+    # Ubuntu's 768 connections and 1024 files per worker stop at a few hundred.
+    sed -i -E 's/^([[:space:]]*worker_connections)[[:space:]]+768;/\1 4096;/' /etc/nginx/nginx.conf
+    grep -q '^worker_rlimit_nofile' /etc/nginx/nginx.conf || sed -i '1i worker_rlimit_nofile 65536;' /etc/nginx/nginx.conf
+    nginx -t
+    systemctl reload nginx
+
+    # A site written before this step has no such line, and certbot has rewritten it since: it is added by hand.
+    local include='Elle y est deja.'
+    grep -q 'avatawork\.d' /etc/nginx/sites-available/avatawork 2>/dev/null \
+        || include='ELLE MANQUE : ajoutez-la, puis nginx -t && systemctl reload nginx.'
+    cat <<DONE
+
+Serveur d'evenements installe.
+
+1. Site Nginx : le fichier /etc/nginx/sites-available/avatawork doit contenir, dans le bloc
+   « server » qui sert le site en HTTPS, la ligne
+       include /etc/nginx/avatawork.d/*.conf;
+   $include
+
+2. Dans $ROOT/.env : REALTIME_API_URL=http://127.0.0.1:3701/api,
+   REALTIME_STREAM_URL=https://<domaine>/connection/uni_sse, puis REALTIME_ENABLED=true
+   (tant qu'il est a false, rien n'est envoye et personne ne se connecte).
+
+3. Apres chaque deploiement : systemctl restart avatawork-realtime.service
+   Jamais avatawork-centrifugo.service : le redemarrer coupe tous les abonnes. Il ne
+   redemarre que pour une nouvelle version, une nouvelle cle ou un nouveau centrifugo.json.
+DONE
+}
+
 if [[ "${1:-}" == '--units' ]]; then
     install_units
+    exit 0
+fi
+
+if [[ "${1:-}" == '--realtime' ]]; then
+    install_realtime
     exit 0
 fi
 
@@ -158,6 +241,9 @@ server {
     add_header Strict-Transport-Security "max-age=31536000" always;
     add_header X-Content-Type-Options "nosniff" always;
 
+    # Ce que d'autres etapes ajoutent au site (--realtime : le serveur d'evenements).
+    include /etc/nginx/avatawork.d/*.conf;
+
     location ~ /\.(?!well-known) { deny all; }
 
     # Fichiers de Vite, nommes par leur empreinte : le navigateur les garde.
@@ -205,6 +291,7 @@ server {
     location ~ \.php\$ { return 404; }
 }
 NGINX
+install -d -m 0755 /etc/nginx/avatawork.d
 ln -sf /etc/nginx/sites-available/avatawork /etc/nginx/sites-enabled/avatawork
 rm -f /etc/nginx/sites-enabled/default
 nginx -t
@@ -302,4 +389,7 @@ Le VPS est pret.
 3. Lancez le workflow « Mettre le site a jour », puis :
    sudo -u $APP_USER php $ROOT/bin/check-server.php
    bash provision-vps.sh --units
+
+4. Serveur d'evenements (facultatif, docs/infrastructure/REALTIME.md) : ajoutez
+   REALTIME_API_KEY au .env, puis bash provision-vps.sh --realtime
 DONE

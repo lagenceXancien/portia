@@ -42,12 +42,45 @@ services:
       # .env is read whole (env_file): the database administrator password
       # belongs to the db container only, never to the application.
       MYSQL_ROOT_PASSWORD: ""
+      # Event server: where the application reaches Centrifugo, and where
+      # Centrifugo reaches the application's workers. Unused while
+      # REALTIME_ENABLED is off.
+      REALTIME_API_URL: "http://centrifugo:3701/api"
+      REALTIME_PROXY_ADDRESS: "tcp://0.0.0.0:3702"
     volumes:
       - avatawork_var:/var/www/html/var
       - avatawork_uploads:/var/www/html/public/uploads
     depends_on:
       db:
         condition: service_healthy
+
+  # Event server (docs/infrastructure/REALTIME.md), started only with
+  # "docker compose --profile realtime up -d". In .env: REALTIME_ENABLED=true,
+  # REALTIME_API_KEY and REALTIME_STREAM_URL.
+  centrifugo:
+    image: centrifugo/centrifugo:v6.10.4@sha256:3299e4d3359cba433c563576535ee75b0621248ebaaa2ceff2b7d9258759abf5
+    container_name: avatawork_centrifugo
+    profiles: ["realtime"]
+    restart: unless-stopped
+    # No "ports" entry on purpose: subscribers come through the application's
+    # Nginx, and the API is for the application only.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        test "$${#CENTRIFUGO_HTTP_API_KEY}" -ge 32
+        || { echo "ERROR: REALTIME_API_KEY must hold at least 32 characters in .env (php scripts/generate-env-secrets.php)" >&2; exit 1; };
+        exec centrifugo --config /centrifugo/config.json
+    environment:
+      CENTRIFUGO_HTTP_API_KEY: "${REALTIME_API_KEY:-}"
+      # The file is written for a single machine (127.0.0.1); here the
+      # application lives in another container.
+      CENTRIFUGO_HTTP_SERVER_ADDRESS: "0.0.0.0"
+      CENTRIFUGO_HTTP_SERVER_INTERNAL_ADDRESS: "0.0.0.0"
+      CENTRIFUGO_CLIENT_PROXY_CONNECT_ENDPOINT: "grpc://app:3702"
+      CENTRIFUGO_CLIENT_PROXY_REFRESH_ENDPOINT: "grpc://app:3702"
+    volumes:
+      - ./deploy/realtime/centrifugo.json:/centrifugo/config.json:ro
 
   db:
     image: mysql:8.4.10@sha256:ef9038553b7ea407704f16770e407ffd32f5566f125d0d94f63ff736af1d43f8

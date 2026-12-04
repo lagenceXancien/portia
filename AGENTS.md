@@ -64,6 +64,8 @@ PHPStan runs at level 5 over `src/` but **excludes `src/Presentation`** entirely
 
 **Background work.** `cron.php` dispatches one `CronEvent`; listeners must be idempotent, bounded per run, and tolerate missed or concurrent runs. Long workflows also use Temporal workers in `bin/*-temporal-worker.php` (config in `config/temporal/`).
 
+**Event server.** Module `Realtime` (off unless `REALTIME_ENABLED`): Centrifugo holds the connections, a RoadRunner worker (`bin/realtime-worker.php`) answers who may connect. A signal carries no data — save first, then ring: `AfterCommitSignal` in a request handler, `SignalInterface` after an explicit flush elsewhere; every subscriber keeps a periodic check. See `docs/infrastructure/REALTIME.md`.
+
 **Plugins/packages.** Sources in `packages/avatawork/*` (default theme, loops, paystack, ax-brain, composer installer). Composer installs them into `extra/extensions/` — that copy is runtime state, not source.
 
 **Front-end.** Not a SPA: Twig SSR (`resources/views/`) + Alpine for local state, lazy modules/custom elements for heavy features, React for Visual Studio (XYFlow), Tiptap for structured documents. Vite entries are in `vite.config.mjs` (base, app, auth, admin, visualStudioShared, clientPresentationPublic, styles); sources under `resources/assets/`, output and manifest in `public/`. Public pages use a separate entry — test them separately. Don't duplicate one piece of state across Twig/Alpine/React.

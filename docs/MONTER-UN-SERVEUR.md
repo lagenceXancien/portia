@@ -186,6 +186,12 @@ d'un coup et peut être relancé sans risque.
    puis `bash scripts/provision-vps.sh --units` pour les services des Agents,
    puis régler le domaine dans l'admin (section 3).
 
+5. **Serveur d'événements** (facultatif, éteint par défaut) :
+   `REALTIME_API_KEY` dans le `.env`, puis
+   `bash scripts/provision-vps.sh --realtime`, puis les deux adresses et, en
+   dernier, `REALTIME_ENABLED=true`. Voir
+   [infrastructure/REALTIME.md](infrastructure/REALTIME.md).
+
 Relevé du premier montage réel (recette.avatawork.com, Ubuntu 26.04, 29/09) :
 
 - Ubuntu 26.04 n'a que PHP 8.5 : le script prend PHP 8.3 chez packages.sury.org,

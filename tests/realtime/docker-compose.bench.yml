@@ -1,0 +1,16 @@
+# Disposable bench of the event server: the shipped docker-compose.yml, beside
+# a stack that may already run on this machine (no fixed container name, its
+# own port, its own volumes through the project name). See README.md here.
+services:
+  app:
+    container_name: !reset null
+    ports: !override
+      - "127.0.0.1:${BENCH_PORT:-8190}:8080"
+    volumes:
+      - ./tests/realtime:/var/www/html/tests/realtime:ro
+
+  db:
+    container_name: !reset null
+
+  centrifugo:
+    container_name: !reset null

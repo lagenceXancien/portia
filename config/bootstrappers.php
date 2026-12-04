@@ -40,6 +40,7 @@ return [
     DoctrineBootstrapper::class,
 
     AccessModuleBootstrapper::class,
+    \Realtime\Infrastructure\RealtimeModuleBootstrapper::class, // before every module that rings a subscriber
 
     WorkspaceModuleBootstrapper::class,
     OptionModuleBootstrapper::class,

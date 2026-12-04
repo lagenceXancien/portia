@@ -1,0 +1,23 @@
+# On top of docker-compose.bench.yml: the application lets nobody in the event
+# server yet (no authenticator before Portia Desktop), so the bench puts its own
+# worker in the place of the real one, and adds the machine that opens the
+# connections of the load measurement. See README.md here.
+services:
+  app:
+    volumes:
+      - ./tests/realtime/worker.php:/var/www/html/bin/realtime-worker.php:ro
+
+  load:
+    # The image the Dockerfile builds the assets with.
+    image: node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
+    profiles: ["load"]
+    working_dir: /bench
+    entrypoint: ["node", "load.mjs"]
+    environment:
+      REALTIME_API_KEY: "${REALTIME_API_KEY:-}"
+    volumes:
+      - ./tests/realtime:/bench:ro
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
