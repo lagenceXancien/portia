@@ -84,9 +84,10 @@ install_realtime() {
     id centrifugo >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin centrifugo
     install -d -m 0755 /etc/avatawork
     install -m 0644 "$ROOT/deploy/realtime/centrifugo.json" /etc/avatawork/centrifugo.json
-    (umask 077; printf 'CENTRIFUGO_HTTP_API_KEY=%s\n' "$key" > /etc/avatawork/centrifugo.env)
-    # Un fichier deja present garde ses droits : on les remet.
-    chmod 600 /etc/avatawork/centrifugo.env
+    # Un fichier deja present garde ses droits et son proprietaire : il est refait, vide et a root seul,
+    # avant que la cle y soit ecrite.
+    install -m 0600 -o root -g root /dev/null /etc/avatawork/centrifugo.env
+    printf 'CENTRIFUGO_HTTP_API_KEY=%s\n' "$key" > /etc/avatawork/centrifugo.env
     /usr/local/bin/centrifugo checkconfig --config /etc/avatawork/centrifugo.json \
         || die "centrifugo.json refuse par Centrifugo : rien n'est demarre."
 

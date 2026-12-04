@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Realtime;
 
+use Closure;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 use Realtime\Domain\Channel;
@@ -12,6 +13,10 @@ use Realtime\Domain\SignalKind;
 use Realtime\Domain\Subject;
 use Realtime\Infrastructure\CentrifugoSignal;
 use Stringable;
+use Symfony\Component\HttpClient\Exception\ClientException;
+use Symfony\Component\HttpClient\Exception\JsonException;
+use Symfony\Component\HttpClient\Exception\ServerException;
+use Symfony\Component\HttpClient\Exception\TimeoutException;
 use Symfony\Component\HttpClient\Exception\TransportException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -96,9 +101,14 @@ final class CentrifugoSignalTest extends TestCase
         self::assertTrue($signal->disconnect(new Subject('device', 'pc-42')));
     }
 
-    /** @dataProvider failures */
-    public function testAnEventServerThatFailsNeverBreaksTheCallerAndLeavesATrace(MockResponse $response): void
-    {
+    /**
+     * @dataProvider failures
+     * @param Closure(): MockResponse $response
+     */
+    public function testAnEventServerThatFailsNeverBreaksTheCallerAndLeavesATrace(
+        Closure $response,
+        string $failure,
+    ): void {
         $signal = $this->signal($response);
 
         $rung = $signal->ring(new Channel(ChannelNamespace::Device, 'pc-42'), SignalKind::Jobs);
@@ -107,33 +117,54 @@ final class CentrifugoSignalTest extends TestCase
         self::assertFalse($rung, 'The caller is told the event server did not take the ring.');
         self::assertFalse($disconnected, 'The caller is told the subscriber may still be connected.');
         self::assertCount(2, $this->calls);
-        self::assertCount(2, $this->logs);
         self::assertSame(['warning', 'warning'], array_column($this->logs, 'level'));
+        self::assertSame(['publish', 'disconnect'], array_column(array_column($this->logs, 'context'), 'method'));
+        // Both calls met the failure the case is about, not a leftover of the first one.
+        foreach ($this->logs as $line) {
+            self::assertSame($failure, $line['context']['failure'] ?? 'code ' . $line['context']['code']);
+        }
         self::assertStringNotContainsString(self::KEY, json_encode($this->logs, JSON_THROW_ON_ERROR));
     }
 
-    /** @return iterable<string, array{MockResponse}> */
+    /** @return iterable<string, array{Closure(): MockResponse, string}> */
     public static function failures(): iterable
     {
-        yield 'server down' => [new MockResponse('', ['error' => 'Connection refused'])];
-        yield 'timeout' => [new MockResponse((static function () {
-            yield '';
-            throw new TransportException('Idle timeout reached');
-        })())];
-        yield 'wrong key' => [new MockResponse('{"error":"unauthorized"}', ['http_code' => 401])];
-        yield 'server error' => [new MockResponse('boom', ['http_code' => 500])];
-        yield 'not json' => [new MockResponse('<html>')];
+        yield 'server down' => [
+            static fn () => new MockResponse('', ['error' => 'Connection refused']),
+            TransportException::class,
+        ];
+        // An empty chunk is how the client is told nothing came in time.
+        yield 'timeout' => [
+            static fn () => new MockResponse((static function () {
+                yield '';
+            })()),
+            TimeoutException::class,
+        ];
+        yield 'wrong key' => [
+            static fn () => new MockResponse('{"error":"unauthorized"}', ['http_code' => 401]),
+            ClientException::class,
+        ];
+        yield 'server error' => [
+            static fn () => new MockResponse('boom', ['http_code' => 500]),
+            ServerException::class,
+        ];
+        yield 'not json' => [static fn () => new MockResponse('<html>'), JsonException::class];
         yield 'refused by the server' => [
-            new MockResponse('{"error":{"code":102,"message":"unknown channel"}}'),
+            static fn () => new MockResponse('{"error":{"code":102,"message":"unknown channel"}}'),
+            'code 102',
         ];
     }
 
-    private function signal(MockResponse $response, string $apiUrl = 'http://127.0.0.1:3701/api'): CentrifugoSignal
-    {
+    /** @param MockResponse|Closure(): MockResponse $response */
+    private function signal(
+        MockResponse|Closure $response,
+        string $apiUrl = 'http://127.0.0.1:3701/api',
+    ): CentrifugoSignal {
         $client = new MockHttpClient(function (string $method, string $url, array $options) use ($response) {
             $this->calls[] = ['method' => $method, 'url' => $url, 'options' => $options];
 
-            return clone $response;
+            // A response is read once: each call gets its own.
+            return $response instanceof Closure ? $response() : clone $response;
         });
 
         $logger = new class ($this->logs) extends AbstractLogger {

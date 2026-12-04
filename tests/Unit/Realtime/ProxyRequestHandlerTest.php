@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Realtime;
 
+use Doctrine\DBAL\Driver\API\MySQL\ExceptionConverter as MySqlErrors;
+use Doctrine\DBAL\Driver\PDO\Exception as PdoError;
+use Doctrine\DBAL\Exception as DoctrineException;
 use Doctrine\ORM\EntityManagerInterface;
 use Easy\Container\Container;
 use PHPUnit\Framework\TestCase;
@@ -35,7 +38,7 @@ final class ProxyRequestHandlerTest extends TestCase
     private ProxyRequestHandler $handler;
     private WorkerInterface $worker;
 
-    /** @var list<array{level: mixed, context: array<mixed>}> */
+    /** @var list<array{level: mixed, message: string, context: array<mixed>}> */
     private array $logs = [];
 
     private int $cleared = 0;
@@ -52,14 +55,14 @@ final class ProxyRequestHandlerTest extends TestCase
         });
 
         $logger = new class ($this->logs) extends AbstractLogger {
-            /** @param list<array{level: mixed, context: array<mixed>}> $logs */
+            /** @param list<array{level: mixed, message: string, context: array<mixed>}> $logs */
             public function __construct(private array &$logs)
             {
             }
 
             public function log($level, string|Stringable $message, array $context = []): void
             {
-                $this->logs[] = ['level' => $level, 'context' => $context];
+                $this->logs[] = ['level' => $level, 'message' => (string) $message, 'context' => $context];
             }
         };
 
@@ -218,15 +221,78 @@ final class ProxyRequestHandlerTest extends TestCase
         self::assertSame(['error'], array_column($this->logs, 'level'));
     }
 
+    /** @dataProvider answersOfADatabaseThatIsAway */
+    public function testEveryWayADatabaseIsAwayGivesTheShortDelay(int $code): void
+    {
+        $this->devices->failsWith = $this->asDoctrineReads($code);
+
+        $keepGoing = $this->handler->handle($this->refresh('device:pc-42'), self::NOW);
+
+        $answer = $this->refreshAnswer();
+        self::assertFalse($keepGoing);
+        self::assertFalse($answer->getResult()->getExpired());
+        self::assertSame(self::NOW + 60, (int) $answer->getResult()->getExpireAt());
+    }
+
+    public function testAFailureThatIsNotTheDatabasesIsNotAwayWhateverNumberItCarries(): void
+    {
+        // The number of "cannot be reached", carried by something else than the database.
+        $this->devices->failsWith = new RuntimeException('No route to the directory', 2002);
+
+        $keepGoing = $this->handler->handle($this->refresh('device:pc-42'), self::NOW);
+
+        self::assertFalse($keepGoing);
+        self::assertTrue($this->refreshAnswer()->getResult()->getExpired());
+    }
+
+    /** @return iterable<string, array{int}> */
+    public static function answersOfADatabaseThatIsAway(): iterable
+    {
+        yield 'too many connections' => [1040];
+        yield 'shutting down' => [1053];
+        yield 'cannot be reached' => [2002];
+        yield 'unknown host' => [2005];
+        yield 'gone away' => [2006];
+        yield 'lost during the query' => [2013];
+        yield 'closed for inactivity' => [4031];
+    }
+
+    /** @dataProvider answersOfADatabaseThatIsThere */
+    public function testADatabaseThatRefusesOrDoesNotUnderstandIsNotAway(int $code): void
+    {
+        // It would answer the same at every question: a revoked computer would stay for ever.
+        $this->devices->failsWith = $this->asDoctrineReads($code);
+
+        $keepGoing = $this->handler->handle($this->refresh('device:pc-42'), self::NOW);
+
+        $answer = $this->refreshAnswer();
+        self::assertFalse($keepGoing);
+        self::assertTrue($answer->getResult()->getExpired());
+        self::assertSame(0, (int) $answer->getResult()->getExpireAt());
+    }
+
+    /** @return iterable<string, array{int}> */
+    public static function answersOfADatabaseThatIsThere(): iterable
+    {
+        yield 'wrong password' => [1045];
+        yield 'no right on the table' => [1142];
+        yield 'unknown way to sign in' => [2054];
+        yield 'table not found' => [1146];
+        yield 'query not understood' => [1064];
+        yield 'lock not obtained' => [1205];
+    }
+
     public function testADatabaseThatIsAwayNeverLetsAnybodyIn(): void
     {
         $this->devices->databaseAway = true;
 
-        $this->handler->handle($this->connect(['authorization' => ['Bearer device-token']]), self::NOW);
+        $keepGoing = $this->handler->handle($this->connect(['authorization' => ['Bearer device-token']]), self::NOW);
 
         $answer = $this->connectAnswer();
+        self::assertFalse($keepGoing, 'The worker leaves here too: its database connection is dead.');
         self::assertFalse($answer->hasResult());
         self::assertSame(4001, $answer->getDisconnect()->getCode());
+        self::assertSame(['error'], array_column($this->logs, 'level'));
     }
 
     public function testWhatAFailureSaysNeverReachesTheLogOnlyWhatItIsAndWhereItHappened(): void
@@ -237,9 +303,12 @@ final class ProxyRequestHandlerTest extends TestCase
         $this->worker->answers = [];
         $this->handler->handle($this->refresh('device:pc-42'), self::NOW);
 
+        // The sentence written to the log is read too, not only what goes with it.
         $logged = json_encode($this->logs, JSON_THROW_ON_ERROR);
         self::assertCount(2, $this->logs);
+        self::assertNotContains('', array_column($this->logs, 'message'));
         self::assertStringNotContainsString('device-token', $logged, 'A database error quotes the token.');
+        self::assertStringNotContainsString('pc-42', $logged);
         self::assertStringNotContainsString('SQLSTATE', $logged);
         self::assertSame(['connect', 'refresh'], array_column(array_column($this->logs, 'context'), 'question'));
         self::assertSame(
@@ -285,6 +354,15 @@ final class ProxyRequestHandlerTest extends TestCase
         self::assertFalse($this->handler->handle($unreadable, self::NOW));
         self::assertSame([], $this->worker->answers);
         self::assertSame(['error'], array_column($this->logs, 'level'));
+    }
+
+    /** The error as Doctrine's own reading of MySQL hands it to the application. */
+    private function asDoctrineReads(int $code): DoctrineException
+    {
+        return (new MySqlErrors())->convert(
+            new PdoError("SQLSTATE[HY000] [$code] (WHERE t = 'pc-42')", 'HY000', $code),
+            null,
+        );
     }
 
     /** @param array<string, list<string>> $headers */

@@ -16,6 +16,9 @@ final class RealtimeConfigurationGuard
 
     private const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 
+    /** A name or an IPv4 address in letters, digits, dots, hyphens and underscores, or an IPv6 address. */
+    private const PLAIN_HOST = '/^(?:[a-z0-9._-]+|\[[0-9a-f:.]+\])$/D';
+
     public static function assertSafe(
         bool $enabled,
         string $apiUrl,
@@ -74,10 +77,10 @@ final class RealtimeConfigurationGuard
             self::refuse($variable . ' must be an http(s) URL.');
         }
 
-        // What stands before an "@" or after a "\" is not read the same way by everything that opens
-        // the address: the host checked here might not be the host reached.
-        if (isset($parts['user']) || str_contains($url, '\\')) {
-            self::refuse($variable . ' must hold neither credentials nor a backslash.');
+        // Credentials, a backslash, an encoded or a non-ASCII character are not read the same way by
+        // everything that opens the address: the host checked here might not be the host reached.
+        if (isset($parts['user']) || !preg_match(self::PLAIN_HOST, $host)) {
+            self::refuse($variable . ' must name its host plainly, without credentials.');
         }
 
         return [

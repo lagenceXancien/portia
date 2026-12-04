@@ -132,9 +132,64 @@ final class RealtimeConfigurationGuardTest extends TestCase
         string $variable,
     ): void {
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage($variable . ' must hold neither credentials nor a backslash');
+        $this->expectExceptionMessage($variable . ' must name its host plainly, without credentials');
 
         RealtimeConfigurationGuard::assertSafe(true, $apiUrl, self::KEY, $streamUrl, self::JWT);
+    }
+
+    /**
+     * What opens the address decodes it and folds its letters before looking the name up: each of
+     * these reaches app.example.test, the subscribers' address.
+     *
+     * @dataProvider subscribersHostInDisguise
+     */
+    public function testTheSubscribersHostWrittenAnotherWayIsNotAnInternalAddress(string $host): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('REALTIME_API_URL must name its host plainly');
+
+        RealtimeConfigurationGuard::assertSafe(
+            true,
+            'http://' . $host . ':3701/api',
+            self::KEY,
+            'https://app.example.test/connection/uni_sse',
+            self::JWT,
+        );
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function subscribersHostInDisguise(): iterable
+    {
+        yield 'encoded dot' => ['app%2eexample.test'];
+        yield 'encoded final dot' => ['app.example.test%2e'];
+        yield 'full-width letter' => ["\u{FF41}pp.example.test"];
+        yield 'ideographic full stop' => ["app\u{3002}example.test"];
+        yield 'soft hyphen, invisible' => ["app\u{00AD}.example.test"];
+    }
+
+    /** @dataProvider internalAddresses */
+    public function testAnInternalNameOrAddressIsAccepted(string $apiUrl): void
+    {
+        $this->expectNotToPerformAssertions();
+
+        RealtimeConfigurationGuard::assertSafe(
+            true,
+            $apiUrl,
+            self::KEY,
+            'https://app.example.test/connection/uni_sse',
+            self::JWT,
+        );
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function internalAddresses(): iterable
+    {
+        yield 'loopback' => ['http://127.0.0.1:3701/api'];
+        yield 'loopback, IPv6' => ['http://[::1]:3701/api'];
+        yield 'a Compose service' => ['http://centrifugo:3701/api'];
+        yield 'a Compose service with an underscore and a hyphen' => ['http://portia_centrifugo-1:3701/api'];
+        yield 'a private address' => ['https://10.0.0.12:3701/api'];
+        yield 'an internal name, upper case' => ['http://Events.Internal.Test:3701/api'];
     }
 
     /** @return iterable<string, array{string, string, string}> */
@@ -144,6 +199,11 @@ final class RealtimeConfigurationGuardTest extends TestCase
         yield 'stream, backslash before the at sign' => [
             self::API,
             'http://elsewhere.test\\@localhost/connection/uni_sse',
+            'REALTIME_STREAM_URL',
+        ];
+        yield 'stream, backslash alone' => [
+            self::API,
+            'https://app.example.test\\.elsewhere.test/connection/uni_sse',
             'REALTIME_STREAM_URL',
         ];
         yield 'stream, credentials' => [
@@ -157,6 +217,11 @@ final class RealtimeConfigurationGuardTest extends TestCase
             'REALTIME_API_URL',
         ];
         yield 'server API, credentials' => ['http://someone@127.0.0.1:3701/api', self::STREAM, 'REALTIME_API_URL'];
+        yield 'server API, backslash after the port' => [
+            'http://127.0.0.1:3701\\@app.example.test/api',
+            self::STREAM,
+            'REALTIME_API_URL',
+        ];
         // PHP reads one long host name; what takes "\" for "/" reaches the subscribers' address.
         yield 'server API, backslash alone' => [
             'http://app.example.test\\.internal.test:3701/api',
@@ -165,13 +230,14 @@ final class RealtimeConfigurationGuardTest extends TestCase
         ];
     }
 
-    public function testThisMachineUnderTwoOfItsNamesIsStillOneMachine(): void
+    /** @dataProvider twoNamesOfThisMachine */
+    public function testThisMachineUnderTwoOfItsNamesIsStillOneMachine(string $api, string $stream): void
     {
         RealtimeConfigurationGuard::assertSafe(
             true,
-            'http://127.0.0.1:3701/api',
+            'http://' . $api . ':3701/api',
             self::KEY,
-            'http://localhost.:8000/connection/uni_sse',
+            'http://' . $stream . '.:8000/connection/uni_sse',
             self::JWT,
         );
         self::addToAssertionCount(1);
@@ -181,11 +247,40 @@ final class RealtimeConfigurationGuardTest extends TestCase
 
         RealtimeConfigurationGuard::assertSafe(
             true,
-            'http://127.0.0.1:8000/api',
+            'http://' . $api . ':8000/api',
             self::KEY,
-            'http://localhost:8000/connection/uni_sse',
+            'http://' . $stream . ':8000/connection/uni_sse',
             self::JWT,
         );
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function twoNamesOfThisMachine(): iterable
+    {
+        yield 'IPv4 and the name' => ['127.0.0.1', 'localhost'];
+        yield 'IPv6 and the name' => ['[::1]', 'localhost'];
+        yield 'the name and IPv4' => ['localhost', '127.0.0.1'];
+    }
+
+    /** @dataProvider portsLeftUnwritten */
+    public function testAPortLeftUnwrittenIsThePortOfItsScheme(string $streamUrl, string $samePort): void
+    {
+        // A higher port than the subscribers' is another port all the same.
+        RealtimeConfigurationGuard::assertSafe(true, self::API, self::KEY, $streamUrl, self::JWT);
+        self::addToAssertionCount(1);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('REALTIME_API_URL must be an internal address');
+
+        RealtimeConfigurationGuard::assertSafe(true, $samePort, self::KEY, $streamUrl, self::JWT);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function portsLeftUnwritten(): iterable
+    {
+        yield 'http is 80' => ['http://localhost/connection/uni_sse', 'http://127.0.0.1:80/api'];
+        yield 'https is 443' => ['https://localhost/connection/uni_sse', 'http://127.0.0.1:443/api'];
+        yield 'unwritten on the API side' => ['http://localhost:80/connection/uni_sse', 'http://127.0.0.1/api'];
     }
 
     /** @dataProvider developerMachines */
@@ -240,6 +335,7 @@ final class RealtimeConfigurationGuardTest extends TestCase
     {
         yield 'localhost as a subdomain' => ['localhost.example.test'];
         yield 'localhost as a suffix' => ['notlocalhost'];
+        yield 'a name under localhost' => ['app.localhost'];
         yield 'an address that starts like the loopback' => ['127.0.0.1.example.test'];
     }
 }

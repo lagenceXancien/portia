@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Realtime\Infrastructure\Centrifugo;
 
-use Doctrine\DBAL\Exception\ConnectionException;
+use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Realtime\Application\ConnectionAttempt;
@@ -29,6 +29,13 @@ final class ProxyRequestHandler
 {
     /** Seconds a connection is left open when the database could not be reached to say whether it may go on. */
     public const GRACE = 60;
+
+    /**
+     * What MySQL answers when it is away or overwhelmed: too many connections, shutting down, cannot be
+     * reached, unknown host, gone away, lost during the query, closed for inactivity. A database that
+     * refuses us (wrong password, missing right) is not away.
+     */
+    private const DATABASE_AWAY = [1040, 1053, 2002, 2005, 2006, 2013, 4031];
 
     public function __construct(
         private ConnectionProxy $proxy,
@@ -103,8 +110,10 @@ final class ProxyRequestHandler
             // shortly. Any other failure would fail again at every question, and keep the connection
             // open for ever: it ends here.
             $this->failed('refresh', $failure);
+            $away = $failure instanceof DriverException
+                && in_array($failure->getCode(), self::DATABASE_AWAY, true);
             $request->respond(
-                $failure instanceof ConnectionException
+                $away
                     ? new RefreshResponse(expireAt: $now + self::GRACE)
                     : new RefreshResponse(expired: true),
             );

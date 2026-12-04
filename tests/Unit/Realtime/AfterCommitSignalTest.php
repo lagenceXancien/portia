@@ -22,17 +22,24 @@ final class AfterCommitSignalTest extends TestCase
     /** @var list<array{level: mixed, context: array<mixed>}> */
     private array $logs = [];
 
+    /** @var list<string> The sentence of each line of the log. */
+    private array $sentences = [];
+
     protected function setUp(): void
     {
-        $logger = new class ($this->logs) extends AbstractLogger {
-            /** @param list<array{level: mixed, context: array<mixed>}> $logs */
-            public function __construct(private array &$logs)
+        $logger = new class ($this->logs, $this->sentences) extends AbstractLogger {
+            /**
+             * @param list<array{level: mixed, context: array<mixed>}> $logs
+             * @param list<string> $sentences
+             */
+            public function __construct(private array &$logs, private array &$sentences)
             {
             }
 
             public function log($level, string|Stringable $message, array $context = []): void
             {
                 $this->logs[] = ['level' => $level, 'context' => $context];
+                $this->sentences[] = (string) $message;
             }
         };
 
@@ -123,6 +130,7 @@ final class AfterCommitSignalTest extends TestCase
     public static function answersThatDiscard(): iterable
     {
         yield 'first error status' => [400];
+        yield 'forbidden' => [403];
         yield 'validation' => [422];
         yield 'server error' => [500];
     }
@@ -143,15 +151,15 @@ final class AfterCommitSignalTest extends TestCase
 
     public function testADisconnectionAloneAlsoClosesTheResponseFirst(): void
     {
-        $released = 0;
+        $order = [];
         $this->signal->hold();
         $this->signal->disconnect(new Subject('device', 'pc-1'));
 
-        $this->signal->settle(200, function () use (&$released): void {
-            ++$released;
+        $this->signal->settle(200, function () use (&$order): void {
+            $order[] = 'response closed, sent so far: ' . count($this->sent->sent);
         });
 
-        self::assertSame(1, $released);
+        self::assertSame(['response closed, sent so far: 0'], $order);
         self::assertSame(['disconnect device:pc-1'], $this->sent->sent);
     }
 
@@ -218,27 +226,30 @@ final class AfterCommitSignalTest extends TestCase
             ],
             $this->logs,
         );
+        self::assertNotContains('', $this->sentences);
     }
 
-    public function testADisconnectionDroppedWithAFailedRequestLeavesATraceARingDoesNot(): void
+    /** @dataProvider answersThatDiscard */
+    public function testADisconnectionDroppedWithAFailedRequestLeavesATraceARingDoesNot(int $status): void
     {
         $this->signal->hold();
         $this->signal->ring($this->device('pc-1'), SignalKind::Jobs);
-        $this->signal->settle(422);
+        $this->signal->settle($status);
 
         self::assertSame([], $this->logs);
 
         $this->signal->disconnect(new Subject('device', 'pc-1'));
         $this->signal->disconnect(new Subject('device', 'pc-2'));
-        $this->signal->settle(500);
+        $this->signal->settle($status);
 
         self::assertSame(
             [[
                 'level' => 'warning',
-                'context' => ['subscribers' => ['device:pc-1', 'device:pc-2'], 'status' => 500],
+                'context' => ['subscribers' => ['device:pc-1', 'device:pc-2'], 'status' => $status],
             ]],
             $this->logs,
         );
+        self::assertNotContains('', $this->sentences);
         self::assertSame([], $this->sent->sent);
     }
 
@@ -251,6 +262,22 @@ final class AfterCommitSignalTest extends TestCase
         $this->signal->committed();
 
         self::assertSame(['disconnect device:pc-1'], $this->sent->sent);
+    }
+
+    public function testTwoSubscribersWhoseNamesDifferOnlyByCaseAreBothCutOff(): void
+    {
+        $this->signal->hold();
+        $this->signal->disconnect(new Subject('device', 'Pc-1'));
+        $this->signal->disconnect(new Subject('device', 'pc-1'));
+        $this->signal->ring($this->device('Pc-1'), SignalKind::Jobs);
+        $this->signal->ring($this->device('pc-1'), SignalKind::Jobs);
+
+        $this->signal->committed();
+
+        self::assertSame(
+            ['disconnect device:Pc-1', 'disconnect device:pc-1', 'ring device:Pc-1 jobs', 'ring device:pc-1 jobs'],
+            $this->sent->sent,
+        );
     }
 
     public function testChangesThatWereDiscardedAreNeverAnnounced(): void

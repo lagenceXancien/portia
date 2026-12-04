@@ -12,6 +12,7 @@ use Realtime\Application\Grant;
 use Realtime\Domain\Channel;
 use Realtime\Domain\ChannelNamespace;
 use RuntimeException;
+use Throwable;
 
 /** Lets in the bearers of the tokens it was given; the test revokes or breaks it at will. */
 final class RealtimeTokenAuthenticator implements ConnectionAuthenticatorInterface
@@ -23,6 +24,9 @@ final class RealtimeTokenAuthenticator implements ConnectionAuthenticatorInterfa
 
     /** True: the database cannot be reached, which is not the same as an authenticator that fails. */
     public bool $databaseAway = false;
+
+    /** What it throws instead of answering: an error of the database as Doctrine hands it over, or any other. */
+    public ?Throwable $failsWith = null;
 
     /** @var list<string> */
     public array $asked = [];
@@ -56,6 +60,10 @@ final class RealtimeTokenAuthenticator implements ConnectionAuthenticatorInterfa
     /** Fails the way a database does: its message quotes what was looked for. */
     private function fail(string $lookedFor): void
     {
+        if ($this->failsWith !== null) {
+            throw $this->failsWith;
+        }
+
         $message = "SQLSTATE[HY000] [2002] Connection refused (WHERE t = '$lookedFor')";
         if ($this->databaseAway) {
             throw new ConnectionException(new DriverException($message, 'HY000', 2002), null);

@@ -41,7 +41,7 @@ choisit pas ses canaux, ne publie rien, n'appelle rien.
 | --- | --- | --- |
 | Prévenir depuis un gestionnaire de requête | `Realtime\Application\AfterCommitSignal` | le gestionnaire n'enregistre pas en base : le signal part après l'enregistrement, et ne part pas si la réponse est une erreur (statut ≥ 400) |
 | Prévenir depuis le cron, la console, un worker | `Realtime\Application\SignalInterface` | appeler **après** le `flush()` : un abonné qui arrive avant ne trouve rien |
-| Couper un abonné tout de suite (révocation, changement de droits) | `SignalInterface::disconnect()` | ferme toutes ses connexions avec le code 4501 ; répond `false` si Centrifugo ne l'a pas pris. Par `AfterCommitSignal`, la réponse est toujours `true` : la coupure part après la réponse, et un échec est écrit au journal avec le nom de l'abonné |
+| Couper un abonné tout de suite (révocation, changement de droits) | `SignalInterface::disconnect()` | ferme toutes ses connexions avec le code 4501 ; répond `false` si Centrifugo ne l'a pas pris. Par `AfterCommitSignal`, dans une requête web, la réponse est toujours `true` : la coupure part après la réponse, et un échec est écrit au journal avec le nom de l'abonné |
 | Admettre un nouveau type d'abonné | une classe `ConnectionAuthenticatorInterface`, inscrite dans la collection de services sous le nom du type (`device`, `session`…) par le bootstrapper de son module | c'est elle qui choisit les canaux ; elle est rappelée toutes les 15 minutes pour chaque connexion ouverte |
 
 Un signal ne lève jamais d'exception. **Chaque** signal attend au plus
@@ -109,9 +109,16 @@ serveur d'événements — si la clé fait moins de 32 caractères ou reprend
 `JWT_TOKEN`, si l'une des deux adresses manque, si l'adresse des abonnés n'est
 pas en `https` (sauf sur la machine elle-même : `localhost`, `127.0.0.1`,
 `[::1]`), si l'API est jointe sous le nom que les abonnés utilisent, ou si une
-adresse contient un identifiant (`nom@`) ou une barre oblique inversée
-(`RealtimeConfigurationGuard`). `REALTIME_ENABLED` se met donc en dernier, une
-fois les trois autres en place.
+adresse contient un identifiant (`nom@`) ou un nom de machine qui n'est pas
+écrit simplement (`RealtimeConfigurationGuard`). `REALTIME_ENABLED` se met donc
+en dernier, une fois les trois autres en place.
+
+Écrit simplement : des lettres sans accent, des chiffres, des points, des
+tirets et des tirets bas, ou une adresse IPv6 entre crochets. Une barre oblique
+inversée, un caractère encodé (`%2e`) ou un caractère hors ASCII (lettre
+accentuée, point idéographique) sont refusés : PHP, Centrifugo et un navigateur
+ne les lisent pas de la même façon, et le nom contrôlé ne serait pas forcément
+le nom joint.
 
 | `REALTIME_STREAM_URL` | `REALTIME_API_URL` | Démarre ? |
 | --- | --- | --- |
@@ -125,8 +132,10 @@ fois les trois autres en place.
 | `https://app.example.com/…` | `http://app.example.com.:3701/api` | non : le point final ne change pas le nom |
 
 Ce contrôle compare des noms. Il ne voit pas qu'une adresse IP publique ou un
-autre nom (`www.…`) mène à la même machine : la vraie barrière reste le port
-3701, qui n'écoute que sur `127.0.0.1` (VPS) ou n'est pas publié (Docker).
+autre nom (`www.…`) mène à la même machine, et ne connaît la machine elle-même
+que sous trois écritures : `127.1`, `[0:0:0:0:0:0:0:1]` ou `app.localhost` ne
+sont pas reconnus. La vraie barrière reste le port 3701, qui n'écoute que sur
+`127.0.0.1` (VPS) ou n'est pas publié (Docker).
 L'adresse de l'API n'a pas à être en `https` : elle est interne. Si Centrifugo
 vit un jour sur une autre machine, la clé traversera le réseau : passer alors
 l'API en `https`.
@@ -247,16 +256,35 @@ Quand une révocation prend effet :
 | --- | --- |
 | Le code qui révoque appelle `SignalInterface::disconnect()` et Centrifugo le prend (`true`) | tout de suite |
 | `disconnect()` n'est pas appelé, ou Centrifugo ne le prend pas (`false` hors requête web, une ligne au journal dans une requête web) | à la prochaine question, 15 minutes au plus (`ConnectionProxy::TTL`) |
-| La base est injoignable au moment de cette question | pas de borne : la connexion est prolongée de 60 secondes à chaque échec (`ProxyRequestHandler::GRACE`), tant que la panne dure |
-| L'application échoue à cette question pour une autre raison (une erreur dans la classe d'authentification) | à cette question : la connexion est fermée (3005), jamais prolongée |
+| La base est absente ou débordée au moment de cette question | pas de borne : la connexion est prolongée de 60 secondes à chaque échec (`ProxyRequestHandler::GRACE`), tant que la panne dure |
+| L'application échoue à cette question pour une autre raison (une erreur dans la classe d'authentification, une base qui refuse le mot de passe) | à cette question : la connexion est fermée (3005), jamais prolongée |
+| Les workers ne répondent pas du tout à cette question en 2 secondes (arrêtés, figés, saturés) | pas de borne : Centrifugo prolonge lui-même la connexion de 60 secondes, à chaque fois, sans limite et sans réglage (lu dans son code, version 6.10.4) |
+| L'abonné reste valable mais a perdu un seul de ses canaux, et `disconnect()` n'a pas été pris | pas de borne : il garde ce canal tant que la connexion vit. La question des 15 minutes ne relit pas les canaux |
 
-L'avant-dernière ligne est un choix : une panne de base ne coupe pas tous les
-abonnés. Seule une erreur de connexion à la base (`ConnectionException` de
-Doctrine) y donne droit. Ce qu'un abonné révoqué reçoit pendant la panne se limite à des
-signaux sans contenu ; c'est à l'API de lui refuser le reste, d'où la règle :
-aucune donnée dans un signal. Une révocation qui doit tenir même si Centrifugo
-est muet au moment où elle est prononcée (réessai enregistré en base) reste à
-construire avec Portia Desktop.
+Les deux premières lignes ne valent donc que si l'abonné entier est révoqué,
+et si les workers répondent.
+
+La base absente ou débordée est un choix : une panne de base ne coupe pas tous
+les abonnés. Y donnent droit les réponses de MySQL qui disent qu'il n'est pas
+là : trop de connexions (1040), arrêt en cours (1053), injoignable (2002, 2005),
+connexion perdue (2006, 2013, 4031). Une base qui est là et refuse (mauvais mot
+de passe, droit manquant, table absente) n'y donne pas droit : elle refuserait
+de la même façon à chaque question.
+
+Ce qu'un abonné révoqué reçoit pendant ces délais se limite à des signaux sans
+contenu ; c'est à l'API de lui refuser le reste, d'où la règle : aucune donnée
+dans un signal.
+
+Reste à construire avec Portia Desktop, quand le premier type d'abonné
+arrivera :
+
+| Manque | Conséquence aujourd'hui |
+| --- | --- |
+| Relire les canaux à chaque question des 15 minutes | un canal perdu reste ouvert si `disconnect()` n'est pas pris |
+| Une durée de vie maximale par connexion | des workers muets laissent les connexions ouvertes sans fin |
+| Une révocation enregistrée en base et réessayée | une coupure que Centrifugo ne prend pas n'est pas renvoyée |
+| Une requête coupée par celui qui l'a faite, après l'enregistrement et avant l'envoi des signaux | ses coupures sont perdues sans trace au journal |
+| `REALTIME_ENABLED` éteint alors que Centrifugo et les workers tournent encore | `disconnect()` ne fait plus rien, et les workers continuent de répondre : éteindre demande aussi d'arrêter les deux services |
 
 La limite de 10 ouvertures par seconde et par adresse n'existe que dans le
 Nginx du VPS (§ 5). Avec Docker, rien ne limite les ouvertures : c'est au
