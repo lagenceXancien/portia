@@ -730,7 +730,6 @@ final class ProviderEgressSecurityTest extends TestCase
             ImageWebhookProcessor::class,
             'decodeInlineImage',
         );
-        $method->setAccessible(true);
         $processor = (new ReflectionClass(ImageWebhookProcessor::class))
             ->newInstanceWithoutConstructor();
 
@@ -749,7 +748,6 @@ final class ProviderEgressSecurityTest extends TestCase
             ImageWebhookProcessor::class,
             'decodeInlineImage',
         );
-        $method->setAccessible(true);
         $processor = (new ReflectionClass(ImageWebhookProcessor::class))
             ->newInstanceWithoutConstructor();
 
@@ -766,7 +764,6 @@ final class ProviderEgressSecurityTest extends TestCase
             VideoWebhookProcessor::class,
             'decodeInlineVideo',
         );
-        $method->setAccessible(true);
         $processor = (new ReflectionClass(VideoWebhookProcessor::class))
             ->newInstanceWithoutConstructor();
 
@@ -785,7 +782,6 @@ final class ProviderEgressSecurityTest extends TestCase
             VideoWebhookProcessor::class,
             'decodeInlineVideo',
         );
-        $method->setAccessible(true);
         $processor = (new ReflectionClass(VideoWebhookProcessor::class))
             ->newInstanceWithoutConstructor();
 

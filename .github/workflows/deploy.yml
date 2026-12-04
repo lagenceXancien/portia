@@ -81,10 +81,10 @@ jobs:
           echo "::error::Cette branche modifie la base de données. Un retour à main ne défera pas ces changements. Relancez en cochant « Cette branche modifie la base de données, je l'assume » si c'est voulu."
           exit 1
 
-      - name: Installer PHP 8.3 (la version du serveur)
+      - name: Installer PHP 8.6 (la version du serveur)
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          php-version: "8.3"
+          php-version: "8.6"
           extensions: bcmath, dom, gd, intl, mbstring, pdo_mysql, sodium, xml, zip
           coverage: none
           tools: composer:2.10.2

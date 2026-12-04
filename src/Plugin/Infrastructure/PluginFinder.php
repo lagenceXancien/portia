@@ -32,12 +32,12 @@ class PluginFinder
             return new ArrayIterator($cached->get());
         }
 
-        $pluginDirs = new ArrayIterator();
+        $pluginDirs = [];
 
         try {
             $di = new DirectoryIterator($dir);
         } catch (UnexpectedValueException | ValueError $th) {
-            return $pluginDirs;
+            return new ArrayIterator();
         }
 
         foreach ($di as $vendor) {
@@ -49,22 +49,24 @@ class PluginFinder
                         . '/composer.json';
 
                     if (file_exists($composerJsonFile)) {
-                        $pluginDirs->append($package->getPathname());
+                        $pluginDirs[] = $package->getPathname();
                     }
                 }
             }
         }
 
-        $pluginDirs->uasort(
+        // ArrayIterator::uasort() is deprecated since PHP 8.6: the list is sorted as an array.
+        uasort(
+            $pluginDirs,
             fn (string $a, string $b): int =>
             filectime($b) <=> filectime($a)
         );
 
         if ($cached !== null) {
-            $cached->set(array_values(iterator_to_array($pluginDirs)));
+            $cached->set(array_values($pluginDirs));
             $this->cache?->save($cached);
         }
 
-        return $pluginDirs;
+        return new ArrayIterator($pluginDirs);
     }
 }

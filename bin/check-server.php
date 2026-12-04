@@ -37,7 +37,7 @@ $section = fn (string $title) => print("\n" . $title . "\n");
 
 // PHP
 $section('PHP');
-$report(version_compare(PHP_VERSION, '8.2.0', '>=') ? 'ok' : 'fail', 'PHP ' . PHP_VERSION, version_compare(PHP_VERSION, '8.2.0', '>=') ? '' : 'PHP 8.2 ou plus est requis.');
+$report(version_compare(PHP_VERSION, '8.6.0', '>=') ? 'ok' : 'fail', 'PHP ' . PHP_VERSION, version_compare(PHP_VERSION, '8.6.0', '>=') ? '' : 'PHP 8.6 ou plus est requis.');
 foreach (['pdo_mysql', 'intl', 'gd', 'bcmath', 'sodium', 'mbstring', 'curl', 'openssl', 'zip', 'fileinfo'] as $extension) {
     $report(extension_loaded($extension) ? 'ok' : 'fail', 'Extension ' . $extension, extension_loaded($extension) ? '' : 'Installez ou activez l’extension PHP ' . $extension . '.');
 }

@@ -46,7 +46,7 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          php-version: "8.2"
+          php-version: "8.6"
           extensions: bcmath, dom, gd, intl, mbstring, pdo_sqlite, sodium, xml, zip
           ini-values: variables_order=EGPCS
           coverage: none
@@ -179,7 +179,7 @@ jobs:
       - name: Set up PHP for asset contract tests
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          php-version: "8.2"
+          php-version: "8.6"
           extensions: bcmath, dom, gd, intl, mbstring, pdo_sqlite, sodium, xml, zip
           coverage: none
           tools: composer:2.10.2
@@ -250,7 +250,7 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          php-version: "8.2"
+          php-version: "8.6"
           extensions: bcmath, dom, gd, intl, mbstring, pdo_sqlite, sodium, xml, zip
           ini-values: variables_order=EGPCS
           coverage: none
@@ -333,7 +333,7 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          php-version: "8.2"
+          php-version: "8.6"
           extensions: bcmath, dom, gd, intl, mbstring, pdo_mysql, sodium, xml, zip
           ini-values: variables_order=EGPCS
           coverage: none
@@ -380,7 +380,7 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          php-version: "8.2"
+          php-version: "8.6"
           coverage: none
           tools: composer:2.10.2
         env:
@@ -525,7 +525,7 @@ jobs:
       - name: Set up PHP with the PCOV coverage driver
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          php-version: "8.2"
+          php-version: "8.6"
           extensions: bcmath, dom, gd, intl, mbstring, pdo_sqlite, sodium, xml, zip
           ini-values: variables_order=EGPCS, pcov.directory=src, memory_limit=2G
           coverage: pcov

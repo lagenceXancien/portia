@@ -39,7 +39,7 @@ if keyring_missing "$AUDIT_LOG_HMAC_KEYS" "$AUDIT_LOG_HMAC_CURRENT_VERSION" \
     || keyring_missing "$BYOK_KEK_KEYRING" "$BYOK_KEK_CURRENT_VERSION"; then
     echo "ERROR: AUDIT_LOG_HMAC_KEYS and BYOK_KEK_KEYRING must be configured (with their *_CURRENT_VERSION >= 1)." >&2
     echo "Generate them once with: php scripts/generate-env-secrets.php >> .env" >&2
-    echo "(or: docker run --rm -v \"\${PWD}:/app\" php:8.2-cli php /app/scripts/generate-env-secrets.php >> .env)" >&2
+    echo "(or: docker run --rm -v \"\${PWD}:/app\" php:8.6-cli php /app/scripts/generate-env-secrets.php >> .env)" >&2
     exit 1
 fi
 

@@ -278,7 +278,6 @@ class ImageWebhookProcessor
             $width = imagesx($img);
             $height = imagesy($img);
             $blurHash = BlurhashGenerator::generateBlurHash($img, $width, $height);
-            imagedestroy($img);
         }
 
         // Only validated media reaches public storage.

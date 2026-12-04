@@ -132,7 +132,6 @@ final class AssistantAvatarService
             $success = imagewebp($image, null, 88);
             $encoded = ob_get_clean();
         } finally {
-            imagedestroy($image);
         }
 
         if (!$success || !is_string($encoded) || $encoded === '') {

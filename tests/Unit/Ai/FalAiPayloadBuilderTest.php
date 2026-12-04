@@ -1768,7 +1768,6 @@ final class FalAiPayloadBuilderTest extends TestCase
         );
 
         $method = new ReflectionMethod($service, 'buildRequestPayload');
-        $method->setAccessible(true);
 
         [, $payload] = $method->invoke($service, $card, new Model($card['key']), $params, $workspace, $user);
 
@@ -2626,7 +2625,6 @@ final class FalAiPayloadBuilderTest extends TestCase
         );
 
         $method = new ReflectionMethod($service, 'buildRequestPayload');
-        $method->setAccessible(true);
 
         return $method->invoke(
             $service,
@@ -2798,7 +2796,6 @@ final class FalAiPayloadBuilderTest extends TestCase
         );
 
         $method = new ReflectionMethod($service, 'buildRequestPayload');
-        $method->setAccessible(true);
 
         return $method->invoke(
             $service,
@@ -2839,7 +2836,6 @@ final class FalAiPayloadBuilderTest extends TestCase
         );
 
         $method = new ReflectionMethod($service, 'buildRequestPayload');
-        $method->setAccessible(true);
 
         return $method->invoke(
             $service,
@@ -3084,7 +3080,6 @@ final class FalAiPayloadBuilderTest extends TestCase
         ob_start();
         imagepng($img);
         $content = ob_get_clean();
-        imagedestroy($img);
 
         return $content;
     }

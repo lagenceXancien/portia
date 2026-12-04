@@ -24,7 +24,7 @@ de recette. `dc` abrège ci-dessous `docker compose -f docker-compose.yml`.
 
 ## 1. Installation locale
 
-Prérequis : Docker avec Compose v2, git. PHP 8.2 et Node 24 ne sont
+Prérequis : Docker avec Compose v2, git. PHP 8.6 et Node 24 ne sont
 nécessaires que pour travailler hors conteneur.
 
 ```bash

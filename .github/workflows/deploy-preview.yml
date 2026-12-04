@@ -78,10 +78,10 @@ jobs:
         shell: bash
         run: echo "COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
-      - name: Installer PHP 8.3
+      - name: Installer PHP 8.6
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          php-version: "8.3"
+          php-version: "8.6"
           extensions: bcmath, dom, gd, intl, mbstring, pdo_mysql, sodium, xml, zip
           coverage: none
           tools: composer:2.10.2

@@ -320,7 +320,6 @@ final class XAiImageEgressTest extends TestCase
             $em,
         );
         $models = new ReflectionProperty(AbstractBaseService::class, 'models');
-        $models->setAccessible(true);
         $models->setValue($service, [$model->value => []]);
 
         return $service;

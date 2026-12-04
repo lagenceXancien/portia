@@ -175,7 +175,6 @@ final class MemoryQuotaTest extends TestCase
         $subscription = $this->createMock(SubscriptionEntity::class);
         $subscription->method('getPlan')->willReturn($plan);
         $property = new ReflectionProperty($workspace, 'subscription');
-        $property->setAccessible(true);
         $property->setValue($workspace, $subscription);
 
         self::assertTrue(
@@ -255,7 +254,6 @@ final class MemoryQuotaTest extends TestCase
         $subscription->method('getPlan')->willReturn($plan);
 
         $property = new ReflectionProperty($workspace, 'subscription');
-        $property->setAccessible(true);
         $property->setValue($workspace, $subscription);
 
         $embeddings = new class implements EmbeddingServiceInterface {

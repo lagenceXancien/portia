@@ -35,7 +35,6 @@ final class GenerationPhaseStreamTest extends TestCase
     {
         $streamer = new Streamer();
         $opened = new ReflectionProperty(Streamer::class, 'isOpened');
-        $opened->setAccessible(true);
         $opened->setValue($streamer, true);
 
         ob_start();
@@ -90,7 +89,6 @@ final class GenerationPhaseStreamTest extends TestCase
             );
         $streamer = new Streamer($logger);
         $opened = new ReflectionProperty(Streamer::class, 'isOpened');
-        $opened->setAccessible(true);
         $opened->setValue($streamer, true);
 
         ob_start();
@@ -121,7 +119,6 @@ final class GenerationPhaseStreamTest extends TestCase
         // this layer is the last chance to say the provider is not at fault.
         $streamer = new Streamer();
         $opened = new ReflectionProperty(Streamer::class, 'isOpened');
-        $opened->setAccessible(true);
         $opened->setValue($streamer, true);
 
         ob_start();
@@ -145,7 +142,6 @@ final class GenerationPhaseStreamTest extends TestCase
     {
         $streamer = new Streamer();
         $opened = new ReflectionProperty(Streamer::class, 'isOpened');
-        $opened->setAccessible(true);
         $opened->setValue($streamer, true);
 
         ob_start();

@@ -46,7 +46,6 @@ final class GoogleSearchRuntimeContextTest extends TestCase
     {
         $tool = $this->tool();
         $method = new ReflectionMethod(GoogleSearch::class, 'withRuntimeContext');
-        $method->setAccessible(true);
 
         $content = $method->invoke($tool, '{"organic":[{"title":"Example"}]}', [
             'query' => 'actualité du jour',

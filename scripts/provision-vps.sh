@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Prepare un VPS Ubuntu 24.04 neuf pour Avatawork : Nginx + PHP-FPM 8.3,
+# Prepare un VPS Ubuntu 24.04 neuf pour Avatawork : Nginx + PHP-FPM 8.6,
 # MariaDB, Temporal (serveur unique, base SQLite), RoadRunner, cron, pare-feu
 # et utilisateur de deploiement. Rejouable : chaque etape verifie ce qui existe.
 #
@@ -26,7 +26,7 @@ ROOT="${ROOT:-/var/www/avatawork}"
 LIVE="$ROOT/public_html"
 DB_NAME="${DB_NAME:-avatawork}"
 DB_USER="${DB_USER:-avatawork}"
-PHP_VERSION=8.3
+PHP_VERSION=8.6
 RR_VERSION=2025.1.15
 TEMPORAL_NAMESPACE="${TEMPORAL_NAMESPACE:-avatawork}"
 
@@ -62,7 +62,7 @@ fi
 
 step "Paquets"
 export DEBIAN_FRONTEND=noninteractive
-# Ubuntu 26.04 ships PHP 8.5 only: PHP 8.3 comes from packages.sury.org (the ondrej PPA stops at 24.04).
+# Ubuntu 26.04 ships PHP 8.5 only: PHP 8.6 comes from packages.sury.org (the ondrej PPA stops at 24.04).
 if grep -q 'VERSION_ID="26.04"' /etc/os-release && [[ ! -f /etc/apt/sources.list.d/sury-php.list ]]; then
     apt-get update -q && apt-get install -y -q curl ca-certificates
     curl -fsSLo /tmp/sury.deb https://packages.sury.org/debsuryorg-archive-keyring.deb && dpkg -i /tmp/sury.deb && rm -f /tmp/sury.deb

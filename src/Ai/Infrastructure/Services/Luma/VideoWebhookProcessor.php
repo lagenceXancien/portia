@@ -106,7 +106,6 @@ class VideoWebhookProcessor
             $width = imagesx($img);
             $height = imagesy($img);
             $blurHash = BlurhashGenerator::generateBlurHash($img, $width, $height);
-            imagedestroy($img);
 
             $key = $this->cdn->generatePath(
                 $this->imageExtensionForContentType($resp->contentType),

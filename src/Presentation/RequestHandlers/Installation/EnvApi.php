@@ -27,9 +27,9 @@ class EnvApi extends InstallationApi implements
         #[Inject('config.dirs.root')]
         private string $rootDir,
         private EnvironmentKeyEncryptionKeyProvider $kek,
+        private SafeFileRemover $files,
         #[Inject('config.security.byok_kek_provider_class')]
         private string $kekProviderClass = EnvironmentKeyEncryptionKeyProvider::class,
-        private SafeFileRemover $files,
     ) {
     }
 

@@ -55,7 +55,6 @@ final class ProviderMediaInspector
         if (!$image) {
             throw new ApiException('Provider image could not be decoded safely.');
         }
-        imagedestroy($image);
 
         return $media;
     }

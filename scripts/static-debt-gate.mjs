@@ -12,24 +12,28 @@ const DEFAULT_REPORT_DIRECTORY = 'var/reports/static-analysis';
 const PROCESS_TIMEOUT_MS = 15 * 60 * 1000;
 const ANSI_PATTERN = /\u001b\[[0-?]*[ -/]*[@-~]/g;
 
+// The tools themselves trip PHP 8.5+ deprecation notices (SplObjectStorage, setAccessible…)
+// that would land in their JSON output or in stderr; they are the tools' debt, not ours.
+const PHP_TOOL_OPTIONS = Object.freeze(['-d', 'error_reporting=E_ALL & ~E_DEPRECATED']);
+
 const TOOL_DEFINITIONS = Object.freeze({
     phpstan: {
         packageName: 'phpstan/phpstan',
-        command: ['php', 'vendor/bin/phpstan', 'analyse', '--no-progress', '--memory-limit=2G', '--error-format=json'],
+        command: ['php', ...PHP_TOOL_OPTIONS, 'vendor/bin/phpstan', 'analyse', '--no-progress', '--memory-limit=2G', '--error-format=json'],
         configurationFiles: ['phpstan.neon.dist'],
         acceptedExitCodes: [0, 1],
         parse: parsePhpStanReport,
     },
     phpcs: {
         packageName: 'squizlabs/php_codesniffer',
-        command: ['php', 'vendor/bin/phpcs', '-q', '--no-colors', '--report=json'],
+        command: ['php', ...PHP_TOOL_OPTIONS, 'vendor/bin/phpcs', '-q', '--no-colors', '--report=json'],
         configurationFiles: ['phpcs.xml.dist'],
         acceptedExitCodes: [0, 1, 2, 3],
         parse: parsePhpcsReport,
     },
     phpmd: {
         packageName: 'phpmd/phpmd',
-        command: ['php', 'vendor/bin/phpmd', 'src', 'json', 'phpmd.xml', '--suffixes=php'],
+        command: ['php', ...PHP_TOOL_OPTIONS, 'vendor/bin/phpmd', 'src', 'json', 'phpmd.xml', '--suffixes=php'],
         configurationFiles: ['phpmd.xml'],
         acceptedExitCodes: [0, 1, 2, 3],
         parse: parsePhpmdReport,

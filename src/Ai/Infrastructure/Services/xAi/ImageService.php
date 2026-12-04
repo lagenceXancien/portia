@@ -198,7 +198,6 @@ class ImageService extends AbstractBaseService implements ImageServiceInterface
                 $height,
             );
         } finally {
-            imagedestroy($img);
         }
 
         $name = $this->cdn->generatePath($extension, $workspace, $user);

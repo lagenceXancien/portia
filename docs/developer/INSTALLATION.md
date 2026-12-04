@@ -6,7 +6,7 @@ La CI de la version 4.1.1 utilise les versions de référence suivantes :
 
 | Composant | Minimum déclaré | Référence CI / recommandation |
 | --- | --- | --- |
-| PHP | 8.2 | PHP 8.2 avec OPcache en production |
+| PHP | 8.6 | PHP 8.6 avec OPcache en production |
 | Composer | compatible avec les dépendances | Composer 2.10.2 en CI |
 | Node.js | dépend du lockfile et de Vite | Node 24.18 en CI |
 | npm | fourni avec Node | toujours utiliser `npm ci` en CI/déploiement |
@@ -384,7 +384,7 @@ server {
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
         fastcgi_param HTTP_AUTHORIZATION $http_authorization;
-        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_pass unix:/run/php/php8.6-fpm.sock;
     }
 
     location ~ \.php$ { return 404; }
