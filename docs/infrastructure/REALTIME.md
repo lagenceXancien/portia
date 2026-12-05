@@ -61,6 +61,7 @@ Dans une requête web, celui qui a fait la requête n'attend jamais Centrifugo :
 | Une réponse en erreur abandonne tout | sonneries et déconnexions ; les déconnexions abandonnées sont écrites au journal. Un gestionnaire qui enregistre lui-même puis répond une erreur doit couper par `SignalInterface`, après son enregistrement |
 | Un même signal demandé plusieurs fois | part une seule fois |
 | Réponse diffusée en continu (flux du Chat, des missions) | les signaux ne partent qu'à la fin du flux : un gestionnaire qui diffuse et doit prévenir avant la fin enregistre lui-même, puis appelle `SignalInterface` |
+| Travail qui continue après la réponse (`AfterResponse`, la transcription d'une réunion) | il commence après les signaux de la requête. Il enregistre lui-même : ce qu'il demande ensuite part tout de suite, et il reçoit `true` ou `false` comme hors requête web |
 
 Trois règles pour qui écrit un `ConnectionAuthenticatorInterface` :
 

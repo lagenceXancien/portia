@@ -57,7 +57,7 @@ final class AfterCommitSignal implements SignalInterface
         return true;
     }
 
-    /** The front controller holds every signal until it knows what became of the request's changes. */
+    /** The front controller holds every signal until it settles what became of the request's changes. */
     public function hold(): void
     {
         $this->holding = true;
@@ -71,6 +71,10 @@ final class AfterCommitSignal implements SignalInterface
      */
     public function settle(int $status, ?Closure $release = null): void
     {
+        // Work that goes on after the response flushes by itself, as outside a web request: what it
+        // asks for leaves at once. Held, it would wait for an outcome that has already come.
+        $this->holding = false;
+
         if ($status >= 400) {
             if ($this->disconnections !== []) {
                 // Harmless when nothing was committed. A handler that commits by itself and then fails

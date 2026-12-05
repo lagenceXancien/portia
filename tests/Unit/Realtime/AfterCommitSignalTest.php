@@ -126,6 +126,33 @@ final class AfterCommitSignalTest extends TestCase
         self::assertSame(0, $released);
     }
 
+    /**
+     * @dataProvider answersThatCommit
+     * @dataProvider answersThatDiscard
+     */
+    public function testWorkThatGoesOnAfterTheResponseIsNoLongerHeld(int $status): void
+    {
+        $this->signal->hold();
+        $this->signal->ring($this->device('pc-1'), SignalKind::Policy);
+        $this->signal->settle($status);
+        $this->sent->sent = [];
+
+        // The request is settled: whoever rings now has flushed by itself, and nothing will settle again.
+        $rung = $this->signal->ring($this->device('pc-1'), SignalKind::Jobs);
+        $disconnected = $this->signal->disconnect(new Subject('device', 'pc-2'));
+
+        self::assertSame(['ring device:pc-1 jobs', 'disconnect device:pc-2'], $this->sent->sent);
+        self::assertTrue($rung);
+        self::assertTrue($disconnected);
+
+        $this->sent->taken = false;
+
+        self::assertFalse(
+            $this->signal->ring($this->device('pc-1'), SignalKind::Jobs),
+            'Whoever rings after the response is told when the event server did not take the ring.',
+        );
+    }
+
     /** @return iterable<string, array{int}> */
     public static function answersThatDiscard(): iterable
     {
@@ -215,6 +242,7 @@ final class AfterCommitSignalTest extends TestCase
         self::assertSame([], $this->logs, 'Taken by the event server: nothing to write down.');
 
         $this->sent->taken = false;
+        $this->signal->hold();
         $this->signal->disconnect(new Subject('device', 'pc-1'));
         $this->signal->disconnect(new Subject('user', '42'));
         $this->signal->settle(200);
@@ -241,6 +269,7 @@ final class AfterCommitSignalTest extends TestCase
 
         self::assertSame([], $this->logs);
 
+        $this->signal->hold();
         $this->signal->disconnect(new Subject('device', 'pc-1'));
         $this->signal->disconnect(new Subject('device', 'pc-2'));
         $this->signal->settle($status);
