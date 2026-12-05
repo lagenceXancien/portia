@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace File\Infrastructure;
 
 use File\Domain\Entities\AbstractFileEntity;
+use League\Flysystem\FilesystemOperator;
 use Shared\Infrastructure\FileSystem\CdnInterface;
-use Shared\Infrastructure\FileSystem\FileSystemInterface;
+use Shared\Infrastructure\FileSystem\StorageResolver;
 use Shared\Infrastructure\FileSystem\PrivateStorageInterface;
 
 class FileService
@@ -14,6 +15,7 @@ class FileService
     public function __construct(
         private CdnInterface $cdn,
         private PrivateStorageInterface $privateStorage,
+        private ?StorageResolver $storages = null,
     ) {
     }
 
@@ -40,14 +42,25 @@ class FileService
     /** Resume a server-recorded deletion after its database reference was removed. */
     public function deleteRecordedObject(string $storageName, string $path): void
     {
-        $storage = $storageName === PrivateStorageInterface::LOOKUP_KEY ? $this->privateStorage : $this->cdn;
+        $storage = $this->storageForKey($storageName);
         if ($storage->fileExists($path)) { $storage->delete($path); }
     }
 
-    private function storageFor(AbstractFileEntity $file): FileSystemInterface
+    private function storageFor(AbstractFileEntity $file): FilesystemOperator
     {
-        if ($file->getStorage()->value === PrivateStorageInterface::LOOKUP_KEY) {
+        return $this->storageForKey($file->getStorage()->value);
+    }
+
+    private function storageForKey(string $key): FilesystemOperator
+    {
+        if ($key === PrivateStorageInterface::LOOKUP_KEY) {
             return $this->privateStorage;
+        }
+
+        // A file stays in the storage recorded with it until it is migrated:
+        // the adapter selected today is only the one new files go to.
+        if ($this->storages !== null && $key !== $this->cdn->getAdapterLookupKey()) {
+            return $this->storages->forKey($key);
         }
 
         return $this->cdn;

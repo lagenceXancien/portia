@@ -7,6 +7,7 @@ namespace Presentation\Resources\Api;
 use JsonSerializable;
 use Override;
 use Presentation\Resources\DateTimeResource;
+use Presentation\Services\StoredFileUrlRewriter;
 use VisualStudio\Domain\Entities\VisualStudioProjectEntity;
 
 /**
@@ -27,7 +28,8 @@ class VisualStudioSharedProjectResource implements JsonSerializable
     ];
 
     public function __construct(
-        private VisualStudioProjectEntity $project
+        private VisualStudioProjectEntity $project,
+        private ?StoredFileUrlRewriter $urls = null,
     ) {
     }
 
@@ -223,6 +225,8 @@ class VisualStudioSharedProjectResource implements JsonSerializable
             return null;
         }
 
-        return $url;
+        // A visitor has no session: with the object storage, a stored file is
+        // reachable through a URL signed for the time of the visit (US-072).
+        return $this->urls === null ? $url : $this->urls->sign($url);
     }
 }

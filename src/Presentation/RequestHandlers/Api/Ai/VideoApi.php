@@ -251,7 +251,7 @@ class VideoApi extends AiServicesApi implements
 
         $url = $file->getUrl()->value;
         if ($file->getStorage()->value === $this->cdn->getAdapterLookupKey()) {
-            $url = $this->cdn->getUrl($file->getObjectKey()->value);
+            $url = $this->cdn->getTemporaryUrl($file->getObjectKey()->value, 3600);
             $cmd->param('source_video_object_key', $file->getObjectKey()->value);
             $cmd->param('source_video_filename', basename($file->getObjectKey()->value));
             $cmd->param('source_video_content_type', $this->videoContentType($file->getExtension()));
@@ -316,7 +316,7 @@ class VideoApi extends AiServicesApi implements
 
         $url = $file->getUrl()->value;
         if ($file->getStorage()->value === $this->cdn->getAdapterLookupKey()) {
-            $url = $this->cdn->getUrl($file->getObjectKey()->value);
+            $url = $this->cdn->getTemporaryUrl($file->getObjectKey()->value, 3600);
             $cmd->param('source_audio_object_key', $file->getObjectKey()->value);
             $cmd->param('source_audio_filename', basename($file->getObjectKey()->value));
             $cmd->param('source_audio_content_type', $this->audioContentType($file->getExtension()));

@@ -10,6 +10,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Presentation\ServerRequestHandler;
 use Psr\Container\NotFoundExceptionInterface;
 use Realtime\Application\AfterCommitSignal;
+use Shared\Infrastructure\Http\AfterResponse;
 use Shared\Infrastructure\Persistence\ResponsePersistenceFinalizer;
 use Shared\Infrastructure\Performance\PerformanceRecorder;
 
@@ -69,3 +70,7 @@ $signals->settle(
     $response->getStatusCode(),
     function_exists('fastcgi_finish_request') ? fastcgi_finish_request(...) : null,
 );
+
+// Long work that answered at once (meetings) ends here, the page released.
+// It comes after the signals: they take a second at most, it may take minutes.
+$container->get(AfterResponse::class)->run();

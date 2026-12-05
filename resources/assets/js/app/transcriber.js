@@ -3,6 +3,7 @@
 import Alpine from 'alpinejs';
 import { studioProjectField } from './studio-project.js';
 import api from './api';
+import { transcribe } from './transcription-job.js';
 import { buildTranscriptionExport, speakerName } from './transcription-export';
 import { matchingPeople, memberNamed, talkShares } from './meeting-speakers.js';
 import { actionGroups, linkTimes, matchingSegments, selectionTitle, openTab, otherTasks, recordingKind, reportNotes, secondsOf, segmentAt, taskForAction } from './meeting-report.js';
@@ -485,10 +486,11 @@ export function transcriberView() {
         },
         /**
          * A long meeting takes longer than the web server waits, which then
-         * answers 504 while the report goes on being written: wait for it.
+         * answers 504 (524 at Cloudflare, after 100 s) while the report goes
+         * on being written: wait for it.
          */
         async reportArrives(id, error, before) {
-            if (![502, 504].includes(error?.response?.status)) return false;
+            if (![502, 504, 524].includes(error?.response?.status)) return false;
             for (let attempt = 0; attempt < 48; attempt += 1) {
                 await new Promise((resolve) => { setTimeout(resolve, 5000); });
                 if (this.preview?.id !== id) return true;
@@ -1261,7 +1263,7 @@ export function transcriberView() {
                 // The project chosen on the page (lot 2 of « Projets »).
                 Object.entries(studioProjectField(Alpine.store('studioProject'))).forEach(([key, value]) => formData.append(key, value));
 
-                const response = await api.post('/ai/transcriptions', formData);
+                const response = await transcribe(formData);
                 let transcription = await response.json();
                 // Received by the server: the copy kept in this browser is no longer needed.
                 if (this.backupId !== undefined) clearBackup(this.backupId);

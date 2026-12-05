@@ -13,6 +13,7 @@ test('A routine can start on a transcript, the client’s answer, a task done or
   const client = await (await page.request.post('/api/work-folders', { headers, data: { name: `Client déclencheurs ${stamp}`, type: 'project' } })).json();
   await page.reload();
 
+  await expect(page.locator('[data-state="empty"], [data-state="loaded"]').first()).toBeVisible();
   await page.getByRole('button', { name: 'Nouvelle routine' }).click();
   await page.getByRole('tab', { name: 'Budget' }).click();
 
