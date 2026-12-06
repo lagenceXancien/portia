@@ -192,6 +192,8 @@ export function settingsView() {
         enabled: enabled,
         types: types,
         searchQuery: '',
+        addedService: '',
+        addedType: '',
         selectedModels: [],
         fusionModelSearch: '',
 
@@ -391,8 +393,8 @@ export function settingsView() {
         },
 
         refreshResults() {
-            if (this.searchQuery) {
-                this.search(this.searchQuery);
+            if (this.showResults) {
+                this.search();
             }
         },
 
@@ -431,24 +433,30 @@ export function settingsView() {
             this.refreshResults();
         },
 
-        search(query) {
+        /** The added models, by provider, words and type, as the Catalogs tab filters (06/12). */
+        search(query = this.searchQuery) {
+            this.searchQuery = query;
             query = query.trim().toLowerCase();
-            this.showResults = query.length > 0;
+            this.showResults = query.length > 0 || this.addedType !== '';
 
             if (this.showResults) {
                 this.results = this.directory
+                    .filter(service => !this.addedService || service.key === this.addedService)
                     .map(service => {
-                        if (service.name && service.name.toLowerCase().includes(query)) {
-                            return service;
-                        }
-
-                        let filtered = service.models.filter(model => this.matchModel(query, model));
+                        const models = service.models.filter(model => !this.addedType || model.type === this.addedType);
+                        const filtered = query && !(service.name && service.name.toLowerCase().includes(query))
+                            ? models.filter(model => this.matchModel(query, model))
+                            : models;
                         return filtered.length > 0 ? { ...service, models: filtered } : null;
                     })
                     .filter(Boolean);
             } else {
                 this.results = [];
             }
+        },
+
+        get addedTypes() {
+            return [...new Set(this.directory.flatMap(service => service.models.map(model => model.type)))].filter(Boolean).sort();
         },
 
         matchModel(query, model) {

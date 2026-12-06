@@ -11,7 +11,8 @@
 	"rerank": __("Rerank model"),
 	"tts": __("Text-to-speech model"),
 	"video": __("Video model"),
-	"voice-isolation": __("Voice isolation model")
+	"voice-isolation": __("Voice isolation model"),
+	"composition": __("Composition model")
 } %}
 
 {% set xdata %}
@@ -51,12 +52,23 @@ models({{ directory|json_encode|raw }},
 	</nav>
 
 	<div class="flex flex-col gap-2" x-show="tab === 'added'">
-		<div class="p-3 rounded-xl border border-line-dimmed">
-			<div class="relative group">
-				<input type="search" name="query" placeholder="{{ __('Search...') }}" class="block p-0 ps-7 w-full h-8 bg-transparent border-none appearance-none cursor-pointer placeholder:text-content-dimmed focus:outline-hidden focus:ring-0 focus:cursor-text peer text-content" autocomplete="off" @input.debounce.500ms="search($event.target.value)">
+		{# Same filters as the Catalogs tab (06/12). #}
+		<div class="flex flex-wrap gap-2 items-center">
+			<select class="input w-auto" x-model="addedService" @change="search()" aria-label="{{ p__('label', 'Provider')|e('html_attr') }}">
+				<option value="">{{ __('All providers') }}</option>
+				<template x-for="item in directory" :key="item.key">
+					<option :value="item.key" x-text="item.name"></option>
+				</template>
+			</select>
 
-				<i class="absolute start-0 text-xl -translate-y-1/2 pointer-events-none ti ti-search top-1/2 text-content-dimmed group-hover:text-content peer-not-placeholder-shown:text-content peer-focus:text-content group-grow:w-full"></i>
-			</div>
+			<input type="search" name="query" class="input flex-1 min-w-48" placeholder="{{ __('Search: gpt, gemini, flux, video...')|e('html_attr') }}" aria-label="{{ __('Search')|e('html_attr') }}" autocomplete="off" @input.debounce.300ms="search($event.target.value)">
+
+			<select class="input w-auto" x-model="addedType" @change="search()" aria-label="{{ p__('label', 'Model type')|e('html_attr') }}">
+				<option value="">{{ __('All types') }}</option>
+				<template x-for="t in addedTypes" :key="t">
+					<option :value="t" x-text="{{ types|merge({'audio': __('Audio model'), 'other': __('Other')})|json_encode|e('html_attr') }}[t] || t"></option>
+				</template>
+			</select>
 		</div>
 
 		<section class="flex flex-col gap-6 box" data-density="comfortable" x-show="showResults" x-cloak>
@@ -77,7 +89,7 @@ models({{ directory|json_encode|raw }},
 		</section>
 
 		<template x-for="item in directory" :key="item.key">
-			<section class="flex flex-col gap-6 box" data-density="comfortable" x-show="!showResults" x-cloak>
+			<section class="flex flex-col gap-6 box" data-density="comfortable" x-show="!showResults && (!addedService || item.key === addedService)" x-cloak>
 				<div class="flex flex-col gap-1">
 					<h2 x-text="item.name"></h2>
 

@@ -54117,3 +54117,6 @@ msgstr "Pas de catalogue en ligne chez ce fournisseur : voici les modèles que P
 
 msgid "model"
 msgstr "modèle"
+
+msgid "All providers"
+msgstr "Tous les fournisseurs"
