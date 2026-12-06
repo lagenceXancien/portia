@@ -54032,3 +54032,88 @@ msgstr "Les e-mails partent en HTTPS par l'application de service Microsoft Grap
 #: /resources/views/templates/admin/settings/mail.twig
 msgid "The sender email below must be a Microsoft 365 mailbox of this tenant."
 msgstr "L'adresse d'envoi ci-dessous doit être une boîte Microsoft 365 de ce locataire."
+
+msgctxt "tab"
+msgid "Added models"
+msgstr "Modèles ajoutés"
+
+msgctxt "tab"
+msgid "Catalogs"
+msgstr "Catalogues"
+
+msgid "Each provider's own list of models, read from the provider. A text model works as soon as you add it. An image or video model can be added only when Portia knows its settings."
+msgstr "La liste des modèles de chaque fournisseur, lue chez lui. Un modèle de texte marche dès que vous l'ajoutez. Un modèle d'image ou de vidéo ne s'ajoute que si Portia connaît ses réglages."
+
+msgid "key missing"
+msgstr "clé manquante"
+
+msgid "Search: gpt, gemini, flux, video..."
+msgstr "Rechercher : gpt, gemini, flux, vidéo…"
+
+msgid "All types"
+msgstr "Tous les types"
+
+msgctxt "button"
+msgid "Read again from the provider"
+msgstr "Relire depuis le fournisseur"
+
+msgid "models"
+msgstr "modèles"
+
+msgid "catalog read on"
+msgstr "catalogue lu le"
+
+msgid "1 $ ="
+msgstr "1 $ ="
+
+msgid "credits, to price the text models you add"
+msgstr "crédits, pour fixer le prix des modèles de texte que vous ajoutez"
+
+msgid "Reading the catalog..."
+msgstr "Lecture du catalogue…"
+
+msgid "tokens"
+msgstr "jetons"
+
+msgid "Not supported yet"
+msgstr "Pas encore pris en charge"
+
+msgctxt "button"
+msgid "Turn on"
+msgstr "Activer"
+
+msgid "The catalog could not be read."
+msgstr "Le catalogue n'a pas pu être lu."
+
+msgid "input :in · output :out per million tokens"
+msgstr "entrée :in · sortie :out par million de jetons"
+
+msgid "Model added and active."
+msgstr "Modèle ajouté et actif."
+
+msgid "Model added. Set its price in credits on the Credit ratios page before anyone can use it."
+msgstr "Modèle ajouté. Fixez son prix en crédits sur la page Ratios de crédits pour qu'il soit utilisable."
+
+msgid "The model could not be added."
+msgstr "Le modèle n'a pas pu être ajouté."
+
+msgid "Failed to save."
+msgstr "Échec de l'enregistrement."
+
+msgid "Portia cannot use this model yet."
+msgstr "Portia ne sait pas encore utiliser ce modèle."
+
+msgid "Add the provider key first."
+msgstr "Ajoutez d'abord la clé de ce fournisseur."
+
+msgid "This provider has no catalog."
+msgstr "Ce fournisseur n'a pas de catalogue."
+
+msgid "The provider did not give its list of models."
+msgstr "Le fournisseur n'a pas donné sa liste de modèles."
+
+msgid "No online catalog at this provider: these are the models Portia knows."
+msgstr "Pas de catalogue en ligne chez ce fournisseur : voici les modèles que Portia connaît."
+
+msgid "model"
+msgstr "modèle"

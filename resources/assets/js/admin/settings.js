@@ -214,6 +214,7 @@ export function settingsView() {
 
         showResults: false,
         results: [],
+        tab: 'added',
 
         init() {
             this.directory = directory;
@@ -857,6 +858,125 @@ export function settingsView() {
                     this.isImporting = false;
                     toast.error(__('Failed to import models'));
                 });
+        },
+
+        // A model the catalog put on shows in « Added models » at once (06/12).
+        catalogAdded(serviceKey, model) {
+            const service = this.directory.find(s => s.key === serviceKey);
+            if (!service) {
+                return;
+            }
+            const index = service.models.findIndex(m => m.key === model.key);
+            if (index === -1) {
+                service.models.push(model);
+            } else {
+                service.models[index] = model;
+            }
+            this.refreshResults();
+        }
+    }));
+
+    // Each provider's own list of models; the admin picks which Portia offers (06/12).
+    Alpine.data('modelCatalog', () => ({
+        providers: [],
+        service: '',
+        models: [],
+        readAt: null,
+        creditsPerUsd: '',
+        query: '',
+        type: '',
+        limit: 50,
+        isLoading: false,
+        error: null,
+        adding: null,
+
+        init() {
+            api.get('/models/catalog').then(response => {
+                this.providers = response.data.providers || [];
+                const first = this.providers.find(p => p.ready) || this.providers[0];
+                if (first) {
+                    this.select(first.key);
+                }
+            });
+        },
+
+        select(service, refresh = false) {
+            this.service = service;
+            this.isLoading = true;
+            this.error = null;
+            this.limit = 50;
+            if (!refresh) {
+                this.models = [];
+            }
+            api.get('/models/catalog', { service, refresh: refresh ? 1 : 0 }, { errorHandler: false })
+                .then(response => {
+                    this.models = response.data.models || [];
+                    this.readAt = response.data.read_at;
+                    this.creditsPerUsd = response.data.credits_per_usd ?? '';
+                })
+                .catch(error => {
+                    this.error = __(error.response?.data?.message || 'The catalog could not be read.');
+                })
+                .finally(() => this.isLoading = false);
+        },
+
+        get types() {
+            return [...new Set(this.models.map(m => m.type))].sort();
+        },
+
+        get filtered() {
+            const words = this.query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+            return this.models.filter(m => {
+                if (this.type && m.type !== this.type) {
+                    return false;
+                }
+                const text = `${m.name} ${m.id} ${m.description || ''}`.toLowerCase();
+                return words.every(w => text.includes(w));
+            });
+        },
+
+        get online() {
+            return this.providers.find(p => p.key === this.service)?.catalog !== false;
+        },
+
+        get readAtLabel() {
+            return this.readAt ? new Date(this.readAt * 1000).toLocaleString() : '';
+        },
+
+        price(m) {
+            if (m.input === null && m.output === null) {
+                return '';
+            }
+            const usd = v => v === null ? '—' : `${Number(v.toPrecision(3))} $`;
+            return __('input :in · output :out per million tokens').replace(':in', usd(m.input)).replace(':out', usd(m.output));
+        },
+
+        add(m) {
+            if (this.adding) {
+                return;
+            }
+            this.adding = m.id;
+            api.post('/models/catalog', { service: this.service, id: m.id }, { errorHandler: false })
+                .then(response => {
+                    m.state = 'active';
+                    m.key = response.data.model.key;
+                    this.$dispatch('catalog-added', { service: this.service, model: response.data.model });
+                    if (response.data.priced) {
+                        toast.success(__('Model added and active.'));
+                    } else {
+                        toast.show(__('Model added. Set its price in credits on the Credit ratios page before anyone can use it.'), 'ti ti-alert-triangle');
+                    }
+                })
+                .catch(error => {
+                    toast.error(__(error.response?.data?.message || 'The model could not be added.'));
+                })
+                .finally(() => this.adding = null);
+        },
+
+        saveCredits() {
+            api.post('/models/catalog/credits', { credits_per_usd: this.creditsPerUsd === '' ? null : Number(this.creditsPerUsd) })
+                .then(() => toast.success(__('Saved.')))
+                .catch(() => toast.error(__('Failed to save.')));
         }
     }));
 

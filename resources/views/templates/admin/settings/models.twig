@@ -45,7 +45,12 @@ models({{ directory|json_encode|raw }},
 		</div>
 	</div>
 
-	<div class="flex flex-col gap-2">
+	<nav class="tabs tabs-sm" role="tablist" @catalog-added.window="catalogAdded($event.detail.service, $event.detail.model)">
+		<button type="button" role="tab" :class="tab === 'added' && 'active'" :aria-selected="tab === 'added'" @click="tab = 'added'">{{ p__('tab', 'Added models') }}</button>
+		<button type="button" role="tab" :class="tab === 'catalog' && 'active'" :aria-selected="tab === 'catalog'" @click="tab = 'catalog'">{{ p__('tab', 'Catalogs') }}</button>
+	</nav>
+
+	<div class="flex flex-col gap-2" x-show="tab === 'added'">
 		<div class="p-3 rounded-xl border border-line-dimmed">
 			<div class="relative group">
 				<input type="search" name="query" placeholder="{{ __('Search...') }}" class="block p-0 ps-7 w-full h-8 bg-transparent border-none appearance-none cursor-pointer placeholder:text-content-dimmed focus:outline-hidden focus:ring-0 focus:cursor-text peer text-content" autocomplete="off" @input.debounce.500ms="search($event.target.value)">
@@ -124,6 +129,92 @@ models({{ directory|json_encode|raw }},
 			</section>
 		</template>
 	</div>
+
+	{# Each provider's own list, read from the provider (06/12). #}
+	<template x-if="tab === 'catalog'">
+		<div class="flex flex-col gap-4" x-data="modelCatalog">
+			<p class="text-sm text-content-dimmed">{{ __("Each provider's own list of models, read from the provider. A text model works as soon as you add it. An image or video model can be added only when Portia knows its settings.") }}</p>
+
+			<div class="flex flex-wrap gap-2 items-center">
+				<select class="input w-auto" x-model="service" @change="select(service)" aria-label="{{ p__('label', 'Provider')|e('html_attr') }}">
+					<template x-for="p in providers" :key="p.key">
+						<option :value="p.key" x-text="p.ready ? p.name : `${p.name} ({{ __('key missing')|e('js') }})`" :selected="p.key === service"></option>
+					</template>
+				</select>
+
+				<input type="search" class="input flex-1 min-w-48" x-model.debounce.300ms="query" placeholder="{{ __('Search: gpt, gemini, flux, video...')|e('html_attr') }}" aria-label="{{ __('Search')|e('html_attr') }}">
+
+				<select class="input w-auto" x-model="type" aria-label="{{ p__('label', 'Model type')|e('html_attr') }}">
+					<option value="">{{ __('All types') }}</option>
+					<template x-for="t in types" :key="t">
+						<option :value="t" x-text="{{ types|merge({'audio': __('Audio model'), 'other': __('Other')})|json_encode|e('html_attr') }}[t] || t"></option>
+					</template>
+				</select>
+
+				<button type="button" class="button button-outline button-sm" @click="select(service, true)" :disabled="isLoading || !service" x-show="online">
+					<i class="ti ti-refresh" :class="isLoading && 'animate-spin'"></i>
+					{{ p__('button', 'Read again from the provider') }}
+				</button>
+			</div>
+
+			<div class="flex flex-wrap gap-x-6 gap-y-2 items-center text-sm text-content-dimmed">
+				<span x-show="readAt || !online">
+					<span x-text="filtered.length"></span> <span x-text="filtered.length > 1 ? `{{ __('models')|e('js') }}` : `{{ __('model')|e('js') }}`"></span> ·
+					<span x-show="online">{{ __('catalog read on') }} <span x-text="readAtLabel"></span></span>
+					<span x-show="!online">{{ __('No online catalog at this provider: these are the models Portia knows.') }}</span>
+				</span>
+
+				<label class="flex gap-2 items-center">
+					<span>{{ __('1 $ =') }}</span>
+					<input type="number" min="0" step="any" class="input input-sm w-28" x-model="creditsPerUsd" @change="saveCredits()" {% if not admin_can_write() %}disabled{% endif %}>
+					<span>{{ __('credits, to price the text models you add') }}</span>
+				</label>
+			</div>
+
+			<template x-if="error">
+				<div class="box text-sm flex gap-2 items-center"><i class="ti ti-alert-square-rounded-filled text-failure"></i><span x-text="error"></span></div>
+			</template>
+
+			<template x-if="isLoading && models.length === 0">
+				<div class="box text-sm text-content-dimmed">{{ __('Reading the catalog...') }}</div>
+			</template>
+
+			<div class="flex flex-col box p-0 divide-y divide-line-dimmed" x-show="filtered.length > 0">
+				<template x-for="m in filtered.slice(0, limit)" :key="m.id">
+					<div class="flex gap-4 items-center p-4" :class="m.state === 'unsupported' && 'opacity-60'">
+						<div class="flex flex-col gap-1 min-w-0 flex-1">
+							<div class="flex flex-wrap gap-2 items-center">
+								<span class="font-medium" x-text="m.name"></span>
+								<span class="badge badge-outline" x-text="{{ types|merge({'audio': __('Audio model'), 'other': __('Other')})|json_encode|e('html_attr') }}[m.type] || m.type"></span>
+							</div>
+							<div class="text-xs text-content-dimmed truncate">
+								<span x-text="m.id"></span>
+								<template x-if="m.context"><span> · <span x-text="Number(m.context).toLocaleString()"></span> {{ __('tokens') }}</span></template>
+								<template x-if="price(m)"><span> · <span x-text="price(m)"></span></span></template>
+							</div>
+						</div>
+
+						<template x-if="m.state === 'active'">
+							<span class="badge">{{ __('Active') }}</span>
+						</template>
+						<template x-if="m.state === 'unsupported'">
+							<span class="text-xs text-content-dimmed text-end">{{ __('Not supported yet') }}</span>
+						</template>
+						{% if admin_can_write() %}
+							<template x-if="m.state === 'addable' || m.state === 'inactive'">
+								<button type="button" class="button button-sm" @click="add(m)" :processing="adding === m.id" :disabled="adding !== null">
+									<i class="ti ti-plus"></i>
+									<span x-text="m.state === 'inactive' ? `{{ p__('button', 'Turn on')|e('js') }}` : `{{ p__('button', 'Add')|e('js') }}`"></span>
+								</button>
+							</template>
+						{% endif %}
+					</div>
+				</template>
+			</div>
+
+			<button type="button" class="button button-outline button-sm self-center" x-show="filtered.length > limit" @click="limit += 50">{{ p__('button', 'Show more') }}</button>
+		</div>
+	</template>
 
 	<modal-element name="model-modal">
 		<x-form>
