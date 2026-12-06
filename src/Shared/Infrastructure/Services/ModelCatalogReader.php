@@ -59,6 +59,7 @@ class ModelCatalogReader
     public function read(string $kind): array
     {
         $file = $this->file($kind);
+        clearstatcache(true, $file);
         if (is_file($file) && filemtime($file) > time() - self::TTL) {
             $cached = json_decode((string) file_get_contents($file), true);
             if (is_array($cached)) {
@@ -82,10 +83,10 @@ class ModelCatalogReader
         return $catalog;
     }
 
-    /** The next read asks the provider again. */
+    /** The next read asks the provider again: the cached list is dated as stale, not deleted. */
     public function forget(string $kind): void
     {
-        is_file($this->file($kind)) && unlink($this->file($kind));
+        is_file($this->file($kind)) && touch($this->file($kind), 0);
     }
 
     private function file(string $kind): string
