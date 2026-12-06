@@ -16,6 +16,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\Services\ModelCatalog;
 use Shared\Infrastructure\Services\ModelCatalogException;
+use Shared\Infrastructure\Services\ModelCatalogReader;
 
 /** A provider's catalog; without a service, the providers that have one (06/12). */
 #[Route(path: '/catalog', method: RequestMethod::GET)]
@@ -35,9 +36,13 @@ class CatalogApi extends ModelsApi implements RequestHandlerInterface
         }
 
         try {
-            return new JsonResponse($this->catalog->list($service, ($query['refresh'] ?? '') === '1'));
+            if (($query['refresh'] ?? '') === '1') {
+                $this->catalog->refresh($service);
+            }
+
+            return new JsonResponse($this->catalog->list($service));
         } catch (ClientExceptionInterface) {
-            throw new HttpException(message: ModelCatalog::UNREAD, statusCode: StatusCode::UNPROCESSABLE_ENTITY);
+            throw new HttpException(message: ModelCatalogReader::UNREAD, statusCode: StatusCode::UNPROCESSABLE_ENTITY);
         } catch (ModelCatalogException $e) {
             throw new HttpException(message: $e->reason, statusCode: StatusCode::UNPROCESSABLE_ENTITY);
         }

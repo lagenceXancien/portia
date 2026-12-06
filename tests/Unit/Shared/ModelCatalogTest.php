@@ -14,6 +14,9 @@ use Shared\Infrastructure\CommandBus\Dispatcher;
 use Shared\Infrastructure\Helpers\AssetHelper;
 use Shared\Infrastructure\Security\ModelRegistrySecretCipher;
 use Shared\Infrastructure\Services\ModelCatalog;
+use Shared\Infrastructure\Services\ModelCatalogCards;
+use Shared\Infrastructure\Services\ModelCatalogPrices;
+use Shared\Infrastructure\Services\ModelCatalogReader;
 use Shared\Infrastructure\Services\ModelRegistry;
 use Tests\Support\InMemoryKeyEncryptionKeyProvider;
 
@@ -134,7 +137,9 @@ final class ModelCatalogTest extends TestCase
         $this->catalog(calls: $calls)->list('or');
         self::assertSame(1, $calls);
 
-        $this->catalog(calls: $calls)->list('or', refresh: true);
+        $catalog = $this->catalog(calls: $calls);
+        $catalog->refresh('or');
+        $catalog->list('or');
         self::assertSame(2, $calls);
     }
 
@@ -166,15 +171,13 @@ final class ModelCatalogTest extends TestCase
             return null;
         });
 
+        $registry = new ModelRegistry($this->createStub(AssetHelper::class), $this->root, $this->cipher(), 'test');
+
         return new ModelCatalog(
-            new ModelRegistry($this->createStub(AssetHelper::class), $this->root, $this->cipher(), 'test'),
-            $client,
-            new RequestFactory(),
-            $dispatcher,
-            $this->root . '/cache',
-            falKey: 'fal',
-            creditRates: ['already' => '7'],
-            creditsPerUsd: $creditsPerUsd,
+            $registry,
+            new ModelCatalogCards($registry),
+            new ModelCatalogReader($client, new RequestFactory(), $this->root . '/cache', falKey: 'fal'),
+            new ModelCatalogPrices($dispatcher, ['already' => '7'], $creditsPerUsd),
         );
     }
 

@@ -16,6 +16,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Shared\Infrastructure\Services\ModelCatalog;
 use Shared\Infrastructure\Services\ModelCatalogException;
+use Shared\Infrastructure\Services\ModelCatalogReader;
 
 /** Puts a model of a provider's catalog on, adding it first if needed (06/12). */
 #[Route(path: '/catalog', method: RequestMethod::POST)]
@@ -31,9 +32,11 @@ class AddFromCatalogApi extends ModelsApi implements RequestHandlerInterface
         $body = (array) $request->getParsedBody();
 
         try {
-            return new JsonResponse($this->catalog->add((string) ($body['service'] ?? ''), (string) ($body['id'] ?? '')));
+            $service = (string) ($body['service'] ?? '');
+
+            return new JsonResponse($this->catalog->add($service, (string) ($body['id'] ?? '')));
         } catch (ClientExceptionInterface) {
-            throw new HttpException(message: ModelCatalog::UNREAD, statusCode: StatusCode::UNPROCESSABLE_ENTITY);
+            throw new HttpException(message: ModelCatalogReader::UNREAD, statusCode: StatusCode::UNPROCESSABLE_ENTITY);
         } catch (ModelCatalogException $e) {
             throw new HttpException(message: $e->reason, statusCode: StatusCode::UNPROCESSABLE_ENTITY);
         }
