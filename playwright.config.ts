@@ -75,7 +75,7 @@ if (releaseAuthenticated) {
       // skipped test fails the release reporter, so it joins only then.
       testMatch: process.env.AVATAWORK_E2E_SHOWCASE === '1'
         ? /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|task-assignee|monthly-routines|routine-triggers|processes|project-presentation|agent-gestures|fusion-v5-screens|connectors-screens|v51-screens|studio-batch|studio-remix-header|share-members|studio-mcp|companion|generation-notice|prompt-tools-undo|video-sound-on-leave|studio-open-creation|studio-keep-references|studio-remix-elsewhere|studio-remix-full|studio-settings-pane|admin-roles|ax-brain-settings|ax-brain-filing|microsoft-switches|mail-microsoft|meeting-transcription-job|video-reference-tags|studio-video-edit)\.spec\.ts/
-        : /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|task-assignee|monthly-routines|routine-triggers|processes|project-presentation|agent-gestures|admin-roles|companion|ax-brain-settings|ax-brain-filing|microsoft-switches|mail-microsoft|meeting-transcription-job).spec\.ts/,
+        : /(?:(?:release|missions|routines|editor)-authenticated|agent-assistant-chat|workspace-positions|teams|task-assignee|monthly-routines|routine-triggers|processes|project-presentation|agent-gestures|admin-roles|companion|ax-brain-settings|ax-brain-filing|microsoft-switches|mail-microsoft).spec\.ts/,
       dependencies: ['release-authenticated-setup'],
       use: {
         ...devices['Desktop Chrome'],

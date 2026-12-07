@@ -53,6 +53,9 @@ return [
     'app:ops:alert' => Commands\AlertOperatorsCommand::class,
     // Off-site copy of the backups (US-080, C2-07, C2-08): scripts/backup/lib.sh calls it.
     'app:backup:vault' => Commands\BackupVaultCommand::class,
+    // Object storage (US-071, US-074): bucket check and file migration.
+    'app:storage:check' => Commands\CheckObjectStorageCommand::class,
+    'app:storage:migrate' => Commands\MigrateObjectStorageCommand::class,
     'app:access:audit' => Commands\AuditAccessCommand::class,
     'app:access:purge-trash' => Commands\PurgeAccessTrashCommand::class,
     'app:access:rebuild-folder-closure' => Commands\RebuildFolderClosureCommand::class,

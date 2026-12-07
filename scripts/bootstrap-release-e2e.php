@@ -95,6 +95,8 @@ if ($mysql) {
     $scheme = new SchemeApi($entityManager, $root, $container->get(\Shared\Infrastructure\FileSystem\SafeFileRemover::class));
     $createFreshSchema = new ReflectionMethod($scheme, 'createFreshSqliteSchema');
     $createFreshSchema->invoke($scheme, $migrationFactory);
+    $entityManager->getConnection()->executeStatement('PRAGMA journal_mode=WAL');
+    $entityManager->getConnection()->executeStatement('PRAGMA busy_timeout=15000');
 }
 
 /** @var Dispatcher $dispatcher */

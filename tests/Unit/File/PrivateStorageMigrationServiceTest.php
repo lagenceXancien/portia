@@ -4,16 +4,20 @@ declare(strict_types=1);
 
 namespace Tests\Unit\File;
 
+use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Logging\Middleware;
 use Doctrine\DBAL\ParameterType;
 use File\Infrastructure\PrivateStorageMigrationService;
 use League\Flysystem\Filesystem;
 use League\Flysystem\Local\LocalFilesystemAdapter;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\AbstractLogger;
 use Shared\Infrastructure\FileSystem\CdnInterface;
 use Shared\Infrastructure\FileSystem\PrivateEmbeddingStorage;
 use Shared\Infrastructure\FileSystem\PrivateStorage;
+use Stringable;
 use User\Domain\Entities\UserEntity;
 use Workspace\Domain\Entities\WorkspaceEntity;
 
@@ -225,6 +229,47 @@ final class PrivateStorageMigrationServiceTest extends TestCase
         );
     }
 
+    /**
+     * C-071: the LIMIT reaches the driver as a bound integer parameter, never
+     * as text inside the statement. The tests above pass with an interpolated
+     * limit too; this one reads what the driver actually receives.
+     */
+    public function testLimitReachesTheDriverAsABoundIntegerParameter(): void
+    {
+        $logger = new class extends AbstractLogger {
+            /** @var list<array<string, mixed>> */
+            public array $statements = [];
+
+            public function log($level, Stringable|string $message, array $context = []): void
+            {
+                if (isset($context['sql'], $context['params'])) {
+                    $this->statements[] = $context;
+                }
+            }
+        };
+        $this->connection->close();
+        $this->connection = DriverManager::getConnection(
+            ['driver' => 'pdo_sqlite', 'memory' => true],
+            (new Configuration())->setMiddlewares([new Middleware($logger)]),
+        );
+        $this->createSchema();
+
+        $this->service->migrateUploads($this->connection, batchSize: 7, dryRun: true);
+
+        $selects = array_values(array_filter(
+            $logger->statements,
+            static fn (array $statement): bool => str_contains((string) $statement['sql'], 'FROM file f'),
+        ));
+        self::assertCount(1, $selects);
+        $sql = (string) $selects[0]['sql'];
+        self::assertMatchesRegularExpression('/LIMIT\s+(\?|:query_limit)\s*$/', trim($sql));
+        self::assertDoesNotMatchRegularExpression('/LIMIT\s+\d/', $sql, 'no number written in the statement');
+
+        $position = array_search(8, $selects[0]['params'], true);
+        self::assertNotFalse($position, 'the batch size plus one is a bound value');
+        self::assertSame(ParameterType::INTEGER, $selects[0]['types'][$position]);
+    }
+
     private function insertFile(string $id, string $key, int $size): void
     {
         $this->connection->insert('file', [
@@ -280,6 +325,11 @@ final class TestCdn extends Filesystem implements CdnInterface
     public function getUrl(string $path): ?string
     {
         return 'https://public.example/' . ltrim($path, '/');
+    }
+
+    public function getTemporaryUrl(string $path, ?int $ttl = null): ?string
+    {
+        return $this->getUrl($path);
     }
 
     public function getAdapterLookupKey(): string

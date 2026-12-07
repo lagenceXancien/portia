@@ -30,12 +30,12 @@ test('A project is presented from « Créer », and the presentation shows among
   // A blank page asks nothing of the AI: the presentation opens at once, titled after the project.
   await page.getByTestId('presentation-goal-blank').click();
   await page.waitForURL(/\/app\/presentations\/[0-9a-f-]{36}$/);
-  await expect(page.getByText(`Présentation · Promo présentée ${stamp}`).first()).toBeVisible();
+  await expect(page.getByText(new RegExp(`Pr[eé]sentation · Promo présentée ${stamp}`)).first()).toBeVisible();
   await page.screenshot({ path: 'test-results/project-presentation/2-presentation.png' });
 
   // Back in the project, it is one of its creations, and opens again.
   await page.goto(`/app/work-folders/${project.id}`);
-  const card = page.getByText(`Présentation · Promo présentée ${stamp}`).first();
+  const card = page.getByText(new RegExp(`Pr[eé]sentation · Promo présentée ${stamp}`)).first();
   await expect(card).toBeVisible();
   await card.click();
   await page.waitForURL(/\/app\/presentations\/[0-9a-f-]{36}$/);

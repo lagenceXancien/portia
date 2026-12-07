@@ -12,6 +12,7 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Laminas\Diactoros\Stream;
+use League\Flysystem\FilesystemOperator;
 use PHPUnit\Framework\TestCase;
 use Ramsey\Uuid\Uuid;
 use ReflectionClass;
@@ -19,6 +20,7 @@ use RuntimeException;
 use Shared\Infrastructure\Audit\SecurityAuditTrail;
 use Shared\Infrastructure\FileSystem\CdnInterface;
 use Shared\Infrastructure\FileSystem\PrivateStorageInterface;
+use Shared\Infrastructure\FileSystem\StorageResolver;
 use User\Application\Privacy\PrivacyErasureStatus;
 use User\Application\Privacy\PrivacyErasureStep;
 use User\Application\Privacy\PrivacyErasureOrchestrator;
@@ -625,6 +627,57 @@ final class PrivacyErasureWorkflowTest extends TestCase
                 'SELECT COUNT(*) FROM privacy_erasure_asset'
             )
         );
+    }
+
+    public function testFileWrittenBeforeAChangeOfStorageIsErasedWhereItIs(): void
+    {
+        $plan = new PrivacyAssetPlan(
+            [[
+                'id' => Uuid::fromBytes($this->exclusiveFileId)->toString(),
+                'storage' => 'local',
+                'object_key' => 'users/private-output.png',
+            ]],
+            [Uuid::fromBytes($this->exclusiveFileId)->toString()],
+            1
+        );
+        $receipt = $this->store->createOrLoad(
+            $this->user,
+            $this->hasher->forUser($this->user),
+            $this->inventory->preview($this->user),
+            $plan,
+            $this->governance->decision($this->hasher->forUser($this->user))
+        );
+
+        // New files now go to the object storage; this one is still on the disk.
+        $objectStorage = $this->createMock(CdnInterface::class);
+        $objectStorage->method('getAdapterLookupKey')->willReturn('s3');
+        $objectStorage->expects(self::never())->method('fileExists');
+        $objectStorage->expects(self::never())->method('delete');
+        $disk = $this->createMock(FilesystemOperator::class);
+        $disk->expects(self::once())
+            ->method('fileExists')
+            ->with('users/private-output.png')
+            ->willReturn(true);
+        $disk->expects(self::once())
+            ->method('delete')
+            ->with('users/private-output.png');
+        $storages = $this->createMock(StorageResolver::class);
+        $storages->expects(self::once())
+            ->method('forKey')
+            ->with('local')
+            ->willReturn($disk);
+
+        $deleted = (new PrivacyStorageEraser(
+            $this->store,
+            $this->assets,
+            $this->revalidator,
+            $this->createMock(VectorStoreInterface::class),
+            $objectStorage,
+            $this->createMock(PrivateStorageInterface::class),
+            $storages,
+        ))->deleteFiles($receipt->receiptId);
+
+        self::assertSame(1, $deleted);
     }
 
     public function testPartialFileFailureCanResumeWithoutDoubleDelete(): void
