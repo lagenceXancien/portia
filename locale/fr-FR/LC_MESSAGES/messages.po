@@ -48819,6 +48819,13 @@ msgctxt "process-tag"
 msgid "questions"
 msgstr "questions"
 
+msgctxt "process-tag"
+msgid "gives"
+msgstr "rend"
+
+msgid "When your work is done, hand these results on with « :action »: :results."
+msgstr "Quand ton travail est fini, rends ces résultats avec « :action » : :results."
+
 msgid "With :name: waiting for the answers"
 msgstr "Confié à :name : en attente des réponses"
 

@@ -860,6 +860,16 @@ class ProcessSteps
             'notify_email' => false,
             'authorization_mode' => AuthorizationMode::UNATTENDED_DEFAULT,
         ];
+        // What it hands to the blocks after it (verrou 2, 07/12), named in its instruction so it is not forgotten.
+        if (($config['gives'] ?? []) !== []) {
+            $input['gives'] = $config['gives'];
+            $input['prompt'] .= "
+
+" . __('When your work is done, hand these results on with « :action »: :results.', [
+                ':action' => MissionTools::RESULTS_LABEL,
+                ':results' => implode(', ', array_column($config['gives'], 'label')),
+            ]);
+        }
         // Without a cap the system sizes the budget, as for a request made in the chat.
         if ($config['credit_cap'] !== null) {
             $input += ['credit_cap' => $config['credit_cap'], 'accept_credit_cap' => true];
@@ -1018,6 +1028,28 @@ class ProcessSteps
         }
 
         return [$closed, $open];
+    }
+
+    /**
+     * What an Agent step handed on (verrou 2, 07/12), as answers the blocks after it read: {Statut}, « Si ».
+     * One it did not hand on is left out, so an answer given before it stays.
+     */
+    public function handedOn(array $node, array $step, WorkFolderEntity $folder): array
+    {
+        $gives = (array) ($node['config']['gives'] ?? []);
+        if ($node['type'] !== 'agent' || $gives === [] || (string) ($step['mission_id'] ?? '') === '') {
+            return [];
+        }
+        $operations = $this->store->all('operation', (string) $folder->getWorkspace()->getId(), (string) $step['mission_id']);
+        $values = MissionTools::resultsOf($operations);
+        $kept = [];
+        foreach ($gives as $one) {
+            if (isset($values[$one['label']])) {
+                $kept[] = $one + ['value' => mb_substr($values[$one['label']], 0, 500)];
+            }
+        }
+
+        return $kept;
     }
 
     private function missionOutcome(WorkFolderEntity $folder, string $missionId): ?string

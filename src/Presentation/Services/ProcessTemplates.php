@@ -745,10 +745,13 @@ class ProcessTemplates
      */
     private static function assertConditions(array $nodes, array $ask): void
     {
-        // The questions of the start, and those asked on the way (08/11).
+        // The questions of the start, those asked on the way (08/11), and what an Agent hands on (07/12).
         foreach ($nodes as $node) {
             if ($node['type'] === 'ask') {
                 $ask = [...$ask, ...$node['config']['questions']];
+            }
+            if ($node['type'] === 'agent') {
+                $ask = [...$ask, ...($node['config']['gives'] ?? [])];
             }
         }
         $asked = array_map(static fn (array $question): string => ProcessTags::plain($question['label']), $ask);
@@ -883,10 +886,12 @@ class ProcessTemplates
             throw new ValidationException($message, 'nodes');
         }
         $cap = (float) ($config['credit_cap'] ?? 0);
+        // What it hands to the blocks after it (verrou 2, 07/12): read like answers given on the way.
+        $gives = self::questions($config['gives'] ?? null);
 
         return [
             'agent_id' => $agentId, 'prompt' => mb_substr($prompt, 0, 4000), 'credit_cap' => $cap > 0 ? $cap : null,
-        ];
+        ] + ($gives === [] ? [] : ['gives' => $gives]);
     }
 
     private static function waitConfig(array $config, string $label): array

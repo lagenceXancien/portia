@@ -314,6 +314,9 @@ final class MissionService
         $target = $page !== null ? ['document_id' => $page, 'routine_label' => mb_substr(trim((string) ($input['routine_label'] ?? '')), 0, 120)] : [];
         $fingerprint = MissionStore::fingerprint(['configuration' => $configuration, 'prompt' => $prompt, 'cap' => $cap, 'notify_email' => $notify, 'authorization_mode' => $mode]);
         $run = null;
+        // What a process step expects back (verrou 2, 07/12): checked when the process was saved.
+        $target += $triggerId === 'process' && is_array($input['gives'] ?? null) && $input['gives'] !== []
+            ? ['gives' => array_slice(array_values($input['gives']), 0, 12)] : [];
         $mission = $this->store->transaction(function () use ($ws, $workspace, $user, $key, $prompt, $cap, $autoBudget, $mode, $configuration, $fingerprint, $triggerId, $notify, $retention, $conversation, $preparation, $brief, $target, &$run) {
             $mission = $this->store->create('mission', $ws, (string) $user->getId(), (string) $user->getId() . ':' . $key,
                 ['configuration' => $configuration, 'sources' => $configuration['sources'], 'fingerprint' => $fingerprint,

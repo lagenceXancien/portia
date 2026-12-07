@@ -681,17 +681,26 @@ class ProcessRuns
         if ($run['status'] !== 'active' || ($node['type'] ?? '') !== 'ask' || ($step['status'] ?? '') !== 'active') {
             throw new ValidationException(__('This step no longer waits for an answer.'), 'node');
         }
-        $given = self::answered((array) $node['config']['questions'], $values, true);
-        $labels = array_map('mb_strtolower', array_column($given, 'label'));
-        $run['payload']['answers'] = [...array_values(array_filter(
+        $run['payload']['answers'] = self::merged(
             (array) ($run['payload']['answers'] ?? []),
-            static fn (array $answer): bool => !in_array(mb_strtolower($answer['label']), $labels, true),
-        )), ...$given];
+            self::answered((array) $node['config']['questions'], $values, true),
+        );
         $run['payload']['steps'][$nodeId]['filled'] = ['by' => self::nameOf($person), 'at' => time()];
         $run = $this->advance($run);
         $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])), WorkFolderTaskStatus::DONE);
 
         return $run;
+    }
+
+    /** Answers given again replace those before them, whatever their case. */
+    private static function merged(array $answers, array $given): array
+    {
+        $labels = array_map('mb_strtolower', array_column($given, 'label'));
+
+        return [...array_values(array_filter(
+            $answers,
+            static fn (array $answer): bool => !in_array(mb_strtolower($answer['label']), $labels, true),
+        )), ...$given];
     }
 
     /** An optional step skipped by hand (08/11): its tasks closed, the process goes on. */
@@ -1144,6 +1153,13 @@ class ProcessRuns
             && empty($step['enough_reached'])
         ) {
             return $this->repeat($run, $nodeId, $folder, $taskFolder, $launcher);
+        }
+        // What an Agent handed on (verrou 2, 07/12): the blocks after it read it like an answer.
+        $given = $port === 'next'
+            ? $this->steps->handedOn($run['payload']['nodes'][$nodeId], $run['payload']['steps'][$nodeId], $folder)
+            : [];
+        if ($given !== []) {
+            $run['payload']['answers'] = self::merged((array) ($run['payload']['answers'] ?? []), $given);
         }
         $run['payload']['steps'][$nodeId]['status'] = 'done';
         $run['payload']['steps'][$nodeId]['port'] = $port;

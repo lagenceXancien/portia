@@ -449,6 +449,24 @@ final class ProcessTagsTest extends TestCase
         self::assertFalse(ProcessTemplates::hasTodo($checked));
     }
 
+    /** Verrou 2 (07/12): « rend » names what an Agent hands on; a « Si » after it may decide on it. */
+    public function testAnAgentHandsOnWhatItWasAskedForAndAnIfDecidesOnIt(): void
+    {
+        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
+            [Processus : Qualification]
+            [Agent : Qualifier ; agent : @lecteur de brief ; consigne : « Qualifie le prospect » ; rend : Statut (Gagné / Perdu), Montant, Relancer oui/non]
+            [Si : {Statut} = Perdu ; si oui → #fin ; si non → #suite]
+            [Tâche #suite : Chiffrer {Montant} ; qui : @lanceur]
+            [Fin #fin]
+            TEXT));
+        $agent = array_column($checked['nodes'], null, 'label')['Qualifier'];
+        self::assertSame([
+            ['label' => 'Statut', 'type' => 'choice', 'options' => ['Gagné', 'Perdu']],
+            ['label' => 'Montant', 'type' => 'text'],
+            ['label' => 'Relancer', 'type' => 'yesno'],
+        ], $agent['config']['gives']);
+    }
+
     /** 08/11: « quand : dans 2 jours à 16 h » plans a meeting; « quand » elsewhere still waits for an event. */
     public function testAMeetingDateIsRead(): void
     {

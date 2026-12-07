@@ -70,6 +70,8 @@ final class ProcessTags
         'a la demande' => 'on_demand', 'on demand' => 'on_demand',
         'quand' => 'when', "s'ouvre quand" => 'when', 'when' => 'when', 'opens when' => 'when',
         'questions' => 'questions',
+        // What an Agent hands to the blocks after it (verrou 2, 07/12): « rend : Statut (Gagné / Perdu), Montant ».
+        'rend' => 'gives', 'rendre' => 'gives', 'gives' => 'gives', 'returns' => 'gives',
         'modele' => 'template', 'template' => 'template', 'depuis le modele' => 'template',
         'sous-dossiers' => 'subfolders', 'sous dossiers' => 'subfolders', 'subfolders' => 'subfolders',
         'ranger dans' => 'team', 'equipe' => 'team', 'team' => 'team', 'put in' => 'team',
@@ -683,6 +685,9 @@ final class ProcessTags
             case 'questions':
                 // « questions : Candidats, budget validé oui/non » (08/11).
                 $step['questions'] = self::questions($value);
+                break;
+            case 'gives':
+                $step['gives'] = self::questions($value);
                 break;
             case 'subfolders':
                 $step['subfolders'] = array_values(array_filter(array_map('trim', explode(',', $value))));
