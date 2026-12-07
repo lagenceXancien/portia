@@ -247,8 +247,10 @@ final class OperationGateway
      */
     /**
      * « Ask before changing » on a domain of the Agent's sheet (trou n°10): the change waits for the
-     * person's approval, even for a tool that never asks otherwise. With no one to answer (a routine,
-     * or « Ignore permissions »), the change is refused and the Agent is told why (Yves, 25/10).
+     * person's approval, even for a tool that never asks otherwise. A routine or a process step waits
+     * too: its owner or launcher is told and answers later (verrou 1, 07/12; refused before). Refused,
+     * with its reason, only where no one will ever answer: « Ignore permissions » chosen in the chat,
+     * and the admin's automated test (Yves, 25/10).
      */
     private function portiaApproval(array $mission, array $operation, string $name, array $definition): ?array
     {
@@ -261,7 +263,8 @@ final class OperationGateway
         }
         $mode = $operation['payload']['authorization_mode'] ?? AuthorizationMode::DEFAULT;
         $trigger = $mission['payload']['created_by_trigger'] ?? 'manual';
-        if ($mode === AuthorizationMode::BYPASS || !in_array($trigger, ['manual', 'chat'], true)) {
+        $watched = in_array($trigger, ['manual', 'chat'], true);
+        if ($trigger === 'agent_test' || ($watched && $mode === AuthorizationMode::BYPASS)) {
             $operation['status'] = 'rejected';
             $operation['payload']['error'] = 'portia_change_needs_approval';
             $operation['payload']['refusal_reason'] = 'Cette modification demande l’accord d’une personne,'

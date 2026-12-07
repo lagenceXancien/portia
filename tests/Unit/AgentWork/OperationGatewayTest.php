@@ -1162,7 +1162,8 @@ final class OperationGatewayTest extends TestCase
     }
 
     /** Trou n°10: « change with approval » on Pages asks in the chat, and refuses in a routine. */
-    public function testAPageChangeWithApprovalAsksInTheChatAndIsRefusedInARoutine(): void
+    /** Verrou 1 (07/12): a routine or a process step waits for a person's approval; only the admin's test is refused. */
+    public function testAPageChangeWithApprovalAsksInTheChatWaitsInARoutineAndIsRefusedInTheAdminsTest(): void
     {
         $tools = $this->createMock(MissionToolRegistryInterface::class);
         // The page tool never asks on its own: the Agent's sheet makes it ask.
@@ -1182,8 +1183,18 @@ final class OperationGatewayTest extends TestCase
         self::assertSame('approval_required', $chat['status']);
 
         $routine = $gateway->call($launch('routine-page', 'bypass', 'routine-1'), MissionTools::PAGE_WRITE, ['blocks' => []], 'k2');
-        self::assertSame('rejected', $this->store->get($routine['operation_id'])['status']);
-        self::assertSame('portia_change_needs_approval', $this->store->get($routine['operation_id'])['payload']['error']);
+        self::assertSame('approval_required', $routine['status']);
+        self::assertSame('waiting_approval', $this->store->get($routine['operation_id'])['status']);
+
+        $process = $gateway->call($launch('process-page', 'bypass', 'process'), MissionTools::PAGE_WRITE, ['blocks' => []], 'k3');
+        self::assertSame('approval_required', $process['status']);
+
+        // No one will ever answer the admin's test, nor a chat request told never to stop.
+        foreach ([['test-page', 'bypass', 'agent_test'], ['ignore-page', 'bypass', 'chat']] as [$key, $mode, $trigger]) {
+            $refused = $gateway->call($launch($key, $mode, $trigger), MissionTools::PAGE_WRITE, ['blocks' => []], 'k-' . $key);
+            self::assertSame('rejected', $this->store->get($refused['operation_id'])['status'], $trigger);
+            self::assertSame('portia_change_needs_approval', $this->store->get($refused['operation_id'])['payload']['error'], $trigger);
+        }
     }
 
     /** 27/10: a connected app's action set to « Requires approval » waits for the person, even a read, in every mode. */

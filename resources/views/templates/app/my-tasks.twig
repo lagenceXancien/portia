@@ -158,8 +158,12 @@
 							</button>
 
 							{# An Agent's question (17/11): answered in its card, where its questions are laid out. #}
-							<template x-if="task.metadata?.agent_question">
+							<template x-if="task.metadata?.agent_question && !task.metadata.agent_question.approval">
 								<button type="button" class="button button-sm" @click="openTask(task)"><i class="ti ti-message-question"></i>{{ p__('button', 'Answer') }}</button>
+							</template>
+							{# An action an Agent working alone waits to have approved (verrou 1, 07/12): read in its card first. #}
+							<template x-if="task.metadata?.agent_question?.approval">
+								<button type="button" class="button button-sm" @click="openTask(task)"><i class="ti ti-shield-check"></i>{{ p__('button', 'Review') }}</button>
 							</template>
 
 							{# An approval that sends a mail (lot 2, 15/11): read in the task's pane before anything leaves. #}

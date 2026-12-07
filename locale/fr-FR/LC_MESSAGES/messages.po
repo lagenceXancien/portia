@@ -54120,3 +54120,21 @@ msgstr "modèle"
 
 msgid "All providers"
 msgstr "Tous les fournisseurs"
+
+msgid ":agent asks for your approval: :action"
+msgstr ":agent demande votre accord : :action"
+
+msgid "The Agent waits for your approval"
+msgstr "L’Agent attend votre accord"
+
+msgid "Reason if refused, or what to do instead (optional)"
+msgstr "Raison du refus, ou ce qu’il doit faire à la place (facultatif)"
+
+msgid "This action was already decided or is no longer asked."
+msgstr "Cette action a déjà été décidée ou n’est plus demandée."
+
+msgid "Approved. The Agent goes on with its work."
+msgstr "Autorisé. L’Agent poursuit son travail."
+
+msgid "Refused. The Agent goes on without it."
+msgstr "Refusé. L’Agent poursuit sans cette action."

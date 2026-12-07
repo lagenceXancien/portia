@@ -83,10 +83,28 @@ final class AgentConnectorsTest extends TestCase
         self::assertSame(['composio__gmail_fetch_emails'], array_keys($readOnlyPlan['tools']));
         self::assertSame(['composio__gmail_fetch_emails'], array_keys($readOnlyToolkit['tools']));
 
-        // A run nobody watches only reads, even where writing is open (recette t07, 30/09).
-        $unattended = $this->connectors(['gmail' => ['mode' => 'write']], $this->connection('gmail'))
+        // A run that may not write (the admin's automated test) only reads, even where writing is open (recette t07, 30/09).
+        $readOnly = $this->connectors(['gmail' => ['mode' => 'write']], $this->connection('gmail'))
             ->forRun($this->workspace(['composio' => true, 'composio_write' => true]), $this->user(), ['gmail'], ['gmail'], false);
-        self::assertSame(['composio__gmail_fetch_emails'], array_keys($unattended['tools']));
+        self::assertSame(['composio__gmail_fetch_emails'], array_keys($readOnly['tools']));
+    }
+
+    /** Verrou 1 (07/12): alone, an Agent writes to a connected app, but every write waits for a person's approval. */
+    public function testARunNobodyWatchesWritesOnlyWithAnApprovalWhateverThePersonChose(): void
+    {
+        $connection = $this->connection('gmail');
+        $connection->setPermission('GMAIL_SEND_EMAIL', ComposioConnectionEntity::ALWAYS, false);
+        $run = $this->connectors(['gmail' => ['mode' => 'write']], $connection)
+            ->forRun($this->workspace(['composio' => true, 'composio_write' => true]), $this->user(), ['gmail'], ['gmail'], true, [], true);
+
+        self::assertSame(['composio__gmail_send_email', 'composio__gmail_fetch_emails'], array_keys($run['tools']));
+        self::assertTrue($run['tools']['composio__gmail_send_email']['asks'], 'a write waits, even set to « always » for the chat');
+        self::assertFalse($run['tools']['composio__gmail_fetch_emails']['asks'], 'a read goes through as before');
+
+        // The plan still closes writing for everyone.
+        $closed = $this->connectors(['gmail' => ['mode' => 'write']], $connection)
+            ->forRun($this->workspace(['composio' => true, 'composio_write' => false]), $this->user(), ['gmail'], ['gmail'], true, [], true);
+        self::assertSame(['composio__gmail_fetch_emails'], array_keys($closed['tools']));
     }
 
     public function testNothingIsOfferedWithoutComposioInThePlanOrAConnection(): void

@@ -670,6 +670,8 @@ class ProcessSteps
     /**
      * An Agent step that lacks something asks (17/11, like Claude Code): each question becomes one task for
      * whoever launched the run, answered in the task's card. A question answered or dropped elsewhere closes it.
+     * An action that waits for an approval goes the same way (verrou 1, 07/12): a write to a connected app or a
+     * change in Portia, approved or refused in the task's card. Before, it waited with no one told.
      */
     public function agentQuestions(array $run, WorkFolderEntity $taskFolder, UserEntity $launcher): void
     {
@@ -687,16 +689,19 @@ class ProcessSteps
             foreach ($this->store->all('operation', $workspaceId, $missionId) as $operation) {
                 if (($operation['payload']['name'] ?? '') === MissionTools::ELICITATION) {
                     $this->question($mission, $operation, $taskFolder, $launcher);
+                } elseif (!empty($operation['payload']['fingerprint'])
+                    && ($operation['status'] === 'waiting_approval' || $this->store->byKey(self::AGENT_QUESTION, $workspaceId, (string) $operation['id']) !== null)) {
+                    $this->question($mission, $operation, $taskFolder, $launcher, true);
                 }
             }
         }
     }
 
     /** One task per question, whatever the number of passes: the record says which, and a lease keeps two passes apart. */
-    private function question(array $mission, array $operation, WorkFolderEntity $folder, UserEntity $launcher): void
+    private function question(array $mission, array $operation, WorkFolderEntity $folder, UserEntity $launcher, bool $approval = false): void
     {
         $workspaceId = (string) $mission['workspace_id'];
-        $open = $operation['status'] === 'waiting_answer';
+        $open = $operation['status'] === ($approval ? 'waiting_approval' : 'waiting_answer');
         $record = $this->store->byKey(self::AGENT_QUESTION, $workspaceId, (string) $operation['id']);
         if ($record === null && !$open) {
             return;
@@ -710,7 +715,7 @@ class ProcessSteps
             try {
                 $record = $this->store->get($record['id']);
                 if ($record['status'] === 'pending') {
-                    $record['payload']['task_id'] = (string) $this->questionTask($mission, $operation, $folder, $launcher)->getId();
+                    $record['payload']['task_id'] = (string) $this->questionTask($mission, $operation, $folder, $launcher, $approval)->getId();
                     $record['status'] = 'active';
                     $this->store->save($record);
                 }
@@ -721,7 +726,8 @@ class ProcessSteps
             return;
         }
         if ($record['status'] === 'active' && !$open) {
-            self::closeQuestion($this->tasks, $this->store, $record, $operation['status'] === 'done');
+            // An approval given counts as answered, whether the action already ran or not; a refusal cancels the task.
+            self::closeQuestion($this->tasks, $this->store, $record, in_array($operation['status'], $approval ? ['approved', 'done', 'executing', 'reconciliation'] : ['done'], true));
         }
     }
 
@@ -741,7 +747,7 @@ class ProcessSteps
         $store->save($record);
     }
 
-    private function questionTask(array $mission, array $operation, WorkFolderEntity $folder, UserEntity $launcher): WorkFolderTaskEntity
+    private function questionTask(array $mission, array $operation, WorkFolderEntity $folder, UserEntity $launcher, bool $approval = false): WorkFolderTaskEntity
     {
         // The launcher, unless they no longer see the folder: then whoever the Agent works for.
         $person = $launcher;
@@ -755,9 +761,16 @@ class ProcessSteps
             'options' => array_values(array_filter((array) ($one['options'] ?? []), 'is_string')),
             'multiple' => ($one['multiple'] ?? false) === true,
         ];
-        $title = mb_substr($this->notices->within($person, static fn (): string => __(':agent asks you: :question', [
-            ':agent' => $agent, ':question' => (string) ($arguments['question'] ?? ''),
-        ])), 0, 255);
+        if ($approval) {
+            // What the Agent wants to do, in its own words where it gave some, then what it would send.
+            $action = self::actionLabel($mission, $operation);
+            $arguments = ['question' => $action, 'options' => []];
+            $asked = static fn (array $one): array => ['question' => $action, 'options' => [], 'multiple' => false,
+                'approval' => true, 'details' => self::actionDetails((array) ($operation['payload']['arguments'] ?? []))];
+        }
+        $title = mb_substr($this->notices->within($person, static fn (): string => $approval
+            ? __(':agent asks for your approval: :action', [':agent' => $agent, ':action' => (string) $arguments['question']])
+            : __(':agent asks you: :question', [':agent' => $agent, ':question' => (string) ($arguments['question'] ?? '')])), 0, 255);
         $document = new DocumentEntity($folder->getWorkspace(), $person, new Model(null), new Title($title));
         $document->setContent(new Content(''));
         $document->setVisibility(Visibility::WORKSPACE);
@@ -779,6 +792,59 @@ class ProcessSteps
         $this->notices->question($task, $agent);
 
         return $task;
+    }
+
+    /**
+     * What an action waiting for approval does, read by a person (verrou 1, 07/12): the Agent's own sentence for a
+     * change in Portia, else the tool's name, « Outlook · Send email » rather than « OUTLOOK_SEND_EMAIL ».
+     */
+    public static function actionLabel(array $mission, array $operation): string
+    {
+        $name = (string) ($operation['payload']['name'] ?? '');
+        $what = trim((string) ($operation['payload']['arguments']['what'] ?? ''));
+        if ($what !== '') {
+            return mb_substr($what, 0, 140);
+        }
+        $label = (string) ($operation['payload']['label']
+            ?? $mission['payload']['configuration']['profile']['tools'][$name]['label']
+            ?? MissionTools::DOOR_LABELS[$name] ?? $name);
+        if (preg_match('/^(.+) · ([A-Z0-9_]+)$/u', $label, $match) === 1) {
+            $words = explode(' ', strtolower(str_replace('_', ' ', $match[2])));
+            if (count($words) > 1 && $words[0] === strtolower(explode(' ', $match[1])[0])) {
+                array_shift($words);
+            }
+            $label = $match[1] . ' · ' . ucfirst(implode(' ', $words));
+        }
+
+        return mb_substr($label, 0, 140);
+    }
+
+    /**
+     * What the action would send, a line per field, so the person approves knowingly: at most 8 lines, each cut
+     * at 300 characters. A change in Portia shows its body, not its address.
+     *
+     * @return list<string>
+     */
+    public static function actionDetails(array $arguments): array
+    {
+        unset($arguments['what']);
+        if (isset($arguments['path'], $arguments['method'])) {
+            $arguments = is_array($arguments['body'] ?? null) ? $arguments['body'] : [];
+        }
+        $lines = [];
+        foreach ($arguments as $key => $value) {
+            if ($value === null || $value === '' || $value === []) {
+                continue;
+            }
+            $text = is_scalar($value) ? (is_bool($value) ? ($value ? 'true' : 'false') : (string) $value)
+                : (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $lines[] = mb_strimwidth(str_replace('_', ' ', (string) $key) . ' : ' . trim($text), 0, 300, '…');
+            if (count($lines) === 8) {
+                break;
+            }
+        }
+
+        return $lines;
     }
 
     private function mission(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): string
