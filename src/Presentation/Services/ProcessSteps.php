@@ -830,10 +830,6 @@ class ProcessSteps
         unset($arguments['what']);
         $lines = [];
         if (isset($arguments['path'], $arguments['method'])) {
-            // An API of the workspace (verrou 3): where it goes comes first, then what it sends.
-            if (isset($arguments['api'])) {
-                $lines[] = mb_strimwidth($arguments['method'] . ' ' . $arguments['api'] . ' ' . $arguments['path'], 0, 300, '…');
-            }
             $arguments = is_array($arguments['body'] ?? null) ? $arguments['body'] : [];
         }
         foreach ($arguments as $key => $value) {
