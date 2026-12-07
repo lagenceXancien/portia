@@ -144,6 +144,11 @@ class Helper
             $body['provider'] = ['order' => [$provider], 'allow_fallbacks' => true];
         }
 
+        // Client briefs go through the chat (07/12): only hosts that do not keep or reuse what we send.
+        if (str_starts_with($model->value, 'openrouter/')) {
+            $body['provider'] = (array) ($body['provider'] ?? []) + ['data_collection' => 'deny'];
+        }
+
         $plugin = $this->buildFusionPlugin($config['config'] ?? []);
         if ($plugin !== null) {
             $body['plugins'] = array_values($body['plugins'] ?? []);
