@@ -43,6 +43,7 @@ export function words() {
         from: p__('process-tag', 'from'),
         subfolders: p__('process-tag', 'subfolders'),
         questions: p__('process-tag', 'questions'),
+        gives: p__('process-tag', 'gives'),
         template: p__('process-tag', 'model'),
         optional: p__('process-tag', 'optional'),
         onDemand: p__('process-tag', 'on demand'),
@@ -196,6 +197,8 @@ export function toText(process, choices, agents) {
             const agent = agents.find((item) => item.id === config.agent_id);
             if (agent) parts.push(`${w.agent} : @${agent.name}`);
             if (config.prompt) parts.push(`${w.instruction} : ${quote(config.prompt)}`);
+            const gives = (config.gives || []).filter((one) => one.label?.trim());
+            if (gives.length) parts.push(`${w.gives} : ${gives.map(asQuestion).join(', ')}`);
         }
         if ((node.type === 'notify' || node.type === 'task') && config.message) parts.push(`${w.message} : ${quote(config.message)}`);
         if (node.type === 'meeting' && config.meet) parts.push(`${w.when} : ${w.meetIn(config.meet.days, config.meet.hour ?? 10)}`);

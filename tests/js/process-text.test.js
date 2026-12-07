@@ -46,6 +46,22 @@ describe('process text', () => {
         expect(lines[lines.length - 1]).toBe('[End #stop]');
     });
 
+    it('writes what an Agent hands on, like the questions of the head (verrou 2)', () => {
+        const text = toText({
+            name: 'Qualification',
+            nodes: [
+                { id: 'start', type: 'start', label: 'Départ' },
+                { id: 'q', type: 'agent', label: 'Qualifier', config: { agent_id: 'agent-1', prompt: 'Qualifie', gives: [
+                    { label: 'Statut', type: 'choice', options: ['Gagné', 'Perdu'] }, { label: 'Relancer', type: 'yesno' }, { label: 'Montant', type: 'text' },
+                ] } },
+                { id: 'end', type: 'end', label: 'Fin' },
+            ],
+            edges: [{ from: 'start', to: 'q', port: 'next' }, { from: 'q', to: 'end', port: 'next' }],
+        }, choices, agents);
+
+        expect(text).toContain('gives : Statut (Gagné / Perdu), Relancer yes/no, Montant]');
+    });
+
     it('writes a designation with whom it picks among and the role it gives (lot 2)', () => {
         const text = toText({
             name: 'Reco',

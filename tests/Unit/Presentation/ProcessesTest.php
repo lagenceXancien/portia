@@ -1319,6 +1319,58 @@ final class ProcessesTest extends TestCase
         ProcessTemplates::checked(['name' => 'P', 'nodes' => [self::node('start', 'start'), self::node('a', 'ask', ['who' => ['type' => 'launcher']]), self::node('end', 'end')], 'edges' => [['from' => 'start', 'to' => 'a'], ['from' => 'a', 'to' => 'end']]]);
     }
 
+    /** Verrou 2 (07/12): what an Agent hands on feeds the blocks after it, like an answer given on the way. */
+    public function testWhatAnAgentHandsOnFeedsTheBlocksAfterIt(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('start')->willReturnCallback(static fn (array $run, array $node): array => $node['type'] === 'if'
+            ? ['result' => ProcessSteps::decided($node['config'], (array) $run['payload']['answers'])]
+            : []);
+        $steps->method('outcome')->willReturnCallback(static fn (array $node, array $step): ?string => match ($node['type']) {
+            'end' => 'end',
+            'if' => $step['result'],
+            'task' => null,
+            default => 'next',
+        });
+        $status = ['label' => 'Statut', 'type' => 'choice', 'options' => ['Gagné', 'Perdu']];
+        $steps->method('handedOn')->willReturnCallback(static fn (array $node): array => $node['type'] === 'agent'
+            ? [$status + ['value' => 'Perdu']]
+            : []);
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Qualification',
+            'nodes' => [
+                self::node('start', 'start'),
+                self::node('qualify', 'agent', ['agent_id' => 'a', 'prompt' => 'Qualifie.', 'gives' => [$status]]),
+                self::node('check', 'if', ['question' => 'Statut', 'op' => '=', 'value' => 'perdu']),
+                self::node('lost', 'task'), self::node('won', 'task'), self::node('end', 'end'),
+            ],
+            'edges' => [
+                ['from' => 'start', 'to' => 'qualify'], ['from' => 'qualify', 'to' => 'check'],
+                ['from' => 'check', 'to' => 'lost', 'port' => 'yes'], ['from' => 'check', 'to' => 'won', 'port' => 'no'],
+                ['from' => 'lost', 'to' => 'end'], ['from' => 'won', 'to' => 'end'],
+            ],
+        ]);
+        $run = $runs->launch($process['id'], $folder, $owner);
+
+        self::assertSame([$status + ['value' => 'Perdu']], $run['payload']['answers']);
+        self::assertSame('active', $run['payload']['steps']['lost']['status']);
+        self::assertArrayNotHasKey('won', $run['payload']['steps']);
+
+        // Without « rend », an « If » on what nobody gives is refused at saving.
+        $this->expectException(ValidationException::class);
+        $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Sans rendu',
+            'nodes' => [
+                self::node('start', 'start'), self::node('qualify', 'agent', ['agent_id' => 'a', 'prompt' => 'Qualifie.']),
+                self::node('check', 'if', ['question' => 'Statut', 'op' => '=', 'value' => 'perdu']), self::node('end', 'end'),
+            ],
+            'edges' => [
+                ['from' => 'start', 'to' => 'qualify'], ['from' => 'qualify', 'to' => 'check'],
+                ['from' => 'check', 'to' => 'end', 'port' => 'yes'], ['from' => 'check', 'to' => 'end', 'port' => 'no'],
+            ],
+        ]);
+    }
+
     /** 08/11: a process that starts alone only in one folder, written by its path from the top. */
     public function testAProcessStartsAloneOnlyInItsFolder(): void
     {

@@ -40,6 +40,7 @@ final class MissionTools implements MissionToolRegistryInterface
     {
         $result = [];
         $names = [...$mission['payload']['configuration']['tools'], self::DELIVERABLE];
+        if (($mission['payload']['gives'] ?? []) !== []) { $names = [...$names, self::RESULTS]; }
         if (self::canAsk($mission)) { $names = [...$names, self::ELICITATION]; }
         if ($this->pagesAvailable($mission)) { $names = [...$names, self::PAGE_READ, self::PAGE_WRITE]; }
         $types = array_column($mission['payload']['sources'] ?? $mission['payload']['configuration']['sources'] ?? [], 'type');
@@ -377,6 +378,7 @@ final class MissionTools implements MissionToolRegistryInterface
     {
         return match ($name) {
             self::DELIVERABLE => self::deliverable()['label'],
+            self::RESULTS => self::RESULTS_LABEL,
             self::ELICITATION => self::elicitation()['label'],
             self::PAGE_READ, self::PAGE_WRITE => self::PAGE_LABELS[$name],
             self::TRACKING => self::TRACKING_LABEL,
@@ -416,6 +418,83 @@ final class MissionTools implements MissionToolRegistryInterface
                 'take_id' => ['type' => 'string', 'maxLength' => 64, 'description' => 'Une image, une vidéo, une voix ou une musique terminée de ce travail, à remettre telle quelle.'],
             ], 'required' => ['filename'], 'additionalProperties' => false],
         ];
+    }
+    /**
+     * What a process step expects back (verrou 2, 07/12): the Agent hands each result by its name, and the blocks
+     * after it read them as answers given on the way ({Statut}, « Si : {Montant} > 10 000 »).
+     */
+    public const RESULTS = 'give_results';
+    public const RESULTS_LABEL = 'Rendre les résultats';
+
+    /** @param list<array{label:string,type:string,options?:list<string>}> $gives */
+    public static function results(array $gives): array
+    {
+        $lines = array_map(static fn (array $one): string => '- ' . $one['label'] . ' : ' . self::expects($one), $gives);
+
+        return [
+            'handler' => 'results', 'read_only' => true, 'preauthorized' => true, 'credits' => 0,
+            'label' => self::RESULTS_LABEL,
+            'description' => 'Rend au processus les résultats que la suite attend. Appelle-la une fois, quand ton travail est fini, '
+                . 'avant ta réponse finale ; rappelle-la pour corriger une valeur. Résultats attendus :' . "\n" . implode("\n", $lines),
+            'parameters' => ['type' => 'object', 'properties' => [
+                'results' => ['type' => 'array', 'maxItems' => 12, 'items' => ['type' => 'object', 'properties' => [
+                    'name' => ['type' => 'string', 'enum' => array_column($gives, 'label')],
+                    'value' => ['type' => 'string', 'maxLength' => 500],
+                ], 'required' => ['name', 'value'], 'additionalProperties' => false]],
+            ], 'required' => ['results'], 'additionalProperties' => false],
+        ];
+    }
+
+    /**
+     * The results as the process keeps them, each checked against what it expects; a wrong one comes back to the
+     * Agent, which corrects it.
+     *
+     * @return array<string,string> name => value
+     */
+    public static function handedOn(array $gives, array $arguments): array
+    {
+        $kept = [];
+        foreach ((array) ($arguments['results'] ?? []) as $result) {
+            $name = (string) ($result['name'] ?? '');
+            $value = trim((string) ($result['value'] ?? ''));
+            $expected = array_values(array_filter($gives, static fn (array $one): bool => $one['label'] === $name))[0] ?? null;
+            if ($expected === null) { throw new MissionException('unknown_result', 422, '« ' . $name . ' » n\'est pas un résultat attendu.'); }
+            $value = $expected['type'] === 'yesno' ? (['oui' => 'yes', 'non' => 'no'][mb_strtolower($value)] ?? mb_strtolower($value)) : $value;
+            $wrong = match ($expected['type']) {
+                'yesno' => !in_array($value, ['yes', 'no'], true),
+                'choice' => !in_array($value, (array) ($expected['options'] ?? []), true),
+                'date' => preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value) !== 1,
+                default => $value === '',
+            };
+            if ($wrong) { throw new MissionException('invalid_result', 422, '« ' . $name . ' » attend ' . self::expects($expected) . '.'); }
+            $kept[$name] = $value;
+        }
+
+        return $kept;
+    }
+
+    private static function expects(array $one): string
+    {
+        return match ($one['type']) {
+            'yesno' => 'yes ou no',
+            'date' => 'une date AAAA-MM-JJ',
+            'choice' => 'exactement l\'un de : ' . implode(' | ', (array) ($one['options'] ?? [])),
+            default => 'un texte court',
+        };
+    }
+
+    /** @return array<string,string> the results the Agent handed on, the last given for each name */
+    public static function resultsOf(iterable $operations): array
+    {
+        $kept = [];
+        foreach ($operations as $operation) {
+            if (($operation['payload']['name'] ?? '') !== self::RESULTS || $operation['status'] !== 'done') { continue; }
+            $output = json_decode((string) ($operation['payload']['result']['output'] ?? ''), true);
+            // Newest first (the store's order): a value given again wins over the one before.
+            $kept += (array) ($output['handed_on'] ?? []);
+        }
+
+        return $kept;
     }
     public const MAX_QUESTION = 300;
     public const MAX_OPTION = 80;
@@ -529,6 +608,10 @@ final class MissionTools implements MissionToolRegistryInterface
             return self::elicitation();
         }
         if ($name === self::DELIVERABLE) { return self::deliverable(); }
+        if ($name === self::RESULTS) {
+            if (($mission['payload']['gives'] ?? []) === []) { throw new MissionException('tool_not_allowed', 403); }
+            return self::results($mission['payload']['gives']);
+        }
         if ($name === self::TRACKING && $this->tracking !== null) {
             return $this->tracking->tool();
         }
@@ -605,6 +688,9 @@ final class MissionTools implements MissionToolRegistryInterface
         [$workspace, $user] = $this->access->identities($mission);
         $tool = $this->definition($mission, $name);
         $this->validate($mission, $name, $arguments);
+        if ($tool['handler'] === 'results') {
+            return ['output' => json_encode(['handed_on' => self::handedOn($mission['payload']['gives'], $arguments)], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 'credits' => 0.0];
+        }
         if ($tool['handler'] === 'deliverable' && trim((string) ($arguments['take_id'] ?? '')) !== '') {
             if (!$this->media) { throw new MissionException('deliverable_take_unavailable', 422); }
             $artifact = $this->media->deposit($mission, trim((string) $arguments['take_id']), trim((string) $arguments['filename']));

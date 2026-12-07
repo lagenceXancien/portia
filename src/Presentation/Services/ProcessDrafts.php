@@ -368,7 +368,7 @@ class ProcessDrafts
             'agent_id' => $agentId,
             'prompt' => mb_substr(trim((string) ($step['instruction'] ?? '')), 0, 4000),
             'credit_cap' => $cap > 0 ? $cap : null,
-        ];
+        ] + (empty($step['gives']) ? [] : ['gives' => (array) $step['gives']]);
     }
 
     private function who(string $name, string $label, array $positions, array $people): array
