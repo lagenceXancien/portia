@@ -19,7 +19,6 @@ import { workspaceKnowledgeCard, workspaceKnowledgePresentation } from './worksp
 import { agentAccess, adminAccessLog } from './agent-access.js';
 import { agentBuilder, agentSheetCard, agentSheetPane, ownedAgents } from './owned-agents.js';
 import { savoirFaireCard, savoirFaireList, savoirFairePane } from './savoir-faire.js';
-import { agentApiKeys } from './agent-api-keys.js';
 import { companionApproval } from './companion-approval.js';
 import { companionComputers } from './companion-computers.js';
 import { companionExplorer } from './companion-explorer.js';
@@ -361,7 +360,6 @@ async function bootstrap() {
     Alpine.data('processSheetCard', processSheetCard);
     Alpine.data('workflowCard', workflowCard);
     Alpine.data('savoirFaireList', savoirFaireList);
-    Alpine.data('agentApiKeys', agentApiKeys);
     montagePick();
     Alpine.start();
     window.Alpine = Alpine;

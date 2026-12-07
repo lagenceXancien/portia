@@ -182,11 +182,6 @@ final class AgentQuestionTaskTest extends TestCase
 
         self::assertSame('Partager le projet Kinkeliba avec l’équipe Créax', ProcessSteps::actionLabel(['payload' => ['configuration' => []]], $operation));
         self::assertSame(['members : Fanta, Caris', 'role : editor'], ProcessSteps::actionDetails($operation['payload']['arguments']));
-        // An API of the workspace (verrou 3): where the change goes, then what it sends.
-        self::assertSame(['POST HubSpot /crm/v3/objects/contacts', 'email : a@b.co', 'tags : {"vip":true}'], ProcessSteps::actionDetails([
-            'api' => 'HubSpot', 'method' => 'POST', 'path' => '/crm/v3/objects/contacts', 'what' => 'Créer le contact',
-            'body' => ['email' => 'a@b.co', 'tags' => ['vip' => true]],
-        ]));
     }
 
     public function testAProcessStepOrARoutineAsksWhateverItsModeButADryRunNever(): void

@@ -486,56 +486,6 @@
 			</div>
 			<a href="/app/settings/connections" class="button button-sm button-outline">{{ p__('mcp', 'Manage connectors') }}</a>
 		</section>
-		{# Verrou 3 (07/12): any API, without an MCP server. The key stays with Portia; a change waits for an approval. #}
-		<section class="grid grid-cols-1 gap-4 box" data-density="comfortable" data-testid="agent-api-keys" x-data="agentApiKeys()">
-			<div class="flex flex-wrap items-start justify-between gap-4">
-				<div>
-					<h2>{{ __('API keys') }}</h2>
-					<p class="mt-1 text-sm text-content-dimmed">{{ __('Your Agents call these APIs through Portia, which adds the key: they never see it. Reading is free; any change waits for your approval.') }}</p>
-				</div>
-				<button type="button" class="button button-sm button-outline" x-show="!adding" @click="adding = true" data-testid="agent-api-keys-add">{{ __('Add a key') }}</button>
-			</div>
-			<form class="grid grid-cols-1 gap-3 sm:grid-cols-2" x-show="adding" x-cloak @submit.prevent="save()">
-				<label class="flex flex-col gap-1 text-sm">{{ __('Name') }}
-					<input class="input" x-model="form.name" required maxlength="40" autocomplete="off" data-1p-ignore data-lpignore="true" placeholder="{{ __('E.g. HubSpot')|e('html_attr') }}"></label>
-				<label class="flex flex-col gap-1 text-sm">{{ __('API address') }}
-					<input class="input" type="url" x-model="form.base_url" required autocomplete="off" data-1p-ignore data-lpignore="true" placeholder="https://api.hubapi.com"></label>
-				<label class="flex flex-col gap-1 text-sm">{{ __('Header') }}
-					<input class="input" x-model="form.header" required maxlength="60" autocomplete="off" data-1p-ignore data-lpignore="true"></label>
-				<label class="flex flex-col gap-1 text-sm">{{ __('Before the key (optional)') }}
-					<input class="input" x-model="form.prefix" maxlength="20" autocomplete="off" data-1p-ignore data-lpignore="true"></label>
-				<label class="flex flex-col gap-1 text-sm sm:col-span-2">{{ __('Key') }}
-					<input class="input" type="password" x-model="form.secret" required autocomplete="new-password" data-1p-ignore data-lpignore="true"></label>
-				<label class="flex gap-2 items-center text-sm sm:col-span-2 cursor-pointer">
-					<input type="checkbox" class="checkbox" x-model="form.read_only"> {{ __('Reading only: the Agents never change anything through it') }}</label>
-				<div class="flex gap-2 sm:col-span-2">
-					<button type="submit" class="button button-sm" :processing="saving">{% include "/snippets/spinner.twig" %}{{ p__('button', 'Save') }}</button>
-					<button type="button" class="button button-sm button-outline" @click="adding = false">{{ p__('button', 'Cancel') }}</button>
-				</div>
-			</form>
-			<template x-if="loaded && !keys.length && !adding">
-				<p class="text-sm text-content-dimmed">{{ __('No API key yet.') }}</p>
-			</template>
-			<ul class="flex flex-col divide-y divide-line-dimmed" x-show="keys.length">
-				<template x-for="key in keys" :key="key.id">
-					<li class="flex gap-3 items-center py-3">
-						<x-avatar icon="key"></x-avatar>
-						<div class="min-w-0 grow">
-							<p class="font-medium" x-text="key.name"></p>
-							<p class="text-sm truncate text-content-dimmed" x-text="key.base_url + ' · ' + key.header + ' ' + key.hint"></p>
-						</div>
-						<span class="badge shrink-0" x-show="key.read_only">{{ __('Reading only') }}</span>
-						<button type="button" class="button button-sm button-outline shrink-0" :processing="removing === key.id" @click="remove(key)" @blur="armed = null"
-							:class="armed === key.id && '!text-failure'"
-							:aria-label="armed === key.id ? '{{ __('Delete? Click again')|e('js') }}' : '{{ p__('button', 'Delete')|e('js') }} ' + key.name"
-							x-tooltip="armed === key.id ? '{{ __('Delete? Click again')|e('js') }}' : '{{ p__('button', 'Delete')|e('js') }}'">
-							{% include "/snippets/spinner.twig" %}
-							<i class="ti ti-trash"></i>
-						</button>
-					</li>
-				</template>
-			</ul>
-		</section>
 		{# Lot 7 (15/11): the savoir-faire members made in the Chat, which the Agents follow when a work calls for one. #}
 		<section class="grid grid-cols-1 gap-4 box" data-density="comfortable" data-testid="savoir-faire" x-data="savoirFaireList()">
 			<div class="flex flex-wrap items-start justify-between gap-4">
