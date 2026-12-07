@@ -119,6 +119,71 @@ final class AgentQuestionTaskTest extends TestCase
         self::assertSame('closed', json_decode((string) $again->getBody(), true)['status']);
     }
 
+    /** Verrou 1 (07/12): an action waiting for approval in a process step becomes a task its assignee decides. */
+    public function testAnApprovalAProcessStepWaitsForBecomesATaskItsAssigneeDecides(): void
+    {
+        $ws = (string) $this->workspace->getId();
+        $mission = $this->store->create('mission', $ws, (string) $this->owner->getId(), 'process:run-2:agent:1', [
+            'created_by_trigger' => 'process', 'sources' => [], 'collaborators' => [], 'context_revoked' => false,
+            'configuration' => ['agent_label' => 'Assistant commercial', 'unattended' => true, 'connections' => [],
+                'profile' => ['tools' => ['composio__hubspot_create_contact' => ['label' => 'HubSpot · HUBSPOT_CREATE_CONTACT']]]],
+        ], status: 'waiting_approval');
+        $operation = $this->store->create('operation', $ws, (string) $this->owner->getId(), $mission['id'] . ':write', [
+            'name' => 'composio__hubspot_create_contact', 'fingerprint' => 'fp-2', 'approved_by' => null,
+            'arguments' => ['firstname' => 'Awa', 'lastname' => 'Koné', 'company' => ['name' => 'Kinkeliba Café']],
+        ], $mission['id'], 'waiting_approval');
+        $launcher = new UserEntity(new Email('launcher@example.test'), new FirstName('Awa'), new LastName('Diallo'));
+        $given = [];
+        $tasks = $this->createMock(WorkFolderTaskRepositoryInterface::class);
+        $tasks->method('add')->willReturnCallback(function (WorkFolderTaskEntity $task) use (&$given, $tasks) { $given[(string) $task->getId()] = $task; return $tasks; });
+        $tasks->method('ofId')->willReturnCallback(function ($id) use (&$given) { return $given[(string) $id]; });
+        $assignees = $this->createMock(TaskAssignee::class);
+        $assignees->method('canBeAssigned')->willReturn(true);
+        $notices = $this->createMock(TaskNotices::class);
+        $notices->method('within')->willReturnCallback(fn ($person, callable $line): string => $line());
+        $notices->expects(self::once())->method('question');
+        $steps = new ProcessSteps($tasks, $this->createMock(LibraryItemRepositoryInterface::class), $assignees, $notices,
+            $this->store, $this->createMock(EntityManagerInterface::class));
+        $run = ['id' => 'run-2', 'workspace_id' => $ws, 'payload' => ['steps' => ['agent' => ['mission_id' => $mission['id'], 'status' => 'active']]]];
+
+        $steps->agentQuestions($run, $this->folder, $launcher);
+        $steps->agentQuestions($run, $this->folder, $launcher);
+
+        self::assertCount(1, $given, 'one task per approval, whatever the passes');
+        $task = array_values($given)[0];
+        self::assertStringContainsString('HubSpot · Create contact', $task->getTitle());
+        $asked = $task->getMetadata()['agent_question'];
+        self::assertTrue($asked['approval']);
+        self::assertSame([$mission['id'], $operation['id'], 'fp-2'], [$asked['mission_id'], $asked['operation_id'], $asked['fingerprint']]);
+        self::assertSame(['firstname : Awa', 'lastname : Koné', 'company : {"name":"Kinkeliba Café"}'], $asked['details']);
+
+        // Someone else falls back to the usual rules; the assignee decides, and the task closes.
+        $handler = $this->handler($tasks);
+        $decide = new \ReflectionMethod($handler, 'decideAsAssignee');
+        $stranger = new UserEntity(new Email('stranger@example.test'), new FirstName('Paul'), new LastName('Kouassi'));
+        self::assertNull($decide->invoke($handler, $mission, $operation['id'], $this->workspace, $stranger, ['approve' => true, 'fingerprint' => 'fp-2']));
+        self::assertSame('waiting_approval', $this->store->get($operation['id'])['status']);
+
+        $response = $decide->invoke($handler, $mission, $operation['id'], $this->workspace, $launcher, ['approve' => true, 'fingerprint' => 'fp-2']);
+        self::assertSame('approved', json_decode((string) $response->getBody(), true)['status']);
+        self::assertSame('approved', $this->store->get($operation['id'])['status']);
+        self::assertSame(WorkFolderTaskStatus::DONE, $task->getStatus());
+
+        $again = $decide->invoke($handler, $mission, $operation['id'], $this->workspace, $launcher, ['approve' => true, 'fingerprint' => 'fp-2']);
+        self::assertSame('closed', json_decode((string) $again->getBody(), true)['status']);
+    }
+
+    public function testAChangeInPortiaIsDescribedByTheAgentsOwnWordsAndItsBody(): void
+    {
+        $operation = ['payload' => ['name' => MissionTools::CONFIRM, 'arguments' => [
+            'what' => 'Partager le projet Kinkeliba avec l’équipe Créax', 'method' => 'POST', 'path' => '/api/access/work_folder/1',
+            'body' => ['members' => ['Fanta', 'Caris'], 'role' => 'editor'],
+        ]]];
+
+        self::assertSame('Partager le projet Kinkeliba avec l’équipe Créax', ProcessSteps::actionLabel(['payload' => ['configuration' => []]], $operation));
+        self::assertSame(['members : ["Fanta","Caris"]', 'role : editor'], ProcessSteps::actionDetails($operation['payload']['arguments']));
+    }
+
     public function testAProcessStepOrARoutineAsksWhateverItsModeButADryRunNever(): void
     {
         $mission = fn (string $trigger, string $mode, bool $dry = false): array => ['payload' => ['created_by_trigger' => $trigger,

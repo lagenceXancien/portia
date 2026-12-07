@@ -142,7 +142,7 @@ export async function answerStep(task, action, extra = {}) {
  */
 export function questionRows(task) {
     const asked = task?.metadata?.agent_question;
-    if (!asked) {
+    if (!asked || asked.approval) {
         return [];
     }
 
@@ -164,6 +164,45 @@ export function questionAnswer(task, rows) {
     const answer = (row) => ({ selected: row.picked, text: row.text.trim() });
 
     return { fingerprint: task.metadata.agent_question.fingerprint, ...answer(first), more: more.map(answer) };
+}
+
+/**
+ * An action an Agent waits to have approved, asked in a task (verrou 1, 07/12): what it does and what it would
+ * send, a line per field. Null for any other task.
+ */
+export function approvalOf(task) {
+    const asked = task?.metadata?.agent_question;
+    if (!asked?.approval) {
+        return null;
+    }
+
+    return { action: String(asked.question || ''), details: (asked.details || []).filter((line) => typeof line === 'string' && line.trim()) };
+}
+
+/**
+ * Approves or refuses that action from its task, on the route the chat uses. Resolves 'approved', 'refused',
+ * 'closed' (already decided or no longer asked: the task closes) or null when it did not go through.
+ */
+export async function decideApproval(task, approve, reason = '') {
+    const { mission_id: mission, operation_id: operation, fingerprint } = task.metadata.agent_question;
+    const key = globalThis.crypto?.randomUUID ? crypto.randomUUID() : `decision-${Date.now()}`;
+    try {
+        const response = await api.post(`/missions/${mission}/operations/${operation}/decision`, { fingerprint, approve, reason: String(reason || '').trim() }, {
+            errorHandler: false,
+            headers: { 'Idempotency-Key': key },
+        });
+        const status = response.data?.status;
+        if (status === 'closed') {
+            toast.error(__('This action was already decided or is no longer asked.'));
+            return 'closed';
+        }
+        toast.success(approve ? __('Approved. The Agent goes on with its work.') : __('Refused. The Agent goes on without it.'));
+
+        return approve ? 'approved' : 'refused';
+    } catch (error) {
+        toast.error(error?.response?.data?.message || FAILED());
+        return null;
+    }
 }
 
 /**
@@ -438,7 +477,28 @@ export function taskPaneView() {
 
         /** An Agent's question still waiting for this person's answer. */
         question() {
-            return isQuestion(this.task);
+            return isQuestion(this.task) && !this.task.metadata.agent_question.approval;
+        },
+
+        /** An Agent's action still waiting for this person's approval (verrou 1, 07/12): { action, details } or null. */
+        approval() {
+            return isQuestion(this.task) ? approvalOf(this.task) : null;
+        },
+
+        async sendDecision(approve) {
+            if (this.busy || !this.task) {
+                return;
+            }
+            this.busy = true;
+            const task = this.task;
+            const status = await decideApproval(task, approve, this.reason);
+            this.busy = false;
+            if (!status) {
+                return;
+            }
+            this.reason = '';
+            this.changed({ ...task, status: status === 'approved' ? 'done' : (status === 'refused' ? 'cancelled' : task.status) });
+            this.open({ id: task.id });
         },
 
         waitsForAnswer() {

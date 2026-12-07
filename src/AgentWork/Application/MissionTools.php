@@ -123,7 +123,8 @@ final class MissionTools implements MissionToolRegistryInterface
         if ($name === self::WRITE && ($rule === 'sensitive' || $level === PortiaAccess::ASK)) {
             return 'Cette modification demande toujours l\'accord de la personne : refais-la avec ' . self::CONFIRM . ', mêmes arguments.';
         }
-        if ($name === self::CONFIRM && !in_array($mission['payload']['created_by_trigger'] ?? 'manual', ['manual', 'chat'], true)) {
+        // A routine or a process step waits for a person's approval (verrou 1, 07/12); only the admin's test has no one to ask.
+        if ($name === self::CONFIRM && ($mission['payload']['created_by_trigger'] ?? 'manual') === 'agent_test') {
             return 'Cette modification demande l\'accord d\'une personne, et personne n\'est là pour le donner. Ne réessaie pas ; dis dans ton compte rendu ce que tu aurais modifié.';
         }
         return null;

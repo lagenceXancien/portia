@@ -46,7 +46,7 @@ final class AgentConnectors
         }
 
         if (!$this->toolkits->isOpenAll()) {
-            // No `writes`: a routine run is unattended, and forRun then gives it read actions only (r03).
+            // No `writes`: whether a run may write is forRun's call (a run nobody watches writes only with an approval, 07/12).
             return array_map(fn (string $toolkit) => ['toolkit' => $toolkit, 'label' => $this->toolkits->label($toolkit), 'logo' => $this->toolkits->logo($toolkit), 'connected' => isset($connected[$toolkit])],
                 $this->toolkits->available());
         }
@@ -112,8 +112,13 @@ final class AgentConnectors
      * @param list<string> $selected ceux que la routine a choisis
      * @return array{tools: array<string,array<string,mixed>>, connections: array<string,array{connection_id:string}>}
      */
-    /** @param array<string,list<string>> $only the actions the Agent's sheet ticked, per toolkit; a toolkit absent keeps them all */
-    public function forRun(WorkspaceEntity $workspace, UserEntity $user, array $allowed, array $selected, bool $writable = true, array $only = []): array
+    /**
+     * @param array<string,list<string>> $only the actions the Agent's sheet ticked, per toolkit; a toolkit absent keeps them all
+     * @param bool $askWrites a run nobody watches (a routine, a process step): it may write, but each write waits for a
+     *                        person's approval, whatever the person chose for that action (verrou 1, 07/12). Before, it
+     *                        only read: an Agent working alone could fill no CRM, no Drive, no sheet.
+     */
+    public function forRun(WorkspaceEntity $workspace, UserEntity $user, array $allowed, array $selected, bool $writable = true, array $only = [], bool $askWrites = false): array
     {
         $result = ['tools' => [], 'connections' => []];
         $plan = self::plan($workspace);
@@ -124,7 +129,7 @@ final class AgentConnectors
             if (!$this->toolkits->isAvailable($toolkit)) { continue; }
             $connection = $this->connections->findForUserAndToolkit($workspace->getId(), $user->getId(), $toolkit);
             if (!$connection || !$connection->isUsable() || $connection->getConnectedAccountId() === null) { continue; }
-            // Personne ne relit une routine : elle lit, elle n'envoie ni ne crée rien (Outlook envoyait, recette t07, 30/09).
+            // Outlook sent without anyone reading (recette t07, 30/09): a run nobody watches now writes only with an approval ($askWrites).
             $writes = $writable && $plan['composio_write'] === true && $this->toolkits->allowsWriting($toolkit);
             try { $actions = $this->catalog->actions($toolkit); }
             catch (\Throwable $error) { error_log('routine connector ' . $toolkit . ': ' . $error->getMessage()); continue; }
@@ -143,7 +148,7 @@ final class AgentConnectors
                 $name = ComposioToolProvider::key($action['slug']);
                 $result['tools'][$name] = ['handler' => 'composio', 'slug' => $action['slug'], 'label' => $this->toolkits->label($toolkit) . ' · ' . $action['slug'],
                     'description' => (string) $action['description'], 'parameters' => $action['parameters'], 'read_only' => $readOnly, 'credits' => 0,
-                    'asks' => $permission === \Composio\Domain\Entities\ComposioConnectionEntity::ASK];
+                    'asks' => $permission === \Composio\Domain\Entities\ComposioConnectionEntity::ASK || (!$readOnly && $askWrites)];
                 $result['connections'][$name] = ['connection_id' => (string) $connection->getId()];
             }
         }

@@ -166,6 +166,26 @@
 				</div>
 			</template>
 
+			{# An Agent working alone waits for an approval (verrou 1, 07/12): what it would do and send, then the decision. #}
+			<template x-if="approval()">
+				<div class="flex flex-col gap-3 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-approval">
+					<span class="text-xs font-semibold">{{ __('The Agent waits for your approval') }}</span>
+					<p class="text-sm font-medium break-words" x-text="approval().action"></p>
+					<ul class="flex flex-col gap-1 text-xs text-content-dimmed" x-show="approval().details.length">
+						<template x-for="(line, index) in approval().details" :key="index">
+							<li class="break-words whitespace-pre-line" x-text="line"></li>
+						</template>
+					</ul>
+					<label class="sr-only" for="task-pane-approval-reason">{{ p__('label', 'Reason') }}</label>
+					<textarea id="task-pane-approval-reason" rows="2" class="input input-sm bg-main" maxlength="1000"
+						placeholder="{{ __('Reason if refused, or what to do instead (optional)') }}" x-model="reason"></textarea>
+					<div class="flex flex-wrap gap-2">
+						<button type="button" class="button button-sm button-outline bg-main" :disabled="busy" @click.stop="sendDecision(false)" data-testid="task-pane-approval-refuse">{{ p__('button', 'Refuse') }}</button>
+						<button type="button" class="button button-sm" :disabled="busy" @click.stop="sendDecision(true)" data-testid="task-pane-approval-approve"><i class="ti ti-check"></i>{{ p__('button', 'Approve') }}</button>
+					</div>
+				</div>
+			</template>
+
 			{# A task an Agent gave (14/11): done with a few words it reads when it resumes (a name, a decision, a link). #}
 			<template x-if="task.metadata?.agent_mission && kind() !== 'approval' && task.status !== 'done' && task.status !== 'cancelled'">
 				<div class="flex flex-col gap-2 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-agent-reply">
