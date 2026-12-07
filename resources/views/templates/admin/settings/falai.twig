@@ -59,7 +59,7 @@
 						{% include "/snippets/secret-field.twig" with {
 							name: 'kie[api_key]',
 							current: environment == 'demo' ? 'hidden-in-demo' : option.kie.api_key ?? '',
-							placeholder: __('The key kie.ai gave you')|e('html_attr'),
+							placeholder: __('The key kie.ai gave you'),
 							id: 'kie.api_key',
 						} only %}
 
