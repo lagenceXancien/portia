@@ -1047,7 +1047,9 @@ final class OpenRouterFusionTest extends TestCase
         $helper = new Helper();
         $body = $helper->prepareChatCompletionsBody(new Model('openrouter/anthropic/claude-sonnet-5.5'), ['messages' => []], ['config' => ['provider' => 'Anthropic']]);
         self::assertSame('anthropic/claude-sonnet-5.5', $body['model']);
-        self::assertSame(['order' => ['Anthropic'], 'allow_fallbacks' => true], $body['provider']);
+        self::assertSame(['order' => ['Anthropic'], 'allow_fallbacks' => true, 'data_collection' => 'deny'], $body['provider']);
+        // With no provider named, the privacy rule still leaves.
+        self::assertSame(['data_collection' => 'deny'], $helper->prepareChatCompletionsBody(new Model('openrouter/google/gemini-3.1-flash-lite'), ['messages' => []], [])['provider']);
 
         // Another OpenAI-compatible server is not sent OpenRouter's field.
         $local = $helper->prepareChatCompletionsBody(new Model('ollama/llama'), ['messages' => []], ['config' => ['provider' => 'Meta']]);
