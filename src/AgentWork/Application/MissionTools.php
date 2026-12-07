@@ -34,7 +34,8 @@ final class MissionTools implements MissionToolRegistryInterface
         private ?\Ai\Domain\Repositories\LibraryItemRepositoryInterface $libraryItems = null,
         private ?MissionTracking $tracking = null,
         private ?MissionGestures $gestures = null,
-        private ?\Presentation\Services\PortiaApi $portia = null) {}
+        private ?\Presentation\Services\PortiaApi $portia = null,
+        private ?AgentApiKeys $apiKeys = null) {}
 
     public function definitions(array $mission): array
     {
@@ -47,6 +48,8 @@ final class MissionTools implements MissionToolRegistryInterface
         $names = [...$names, ...$this->trackingNames($types)];
         // The door to the whole of Portia (lot 1, 15/11): find, then read, as the person who launched the work.
         if ($this->portia !== null) { $names = [...$names, self::FIND, self::READ, self::WRITE, self::CONFIRM]; }
+        // The workspace's API keys (verrou 3, 07/12): read freely, write with approval.
+        if ($this->apiKeys !== null) { $names = [...$names, ...$this->apiKeys->tools($mission['workspace_id'])]; }
         // The gestures the Agent's sheet ticks, on the work's folder (lot 1, 14/11).
         if ($this->gestures !== null) { $names = [...$names, ...MissionGestures::names($mission, $types)]; }
         // What the admin closed on the Agent's sheet is not offered at all (trou n°10).
@@ -378,6 +381,7 @@ final class MissionTools implements MissionToolRegistryInterface
     {
         return match ($name) {
             self::DELIVERABLE => self::deliverable()['label'],
+            AgentApiKeys::READ, AgentApiKeys::WRITE => AgentApiKeys::LABELS[$name],
             self::RESULTS => self::RESULTS_LABEL,
             self::ELICITATION => self::elicitation()['label'],
             self::PAGE_READ, self::PAGE_WRITE => self::PAGE_LABELS[$name],
@@ -608,6 +612,10 @@ final class MissionTools implements MissionToolRegistryInterface
             return self::elicitation();
         }
         if ($name === self::DELIVERABLE) { return self::deliverable(); }
+        if ($name === AgentApiKeys::READ || $name === AgentApiKeys::WRITE) {
+            if ($this->apiKeys === null) { throw new MissionException('tool_not_allowed', 403); }
+            return $this->apiKeys->definition($mission['workspace_id'], $name);
+        }
         if ($name === self::RESULTS) {
             if (($mission['payload']['gives'] ?? []) === []) { throw new MissionException('tool_not_allowed', 403); }
             return self::results($mission['payload']['gives']);
@@ -688,6 +696,9 @@ final class MissionTools implements MissionToolRegistryInterface
         [$workspace, $user] = $this->access->identities($mission);
         $tool = $this->definition($mission, $name);
         $this->validate($mission, $name, $arguments);
+        if ($tool['handler'] === 'api_key') {
+            return $this->apiKeys?->call($mission['workspace_id'], $name, $arguments) ?? throw new MissionException('tool_not_allowed', 403);
+        }
         if ($tool['handler'] === 'results') {
             return ['output' => json_encode(['handed_on' => self::handedOn($mission['payload']['gives'], $arguments)], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 'credits' => 0.0];
         }
