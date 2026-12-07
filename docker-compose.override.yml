@@ -4,7 +4,7 @@
 
 services:
   phpmyadmin:
-    image: phpmyadmin:5.2.3@sha256:da3c72f9886fca93037b740c93fe1697a7924fe6790a58733814cee61ec49af8
+    image: phpmyadmin:5.2.3@sha256:fdc649bd0f1aeef696807e6fe26fb727ccb82aea8505cf2740719b0132ab4fcd
     container_name: avatawork_phpmyadmin
     # Started only on request: docker compose --profile dev up -d
     profiles: ["dev"]
