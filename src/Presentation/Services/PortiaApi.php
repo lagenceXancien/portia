@@ -80,6 +80,7 @@ final class PortiaApi
                 in_array($name, $schema['required'] ?? [], true) ? 'required' : null,
                 is_string($property['type'] ?? null) ? $property['type'] : null,
                 is_array($property['enum'] ?? null) ? 'in:' . implode(',', $property['enum']) : null,
+                is_string($property['description'] ?? null) ? $property['description'] : null,
             ]));
         }
         return $fields;

@@ -62,6 +62,10 @@ final class PortiaDoorTest extends TestCase
         self::assertStringContainsString('in:note,artifact', $note['fields']['type']);
         // A read carries no fields.
         self::assertArrayNotHasKey('fields', $api->find('folder items')[0]);
+        // The 07/12 trial: a Routine's Agent guessed how to fill a process at launch; the inventory now says it.
+        $launch = array_values(array_filter($api->find('launch folder process', ['post'])))[0] ?? null;
+        self::assertStringContainsString('required', $launch['fields']['process_id'] ?? '');
+        self::assertStringContainsString('"ask" list', $launch['fields']['answers'] ?? '');
     }
 
     public function testTheApprovalCardNamesTheOperation(): void
