@@ -17,10 +17,10 @@ relève de l'[inventaire des licences](../legal/OPEN_SOURCE_INVENTORY.md).
 
 | Constat | Détail |
 | --- | --- |
-| Nombre de fournisseurs | 40 : les 19 de la fiche d'audit, et 21 autres |
+| Nombre de fournisseurs | 41 : les 19 de la fiche d'audit, et 22 autres |
 | Où sont les clés | **aucune clé de fournisseur n'est une variable d'environnement.** Elles sont saisies dans l'administration et stockées en base, chiffrées par le trousseau `BYOK_KEK_KEYRING` |
 | Clés apportées par un espace de travail | OpenAI et Anthropic seulement |
-| Repli automatique d'un fournisseur vers un autre | **aucun**, nulle part |
+| Repli automatique d'un fournisseur vers un autre | kie.ai vers FalAI pour les images et vidéos qu'il sert, et kie.ai vers OpenRouter pour Claude Opus/Sonnet/Haiku 5.5, GPT 6.1 Sol et Grok 4.7, tant qu'aucun mot n'est sorti (06/12) |
 | Relances automatiques | OpenAI sur limite de débit, trois fois au plus ; une relance de flux sur les serveurs compatibles OpenAI |
 | Délai d'attente des appels sortants | 120 secondes sans réponse, 600 secondes au total, communs à tous ; réglables par `OUTBOUND_HTTP_IDLE_TIMEOUT` et `OUTBOUND_HTTP_MAX_DURATION` |
 | Appels vers l'éditeur d'origine du logiciel | aucun : ni contrôle de licence, ni mise à jour, ni télémétrie |
@@ -60,6 +60,7 @@ vérifier par un essai avant tout usage d'Ollama.
 | Fournisseur | Usage | Module | Configuration | Criticité | Si indisponible | Repli possible | Plan de remplacement | Documentation |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | FalAI | image, vidéo, musique, voix ; moteur principal du studio visuel | `Services/FalAi/` | `option.falai.api_key` | **Importante** | génération relancée plus tard puis mise en échec après une heure ; crédits rendus | partiel : autres modèles d'image et de vidéo | réaffecter les modèles du studio ; développement si le modèle n'a pas d'équivalent | fal.ai/docs |
+| kie.ai | revendeur non officiel, essayé avant FalAI pour Nano Banana Pro, Veo 3.1, Seedance 2.5 et GPT Image 2, et avant OpenRouter pour Claude 5.5, GPT 6.1 Sol et Grok 4.7 | `Services/Kie/` | `option.kie.api_key` ; images et vidéos : `config.kie` des fiches ; texte : `Kie/Text/TextModels.php` | Secondaire | FalAI ou OpenRouter reprend la même demande, sans que l'utilisateur le voie | oui, automatique | vider la clé : tout repart sur FalAI et OpenRouter | docs.kie.ai |
 | Luma | image, vidéo | `Services/Luma/` | `option.luma.api_key` | Importante | entrées temporaires supprimées ; crédits rendus | oui, FalAI ou xAI | autres modèles vidéo | docs.lumalabs.ai |
 | Stability AI | image | `Services/StabilityAi/` | `option.stabilityai.api_key` | Secondaire | échec ; crédits rendus | oui | autres modèles d'image | platform.stability.ai/docs |
 | ClipDrop | image | `Services/Clipdrop/` | `option.clipdrop.api_key` | Secondaire | échec ; crédits rendus | oui | autres modèles d'image | clipdrop.co/apis |
@@ -206,6 +207,7 @@ entrer sans être documenté.
 | xAI | `api.x.ai` |
 | Cohere | `api.cohere.com` |
 | FalAI | `queue.fal.run`, `fal.run`, `rest.fal.ai`, `api.fal.ai` (solde et grille de prix) |
+| kie.ai | `api.kie.ai` ; fichiers rendus sur `*.aiquickdraw.com`, `*.redpandaai.co` |
 | OpenRouter | `openrouter.ai` (solde de crédits) |
 | Luma | `api.lumalabs.ai` |
 | Stability AI | `api.stability.ai` |

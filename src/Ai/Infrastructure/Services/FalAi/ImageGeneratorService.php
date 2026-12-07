@@ -13,6 +13,7 @@ use Ai\Domain\ValueObjects\Model;
 use Ai\Domain\ValueObjects\RequestParams;
 use Ai\Domain\ValueObjects\State;
 use Ai\Infrastructure\Services\CostCalculator;
+use Ai\Infrastructure\Services\Kie\KieRelay;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderImageUpload;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderMediaInspector;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderResponseReader;
@@ -51,6 +52,7 @@ class ImageGeneratorService implements ImageServiceInterface
         private ?RemovalTargetPhraser $phraser = null,
         #[Inject('option.features.tools.generate_media.is_enabled')]
         private ?bool $isChatGenerationEnabled = false,
+        private ?KieRelay $kie = null,
     ) {
     }
 
@@ -113,6 +115,14 @@ class ImageGeneratorService implements ImageServiceInterface
             $workspace,
             $user
         );
+
+        // kie.ai first when the card says how; fal takes whatever it refuses (06/12).
+        if ($this->kie?->submit($card, $endpoint, $data, $entity)) {
+            $entity->addMeta('reserved_credit', $estimate->value);
+            $entity->setState(State::QUEUED);
+
+            return $entity;
+        }
 
         $query = [];
         $callbackUrl = $this->helper->getCallBackUrl($entity);

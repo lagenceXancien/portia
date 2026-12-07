@@ -110,7 +110,7 @@ enum AdminPermission: string
      * carries: Api/Options saves several groups in one call.
      */
     public const SECRET_OPTION_GROUPS = [
-        'openai', 'anthropic', 'cohere', 'xai', 'ollama', 'aimlapi', 'elevenlabs', 'speechify', 'falai',
+        'openai', 'anthropic', 'cohere', 'xai', 'ollama', 'aimlapi', 'elevenlabs', 'speechify', 'falai', 'kie',
         'luma', 'stabilityai', 'gcp', 'azure', 'clipdrop', 'serper', 'searchapi', 'currencyapi', 'composio',
         'embeddings', 'smtp', 'microsoft', 'pinecone', 'recaptcha', 'onesignal', 'cdn',
         'google', 'linkedin', 'github', 'facebook',

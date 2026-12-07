@@ -8,6 +8,7 @@ use Ai\Domain\Entities\VideoEntity;
 use Ai\Domain\Exceptions\ApiException;
 use Ai\Domain\ValueObjects\State;
 use Ai\Infrastructure\Services\CostCalculator;
+use Ai\Infrastructure\Services\Kie\KieRelay;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderMediaFetcher;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderMediaInspector;
 use Billing\Domain\Services\BillingService;
@@ -132,7 +133,9 @@ class VideoWebhookProcessor
             if (str_starts_with($url, 'data:')) {
                 [$content, $type] = $this->decodeInlineVideo($url);
             } elseif (filter_var($url, FILTER_VALIDATE_URL)) {
-                $resp = $this->mediaFetcher->fetchFalVideo($url);
+                $resp = $entity->hasMeta(KieRelay::TASK)
+                    ? $this->mediaFetcher->fetchKieVideo($url)
+                    : $this->mediaFetcher->fetchFalVideo($url);
                 $content = $resp->body;
                 $type = $resp->contentType;
             } else {
@@ -157,11 +160,14 @@ class VideoWebhookProcessor
 
         if (
             $entity->getState()->isSuccess()
-            && $entity->hasMeta('falai_response_url')
+            && ($entity->hasMeta('falai_response_url') || $entity->hasMeta(KieRelay::TASK))
             && !$entity->hasMeta('falai_cost_calculated')
         ) {
             $count = $this->billableUnits($data);
 
+            if ($count === null && $entity->hasMeta(KieRelay::TASK)) {
+                $count = 0.0; // kie.ai bills no units: the reserved estimate is the price.
+            }
             if ($count === null) {
                 $url = $entity->getMeta('falai_response_url');
                 $resp = $this->client->sendQueueRequest('GET', $url);
