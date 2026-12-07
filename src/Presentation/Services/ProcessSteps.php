@@ -828,16 +828,22 @@ class ProcessSteps
     public static function actionDetails(array $arguments): array
     {
         unset($arguments['what']);
+        $lines = [];
         if (isset($arguments['path'], $arguments['method'])) {
+            // An API of the workspace (verrou 3): where it goes comes first, then what it sends.
+            if (isset($arguments['api'])) {
+                $lines[] = mb_strimwidth($arguments['method'] . ' ' . $arguments['api'] . ' ' . $arguments['path'], 0, 300, '…');
+            }
             $arguments = is_array($arguments['body'] ?? null) ? $arguments['body'] : [];
         }
-        $lines = [];
         foreach ($arguments as $key => $value) {
             if ($value === null || $value === '' || $value === []) {
                 continue;
             }
+            // A plain list (recipients…) reads as words, not as code.
+            $plainList = is_array($value) && array_is_list($value) && array_filter($value, 'is_scalar') === $value;
             $text = is_scalar($value) ? (is_bool($value) ? ($value ? 'true' : 'false') : (string) $value)
-                : (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                : ($plainList ? implode(', ', $value) : (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
             $lines[] = mb_strimwidth(str_replace('_', ' ', (string) $key) . ' : ' . trim($text), 0, 300, '…');
             if (count($lines) === 8) {
                 break;
