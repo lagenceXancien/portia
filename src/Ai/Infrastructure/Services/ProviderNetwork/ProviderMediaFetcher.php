@@ -26,6 +26,8 @@ final class ProviderMediaFetcher
         'imgen.x.ai',
     ];
     private const AIMLAPI_MEDIA_HOSTS = ['cdn.aimlapi.com'];
+    // Where kie.ai serves what it renders; any other host is refused and fal takes over.
+    private const KIE_HOSTS = ['.aiquickdraw.com', '.redpandaai.co', '.kie.ai'];
 
     private const IMAGE_TYPES = [
         'image/gif',
@@ -110,6 +112,16 @@ final class ProviderMediaFetcher
             self::MAX_VIDEO_BYTES,
             'video',
         );
+    }
+
+    public function fetchKieImage(string $url): PublicHttpResponse
+    {
+        return $this->fetch('kie', $url, self::KIE_HOSTS, self::IMAGE_TYPES, self::MAX_IMAGE_BYTES, 'image');
+    }
+
+    public function fetchKieVideo(string $url): PublicHttpResponse
+    {
+        return $this->fetch('kie', $url, self::KIE_HOSTS, self::VIDEO_TYPES, self::MAX_VIDEO_BYTES, 'video');
     }
 
     public function fetchLumaImage(string $url): PublicHttpResponse

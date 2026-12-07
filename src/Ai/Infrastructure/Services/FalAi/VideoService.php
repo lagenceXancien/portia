@@ -13,6 +13,7 @@ use Ai\Domain\ValueObjects\RequestParams;
 use Ai\Domain\ValueObjects\State;
 use Ai\Domain\Video\VideoServiceInterface;
 use Ai\Infrastructure\Services\CostCalculator;
+use Ai\Infrastructure\Services\Kie\KieRelay;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderImageUpload;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderMediaInspector;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderResponseReader;
@@ -45,6 +46,7 @@ class VideoService implements VideoServiceInterface
         private EntityManagerInterface $em,
         private KlingVoiceService $klingVoiceService,
         private ?BillingService $billing = null,
+        private ?KieRelay $kie = null,
     ) {
     }
 
@@ -111,6 +113,15 @@ class VideoService implements VideoServiceInterface
         } catch (Throwable $th) {
             $workspace->unallocate($estimate);
             throw $th;
+        }
+
+        // kie.ai first when the card says how; fal takes whatever it refuses (06/12).
+        if ($this->kie?->submit($card, $endpoint, $body, $entity)) {
+            $entity->addMeta('reserved_credit', $estimate->value);
+            if ($inputSeconds !== null) { $entity->addMeta('input_seconds', $inputSeconds); }
+            $entity->setState(State::QUEUED);
+
+            return $entity;
         }
 
         $query = [];

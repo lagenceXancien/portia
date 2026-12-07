@@ -2053,6 +2053,37 @@
                         }
                     ],
                     "config": {
+                        "kie": {
+                            "fields": {
+                                "prompt": "prompt",
+                                "aspect_ratio": "aspect_ratio",
+                                "resolution": "resolution"
+                            },
+                            "only_if": {
+                                "num_images": [
+                                    1
+                                ]
+                            },
+                            "fixed": {
+                                "output_format": "png"
+                            },
+                            "routes": {
+                                "/fal-ai/nano-banana-pro": {
+                                    "model": "nano-banana-pro",
+                                    "fixed": {
+                                        "image_input": []
+                                    }
+                                },
+                                "/fal-ai/nano-banana-pro/edit": {
+                                    "model": "nano-banana-pro",
+                                    "lists": {
+                                        "image_input": [
+                                            "image_urls"
+                                        ]
+                                    }
+                                }
+                            }
+                        },
                         "endpoint": "/fal-ai/nano-banana-pro",
                         "prompt_length": null,
                         "negative_prompt": false,
@@ -3856,6 +3887,61 @@
                         }
                     ],
                     "config": {
+                        "kie": {
+                            "fields": {
+                                "prompt": "prompt",
+                                "aspect_ratio": "aspect_ratio",
+                                "resolution": "resolution",
+                                "duration": "duration",
+                                "generate_audio": "generate_audio"
+                            },
+                            "ints": [
+                                "duration"
+                            ],
+                            "values": {
+                                "aspect_ratio": {
+                                    "auto": "adaptive"
+                                },
+                                "duration": {
+                                    "auto": -1
+                                },
+                                "generate_audio": {
+                                    "1": true,
+                                    "0": false
+                                }
+                            },
+                            "routes": {
+                                "/bytedance/seedance-2.5/text-to-video": {
+                                    "model": "bytedance/seedance-2-5"
+                                },
+                                "/bytedance/seedance-2.5/image-to-video": {
+                                    "model": "bytedance/seedance-2-5",
+                                    "fields": {
+                                        "image_url": "first_frame_url",
+                                        "end_image_url": "last_frame_url"
+                                    }
+                                },
+                                "/bytedance/seedance-2.5/reference-to-video": {
+                                    "model": "bytedance/seedance-2-5",
+                                    "fields": {
+                                        "task": "omni_reference_task_type"
+                                    },
+                                    "values": {
+                                        "omni_reference_task_type": {
+                                            "editing": "edit"
+                                        }
+                                    },
+                                    "lists": {
+                                        "reference_image_urls": [
+                                            "image_urls"
+                                        ],
+                                        "reference_video_urls": [
+                                            "video_urls"
+                                        ]
+                                    }
+                                }
+                            }
+                        },
                         "prompt_length": null,
                         "negative_prompt": false,
                         "endpoint": "/bytedance/seedance-2.5/text-to-video",
@@ -5647,6 +5733,44 @@
                         }
                     ],
                     "config": {
+                        "kie": {
+                            "fields": {
+                                "prompt": "prompt",
+                                "size": "aspect_ratio"
+                            },
+                            "values": {
+                                "aspect_ratio": {
+                                    "auto": "auto",
+                                    "square_hd": "1:1",
+                                    "square": "1:1",
+                                    "portrait_4_3": "3:4",
+                                    "portrait_16_9": "9:16",
+                                    "landscape_4_3": "4:3",
+                                    "landscape_16_9": "16:9"
+                                }
+                            },
+                            "only_if": {
+                                "num_images": [
+                                    1
+                                ]
+                            },
+                            "without": [
+                                "mask_url"
+                            ],
+                            "routes": {
+                                "/openai/gpt-image-2": {
+                                    "model": "gpt-image-2-text-to-image"
+                                },
+                                "/openai/gpt-image-2/edit": {
+                                    "model": "gpt-image-2-image-to-image",
+                                    "lists": {
+                                        "input_urls": [
+                                            "image_urls"
+                                        ]
+                                    }
+                                }
+                            }
+                        },
                         "endpoint": "/openai/gpt-image-2",
                         "prompt_length": null,
                         "negative_prompt": false,
@@ -5961,6 +6085,44 @@
                         }
                     ],
                     "config": {
+                        "kie": {
+                            "fields": {
+                                "prompt": "prompt",
+                                "size": "aspect_ratio"
+                            },
+                            "values": {
+                                "aspect_ratio": {
+                                    "auto": "auto",
+                                    "square_hd": "1:1",
+                                    "square": "1:1",
+                                    "portrait_4_3": "3:4",
+                                    "portrait_16_9": "9:16",
+                                    "landscape_4_3": "4:3",
+                                    "landscape_16_9": "16:9"
+                                }
+                            },
+                            "only_if": {
+                                "num_images": [
+                                    1
+                                ]
+                            },
+                            "without": [
+                                "mask_url"
+                            ],
+                            "routes": {
+                                "/openai/gpt-image-2": {
+                                    "model": "gpt-image-2-text-to-image"
+                                },
+                                "/openai/gpt-image-2/edit": {
+                                    "model": "gpt-image-2-image-to-image",
+                                    "lists": {
+                                        "input_urls": [
+                                            "image_urls"
+                                        ]
+                                    }
+                                }
+                            }
+                        },
                         "endpoint": "/openai/gpt-image-2/edit",
                         "prompt_length": null,
                         "negative_prompt": false,
@@ -10951,6 +11113,60 @@
                         }
                     ],
                     "config": {
+                        "kie": {
+                            "fields": {
+                                "prompt": "prompt",
+                                "aspect_ratio": "aspect_ratio",
+                                "duration": "duration",
+                                "resolution": "resolution"
+                            },
+                            "ints": [
+                                "duration"
+                            ],
+                            "only_if": {
+                                "generate_audio": [
+                                    1,
+                                    true
+                                ]
+                            },
+                            "without": [
+                                "negative_prompt"
+                            ],
+                            "fixed": {
+                                "model": "veo3"
+                            },
+                            "routes": {
+                                "/fal-ai/veo3.1": {
+                                    "model": "veo-3-1",
+                                    "fixed": {
+                                        "generation_type": "TEXT_2_VIDEO"
+                                    }
+                                },
+                                "/fal-ai/veo3.1/image-to-video": {
+                                    "model": "veo-3-1",
+                                    "fixed": {
+                                        "generation_type": "FIRST_AND_LAST_FRAMES_2_VIDEO"
+                                    },
+                                    "lists": {
+                                        "image_urls": [
+                                            "image_url"
+                                        ]
+                                    }
+                                },
+                                "/fal-ai/veo3.1/first-last-frame-to-video": {
+                                    "model": "veo-3-1",
+                                    "fixed": {
+                                        "generation_type": "FIRST_AND_LAST_FRAMES_2_VIDEO"
+                                    },
+                                    "lists": {
+                                        "image_urls": [
+                                            "first_frame_url",
+                                            "last_frame_url"
+                                        ]
+                                    }
+                                }
+                            }
+                        },
                         "prompt_length": null,
                         "negative_prompt": false,
                         "frames": {
@@ -11077,6 +11293,71 @@
                         "turbo": true
                     },
                     "config": {
+                        "kie": {
+                            "fields": {
+                                "prompt": "prompt",
+                                "aspect_ratio": "aspect_ratio",
+                                "duration": "duration",
+                                "resolution": "resolution"
+                            },
+                            "ints": [
+                                "duration"
+                            ],
+                            "only_if": {
+                                "generate_audio": [
+                                    1,
+                                    true
+                                ]
+                            },
+                            "without": [
+                                "negative_prompt"
+                            ],
+                            "fixed": {
+                                "model": "veo3_fast"
+                            },
+                            "routes": {
+                                "/fal-ai/veo3.1/fast": {
+                                    "model": "veo-3-1",
+                                    "fixed": {
+                                        "generation_type": "TEXT_2_VIDEO"
+                                    }
+                                },
+                                "/fal-ai/veo3.1/fast/image-to-video": {
+                                    "model": "veo-3-1",
+                                    "fixed": {
+                                        "generation_type": "FIRST_AND_LAST_FRAMES_2_VIDEO"
+                                    },
+                                    "lists": {
+                                        "image_urls": [
+                                            "image_url"
+                                        ]
+                                    }
+                                },
+                                "/fal-ai/veo3.1/fast/first-last-frame-to-video": {
+                                    "model": "veo-3-1",
+                                    "fixed": {
+                                        "generation_type": "FIRST_AND_LAST_FRAMES_2_VIDEO"
+                                    },
+                                    "lists": {
+                                        "image_urls": [
+                                            "first_frame_url",
+                                            "last_frame_url"
+                                        ]
+                                    }
+                                },
+                                "/fal-ai/veo3.1/fast/reference-to-video": {
+                                    "model": "veo-3-1",
+                                    "fixed": {
+                                        "generation_type": "REFERENCE_2_VIDEO"
+                                    },
+                                    "lists": {
+                                        "image_urls": [
+                                            "image_urls"
+                                        ]
+                                    }
+                                }
+                            }
+                        },
                         "prompt_length": null,
                         "negative_prompt": false,
                         "frames": {
@@ -11186,6 +11467,60 @@
                         "turbo": true
                     },
                     "config": {
+                        "kie": {
+                            "fields": {
+                                "prompt": "prompt",
+                                "aspect_ratio": "aspect_ratio",
+                                "duration": "duration",
+                                "resolution": "resolution"
+                            },
+                            "ints": [
+                                "duration"
+                            ],
+                            "only_if": {
+                                "generate_audio": [
+                                    1,
+                                    true
+                                ]
+                            },
+                            "without": [
+                                "negative_prompt"
+                            ],
+                            "fixed": {
+                                "model": "veo3_lite"
+                            },
+                            "routes": {
+                                "/fal-ai/veo3.1/lite": {
+                                    "model": "veo-3-1",
+                                    "fixed": {
+                                        "generation_type": "TEXT_2_VIDEO"
+                                    }
+                                },
+                                "/fal-ai/veo3.1/lite/image-to-video": {
+                                    "model": "veo-3-1",
+                                    "fixed": {
+                                        "generation_type": "FIRST_AND_LAST_FRAMES_2_VIDEO"
+                                    },
+                                    "lists": {
+                                        "image_urls": [
+                                            "image_url"
+                                        ]
+                                    }
+                                },
+                                "/fal-ai/veo3.1/lite/first-last-frame-to-video": {
+                                    "model": "veo-3-1",
+                                    "fixed": {
+                                        "generation_type": "FIRST_AND_LAST_FRAMES_2_VIDEO"
+                                    },
+                                    "lists": {
+                                        "image_urls": [
+                                            "first_frame_url",
+                                            "last_frame_url"
+                                        ]
+                                    }
+                                }
+                            }
+                        },
                         "prompt_length": null,
                         "negative_prompt": true,
                         "frames": {

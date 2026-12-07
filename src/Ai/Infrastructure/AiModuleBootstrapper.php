@@ -31,6 +31,7 @@ use Ai\Infrastructure\Services\ElevenLabs;
 use Ai\Infrastructure\Services\Speechify;
 use Ai\Infrastructure\Services\Ollama;
 use Ai\Infrastructure\Services\Custom;
+use Ai\Infrastructure\Services\Kie;
 use Ai\Infrastructure\Services\StabilityAi;
 use Ai\Infrastructure\Services\Clipdrop;
 use Ai\Infrastructure\Services\Google;
@@ -203,6 +204,8 @@ class AiModuleBootstrapper implements BootstrapperInterface
             ->register(Ollama\MessageService::class)
             ->register(Ollama\CompletionService::class)
             ->register(Ollama\EmbeddingService::class)
+            // kie.ai before OpenRouter for the models it also serves (06/12).
+            ->register(Kie\Text\MessageService::class)
             ->register(Custom\MessageService::class)
             ->register(Custom\CompletionService::class)
             ->register(Custom\RerankService::class)

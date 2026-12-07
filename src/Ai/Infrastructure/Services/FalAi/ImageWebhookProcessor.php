@@ -8,6 +8,7 @@ use Ai\Domain\Entities\ImageEntity;
 use Ai\Domain\Exceptions\ApiException;
 use Ai\Domain\ValueObjects\State;
 use Ai\Infrastructure\Services\CostCalculator;
+use Ai\Infrastructure\Services\Kie\KieRelay;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderMediaFetcher;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderMediaInspector;
 use Ai\Infrastructure\Services\ProviderNetwork\ProviderSvgSanitizer;
@@ -167,7 +168,7 @@ class ImageWebhookProcessor
 
         if (
             $entity->getState()->isSuccess()
-            && $entity->hasMeta('falai_response_url')
+            && ($entity->hasMeta('falai_response_url') || $entity->hasMeta(KieRelay::TASK))
             && !$entity->hasMeta('falai_cost_calculated')
         ) {
             $count = $this->billableUnits($data);
@@ -175,6 +176,9 @@ class ImageWebhookProcessor
             // Polling already fetched the result response. Reuse its billing
             // header so a redundant provider request cannot roll back a
             // successfully downloaded image. Webhooks still use the fallback.
+            if ($count === null && $entity->hasMeta(KieRelay::TASK)) {
+                $count = 0.0; // kie.ai bills no units: the reserved estimate is the price.
+            }
             if ($count === null) {
                 $url = $entity->getMeta('falai_response_url');
                 $resp = $this->client->sendQueueRequest('GET', $url);
@@ -201,6 +205,10 @@ class ImageWebhookProcessor
                 $entity->getModel(),
                 params: (array) $entity->getRequestParams()
             );
+            if ($entity->hasMeta(KieRelay::TASK)) {
+                // kie.ai counts no units: the estimate reserved for the request is its price.
+                $cost = new CreditCount((float) ($entity->getMeta('reserved_credit') ?: 0));
+            }
 
             $entity->addCost($cost);
             $entity->addMeta('falai_cost_calculated', true);
@@ -252,7 +260,9 @@ class ImageWebhookProcessor
         if (str_starts_with($url, 'data:')) {
             [$content, $type] = $this->decodeInlineImage($url);
         } elseif (filter_var($url, FILTER_VALIDATE_URL)) {
-            $resp = $this->mediaFetcher->fetchFalImage($url);
+            $resp = $entity->hasMeta(KieRelay::TASK)
+                ? $this->mediaFetcher->fetchKieImage($url)
+                : $this->mediaFetcher->fetchFalImage($url);
             $content = $resp->body;
             $type = $resp->contentType;
         } else {

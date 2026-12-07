@@ -8,6 +8,7 @@ use Ai\Application\Commands\ListLibraryItemsCommand;
 use Ai\Domain\Entities\AbstractLibraryItemEntity;
 use Ai\Domain\ValueObjects\State;
 use Ai\Infrastructure\Services\FalAi\QueueItemSynchronizer as FalQueue;
+use Ai\Infrastructure\Services\Kie\KieRelay;
 use Ai\Infrastructure\Services\Luma\QueueItemSynchronizer as LumaQueue;
 use Billing\Domain\ValueObjects\CreditCount;
 use Cron\Domain\Events\CronEvent;
@@ -57,7 +58,7 @@ class EndFailedGenerations
             // une vidéo d'une heure et plus, faite et facturée par fal, était
             // déclarée en échec et sa réservation rendue, sans qu'on le lui demande.
             $queue = match (true) {
-                $item->hasMeta('falai_id') => $this->fal,
+                $item->hasMeta('falai_id'), $item->hasMeta(KieRelay::TASK) => $this->fal,
                 $item->hasMeta('luma_id') => $this->luma,
                 default => null,
             };
