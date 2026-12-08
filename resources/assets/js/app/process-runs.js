@@ -401,7 +401,7 @@ export const folderProcesses = (folderId) => ({
     return {
       no_one: __('No one can take this step: nobody holds the position, or the person cannot see the folder.'),
       forbidden: __('Everyone who could take this step is forbidden from it.'),
-      agent_failed: __('The Agent could not finish. Look at its work in Agents, then launch the process again.'),
+      agent_failed: __('The Agent could not finish. Look at its work in Agents, then try the step again or skip it.'),
       agent_unavailable: __('Agents are not available in this workspace.'),
       task_missing: __('The step’s task was deleted.'),
       loop_limit: __('This step came back too many times.'),
