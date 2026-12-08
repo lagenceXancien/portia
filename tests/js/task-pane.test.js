@@ -155,6 +155,8 @@ describe('waitsForAnswer (17/11)', () => {
         expect(waitsForAnswer({ status: 'done', metadata: { agent_question: { fingerprint: 'f' } } })).toBe(false);
         expect(waitsForAnswer({ status: 'todo', metadata: { agent_mission: 'm' } })).toBe(true);
         expect(waitsForAnswer({ status: 'done', metadata: { agent_mission: 'm' } })).toBe(false);
+        expect(waitsForAnswer({ status: 'todo', metadata: { process_run: 'r', process_kind: 'incident', process_incident: { blocked: true } } })).toBe(true);
+        expect(waitsForAnswer({ status: 'todo', metadata: { process_run: 'r', process_kind: 'incident', process_incident: { blocked: false } } })).toBe(false);
         expect(waitsForAnswer({ status: 'todo', metadata: {} })).toBe(false);
     });
 });

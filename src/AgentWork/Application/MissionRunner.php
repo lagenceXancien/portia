@@ -160,6 +160,7 @@ final class MissionRunner
             }
             $turns = iterator_to_array($this->client->pages('/agents/sessions/' . $sid . '/turns', ['order' => 'asc']), false);
             $latest = $turns === [] ? null : $turns[array_key_last($turns)];
+            if (isset($mission['payload']['repeated_error'])) { $mission = $this->store->save(MissionErrorLimit::clear($mission)); }
             if ($stop && $turns === [] && ($session['status'] ?? '') === 'idle') { $mission['status'] = 'cancelled'; $this->finish($mission, $run, 0); return true; }
             $known = 0.0;
             $observed = $this->usage($mission, $turns, $known);
@@ -401,14 +402,32 @@ final class MissionRunner
         } catch (\Throwable $error) {
             if (isset($mission)) {
                 $fresh = $this->store->get($mission['id']);
-                $fresh['payload']['error'] = $error instanceof MissionException ? $error->reason : 'provider_or_worker_unavailable';
-                $fresh['status'] = 'reconciliation';
-                // Le message du fournisseur sert à l'exploitation : il reste dans
-                // la demande, jamais dans ses événements, qui partent au navigateur.
-                // Une panne sans cause enregistrée ne se diagnostique pas : on garde
-                // la classe, le message et l'endroit.
+                $reason = $error instanceof MissionException ? $error->reason : 'provider_or_worker_unavailable';
+                $max = (int) $this->profile->get('max_repeated_errors', MissionErrorLimit::DEFAULT_MAX_ATTEMPTS);
+                $tracked = MissionErrorLimit::track($fresh, $reason, $max);
+                $fresh = $tracked['mission'];
+                $fresh['payload']['error'] = $reason;
                 $fresh['payload']['error_detail'] = $error instanceof MissionException && $error->detail !== null ? $error->detail
                     : mb_substr($error::class . ': ' . $error->getMessage() . ' @ ' . basename($error->getFile()) . ':' . $error->getLine(), 0, 1000);
+                if ($tracked['stopped'] && isset($run)) {
+                    $fresh['status'] = 'failed';
+                    $cost = empty($fresh['payload']['session_id']) ? ((new MissionAttempts($this->store))->previousCost($fresh) ?? 0.0) : null;
+                    if ($cost !== null) {
+                        $this->finish($fresh, $run, $cost);
+                        return true;
+                    }
+                    $this->store->releaseSessionSlot($fresh);
+                    $fresh['payload']['execution_status'] = 'failed';
+                    $fresh['payload']['financial_status'] = 'reconciliation';
+                    $fresh['payload']['finished_at'] = time();
+                    $this->store->save($fresh, 'mission.finished', ['status' => 'failed']);
+                    MissionRetention::schedule($this->store, $fresh);
+                    $this->store->create('trigger_event', $fresh['workspace_id'], $fresh['owner_id'], $fresh['id'] . ':finished',
+                        ['type' => 'mission.failed', 'triggered' => ($fresh['payload']['created_by_trigger'] ?? 'manual') !== 'manual'], $fresh['id']);
+                    $run['status'] = 'done'; $this->store->save($run);
+                    return true;
+                }
+                $fresh['status'] = 'reconciliation';
                 $this->store->save($fresh, 'mission.reconciliation', ['reason' => $fresh['payload']['error']]);
             }
             return false;

@@ -58,7 +58,7 @@ final class MissionAttempts
         $mission['payload']['context_revoked'] = false; $mission['payload']['cancel_requested'] = false;
         $mission['payload']['execution_status'] = 'queued'; $mission['payload']['attempt_started_at'] = time();
         // The pause between the end and the resume is not work: the time allowance starts again.
-        foreach (['stop_reason', 'error', 'finished_at', 'waiting_since', 'waited_seconds', 'generation_wait_since', 'generation_waited_seconds', 'claude_outputs_after', 'claude_ended_at', 'delivery_reminded', 'review_reminded', 'unreviewed_films'] as $key) { unset($mission['payload'][$key]); }
+        foreach (['stop_reason', 'error', 'failure_reason', 'repeated_error', 'stopped_on_repeated_error', 'finished_at', 'waiting_since', 'waited_seconds', 'generation_wait_since', 'generation_waited_seconds', 'claude_outputs_after', 'claude_ended_at', 'delivery_reminded', 'review_reminded', 'unreviewed_films'] as $key) { unset($mission['payload'][$key]); }
         $mission['status'] = 'queued';
         $attempt = $this->store->get($mission['payload']['attempt_id'], $mission['workspace_id']); $attempt['status'] = 'queued'; $this->store->save($attempt);
         return $this->store->save($mission, 'mission.reopened', ['attempt_id' => $attempt['id']]);
@@ -88,7 +88,7 @@ final class MissionAttempts
         unset($mission['payload']['gateway_suspended'], $mission['payload']['vault_operation_id']);
         $mission['payload']['execution_status'] = 'queued'; $mission['payload']['current_provider_credits'] = null;
         $mission['payload']['attempt_started_at'] = time();
-        foreach (['provider_cost_reconciliation', 'provider_execution_status', 'native_credits', 'stop_reason', 'awaiting_turn_after', 'awaiting_since', 'error', 'provider_deleted_at', 'traces_deleted_at', 'cleanup_status', 'finished_at', 'waiting_since', 'waited_seconds', 'generation_wait_since', 'generation_waited_seconds', 'claude_outputs_after', 'claude_ended_at', 'delivery_reminded', 'worker_outputs_complete', 'provider_usage', 'provider_stop_reason', 'outcome_evaluations'] as $keyToRemove) { unset($mission['payload'][$keyToRemove]); }
+        foreach (['provider_cost_reconciliation', 'provider_execution_status', 'native_credits', 'stop_reason', 'awaiting_turn_after', 'awaiting_since', 'error', 'failure_reason', 'repeated_error', 'stopped_on_repeated_error', 'provider_deleted_at', 'traces_deleted_at', 'cleanup_status', 'finished_at', 'waiting_since', 'waited_seconds', 'generation_wait_since', 'generation_waited_seconds', 'claude_outputs_after', 'claude_ended_at', 'delivery_reminded', 'worker_outputs_complete', 'provider_usage', 'provider_stop_reason', 'outcome_evaluations'] as $keyToRemove) { unset($mission['payload'][$keyToRemove]); }
         $mission['status'] = 'queued';
         return $this->store->save($mission, 'mission.attempt_created', ['attempt_id' => $attempt['id']]);
     }

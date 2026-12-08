@@ -591,6 +591,7 @@ final class MissionService
             'context_left' => $p['context_left'] ?? null,
             'observed_credits' => $p['observed_credits'], 'charged_credits' => $p['charged_credits'],
             'collaborators' => $p['collaborators'], 'error' => $p['error'] ?? null,
+            'failure_reason' => $p['failure_reason'] ?? null, 'repeated_error' => $p['repeated_error'] ?? null,
             // Safe progress flags for the chat: no provider session identifier is exposed.
             'session_creation_started' => !empty($p['session_creation_started']),
             'provider_session_ready' => !empty($p['session_id']),

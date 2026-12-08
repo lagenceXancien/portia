@@ -152,6 +152,9 @@ final class ClaudeMissionRunner
             $events = $history->read($mission);
             $session = $this->provider->session($sid);
             $session['stop_reason'] = EventHistory::stopReason($events);
+            if (isset($mission['payload']['repeated_error'])) {
+                $mission = $this->store->save(MissionErrorLimit::clear($mission));
+            }
             $indexed = [];
             foreach ($events as $event) { $indexed[$event['id']] = $event; $this->capture($mission, $event); }
             if (($team = $mission['payload']['configuration']['profile']['anthropic']['agents'] ?? []) !== []) {
@@ -371,8 +374,20 @@ final class ClaudeMissionRunner
             // A send not yet seen in the session's history: the next pass looks again, then resends (Outbox, t19).
             if ($error instanceof MissionException && $error->reason === 'provider_command_unconfirmed') { if (isset($run)) { $this->schedule($run); } return false; }
             if (isset($mission)) {
-                $mission = $this->store->get($mission['id']); $mission['status'] = 'reconciliation';
-                $mission['payload']['error'] = $error instanceof MissionException ? $error->reason : 'provider_or_worker_unavailable';
+                $mission = $this->store->get($mission['id']);
+                $reason = $error instanceof MissionException ? $error->reason : 'provider_or_worker_unavailable';
+                $owner = null;
+                try { [, $owner] = $this->access->identities($mission, false); } catch (\Throwable) {}
+                $max = (int) $this->runtime->get('max_repeated_errors', MissionErrorLimit::DEFAULT_MAX_ATTEMPTS);
+                $tracked = MissionErrorLimit::track($mission, $reason, $max, fn (string $tpl, array $params): string => $this->text($tpl, $owner, $params));
+                $mission = $tracked['mission'];
+                $mission['payload']['error'] = $reason;
+                if ($tracked['stopped'] && isset($run)) {
+                    $this->store->save($mission, 'mission.provider_error', ['provider' => Provider::ANTHROPIC, 'reason' => $reason,
+                        'count' => $tracked['count'], 'stopped' => true, 'detail' => mb_substr(get_class($error) . ': ' . $error->getMessage(), 0, 300)]);
+                    return $this->stopOnRepeatedError($this->store->get($mission['id']), $run);
+                }
+                $mission['status'] = 'reconciliation';
                 if (($mission['payload']['error'] ?? '') === 'usage_pending') { $mission['payload']['financial_status'] = 'reconciliation'; }
                 // La cause reste lisible : sans elle, un premier échec masqué par une réconciliation ne se diagnostique pas.
                 $this->store->save($mission, 'mission.provider_error', ['provider' => Provider::ANTHROPIC, 'reason' => $mission['payload']['error'],
@@ -381,6 +396,35 @@ final class ClaudeMissionRunner
             if (isset($run)) { $this->schedule($run); }
             return false;
         } finally { $this->client->guard(null); $this->store->release($runId, $lease); }
+    }
+
+    /** Terminates the mission and its worker run when the same error repeats past the limit. */
+    private function stopOnRepeatedError(array $mission, array $run): bool
+    {
+        $cost = empty($mission['payload']['session_id'])
+            ? ((new MissionAttempts($this->store))->previousCost($mission) ?? 0.0)
+            : (isset($mission['payload']['current_provider_credits']) ? $this->total($mission, (float) $mission['payload']['current_provider_credits']) : null);
+        if ($cost !== null) {
+            return $this->finish($mission, $run, 'failed', $cost);
+        }
+        $mission['status'] = 'failed';
+        $mission['payload']['execution_status'] = 'failed';
+        $mission['payload']['financial_status'] = 'reconciliation';
+        $mission['payload']['finished_at'] = time();
+        $mission = $this->store->save($mission, 'mission.finished', ['status' => 'failed']);
+        (new MissionAttempts($this->store))->snapshot($mission);
+        foreach ($this->store->all('provider_session', 'provider', $mission['id']) as $mapping) { $mapping['status'] = 'idle'; $this->store->save($mapping); }
+        $this->store->releaseSessionSlot($mission);
+        MissionRetention::schedule($this->store, $mission);
+        foreach ($this->store->all('command', $mission['workspace_id'], $mission['id']) as $command) {
+            if ($command['status'] === 'pending') { $command['status'] = 'rejected'; $this->store->save($command); }
+        }
+        $this->store->create('trigger_event', $mission['workspace_id'], $mission['owner_id'], $mission['id'] . ':finished',
+            ['type' => 'mission.failed', 'triggered' => ($mission['payload']['created_by_trigger'] ?? 'manual') !== 'manual'], $mission['id']);
+        $run['status'] = 'done';
+        $this->store->save($run);
+
+        return true;
     }
     /**
      * Le budget de la session Claude ne connaît que sa réflexion : fixé à l'ouverture,

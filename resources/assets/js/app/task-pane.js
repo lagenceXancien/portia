@@ -40,14 +40,23 @@ export function isQuestion(task) {
     return Boolean(task?.metadata?.agent_question) && !['done', 'cancelled'].includes(task?.status);
 }
 
+/** An incident task created when a process step stopped or an Agent hit a repeated error (08/12). */
+export function isIncident(task) {
+    return processKind(task) === 'incident' && !['done', 'cancelled'].includes(task?.status);
+}
+
 /**
- * A task that only closes with an answer (17/11): a decision, an Agent's question, a task an Agent gave.
+ * A task that only closes with an answer (17/11): a decision, an Agent's question, a task an Agent gave,
+ * or a blocked process incident.
  * Ticked or set to done, the process stopped, an approval passed without a reason, or the Agent waited
  * forever; so its box opens the card instead, everywhere.
  */
 export function waitsForAnswer(task) {
     // A decision never reopens by hand, even done: its process has already gone on.
-    return isDecision(task) || isQuestion(task) || (Boolean(task?.metadata?.agent_mission) && !['done', 'cancelled'].includes(task?.status));
+    return isDecision(task)
+        || isQuestion(task)
+        || (isIncident(task) && Boolean(task?.metadata?.process_incident?.blocked))
+        || (Boolean(task?.metadata?.agent_mission) && !['done', 'cancelled'].includes(task?.status));
 }
 
 /** A timestamp (seconds) as the date pickers hold it: a string of seconds, or ''. */
@@ -131,6 +140,8 @@ export async function answerStep(task, action, extra = {}) {
         refuse: task.metadata.agent_mission ? __('Refused. The reason goes with it.') : __('Refused. The process follows the refusal arrow.'),
         choose: __('Answered. The process follows this answer.'),
         designate: __('Done. The blocks of this role go to the person you chose.'),
+        retry: __('The step has been retried.'),
+        pass: __('Step skipped. The process goes on.'),
     }[action] || __('Done'));
 
     return true;
@@ -403,6 +414,10 @@ export function taskPaneView() {
 
         decision() {
             return isDecision(this.task);
+        },
+
+        incident() {
+            return isIncident(this.task) ? (this.task.metadata?.process_incident || {}) : null;
         },
 
         processLabel() {
