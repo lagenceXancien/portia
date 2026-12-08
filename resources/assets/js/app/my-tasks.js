@@ -323,6 +323,14 @@ export function myTasksView() {
             return this.respond(task, action, { reason: (this.reasons[task.id] || '').trim() });
         },
 
+        clientReply(task, choice) {
+            const note = (this.reasons[task.id] || '').trim();
+            const canRefuse = Boolean(task.metadata?.process_client?.can_refuse);
+            const answer = choice === 'yes' ? 'yes' : (choice === 'no' && canRefuse ? 'refused' : 'no');
+            const finalNote = choice === 'no' && !canRefuse && !note ? __('The client said no') : note;
+            return this.respond(task, 'client', { answer, note: finalNote });
+        },
+
         // A task added from the list: in the person's own folder, given to them, dated by its group.
         startAdding(group = 'none') {
             this.adding = group;

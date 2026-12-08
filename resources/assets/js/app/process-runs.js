@@ -205,8 +205,11 @@ export const folderProcesses = (folderId) => ({
     if (this.busy) return;
     this.busy = true;
     try {
-      const note = (this.reasons[run.id + nodeId] || '').trim();
-      await api.post(`/processes/runs/${run.id}/client`, { node: nodeId, answer, note }, { errorHandler: false });
+      const rawNote = (this.reasons[run.id + nodeId] || '').trim();
+      const canRefuse = (run.edges || []).some((edge) => edge.from === nodeId && edge.port === 'refused');
+      const finalAnswer = answer === 'refused' && !canRefuse ? 'no' : answer;
+      const note = answer === 'refused' && !canRefuse && !rawNote ? __('The client said no') : rawNote;
+      await api.post(`/processes/runs/${run.id}/client`, { node: nodeId, answer: finalAnswer, note }, { errorHandler: false });
       await this.load();
     } catch (error) {
       toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
@@ -494,7 +497,7 @@ export const workflowCard = (part) => {
         || (item.node.type === 'ask' && theirs)
         // What the step made, opened from « À vous »: the document to write, the meeting's decided tasks.
         || (['document', 'meeting'].includes(item.node.type) && theirs)
-        || (item.node.type === 'client' && run.launcher_id === this.me)
+        || (item.node.type === 'client' && (this.mine(item) || run.launcher_id === this.me))
         || (Boolean(item.node.config?.optional) && theirs);
     },
 

@@ -19,10 +19,10 @@ import api from './api';
 import { toast } from '../base/toast';
 import { __ } from '../base/translate';
 import { taskOrigin, withTaskOrigin } from './meeting-report.js';
-import { blockTitle } from './process-blocks.js';
+import { blockTitle, waitEvents } from './process-blocks.js';
 
 /** The kinds of process step a person answers rather than ticks. */
-export const DECISIONS = ['approval', 'choice', 'designate'];
+export const DECISIONS = ['approval', 'choice', 'designate', 'client'];
 
 /** The process step a task stands for, or '' when it is a plain task. An Agent's approval reads as one (14/11). */
 export function processKind(task) {
@@ -46,8 +46,14 @@ export function isQuestion(task) {
  * forever; so its box opens the card instead, everywhere.
  */
 export function waitsForAnswer(task) {
+    const open = !['done', 'cancelled'].includes(task?.status);
+    const kind = processKind(task);
     // A decision never reopens by hand, even done: its process has already gone on.
-    return isDecision(task) || isQuestion(task) || (Boolean(task?.metadata?.agent_mission) && !['done', 'cancelled'].includes(task?.status));
+    return isDecision(task)
+        || isQuestion(task)
+        || (open && kind === 'wait' && Boolean(task?.metadata?.process_wait_event))
+        || (open && kind === 'document' && Boolean(task?.metadata?.process_awaits_document))
+        || (Boolean(task?.metadata?.agent_mission) && open);
 }
 
 /** A timestamp (seconds) as the date pickers hold it: a string of seconds, or ''. */
@@ -131,6 +137,7 @@ export async function answerStep(task, action, extra = {}) {
         refuse: task.metadata.agent_mission ? __('Refused. The reason goes with it.') : __('Refused. The process follows the refusal arrow.'),
         choose: __('Answered. The process follows this answer.'),
         designate: __('Done. The blocks of this role go to the person you chose.'),
+        client: __('Answer noted. The process goes on.'),
     }[action] || __('Done'));
 
     return true;
@@ -503,6 +510,43 @@ export function taskPaneView() {
 
         waitsForAnswer() {
             return waitsForAnswer(this.task);
+        },
+
+        waitEventLabel() {
+            const event = this.task?.metadata?.process_wait_event;
+            if (!event) {
+                return '';
+            }
+            return Object.fromEntries(waitEvents())[event] || event;
+        },
+
+        meetingDateLabel() {
+            const ts = this.task?.metadata?.process_meet_at;
+            if (!ts) {
+                return '';
+            }
+            return new Date(ts * 1000).toLocaleString(document.documentElement.lang || undefined, {
+                weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+            });
+        },
+
+        async clientReply(choice) {
+            if (!this.task) {
+                return;
+            }
+            const note = this.reason.trim();
+            const canRefuse = Boolean(this.task.metadata?.process_client?.can_refuse);
+            const answer = choice === 'yes' ? 'yes' : (choice === 'no' && canRefuse ? 'refused' : 'no');
+            const finalNote = choice === 'no' && !canRefuse && !note ? __('The client said no') : note;
+            await this.answer('client', { answer, note: finalNote });
+        },
+
+        async markMeetingHeld() {
+            if (!this.task) {
+                return;
+            }
+            this.model.status = 'done';
+            await this.save();
         },
 
         pick(row, option) {

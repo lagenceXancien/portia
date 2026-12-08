@@ -112,14 +112,11 @@
 		<span class="text-xs text-content-dimmed" x-text="item.node.config?.from ? `{{ __('Answer received from :who? Note it here.')|e('js') }}`.replace(':who', item.node.config.from) : `{{ __('Answer received? Note it here.')|e('js') }}`"></span>
 		<div class="flex flex-wrap gap-2 items-center">
 			<input type="text" class="input grow" maxlength="1000"
-				placeholder="{{ __('What was said (optional)') }}"
+				placeholder="{{ __('Note (optional)') }}"
 				x-model="reasons[run.id + item.node.id]">
-			<button type="button" class="button button-sm button-outline" :disabled="busy" @click="clientAnswered(run, item.node.id, 'yes')">{{ p__('button', 'Approved') }}</button>
-			<button type="button" class="button button-sm button-outline" :disabled="busy" @click="clientAnswered(run, item.node.id, 'no')">{{ p__('button', 'Changes asked') }}</button>
-			{# A refusal (11/11): offered only when the process draws its way. #}
-			<template x-if="run.edges.some((edge) => edge.from === item.node.id && edge.port === 'refused')">
-				<button type="button" class="button button-sm button-outline" :disabled="busy" @click="clientAnswered(run, item.node.id, 'refused')">{{ p__('button', 'Refused') }}</button>
-			</template>
+			<button type="button" class="button button-sm" :disabled="busy" @click="clientAnswered(run, item.node.id, 'yes')">{{ p__('button', 'The client said yes') }}</button>
+			<button type="button" class="button button-sm button-outline" :disabled="busy" @click="clientAnswered(run, item.node.id, 'no')">{{ p__('button', 'The client asks for changes') }}</button>
+			<button type="button" class="button button-sm button-outline" :disabled="busy" @click="clientAnswered(run, item.node.id, 'refused')">{{ p__('button', 'The client said no') }}</button>
 		</div>
 	</div>
 </template>

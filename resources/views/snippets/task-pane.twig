@@ -139,6 +139,68 @@
 							</template>
 						</div>
 					</template>
+
+					<template x-if="kind() === 'client'">
+						<div class="flex flex-col gap-2" data-testid="task-pane-client">
+							<label class="sr-only" for="task-pane-client-note">{{ p__('label', 'Note') }}</label>
+							<textarea id="task-pane-client-note" rows="2" class="input input-sm bg-main" maxlength="1000"
+								placeholder="{{ __('Note (optional)') }}" x-model="reason"></textarea>
+							<div class="flex flex-wrap gap-2">
+								<button type="button" class="button button-sm" :disabled="busy" @click.stop="clientReply('yes')" data-testid="task-pane-client-yes">
+									<i class="ti ti-check"></i>{{ p__('button', 'The client said yes') }}
+								</button>
+								<button type="button" class="button button-sm button-outline bg-main" :disabled="busy" @click.stop="clientReply('changes')" data-testid="task-pane-client-changes">
+									{{ p__('button', 'The client asks for changes') }}
+								</button>
+								<button type="button" class="button button-sm button-outline bg-main" :disabled="busy" @click.stop="clientReply('no')" data-testid="task-pane-client-no">
+									{{ p__('button', 'The client said no') }}
+								</button>
+							</div>
+						</div>
+					</template>
+				</div>
+			</template>
+
+			{# Other process waits (08/12): event, document, meeting — always clear and actionable from My tasks. #}
+			<template x-if="kind() === 'wait' && task.metadata?.process_wait_event && task.status !== 'done' && task.status !== 'cancelled'">
+				<div class="flex flex-col gap-2.5 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-wait">
+					<span class="text-xs font-semibold">{{ __('Waiting for an event') }}</span>
+					<p class="text-sm text-content-dimmed" x-text="waitEventLabel()"></p>
+					<a class="self-start button button-sm button-outline bg-main" :href="`/app/work-folders/${task.folder_id}`">
+						<i class="ti ti-folder"></i>{{ p__('button', 'Open the folder') }}
+					</a>
+				</div>
+			</template>
+
+			<template x-if="kind() === 'document' && task.status !== 'done' && task.status !== 'cancelled'">
+				<div class="flex flex-col gap-2.5 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-document">
+					<span class="text-xs font-semibold">{{ __('Waiting for a document') }}</span>
+					<p class="text-sm text-content-dimmed" x-text="task.metadata?.process_document_id ? `{{ __('Complete the prepared document, then tick this task.')|e('js') }}` : `{{ __('Add or create the document in the project folder: this step completes automatically.')|e('js') }}`"></p>
+					<template x-if="task.metadata?.process_document_id">
+						<a class="self-start button button-sm" :href="`/app/editor/${task.metadata.process_document_id}`">
+							<i class="ti ti-file-text"></i>{{ p__('button', 'Open the document') }}
+						</a>
+					</template>
+					<template x-if="!task.metadata?.process_document_id">
+						<a class="self-start button button-sm" :href="`/app/work-folders/${task.folder_id}`">
+							<i class="ti ti-folder"></i>{{ p__('button', 'Open the folder') }}
+						</a>
+					</template>
+				</div>
+			</template>
+
+			<template x-if="kind() === 'meeting' && task.status !== 'done' && task.status !== 'cancelled'">
+				<div class="flex flex-col gap-2.5 p-3 rounded-2xl bg-intermediate" data-testid="task-pane-meeting">
+					<span class="text-xs font-semibold">{{ __('Waiting for a meeting') }}</span>
+					<p class="text-xs text-content-dimmed" x-show="meetingDateLabel()" x-text="`{{ __('Planned: :when')|e('js') }}`.replace(':when', meetingDateLabel())"></p>
+					<div class="flex flex-wrap gap-2">
+						<a class="button button-sm button-outline bg-main" href="/app/transcriber">
+							<i class="ti ti-microphone"></i>{{ p__('button', 'Transcribe meeting') }}
+						</a>
+						<button type="button" class="button button-sm" :disabled="busy" @click.stop="markMeetingHeld()">
+							<i class="ti ti-check"></i>{{ p__('button', 'Meeting held') }}
+						</button>
+					</div>
 				</div>
 			</template>
 
