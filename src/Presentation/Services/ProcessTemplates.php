@@ -30,9 +30,10 @@ class ProcessTemplates
     public const TYPES = [
         'start', 'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate',
         'race', 'together', 'if', 'each', 'meeting', 'document', 'folder', 'present', 'milestone', 'ask', 'share',
+        'action',
     ];
     /** The blocks a run may skip or leave out (08/11): those with one way on. */
-    public const ADAPTIVE = ['task', 'meeting', 'document', 'present', 'agent', 'notify', 'wait', 'folder'];
+    public const ADAPTIVE = ['task', 'meeting', 'document', 'present', 'agent', 'notify', 'wait', 'folder', 'action'];
     /**
      * « Meeting » and « Document » (08/11): a task given to a person, over once the folder gets a meeting
      * transcribed, or a document. A meeting held outside Portia ends it by hand; a document must come.
@@ -597,6 +598,7 @@ class ProcessTemplates
             self::IF => self::ifConfig($config),
             self::EACH => self::eachConfig($config),
             'agent' => self::agentConfig($config, $label),
+            'action' => self::actionConfig($config, $label),
             'notify' => [
                 'who' => self::who($config['who'] ?? null, $label),
                 'message' => mb_substr(trim((string) ($config['message'] ?? '')), 0, 1000),
@@ -751,7 +753,7 @@ class ProcessTemplates
             if ($node['type'] === 'ask') {
                 $ask = [...$ask, ...$node['config']['questions']];
             }
-            if ($node['type'] === 'agent') {
+            if (in_array($node['type'], ['agent', 'action'], true)) {
                 $ask = [...$ask, ...($node['config']['gives'] ?? [])];
             }
         }
@@ -893,6 +895,36 @@ class ProcessTemplates
         return [
             'agent_id' => $agentId, 'prompt' => mb_substr($prompt, 0, 4000), 'credit_cap' => $cap > 0 ? $cap : null,
         ] + ($gives === [] ? [] : ['gives' => $gives]);
+    }
+
+    /**
+     * « Action » (08/12): one action of a connected application, its fields written with the {answers}, run as
+     * the person who launches; whether to ask them first; the fields of its answer handed on.
+     */
+    private static function actionConfig(array $config, string $label): array
+    {
+        $app = mb_substr(trim((string) ($config['tool']['app'] ?? '')), 0, 80);
+        $action = mb_substr(trim((string) ($config['tool']['action'] ?? '')), 0, 120);
+        if ($app === '' || $action === '') {
+            throw new ValidationException(__('Choose the application and its action for “:label”.', [':label' => $label]), 'nodes');
+        }
+        $arguments = [];
+        foreach (array_slice((array) ($config['arguments'] ?? []), 0, 40, true) as $field => $value) {
+            $field = mb_substr(trim((string) $field), 0, 80);
+            if ($field !== '' && is_scalar($value)) {
+                $arguments[$field] = mb_substr((string) $value, 0, 8000);
+            }
+        }
+        $gives = [];
+        foreach (array_slice((array) ($config['gives'] ?? []), 0, 12) as $one) {
+            $name = mb_substr(trim((string) ($one['label'] ?? '')), 0, 60);
+            if ($name !== '') {
+                $gives[] = ['label' => $name, 'type' => 'text', 'path' => mb_substr(trim((string) ($one['path'] ?? $name)), 0, 120)];
+            }
+        }
+
+        return ['tool' => ['app' => $app, 'action' => $action], 'arguments' => $arguments, 'approve' => !empty($config['approve'])]
+            + ($gives === [] ? [] : ['gives' => $gives]);
     }
 
     private static function waitConfig(array $config, string $label): array

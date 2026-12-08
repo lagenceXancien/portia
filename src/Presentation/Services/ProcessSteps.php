@@ -73,6 +73,7 @@ class ProcessSteps
         private ?AgentDefinitions $agents = null,
         private ?ProcessFolders $folderWork = null,
         private ?DocumentTemplates $documentTemplates = null,
+        private ?ProcessActions $actions = null,
     ) {
     }
 
@@ -115,6 +116,7 @@ class ProcessSteps
                 + (isset($node['config']['meet']) ? ['meet_at' => self::meetAt($node['config']['meet'])] : []),
             'task', 'choice', 'designate', 'present', 'ask', 'share' => $this->task($run, $node, $folder, $launcher),
             'agent' => ['mission_id' => $this->mission($run, $node, $folder, $launcher)],
+            'action' => $this->act($run, $node, $folder, $launcher),
             'notify' => $this->notify($run, $node, $folder, $launcher),
             'folder' => $this->folderWork?->apply($node['config'], $folder, $launcher)
                 ?? throw new RuntimeException('folder_forbidden'),
@@ -162,6 +164,10 @@ class ProcessSteps
             if (is_string($node['config'][$key] ?? null)) {
                 $node['config'][$key] = $fill($node['config'][$key]);
             }
+        }
+        // The fields of an action (08/12), each written with the answers.
+        foreach ((array) ($node['config']['arguments'] ?? []) as $field => $value) {
+            $node['config']['arguments'][$field] = $fill((string) $value);
         }
 
         return $node;
@@ -235,6 +241,13 @@ class ProcessSteps
                 ? $this->eachOutcome($node['type'], $step['task_ids'])
                 : $this->taskOutcome($node['type'], (string) ($step['task_id'] ?? '')),
             'agent' => $this->missionOutcome($folder, (string) ($step['mission_id'] ?? '')),
+            // Run, or approved and then run (PASS_ON), or refused (08/12).
+            'action' => isset($step['done_at']) ? 'next' : match ($this->taskOutcome('approval', (string) ($step['task_id'] ?? ''))) {
+                'yes' => self::PASS_ON,
+                null => null,
+                '!task_missing' => '!task_missing',
+                default => '!refused',
+            },
             // Answered in the folder (08/11); its task closed without the answers stops it.
             'ask' => isset($step['filled']) ? 'next' : (
                 $this->eachOutcome('task', (array) ($step['task_ids'] ?? [$step['task_id'] ?? ''])) === 'next'
@@ -390,7 +403,7 @@ class ProcessSteps
             )];
         }
         // The mail an Agent step of this run prepared (lot 2, 15/11): shown in the approval, corrected and sent from it.
-        if ($node['type'] === 'approval' && ($mail = $this->preparedMail($run)) !== null) {
+        if ($node['type'] === 'approval' && empty($node['config']['action']) && ($mail = $this->preparedMail($run)) !== null) {
             $kind = ['process_mail' => $mail];
         }
         $candidates = isset($kind['process_candidates']) ? ['candidates' => $kind['process_candidates']] : [];
@@ -463,9 +476,43 @@ class ProcessSteps
         ];
     }
 
-    /** The next person of a chain approval, once the one before said yes. */
+    /**
+     * « Action » (08/12): runs at once, or first asks whoever launched when the block or their own setting for
+     * that action says so. Its fields are kept filled, for the run that follows the approval.
+     */
+    private function act(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        $actions = $this->actions ?? throw new RuntimeException('action_unavailable');
+        $found = $actions->find($node['config']['tool'], $folder->getWorkspace(), $launcher);
+        $arguments = (array) $node['config']['arguments'];
+        if (empty($node['config']['approve']) && !$found['asks']) {
+            return $this->ran($node, $arguments, $folder, $launcher);
+        }
+        $asked = ['type' => 'approval', 'label' => __('Allow: :label (:action)', [':label' => $node['label'], ':action' => $found['label']]),
+            'config' => ['who' => ['type' => 'launcher', 'id' => null], 'mode' => 'one', 'action' => true]] + $node;
+
+        return $this->task($run, $asked, $folder, $launcher) + ['arguments' => $arguments];
+    }
+
+    /** @return array{done_at:int,output:array<string,mixed>} the answer kept small enough to hand on */
+    private function ran(array $node, array $arguments, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        $output = ($this->actions ?? throw new RuntimeException('action_unavailable'))
+            ->run($node['config']['tool'], $arguments, $folder->getWorkspace(), $launcher);
+        // ponytail: a long answer keeps its first-level values only; a deep path into it then reads nothing.
+        if (strlen((string) json_encode($output)) > 30000) {
+            $output = array_filter($output, 'is_scalar');
+        }
+
+        return ['done_at' => time(), 'output' => $output];
+    }
+
+    /** The next person of a chain approval, once the one before said yes; an approved action, run. */
     public function passOn(array $run, array $node, array $step, WorkFolderEntity $folder, UserEntity $launcher): array
     {
+        if ($node['type'] === 'action') {
+            return $this->ran($node, (array) ($step['arguments'] ?? []), $folder, $launcher);
+        }
         $queue = $step['queue'];
         $person = $this->person(['type' => 'user', 'id' => array_shift($queue)], $folder, $launcher);
         $taskId = (string) $this->giveTask($run, $node, $folder, $launcher, $person)->getId();
@@ -1039,6 +1086,18 @@ class ProcessSteps
     public function handedOn(array $node, array $step, WorkFolderEntity $folder): array
     {
         $gives = (array) ($node['config']['gives'] ?? []);
+        // An action hands on fields of the application's answer (08/12).
+        if ($node['type'] === 'action') {
+            $kept = [];
+            foreach ($gives as $one) {
+                $value = ProcessActions::at((array) ($step['output'] ?? []), (string) $one['path']);
+                if ($value !== null) {
+                    $kept[] = ['label' => $one['label'], 'type' => 'text', 'value' => mb_substr($value, 0, 500)];
+                }
+            }
+
+            return $kept;
+        }
         if ($node['type'] !== 'agent' || $gives === [] || (string) ($step['mission_id'] ?? '') === '') {
             return [];
         }

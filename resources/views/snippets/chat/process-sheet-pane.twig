@@ -101,6 +101,38 @@
 							<span class="flex flex-col pt-0.5 min-w-0">
 								<span x-text="step.label"></span>
 								<span class="text-xs text-content-dimmed" x-show="step.kind || step.who" x-text="[step.kind, step.who].filter(Boolean).join(' · ')"></span>
+								{# An « Action » step (08/12): the application and its action, set with menus. #}
+								<template x-if="step.type === 'action'">
+									<span class="flex flex-col gap-1 mt-1">
+										<span class="text-xs text-content-dimmed" x-text="[step.tool?.app, step.tool?.action].filter(Boolean).join(' · ') + (step.approve ? ' · {{ __('approved first')|e('js') }}' : '')"></span>
+										<button type="button" class="self-start text-xs underline text-content-dimmed hover:text-content" x-show="s.acting?.index !== index" @click="s.editAction(index)">{{ __('Set the action') }}</button>
+										<template x-if="s.acting?.index === index">
+											<span class="flex flex-col gap-2 p-3 mt-1 rounded-lg border border-line-dimmed">
+												<select class="input" x-model="s.acting.app" @change="s.loadActions()" aria-label="{{ __('Application') }}">
+													<option value="">{{ __('Application') }}</option>
+													<template x-for="one in s.acting.apps" :key="one.app"><option :value="one.app" x-text="one.label" :selected="one.app === s.acting.app"></option></template>
+												</select>
+												<select class="input" x-model="s.acting.action" @change="s.loadFields()" x-show="s.acting.actions.length" aria-label="{{ __('Action') }}">
+													<option value="">{{ __('Action') }}</option>
+													<template x-for="one in s.acting.actions" :key="one.action"><option :value="one.action" x-text="one.action" :title="one.description" :selected="one.action === s.acting.action"></option></template>
+												</select>
+												<template x-for="field in s.acting.fields" :key="field.name">
+													<label class="flex flex-col gap-1 text-xs">
+														<span><span x-text="field.name"></span><span x-show="field.required"> *</span></span>
+														<input type="text" class="input" x-model="s.acting.values[field.name]" :placeholder="field.description" :title="field.description">
+													</label>
+												</template>
+												<p class="text-xs text-content-dimmed" x-show="s.acting.fields.length">{{ __('Write {Question} to put in an answer given before.') }}</p>
+												<label class="flex gap-2 items-center text-xs"><input type="checkbox" x-model="s.acting.approve"> {{ __('Ask whoever launches to approve it first') }}</label>
+												<p class="text-xs text-failure" x-show="s.acting.error" x-text="s.acting.error"></p>
+												<span class="flex gap-2">
+													<button type="button" class="button button-sm" @click="s.applyAction()" :disabled="!s.acting.app || !s.acting.action">{{ __('Apply') }}</button>
+													<button type="button" class="button button-sm button-outline" @click="s.acting = null">{{ __('Cancel') }}</button>
+												</span>
+											</span>
+										</template>
+									</span>
+								</template>
 							</span>
 						</li>
 					</template>

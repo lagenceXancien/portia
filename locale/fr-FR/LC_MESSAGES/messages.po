@@ -54158,3 +54158,69 @@ msgstr "Échec, suite par le chemin prévu : :reason"
 
 msgid "The process :name stopped: see it in the Chat"
 msgstr "Le processus :name est arrêté : voir dans le Chat"
+
+msgid "“:app” is not an application you connected (yours: :names)."
+msgstr "« :app » n’est pas un logiciel que vous avez connecté (les vôtres : :names)."
+
+msgid "Writing in :app is not open to this workspace."
+msgstr "L’écriture dans :app n’est pas ouverte à cet espace."
+
+msgid "You refused “:action” in :app."
+msgstr "Vous avez refusé « :action » dans :app."
+
+msgid "“:action” is not an action of :app (some: :names)."
+msgstr "« :action » n’est pas une action de :app (en voici : :names)."
+
+msgid "The :app connection must be signed in again."
+msgstr "La connexion :app doit être reconnectée."
+
+msgid "“:action” could not run: :why"
+msgstr "« :action » n’a pas pu se faire : :why"
+
+msgid "Allow: :label (:action)"
+msgstr "Autoriser : :label (:action)"
+
+msgid "Choose the application and its action for “:label”."
+msgstr "Choisissez le logiciel et son action pour « :label »."
+
+msgid ":app · :action, not run in a trial"
+msgstr ":app · :action, pas lancée pendant un essai"
+
+msgid "fields of :action: :fields (required: :required)."
+msgstr "champs de :action : :fields (obligatoires : :required)."
+
+msgid "Your applications could not be read."
+msgstr "Vos logiciels n’ont pas pu être lus."
+
+msgid "Fill in: :fields"
+msgstr "À remplir : :fields"
+
+msgid "approved first"
+msgstr "avec accord avant"
+
+msgid "Set the action"
+msgstr "Régler l’action"
+
+msgid "Application"
+msgstr "Logiciel"
+
+msgid "Write {Question} to put in an answer given before."
+msgstr "Écrivez {Question} pour reprendre une réponse donnée avant."
+
+msgid "Ask whoever launches to approve it first"
+msgstr "Demander l’accord de celui qui lance avant"
+
+msgctxt "process-tag"
+msgid "tool"
+msgstr "outil"
+
+msgctxt "process-tag"
+msgid "with"
+msgstr "avec"
+
+msgctxt "process-tag"
+msgid "approval"
+msgstr "accord"
+
+msgid "This application or action cannot be used here."
+msgstr "Ce logiciel ou cette action ne peut pas servir ici."

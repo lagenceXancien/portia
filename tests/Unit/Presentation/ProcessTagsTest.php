@@ -487,6 +487,36 @@ final class ProcessTagsTest extends TestCase
         ], $agent['config']['gives']);
     }
 
+    /** 08/12: an « Action » names an application and its action, writes its fields with answers, hands on fields of its answer. */
+    public function testAnActionIsReadWithItsFieldsAndWhatItHandsOn(): void
+    {
+        $checked = ProcessTemplates::checked($this->drawn(<<<'TEXT'
+            [Processus : Devis ; au lancement, demander : Nom]
+            [Action : Créer le brouillon ; outil : Outlook / OUTLOOK_CREATE_DRAFT ; avec : subject = « Devis {Nom} ; urgent » | body = « Bonjour | merci » ; accord : oui ; rend : Brouillon = id, Lien = webLink ; si échec → #fin]
+            [Tâche : Relire {Brouillon} ; qui : @lanceur]
+            [Fin #fin]
+            TEXT));
+        $action = array_column($checked['nodes'], null, 'label')['Créer le brouillon'];
+        self::assertSame('action', $action['type']);
+        self::assertSame(['app' => 'Outlook', 'action' => 'OUTLOOK_CREATE_DRAFT'], $action['config']['tool']);
+        self::assertSame(['subject' => 'Devis {Nom} ; urgent', 'body' => 'Bonjour | merci'], $action['config']['arguments']);
+        self::assertTrue($action['config']['approve']);
+        self::assertSame([
+            ['label' => 'Brouillon', 'type' => 'text', 'path' => 'id'],
+            ['label' => 'Lien', 'type' => 'text', 'path' => 'webLink'],
+        ], $action['config']['gives']);
+        $end = array_column($checked['nodes'], 'id', 'type')['end'];
+        self::assertContains(['from' => $action['id'], 'to' => $end, 'port' => 'failed'], array_map(
+            static fn (array $edge): array => array_intersect_key($edge, ['from' => 1, 'to' => 1, 'port' => 1]),
+            $checked['edges'],
+        ));
+        self::assertFalse(ProcessTemplates::hasTodo($checked));
+        // The fields take the answers when the step starts.
+        $filled = \Presentation\Services\ProcessSteps::filled($action, [['label' => 'Nom', 'type' => 'text', 'value' => 'ACME']]);
+        self::assertSame('Devis ACME ; urgent', $filled['config']['arguments']['subject']);
+        self::assertSame('42', \Presentation\Services\ProcessActions::at(['value' => [['id' => 42]]], 'value.0.id'));
+    }
+
     /** 08/11: « quand : dans 2 jours à 16 h » plans a meeting; « quand » elsewhere still waits for an event. */
     public function testAMeetingDateIsRead(): void
     {
