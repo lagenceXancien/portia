@@ -54205,7 +54205,7 @@ msgid "Application"
 msgstr "Logiciel"
 
 msgid "Write {Question} to put in an answer given before."
-msgstr "Écrivez {Question} pour reprendre une réponse donnée avant."
+msgstr "Pour reprendre une réponse donnée plus tôt, écrivez son nom entre accolades, par exemple {Client}."
 
 msgid "Ask whoever launches to approve it first"
 msgstr "Demander l’accord de celui qui lance avant"
@@ -54224,3 +54224,37 @@ msgstr "accord"
 
 msgid "This application or action cannot be used here."
 msgstr "Ce logiciel ou cette action ne peut pas servir ici."
+
+msgid "Choose the application"
+msgstr "Choisir le logiciel"
+
+msgid "Choose what to do"
+msgstr "Choisir ce qu’il faut faire"
+
+msgid "Reading the application…"
+msgstr "Lecture du logiciel…"
+
+msgid "e.g."
+msgstr "ex."
+
+msgid "Fewer settings"
+msgstr "Moins de réglages"
+
+msgctxt "process-tag"
+msgid "no"
+msgstr "non"
+
+msgid "The file of :name"
+msgstr "Le fichier « :name »"
+
+msgid "A document of the Library"
+msgstr "Un document de la Bibliothèque"
+
+msgid "As the application decides"
+msgstr "Au choix du logiciel"
+
+msgid "Search the Library, or write {Question}"
+msgstr "Chercher dans la Bibliothèque, ou écrire {Question}"
+
+msgid "Several? Separate them with commas."
+msgstr "Plusieurs ? Séparez-les par des virgules."

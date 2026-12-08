@@ -274,11 +274,54 @@ final class ProcessActions
     }
 
     /** A field written as text, read as its schema wants: a number, a yes / no, a list, an object in JSON. */
+    /**
+     * How a person fills a field (08/12): a file of the Library, a yes / no, one of set choices, a number, a list, or text.
+     *
+     * @return array{input:string,options?:list<string>}
+     */
+    public static function input(array $schema): array
+    {
+        $types = self::types($schema);
+        $items = (array) ($schema['items'] ?? []);
+        $enum = array_values(array_filter((array) ($schema['enum'] ?? []), 'is_scalar'));
+
+        return match (true) {
+            self::file($schema) => ['input' => in_array('array', $types, true) ? 'files' : 'file'],
+            in_array('array', $types, true) && self::file($items) => ['input' => 'files'],
+            $enum !== [] => ['input' => 'choice', 'options' => array_map('strval', $enum)],
+            in_array('boolean', $types, true) => ['input' => 'switch'],
+            in_array('integer', $types, true) || in_array('number', $types, true) => ['input' => 'number'],
+            in_array('array', $types, true) => ['input' => 'list'],
+            default => ['input' => 'text'],
+        };
+    }
+
+    /** Whether a field takes a file, which a document of Portia fills (verrou 7). */
+    private static function file(array $schema): bool
+    {
+        $text = (string) json_encode($schema);
+
+        return str_contains($text, ComposioCatalog::PORTIA_FILE) || str_contains($text, '"file_uploadable":true');
+    }
+
+    /** @return list<string> */
+    private static function types(array $schema): array
+    {
+        return array_values(array_filter(array_merge((array) ($schema['type'] ?? []),
+            array_merge(...array_map(static fn ($one): array => is_array($one) ? (array) ($one['type'] ?? []) : [], (array) ($schema['anyOf'] ?? []))))));
+    }
+
     private static function typed(string $value, array $schema): mixed
     {
-        $types = (array) ($schema['type'] ?? array_column((array) ($schema['anyOf'] ?? []), 'type'));
+        $types = self::types($schema);
         $value = trim($value);
         $json = json_decode($value, true);
+        // A file is written as the id of a document of Portia, or several split by commas.
+        if (!is_array($json) && (self::file($schema) || self::file((array) ($schema['items'] ?? [])))) {
+            $files = array_map(static fn (string $id): array => [ComposioCatalog::PORTIA_FILE => $id], array_values(array_filter(array_map('trim', explode(',', $value)), 'strlen')));
+
+            return in_array('array', $types, true) ? $files : ($files[0] ?? $value);
+        }
         return match (true) {
             (in_array('array', $types, true) || in_array('object', $types, true)) && is_array($json) => $json,
             in_array('array', $types, true) => array_values(array_filter(array_map('trim', explode(',', $value)), 'strlen')),

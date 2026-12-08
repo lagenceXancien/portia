@@ -104,26 +104,84 @@
 								{# An « Action » step (08/12): the application and its action, set with menus. #}
 								<template x-if="step.type === 'action'">
 									<span class="flex flex-col gap-1 mt-1">
-										<span class="text-xs text-content-dimmed" x-text="[step.tool?.app, step.tool?.action].filter(Boolean).join(' · ') + (step.approve ? ' · {{ __('approved first')|e('js') }}' : '')"></span>
-										<button type="button" class="self-start text-xs underline text-content-dimmed hover:text-content" x-show="s.acting?.index !== index" @click="s.editAction(index)">{{ __('Set the action') }}</button>
+										<span class="text-xs text-content-dimmed" x-text="[step.tool?.app, step.tool?.action && s.actionName(step)].filter(Boolean).join(' · ') + (step.approve ? ' · {{ __('approved first')|e('js') }}' : '')"></span>
+										<button type="button" class="self-start button button-sm button-outline" x-show="s.acting?.index !== index" @click="s.editAction(index)"><i class="ti ti-adjustments-horizontal"></i>{{ __('Set the action') }}</button>
 										<template x-if="s.acting?.index === index">
 											<span class="flex flex-col gap-2 p-3 mt-1 text-left rounded-lg border border-line-dimmed">
 												<select class="input" x-model="s.acting.app" @change="s.loadActions()" aria-label="{{ __('Application') }}">
-													<option value="">{{ __('Application') }}</option>
+													<option value="">{{ __('Choose the application') }}</option>
 													<template x-for="one in s.acting.apps" :key="one.app"><option :value="one.app" x-text="one.label" :selected="one.app === s.acting.app"></option></template>
 												</select>
 												<select class="input" x-model="s.acting.action" @change="s.loadFields()" x-show="s.acting.actions.length" aria-label="{{ __('Action') }}">
-													<option value="">{{ __('Action') }}</option>
-													<template x-for="one in s.acting.actions" :key="one.action"><option :value="one.action" x-text="one.action" :title="one.description" :selected="one.action === s.acting.action"></option></template>
+													<option value="">{{ __('Choose what to do') }}</option>
+													<template x-for="one in s.acting.actions" :key="one.action"><option :value="one.action" x-text="one.label" :selected="one.action === s.acting.action"></option></template>
 												</select>
+												<p class="text-xs text-content-dimmed" x-show="s.acting.loading">{{ __('Reading the application…') }}</p>
+												<p class="text-xs text-start text-content-dimmed" x-show="s.acting.description && !s.acting.loading" x-text="s.acting.description"></p>
+												{# What most people fill first; identifiers, formats and switches wait under « More settings ». #}
+												{# Each field as it is filled (08/12): a document of the Library for a file, a switch for a yes / no,
+												   a menu for set choices, a box for a message; {Question} still fits everywhere text does. #}
 												<template x-for="field in s.acting.fields" :key="field.name">
-													<label class="flex flex-col gap-1 text-xs">
-														<span><span x-text="field.name"></span><span x-show="field.required"> *</span></span>
-														<input type="text" class="input" x-model="s.acting.values[field.name]" :placeholder="field.description" :title="field.description">
-													</label>
+													<div class="flex flex-col gap-1 text-sm text-start" x-show="!field.advanced || s.acting.more">
+														<template x-if="field.input !== 'switch'">
+															<label class="font-medium text-start" :for="'action-field-' + field.name"><span x-text="field.label"></span><span class="text-content-dimmed" x-show="field.required"> *</span></label>
+														</template>
+														<template x-if="['text', 'number', 'list'].includes(field.input || 'text')">
+															<input type="text" class="input" :id="'action-field-' + field.name" x-model="s.acting.values[field.name]" :inputmode="field.input === 'number' ? 'decimal' : 'text'"
+																:placeholder="field.example ? '{{ __('e.g.')|e('js') }} ' + field.example : ''">
+														</template>
+														<template x-if="field.input === 'long'">
+															<textarea class="input" rows="4" :id="'action-field-' + field.name" x-model="s.acting.values[field.name]" :placeholder="field.example ? '{{ __('e.g.')|e('js') }} ' + field.example : ''"></textarea>
+														</template>
+														<template x-if="field.input === 'choice'">
+															<select class="input" :id="'action-field-' + field.name" x-model="s.acting.values[field.name]">
+																<option value="">{{ __('As the application decides') }}</option>
+																<template x-for="option in field.options" :key="option"><option :value="option" x-text="option" :selected="option === s.acting.values[field.name]"></option></template>
+															</select>
+														</template>
+														<template x-if="field.input === 'switch'">
+															<label class="flex gap-4 items-center cursor-pointer text-start box hover:border-line">
+																<span class="font-medium" x-text="field.label"></span>
+																<span class="ms-auto"><input type="checkbox" class="hidden peer" :checked="s.isOn(field.name)" @change="s.acting.values[field.name] = $event.target.checked ? '{{ p__('process-tag', 'yes')|e('js') }}' : '{{ p__('process-tag', 'no')|e('js') }}'"><span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span></span>
+															</label>
+														</template>
+														<template x-if="field.input === 'file' || field.input === 'files'">
+															<div class="flex flex-col gap-2">
+																<template x-for="one in s.picked(field.name)" :key="one">
+																	<span class="flex gap-2 items-center px-3 py-2 rounded-lg border border-line-dimmed">
+																		<i class="ti" :class="one.startsWith('{') ? 'ti-arrow-back-up' : 'ti-file'"></i>
+																		<span class="truncate grow" x-text="s.fileName(one)"></span>
+																		<button type="button" class="button button-sm button-ghost" @click="s.unpick(field.name, one)" aria-label="{{ __('Remove') }}"><i class="ti ti-x"></i></button>
+																	</span>
+																</template>
+																<template x-if="field.input === 'files' || !s.picked(field.name).length">
+																	<div class="flex flex-col gap-1" @click.outside="s.acting.found[field.name] = []" @keydown.escape.stop="s.acting.found[field.name] = []">
+																		<input type="search" class="input" :id="'action-field-' + field.name" placeholder="{{ __('Search the Library, or write {Question}') }}"
+																			x-model="s.acting.finding[field.name]" @input.debounce.300ms="s.findFiles(field.name)" @focus="s.findFiles(field.name)">
+																		{# A list of its own height that scrolls, closed by a click elsewhere or Escape. #}
+																		<div class="flex overflow-y-auto flex-col p-1 max-h-60 rounded-lg border border-line-dimmed" x-show="(s.acting.found[field.name] || []).length">
+																			<template x-for="doc in s.acting.found[field.name] || []" :key="doc.id">
+																				<button type="button" class="flex gap-2 items-center px-3 py-2 text-start rounded-lg shrink-0 hover:bg-intermediate" @click="s.pick(field.name, doc.id, doc.title)">
+																					<i class="ti" :class="doc.id.startsWith('{') ? 'ti-arrow-back-up' : 'ti-file'"></i><span class="truncate" x-text="doc.title"></span>
+																				</button>
+																			</template>
+																		</div>
+																	</div>
+																</template>
+															</div>
+														</template>
+														<span class="text-xs text-start text-content-dimmed" x-show="field.help" x-text="field.help"></span>
+														<span class="text-xs text-start text-content-dimmed" x-show="field.input === 'list'">{{ __('Several? Separate them with commas.') }}</span>
+													</div>
 												</template>
-												<p class="text-xs text-content-dimmed" x-show="s.acting.fields.length">{{ __('Write {Question} to put in an answer given before.') }}</p>
-												<label class="flex gap-2 items-center text-xs"><input type="checkbox" x-model="s.acting.approve"> {{ __('Ask whoever launches to approve it first') }}</label>
+												<button type="button" class="self-start button button-sm button-ghost" x-show="s.acting.fields.some((field) => field.advanced)" @click="s.acting.more = !s.acting.more" :aria-expanded="s.acting.more.toString()">
+													<span x-text="s.acting.more ? '{{ __('Fewer settings')|e('js') }}' : '{{ p__('button', 'More settings')|e('js') }}'"></span><i class="ti" :class="s.acting.more ? 'ti-chevron-up' : 'ti-chevron-down'"></i>
+												</button>
+												<p class="text-xs text-start text-content-dimmed" x-show="s.acting.fields.length">{{ __('Write {Question} to put in an answer given before.') }}</p>
+												<label class="flex gap-4 items-center text-sm cursor-pointer text-start box hover:border-line">
+													<span>{{ __('Ask whoever launches to approve it first') }}</span>
+													<span class="ms-auto"><input type="checkbox" class="hidden peer" x-model="s.acting.approve"><span class="block relative w-10 h-6 rounded-3xl transition-all bg-line peer-checked:bg-success after:h-5 after:w-5 after:top-0.5 after:absolute after:left-0 after:ms-0.5 after:transition-all after:rounded-full after:bg-white peer-checked:after:left-4"></span></span>
+												</label>
 												<p class="text-xs text-failure" x-show="s.acting.error" x-text="s.acting.error"></p>
 												<span class="flex gap-2">
 													<button type="button" class="button button-sm" @click="s.applyAction()" :disabled="!s.acting.app || !s.acting.action">{{ __('Apply') }}</button>

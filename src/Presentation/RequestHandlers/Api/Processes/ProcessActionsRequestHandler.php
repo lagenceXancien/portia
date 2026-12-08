@@ -26,6 +26,7 @@ final class ProcessActionsRequestHandler extends ProcessesApi implements Request
 {
     public function __construct(
         private ProcessActions $actions,
+        private \Presentation\Services\ActionWording $words,
         private \AgentWork\Application\AgentAudience $audience,
     ) {
     }
@@ -45,20 +46,37 @@ final class ProcessActionsRequestHandler extends ProcessesApi implements Request
             return new JsonResponse(['data' => $this->actions->apps($workspace, $user)]);
         }
         $action = trim((string) ($query['action'] ?? ''));
+        // The menus speak the reader's language (08/12), the tag keeps the application's own names.
+        $locale = (string) ($request->getAttribute('locale')['code'] ?? 'en-US');
         try {
             if ($action !== '') {
                 $found = $this->actions->find(['app' => $app, 'action' => $action], $workspace, $user);
                 $fields = [];
                 foreach ($found['fields'] as $name => $schema) {
                     $fields[] = ['name' => (string) $name, 'description' => mb_substr((string) ($schema['description'] ?? ''), 0, 300),
-                        'required' => in_array($name, $found['required'], true)];
+                        'required' => in_array($name, $found['required'], true)] + ProcessActions::input((array) $schema);
                 }
+                $said = $this->words->action($workspace, $app, $found['action'], $this->description($app, $found['action'], $workspace, $user), $fields, $locale);
 
-                return new JsonResponse(['data' => ['label' => $found['label'], 'read_only' => $found['read_only'], 'fields' => $fields]]);
+                return new JsonResponse(['data' => ['label' => $said['label'], 'description' => $said['description'],
+                    'read_only' => $found['read_only'], 'fields' => $said['fields']]]);
             }
-            return new JsonResponse(['data' => $this->actions->actions($app, $workspace, $user)]);
+
+            return new JsonResponse(['data' => $this->words->actions($workspace, $app, $this->actions->actions($app, $workspace, $user), $locale)]);
         } catch (RuntimeException) {
             return new JsonResponse(['message' => __('This application or action cannot be used here.')], StatusCode::UNPROCESSABLE_ENTITY);
         }
+    }
+
+    /** What the application says its action does, to word it. */
+    private function description(string $app, string $action, WorkspaceEntity $workspace, UserEntity $user): string
+    {
+        foreach ($this->actions->actions($app, $workspace, $user) as $one) {
+            if ($one['action'] === $action) {
+                return $one['description'];
+            }
+        }
+
+        return '';
     }
 }
