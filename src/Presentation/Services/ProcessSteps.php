@@ -489,8 +489,12 @@ class ProcessSteps
         if (empty($node['config']['approve']) && !$found['asks']) {
             return $this->ran($node, $arguments, $folder, $launcher);
         }
-        $asked = ['type' => 'approval', 'label' => __('Allow: :label (:action)', [':label' => $node['label'], ':action' => $found['label']]),
-            'config' => ['who' => ['type' => 'launcher', 'id' => null], 'mode' => 'one', 'others' => [], 'due_days' => 0, 'action' => true]] + $node;
+        // The application by its name only (08/12): « OUTLOOK_CREATE_DRAFT » said nothing to the person asked.
+        $app = explode(' · ', (string) $found['label'])[0];
+        $asked = ['type' => 'approval', 'label' => __('Allow: :label (:action)', [':label' => $node['label'], ':action' => $app]),
+            'config' => ['who' => ['type' => 'launcher', 'id' => null], 'mode' => 'one', 'others' => [], 'due_days' => 0, 'action' => true,
+                'message' => implode("
+", self::actionDetails($arguments))]] + $node;
 
         return $this->task($run, $asked, $folder, $launcher) + ['arguments' => $arguments];
     }
@@ -689,6 +693,10 @@ class ProcessSteps
         $document->setWorkFolder($folder);
         $task = new WorkFolderTaskEntity($folder, $title, $document, $launcher);
         // The message to send (11/11) is the task's note: read, copied, changed in its card.
+        // An approved action (08/12) shows what it will send, so that nobody approves it blind.
+        if (($node['config']['action'] ?? false) === true && ($node['config']['message'] ?? '') !== '') {
+            $task->setDescription((string) $node['config']['message']);
+        }
         if ($node['type'] === 'task' && ($node['config']['message'] ?? '') !== '') {
             $task->setDescription((string) $node['config']['message']);
         }
