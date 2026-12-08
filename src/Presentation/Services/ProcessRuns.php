@@ -1052,7 +1052,8 @@ class ProcessRuns
         $step = $run['payload']['steps'][$nodeId] ?? null;
         $node = $run['payload']['nodes'][$nodeId] ?? null;
         $waiting = $run['status'] === 'active'
-            && ($node['type'] ?? '') === $type
+            // An action asks its approval like an approval block (08/12).
+            && (($node['type'] ?? '') === $type || ($type === 'approval' && ($node['type'] ?? '') === 'action'))
             && ($step['status'] ?? '') === 'active';
         if (!$waiting) {
             throw new ValidationException(__('This step no longer waits for an answer.'), 'node');

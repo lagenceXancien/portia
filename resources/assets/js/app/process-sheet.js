@@ -1,5 +1,5 @@
 import api from './agent-api.js';
-import { __ } from '../base/translate.js';
+import { __, p__ } from '../base/translate.js';
 import sidebar from '../base/sidebar.js';
 import { resizablePanel } from '../base/panel-resize.js';
 
@@ -24,6 +24,23 @@ export function processSheetCard(part) {
     };
 }
 
+/** The settings an « Action » tag holds that its menus write (08/12); the others (rend, si échec…) stay. */
+const ACTION_KEYS = ['outil', 'logiciel', 'tool', 'avec', 'with', 'accord', "demander l'accord", 'approval', 'ask approval'];
+const plainKey = (text) => (text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/’/g, "'").trim();
+
+/** An « Action » tag written again with the application, the action, its fields and the approval chosen in the menus. */
+export function actionTag(tag, { app, action, values, approve }) {
+    const inside = tag.trim().replace(/^\[/, '').replace(/\]$/, '');
+    const parts = inside.split(/;(?![^«]*»)/).map((part) => part.trim()).filter(Boolean);
+    const kept = parts.filter((part, index) => index === 0 || !ACTION_KEYS.includes(plainKey(part.split(':')[0])));
+    const fields = Object.entries(values).filter(([, value]) => String(value).trim() !== '')
+        .map(([name, value]) => `${name} = « ${String(value).replace(/[«»]/g, '"')} »`);
+    const added = [`${p__('process-tag', 'tool')} : ${app} / ${action}`];
+    if (fields.length) added.push(`${p__('process-tag', 'with')} : ${fields.join(' | ')}`);
+    if (approve) added.push(`${p__('process-tag', 'approval')} : ${p__('process-tag', 'yes')}`);
+    return `[${[kept[0], ...added, ...kept.slice(1)].join(' ; ')}]`;
+}
+
 /** The right pane: the sheet whole, then « Make the process », which makes its Agents and method with it. */
 export function processSheetPane() {
     return {
@@ -38,6 +55,45 @@ export function processSheetPane() {
         folderId: '',
         trial: null,
         trying: false,
+        // The menus of an « Action » step (08/12): one step at a time, written back into the sheet's text.
+        acting: null,
+
+        async editAction(index) {
+            const step = this.sheet.steps[index];
+            this.acting = { index, apps: [], actions: [], fields: [], app: step.tool?.app || '', action: step.tool?.action || '',
+                values: { ...(step.with || {}) }, approve: !!step.approve, error: '' };
+            try { this.acting.apps = (await api.get('/processes/actions')).data.data || []; } catch (_) { this.acting.error = __('Your applications could not be read.'); }
+            const known = this.acting.apps.find((one) => plainKey(one.app) === plainKey(this.acting.app) || plainKey(one.label) === plainKey(this.acting.app));
+            if (known) { this.acting.app = known.app; await this.loadActions(true); }
+        },
+        async loadActions(keep = false) {
+            const acting = this.acting;
+            if (!keep) { acting.action = ''; acting.fields = []; }
+            acting.actions = [];
+            if (!acting.app) return;
+            try { acting.actions = (await api.get('/processes/actions', { app: acting.app })).data.data || []; } catch (error) { acting.error = error?.response?.data?.message || ''; }
+            if (acting.action) await this.loadFields();
+        },
+        async loadFields() {
+            const acting = this.acting;
+            acting.fields = [];
+            if (!acting.action) return;
+            try { acting.fields = (await api.get('/processes/actions', { app: acting.app, action: acting.action })).data.data.fields || []; } catch (error) { acting.error = error?.response?.data?.message || ''; }
+        },
+        applyAction() {
+            const acting = this.acting;
+            const step = this.sheet.steps[acting.index];
+            if (!acting.app || !acting.action) return;
+            const missing = acting.fields.filter((field) => field.required && !String(acting.values[field.name] || '').trim());
+            if (missing.length) { acting.error = __('Fill in: :fields', { ':fields': missing.map((field) => field.name).join(', ') }); return; }
+            const values = Object.fromEntries(Object.entries(acting.values).filter(([name]) => acting.fields.some((field) => field.name === name)));
+            const tag = actionTag(step.tag, { app: acting.app, action: acting.action, values, approve: acting.approve });
+            this.sheet = { ...this.sheet, text: this.sheet.text.replace(step.tag, tag),
+                steps: this.sheet.steps.map((one, index) => index === acting.index ? { ...one, tag, tool: { app: acting.app, action: acting.action }, with: values, approve: acting.approve } : one) };
+            this.made = null;
+            this.acting = null;
+        },
+
         // « Automatique la prochaine fois » (lot 6, 16/11): the work just done, offered on the Chat's home. Not named
         // `offer`: that is the method below, which a same-named field replaced (17/11).
         automateOffer: null,

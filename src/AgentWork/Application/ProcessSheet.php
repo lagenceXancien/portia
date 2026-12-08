@@ -59,6 +59,13 @@ final class ProcessSheet
         - Réunion: a person holds a meeting; goes on once its transcript is in the folder. qui ; délai
         - Document: a person puts a document in the folder. qui ; délai ; relance : tous les 3 jours
         - Dossier: acts on the folder. sous-dossiers : A, B and/or ranger dans : Team name (one is required)
+        - Action: one action of an application connected by whoever launches, done directly, without an Agent:
+          cheaper, quicker, always the same. outil : Application / ACTION_NAME ;
+          avec : field = « value » | other_field = « Devis {Question} » (the action's own field names) ;
+          accord : oui (whoever launches approves it first; leave it out otherwise) ;
+          rend : Name = field (fields of the application's answer, read by later blocks as {Name}).
+          A file field takes a document of the folder as { "portia_document_id": "…" }.
+          Prefer it to an Agent when the step is one known action with known fields; an Agent when it needs judgement.
         - Prévenir: tells a person. qui ; message : « … »
         - Attendre: pendant : 3 jours
         - Jalon: a marker, nothing to do.
@@ -82,9 +89,12 @@ final class ProcessSheet
     }
 
     /** @param list<string> $agents the names of the Agents that already work alone here */
-    public static function guide(array $agents): string
+    /** @param list<string> $apps the applications whoever writes it connected, for the Action blocks */
+    public static function guide(array $agents, array $apps = []): string
     {
         $names = $agents === [] ? '- none yet' : implode("\n", array_map(static fn (string $name): string => '- ' . $name, $agents));
+        $connected = $apps === [] ? '- none yet' : implode("
+", array_map(static fn (string $name): string => '- ' . $name, $apps));
 
         return <<<GUIDE
 How to write the sheet, then call process_sheet again with the whole of it each time it changes:
@@ -106,6 +116,9 @@ at most two rounds. Never say it is made: the person makes it from the card.
 
 Agents that already work alone here:
 {$names}
+
+Applications connected, for Action blocks (a wrong action or field name comes back with the right ones):
+{$connected}
 
 GUIDE . self::TAGS;
     }
@@ -144,7 +157,11 @@ GUIDE . self::TAGS;
                 'label' => (string) ($step['label'] ?? ''),
                 // « @lanceur » as people say it, not as the tag writes it.
                 'who' => in_array(ProcessTags::plain($who), ['lanceur', 'launcher', 'celui qui lance', 'whoever launches'], true) ? __('Whoever launches it') : $who,
-            ];
+            ] + (($step['type'] ?? '') === 'action' ? [
+                'tool' => (array) ($step['tool'] ?? []), 'with' => (array) ($step['with'] ?? []), 'approve' => !empty($step['approve']),
+                // The tag as written, so that the pane's menus rewrite it in the text.
+                'tag' => (string) ($step['tag'] ?? ''),
+            ] : []);
         }
 
         return [
@@ -330,6 +347,7 @@ GUIDE . self::TAGS;
     {
         return match ($type) {
             'agent' => __('Agent'),
+            'action' => __('Action'),
             'approval' => __('Approval'),
             'client' => __('Awaited answer'),
             'wait' => __('Wait'),

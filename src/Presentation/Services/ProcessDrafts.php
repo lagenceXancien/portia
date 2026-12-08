@@ -23,7 +23,7 @@ class ProcessDrafts
 {
     private const TYPES = [
         'task', 'agent', 'approval', 'client', 'notify', 'wait', 'end', 'todo', 'choice', 'designate', 'race',
-        'together', 'if', 'each', 'meeting', 'document', 'folder', 'milestone', 'ask', 'share',
+        'together', 'if', 'each', 'meeting', 'document', 'folder', 'milestone', 'ask', 'share', 'action',
     ];
     private const WAIT_EVENTS = ['task.completed', 'meeting.transcribed', 'folder.document_added', 'folder.created'];
 
@@ -303,6 +303,11 @@ class ProcessDrafts
                 ),
             ],
             'agent' => $this->agent($step, $label, $agents),
+            // A direct action (08/12): checked against the person's applications when the sheet is read.
+            'action' => [
+                'tool' => (array) ($step['tool'] ?? []), 'arguments' => (array) ($step['with'] ?? []),
+                'approve' => !empty($step['approve']), 'gives' => (array) ($step['gives'] ?? []),
+            ],
             'ask' => [
                 'who' => $this->who($named, $label, $positions, $people),
                 'due_days' => max(0, min(365, (int) ($step['due_days'] ?? 0))),

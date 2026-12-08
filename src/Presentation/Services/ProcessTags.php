@@ -21,6 +21,8 @@ final class ProcessTags
     private const BLOCKS = [
         'tache' => 'task', 'task' => 'task',
         'agent' => 'agent',
+        // A direct action in a connected application (08/12): no Agent, the action as written.
+        'action' => 'action',
         'validation' => 'approval', 'approval' => 'approval', 'approbation' => 'approval',
         'choix' => 'choice', 'choice' => 'choice', 'decision' => 'choice',
         'designer' => 'designate', 'designate' => 'designate', 'assign' => 'designate',
@@ -71,6 +73,10 @@ final class ProcessTags
         'quand' => 'when', "s'ouvre quand" => 'when', 'when' => 'when', 'opens when' => 'when',
         'questions' => 'questions',
         // What an Agent hands to the blocks after it (verrou 2, 07/12): « rend : Statut (Gagné / Perdu), Montant ».
+        // The direct action (08/12): « outil : Outlook / OUTLOOK_CREATE_DRAFT ; avec : subject = « Devis {Nom} » ».
+        'outil' => 'tool', 'logiciel' => 'tool', 'tool' => 'tool',
+        'avec' => 'with', 'with' => 'with',
+        'accord' => 'approve', 'demander l\'accord' => 'approve', 'approval' => 'approve', 'ask approval' => 'approve',
         'rend' => 'gives', 'rendre' => 'gives', 'gives' => 'gives', 'returns' => 'gives',
         'modele' => 'template', 'template' => 'template', 'depuis le modele' => 'template',
         'sous-dossiers' => 'subfolders', 'sous dossiers' => 'subfolders', 'subfolders' => 'subfolders',
@@ -105,7 +111,7 @@ final class ProcessTags
     private const REF = '[\p{L}\p{N}_-]+';
     private const SETTING = '/^([^:«]{1,40}?)\s*:\s*(.*)$/su';
     /** Settings planned for later lots: read as settings, noted, left out. */
-    private const LATER_KEYS = ['avec', 'joindre', 'sur'];
+    private const LATER_KEYS = ['joindre', 'sur'];
     private const ARROW = '(?:→|->)';
     /** How « Si » compares (07/11), as written, to how it is kept. */
     private const OPERATORS = [
@@ -611,6 +617,10 @@ final class ProcessTags
             // (« Head of Growth and Strategy », 11/11).
             preg_split('/,|\s(?:et|and)\s+(?=@)/u', $value) ?: [],
         )));
+        // The settings of an Action (08/12) mean nothing elsewhere: said, left out, as before.
+        if (in_array($key, ['tool', 'with', 'approve'], true) && ($step['type'] ?? '') !== 'action') {
+            $key = null;
+        }
         switch ($key) {
             case 'who':
                 // Several names (06/11): for an approval of a given type, checked once the tag is read.
@@ -689,7 +699,19 @@ final class ProcessTags
                 $step['questions'] = self::questions($value);
                 break;
             case 'gives':
-                $step['gives'] = self::questions($value);
+                // An action hands on fields of its answer (08/12): « rend : Id du brouillon = id ».
+                $step['gives'] = ($step['type'] ?? '') === 'action' ? self::fields($value, ',') : self::questions($value);
+                break;
+            case 'tool':
+                // « Outlook / OUTLOOK_CREATE_DRAFT » (08/12): the application, then its action.
+                [$app, $action] = array_pad(array_map('trim', preg_split('#\s*[/›>]\s*#u', $value, 2) ?: []), 2, '');
+                $step['tool'] = ['app' => $app, 'action' => $action];
+                break;
+            case 'with':
+                $step['with'] = array_column(self::fields($value, '|'), 'path', 'label');
+                break;
+            case 'approve':
+                $step['approve'] = !preg_match('/^(non|no)\b/u', self::plain($value));
                 break;
             case 'subfolders':
                 $step['subfolders'] = array_values(array_filter(array_map('trim', explode(',', $value))));
@@ -796,6 +818,25 @@ final class ProcessTags
      *
      * @return list<array{label: string, type: string}>
      */
+    /**
+     * `name = value` pairs (08/12), parted by `$by` outside « quoted text »: an action's fields, or what it hands on.
+     *
+     * @return list<array{label:string,path:string}>
+     */
+    private static function fields(string $value, string $by): array
+    {
+        $kept = [];
+        foreach (preg_split('/' . preg_quote($by, '/') . '(?![^«]*»)/u', $value) ?: [] as $pair) {
+            [$name, $written] = array_pad(explode('=', $pair, 2), 2, null);
+            $name = trim((string) $name, " \t\n{}");
+            if ($name !== '') {
+                $kept[] = ['label' => $name, 'path' => self::unquote(trim($written ?? $name))];
+            }
+        }
+
+        return $kept;
+    }
+
     private static function questions(string $value): array
     {
         $questions = [];
