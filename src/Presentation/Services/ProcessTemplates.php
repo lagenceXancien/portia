@@ -82,6 +82,8 @@ class ProcessTemplates
     public const DESIGNATE = 'designate';
     private const MAX_CANDIDATES = 12;
     public const APPROVAL_MODES = ['one', 'chain', 'all', 'first'];
+    /** How a step given to a position assigns among its holders: everyone (default), or one balanced holder. */
+    public const ASSIGN_MODES = ['all', 'one'];
     private const MAX_NODES = 60;
     /**
      * Never published (lot 5 of the redesign, 09/11/2026): kept as a draft only, out of the folders and of
@@ -570,6 +572,9 @@ class ProcessTemplates
                 static fn (mixed $who): array => self::who($who, $label),
                 array_slice((array) $config['forbidden'], 0, self::MAX_CANDIDATES),
             ), SORT_REGULAR));
+        }
+        if (in_array($type, self::ANSWERED, true) && in_array($config['assign'] ?? null, self::ASSIGN_MODES, true)) {
+            $kept['assign'] = $config['assign'];
         }
 
         return $kept;

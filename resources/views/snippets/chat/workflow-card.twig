@@ -51,6 +51,26 @@
 					<template x-if="item.node.type === 'client' && item.step?.answer?.note">
 						<p class="text-xs ps-8 text-content-dimmed" x-text="`« ${item.step.answer.note} »`"></p>
 					</template>
+					{# Reassign an already-assigned active step directly from the workflow card. #}
+					<template x-if="item.step?.status === 'active' && canReassign(run, item)">
+						<div class="flex flex-col gap-2 ps-8 pt-1">
+							<button type="button" class="self-start text-xs text-content-dimmed hover:text-content inline-flex items-center gap-1"
+								:disabled="busy" @click="startReassign(run, item.node.id)" data-testid="workflow-step-reassign">
+								<i class="ti ti-user-share"></i>{{ p__('button', 'Reassign') }}
+							</button>
+							<template x-if="reassigning === `${run.id}:${item.node.id}`">
+								<div class="flex flex-wrap gap-2 items-center">
+									<select class="input input-sm grow min-w-44" x-model="reassignTo" aria-label="{{ p__('label', 'Reassign to')|e('html_attr') }}" data-testid="workflow-step-reassign-select">
+										<option value="">{{ __('Choose another person…') }}</option>
+										<template x-for="person in candidates" :key="person.id">
+											<option :value="person.id" x-text="person.name || person.email"></option>
+										</template>
+									</select>
+									<button type="button" class="button button-xs" :disabled="busy || !reassignTo" @click="reassignStep(run, item.node.id)" data-testid="workflow-step-reassign-confirm">{{ p__('button', 'Confirm') }}</button>
+								</div>
+							</template>
+						</div>
+					</template>
 					{# Steps to come, for whoever may work in the project: shown on hover, or kept open while being written. #}
 					<template x-if="!isPast(run) && !item.step">
 						<div class="text-xs opacity-0 group-hover/step:opacity-100 focus-within:opacity-100 transition-opacity" :class="adding && adding.node === item.node.id ? 'opacity-100' : ''">

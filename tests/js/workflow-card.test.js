@@ -85,4 +85,42 @@ describe('the workflow card of the Chat (lot 11.1 of « Projets »)', () => {
     expect(card.stateLabel({ node: { id: 'q', type: 'client', config: { from: 'l’assureur' } }, step })).toContain('l’assureur');
     expect(card.stateLabel({ node: { id: 'q', type: 'client', config: {} }, step })).toContain('Waiting for an answer');
   });
+
+  it('surfaces missing project access alerts, allows sharing or reassigning, and lets any holder in assignees act', async () => {
+    const shared = {
+      ...run,
+      steps: {
+        brief: { status: 'active', task_id: 't1', assignee: 'koffi', assignees: ['koffi', 'aminata'], missing_access: [{ id: 'fatou', name: 'Fatou' }] },
+        check: { status: 'active', task_id: 't2', assignee: 'koffi', assignees: ['koffi', 'aminata'] },
+      },
+      nodes: [
+        { id: 'start', type: 'start' },
+        { id: 'brief', type: 'task', label: 'Qualifier' },
+        { id: 'check', type: 'designate', label: 'Désigner', config: {} },
+        { id: 'end', type: 'end' },
+      ],
+    };
+    mocks.get.mockReset().mockResolvedValue({ data: { runs: [shared], me: 'me', processes: [] } });
+    mocks.post.mockReset().mockResolvedValue({ data: {} });
+    const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) });
+    await card.load();
+
+    const items = card.steps(card.run);
+    const brief = items.find((item) => item.node.id === 'brief');
+    const check = items.find((item) => item.node.id === 'check');
+    expect(card.actionable(brief)).toBe(true);
+    expect(card.canReassign(card.run, brief)).toBe(true);
+    expect(card.reason('no_folder_access')).toContain('cannot see this project');
+
+    await card.grantStepAccess(card.run, brief);
+    expect(mocks.post).toHaveBeenCalledWith('/processes/runs/run-1/grant', { node: 'brief', user_ids: ['fatou'] }, { errorHandler: false });
+
+    card.reassignTo = 'aminata';
+    await card.reassignStep(card.run, 'brief');
+    expect(mocks.post).toHaveBeenCalledWith('/processes/runs/run-1/reassign', { node: 'brief', person: 'aminata' }, { errorHandler: false });
+
+    // Second holder in assignees can answer designate steps.
+    card.me = 'aminata';
+    expect(card.canDesignate(card.run, check)).toBe(true);
+  });
 });

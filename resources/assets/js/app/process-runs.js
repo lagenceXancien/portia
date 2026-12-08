@@ -71,6 +71,10 @@ export const folderProcesses = (folderId) => ({
   loading: true,
   busy: false,
   reasons: {},
+  candidates: [],
+  candidatesLoaded: false,
+  reassigning: null,
+  reassignTo: '',
 
   init() {
     this.load();
@@ -257,9 +261,71 @@ export const folderProcesses = (folderId) => ({
     return run.launcher_id === this.me && !(item.step?.forbidden || []).includes(this.me);
   },
 
+  async loadCandidates(run = null) {
+    const targetFolder = run?.task_folder_id || run?.folder_id || folderId;
+    if (!targetFolder || (this.candidatesLoaded && this.candidatesFolder === targetFolder)) return;
+    this.candidatesFolder = targetFolder;
+    this.candidatesLoaded = true;
+    try {
+      const response = await api.get(`/work-folders/${targetFolder}/tasks/assignees`, {}, { errorHandler: false });
+      this.candidates = response.data.data || [];
+    } catch {
+      this.candidatesLoaded = false;
+    }
+  },
+
+  canReassign(run, item) {
+    if (!run || !['active', 'blocked'].includes(run.status)) return false;
+    if (item.step?.status === 'active') return Boolean(this.stepTask(item));
+    return item.step?.status === 'blocked' && ['no_folder_access', 'no_one', 'forbidden'].includes(item.step?.reason);
+  },
+
+  startReassign(run, nodeId) {
+    const key = `${run.id}:${nodeId}`;
+    this.reassigning = this.reassigning === key ? null : key;
+    this.reassignTo = '';
+    if (this.reassigning) this.loadCandidates(run);
+  },
+
+  async reassignStep(run, nodeId) {
+    if (this.busy || !this.reassignTo) return;
+    this.busy = true;
+    try {
+      await api.post(`/processes/runs/${run.id}/reassign`, { node: nodeId, person: this.reassignTo }, { errorHandler: false });
+      toast.success(__('Step reassigned.'));
+      this.reassigning = null;
+      this.reassignTo = '';
+      await this.load();
+    } catch (error) {
+      toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+    } finally {
+      this.busy = false;
+    }
+  },
+
+  async grantStepAccess(run, item) {
+    if (this.busy) return;
+    const ids = (item.step?.missing_access || []).map((person) => person.id).filter(Boolean);
+    this.busy = true;
+    try {
+      await api.post(`/processes/runs/${run.id}/grant`, { node: item.node.id, user_ids: ids }, { errorHandler: false });
+      toast.success(__('Project shared. The process goes on.'));
+      await this.load();
+    } catch (error) {
+      toast.error(error?.response?.data?.message || __('The request didn’t go through. Your input has been kept: you can try again.'));
+    } finally {
+      this.busy = false;
+    }
+  },
+
+  missingNames(item) {
+    return (item.step?.missing_access || []).map((person) => person.name).filter(Boolean).join(', ');
+  },
+
   canChoose(run, item) {
+    const waits = item.step?.assignees ? item.step.assignees.includes(this.me) : item.step?.assignee === this.me;
     return run.status === 'active' && item.node.type === 'choice' && item.step?.status === 'active'
-      && (item.step.assignee === this.me || this.stands(run, item));
+      && (waits || this.stands(run, item));
   },
 
   /** One of the named answers of a choice (05/11): the process follows that answer's arrow. */
@@ -277,13 +343,15 @@ export const folderProcesses = (folderId) => ({
   },
 
   canDesignate(run, item) {
+    const waits = item.step?.assignees ? item.step.assignees.includes(this.me) : item.step?.assignee === this.me;
     return run.status === 'active' && item.node.type === 'designate' && item.step?.status === 'active'
-      && (item.step.assignee === this.me || this.stands(run, item));
+      && (waits || this.stands(run, item));
   },
 
   canShare(run, item) {
+    const waits = item.step?.assignees ? item.step.assignees.includes(this.me) : item.step?.assignee === this.me;
     return run.status === 'active' && item.node.type === 'share' && item.step?.status === 'active' && !item.step.shared
-      && (item.step.assignee === this.me || this.stands(run, item));
+      && (waits || this.stands(run, item));
   },
 
   /** The tasks a « Share out » step hands out (11/11): the process goes on once all of them are done. */
@@ -405,6 +473,7 @@ export const folderProcesses = (folderId) => ({
   reason(code) {
     return {
       no_one: __('No one can take this step: nobody holds the position, or the person cannot see the folder.'),
+      no_folder_access: __('The person for this step cannot see this project. Share the project with them or reassign the step.'),
       forbidden: __('Everyone who could take this step is forbidden from it.'),
       agent_failed: __('The Agent could not finish. Look at its work in Agents, then try the step again or skip it.'),
       agent_unavailable: __('Agents are not available in this workspace.'),
@@ -489,6 +558,7 @@ export const workflowCard = (part) => {
       // A stopped step (verrou 6, 08/12): tried again or skipped from here, or the only way out was to cancel.
       if (run?.status === 'blocked' && item.step?.status === 'blocked') return true;
       if (!run || run.status !== 'active' || item.step?.status !== 'active') return false;
+      if ((item.step?.missing_access || []).length > 0 && run.launcher_id === this.me) return true;
       const theirs = this.mine(item) || this.stands(run, item);
       return this.canChoose(run, item) || this.canShare(run, item) || this.canDesignate(run, item) || this.canAnswer(run, item)
         || (item.node.type === 'ask' && theirs)

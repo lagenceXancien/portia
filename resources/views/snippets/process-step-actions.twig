@@ -77,11 +77,52 @@
 		</div>
 	</div>
 </template>
-{# A stopped step (verrou 6, 08/12): tried again, or passed so the process goes on. #}
+{# Missing project access alert: holder exists in workspace but cannot see this folder. #}
+<template x-if="(item.step?.missing_access || []).length > 0">
+	<div class="flex flex-col gap-2 p-3 rounded-xl border border-line bg-intermediate {{ pad }}" data-testid="process-step-access-alert">
+		<p class="text-xs text-content" x-text="`{{ __(':names cannot see this project. Share the project or reassign the step.')|e('js') }}`.replace(':names', missingNames(item))"></p>
+		<div class="flex flex-wrap gap-2 items-center">
+			<button type="button" class="button button-sm" :disabled="busy" @click="grantStepAccess(run, item)" data-testid="process-step-grant">
+				<i class="ti ti-share"></i>{{ p__('button', 'Share project') }}
+			</button>
+			<button type="button" class="button button-sm button-outline bg-main" :disabled="busy" @click="startReassign(run, item.node.id)" data-testid="process-step-reassign-toggle">
+				<i class="ti ti-user-share"></i>{{ p__('button', 'Reassign') }}
+			</button>
+		</div>
+		<template x-if="reassigning === `${run.id}:${item.node.id}`">
+			<div class="flex flex-wrap gap-2 items-center pt-1">
+				<select class="input input-sm bg-main grow min-w-44" x-model="reassignTo" aria-label="{{ p__('label', 'Reassign to')|e('html_attr') }}" data-testid="process-step-reassign-select">
+					<option value="">{{ __('Choose another person…') }}</option>
+					<template x-for="person in candidates" :key="person.id">
+						<option :value="person.id" x-text="person.name || person.email"></option>
+					</template>
+				</select>
+				<button type="button" class="button button-sm" :disabled="busy || !reassignTo" @click="reassignStep(run, item.node.id)" data-testid="process-step-reassign-confirm">{{ p__('button', 'Confirm') }}</button>
+			</div>
+		</template>
+	</div>
+</template>
+{# A stopped step (verrou 6, 08/12): tried again, reassigned, or passed so the process goes on. #}
 <template x-if="run.status === 'blocked' && item.step?.status === 'blocked'">
-	<div class="flex flex-wrap gap-2 items-center {{ pad }}">
-		<button type="button" class="button button-sm" :disabled="busy" @click="adapt(run, item.node.id, 'retry')"><i class="ti ti-refresh"></i>{{ p__('button', 'Try again') }}</button>
-		<button type="button" class="button button-sm button-outline" :disabled="busy" @click="adapt(run, item.node.id, 'pass')">{{ p__('button', 'Skip this step') }}</button>
+	<div class="flex flex-col gap-2 {{ pad }}">
+		<div class="flex flex-wrap gap-2 items-center">
+			<button type="button" class="button button-sm" :disabled="busy" @click="adapt(run, item.node.id, 'retry')"><i class="ti ti-refresh"></i>{{ p__('button', 'Try again') }}</button>
+			<template x-if="canReassign(run, item) && !(item.step?.missing_access || []).length">
+				<button type="button" class="button button-sm button-outline" :disabled="busy" @click="startReassign(run, item.node.id)" data-testid="process-step-reassign-toggle"><i class="ti ti-user-share"></i>{{ p__('button', 'Reassign') }}</button>
+			</template>
+			<button type="button" class="button button-sm button-outline" :disabled="busy" @click="adapt(run, item.node.id, 'pass')">{{ p__('button', 'Skip this step') }}</button>
+		</div>
+		<template x-if="!(item.step?.missing_access || []).length && reassigning === `${run.id}:${item.node.id}`">
+			<div class="flex flex-wrap gap-2 items-center">
+				<select class="input input-sm grow min-w-44" x-model="reassignTo" aria-label="{{ p__('label', 'Reassign to')|e('html_attr') }}" data-testid="process-step-reassign-select">
+					<option value="">{{ __('Choose another person…') }}</option>
+					<template x-for="person in candidates" :key="person.id">
+						<option :value="person.id" x-text="person.name || person.email"></option>
+					</template>
+				</select>
+				<button type="button" class="button button-sm" :disabled="busy || !reassignTo" @click="reassignStep(run, item.node.id)" data-testid="process-step-reassign-confirm">{{ p__('button', 'Confirm') }}</button>
+			</div>
+		</template>
 	</div>
 </template>
 {# Optional and on-demand steps (08/11). #}

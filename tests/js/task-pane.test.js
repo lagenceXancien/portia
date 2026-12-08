@@ -150,6 +150,8 @@ describe('waitsForAnswer (17/11)', () => {
     it('keeps a decision, an open Agent question and an open Agent task from being ticked', async () => {
         const { waitsForAnswer } = await import('../../resources/assets/js/app/task-pane.js');
         expect(waitsForAnswer({ status: 'todo', metadata: { process_run: 'r', process_kind: 'choice' } })).toBe(true);
+        expect(waitsForAnswer({ status: 'todo', metadata: { process_run: 'r', process_kind: 'access' } })).toBe(true);
+        expect(isDecision({ status: 'todo', metadata: { process_run: 'r', process_kind: 'access' } })).toBe(true);
         expect(waitsForAnswer({ status: 'done', metadata: { process_run: 'r', process_kind: 'approval' } })).toBe(true);
         expect(waitsForAnswer({ status: 'todo', metadata: { agent_question: { fingerprint: 'f' } } })).toBe(true);
         expect(waitsForAnswer({ status: 'done', metadata: { agent_question: { fingerprint: 'f' } } })).toBe(false);

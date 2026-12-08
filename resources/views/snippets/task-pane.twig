@@ -139,6 +139,29 @@
 							</template>
 						</div>
 					</template>
+
+					<template x-if="kind() === 'access'">
+						<div class="flex flex-col gap-3" data-testid="task-pane-access">
+							<p class="text-sm" x-text="`{{ __(':names cannot see this project. Share the project or reassign the step.')|e('js') }}`.replace(':names', missingAccessNames())"></p>
+							<div class="flex flex-wrap gap-2">
+								<button type="button" class="button button-sm" :disabled="busy" @click.stop="grantTaskAccess()" data-testid="task-pane-grant-access">
+									<i class="ti ti-share"></i>{{ p__('button', 'Share project') }}
+								</button>
+							</div>
+							<div class="flex flex-wrap gap-2 items-center pt-2 border-t border-line-dimmed">
+								<label class="sr-only" for="task-pane-reassign-person">{{ p__('label', 'Reassign to') }}</label>
+								<select id="task-pane-reassign-person" class="input input-sm bg-main grow min-w-40" x-model="reassignPerson" data-testid="task-pane-reassign-select">
+									<option value="">{{ __('Choose another person…') }}</option>
+									<template x-for="person in accessCandidates()" :key="person.id">
+										<option :value="person.id" x-text="person.name || person.email"></option>
+									</template>
+								</select>
+								<button type="button" class="button button-sm button-outline bg-main" :disabled="busy || !reassignPerson" @click.stop="reassignTaskStep()" data-testid="task-pane-reassign-submit">
+									{{ p__('button', 'Reassign') }}
+								</button>
+							</div>
+						</div>
+					</template>
 				</div>
 			</template>
 

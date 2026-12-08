@@ -236,6 +236,9 @@ class ProcessDrafts
         if (!empty($step['forbidden'])) {
             $kept['forbidden'] = array_map($who, array_slice((array) $step['forbidden'], 0, 12));
         }
+        if (in_array($step['assign'] ?? null, ProcessTemplates::ASSIGN_MODES, true)) {
+            $kept['assign'] = $step['assign'];
+        }
         if (in_array($type, ['notify', 'task', 'choice', 'designate', 'meeting', 'document', 'present'], true) && !empty($step['others'])) {
             $kept['others'] = array_map($who, array_slice((array) $step['others'], 0, 11));
         }

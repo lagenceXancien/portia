@@ -35,6 +35,8 @@ export function words() {
         among: p__('process-tag', 'among'),
         becomes: p__('process-tag', 'becomes'),
         type: p__('process-tag', 'type'),
+        assign: p__('process-tag', 'assign'),
+        assignModes: { all: p__('process-tag', 'everyone'), one: p__('process-tag', 'one person') },
         modes: { chain: p__('process-tag', 'in turn'), all: p__('process-tag', 'everyone'), first: p__('process-tag', 'first') },
         launcher: p__('process-tag', 'launcher'),
         remind: p__('process-tag', 'reminder'),
@@ -186,6 +188,7 @@ export function toText(process, choices, agents) {
             const others = several || node.type !== 'approval' ? config.others || [] : [];
             parts.push(`${w.who} : ${[config.who, ...others].map(named).join(', ')}`);
         }
+        if (config.assign && w.assignModes[config.assign]) parts.push(`${w.assign} : ${w.assignModes[config.assign]}`);
         if (node.type === 'share' && (config.among || []).length) parts.push(`${w.among} : ${config.among.map(named).join(', ')}`);
         if (node.type === 'designate') {
             parts.push(`${w.among} : ${(config.among || []).map(named).join(', ')}`);

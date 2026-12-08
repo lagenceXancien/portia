@@ -54300,3 +54300,71 @@ msgstr "Un formulaire ou un autre outil le lance ici. Une nouvelle clé remplace
 msgctxt "button"
 msgid "New key"
 msgstr "Nouvelle clé"
+
+msgid "“:value” is not a known position assignment: all holders will receive the step."
+msgstr "« :value » n’est pas une règle d’attribution connue : tous les titulaires du poste recevront l’étape."
+
+msgid "Project access cannot be updated here."
+msgstr "L’accès au projet ne peut pas être modifié ici."
+
+msgid "You cannot share this project. Ask its owner to share it, or reassign the step."
+msgstr "Vous ne pouvez pas partager ce projet. Demandez à son propriétaire de le partager, ou confiez l’étape à quelqu’un d’autre."
+
+msgid "Choose a person to reassign this step to."
+msgstr "Choisissez une personne à qui confier cette étape."
+
+msgid ":names cannot see “:folder” for “:step”"
+msgstr ":names n’a pas accès à « :folder » pour « :step »"
+
+msgid "Share the project with :names or reassign “:step” to someone else."
+msgstr "Partagez le projet avec :names ou confiez « :step » à quelqu’un d’autre."
+
+msgid ":names cannot see “:folder” for “:step” in “:process”. Share the project or reassign the step."
+msgstr ":names n’a pas accès à « :folder » pour « :step » dans « :process ». Partagez le projet ou confiez l’étape à quelqu’un d’autre."
+
+msgid "This step can no longer be updated."
+msgstr "Cette étape ne peut plus être mise à jour."
+
+msgid "Nobody needs project access for this step."
+msgstr "Personne n’a besoin d’accès au projet pour cette étape."
+
+msgid "This step can no longer be reassigned."
+msgstr "Cette étape ne peut plus être confiée à quelqu’un d’autre."
+
+msgid "This person is forbidden from this step."
+msgstr "Cette personne n’est pas autorisée pour cette étape."
+
+msgid "Project shared. The process goes on."
+msgstr "Projet partagé. Le processus continue."
+
+msgid "Step reassigned."
+msgstr "Étape confiée à la personne choisie."
+
+msgid ":names cannot see this project. Share the project or reassign the step."
+msgstr ":names n’a pas accès à ce projet. Partagez le projet ou confiez l’étape à quelqu’un d’autre."
+
+msgid "The person for this step cannot see this project. Share the project with them or reassign the step."
+msgstr "Le titulaire de cette étape n’a pas accès à ce projet. Partagez-lui le projet ou confiez l’étape à quelqu’un d’autre."
+
+msgid "Choose another person…"
+msgstr "Choisir une autre personne…"
+
+msgctxt "button"
+msgid "Share project"
+msgstr "Partager le projet"
+
+msgctxt "button"
+msgid "Reassign"
+msgstr "Confier à quelqu’un d’autre"
+
+msgctxt "label"
+msgid "Reassign to"
+msgstr "Confier à"
+
+msgctxt "process-tag"
+msgid "assign"
+msgstr "attribution"
+
+msgctxt "process-tag"
+msgid "one person"
+msgstr "un seul"
