@@ -314,6 +314,7 @@ class ProcessDrafts
                 'questions' => (array) ($step['questions'] ?? []),
             ],
             'folder' => [
+                'name' => mb_substr(trim((string) ($step['name'] ?? '')), 0, 120),
                 'subfolders' => array_slice(array_map('strval', (array) ($step['subfolders'] ?? [])), 0, 12),
                 'team' => (string) ($step['team'] ?? ''),
             ],
@@ -651,7 +652,7 @@ class ProcessDrafts
               positions or people to pick from) and "becomes" (a role name; later steps may use it as "position").
             - "meeting": a person holds a meeting; it goes on once its transcript is in the folder. Add "position".
             - "document": a person puts a document in the folder; it goes on once it is there. Add "position".
-            - "folder": acts on the folder. Add "subfolders" (names to create) and "team" (a team to put it in, or "").
+            - "folder": acts on the folder. Add "name" (a folder to open for this run, e.g. "{Client name}", or ""), "subfolders" (names to create) and "team" (a team to put it in, or "").
             - "ask": a person answers "questions" on the way (list of {"label","type":"text"|"yesno"}); later blocks use them like those of the start. Add "position".
             - "milestone": a marker such as « Interviews over »; nothing to do.
             A working block may add "when": one of the events above, to open only once it comes in the folder.

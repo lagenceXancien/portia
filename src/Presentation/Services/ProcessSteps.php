@@ -148,19 +148,20 @@ class ProcessSteps
             if ($answer['type'] === 'date' && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $value, $day)) {
                 $value = $day[3] . '/' . $day[2] . '/' . $day[1];
             }
-            $values[ProcessTags::plain((string) $answer['label'])] = $value;
+            $values[ProcessTags::key((string) $answer['label'])] = $value;
         }
         if ($values === []) {
             return $node;
         }
         $fill = static fn (string $text): string => (string) preg_replace_callback(
             '/\{([^{}\n]{1,60})\}/u',
-            static fn (array $match): string => $values[ProcessTags::plain(trim($match[1]))] ?? $match[0],
+            static fn (array $match): string => $values[ProcessTags::key($match[1])] ?? $match[0],
             $text,
         );
         $node['label'] = $fill((string) $node['label']);
         // « ranger dans : {Équipe} » (11/11): the team is an answer, chosen while the process runs.
-        foreach (['message', 'prompt', 'team'] as $key) {
+        // « nom : {Nom du prospect} » (08/12): the folder a run opens is named by an answer.
+        foreach (['message', 'prompt', 'team', 'name'] as $key) {
             if (is_string($node['config'][$key] ?? null)) {
                 $node['config'][$key] = $fill($node['config'][$key]);
             }
@@ -184,7 +185,7 @@ class ProcessSteps
     {
         $given = '';
         foreach ($answers as $answer) {
-            if (ProcessTags::plain((string) $answer['label']) === ProcessTags::plain((string) $config['question'])) {
+            if (ProcessTags::key((string) $answer['label']) === ProcessTags::key((string) $config['question'])) {
                 $given = (string) $answer['value'];
             }
         }
@@ -488,8 +489,12 @@ class ProcessSteps
         if (empty($node['config']['approve']) && !$found['asks']) {
             return $this->ran($node, $arguments, $folder, $launcher);
         }
-        $asked = ['type' => 'approval', 'label' => __('Allow: :label (:action)', [':label' => $node['label'], ':action' => $found['label']]),
-            'config' => ['who' => ['type' => 'launcher', 'id' => null], 'mode' => 'one', 'others' => [], 'due_days' => 0, 'action' => true]] + $node;
+        // The application by its name only (08/12): « OUTLOOK_CREATE_DRAFT » said nothing to the person asked.
+        $app = explode(' · ', (string) $found['label'])[0];
+        $asked = ['type' => 'approval', 'label' => __('Allow: :label (:action)', [':label' => $node['label'], ':action' => $app]),
+            'config' => ['who' => ['type' => 'launcher', 'id' => null], 'mode' => 'one', 'others' => [], 'due_days' => 0, 'action' => true,
+                'message' => implode("
+", self::actionDetails($arguments))]] + $node;
 
         return $this->task($run, $asked, $folder, $launcher) + ['arguments' => $arguments];
     }
@@ -688,6 +693,10 @@ class ProcessSteps
         $document->setWorkFolder($folder);
         $task = new WorkFolderTaskEntity($folder, $title, $document, $launcher);
         // The message to send (11/11) is the task's note: read, copied, changed in its card.
+        // An approved action (08/12) shows what it will send, so that nobody approves it blind.
+        if (($node['config']['action'] ?? false) === true && ($node['config']['message'] ?? '') !== '') {
+            $task->setDescription((string) $node['config']['message']);
+        }
         if ($node['type'] === 'task' && ($node['config']['message'] ?? '') !== '') {
             $task->setDescription((string) $node['config']['message']);
         }

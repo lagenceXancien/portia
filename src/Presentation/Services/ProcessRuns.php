@@ -121,7 +121,7 @@ class ProcessRuns
         // step, closed it as done, and the launch's own save then failed. The run is held while it starts.
         $lease = $this->store->claim($run['id'], 120);
         try {
-            return $this->advance($this->activate($run, (string) $start, $folder, $taskFolder, $launcher));
+            return $this->move($this->activate($run, (string) $start, $folder, $taskFolder, $launcher));
         } finally {
             if ($lease !== null) {
                 $this->store->release($run['id'], $lease);
@@ -346,8 +346,47 @@ class ProcessRuns
         if ($run['status'] !== 'active' || ($run['payload']['steps'] ?? []) === []) {
             return $run;
         }
+        // Seen on the recette (08/12): an approval and the minute's pass moved one run together, and the approved
+        // Outlook draft was made twice. One mover at a time; a run saved since it was read is refused, as its
+        // save would be, but before any block acts again.
+        $lease = $this->hold($run['id']);
+        try {
+            if ((int) $this->store->get($run['id'])['revision'] !== (int) $run['revision']) {
+                throw new \AgentWork\Domain\MissionException('concurrent_update_retry');
+            }
+
+            return $this->move($run);
+        } finally {
+            $this->store->release($run['id'], $lease);
+        }
+    }
+
+    private function hold(string $runId): string
+    {
+        // ponytail: waits 5 s at most for the other mover; one still busy (an Agent starting) makes this one retry.
+        for ($try = 0; $try < 20; ++$try) {
+            $lease = $this->store->claim($runId, 300);
+            if ($lease !== null) {
+                return $lease;
+            }
+            usleep(250_000);
+        }
+
+        throw new \AgentWork\Domain\MissionException('concurrent_update_retry');
+    }
+
+    /** What advance does, for whoever already holds the run (its launch). */
+    private function move(array $run): array
+    {
+        if ($run['status'] !== 'active' || ($run['payload']['steps'] ?? []) === []) {
+            return $run;
+        }
         [$folder, $taskFolder, $launcher] = $this->context($run);
         for ($round = 0; $round < 50; ++$round) {
+            // A folder opened by the last round (08/12): what follows works in it.
+            if ($run['payload']['folder_id'] !== (string) $folder->getId()) {
+                [$folder, $taskFolder, $launcher] = $this->context($run);
+            }
             $ended = $this->endedSteps($run, $folder, $taskFolder);
             if ($ended === []) {
                 break;
@@ -820,6 +859,11 @@ class ProcessRuns
             ? $this->steps->start($run, $node, $folder, $launcher)
             : $this->steps->start($run, $node, $taskFolder, $launcher);
         $run['payload']['steps'][$nodeId] += $started;
+        // A « Folder » block that opened a folder (08/12): the run goes on in it, its tasks and Agents with it.
+        if (isset($started['folder_id'])) {
+            $run['payload']['folder_id'] = $started['folder_id'];
+            $run['payload']['task_folder_id'] = $started['folder_id'];
+        }
 
         return $run;
     }

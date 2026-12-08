@@ -182,7 +182,8 @@ final class WorkflowTool implements ToolInterface
     private function stop(string $runId, ?WorkFolderEntity $project, WorkspaceEntity $workspace, UserEntity $user): array
     {
         $run = $this->runs->get($runId, (string) $workspace->getId());
-        if ($project === null || ($run['payload']['folder_id'] ?? '') !== (string) $project->getId()
+        // Where it was launched: a run that opened a folder of its own (08/12) works in it, still under the project.
+        if ($project === null || (string) ($run['parent_id'] ?? $run['payload']['folder_id'] ?? '') !== (string) $project->getId()
             || !$this->may(Permission::WORK_FOLDER_EDIT, $user, $project)) {
             return ['error' => 'This run is not one the person may stop from this conversation.'];
         }

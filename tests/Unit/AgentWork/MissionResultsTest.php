@@ -87,4 +87,22 @@ final class MissionResultsTest extends TestCase
         ], $steps->handedOn($node, ['mission_id' => $mission['id']], $folder));
         self::assertSame([], $steps->handedOn(['type' => 'agent', 'config' => []], ['mission_id' => $mission['id']], $folder));
     }
+
+    /** Recette 08/12: « Devis (document) » given as a sentence; the attachment needs the document deposited. */
+    public function testADocumentResultIsTheDocumentTheAgentDeposited(): void
+    {
+        $id = '01a2565a-256e-71e5-b31e-5da777f35454';
+        $operations = [
+            ['status' => 'done', 'payload' => ['name' => MissionTools::RESULTS, 'result' => ['output' => json_encode(['handed_on' => [
+                'Devis (document)' => 'Devis V1 : 1 055 000 FCFA HT', 'Montant' => '1 055 000',
+            ]])]]],
+            ['status' => 'done', 'payload' => ['name' => 'deposit_deliverable', 'result' => ['output' => json_encode(['deposited' => 'devis.md', 'document_id' => $id])]]],
+        ];
+
+        self::assertSame(['Devis (document)' => $id, 'Montant' => '1 055 000'], MissionTools::resultsOf($operations));
+        // An id given by the Agent stays; with nothing deposited, the words stay.
+        $operations[0]['payload']['result']['output'] = json_encode(['handed_on' => ['Devis (document)' => '01a25600-0000-7000-8000-000000000001']]);
+        self::assertSame(['Devis (document)' => '01a25600-0000-7000-8000-000000000001'], MissionTools::resultsOf($operations));
+        self::assertSame(['Devis (document)' => '01a25600-0000-7000-8000-000000000001'], MissionTools::resultsOf([$operations[0]]));
+    }
 }

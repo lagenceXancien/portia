@@ -50,6 +50,19 @@ final class ProcessFoldersTest extends TestCase
         self::assertSame(['Budget'], $kept['made']);
         self::assertSame([[WorkFolderType::PROJECT, 'Budget']], $made);
 
+        // 08/12: « nom : {Nom du prospect} » opens the prospect's folder, its subfolders made in it.
+        $made = [];
+        $opened = $work->apply(['name' => 'Dupain', 'subfolders' => ['Devis'], 'team' => ''], $client, $owner);
+        self::assertSame([[WorkFolderType::PROJECT, 'Dupain'], [WorkFolderType::PROJECT, 'Devis']], $made);
+        self::assertArrayHasKey('folder_id', $opened);
+        // The same name again: the folder there is used, nothing is made.
+        $made = [];
+        $again = $work->apply(['name' => 'brief', 'subfolders' => [], 'team' => ''], $client, $owner);
+        self::assertSame([], $made);
+        self::assertSame((string) $brief->getId(), $again['folder_id']);
+        // An answer not given leaves the run where it is.
+        self::assertArrayNotHasKey('folder_id', $work->apply(['name' => '{Nom}', 'subfolders' => [], 'team' => ''], $client, $owner));
+
         $this->expectExceptionObject(new RuntimeException('team_missing'));
         $work->apply(['subfolders' => [], 'team' => 'Ventes'], $client, $owner);
     }

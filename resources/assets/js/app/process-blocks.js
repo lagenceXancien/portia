@@ -90,6 +90,7 @@ export function blockTitle(kind) {
         phase: p__('process-block', 'Phase'),
         ask: p__('process-block', 'Ask'),
         agent: p__('process-block', 'Agent'),
+        action: p__('process-block', 'Action'),
         approval: p__('process-block', 'Approval'),
         choice: p__('process-block', 'Choice'),
         designate: p__('process-block', 'Designate'),

@@ -58,7 +58,9 @@ final class ProcessSheet
           si pas de réponse : oui | non | refus | attendre ; si oui → #ref ; si non → #ref ; si refus → #ref
         - Réunion: a person holds a meeting; goes on once its transcript is in the folder. qui ; délai
         - Document: a person puts a document in the folder. qui ; délai ; relance : tous les 3 jours
-        - Dossier: acts on the folder. sous-dossiers : A, B and/or ranger dans : Team name (one is required)
+        - Dossier: acts on the folder. nom : {Question} and/or sous-dossiers : A, B and/or ranger dans : Team name (one is required).
+          « nom » opens a folder of that name in the project, one per launch (a client, a prospect): the subfolders
+          are made in it, and every block after it works there.
         - Action: one action of an application connected by whoever launches, done directly, without an Agent:
           cheaper, quicker, always the same. outil : Application / ACTION_NAME ;
           avec : field = « value » | other_field = « Devis {Question} » (the action's own field names) ;

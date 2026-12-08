@@ -80,6 +80,8 @@ final class ProcessTags
         'rend' => 'gives', 'rendre' => 'gives', 'gives' => 'gives', 'returns' => 'gives',
         'modele' => 'template', 'template' => 'template', 'depuis le modele' => 'template',
         'sous-dossiers' => 'subfolders', 'sous dossiers' => 'subfolders', 'subfolders' => 'subfolders',
+        // The folder a run opens for itself (08/12): « nom : {Nom du prospect} ».
+        'nom' => 'folder_name', 'nom du dossier' => 'folder_name', 'folder name' => 'folder_name', 'name' => 'folder_name',
         'ranger dans' => 'team', 'equipe' => 'team', 'team' => 'team', 'put in' => 'team',
         'compte rendu' => 'report', 'report' => 'report',
         'demarre' => 'starts', 'starts' => 'starts', 'starts when' => 'starts',
@@ -179,6 +181,15 @@ final class ProcessTags
             'ï' => 'i', 'ô' => 'o', 'ö' => 'o', 'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'ç' => 'c', 'œ' => 'oe',
             '’' => "'",
         ]);
+    }
+
+    /**
+     * A question or a result as a {tag} names it (08/12): « Brief (document) » is read as {Brief}. What sits in
+     * brackets at the end only says what kind of answer it is.
+     */
+    public static function key(string $label): string
+    {
+        return self::plain((string) preg_replace('/\s*\([^()]*\)\s*\??$/u', '', trim($label)) ?: $label);
     }
 
     /** « 3 jours », « 2 weeks », « 4 h »: [days, hours], or null when it is not a length of time. */
@@ -438,7 +449,11 @@ final class ProcessTags
             } elseif (preg_match($named, $part, $match)) {
                 $branches[] = [$match[1], $match[2] ?? ''];
             } elseif (preg_match(self::SETTING, $part, $match)) {
-                $todo ??= self::setting($step, $match[1], self::unquote($match[2]), $title, $read);
+                // « message : « … » → #fin » (08/12): the arrow ends the block, it is no part of the message.
+                if (preg_match('/^(.*?)\s*' . self::ARROW . '\s*#(' . self::REF . ')$/su', $match[2], $end)) {
+                    [$match[2], $step['then']] = [$end[1], $end[2]];
+                }
+                $todo ??=self::setting($step, $match[1], self::unquote($match[2]), $title, $read);
             } else {
                 self::warn($read, __('“:part” in “:tag” was not understood: left out.', [
                     ':part' => $part, ':tag' => $title,
@@ -712,6 +727,9 @@ final class ProcessTags
                 break;
             case 'approve':
                 $step['approve'] = !preg_match('/^(non|no)\b/u', self::plain($value));
+                break;
+            case 'folder_name':
+                $step['name'] = mb_substr(trim($value), 0, 120);
                 break;
             case 'subfolders':
                 $step['subfolders'] = array_values(array_filter(array_map('trim', explode(',', $value))));

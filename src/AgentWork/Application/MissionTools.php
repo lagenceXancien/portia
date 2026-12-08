@@ -557,11 +557,23 @@ final class MissionTools implements MissionToolRegistryInterface
     public static function resultsOf(iterable $operations): array
     {
         $kept = [];
+        $deposited = null;
         foreach ($operations as $operation) {
-            if (($operation['payload']['name'] ?? '') !== self::RESULTS || $operation['status'] !== 'done') { continue; }
+            if ($operation['status'] !== 'done') { continue; }
             $output = json_decode((string) ($operation['payload']['result']['output'] ?? ''), true);
+            // The document the Agent deposited last (08/12), for a result that is a document.
+            $deposited ??= is_string($output['document_id'] ?? null) ? $output['document_id'] : null;
+            if (($operation['payload']['name'] ?? '') !== self::RESULTS) { continue; }
             // Newest first (the store's order): a value given again wins over the one before.
             $kept += (array) ($output['handed_on'] ?? []);
+        }
+        // « Devis (document) » (recette 08/12): the Agent wrote a sentence about the quote, and the attachment
+        // that read it found no document. A document result is the document it deposited, when it gave no id.
+        foreach ($kept as $label => $value) {
+            if ($deposited !== null && preg_match('/\((document|fichier|file)\)\s*$/iu', (string) $label) === 1
+                && preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', trim((string) $value)) !== 1) {
+                $kept[$label] = $deposited;
+            }
         }
 
         return $kept;

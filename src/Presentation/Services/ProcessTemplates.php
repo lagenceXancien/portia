@@ -862,7 +862,7 @@ class ProcessTemplates
         ];
     }
 
-    /** « Folder » (08/11): the subfolders to make in the folder, and the team to put it in. */
+    /** « Folder » (08/11): the subfolders to make in the folder, and the team to put it in; the folder it opens (08/12). */
     private static function folderConfig(array $config, string $label): array
     {
         $subfolders = [];
@@ -873,11 +873,12 @@ class ProcessTemplates
             }
         }
         $team = mb_substr(trim((string) ($config['team'] ?? '')), 0, 60);
-        if ($subfolders === [] && $team === '') {
+        $name = mb_substr(trim((string) ($config['name'] ?? '')), 0, 120);
+        if ($subfolders === [] && $team === '' && $name === '') {
             throw new ValidationException(__('Say what “:label” does to the folder.', [':label' => $label]), 'nodes');
         }
 
-        return ['subfolders' => $subfolders, 'team' => $team];
+        return ['subfolders' => $subfolders, 'team' => $team] + ($name === '' ? [] : ['name' => $name]);
     }
 
     private static function agentConfig(array $config, string $label): array
