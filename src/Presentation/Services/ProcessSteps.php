@@ -148,19 +148,20 @@ class ProcessSteps
             if ($answer['type'] === 'date' && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $value, $day)) {
                 $value = $day[3] . '/' . $day[2] . '/' . $day[1];
             }
-            $values[ProcessTags::plain((string) $answer['label'])] = $value;
+            $values[ProcessTags::key((string) $answer['label'])] = $value;
         }
         if ($values === []) {
             return $node;
         }
         $fill = static fn (string $text): string => (string) preg_replace_callback(
             '/\{([^{}\n]{1,60})\}/u',
-            static fn (array $match): string => $values[ProcessTags::plain(trim($match[1]))] ?? $match[0],
+            static fn (array $match): string => $values[ProcessTags::key($match[1])] ?? $match[0],
             $text,
         );
         $node['label'] = $fill((string) $node['label']);
         // « ranger dans : {Équipe} » (11/11): the team is an answer, chosen while the process runs.
-        foreach (['message', 'prompt', 'team'] as $key) {
+        // « nom : {Nom du prospect} » (08/12): the folder a run opens is named by an answer.
+        foreach (['message', 'prompt', 'team', 'name'] as $key) {
             if (is_string($node['config'][$key] ?? null)) {
                 $node['config'][$key] = $fill($node['config'][$key]);
             }
@@ -184,7 +185,7 @@ class ProcessSteps
     {
         $given = '';
         foreach ($answers as $answer) {
-            if (ProcessTags::plain((string) $answer['label']) === ProcessTags::plain((string) $config['question'])) {
+            if (ProcessTags::key((string) $answer['label']) === ProcessTags::key((string) $config['question'])) {
                 $given = (string) $answer['value'];
             }
         }

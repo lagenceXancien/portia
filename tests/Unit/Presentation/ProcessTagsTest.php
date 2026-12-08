@@ -233,6 +233,37 @@ final class ProcessTagsTest extends TestCase
         self::assertSame('BU Essai', $filled['config']['team']);
     }
 
+    /**
+     * 08/12, seen on the recette: the Chat named the question « Brief (document) » and the Agent's instruction said
+     * {Brief}, so the brief never reached it; an arrow after the message was read as part of it; the folder of the
+     * prospect could not be named.
+     */
+    public function testWhatTheChatWroteForANewProspectIsReadAsMeant(): void
+    {
+        $drawing = $this->drawn(
+            '[Processus : Prospect ; au lancement, demander : Nom du prospect, Brief (document)]' . PHP_EOL
+            . '[Dossier : {Nom du prospect} ; nom : {Nom du prospect} ; sous-dossiers : Brief, Devis]' . PHP_EOL
+            . '[Agent : Lire le brief ; agent : @Lecteur de brief ; consigne : « Lis le brief ({Brief}). » ; rend : Besoin (devis / recommandation)]' . PHP_EOL
+            . '[Si : {Besoin} = devis ; si oui → #devis ; si non → #reco]' . PHP_EOL
+            . '[Tâche #reco : Préparer la reco ; qui : @BUM ; message : « Pour {Nom du prospect}. » → #fin]' . PHP_EOL
+            . '[Tâche #devis : Chiffrer ; qui : @BUM]' . PHP_EOL . '[Fin #fin]',
+        );
+        $nodes = array_column(ProcessTemplates::checked($drawing)['nodes'], null, 'label');
+        $answers = [
+            ['label' => 'Nom du prospect', 'type' => 'text', 'value' => 'Dupain'],
+            ['label' => 'Brief (document)', 'type' => 'text', 'value' => 'Brief-Dupain.docx'],
+            ['label' => 'Besoin', 'type' => 'choice', 'value' => 'devis'],
+        ];
+
+        self::assertSame('Lis le brief (Brief-Dupain.docx).', ProcessSteps::filled($nodes['Lire le brief'], $answers)['config']['prompt']);
+        self::assertSame('Dupain', ProcessSteps::filled($nodes['{Nom du prospect}'], $answers)['config']['name']);
+        self::assertSame(['Brief', 'Devis'], $nodes['{Nom du prospect}']['config']['subfolders']);
+        self::assertSame('Pour {Nom du prospect}.', $nodes['Préparer la reco']['config']['message']);
+        // The arrow after the message ends the block: the task goes to the end, not on to « Chiffrer ».
+        self::assertContains('Préparer la reco>:next', self::arrows($drawing));
+        self::assertSame('yes', ProcessSteps::decided(['question' => 'Besoin (devis / recommandation)', 'op' => '=', 'value' => 'devis'], $answers));
+    }
+
     /** 11/11: « Répartir » is read with whom tasks may be handed to. */
     public function testShareOutIsRead(): void
     {

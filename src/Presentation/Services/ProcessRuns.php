@@ -348,6 +348,10 @@ class ProcessRuns
         }
         [$folder, $taskFolder, $launcher] = $this->context($run);
         for ($round = 0; $round < 50; ++$round) {
+            // A folder opened by the last round (08/12): what follows works in it.
+            if ($run['payload']['folder_id'] !== (string) $folder->getId()) {
+                [$folder, $taskFolder, $launcher] = $this->context($run);
+            }
             $ended = $this->endedSteps($run, $folder, $taskFolder);
             if ($ended === []) {
                 break;
@@ -820,6 +824,11 @@ class ProcessRuns
             ? $this->steps->start($run, $node, $folder, $launcher)
             : $this->steps->start($run, $node, $taskFolder, $launcher);
         $run['payload']['steps'][$nodeId] += $started;
+        // A « Folder » block that opened a folder (08/12): the run goes on in it, its tasks and Agents with it.
+        if (isset($started['folder_id'])) {
+            $run['payload']['folder_id'] = $started['folder_id'];
+            $run['payload']['task_folder_id'] = $started['folder_id'];
+        }
 
         return $run;
     }
