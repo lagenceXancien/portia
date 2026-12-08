@@ -186,7 +186,10 @@ final class AgentConnectors
         $names = implode(', ', array_map(static fn (string $app, array $one): string => $app . ' (' . $one['label'] . ')', array_keys($apps), $apps));
         $app = ['type' => 'string', 'enum' => array_keys($apps), 'description' => 'The application.'];
         $run = ['type' => 'object', 'properties' => ['app' => $app, 'action' => ['type' => 'string', 'description' => 'The action ID that find_app_action gave.'],
-            'arguments' => ['type' => 'object', 'description' => 'Its arguments, as its parameters say.']], 'required' => ['app', 'action', 'arguments']];
+            'arguments' => ['type' => 'object', 'description' => 'Its arguments, as its parameters say.'],
+            // Like the door's « what » (15/11): the approval card says it as is (08/12, Yves: « la carte devrait le dire directement »).
+            'what' => ['type' => 'string', 'minLength' => 3, 'maxLength' => 140, 'description' => 'What this does, in one short sentence for the person, in their language, '
+                . 'naming the thing it acts on, without any ID (e.g. « Supprimer le brouillon « Essai ACME » »).']], 'required' => ['app', 'action', 'arguments', 'what']];
         $result['tools'][self::FIND] = ['handler' => 'app_find', 'label' => self::LABELS[self::FIND], 'read_only' => true, 'credits' => 0, 'apps' => $apps,
             'description' => "Your tools hold only part of what these applications can do: {$names}. When the action you need is not among your tools "
                 . '(delete, move, archive, share…), search here, in English words such as « delete message »: you get the ID of each action, whether it only reads, and its parameters.',

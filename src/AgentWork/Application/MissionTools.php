@@ -1008,6 +1008,11 @@ final class MissionTools implements MissionToolRegistryInterface
                 finally { fclose($stream); }
             }
         }
+        // An application's action found by search (08/12): the card says what it does, in the person's words.
+        if ($tool['handler'] === 'app_action') {
+            $context['what'] = mb_substr(trim((string) ($arguments['what'] ?? '')), 0, 140)
+                ?: self::operationLabel(['payload' => ['name' => $name, 'arguments' => $arguments]]);
+        }
         // The person approves « Create Work Folder Item » in Portia, not a bare address.
         if ($tool['handler'] === 'portia' && isset($arguments['method'], $arguments['path']) && $this->portia !== null) {
             $context += ['what' => mb_substr(trim((string) ($arguments['what'] ?? '')), 0, 140), 'method' => (string) $arguments['method'], 'path' => (string) $arguments['path'],

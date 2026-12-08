@@ -1360,6 +1360,13 @@ export function agentThread() {
       if (this.waiting() && thread?.mission && !thread.canSteer() && owner) {
         return __('Launched by :name: anyone on the project may answer.').replace(':name', owner);
       }
+      // What it asks to do, said on the card (08/12, Yves) : « Voir » was the only way to know.
+      const asked = this.phase() === 'waiting_approval' ? (thread?.pendingApprovals?.() || []) : [];
+      const what = asked.map(operation => String(operation.context?.what || '').trim()).find(Boolean);
+      if (what) {
+        const line = __('Asks your approval: :what').replace(':what', what);
+        return asked.length > 1 ? line + ' ' + __('(and :n more)').replace(':n', asked.length - 1) : line;
+      }
       // « À vous » (maquette, 6 états) : ce qu'il attend, dit à la personne.
       return {
         waiting_approval: __('Waits for your approval to go on.'),
