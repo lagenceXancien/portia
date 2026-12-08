@@ -36,3 +36,11 @@ describe('the offer of the work just done', () => {
         expect(pane.automateOffer).toBeNull();
     });
 });
+
+describe('stepName (recette 08/12)', () => {
+  it('reads a block named after an answer without its braces', async () => {
+    const { stepName } = await import('../../resources/assets/js/app/process-blocks.js');
+    expect(stepName({ type: 'if', label: '{Besoin} = recommandation' })).toBe('Besoin = recommandation');
+    expect(stepName({ type: 'folder', label: '' })).not.toBe('');
+  });
+});

@@ -13,7 +13,7 @@ import agentApi from './agent-api.js';
 import { toast } from '../base/toast';
 import { confirmWindow } from '../base/confirm';
 import { __, p__ } from '../base/translate';
-import { blockTitle, startsKey, startsText, whoText } from './process-blocks.js';
+import { blockTitle, startsKey, startsText, stepName, whoText } from './process-blocks.js';
 import { toText } from './process-text.jsx';
 import { readingOrder } from './process-layout.js';
 
@@ -112,7 +112,7 @@ function ProcessWindow({ process, choices, agents, canChange, onClose }) {
                                 <li key={node.id} className="flex gap-3 items-start text-sm">
                                     <span className="grid place-items-center text-xs font-semibold rounded-[8px] size-6 shrink-0 bg-intermediate">{index + 1}</span>
                                     <span className="flex flex-col pt-0.5 min-w-0">
-                                        <span className="font-medium">{node.label || blockTitle(node.type)}</span>
+                                        <span className="font-medium">{stepName(node)}</span>
                                         <span className="text-xs text-content-dimmed">{[blockTitle(node.type), who(node)].filter(Boolean).join(' · ')}</span>
                                     </span>
                                 </li>

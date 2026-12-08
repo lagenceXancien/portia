@@ -43,8 +43,8 @@ final class WorkflowTool implements ToolInterface
             . 'way in the project. action "launch": starts one (process_id, and answers keyed by question label; ask the '
             . 'missing answers first with the questions card). action "status": where the runs of the project stand. '
             . 'action "stop": stops a run (run_id), only once the person has said yes to stopping it. A workflow needs '
-            . 'the conversation to be in a project: if it is not, say to choose one with the project button under the '
-            . 'message box. Never invent a workflow that the list does not give. To the person, a workflow is a '
+            . 'the conversation to be in a project: if it is not, say to choose one with the « + » button of the message '
+            . 'box, then « Projet » (recette 08/12: name no other button, there is none). Never invent a workflow that the list does not give. To the person, a workflow is a '
             . '« process » (« processus » in French, as the Processes page names it): never say « workflow ».';
     }
 
@@ -134,7 +134,7 @@ final class WorkflowTool implements ToolInterface
         array $params,
     ): array {
         if ($project === null) {
-            return ['error' => 'This conversation is in no project. Ask the person to choose one with the project button under the message box, then launch.'];
+            return ['error' => 'This conversation is in no project. Ask the person to choose one with the « + » button of the message box, then « Projet », then launch.'];
         }
         if (!$project->getWorkspace()->getId()->equals($workspace->getId()) || !$this->may(Permission::WORK_FOLDER_EDIT, $user, $project)) {
             return ['error' => 'The person cannot work in this project, so cannot launch a workflow in it.'];

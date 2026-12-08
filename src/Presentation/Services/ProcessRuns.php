@@ -398,7 +398,12 @@ class ProcessRuns
         $run = $this->followUps($run, $taskFolder, $launcher);
         // An Agent step that asks (17/11): its question goes to the launcher as a task. Its trouble is never the run's.
         try {
-            $this->steps->agentQuestions($run, $taskFolder, $launcher);
+            $asking = $this->steps->agentQuestions($run, $taskFolder, $launcher);
+            foreach ((array) $run['payload']['steps'] as $nodeId => $step) {
+                if (isset($step['mission_id'])) {
+                    $run['payload']['steps'][$nodeId]['asking'] = in_array((string) $nodeId, $asking, true);
+                }
+            }
         } catch (Throwable $error) {
             error_log('process run ' . $run['id'] . ' question: ' . $error->getMessage());
         }

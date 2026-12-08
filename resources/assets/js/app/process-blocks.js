@@ -78,6 +78,11 @@ export function blockHint(kind) {
     }[kind] || '';
 }
 
+/** A block named after an answer (« {Besoin} = recommandation ») reads without the braces (recette 08/12). */
+export function stepName(node) {
+  return (node.label || '').replace(/\{([^{}]+)\}/g, '$1') || blockTitle(node.type);
+}
+
 export function blockTitle(kind) {
     return {
         start: p__('process-block', 'Start'),

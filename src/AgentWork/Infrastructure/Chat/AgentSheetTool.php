@@ -74,6 +74,16 @@ final class AgentSheetTool implements ToolInterface
             return new CallResponse(AgentSheet::guide($models, $connectors), new CreditCount(0));
         }
 
+        // Recette 08/12: a second « Nouveau prospect » was made beside the first. A name already taken is the same Agent.
+        $name = mb_strtolower(trim((string) ($sheet['name'] ?? '')));
+        foreach ($name === '' ? [] : $this->agents->availableFor($workspace, $user) as $agent) {
+            if (mb_strtolower(trim((string) ($agent['name'] ?? ''))) === $name) {
+                return self::answer(['status' => 'exists', 'agent_id' => (string) $agent['id'], 'name' => (string) $agent['name'],
+                    'next' => 'An Agent of this name already exists in this workspace: use it (in a process, name it as it is). '
+                        . 'Make another only if the person asks for a second one, under another name.']);
+            }
+        }
+
         return self::answer(['status' => 'prepared', 'sheet' => AgentSheet::sheet($sheet, $models, $connectors)]);
     }
 

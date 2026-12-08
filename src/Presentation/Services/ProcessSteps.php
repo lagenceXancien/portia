@@ -494,7 +494,7 @@ class ProcessSteps
         $asked = ['type' => 'approval', 'label' => __('Allow: :label (:action)', [':label' => $node['label'], ':action' => $app]),
             'config' => ['who' => ['type' => 'launcher', 'id' => null], 'mode' => 'one', 'others' => [], 'due_days' => 0, 'action' => true,
                 'message' => implode("
-", self::actionDetails($arguments))]] + $node;
+", self::actionDetails($arguments, fn (string $id): ?string => $this->documentName($id, $folder)))]] + $node;
 
         return $this->task($run, $asked, $folder, $launcher) + ['arguments' => $arguments];
     }
@@ -729,10 +729,12 @@ class ProcessSteps
      * An action that waits for an approval goes the same way (verrou 1, 07/12): a write to a connected app or a
      * change in Portia, approved or refused in the task's card. Before, it waited with no one told.
      */
-    public function agentQuestions(array $run, WorkFolderEntity $taskFolder, UserEntity $launcher): void
+    /** @return list<string> the steps whose Agent waits for an answer now (recette 08/12: the tracking said « working ») */
+    public function agentQuestions(array $run, WorkFolderEntity $taskFolder, UserEntity $launcher): array
     {
         $workspaceId = (string) $run['workspace_id'];
-        foreach ((array) ($run['payload']['steps'] ?? []) as $step) {
+        $asking = [];
+        foreach ((array) ($run['payload']['steps'] ?? []) as $nodeId => $step) {
             $missionId = (string) ($step['mission_id'] ?? '');
             if ($missionId === '') {
                 continue;
@@ -749,8 +751,13 @@ class ProcessSteps
                     && ($operation['status'] === 'waiting_approval' || $this->store->byKey(self::AGENT_QUESTION, $workspaceId, (string) $operation['id']) !== null)) {
                     $this->question($mission, $operation, $taskFolder, $launcher, true);
                 }
+                if (in_array($operation['status'], ['waiting_answer', 'waiting_approval'], true)) {
+                    $asking[] = (string) $nodeId;
+                }
             }
         }
+
+        return array_values(array_unique($asking));
     }
 
     /** One task per question, whatever the number of passes: the record says which, and a lease keeps two passes apart. */
@@ -821,8 +828,9 @@ class ProcessSteps
             // What the Agent wants to do, in its own words where it gave some, then what it would send.
             $action = self::actionLabel($mission, $operation);
             $arguments = ['question' => $action, 'options' => []];
-            $asked = static fn (array $one): array => ['question' => $action, 'options' => [], 'multiple' => false,
-                'approval' => true, 'details' => self::actionDetails((array) ($operation['payload']['arguments'] ?? []))];
+            $asked = fn (array $one): array => ['question' => $action, 'options' => [], 'multiple' => false,
+                'approval' => true, 'details' => self::actionDetails((array) ($operation['payload']['arguments'] ?? []),
+                    fn (string $id): ?string => $this->documentName($id, $folder))];
         }
         $title = mb_substr($this->notices->within($person, static fn (): string => $approval
             ? __(':agent asks for your approval: :action', [':agent' => $agent, ':action' => (string) $arguments['question']])
@@ -865,16 +873,27 @@ class ProcessSteps
      *
      * @return list<string>
      */
-    public static function actionDetails(array $arguments): array
+    public static function actionDetails(array $arguments, ?callable $named = null): array
     {
         unset($arguments['what']);
         $lines = [];
         if (isset($arguments['path'], $arguments['method'])) {
             $arguments = is_array($arguments['body'] ?? null) ? $arguments['body'] : [];
         }
+        // A document sent (recette 08/12) reads by its name, not as { "portia_document_id": … }.
+        $document = static function (mixed $value) use ($named): ?string {
+            $value = is_string($value) && is_array($json = json_decode($value, true)) ? $json : $value;
+            $id = is_array($value) ? ($value['portia_document_id'] ?? null) : null;
+
+            return is_string($id) ? '« ' . (($named === null ? null : $named($id)) ?: __('a document of the folder')) . ' »' : null;
+        };
         foreach ($arguments as $key => $value) {
             if ($value === null || $value === '' || $value === []) {
                 continue;
+            }
+            $value = $document($value) ?? $value;
+            if (is_array($value) && array_is_list($value)) {
+                $value = array_map(static fn (mixed $one): mixed => $document($one) ?? $one, $value);
             }
             // A plain list (recipients…) reads as words, not as code.
             $plainList = is_array($value) && array_is_list($value) && array_filter($value, 'is_scalar') === $value;
@@ -887,6 +906,32 @@ class ProcessSteps
         }
 
         return $lines;
+    }
+
+    /** The title of a document of this workspace, or null. */
+    private function documentName(string $id, WorkFolderEntity $folder): ?string
+    {
+        try {
+            $item = $this->documents->ofId(new Id($id));
+        } catch (Throwable) {
+            return null;
+        }
+
+        if ((string) $item->getWorkspace()->getId() !== (string) $folder->getWorkspace()->getId()) {
+            return null;
+        }
+        $title = trim((string) $item->getTitle()->value);
+        // Named as it leaves: a text written in Portia or a .md / .txt goes as a PDF (MissionFiles::shareable).
+        if ($item instanceof DocumentEntity) {
+            $text = true;
+            foreach ($item->getFiles() as $file) {
+                $text = preg_match('/^(md|markdown|txt)$/i', (string) $file->getExtension()) === 1;
+            }
+
+            return $text ? (string) preg_replace('/\.(md|markdown|txt)$/i', '', $title) . '.pdf' : $title;
+        }
+
+        return $title;
     }
 
     private function mission(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): string

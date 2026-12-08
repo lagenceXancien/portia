@@ -54268,3 +54268,10 @@ msgstr "Demande votre accord : :what"
 
 msgid "(and :n more)"
 msgstr "(et :n autre(s))"
+
+msgctxt "process"
+msgid "The Agent waits for an answer, in My tasks"
+msgstr "L’Agent attend une réponse, dans Mes tâches"
+
+msgid "a document of the folder"
+msgstr "un document du dossier"

@@ -67,7 +67,8 @@ final class AgentQuestionTaskTest extends TestCase
             'payload' => ['steps' => ['agent' => ['mission_id' => $mission['id'], 'status' => 'active'], 'brief' => ['status' => 'done']]]];
 
         $steps->agentQuestions($run, $this->folder, $launcher);
-        $steps->agentQuestions($run, $this->folder, $launcher);
+        // The step says its Agent waits (recette 08/12: the tracking said it was working).
+        self::assertSame(['agent'], $steps->agentQuestions($run, $this->folder, $launcher));
 
         self::assertCount(1, $given, 'one task per question, whatever the passes');
         $task = array_values($given)[0];
@@ -81,7 +82,7 @@ final class AgentQuestionTaskTest extends TestCase
         // Answered in the chat or elsewhere: the next pass closes the task.
         $operation['status'] = 'done';
         $this->store->save($operation);
-        $steps->agentQuestions($run, $this->folder, $launcher);
+        self::assertSame([], $steps->agentQuestions($run, $this->folder, $launcher));
         self::assertSame(WorkFolderTaskStatus::DONE, $task->getStatus());
     }
 
