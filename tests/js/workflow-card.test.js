@@ -73,6 +73,12 @@ describe('the workflow card of the Chat (lot 11.1 of « Projets »)', () => {
     expect(mocks.post).toHaveBeenCalledWith('/processes/runs/run-1/retry', { node: 'brief' }, { errorHandler: false });
   });
 
+  it('says a step failed and went on its planned way, without the advice for a stopped step (08/12)', () => {
+    const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) });
+    const label = card.stepLabel({ node: { id: 'a', type: 'agent' }, step: { status: 'done', port: 'failed', reason: 'agent_failed' } });
+    expect(label).toBe('Failed, went on by the way planned: The Agent could not finish.');
+  });
+
   it('says whose answer it waits for, the client or anyone named (19/11)', () => {
     const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) });
     const step = { status: 'active' };

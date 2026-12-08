@@ -54155,3 +54155,6 @@ msgstr "si échec"
 
 msgid "Failed, went on by the way planned: :reason"
 msgstr "Échec, suite par le chemin prévu : :reason"
+
+msgid "The process :name stopped: see it in the Chat"
+msgstr "Le processus :name est arrêté : voir dans le Chat"
