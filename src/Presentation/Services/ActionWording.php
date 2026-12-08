@@ -96,18 +96,24 @@ final class ActionWording
      */
     public function done(WorkspaceEntity $workspace, array $lines, string $locale): array
     {
-        $plain = array_values(array_filter($lines, static fn (string $line): bool => preg_match('/·|_|[A-Z]{3,}/u', $line) !== 1));
-        if ($lines === [] || count($plain) === count($lines)) {
+        // Only the lines in code: Portia's own words (« Ranger un fichier ») stay as they are.
+        $coded = array_values(array_filter($lines, static fn (string $line): bool => preg_match('/·|_|[A-Z]{3,}/u', $line) === 1));
+        if ($coded === []) {
             return $lines;
         }
-        $words = $this->remember($workspace, 'done.' . md5(implode("\n", $lines)), $locale,
-            "Things a software assistant did, one per line:\n" . implode("\n", $lines) . "\n\n"
+        $words = $this->remember($workspace, 'done.' . md5(implode("\n", $coded)), $locale,
+            "Things a software assistant did, one per line:\n" . implode("\n", $coded) . "\n\n"
             . "Write each again for a non-technical person, in the language of the locale {$locale}: a short phrase starting "
             . 'with a verb, naming the software when there is one, no technical words (e.g. « Créer un brouillon dans Outlook »). '
             . 'Keep the order and the count. Answer only JSON: {"lines": ["…"]}.');
         $said = array_values(array_filter((array) ($words['lines'] ?? []), static fn ($line): bool => is_string($line) && trim($line) !== ''));
 
-        return count($said) === count($lines) ? array_map('trim', $said) : $lines;
+        if (count($said) !== count($coded)) {
+            return $lines;
+        }
+        $plain = array_combine($coded, array_map('trim', $said));
+
+        return array_map(static fn (string $line): string => $plain[$line] ?? $line, $lines);
     }
 
     /** « OUTLOOK_CREATE_DRAFT » of Outlook → « Create draft », « to_recipients » → « To recipients ». */
