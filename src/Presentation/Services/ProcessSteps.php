@@ -917,8 +917,20 @@ class ProcessSteps
             return null;
         }
 
-        return (string) $item->getWorkspace()->getId() === (string) $folder->getWorkspace()->getId()
-            ? trim((string) $item->getTitle()->value) : null;
+        if ((string) $item->getWorkspace()->getId() !== (string) $folder->getWorkspace()->getId()) {
+            return null;
+        }
+        $title = trim((string) $item->getTitle()->value);
+        // Named as it leaves: a document written in Portia goes as a PDF (MissionFiles::shareable).
+        if ($item instanceof DocumentEntity) {
+            foreach ($item->getFiles() as $file) {
+                return $title;
+            }
+
+            return (string) preg_replace('/\.(md|markdown|txt)$/i', '', $title) . '.pdf';
+        }
+
+        return $title;
     }
 
     private function mission(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): string
