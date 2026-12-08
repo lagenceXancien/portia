@@ -299,23 +299,36 @@ final class MissionTools implements MissionToolRegistryInterface
         $index = array_search('work_folder', array_column($mission['payload']['sources'], 'type'), true);
         $folder = $index === false ? null : ($this->access->sources([$mission['payload']['sources'][$index]], $workspace, $user)[0] ?? null);
         if (!$folder instanceof WorkFolderEntity || $this->libraryItems === null) { throw new MissionException('selected_source_required', 422); }
-        // ponytail: the 20 most recent documents, 20,000 characters each; a search when folders hold more.
-        $items = $this->libraryItems->filterByWorkspace($workspace)
-            ->filterByMetaValue('work_folder_id', (string) $folder->getId())
-            ->excludeMetaKey('work_folder_task_id')
-            ->filterByType(\Ai\Domain\ValueObjects\ItemType::DOCUMENT)
-            ->setMaxResults(new \Shared\Domain\ValueObjects\MaxResults(20));
+        // The folder and its subfolders (recette 08/12): a process files the brief in « 1. Brief », and the Agent
+        // on the project said there was none. ponytail: 30 folders, the 20 most recent documents, 20,000 characters
+        // each; a search when folders hold more.
+        $folders = [$folder];
+        for ($i = 0; $i < count($folders) && count($folders) < 30; $i++) {
+            foreach ($folders[$i]->getChildren() as $child) { $folders[] = $child; }
+        }
+        $items = [];
+        foreach (array_slice($folders, 0, 30) as $each) {
+            foreach ($this->libraryItems->filterByWorkspace($workspace)
+                ->filterByMetaValue('work_folder_id', (string) $each->getId())
+                ->excludeMetaKey('work_folder_task_id')
+                ->filterByType(\Ai\Domain\ValueObjects\ItemType::DOCUMENT)
+                ->setMaxResults(new \Shared\Domain\ValueObjects\MaxResults(20)) as $item) {
+                $items[] = [$item, $each];
+            }
+        }
+        usort($items, static fn (array $a, array $b): int => ($b[0]->getUpdatedAt() ?? $b[0]->getCreatedAt()) <=> ($a[0]->getUpdatedAt() ?? $a[0]->getCreatedAt()));
         $documents = [];
         $fresh = $this->records->get($mission['id']);
         $sources = [];
         foreach ($fresh['payload']['sources'] as $source) { $sources[MissionStore::fingerprint($source)] = $source; }
-        foreach ($items as $item) {
+        foreach (array_slice($items, 0, 20) as [$item, $in]) {
             $source = ['type' => 'library_item', 'id' => (string) $item->getId()];
             // Each one as the person who launched the work may read it; one they may not is left out.
             try { $entity = $this->access->sources([$source], $workspace, $user)[0]; } catch (MissionException) { continue; }
             if (!$entity instanceof DocumentEntity) { continue; }
             try { $text = $this->excerpts->plainText($entity, 20000); } catch (MissionException) { $text = mb_substr((string) $entity->getContent()->value, 0, 20000); }
-            $documents[] = ['id' => (string) $entity->getId(), 'title' => (string) $entity->getTitle()->value, 'updated_at' => ($entity->getUpdatedAt() ?? $entity->getCreatedAt())?->format('Y-m-d'), 'text' => $text];
+            $documents[] = ['id' => (string) $entity->getId(), 'title' => (string) $entity->getTitle()->value, 'updated_at' => ($entity->getUpdatedAt() ?? $entity->getCreatedAt())?->format('Y-m-d'),
+                'folder' => $in->getName(), 'text' => $text];
             $sources[MissionStore::fingerprint($source)] = $source;
         }
         $fresh['payload']['sources'] = array_values($sources);
@@ -332,7 +345,7 @@ final class MissionTools implements MissionToolRegistryInterface
         return [
             'handler' => 'folder_documents', 'read_only' => true, 'preauthorized' => true, 'credits' => 0,
             'label' => self::FOLDER_DOCUMENTS_LABEL,
-            'description' => 'Rend le titre et le texte des documents rangés dans le dossier de ce travail que la personne '
+            'description' => 'Rend le titre, le dossier et le texte des documents rangés dans le dossier de ce travail et ses sous-dossiers, que la personne '
                 . 'peut lire. Appelle-le avant de dire qu’un document manque.',
             'parameters' => [
                 'type' => 'object',
