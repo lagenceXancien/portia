@@ -338,10 +338,13 @@ export const folderProcesses = (folderId) => ({
     if (step.skipped) return __('Skipped by :name', { ':name': step.skipped.by });
     // Stopped by hand (09/11): the step stops with the run, its task closed.
     if (step.status === 'stopped') return p__('process', 'Stopped with the process');
-    if (step.status === 'blocked') return this.reason(step.reason);
+    if (step.status === 'blocked') return this.reason(step.reason, step);
     // It could not go on and took the way written for it (verrou 6, 08/12).
     // Its first sentence only: the advice that follows (try again, skip) is for a stopped step.
-    if (step.port === 'failed') return __('Failed, went on by the way planned: :reason', { ':reason': this.reason(step.reason).split(/(?<=\.)\s/)[0] });
+    if (step.port === 'failed') {
+      const text = this.reason(step.reason, step);
+      return __('Failed, went on by the way planned: :reason', { ':reason': step.reason_detail ? text : text.split(/(?<=\.)\s/)[0] });
+    }
     // Another block of a « first to come » ended first (06/11).
     if (step.status === 'skipped') return p__('process', 'No longer needed');
     if (step.status === 'active' && item.node.config?.when && !step.opened) {
@@ -402,11 +405,15 @@ export const folderProcesses = (folderId) => ({
     return p__('process', 'Done');
   },
 
-  reason(code) {
+  reason(code, step = null) {
+    if ((code === 'agent_failed' || code === 'agent_blocked') && step?.reason_detail) {
+      return __('Agent failed: :reason', { ':reason': step.reason_detail });
+    }
     return {
       no_one: __('No one can take this step: nobody holds the position, or the person cannot see the folder.'),
       forbidden: __('Everyone who could take this step is forbidden from it.'),
       agent_failed: __('The Agent could not finish. Look at its work in Agents, then try the step again or skip it.'),
+      agent_blocked: __('Agent failed. Look at its work in Agents, then try the step again or skip it.'),
       agent_unavailable: __('Agents are not available in this workspace.'),
       task_missing: __('The step’s task was deleted.'),
       loop_limit: __('This step came back too many times.'),

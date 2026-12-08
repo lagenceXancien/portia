@@ -79,9 +79,12 @@
 </template>
 {# A stopped step (verrou 6, 08/12): tried again, or passed so the process goes on. #}
 <template x-if="run.status === 'blocked' && item.step?.status === 'blocked'">
-	<div class="flex flex-wrap gap-2 items-center {{ pad }}">
-		<button type="button" class="button button-sm" :disabled="busy" @click="adapt(run, item.node.id, 'retry')"><i class="ti ti-refresh"></i>{{ p__('button', 'Try again') }}</button>
-		<button type="button" class="button button-sm button-outline" :disabled="busy" @click="adapt(run, item.node.id, 'pass')">{{ p__('button', 'Skip this step') }}</button>
+	<div class="flex flex-col gap-2 {{ pad }}">
+		<p class="text-xs text-failure" x-show="item.step?.reason_detail" x-text="reason(item.step.reason, item.step)"></p>
+		<div class="flex flex-wrap gap-2 items-center">
+			<button type="button" class="button button-sm" :disabled="busy" @click="adapt(run, item.node.id, 'retry')"><i class="ti ti-refresh"></i>{{ p__('button', 'Try again') }}</button>
+			<button type="button" class="button button-sm button-outline" :disabled="busy" @click="adapt(run, item.node.id, 'pass')">{{ p__('button', 'Skip this step') }}</button>
+		</div>
 	</div>
 </template>
 {# Optional and on-demand steps (08/11). #}

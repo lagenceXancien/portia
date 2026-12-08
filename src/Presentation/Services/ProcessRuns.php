@@ -1573,6 +1573,10 @@ class ProcessRuns
         WorkFolderEntity $taskFolder,
         UserEntity $launcher,
     ): array {
+        $detail = $this->steps->failureDetail($run['payload']['nodes'][$nodeId] ?? [], $run['payload']['steps'][$nodeId] ?? [], $folder);
+        if ($detail !== null && $detail !== '') {
+            $run['payload']['steps'][$nodeId]['reason_detail'] = $detail;
+        }
         foreach ($run['payload']['edges'] as $edge) {
             if ($edge['from'] === $nodeId && $edge['port'] === ProcessTemplates::FAILED) {
                 $run['payload']['steps'][$nodeId]['reason'] = $reason;
@@ -1594,13 +1598,19 @@ class ProcessRuns
     ): array {
         $run['payload']['steps'][$nodeId]['status'] = 'blocked';
         $run['payload']['steps'][$nodeId]['reason'] = $reason;
-        $run['payload']['history'][] = ['node' => $nodeId, 'port' => 'blocked', 'reason' => $reason, 'at' => time()];
+        $detail = trim((string) ($run['payload']['steps'][$nodeId]['reason_detail'] ?? ''));
+        $run['payload']['history'][] = ['node' => $nodeId, 'port' => 'blocked', 'reason' => $reason, 'at' => time()]
+            + ($detail !== '' ? ['reason_detail' => $detail] : []);
         $name = $run['payload']['name'];
         $label = $run['payload']['nodes'][$nodeId]['label'];
         try {
-            $line = static fn (): string => __('The process “:name” stopped at “:step”.', [
-                ':name' => $name, ':step' => $label,
-            ]);
+            $line = $detail !== ''
+                ? static fn (): string => __('The process “:name” stopped at “:step”: :reason', [
+                    ':name' => $name, ':step' => $label, ':reason' => $detail,
+                ])
+                : static fn (): string => __('The process “:name” stopped at “:step”.', [
+                    ':name' => $name, ':step' => $label,
+                ]);
             $this->steps->tell($launcher, $folder, $line);
         } catch (Throwable $error) {
             error_log('process blocked notice: ' . $error->getMessage());
