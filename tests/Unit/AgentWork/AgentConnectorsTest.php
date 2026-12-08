@@ -32,6 +32,59 @@ final class AgentConnectorsTest extends TestCase
         ['slug' => 'GMAIL_FETCH_EMAILS', 'description' => 'Fetch e-mails.'],
     ];
 
+    private array $actions = self::ACTIONS;
+
+    /** 08/12: past the 20 offered by name, the rest of an application's actions is found by search, a change always approved. */
+    public function testAnApplicationWithMoreActionsThanOfferedIsReachableBySearch(): void
+    {
+        $this->actions = [...self::ACTIONS, ...array_map(static fn (int $i): array => ['slug' => 'GMAIL_LIST_THING_' . $i, 'description' => 'List things.'], range(1, 20)),
+            ['slug' => 'GMAIL_DELETE_MESSAGE', 'description' => 'Delete a message.']];
+        $connection = $this->connection('gmail');
+        $connectors = $this->connectors(['gmail' => ['mode' => 'write']], $connection);
+
+        $run = $connectors->forRun($this->workspace(['composio' => true, 'composio_write' => true]), $this->user(), ['gmail'], ['gmail']);
+        self::assertArrayNotHasKey('composio__gmail_delete_message', $run['tools'], 'beyond the cap');
+        self::assertSame(['handler' => 'app_find', 'read_only' => true], array_intersect_key($run['tools'][AgentConnectors::FIND], ['handler' => 1, 'read_only' => 1]));
+        self::assertTrue($run['tools'][AgentConnectors::ACT]['asks']);
+        self::assertTrue($run['tools'][AgentConnectors::READ]['read_only']);
+        self::assertSame(['connection_id' => (string) $connection->getId()], $run['connections'][AgentConnectors::APP . 'gmail']);
+
+        // Without writing, nothing to act with; with the sheet's own choice, no search at all.
+        $reads = $connectors->forRun($this->workspace(['composio' => true]), $this->user(), ['gmail'], ['gmail']);
+        self::assertArrayHasKey(AgentConnectors::READ, $reads['tools']);
+        self::assertArrayNotHasKey(AgentConnectors::ACT, $reads['tools']);
+        $ticked = $connectors->forRun($this->workspace(['composio' => true, 'composio_write' => true]), $this->user(), ['gmail'], ['gmail'], true, ['gmail' => ['GMAIL_SEND_EMAIL']]);
+        self::assertArrayNotHasKey(AgentConnectors::FIND, $ticked['tools']);
+
+        // A small application keeps its actions by name only.
+        $this->actions = self::ACTIONS;
+        self::assertArrayNotHasKey(AgentConnectors::FIND, $this->connectors(['gmail' => ['mode' => 'write']], $connection)
+            ->forRun($this->workspace(['composio' => true, 'composio_write' => true]), $this->user(), ['gmail'], ['gmail'])['tools']);
+    }
+
+    public function testAnActionFoundBySearchIsNamedForTheApproval(): void
+    {
+        $operation = ['payload' => ['name' => AgentConnectors::ACT, 'arguments' => ['app' => 'outlook', 'action' => 'OUTLOOK_DELETE_MESSAGE', 'arguments' => []]]];
+
+        self::assertSame('Outlook · Delete message', \AgentWork\Application\MissionTools::operationLabel($operation));
+        self::assertSame('Chercher une action dans un logiciel', \AgentWork\Application\MissionTools::operationLabel(['payload' => ['name' => AgentConnectors::FIND, 'arguments' => []]]));
+    }
+
+    public function testTheSearchRanksTheActionsByTheirName(): void
+    {
+        $actions = [
+            ['slug' => 'OUTLOOK_LIST_MESSAGES', 'description' => 'List messages, to delete later.', 'parameters' => [], 'read_only' => true],
+            ['slug' => 'OUTLOOK_DELETE_MESSAGE', 'description' => 'Moves a message to Deleted Items.', 'parameters' => ['type' => 'object'], 'read_only' => false],
+            ['slug' => 'OUTLOOK_CREATE_DRAFT', 'description' => 'Create a draft.', 'parameters' => [], 'read_only' => false],
+        ];
+
+        $found = AgentConnectors::search($actions, 'delete message');
+        self::assertSame(['OUTLOOK_DELETE_MESSAGE', 'OUTLOOK_LIST_MESSAGES'], array_column($found, 'action'));
+        self::assertFalse($found[0]['read_only']);
+        self::assertSame(['type' => 'object'], $found[0]['parameters']);
+        self::assertSame([], AgentConnectors::search($actions, 'xyzzy'));
+    }
+
     public function testARunGetsOnlyTheAllowedConnectedToolsBoundToThePersonsConnection(): void
     {
         $connection = $this->connection('gmail');
@@ -192,7 +245,7 @@ final class AgentConnectorsTest extends TestCase
 
     private function client(): ComposioClient
     {
-        $payload = ['items' => array_map(static fn (array $action): array => $action + ['input_parameters' => ['type' => 'object', 'properties' => []]], self::ACTIONS)];
+        $payload = ['items' => array_map(static fn (array $action): array => $action + ['input_parameters' => ['type' => 'object', 'properties' => []]], $this->actions)];
         $transport = $this->createMock(ClientInterface::class);
         $transport->method('sendRequest')->willReturnCallback(function () use ($payload) {
             $response = new Response('php://memory', 200);

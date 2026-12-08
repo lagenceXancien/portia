@@ -19,7 +19,8 @@ use Workspace\Domain\Entities\WorkspaceEntity;
  * L'admin permet des connecteurs à un Agent, la personne en choisit parmi eux
  * pour sa routine (décision du 23/09), et chaque exécution reçoit leurs actions
  * avec la connexion de cette personne. Mêmes règles que le chat : forfait,
- * outils ouverts par la plateforme, écriture permise ou non, 20 actions au plus.
+ * outils ouverts par la plateforme, écriture permise ou non, 20 actions par leur nom ; les autres
+ * se trouvent par recherche (08/12).
  */
 final class AgentConnectors
 {
@@ -124,6 +125,7 @@ final class AgentConnectors
         $plan = self::plan($workspace);
         if ($plan['composio'] !== true) { return $result; }
         $priority = array_flip(ComposioToolProvider::MAIL_ACTIONS);
+        $apps = [];
 
         foreach (array_values(array_intersect($selected, $allowed)) as $toolkit) {
             if (!$this->toolkits->isAvailable($toolkit)) { continue; }
@@ -135,6 +137,11 @@ final class AgentConnectors
             catch (\Throwable $error) { error_log('routine connector ' . $toolkit . ': ' . $error->getMessage()); continue; }
             $actions = $connection->offerOrder($actions, $priority);
 
+            // Beyond the 20 offered by name, the rest of the catalogue stays reachable by search (08/12, any application).
+            if (!is_array($only[$toolkit] ?? null) && count($actions) > ComposioToolProvider::MAX_ACTIONS_PER_TOOLKIT) {
+                $apps[$toolkit] = ['label' => $this->toolkits->label($toolkit), 'writes' => $writes];
+                $result['connections'][self::APP . $toolkit] = ['connection_id' => (string) $connection->getId()];
+            }
             $offered = 0;
             foreach ($actions as $action) {
                 if (is_array($only[$toolkit] ?? null) && !in_array($action['slug'], $only[$toolkit], true)) { continue; }
@@ -153,7 +160,66 @@ final class AgentConnectors
             }
         }
 
+        return self::withSearch($result, $apps);
+    }
+
+    public const FIND = 'find_app_action';
+    public const READ = 'read_with_app';
+    public const ACT = 'act_in_app';
+    /** The connection of an application reached by search, in the work's connections. */
+    public const APP = 'app:';
+    public const LABELS = [self::FIND => 'Chercher une action dans un logiciel', self::READ => 'Lire dans un logiciel', self::ACT => 'Agir dans un logiciel'];
+
+    /**
+     * Like Claude Code's deferred tools (08/12, Yves: « généralisé peu importe l'outil »): the Agent finds any action of
+     * an application it holds, then reads with it, or acts with it after the person's approval, every time.
+     *
+     * @param array{tools: array<string,array>, connections: array<string,array>} $result
+     * @param array<string,array{label:string,writes:bool}> $apps
+     */
+    public static function withSearch(array $result, array $apps): array
+    {
+        if ($apps === []) { return $result; }
+        $names = implode(', ', array_map(static fn (string $app, array $one): string => $app . ' (' . $one['label'] . ')', array_keys($apps), $apps));
+        $app = ['type' => 'string', 'enum' => array_keys($apps), 'description' => 'The application.'];
+        $run = ['type' => 'object', 'properties' => ['app' => $app, 'action' => ['type' => 'string', 'description' => 'The action ID that find_app_action gave.'],
+            'arguments' => ['type' => 'object', 'description' => 'Its arguments, as its parameters say.']], 'required' => ['app', 'action', 'arguments']];
+        $result['tools'][self::FIND] = ['handler' => 'app_find', 'label' => self::LABELS[self::FIND], 'read_only' => true, 'credits' => 0, 'apps' => $apps,
+            'description' => "Your tools hold only part of what these applications can do: {$names}. When the action you need is not among your tools "
+                . '(delete, move, archive, share…), search here, in English words such as « delete message »: you get the ID of each action, whether it only reads, and its parameters.',
+            'parameters' => ['type' => 'object', 'properties' => ['app' => $app, 'query' => ['type' => 'string', 'description' => 'What the action does, in English.']],
+                'required' => ['app', 'query'], 'additionalProperties' => false]];
+        $result['tools'][self::READ] = ['handler' => 'app_action', 'label' => self::LABELS[self::READ], 'read_only' => true, 'credits' => 0, 'apps' => $apps,
+            'description' => 'Run an action found with find_app_action that only reads.', 'parameters' => $run];
+        if (array_filter(array_column($apps, 'writes')) !== []) {
+            $result['tools'][self::ACT] = ['handler' => 'app_action', 'label' => self::LABELS[self::ACT], 'read_only' => false, 'asks' => true, 'credits' => 0, 'apps' => $apps,
+                'description' => 'Run an action found with find_app_action that changes something, or that the person wants to approve: the person approves it first.', 'parameters' => $run];
+        }
+
         return $result;
+    }
+
+    /**
+     * The actions that best match a few English words, those the person refused left out.
+     *
+     * @param list<array{slug:string,description:string,parameters:array,read_only:bool}> $actions
+     * @return list<array{action:string,read_only:bool,description:string,parameters:array}>
+     */
+    public static function search(array $actions, string $query, int $limit = 8): array
+    {
+        $words = array_values(array_filter(preg_split('/[^a-z0-9]+/', strtolower($query)) ?: [], static fn (string $word): bool => strlen($word) >= 3));
+        $scored = [];
+        foreach ($actions as $action) {
+            $name = strtolower(str_replace('_', ' ', $action['slug']));
+            $text = $name . ' ' . strtolower($action['description']);
+            $score = 0;
+            foreach ($words as $word) { $score += (str_contains($name, $word) ? 2 : 0) + (str_contains($text, $word) ? 1 : 0); }
+            if ($score > 0) { $scored[] = [$score, $action]; }
+        }
+        usort($scored, static fn (array $a, array $b): int => [$b[0], strlen($a[1]['slug'])] <=> [$a[0], strlen($b[1]['slug'])]);
+
+        return array_map(static fn (array $one): array => ['action' => $one[1]['slug'], 'read_only' => $one[1]['read_only'],
+            'description' => mb_strimwidth((string) $one[1]['description'], 0, 300, '…'), 'parameters' => $one[1]['parameters']], array_slice($scored, 0, $limit));
     }
 
     /**
