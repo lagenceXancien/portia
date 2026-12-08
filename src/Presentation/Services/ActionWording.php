@@ -87,6 +87,35 @@ final class ActionWording
         ];
     }
 
+    /**
+     * What an Agent did, as the « done for you » card says it (08/12): « Outlook · Create draft » becomes « Créer un
+     * brouillon dans Outlook ». A line already plain stays; nothing is lost when the model cannot.
+     *
+     * @param list<string> $lines
+     * @return list<string>
+     */
+    public function done(WorkspaceEntity $workspace, array $lines, string $locale): array
+    {
+        // Only the lines in code: Portia's own words (« Ranger un fichier ») stay as they are.
+        $coded = array_values(array_filter($lines, static fn (string $line): bool => preg_match('/·|_|[A-Z]{3,}/u', $line) === 1));
+        if ($coded === []) {
+            return $lines;
+        }
+        $words = $this->remember($workspace, 'done.' . md5(implode("\n", $coded)), $locale,
+            "Things a software assistant did, one per line:\n" . implode("\n", $coded) . "\n\n"
+            . "Write each again for a non-technical person, in the language of the locale {$locale}: a short phrase starting "
+            . 'with a verb, naming the software when there is one, no technical words (e.g. « Créer un brouillon dans Outlook »). '
+            . 'Keep the order and the count. Answer only JSON: {"lines": ["…"]}.');
+        $said = array_values(array_filter((array) ($words['lines'] ?? []), static fn ($line): bool => is_string($line) && trim($line) !== ''));
+
+        if (count($said) !== count($coded)) {
+            return $lines;
+        }
+        $plain = array_combine($coded, array_map('trim', $said));
+
+        return array_map(static fn (string $line): string => $plain[$line] ?? $line, $lines);
+    }
+
     /** « OUTLOOK_CREATE_DRAFT » of Outlook → « Create draft », « to_recipients » → « To recipients ». */
     public static function plain(string $name, string $app): string
     {

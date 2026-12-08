@@ -404,6 +404,38 @@ final class MissionTools implements MissionToolRegistryInterface
      */
     public const DELIVERABLE = 'deposit_deliverable';
 
+    /**
+     * An operation as a person reads it (08/12, shared by the approval tasks and the « done for you » card): what
+     * the Agent said it does, else the action's label (« Outlook · Create draft »), else its name made readable;
+     * never « composio__outlook_create_draft ».
+     */
+    public static function operationLabel(array $operation, array $mission = []): string
+    {
+        $name = (string) ($operation['payload']['name'] ?? '');
+        $what = trim((string) ($operation['payload']['arguments']['what'] ?? ''));
+        if ($what !== '') {
+            return mb_substr($what, 0, 140);
+        }
+        $label = (string) ($operation['payload']['label']
+            ?? $mission['payload']['configuration']['profile']['tools'][$name]['label']
+            ?? self::label($name) ?? '');
+        if ($label === '' && preg_match('/^composio_+([a-z0-9]+)_+(.+)$/i', $name, $match) === 1) {
+            $label = ucfirst(strtolower($match[1])) . ' · ' . strtoupper($match[2]);
+        }
+        if ($label === '') {
+            $label = ucfirst(trim(str_replace('_', ' ', $name)));
+        }
+        if (preg_match('/^(.+) · ([A-Z0-9_]+)$/u', $label, $match) === 1) {
+            $words = explode(' ', strtolower(str_replace('_', ' ', $match[2])));
+            if (count($words) > 1 && $words[0] === strtolower(explode(' ', $match[1])[0])) {
+                array_shift($words);
+            }
+            $label = $match[1] . ' · ' . ucfirst(implode(' ', $words));
+        }
+
+        return mb_substr($label, 0, 140);
+    }
+
     /** A built-in action in the person's words (« Déposer le livrable »), null for any other. */
     public static function label(string $name): ?string
     {

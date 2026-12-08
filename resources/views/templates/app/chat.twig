@@ -174,12 +174,17 @@ chat(
 					<template x-if="!assistant && !$store.privateMode?.active">
 						<div x-init="$store.processSheet?.loadOffer()">
 							<template x-if="$store.processSheet?.automateOffer">
-								<div class="flex flex-col gap-3 p-4 w-full max-w-xl box" data-testid="automate-offer">
+								{# Read from the left like any card (08/12): the home's centred text made it three alignments. #}
+								<div class="flex flex-col gap-3 p-4 w-full max-w-xl text-start box" data-testid="automate-offer">
 									<div class="flex gap-3 items-start">
 										<i class="text-xl ti ti-bolt text-content-dimmed"></i>
-										<div class="flex flex-col gap-1 min-w-0 text-sm">
+										<div class="flex flex-col gap-2 min-w-0 text-sm grow">
 											<span class="font-medium" x-text="$store.processSheet.automateOffer.agent ? '{{ __('You just did with :name:')|e('js') }}'.replace(':name', $store.processSheet.automateOffer.agent) : '{{ __('You just did:')|e('js') }}'"></span>
-											<span class="text-content-dimmed" x-text="$store.processSheet.automateOffer.did.join(' · ')"></span>
+											<ul class="flex flex-col gap-1 text-content-dimmed">
+												<template x-for="(what, index) in $store.processSheet.automateOffer.did" :key="index">
+													<li class="flex gap-2 items-start"><i class="mt-0.5 ti ti-check text-success"></i><span x-text="what"></span></li>
+												</template>
+											</ul>
 											<span>{{ __('Make it happen on its own next time?') }}</span>
 										</div>
 									</div>

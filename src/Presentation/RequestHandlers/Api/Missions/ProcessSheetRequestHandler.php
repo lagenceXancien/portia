@@ -28,8 +28,10 @@ use Workspace\Domain\Entities\WorkspaceEntity;
 #[Route('/missions/process-sheet/offer/[uuid:missionId]', RequestMethod::POST)]
 final class ProcessSheetRequestHandler extends Api implements RequestHandlerInterface
 {
-    public function __construct(private ProcessSheet $sheets)
-    {
+    public function __construct(
+        private ProcessSheet $sheets,
+        private \Presentation\Services\ActionWording $words,
+    ) {
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -50,7 +52,13 @@ final class ProcessSheetRequestHandler extends Api implements RequestHandlerInte
             return new JsonResponse(['answered' => true]);
         }
         if ($request->getMethod() === 'GET') {
-            return new JsonResponse(['offer' => $this->sheets->offer($workspace, $user)]);
+            $offer = $this->sheets->offer($workspace, $user);
+            // Said for a person (08/12): « composio__outlook_create_draft » read on the Chat's home.
+            if ($offer !== null) {
+                $offer['did'] = $this->words->done($workspace, $offer['did'], (string) ($request->getAttribute('locale')['code'] ?? 'en-US'));
+            }
+
+            return new JsonResponse(['offer' => $offer]);
         }
         $input = json_decode((string) json_encode($request->getParsedBody()), true) ?? [];
         $sheet = is_array($input['sheet'] ?? null) ? $input['sheet'] : $input;
