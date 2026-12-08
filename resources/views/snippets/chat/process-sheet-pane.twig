@@ -155,14 +155,17 @@
 																	</span>
 																</template>
 																<template x-if="field.input === 'files' || !s.picked(field.name).length">
-																	<div class="flex flex-col gap-1">
+																	<div class="flex flex-col gap-1" @click.outside="s.acting.found[field.name] = []" @keydown.escape.stop="s.acting.found[field.name] = []">
 																		<input type="search" class="input" :id="'action-field-' + field.name" placeholder="{{ __('Search the Library, or write {Question}') }}"
 																			x-model="s.acting.finding[field.name]" @input.debounce.300ms="s.findFiles(field.name)" @focus="s.findFiles(field.name)">
-																		<template x-for="doc in s.acting.found[field.name] || []" :key="doc.id">
-																			<button type="button" class="flex gap-2 items-center px-3 py-2 text-start rounded-lg hover:bg-intermediate" @click="s.pick(field.name, doc.id, doc.title)">
-																				<i class="ti" :class="doc.id.startsWith('{') ? 'ti-arrow-back-up' : 'ti-file'"></i><span class="truncate" x-text="doc.title"></span>
-																			</button>
-																		</template>
+																		{# A list of its own height that scrolls, closed by a click elsewhere or Escape. #}
+																		<div class="flex overflow-y-auto flex-col p-1 max-h-60 rounded-lg border border-line-dimmed" x-show="(s.acting.found[field.name] || []).length">
+																			<template x-for="doc in s.acting.found[field.name] || []" :key="doc.id">
+																				<button type="button" class="flex gap-2 items-center px-3 py-2 text-start rounded-lg shrink-0 hover:bg-intermediate" @click="s.pick(field.name, doc.id, doc.title)">
+																					<i class="ti" :class="doc.id.startsWith('{') ? 'ti-arrow-back-up' : 'ti-file'"></i><span class="truncate" x-text="doc.title"></span>
+																				</button>
+																			</template>
+																		</div>
 																	</div>
 																</template>
 															</div>

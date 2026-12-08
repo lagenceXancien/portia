@@ -147,7 +147,7 @@ export function processSheetPane() {
             // Only the last search answers: an earlier, slower one must not replace it.
             const asking = (acting.asking = (acting.asking || 0) + 1);
             try {
-                const params = { limit: 8, sort: 'updated_at:desc' };
+                const params = { limit: 20, sort: 'updated_at:desc' };
                 if (text) params.query = text;
                 const found = (await api.get('/library/documents', params)).data.data || [];
                 if (asking !== acting.asking) return;
