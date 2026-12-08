@@ -28,6 +28,14 @@ export function processSheetCard(part) {
 const ACTION_KEYS = ['outil', 'logiciel', 'tool', 'avec', 'with', 'accord', "demander l'accord", 'approval', 'ask approval'];
 const plainKey = (text) => (text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/’/g, "'").trim();
 
+/** « OUTLOOK_CREATE_DRAFT » of Outlook → « Create draft »: until its name in the reader's language comes. */
+export function plainAction(action, app) {
+    const prefix = String(app || '').replace(/[^a-z0-9]+/gi, '_').toUpperCase() + '_';
+    const name = String(action || '');
+    const words = (app && name.toUpperCase().startsWith(prefix) ? name.slice(prefix.length) : name).replace(/[_\-.]+/g, ' ').trim().toLowerCase();
+    return words ? words[0].toUpperCase() + words.slice(1) : name;
+}
+
 /** An « Action » tag written again with the application, the action, its fields and the approval chosen in the menus. */
 export function actionTag(tag, { app, action, values, approve }) {
     const inside = tag.trim().replace(/^\[/, '').replace(/\]$/, '');
@@ -57,11 +65,27 @@ export function processSheetPane() {
         trying: false,
         // The menus of an « Action » step (08/12): one step at a time, written back into the sheet's text.
         acting: null,
+        // The actions' names in the reader's language, by « app/action » (08/12), for the steps' line.
+        names: {},
+
+        actionName(step) {
+            const tool = step.tool || {};
+            return this.names[`${tool.app}/${tool.action}`] || tool.label || plainAction(tool.action, tool.app);
+        },
+        async nameActions(sheet) {
+            for (const step of sheet?.steps || []) {
+                const tool = step.tool || {};
+                const key = `${tool.app}/${tool.action}`;
+                if (step.type !== 'action' || !tool.app || !tool.action || key in this.names) continue;
+                this.names[key] = '';
+                try { this.names[key] = (await api.get('/processes/actions', { app: tool.app, action: tool.action })).data.data.label || ''; } catch (_) { /* its name made readable */ }
+            }
+        },
 
         async editAction(index) {
             const step = this.sheet.steps[index];
             this.acting = { index, apps: [], actions: [], fields: [], app: step.tool?.app || '', action: step.tool?.action || '',
-                values: { ...(step.with || {}) }, approve: !!step.approve, error: '' };
+                values: { ...(step.with || {}) }, approve: !!step.approve, error: '', label: '', description: '', more: false, loading: false };
             try { this.acting.apps = (await api.get('/processes/actions')).data.data || []; } catch (_) { this.acting.error = __('Your applications could not be read.'); }
             const known = this.acting.apps.find((one) => plainKey(one.app) === plainKey(this.acting.app) || plainKey(one.label) === plainKey(this.acting.app));
             if (known) { this.acting.app = known.app; await this.loadActions(true); }
@@ -71,25 +95,36 @@ export function processSheetPane() {
             if (!keep) { acting.action = ''; acting.fields = []; }
             acting.actions = [];
             if (!acting.app) return;
+            acting.loading = true;
             try { acting.actions = (await api.get('/processes/actions', { app: acting.app })).data.data || []; } catch (error) { acting.error = error?.response?.data?.message || ''; }
+            acting.loading = false;
             if (acting.action) await this.loadFields();
         },
         async loadFields() {
             const acting = this.acting;
             acting.fields = [];
+            acting.more = false;
             if (!acting.action) return;
-            try { acting.fields = (await api.get('/processes/actions', { app: acting.app, action: acting.action })).data.data.fields || []; } catch (error) { acting.error = error?.response?.data?.message || ''; }
+            acting.loading = true;
+            try {
+                const found = (await api.get('/processes/actions', { app: acting.app, action: acting.action })).data.data;
+                Object.assign(acting, { fields: found.fields || [], label: found.label || '', description: found.description || '' });
+                // A setting already written stays in sight, even a rare one.
+                acting.more = acting.fields.some((field) => field.advanced && String(acting.values[field.name] || '').trim());
+            } catch (error) { acting.error = error?.response?.data?.message || ''; }
+            acting.loading = false;
         },
         applyAction() {
             const acting = this.acting;
             const step = this.sheet.steps[acting.index];
             if (!acting.app || !acting.action) return;
             const missing = acting.fields.filter((field) => field.required && !String(acting.values[field.name] || '').trim());
-            if (missing.length) { acting.error = __('Fill in: :fields', { ':fields': missing.map((field) => field.name).join(', ') }); return; }
+            if (missing.length) { acting.error = __('Fill in: :fields', { ':fields': missing.map((field) => field.label || field.name).join(', ') }); return; }
             const values = Object.fromEntries(Object.entries(acting.values).filter(([name]) => acting.fields.some((field) => field.name === name)));
             const tag = actionTag(step.tag, { app: acting.app, action: acting.action, values, approve: acting.approve });
             this.sheet = { ...this.sheet, text: this.sheet.text.replace(step.tag, tag),
-                steps: this.sheet.steps.map((one, index) => index === acting.index ? { ...one, tag, tool: { app: acting.app, action: acting.action }, with: values, approve: acting.approve } : one) };
+                steps: this.sheet.steps.map((one, index) => index === acting.index ? { ...one, tag, tool: { app: acting.app, action: acting.action, label: acting.label }, with: values, approve: acting.approve } : one) };
+            if (acting.label) this.names[`${acting.app}/${acting.action}`] = acting.label;
             this.made = null;
             this.acting = null;
         },
@@ -138,6 +173,7 @@ export function processSheetPane() {
             if (this.sheet?.text !== sheet?.text) { this.made = null; this.trial = null; this.recall(sheet); }
             this.sheet = sheet;
             this.error = '';
+            this.nameActions(sheet);
             sidebar.open('process-sheet');
             return true;
         },
