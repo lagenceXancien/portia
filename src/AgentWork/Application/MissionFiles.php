@@ -98,7 +98,8 @@ final class MissionFiles
      */
     public static function shareable(array $file): array
     {
-        if ($file['file_id'] !== null) {
+        // A text file the Agent deposited (« devis.md », recette 08/12) is text too.
+        if ($file['file_id'] !== null && preg_match('/\.(md|markdown|txt)$/i', $file['name']) !== 1) {
             return $file;
         }
         $name = (string) preg_replace('/\.(md|markdown|txt)$/i', '', $file['name']);
@@ -110,7 +111,7 @@ final class MissionFiles
         }
 
         return ['name' => $name . '.pdf', 'mimetype' => 'application/pdf',
-            'bytes' => (new \Shared\Infrastructure\Pdf\SimplePdfGenerator())->generate($title, $text), 'file_id' => null];
+            'bytes' => (new \Shared\Infrastructure\Pdf\SimplePdfGenerator())->generate($title, $text), 'file_id' => $file['file_id']];
     }
 
     /** A link anyone holding it may open for an hour, to a document the person may read. */

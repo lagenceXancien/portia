@@ -921,13 +921,14 @@ class ProcessSteps
             return null;
         }
         $title = trim((string) $item->getTitle()->value);
-        // Named as it leaves: a document written in Portia goes as a PDF (MissionFiles::shareable).
+        // Named as it leaves: a text written in Portia or a .md / .txt goes as a PDF (MissionFiles::shareable).
         if ($item instanceof DocumentEntity) {
+            $text = true;
             foreach ($item->getFiles() as $file) {
-                return $title;
+                $text = preg_match('/^(md|markdown|txt)$/i', (string) $file->getExtension()) === 1;
             }
 
-            return (string) preg_replace('/\.(md|markdown|txt)$/i', '', $title) . '.pdf';
+            return $text ? (string) preg_replace('/\.(md|markdown|txt)$/i', '', $title) . '.pdf' : $title;
         }
 
         return $title;

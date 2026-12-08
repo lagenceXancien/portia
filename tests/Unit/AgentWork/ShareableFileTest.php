@@ -21,6 +21,9 @@ final class ShareableFileTest extends TestCase
         self::assertStringContainsString('Livraison', $file['bytes']);
         self::assertStringNotContainsString('|---', $file['bytes']);
         self::assertStringNotContainsString('| 4 |', $file['bytes']);
+        // A .md file the Agent deposited is text too.
+        $md = MissionFiles::shareable(['name' => 'devis.md', 'mimetype' => 'text/markdown', 'bytes' => $text, 'file_id' => 'f2']);
+        self::assertSame(['devis.pdf', 'application/pdf'], [$md['name'], $md['mimetype']]);
         // A real file goes as it is.
         $pdf = ['name' => 'a.pdf', 'mimetype' => 'application/pdf', 'bytes' => '%PDF-1.4', 'file_id' => 'f1'];
         self::assertSame($pdf, MissionFiles::shareable($pdf));
