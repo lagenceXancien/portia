@@ -54,7 +54,7 @@ final class ProcessActionsRequestHandler extends ProcessesApi implements Request
                 $fields = [];
                 foreach ($found['fields'] as $name => $schema) {
                     $fields[] = ['name' => (string) $name, 'description' => mb_substr((string) ($schema['description'] ?? ''), 0, 300),
-                        'required' => in_array($name, $found['required'], true)];
+                        'required' => in_array($name, $found['required'], true)] + ProcessActions::input((array) $schema);
                 }
                 $said = $this->words->action($workspace, $app, $found['action'], $this->description($app, $found['action'], $workspace, $user), $fields, $locale);
 

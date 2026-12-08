@@ -85,7 +85,8 @@ export function processSheetPane() {
         async editAction(index) {
             const step = this.sheet.steps[index];
             this.acting = { index, apps: [], actions: [], fields: [], app: step.tool?.app || '', action: step.tool?.action || '',
-                values: { ...(step.with || {}) }, approve: !!step.approve, error: '', label: '', description: '', more: false, loading: false };
+                values: { ...(step.with || {}) }, approve: !!step.approve, error: '', label: '', description: '', more: false, loading: false,
+                finding: {}, found: {}, fileNames: {} };
             try { this.acting.apps = (await api.get('/processes/actions')).data.data || []; } catch (_) { this.acting.error = __('Your applications could not be read.'); }
             const known = this.acting.apps.find((one) => plainKey(one.app) === plainKey(this.acting.app) || plainKey(one.label) === plainKey(this.acting.app));
             if (known) { this.acting.app = known.app; await this.loadActions(true); }
@@ -111,8 +112,53 @@ export function processSheetPane() {
                 Object.assign(acting, { fields: found.fields || [], label: found.label || '', description: found.description || '' });
                 // A setting already written stays in sight, even a rare one.
                 acting.more = acting.fields.some((field) => field.advanced && String(acting.values[field.name] || '').trim());
+                this.nameFiles();
             } catch (error) { acting.error = error?.response?.data?.message || ''; }
             acting.loading = false;
+        },
+        // A yes / no field, written « oui » / « non » in the tag (the step reads either language).
+        isOn(name) {
+            return ['oui', 'yes', 'true', '1', 'vrai'].includes(plainKey(this.acting.values[name]));
+        },
+        // A file field (08/12): documents of the Library by their id, or {Question} for one an earlier step gave.
+        picked(name) {
+            return String(this.acting.values[name] || '').split(',').map((one) => one.trim()).filter(Boolean);
+        },
+        fileName(one) {
+            return one.startsWith('{') ? __('The file of :name', { ':name': one.replace(/[{}]/g, '') }) : (this.acting.fileNames[one] || __('A document of the Library'));
+        },
+        pick(name, id, title) {
+            const field = this.acting.fields.find((one) => one.name === name);
+            const kept = field?.input === 'files' ? this.picked(name).filter((one) => one !== id) : [];
+            this.acting.values[name] = [...kept, id].join(', ');
+            this.acting.fileNames[id] = title;
+            this.acting.finding[name] = '';
+            this.acting.found[name] = [];
+        },
+        unpick(name, id) {
+            this.acting.values[name] = this.picked(name).filter((one) => one !== id).join(', ');
+        },
+        async findFiles(name) {
+            const acting = this.acting;
+            const text = String(acting.finding[name] || '').trim();
+            // « {Devis} »: the file an earlier step handed on.
+            const asked = text.match(/^\{?([^{}]+)\}$/) || (text.startsWith('{') ? [text, text.slice(1)] : null);
+            if (asked) { acting.found[name] = [{ id: `{${asked[1].trim()}}`, title: __('The file of :name', { ':name': asked[1].trim() }) }]; return; }
+            try {
+                const params = { limit: 8, sort: 'updated_at:desc' };
+                if (text) params.query = text;
+                const found = (await api.get('/library/documents', params)).data.data || [];
+                acting.found[name] = found.map((doc) => ({ id: doc.id, title: doc.title || __('Untitled') }));
+            } catch (_) { acting.found[name] = []; }
+        },
+        // The names of the documents already chosen, read once when the menus open.
+        async nameFiles() {
+            const acting = this.acting;
+            for (const field of acting.fields.filter((one) => one.input === 'file' || one.input === 'files')) {
+                for (const id of this.picked(field.name).filter((one) => !one.startsWith('{') && !(one in acting.fileNames))) {
+                    try { acting.fileNames[id] = (await api.get(`/library/documents/${id}`)).data.title || ''; } catch (_) { /* « A document of the Library » */ }
+                }
+            }
         },
         applyAction() {
             const acting = this.acting;

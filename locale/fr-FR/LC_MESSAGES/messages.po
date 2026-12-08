@@ -54239,3 +54239,22 @@ msgstr "ex."
 
 msgid "Fewer settings"
 msgstr "Moins de réglages"
+
+msgctxt "process-tag"
+msgid "no"
+msgstr "non"
+
+msgid "The file of :name"
+msgstr "Le fichier « :name »"
+
+msgid "A document of the Library"
+msgstr "Un document de la Bibliothèque"
+
+msgid "As the application decides"
+msgstr "Au choix du logiciel"
+
+msgid "Search the Library, or write {Question}"
+msgstr "Chercher dans la Bibliothèque, ou écrire {Question}"
+
+msgid "Several? Separate them with commas."
+msgstr "Plusieurs ? Séparez-les par des virgules."

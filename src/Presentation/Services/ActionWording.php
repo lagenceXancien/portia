@@ -53,20 +53,20 @@ final class ActionWording
 
     /**
      * @param list<array{name:string,description:string,required:bool}> $fields
-     * @return array{label:string,description:string,fields:list<array{name:string,label:string,help:string,example:string,advanced:bool,required:bool}>}
+     * @return array{label:string,description:string,fields:list<array<string,mixed>>} each field with its label, help, example, advanced and input
      */
     public function action(WorkspaceEntity $workspace, string $app, string $action, string $description, array $fields, string $locale): array
     {
         $lines = implode("\n", array_map(static fn (array $field): string => $field['name'] . ($field['required'] ? ' (required)' : '')
             . ': ' . mb_strimwidth($field['description'], 0, 200, '…'), $fields));
-        $words = $this->remember($workspace, 'action.v2.' . $app . '.' . $action, $locale,
+        $words = $this->remember($workspace, 'action.v3.' . $app . '.' . $action, $locale,
             "The action {$action} of the software « {$app} »: " . mb_strimwidth($description, 0, 300, '…') . "\nIts fields, as `name: what it is`:\n{$lines}\n\n"
             . "Write them for a non-technical person, in the language of the locale {$locale}, with no technical words. "
             . 'name: the action in 2 to 6 words, starting with a verb. description: one plain sentence. For each field: label (1 to 4 words), '
-            . 'help (one short sentence, never a field name, a type or « array »), example (a short realistic value, or ""), and advanced: '
+            . 'help (one short sentence, never a field name, a type or « array »), example (a short realistic value, or ""), long (true for a text of several lines, as a message), and advanced: '
             . 'true for what most people never fill (identifiers, formats, technical switches), never for a required field. '
             . 'order: the field names in the order a person fills them (for an e-mail: recipients, subject, message, then the rest). '
-            . 'Answer only JSON: {"name": "", "description": "", "order": ["field_name"], "fields": {"field_name": {"label": "", "help": "", "example": "", "advanced": false}}}.');
+            . 'Answer only JSON: {"name": "", "description": "", "order": ["field_name"], "fields": {"field_name": {"label": "", "help": "", "example": "", "long": false, "advanced": false}}}.');
         $said = (array) ($words['fields'] ?? []);
         $order = array_flip(array_values(array_filter((array) ($words['order'] ?? []), 'is_string')));
         usort($fields, static fn (array $a, array $b): int => ($order[$a['name']] ?? PHP_INT_MAX) <=> ($order[$b['name']] ?? PHP_INT_MAX));
@@ -78,9 +78,10 @@ final class ActionWording
                 $one = is_array($said[$field['name']] ?? null) ? $said[$field['name']] : [];
                 $text = static fn (string $key): string => is_string($one[$key] ?? null) ? trim($one[$key]) : '';
 
-                return ['name' => $field['name'], 'label' => $text('label') ?: self::plain($field['name'], ''),
+                return ['label' => $text('label') ?: self::plain($field['name'], ''),
                     'help' => $one === [] ? $field['description'] : $text('help'), 'example' => $text('example'),
-                    'advanced' => !$field['required'] && ($one['advanced'] ?? false) === true, 'required' => $field['required']];
+                    'advanced' => !$field['required'] && ($one['advanced'] ?? false) === true,
+                    'input' => ($field['input'] ?? 'text') === 'text' && ($one['long'] ?? false) === true ? 'long' : ($field['input'] ?? 'text')] + $field;
             }, $fields),
         ];
     }

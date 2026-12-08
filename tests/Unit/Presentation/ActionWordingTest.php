@@ -17,4 +17,17 @@ final class ActionWordingTest extends TestCase
         $this->assertSame('User id', ActionWording::plain('userId', ''));
         $this->assertSame('Get file', ActionWording::plain('GOOGLE_DRIVE_GET_FILE', 'google drive'));
     }
+
+    /** 08/12: each field gets the input its schema asks for, a file being a document of the Library. */
+    public function testEachFieldGetsItsInput(): void
+    {
+        $file = ['anyOf' => [['type' => 'object', 'properties' => ['portia_document_id' => ['type' => 'string']]], ['type' => 'object', 'file_uploadable' => true]]];
+        $this->assertSame(['input' => 'file'], \Presentation\Services\ProcessActions::input($file));
+        $this->assertSame(['input' => 'files'], \Presentation\Services\ProcessActions::input(['type' => 'array', 'items' => $file]));
+        $this->assertSame(['input' => 'switch'], \Presentation\Services\ProcessActions::input(['type' => 'boolean']));
+        $this->assertSame(['input' => 'choice', 'options' => ['low', 'high']], \Presentation\Services\ProcessActions::input(['type' => 'string', 'enum' => ['low', 'high']]));
+        $this->assertSame(['input' => 'number'], \Presentation\Services\ProcessActions::input(['type' => 'integer']));
+        $this->assertSame(['input' => 'list'], \Presentation\Services\ProcessActions::input(['type' => 'array', 'items' => ['type' => 'string']]));
+        $this->assertSame(['input' => 'text'], \Presentation\Services\ProcessActions::input(['type' => 'string']));
+    }
 }
