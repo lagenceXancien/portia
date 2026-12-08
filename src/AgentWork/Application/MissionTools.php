@@ -13,6 +13,8 @@ use Ai\Infrastructure\Services\CostCalculator;
 use Composio\Application\ComposioUsageRecorder;
 use Composio\Infrastructure\Http\ComposioCatalog;
 use Composio\Infrastructure\Tools\ComposioTool;
+use Composio\Infrastructure\Tools\ComposioToolProvider;
+use Workspace\Domain\Entities\WorkspaceEntity;
 use Composio\Application\ComposioActionKind;
 use Composio\Application\ComposioToolkits;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
@@ -416,9 +418,12 @@ final class MissionTools implements MissionToolRegistryInterface
         if ($what !== '') {
             return mb_substr($what, 0, 140);
         }
-        $label = (string) ($operation['payload']['label']
-            ?? $mission['payload']['configuration']['profile']['tools'][$name]['label']
-            ?? self::label($name) ?? '');
+        $action = $operation['payload']['arguments']['action'] ?? null;
+        $label = in_array($name, [AgentConnectors::READ, AgentConnectors::ACT], true) && is_string($action) && $action !== ''
+            ? ucfirst(strtolower((string) ($operation['payload']['arguments']['app'] ?? ''))) . ' · ' . strtoupper($action)
+            : (string) ($operation['payload']['label']
+                ?? $mission['payload']['configuration']['profile']['tools'][$name]['label']
+                ?? self::label($name) ?? '');
         if ($label === '' && preg_match('/^composio_+([a-z0-9]+)_+(.+)$/i', $name, $match) === 1) {
             $label = ucfirst(strtolower($match[1])) . ' · ' . strtoupper($match[2]);
         }
@@ -448,6 +453,7 @@ final class MissionTools implements MissionToolRegistryInterface
             self::FOLDER_DOCUMENTS => self::FOLDER_DOCUMENTS_LABEL,
             self::FILE_LINK, self::FILE_KEEP => self::FILE_LABELS[$name],
             self::FIND, self::READ, self::WRITE, self::CONFIRM => self::DOOR_LABELS[$name],
+            AgentConnectors::FIND, AgentConnectors::READ, AgentConnectors::ACT => AgentConnectors::LABELS[$name],
             default => MissionGestures::LABELS[$name] ?? null,
         };
     }
@@ -663,6 +669,31 @@ final class MissionTools implements MissionToolRegistryInterface
         return null;
     }
 
+    /** An application's action, once the plan, the platform and the month's usage allow the application ; null asks only that. */
+    private function composioAction(WorkspaceEntity $workspace, string $toolkit, ?string $slug): array
+    {
+        $plan = $workspace->getSubscription()?->getPlan()->getConfig();
+        if (($plan?->tools['composio'] ?? false) !== true || !$this->toolkits->isAvailable($toolkit) || !$this->usage->allows($workspace)) { throw new MissionException('composio_not_available', 403); }
+        if ($slug === null) { return []; }
+        foreach ($this->catalog->actions($toolkit) as $candidate) {
+            if ($candidate['slug'] === $slug) {
+                $readOnly = $this->kind->isReadOnly($candidate['slug'], $candidate['read_only']);
+                if (!$readOnly && (($plan?->tools['composio_write'] ?? false) !== true || !$this->toolkits->allowsWriting($toolkit))) { throw new MissionException('composio_write_forbidden', 403); }
+                return $candidate;
+            }
+        }
+        throw new MissionException('composio_action_unavailable', 403, 'No such action: find it with ' . AgentConnectors::FIND . '.');
+    }
+
+    /** @return array{output:string} */
+    private function callComposio(array $mission, WorkspaceEntity $workspace, \Composio\Domain\Entities\ComposioConnectionEntity $connection, string $key, array $action, bool $readOnly, array $arguments): array
+    {
+        $adapter = new ComposioTool($this->catalog, $this->calculator, $this->usage, $key, $action['slug'], $connection->getToolkit(),
+            $action['description'], $action['parameters'], $connection->getConnectedAccountId(), $readOnly, $this->fileBridge);
+
+        return ['output' => $adapter->callInContext(new ToolExecutionContext($workspace, $connection->getUser(), $mission['id']), $arguments)->content];
+    }
+
     public function definition(array $mission, string $name): array
     {
         // Called anyway, a closed tool is refused (trou n°10).
@@ -704,7 +735,7 @@ final class MissionTools implements MissionToolRegistryInterface
         $config = $mission['payload']['configuration'];
         if (!in_array($name, $config['tools'], true)) { throw new MissionException('tool_not_allowed', 403); }
         $tool = $config['profile']['tools'][$name] ?? [];
-        if (!in_array($tool['handler'] ?? '', ['source', 'folder_context', 'composio', 'render_template', 'knowledge', 'sharepoint_folder', 'sharepoint_upload', ...MissionMedia::HANDLERS], true)) { throw new MissionException('tool_handler_not_available', 422); }
+        if (!in_array($tool['handler'] ?? '', ['source', 'folder_context', 'composio', 'app_find', 'app_action', 'render_template', 'knowledge', 'sharepoint_folder', 'sharepoint_upload', ...MissionMedia::HANDLERS], true)) { throw new MissionException('tool_handler_not_available', 422); }
         if (in_array($tool['handler'], MissionMedia::HANDLERS, true) && !$this->media) { throw new MissionException('tool_handler_not_available', 422); }
         if (!isset($tool['description'], $tool['parameters'], $tool['credits']) || !is_numeric($tool['credits']) || $tool['credits'] < 0) { throw new MissionException('tool_configuration_incomplete', 422); }
         if (in_array($tool['handler'], ['render_template', 'sharepoint_folder', 'sharepoint_upload'], true) && ($tool['read_only'] ?? false) === true) { throw new MissionException('invalid_write_tool_policy', 422); }
@@ -826,19 +857,38 @@ final class MissionTools implements MissionToolRegistryInterface
         }
         if ($tool['handler'] === 'composio') {
             $connection = $this->connections->resolve($mission, $name, $workspace);
-            $plan = $workspace->getSubscription()?->getPlan()->getConfig();
-            $toolkit = $connection->getToolkit();
-            if (($plan?->tools['composio'] ?? false) !== true || !$this->toolkits->isAvailable($toolkit) || !$this->usage->allows($workspace)) { throw new MissionException('composio_not_available', 403); }
-            $action = null;
-            foreach ($this->catalog->actions($toolkit) as $candidate) { if ($candidate['slug'] === ($tool['slug'] ?? '')) { $action = $candidate; break; } }
-            if (!$action) { throw new MissionException('composio_action_unavailable', 403); }
+            $action = $this->composioAction($workspace, $connection->getToolkit(), (string) ($tool['slug'] ?? ''));
             $readOnly = $this->kind->isReadOnly($action['slug'], $action['read_only']);
-            if (!$readOnly && (($plan?->tools['composio_write'] ?? false) !== true || !$this->toolkits->allowsWriting($toolkit))) { throw new MissionException('composio_write_forbidden', 403); }
             if (!$readOnly && ($tool['read_only'] ?? false) === true) { throw new MissionException('tool_policy_changed'); }
-            $adapter = new ComposioTool($this->catalog, $this->calculator, $this->usage, $name, $action['slug'], $toolkit,
-                $action['description'], $action['parameters'], $connection->getConnectedAccountId(), $readOnly, $this->fileBridge);
-            $response = $adapter->callInContext(new ToolExecutionContext($workspace, $connection->getUser(), $mission['id']), $arguments);
-            return ['output' => $response->content, 'credits' => (float) $tool['credits']];
+            return $this->callComposio($mission, $workspace, $connection, $name, $action, $readOnly, $arguments) + ['credits' => (float) $tool['credits']];
+        }
+        // Any action of an application, found by search (08/12): the person's « never » holds, a change waits for their approval.
+        if ($tool['handler'] === 'app_find' || $tool['handler'] === 'app_action') {
+            $app = (string) ($arguments['app'] ?? '');
+            if (!isset($tool['apps'][$app])) { throw new MissionException('composio_action_unavailable', 403); }
+            $connection = $this->connections->resolve($mission, AgentConnectors::APP . $app, $workspace);
+            if ($tool['handler'] === 'app_find') {
+                $this->composioAction($workspace, $app, null);
+                $actions = [];
+                foreach ($this->catalog->actions($app) as $action) {
+                    $readOnly = $this->kind->isReadOnly($action['slug'], $action['read_only']);
+                    if ($connection->permission($action['slug'], $readOnly) === \Composio\Domain\Entities\ComposioConnectionEntity::NEVER) { continue; }
+                    if (!$readOnly && ($tool['apps'][$app]['writes'] ?? false) !== true) { continue; }
+                    $actions[] = ['read_only' => $readOnly] + $action;
+                }
+                $found = AgentConnectors::search($actions, (string) ($arguments['query'] ?? ''));
+                return ['output' => json_encode($found === [] ? ['actions' => [], 'hint' => 'Nothing matches: try other English words.']
+                    : ['actions' => $found, 'next' => 'Run one with ' . AgentConnectors::READ . ' when it only reads, else with ' . AgentConnectors::ACT . '.'], JSON_THROW_ON_ERROR), 'credits' => 0.0];
+            }
+            $action = $this->composioAction($workspace, $app, (string) ($arguments['action'] ?? ''));
+            $readOnly = $this->kind->isReadOnly($action['slug'], $action['read_only']);
+            $permission = $connection->permission($action['slug'], $readOnly);
+            if ($permission === \Composio\Domain\Entities\ComposioConnectionEntity::NEVER) { throw new MissionException('composio_action_refused', 403, 'The person refused this action.'); }
+            if (!$readOnly && ($tool['apps'][$app]['writes'] ?? false) !== true) { throw new MissionException('composio_write_forbidden', 403); }
+            if (($tool['read_only'] ?? false) === true && (!$readOnly || $permission === \Composio\Domain\Entities\ComposioConnectionEntity::ASK)) {
+                throw new MissionException('app_action_needs_approval', 422, 'This action changes something or needs the person\'s approval: run it with ' . AgentConnectors::ACT . '.');
+            }
+            return $this->callComposio($mission, $workspace, $connection, ComposioToolProvider::key($action['slug']), $action, $readOnly, (array) ($arguments['arguments'] ?? [])) + ['credits' => 0.0];
         }
         if ($name === self::FOLDER_DOCUMENTS) {
             return $this->readFolderDocuments($mission, $workspace, $user);
@@ -957,6 +1007,11 @@ final class MissionTools implements MissionToolRegistryInterface
                 try { $hash = hash_init('sha256'); hash_update_stream($hash, $stream); $context[$key . '_sha256'] = hash_final($hash); }
                 finally { fclose($stream); }
             }
+        }
+        // An application's action found by search (08/12): the card says what it does, in the person's words.
+        if ($tool['handler'] === 'app_action') {
+            $context['what'] = mb_substr(trim((string) ($arguments['what'] ?? '')), 0, 140)
+                ?: self::operationLabel(['payload' => ['name' => $name, 'arguments' => $arguments]]);
         }
         // The person approves « Create Work Folder Item » in Portia, not a bare address.
         if ($tool['handler'] === 'portia' && isset($arguments['method'], $arguments['path']) && $this->portia !== null) {

@@ -286,6 +286,8 @@ final class OperationGateway
             if (($operation['payload']['approved_by'] ?? null) === $actor && ($operation['payload']['approval_decision'] ?? null) === $approved) { return $operation; }
             throw new MissionException('approval_stale');
         }
+        // « Act in an application » covers every action found by search (08/12): each one is approved on its own.
+        $always = $always && ($operation['payload']['name'] ?? '') !== AgentConnectors::ACT;
         if ($always && !empty($operation['payload']['native_provider'])) { throw new MissionException('native_tool_requires_individual_confirmation', 422); }
         // Modifier puis accepter (27/09) : seulement ce qu'Avatawork exécute lui-même ; une commande
         // du bac à sable ou une connexion externe s'exécute chez le fournisseur, telle quelle.

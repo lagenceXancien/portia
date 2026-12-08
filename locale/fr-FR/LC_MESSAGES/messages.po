@@ -54258,3 +54258,9 @@ msgstr "Chercher dans la Bibliothèque, ou écrire {Question}"
 
 msgid "Several? Separate them with commas."
 msgstr "Plusieurs ? Séparez-les par des virgules."
+
+msgid "Asks your approval: :what"
+msgstr "Demande votre accord : :what"
+
+msgid "(and :n more)"
+msgstr "(et :n autre(s))"

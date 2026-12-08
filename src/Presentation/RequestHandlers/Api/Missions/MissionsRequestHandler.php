@@ -212,6 +212,15 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
                     }
                     unset($row);
                 }
+                // What an Agent waiting for approval asks to do, said on its row (08/12), not « waits for your approval ».
+                foreach ($rows as &$row) {
+                    if (($row['status'] ?? '') !== 'waiting_approval') { continue; }
+                    foreach ($this->store->all('operation', $ws, $row['id']) as $operation) {
+                        $what = trim((string) ($operation['payload']['context']['what'] ?? ''));
+                        if ($operation['status'] === 'waiting_approval' && $what !== '') { $row['asks'] = $what; break; }
+                    }
+                }
+                unset($row);
                 // Le panneau « Livrables » d'une conversation lit ses documents
                 // sans ouvrir chaque demande une à une.
                 if ($conversation !== null) {
