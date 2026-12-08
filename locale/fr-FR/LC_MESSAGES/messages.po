@@ -54300,3 +54300,9 @@ msgstr "Un formulaire ou un autre outil le lance ici. Une nouvelle clé remplace
 msgctxt "button"
 msgid "New key"
 msgstr "Nouvelle clé"
+
+msgid "The Agent waits for :name, in My tasks"
+msgstr "L’Agent attend :name, dans Mes tâches"
+
+msgid "The Agent is working (for :name)"
+msgstr "L’Agent travaille (pour :name)"

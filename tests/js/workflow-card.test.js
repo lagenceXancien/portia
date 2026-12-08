@@ -85,4 +85,12 @@ describe('the workflow card of the Chat (lot 11.1 of « Projets »)', () => {
     expect(card.stateLabel({ node: { id: 'q', type: 'client', config: { from: 'l’assureur' } }, step })).toContain('l’assureur');
     expect(card.stateLabel({ node: { id: 'q', type: 'client', config: {} }, step })).toContain('Waiting for an answer');
   });
+
+  it('shows the step owner on an Agent step while working or waiting for an answer', () => {
+    const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) });
+    expect(card.stepLabel({ node: { id: 'a', type: 'agent' }, step: { status: 'active', assignee_name: 'Koffi Mensah' } }))
+      .toContain('Koffi Mensah');
+    expect(card.stepLabel({ node: { id: 'a', type: 'agent' }, step: { status: 'active', asking: true, assignee_name: 'Koffi Mensah' } }))
+      .toContain('Koffi Mensah');
+  });
 });

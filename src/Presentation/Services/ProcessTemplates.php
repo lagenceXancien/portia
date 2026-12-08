@@ -905,7 +905,8 @@ class ProcessTemplates
 
         return [
             'agent_id' => $agentId, 'prompt' => mb_substr($prompt, 0, 4000), 'credit_cap' => $cap > 0 ? $cap : null,
-        ] + ($gives === [] ? [] : ['gives' => $gives]);
+        ] + (empty($config['who']) ? [] : ['who' => self::who($config['who'], $label)])
+            + ($gives === [] ? [] : ['gives' => $gives]);
     }
 
     /**

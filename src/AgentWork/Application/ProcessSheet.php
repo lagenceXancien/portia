@@ -44,6 +44,7 @@ final class ProcessSheet
         Types and their own settings:
         - Tâche: a person does something. qui ; délai : 3 jours (or « 5 jours ouvrés ») ; message : « … »
         - Agent: an AI Agent works alone on the folder. agent : exact name ; consigne : what to do
+          qui : @Position / @Role (optional: the person responsible for this step; receives the Agent's work, questions and approval requests)
           rend : what it hands to the blocks after it, written like the questions of the head
           (rend : Statut (Gagné / Perdu), Montant). Later blocks read them as {Statut}, and « Si » decides on them.
         - Validation: a person approves or refuses. qui ; si oui → #ref ; si non → #ref

@@ -345,7 +345,7 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
         if ($question !== null) {
             try {
                 $task = $this->tasks->ofId(new \Shared\Domain\ValueObjects\Id((string) ($question['payload']['task_id'] ?? '')));
-                $assignee = $task->getAssignee()?->getId()->equals($user->getId()) === true;
+                $assignee = $task->isAssignee($user);
             } catch (\Throwable) {
                 $assignee = false;
             }
@@ -381,7 +381,7 @@ final class MissionsRequestHandler extends Api implements RequestHandlerInterfac
         } catch (\Throwable) {
             return null;
         }
-        if ($task->getAssignee()?->getId()->equals($user->getId()) !== true) {
+        if (!$task->isAssignee($user)) {
             return null;
         }
         $operation = $this->store->get($operationId, (string) $workspace->getId());

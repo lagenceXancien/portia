@@ -115,7 +115,7 @@ class ProcessSteps
             'meeting' => $this->task($run, $node, $folder, $launcher)
                 + (isset($node['config']['meet']) ? ['meet_at' => self::meetAt($node['config']['meet'])] : []),
             'task', 'choice', 'designate', 'present', 'ask', 'share' => $this->task($run, $node, $folder, $launcher),
-            'agent' => ['mission_id' => $this->mission($run, $node, $folder, $launcher)],
+            'agent' => $this->startAgent($run, $node, $folder, $launcher),
             'action' => $this->act($run, $node, $folder, $launcher),
             'notify' => $this->notify($run, $node, $folder, $launcher),
             'folder' => $this->folderWork?->apply($node['config'], $folder, $launcher)
@@ -747,10 +747,10 @@ class ProcessSteps
             }
             foreach ($this->store->all('operation', $workspaceId, $missionId) as $operation) {
                 if (($operation['payload']['name'] ?? '') === MissionTools::ELICITATION) {
-                    $this->question($mission, $operation, $taskFolder, $launcher);
+                    $this->question($mission, $operation, $taskFolder, $launcher, false, (array) $step);
                 } elseif (!empty($operation['payload']['fingerprint'])
                     && ($operation['status'] === 'waiting_approval' || $this->store->byKey(self::AGENT_QUESTION, $workspaceId, (string) $operation['id']) !== null)) {
-                    $this->question($mission, $operation, $taskFolder, $launcher, true);
+                    $this->question($mission, $operation, $taskFolder, $launcher, true, (array) $step);
                 }
                 if (in_array($operation['status'], ['waiting_answer', 'waiting_approval'], true)) {
                     $asking[] = (string) $nodeId;
@@ -762,7 +762,7 @@ class ProcessSteps
     }
 
     /** One task per question, whatever the number of passes: the record says which, and a lease keeps two passes apart. */
-    private function question(array $mission, array $operation, WorkFolderEntity $folder, UserEntity $launcher, bool $approval = false): void
+    private function question(array $mission, array $operation, WorkFolderEntity $folder, UserEntity $launcher, bool $approval = false, array $step = []): void
     {
         $workspaceId = (string) $mission['workspace_id'];
         $open = $operation['status'] === ($approval ? 'waiting_approval' : 'waiting_answer');
@@ -779,7 +779,7 @@ class ProcessSteps
             try {
                 $record = $this->store->get($record['id']);
                 if ($record['status'] === 'pending') {
-                    $record['payload']['task_id'] = (string) $this->questionTask($mission, $operation, $folder, $launcher, $approval)->getId();
+                    $record['payload']['task_id'] = (string) $this->questionTask($mission, $operation, $folder, $launcher, $approval, $step)->getId();
                     $record['status'] = 'active';
                     $this->store->save($record);
                 }
@@ -811,13 +811,11 @@ class ProcessSteps
         $store->save($record);
     }
 
-    private function questionTask(array $mission, array $operation, WorkFolderEntity $folder, UserEntity $launcher, bool $approval = false): WorkFolderTaskEntity
+    private function questionTask(array $mission, array $operation, WorkFolderEntity $folder, UserEntity $launcher, bool $approval = false, array $step = []): WorkFolderTaskEntity
     {
-        // The launcher, unless they no longer see the folder: then whoever the Agent works for.
-        $person = $launcher;
-        if (!$this->assignees->canBeAssigned($launcher, $folder)) {
-            $person = $this->entityManager->find(UserEntity::class, new Id((string) $mission['owner_id'])) ?? $launcher;
-        }
+        // Questions and approval requests go to the person(s) carrying the Agent step (then mission owner, then launcher).
+        $recipients = $this->questionRecipients($mission, $step, $folder, $launcher);
+        $person = $recipients[0];
         $agent = trim((string) ($mission['payload']['configuration']['agent_label'] ?? '')) ?: 'Agent';
         $arguments = (array) ($operation['payload']['arguments'] ?? []);
         $asked = static fn (array $one): array => [
@@ -841,7 +839,7 @@ class ProcessSteps
         $document->setVisibility(Visibility::WORKSPACE);
         $document->setWorkFolder($folder);
         $task = new WorkFolderTaskEntity($folder, $title, $document, $person);
-        $task->setAssignee($person)->setMetadata([
+        $task->setAssignees($recipients)->setMetadata([
             'agent_question' => [
                 'mission_id' => (string) $mission['id'], 'operation_id' => (string) $operation['id'],
                 'fingerprint' => (string) ($operation['payload']['fingerprint'] ?? ''),
@@ -857,6 +855,40 @@ class ProcessSteps
         $this->notices->question($task, $agent);
 
         return $task;
+    }
+
+    /** @return non-empty-list<UserEntity> */
+    private function questionRecipients(array $mission, array $step, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map(
+            'strval',
+            (array) ($step['assignees'] ?? array_filter([$step['assignee'] ?? null, $step['owner_id'] ?? null])),
+        ))));
+        $found = [];
+        foreach ($ids as $id) {
+            try {
+                $user = $this->entityManager->find(UserEntity::class, new Id($id));
+            } catch (Throwable) {
+                continue;
+            }
+            if ($user instanceof UserEntity && $this->assignees->canBeAssigned($user, $folder)) {
+                $found[$id] = $user;
+            }
+        }
+        if ($found !== []) {
+            return array_values($found);
+        }
+        try {
+            $ownerId = (string) ($mission['owner_id'] ?? '');
+            $owner = $ownerId !== '' ? $this->entityManager->find(UserEntity::class, new Id($ownerId)) : null;
+            if ($owner instanceof UserEntity && $this->assignees->canBeAssigned($owner, $folder)) {
+                return [$owner];
+            }
+        } catch (Throwable) {
+            // Fall back to launcher below.
+        }
+
+        return [$launcher];
     }
 
     /**
@@ -935,11 +967,146 @@ class ProcessSteps
         return $title;
     }
 
-    private function mission(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): string
+    /**
+     * Starts an Agent step owned by the step's responsible person(s), not blindly by the process launcher.
+     *
+     * @return array{mission_id: string, owner_id: string, assignee: string, assignees: list<string>, assignee_name: string}
+     */
+    private function startAgent(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        $owners = $this->agentOwners($run, $node, $folder, $launcher);
+        $owner = $owners[0];
+        $missionId = $this->mission($run, $node, $folder, $owner);
+
+        return [
+            'mission_id' => $missionId,
+            'owner_id' => (string) $owner->getId(),
+            'assignee' => (string) $owner->getId(),
+            'assignees' => self::ids($owners),
+            'assignee_name' => implode(', ', array_map(self::name(...), $owners)),
+        ];
+    }
+
+    /**
+     * Resolves who owns an Agent step: explicit `who` on the block; else the nearest preceding human step's
+     * assignee (or designated role for a Designate step); else the nearest following human step's `who`;
+     * else the process author (when started alone) or launcher.
+     *
+     * @return non-empty-list<UserEntity>
+     */
+    private function agentOwners(array $run, array $node, WorkFolderEntity $folder, UserEntity $launcher): array
+    {
+        $roles = (array) ($run['payload']['roles'] ?? []);
+        if (!empty($node['config']['who'])) {
+            $explicit = $this->people([$node['config']['who']], $folder, $launcher, $roles);
+            if ($explicit === []) {
+                throw new RuntimeException('no_one');
+            }
+
+            return $explicit;
+        }
+        $nodes = (array) ($run['payload']['nodes'] ?? []);
+        $edges = (array) ($run['payload']['edges'] ?? []);
+        $steps = (array) ($run['payload']['steps'] ?? []);
+        $nodeId = (string) ($node['id'] ?? '');
+        $system = ['start', 'folder', 'if', 'wait', 'together', 'each', 'milestone', 'race', 'notify'];
+
+        // 1. Walk backward to the nearest preceding completed human step.
+        $queue = [$nodeId];
+        $seen = [$nodeId => true];
+        while ($queue !== []) {
+            $cur = array_shift($queue);
+            foreach ($edges as $edge) {
+                if (($edge['to'] ?? '') !== $cur) {
+                    continue;
+                }
+                $from = (string) ($edge['from'] ?? '');
+                if ($from === '' || isset($seen[$from])) {
+                    continue;
+                }
+                $seen[$from] = true;
+                $prevNode = $nodes[$from] ?? null;
+                $prevStep = $steps[$from] ?? null;
+                if (!is_array($prevNode) || !is_array($prevStep)) {
+                    continue;
+                }
+                if (($prevNode['type'] ?? '') === 'designate') {
+                    $becomes = (string) ($prevNode['config']['becomes'] ?? '');
+                    if ($becomes !== '') {
+                        $designated = $this->people([['type' => 'role', 'id' => $becomes]], $folder, $launcher, $roles);
+                        if ($designated !== []) {
+                            return $designated;
+                        }
+                    }
+                    continue;
+                }
+                if (!in_array($prevNode['type'] ?? '', $system, true)) {
+                    $ids = array_values(array_filter(array_map(
+                        'strval',
+                        (array) ($prevStep['assignees'] ?? array_filter([$prevStep['assignee'] ?? null])),
+                    )));
+                    if ($ids !== []) {
+                        $whos = array_map(static fn (string $id): array => ['type' => 'user', 'id' => $id], $ids);
+                        $found = $this->people($whos, $folder, $launcher, $roles);
+                        if ($found !== []) {
+                            return $found;
+                        }
+                    }
+                    continue;
+                }
+                $queue[] = $from;
+            }
+        }
+
+        // 2. No preceding human step: walk forward to the nearest following human step with a `who`.
+        $queue = [$nodeId];
+        $seen = [$nodeId => true];
+        while ($queue !== []) {
+            $cur = array_shift($queue);
+            foreach ($edges as $edge) {
+                if (($edge['from'] ?? '') !== $cur) {
+                    continue;
+                }
+                $to = (string) ($edge['to'] ?? '');
+                if ($to === '' || isset($seen[$to])) {
+                    continue;
+                }
+                $seen[$to] = true;
+                $nextNode = $nodes[$to] ?? null;
+                if (!is_array($nextNode) || ($nextNode['type'] ?? '') === 'end') {
+                    continue;
+                }
+                if (!in_array($nextNode['type'] ?? '', $system, true) && !empty($nextNode['config']['who'])) {
+                    $found = $this->people([$nextNode['config']['who']], $folder, $launcher, $roles);
+                    if ($found !== []) {
+                        return $found;
+                    }
+                    continue;
+                }
+                $queue[] = $to;
+            }
+        }
+
+        // 3. Fallback: process author (started alone) or launcher.
+        $agentsAs = isset($run['payload']['agents_as'])
+            ? $this->entityManager->find(UserEntity::class, new Id((string) $run['payload']['agents_as']))
+            : null;
+
+        return [$agentsAs ?? $launcher];
+    }
+
+    /** @return array<string, mixed> */
+    protected function createAgentMission(WorkspaceEntity $workspace, UserEntity $owner, array $input, string $key): array
     {
         if ($this->missions === null) {
             throw new RuntimeException('agent_unavailable');
         }
+
+        return $this->missions->create($workspace, $owner, $input, $key, 'process');
+    }
+
+    private function mission(array $run, array $node, WorkFolderEntity $folder, UserEntity $owner): string
+    {
         $config = $node['config'];
         $input = [
             'agent_id' => $config['agent_id'],
@@ -964,12 +1131,8 @@ class ProcessSteps
         }
         $count = (int) ($run['payload']['steps'][$node['id']]['count'] ?? 1);
         $key = 'process:' . $run['id'] . ':' . $node['id'] . ':' . $count;
-        // A process started alone (16/11): its Agents work for whoever wrote it, as checked at its launch.
-        $agentsAs = isset($run['payload']['agents_as'])
-            ? $this->entityManager->find(UserEntity::class, new Id((string) $run['payload']['agents_as']))
-            : null;
         try {
-            $mission = $this->missions->create($folder->getWorkspace(), $agentsAs ?? $launcher, $input, $key, 'process');
+            $mission = $this->createAgentMission($folder->getWorkspace(), $owner, $input, $key);
         } catch (Throwable $error) {
             error_log('process agent: ' . $error->getMessage());
             throw new RuntimeException('agent_failed', 0, $error);
