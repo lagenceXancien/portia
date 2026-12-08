@@ -336,8 +336,10 @@ chat(
 
 {% block footer %}
 	{# Before the first message, on a computer, the box rises to the middle under the greeting (as Gemini, 23/11);
-	   the first message sends it back to the bottom. A phone keeps it at the bottom, under the thumb. #}
-	<div class="sticky bottom-0 z-40 mt-auto" :class="conversation ? '' : 'md:mb-[30vh]'">
+	   the first message sends it back to the bottom. A phone keeps it at the bottom, under the thumb.
+	   Raised by the shrinking space after it (08/12): a fixed 30vh margin made a short screen, a banner or a card
+	   overflow, and the whole page scrolled, the box with it. #}
+	<div class="sticky bottom-0 z-40 mt-auto">
 		<div class="h-8 to-transparent bg-linear-to-t from-main"></div>
 
 		<div class="relative">
@@ -407,6 +409,7 @@ chat(
 			{% include "/sections/footer.twig" %}
 		</div>
 	</div>
+	<div class="hidden min-h-0 md:block grow basis-0 max-h-[30vh]" x-show="!conversation" aria-hidden="true"></div>
 
 	{# One selection popover for the page: the Canvas panel and every document
 	   rendered in the thread raise the same one. #}
