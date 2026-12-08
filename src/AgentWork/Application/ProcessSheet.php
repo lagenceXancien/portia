@@ -289,8 +289,7 @@ GUIDE . self::TAGS;
             if ($operation['status'] !== 'done' || ($payload['read_only'] ?? true) !== false || ($payload['simulated'] ?? false) === true) {
                 continue;
             }
-            $name = (string) ($payload['name'] ?? '');
-            $did[] = (string) ($payload['context']['what'] ?? MissionTools::label($name) ?? $name);
+            $did[] = (string) ($payload['context']['what'] ?? MissionTools::operationLabel($operation));
         }
 
         return array_values(array_unique(array_filter($did)));

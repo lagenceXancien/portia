@@ -847,23 +847,7 @@ class ProcessSteps
      */
     public static function actionLabel(array $mission, array $operation): string
     {
-        $name = (string) ($operation['payload']['name'] ?? '');
-        $what = trim((string) ($operation['payload']['arguments']['what'] ?? ''));
-        if ($what !== '') {
-            return mb_substr($what, 0, 140);
-        }
-        $label = (string) ($operation['payload']['label']
-            ?? $mission['payload']['configuration']['profile']['tools'][$name]['label']
-            ?? MissionTools::DOOR_LABELS[$name] ?? $name);
-        if (preg_match('/^(.+) · ([A-Z0-9_]+)$/u', $label, $match) === 1) {
-            $words = explode(' ', strtolower(str_replace('_', ' ', $match[2])));
-            if (count($words) > 1 && $words[0] === strtolower(explode(' ', $match[1])[0])) {
-                array_shift($words);
-            }
-            $label = $match[1] . ' · ' . ucfirst(implode(' ', $words));
-        }
-
-        return mb_substr($label, 0, 140);
+        return MissionTools::operationLabel($operation, $mission);
     }
 
     /**
