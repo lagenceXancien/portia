@@ -34,16 +34,17 @@ final class ActionWording
         foreach (array_chunk($actions, self::BATCH) as $batch) {
             $lines = implode("\n", array_map(static fn (array $one): string => $one['action'] . ': '
                 . mb_strimwidth((string) (preg_split('/(?<=\.)\s/', $one['description'])[0] ?? ''), 0, 120, '…'), $batch));
-            $words = $this->remember($workspace, 'list.' . $app . '.' . md5($lines), $locale,
+            // Names only (08/12): a sentence for each of Outlook's 336 actions made the first opening wait a minute;
+            // the chosen action's sentence comes with its fields.
+            $words = $this->remember($workspace, 'names.' . $app . '.' . md5($lines), $locale,
                 "Actions of the software « {$app} », as `ID: what it does`:\n{$lines}\n\n"
-                . "Write them for a non-technical person, in the language of the locale {$locale}. For each ID: a short name "
-                . '(2 to 6 words, starting with a verb, no technical words, e.g. « Créer un brouillon d\'e-mail ») and one plain sentence. '
-                . 'Answer only JSON: {"ID": ["name", "sentence"]}.');
+                . "Name them for a non-technical person, in the language of the locale {$locale}: for each ID a short name "
+                . '(2 to 6 words, starting with a verb, no technical words, e.g. « Créer un brouillon d\'e-mail »). '
+                . 'Answer only JSON: {"ID": "name"}.');
             foreach ($batch as $one) {
                 $said = $words[$one['action']] ?? null;
-                $named[] = ['action' => $one['action'],
-                    'label' => is_array($said) && is_string($said[0] ?? null) && trim($said[0]) !== '' ? trim($said[0]) : self::plain($one['action'], $app),
-                    'description' => is_array($said) && is_string($said[1] ?? null) ? trim($said[1]) : $one['description']];
+                $named[] = ['action' => $one['action'], 'description' => $one['description'],
+                    'label' => is_string($said) && trim($said) !== '' ? trim($said) : self::plain($one['action'], $app)];
             }
         }
         usort($named, static fn (array $a, array $b): int => strcoll($a['label'], $b['label']));

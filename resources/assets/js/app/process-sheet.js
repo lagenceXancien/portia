@@ -144,10 +144,13 @@ export function processSheetPane() {
             // « {Devis} »: the file an earlier step handed on.
             const asked = text.match(/^\{?([^{}]+)\}$/) || (text.startsWith('{') ? [text, text.slice(1)] : null);
             if (asked) { acting.found[name] = [{ id: `{${asked[1].trim()}}`, title: __('The file of :name', { ':name': asked[1].trim() }) }]; return; }
+            // Only the last search answers: an earlier, slower one must not replace it.
+            const asking = (acting.asking = (acting.asking || 0) + 1);
             try {
                 const params = { limit: 8, sort: 'updated_at:desc' };
                 if (text) params.query = text;
                 const found = (await api.get('/library/documents', params)).data.data || [];
+                if (asking !== acting.asking) return;
                 acting.found[name] = found.map((doc) => ({ id: doc.id, title: doc.title || __('Untitled') }));
             } catch (_) { acting.found[name] = []; }
         },

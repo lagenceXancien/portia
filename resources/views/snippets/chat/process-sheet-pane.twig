@@ -114,7 +114,7 @@
 												</select>
 												<select class="input" x-model="s.acting.action" @change="s.loadFields()" x-show="s.acting.actions.length" aria-label="{{ __('Action') }}">
 													<option value="">{{ __('Choose what to do') }}</option>
-													<template x-for="one in s.acting.actions" :key="one.action"><option :value="one.action" x-text="one.label" :title="one.description" :selected="one.action === s.acting.action"></option></template>
+													<template x-for="one in s.acting.actions" :key="one.action"><option :value="one.action" x-text="one.label" :selected="one.action === s.acting.action"></option></template>
 												</select>
 												<p class="text-xs text-content-dimmed" x-show="s.acting.loading">{{ __('Reading the application…') }}</p>
 												<p class="text-xs text-start text-content-dimmed" x-show="s.acting.description && !s.acting.loading" x-text="s.acting.description"></p>
