@@ -357,6 +357,10 @@ final class ProcessTagsTest extends TestCase
         self::assertSame(['event' => 'folder.created', 'folder_type' => ''], $starts('quand un dossier est créé'));
         self::assertSame(['event' => 'meeting.transcribed', 'folder_type' => ''], $starts('quand une réunion est transcrite'));
         self::assertNull($starts('à la main'));
+        // 08/12: a form or another tool starts it at its call address, on the folder said.
+        self::assertSame(['event' => 'call', 'folder_type' => '', 'on' => 'Agence X / Prospects'], $starts("par adresse d'appel, sur Agence X / Prospects"));
+        self::assertSame(['event' => 'call', 'folder_type' => '', 'on' => 'Prospects'], $starts('par un formulaire, sur Prospects'));
+        self::assertNull($starts("par adresse d'appel"));
 
         $drawing = $this->drawn("[Processus : P ; démarre : quand un document arrive dans RH / Fiches]\n[Tâche : Lire]");
         self::assertSame('folder.document_added', ProcessTemplates::checked($drawing)['starts']['event']);

@@ -1236,6 +1236,57 @@ final class ProcessesTest extends TestCase
         self::assertSame([], (new \ReflectionMethod($steps, 'drafted'))->invoke($steps, self::node('x', 'document', ['template' => 'nothing']), $folder, $owner));
     }
 
+    /** 08/12: a process started at its call address, as n8n's webhook: its key, the answers sent, its folder. */
+    public function testAProcessStartsAtItsCallAddress(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps, $store] = $this->engine();
+        $steps->method('start')->willReturn([]);
+        $steps->method('outcome')->willReturn(null);
+        $steps->method('people')->willReturn([]);
+        $folders = (new \ReflectionProperty($runs, 'folders'))->getValue($runs);
+        $folders->method('filterByWorkspace')->willReturnSelf();
+        $folders->method('filterNotTrashed')->willReturnSelf();
+        $folders->method('search')->willReturnSelf();
+        $folders->method('getIterator')->willReturnCallback(static fn () => new \ArrayIterator([$folder]));
+        $workspaceId = (string) $folder->getWorkspace()->getId();
+        $drawing = [
+            'name' => 'Prospect', 'starts' => ['event' => 'call', 'on' => 'Site'],
+            // « Launched by » is for hands: a call starts it anyway.
+            'launched_by' => [['type' => 'position', 'id' => 'nobody']],
+            'ask' => [['label' => 'Nom', 'type' => 'text']],
+            'nodes' => [self::node('start', 'start'), self::node('pay', 'task'), self::node('end', 'end')],
+            'edges' => [['from' => 'start', 'to' => 'pay'], ['from' => 'pay', 'to' => 'end']],
+        ];
+        $process = $templates->save($workspaceId, (string) $owner->getId(), $drawing);
+        $code = static function (callable $call): string {
+            try {
+                $call();
+            } catch (\AgentWork\Domain\MissionException $error) {
+                return $error->reason;
+            }
+
+            return 'started';
+        };
+        self::assertSame('process_not_found', $code(fn () => $runs->called($process['id'], 'awp_x', ['Nom' => 'A'])));
+        $key = $runs->callKey($process['id'], $workspaceId, $owner);
+        self::assertStringStartsWith('awp_', $key);
+        self::assertSame('process_not_found', $code(fn () => $runs->called($process['id'], 'awp_wrong', ['Nom' => 'A'])));
+
+        $run = $runs->called($process['id'], $key, ['nom' => 'Hôtel Lagune']);
+        self::assertSame('Hôtel Lagune', $run['payload']['answers'][0]['value']);
+        self::assertSame((string) $folder->getId(), $run['payload']['folder_id']);
+        self::assertSame('process_rate_limited', $code(fn () => $runs->called($process['id'], $key, ['Nom' => 'B'])));
+
+        // A new key: the one before stops. An answer missing is said.
+        $again = $runs->callKey($process['id'], $workspaceId, $owner);
+        $call = $store->byKey(ProcessRuns::CALL_KIND, $workspaceId, 'process-call:' . $process['id']);
+        $call['payload']['last_called_at'] = 0;
+        $store->save($call);
+        self::assertSame('process_not_found', $code(fn () => $runs->called($process['id'], $key, ['Nom' => 'C'])));
+        $this->expectException(\Presentation\Validation\ValidationException::class);
+        $runs->called($process['id'], $again, []);
+    }
+
     /** 08/11: a process on a date: its schedule kept with it, launched on the folder written, then next month. */
     public function testAProcessStartsOnItsDate(): void
     {

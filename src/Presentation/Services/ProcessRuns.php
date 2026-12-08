@@ -45,6 +45,8 @@ class ProcessRuns
     private const MAX_ITEMS = 20;
     /** Processes that start one another at their end (07/11): a chain this long is a loop, it stops. */
     private const MAX_CHAIN = 10;
+    /** The key of a process's call address (08/12): only its print is kept. */
+    public const CALL_KIND = 'process_call';
 
     public function __construct(
         private MissionStore $store,
@@ -63,6 +65,7 @@ class ProcessRuns
      * @param array<string, string> $answers the form filled at launch, by question; or those of the run before
      * @param bool $alone started by an event of the folder (07/11): no one chose it, no form was filled
      * @param string $conversationId the Chat conversation it was launched from (lot 11): where it is followed
+     * @param bool $called started at its call address (08/12): « launched by » is for hands, the answers still count
      *
      * @SuppressWarnings(PHPMD.BooleanArgumentFlag)
      */
@@ -74,6 +77,7 @@ class ProcessRuns
         array $answers = [],
         bool $alone = false,
         string $conversationId = '',
+        bool $called = false,
     ): array {
         $workspaceId = (string) $folder->getWorkspace()->getId();
         $row = $this->templates->get($processId, $workspaceId);
@@ -82,7 +86,7 @@ class ProcessRuns
         // happened to create the folder — Sana's client started nothing, the Agent being opened to Yves only.
         $agentsAs = $alone ? $this->author($row) ?? $launcher : $launcher;
         // « Launched by » (07/11) holds for whoever launches by hand; a process that follows another starts anyway.
-        if ($chain === 0 && !$alone && !$this->mayLaunch($process, $folder, $launcher)) {
+        if ($chain === 0 && !$alone && !$called && !$this->mayLaunch($process, $folder, $launcher)) {
             throw new ValidationException(__('This process is launched by other people.'), 'id');
         }
         if (in_array(ProcessTemplates::TODO, array_column($process['nodes'] ?? [], 'type'), true)) {
@@ -155,6 +159,65 @@ class ProcessRuns
                 $this->toldNotStarted($process, $folder, $error);
             }
         }
+    }
+
+    /** A new key for the process's call address (08/12): shown once, only its print kept; the old key stops. */
+    public function callKey(string $processId, string $workspaceId, UserEntity $user): string
+    {
+        $row = $this->templates->get($processId, $workspaceId);
+        if ((string) (((array) ($row['payload']['starts'] ?? []))['event'] ?? '') !== ProcessTemplates::CALL) {
+            throw new ValidationException(__('This process does not start at a call address. Say it in the Chat first.'), 'id');
+        }
+        $token = 'awp_' . bin2hex(random_bytes(24));
+        $payload = ['process_id' => $processId, 'token_hash' => hash('sha256', $token), 'hint' => substr($token, -4), 'created_at' => time()];
+        $key = 'process-call:' . $processId;
+        $record = $this->store->byKey(self::CALL_KIND, $workspaceId, $key);
+        if ($record === null) {
+            $this->store->create(self::CALL_KIND, $workspaceId, (string) $user->getId(), $key, $payload, null, 'active');
+        } else {
+            $record['payload'] = $payload;
+            $this->store->save($record);
+        }
+
+        return $token;
+    }
+
+    /**
+     * Called at its address (08/12), as n8n's webhook: launched on the folder its start names, with the answers
+     * sent, for whoever wrote it. A wrong key and an unknown process answer alike.
+     *
+     * @param array<string, string> $answers
+     */
+    public function called(string $processId, string $token, array $answers): array
+    {
+        try {
+            $row = $this->store->get($processId);
+        } catch (Throwable) {
+            throw new \AgentWork\Domain\MissionException('process_not_found', 404);
+        }
+        $call = $this->store->byKey(self::CALL_KIND, (string) $row['workspace_id'], 'process-call:' . $processId);
+        $hash = $call['payload']['token_hash'] ?? null;
+        if ($call === null || $row['kind'] !== ProcessTemplates::KIND || !is_string($hash) || $token === ''
+            || !hash_equals($hash, hash('sha256', $token))) {
+            throw new \AgentWork\Domain\MissionException('process_not_found', 404);
+        }
+        $starts = (array) ($row['payload']['starts'] ?? []);
+        if (($starts['event'] ?? '') !== ProcessTemplates::CALL) {
+            throw new \AgentWork\Domain\MissionException('process_not_called', 409);
+        }
+        // ponytail: one call every 5 s per process; a quota by plan if real forms need more.
+        if (time() - (int) ($call['payload']['last_called_at'] ?? 0) < 5) {
+            throw new \AgentWork\Domain\MissionException('process_rate_limited', 429);
+        }
+        $call['payload']['last_called_at'] = time();
+        $this->store->save($call);
+        $folder = $this->folderAt((string) $row['workspace_id'], (string) ($starts['on'] ?? ''));
+        $launcher = $this->author($row) ?? $folder?->getOwner();
+        if ($folder === null || $launcher === null) {
+            throw new \AgentWork\Domain\MissionException('process_folder_not_found', 409);
+        }
+
+        return $this->launch($processId, $folder, $launcher, answers: $answers, called: true);
     }
 
     /** The person who wrote the process, while still a member; null otherwise. */

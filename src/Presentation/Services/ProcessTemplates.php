@@ -70,6 +70,8 @@ class ProcessTemplates
     /** Starts alone on a date (08/11), once or every week or month, on the folder written. */
     public const SCHEDULE = 'schedule';
     public const SCHEDULE_KIND = 'process_schedule';
+    /** Started by a program at its call address (08/12), as n8n's webhook: a form, a site, another tool. */
+    public const CALL = 'call';
     public const STARTS = [RoutineEvents::FOLDER_CREATED, RoutineEvents::FOLDER_DOCUMENT, RoutineEvents::MEETING];
     /** The blocks that answer yes or no: the only way a process may loop back. */
     public const GATES = ['approval', 'client', 'choice'];
@@ -284,6 +286,14 @@ class ProcessTemplates
         $event = is_array($starts) ? (string) ($starts['event'] ?? '') : '';
         if ($event === self::SCHEDULE) {
             return self::scheduled($starts);
+        }
+        if ($event === self::CALL) {
+            $folder = mb_substr(trim((string) ($starts['on'] ?? ''), " \t\n/"), 0, 120);
+            if ($folder === '') {
+                throw new ValidationException(__('Say the folder the process starts on when it is called.'), 'starts');
+            }
+
+            return ['event' => self::CALL, 'folder_type' => '', 'on' => $folder];
         }
         if (!in_array($event, self::STARTS, true)) {
             return null;

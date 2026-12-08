@@ -101,7 +101,8 @@ final class ProcessSheet
         return <<<GUIDE
 How to write the sheet, then call process_sheet again with the whole of it each time it changes:
 - text: the process as tagged text, written as below. Head first: name, one-sentence description, and
-  « démarre : quand un projet est créé » (or a document, a meeting, a date) when it starts by itself;
+  « démarre : quand un projet est créé » (or a document, a meeting, a date, or « par adresse d'appel, sur
+  <folder> » when a form or another tool starts it) when it starts by itself;
   leave « démarre » out when someone launches it. Then one block per step, in order. A person approves:
   [Validation …]. Someone outside must answer (a client, an insurer…): [Réponse attendue … ; de : …] with its delay and reminders. An AI does a step:
   [Agent : … ; agent : exact name ; consigne : what to do]. Waiting a delay: [Attendre : pendant : 7 jours].
@@ -339,6 +340,7 @@ GUIDE . self::TAGS;
             'folder.document_added' => __('When a document arrives in a folder'),
             'meeting.transcribed' => __('When a meeting is transcribed'),
             'schedule' => __('On a date'),
+            'call' => __('At its call address'),
             default => __('Launched by hand'),
         };
     }
