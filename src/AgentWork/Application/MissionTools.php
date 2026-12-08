@@ -13,6 +13,8 @@ use Ai\Infrastructure\Services\CostCalculator;
 use Composio\Application\ComposioUsageRecorder;
 use Composio\Infrastructure\Http\ComposioCatalog;
 use Composio\Infrastructure\Tools\ComposioTool;
+use Composio\Infrastructure\Tools\ComposioToolProvider;
+use Workspace\Domain\Entities\WorkspaceEntity;
 use Composio\Application\ComposioActionKind;
 use Composio\Application\ComposioToolkits;
 use WorkFolder\Domain\Entities\WorkFolderEntity;
