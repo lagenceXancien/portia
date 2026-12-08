@@ -721,6 +721,31 @@ class ProcessRuns
     }
 
     /**
+     * A stopped step (verrou 6, 08/12): tried again from scratch, or passed so the process goes on its usual
+     * way. Cancelling the whole process was the only way out before.
+     */
+    public function unblock(array $run, string $nodeId, UserEntity $person, bool $retry): array
+    {
+        $step = $run['payload']['steps'][$nodeId] ?? [];
+        if ($run['status'] !== 'blocked' || ($step['status'] ?? '') !== 'blocked') {
+            throw new ValidationException(__('This step is no longer stopped.'), 'node');
+        }
+        [$folder, $taskFolder, $launcher] = $this->context($run);
+        $run['status'] = 'active';
+        $by = ['by' => self::nameOf($person), 'at' => time()];
+        $run['payload']['history'][] = ['node' => $nodeId, 'port' => $retry ? 'retried' : 'passed'] + $by;
+        if ($retry) {
+            $run = $this->activate($run, $nodeId, $folder, $taskFolder, $launcher);
+        } else {
+            $run['payload']['steps'][$nodeId]['status'] = 'active';
+            $run['payload']['steps'][$nodeId]['skipped'] = $by;
+            $this->closeTasks((array) ($step['task_ids'] ?? array_filter([$step['task_id'] ?? null])));
+        }
+
+        return $this->advance($run);
+    }
+
+    /**
      * A task added to this folder's run only (08/11), before a step not reached yet: the arrows that led
      * to it lead to the new task, which leads to it. The process drawn stays as it was.
      */

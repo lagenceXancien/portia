@@ -47300,8 +47300,8 @@ msgstr "Faite"
 msgid "No one can take this step: nobody holds the position, or the person cannot see the folder."
 msgstr "Personne ne peut prendre cette étape : aucun membre n’occupe le poste, ou la personne ne voit pas le dossier."
 
-msgid "The Agent could not finish. Look at its work in Agents, then launch the process again."
-msgstr "L’Agent n’a pas pu finir. Regardez son travail dans Agents, puis relancez le processus."
+msgid "The Agent could not finish. Look at its work in Agents, then try the step again or skip it."
+msgstr "L’Agent n’a pas pu finir. Regardez son travail dans Agents, puis réessayez l’étape ou passez-la."
 
 msgid "Agents are not available in this workspace."
 msgstr "Les Agents ne sont pas disponibles dans cet espace. Demandez à votre administrateur."
@@ -54145,3 +54145,6 @@ msgstr "Autorisé. L’Agent poursuit son travail."
 
 msgid "Refused. The Agent goes on without it."
 msgstr "Refusé. L’Agent poursuit sans cette action."
+
+msgid "This step is no longer stopped."
+msgstr "Cette étape n’est plus arrêtée."

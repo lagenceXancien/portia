@@ -1371,6 +1371,54 @@ final class ProcessesTest extends TestCase
         ]);
     }
 
+    /** Verrou 6 (08/12): a stopped step is tried again, or passed, instead of cancelling the whole process. */
+    public function testAStoppedStepIsTriedAgainOrPassed(): void
+    {
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('start')->willReturn([]);
+        $fails = true;
+        $steps->method('outcome')->willReturnCallback(static function (array $node, array $step) use (&$fails): ?string {
+            return match ($node['type']) {
+                'end' => 'end',
+                'task' => null,
+                'agent' => isset($step['skipped']) ? 'next' : ($fails ? '!agent_failed' : 'next'),
+                default => 'next',
+            };
+        });
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), [
+            'name' => 'Reprise',
+            'nodes' => [
+                self::node('start', 'start'), self::node('write', 'agent', ['agent_id' => 'a', 'prompt' => 'Écris.']),
+                self::node('call', 'task'), self::node('end', 'end'),
+            ],
+            'edges' => [['from' => 'start', 'to' => 'write'], ['from' => 'write', 'to' => 'call'], ['from' => 'call', 'to' => 'end']],
+        ]);
+
+        $run = $runs->launch($process['id'], $folder, $owner);
+        self::assertSame('blocked', $run['status']);
+        // Still failing: tried again, it stops again.
+        $run = $runs->unblock($run, 'write', $owner, true);
+        self::assertSame('blocked', $run['status']);
+        self::assertSame(2, $run['payload']['steps']['write']['count']);
+        // It works the next time: the process goes on.
+        $fails = false;
+        $run = $runs->unblock($run, 'write', $owner, true);
+        self::assertSame('active', $run['status']);
+        self::assertSame('active', $run['payload']['steps']['call']['status']);
+
+        // Passed: the process goes on its usual way, the step marked as skipped by whoever did it.
+        $fails = true;
+        $other = $runs->unblock($runs->launch($process['id'], $folder, $owner), 'write', $owner, false);
+        self::assertSame('active', $other['status']);
+        self::assertSame('done', $other['payload']['steps']['write']['status']);
+        self::assertArrayHasKey('skipped', $other['payload']['steps']['write']);
+        self::assertSame('active', $other['payload']['steps']['call']['status']);
+
+        // A step that is not stopped cannot be.
+        $this->expectException(ValidationException::class);
+        $runs->unblock($other, 'call', $owner, true);
+    }
+
     /** 08/11: a process that starts alone only in one folder, written by its path from the top. */
     public function testAProcessStartsAloneOnlyInItsFolder(): void
     {
