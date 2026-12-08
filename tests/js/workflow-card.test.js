@@ -61,6 +61,18 @@ describe('the workflow card of the Chat (lot 11.1 of « Projets »)', () => {
     expect(items.some((item) => card.actionable(item))).toBe(false);
   });
 
+  it('offers a stopped step to try again or skip, whoever reads (verrou 6, 08/12)', async () => {
+    const stopped = { ...run, status: 'blocked', steps: { brief: { status: 'blocked', reason: 'task_missing' } } };
+    mocks.get.mockReset().mockResolvedValue({ data: { runs: [stopped], me: 'awa', processes: [] } });
+    mocks.post.mockReset().mockResolvedValue({ data: {} });
+    const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) });
+    await card.load();
+
+    expect(card.steps(card.run).filter((item) => card.actionable(item)).map((item) => item.node.id)).toEqual(['brief']);
+    await card.adapt(card.run, 'brief', 'retry');
+    expect(mocks.post).toHaveBeenCalledWith('/processes/runs/run-1/retry', { node: 'brief' }, { errorHandler: false });
+  });
+
   it('says whose answer it waits for, the client or anyone named (19/11)', () => {
     const card = workflowCard({ result: JSON.stringify({ status: 'launched', run: { id: 'run-1', folder_id: 'p-1' } }) });
     const step = { status: 'active' };

@@ -481,6 +481,8 @@ export const workflowCard = (part) => {
      */
     actionable(item) {
       const run = this.run;
+      // A stopped step (verrou 6, 08/12): tried again or skipped from here, or the only way out was to cancel.
+      if (run?.status === 'blocked' && item.step?.status === 'blocked') return true;
       if (!run || run.status !== 'active' || item.step?.status !== 'active') return false;
       const theirs = this.mine(item) || this.stands(run, item);
       return this.canChoose(run, item) || this.canShare(run, item) || this.canDesignate(run, item) || this.canAnswer(run, item)
