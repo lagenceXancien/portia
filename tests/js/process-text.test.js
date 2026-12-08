@@ -30,6 +30,27 @@ describe('process text', () => {
         expect(text.split('\n')).toContain('[Agent : Rédiger ; agent : @Lecteur ; instruction : « Écris. » ; → #end ; if it fails → #rediger-a]');
     });
 
+    it('writes an action with its application, fields, approval and what it hands on, and the folder a run opens (08/12)', () => {
+        const text = toText({
+            name: 'Prospect',
+            nodes: [
+                { id: 'start', type: 'start', label: '', config: {} },
+                { id: 'f', type: 'folder', label: '{Nom}', config: { name: '{Nom}', subfolders: ['Brief', 'Devis'], team: '' } },
+                { id: 'o', type: 'action', label: 'Brouillon', config: {
+                    tool: { app: 'Outlook', action: 'OUTLOOK_CREATE_DRAFT' },
+                    arguments: { to_recipients: '{E-mail}', subject: 'Votre « devis »', body: '' },
+                    approve: true, gives: [{ label: 'Id', path: 'id' }],
+                } },
+                { id: 'e', type: 'end', label: '', config: {} },
+            ],
+            edges: [{ from: 'start', to: 'f', port: 'next' }, { from: 'f', to: 'o', port: 'next' }, { from: 'o', to: 'e', port: 'next' }],
+        }, choices, agents);
+
+        const lines = text.split('\n');
+        expect(lines).toContain('[Folder : {Nom} ; folder name : {Nom} ; subfolders : Brief, Devis]');
+        expect(lines).toContain('[Action : Brouillon ; tool : Outlook / OUTLOOK_CREATE_DRAFT ; with : to_recipients = « {E-mail} » | subject = « Votre "devis" » ; approval : yes ; gives : Id = id]');
+    });
+
     it('writes each block as a tag, with marks only where an arrow jumps', () => {
         const text = toText({
             name: 'Prospect',

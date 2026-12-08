@@ -52,6 +52,10 @@ export function words() {
         meetIn: (days, hour) => p__('process-tag', 'in :days days at :hour h').replace(':days', days).replace(':hour', hour),
         yesWord: p__('process-tag', 'yes'),
         team: p__('process-tag', 'put in'),
+        folderName: p__('process-tag', 'folder name'),
+        tool: p__('process-tag', 'tool'),
+        with: p__('process-tag', 'with'),
+        approve: p__('process-tag', 'approval'),
         silentWays: { yes: p__('process-tag', 'approved'), no: p__('process-tag', 'changes asked'), refused: p__('process-tag', 'refused') },
         forbidden: p__('process-tag', 'forbidden'),
         deadlines: p__('process-tag', 'deadlines'),
@@ -211,7 +215,18 @@ export function toText(process, choices, agents) {
             const asked = (config.questions || []).filter((question) => question.label?.trim());
             if (asked.length) parts.push(`${w.questions} : ${asked.map(asQuestion).join(', ')}`);
         }
+        // A direct action (08/12): its application and action, its fields, the approval, what it hands on.
+        // Left out, the Chat wrote the block again without them and the step no longer knew what to do.
+        if (node.type === 'action') {
+            if (config.tool?.app || config.tool?.action) parts.push(`${w.tool} : ${config.tool.app || ''} / ${config.tool.action || ''}`);
+            const fields = Object.entries(config.arguments || {}).filter(([, value]) => `${value ?? ''}`.trim() !== '');
+            if (fields.length) parts.push(`${w.with} : ${fields.map(([field, value]) => `${field} = ${quote(`${value}`)}`).join(' | ')}`);
+            if (config.approve) parts.push(`${w.approve} : ${w.yesWord}`);
+            const handed = (config.gives || []).filter((one) => one.label?.trim());
+            if (handed.length) parts.push(`${w.gives} : ${handed.map((one) => `${one.label} = ${one.path || one.label}`).join(', ')}`);
+        }
         if (node.type === 'folder') {
+            if (config.name) parts.push(`${w.folderName} : ${config.name}`);
             const names = (config.subfolders || []).map((name) => name.trim()).filter(Boolean);
             if (names.length) parts.push(`${w.subfolders} : ${names.join(', ')}`);
             if (config.team) parts.push(`${w.team} : ${config.team}`);

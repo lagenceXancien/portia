@@ -48608,6 +48608,10 @@ msgctxt "process-tag"
 msgid "put in"
 msgstr "ranger dans"
 
+msgctxt "process-tag"
+msgid "folder name"
+msgstr "nom"
+
 msgid "Subfolders made: :names"
 msgstr "Sous-dossiers créés : :names"
 
