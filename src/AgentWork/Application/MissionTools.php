@@ -34,7 +34,8 @@ final class MissionTools implements MissionToolRegistryInterface
         private ?\Ai\Domain\Repositories\LibraryItemRepositoryInterface $libraryItems = null,
         private ?MissionTracking $tracking = null,
         private ?MissionGestures $gestures = null,
-        private ?\Presentation\Services\PortiaApi $portia = null) {}
+        private ?\Presentation\Services\PortiaApi $portia = null,
+        private ?MissionFiles $fileBridge = null) {}
 
     public function definitions(array $mission): array
     {
@@ -47,6 +48,8 @@ final class MissionTools implements MissionToolRegistryInterface
         $names = [...$names, ...$this->trackingNames($types)];
         // The door to the whole of Portia (lot 1, 15/11): find, then read, as the person who launched the work.
         if ($this->portia !== null) { $names = [...$names, self::FIND, self::READ, self::WRITE, self::CONFIRM]; }
+        // Files between Portia and the applications (verrou 7, 08/12): a link out, a file kept from a link.
+        if ($this->fileBridge !== null) { $names = [...$names, self::FILE_LINK, self::FILE_KEEP]; }
         // The gestures the Agent's sheet ticks, on the work's folder (lot 1, 14/11).
         if ($this->gestures !== null) { $names = [...$names, ...MissionGestures::names($mission, $types)]; }
         // What the admin closed on the Agent's sheet is not offered at all (trou n°10).
@@ -250,6 +253,34 @@ final class MissionTools implements MissionToolRegistryInterface
     public const FOLDER_DOCUMENTS = 'folder_documents';
     public const FOLDER_DOCUMENTS_LABEL = 'Lire les documents du dossier';
 
+    /**
+     * Files between Portia and the applications an Agent works with (verrou 7, 08/12), for any of them: a link of
+     * an hour to a document, for whatever takes an address; a file at an address kept in the work's folder. A
+     * Composio action's own file field takes { portia_document_id } and Portia sends the file (MissionFiles).
+     */
+    public const FILE_LINK = 'portia_file_link';
+    public const FILE_KEEP = 'keep_file_from_link';
+    public const FILE_LABELS = [self::FILE_LINK => 'Donner un lien vers un fichier', self::FILE_KEEP => 'Ranger un fichier depuis un lien'];
+
+    private static function fileTool(string $name): array
+    {
+        return $name === self::FILE_LINK ? [
+            'handler' => 'files', 'read_only' => true, 'preauthorized' => true, 'credits' => 0, 'label' => self::FILE_LABELS[$name],
+            'description' => 'Rend un lien https valable une heure vers le fichier d\'un document de Portia (id donné par la liste des '
+                . 'documents du dossier, ou par un livrable), pour un outil qui prend une adresse de fichier. Pour un champ fichier '
+                . 'd\'une action Composio, mets plutôt {"portia_document_id": "<id>"} dans ce champ : Portia envoie le fichier lui-même.',
+            'parameters' => ['type' => 'object', 'properties' => ['document_id' => ['type' => 'string']],
+                'required' => ['document_id'], 'additionalProperties' => false],
+        ] : [
+            'handler' => 'files', 'read_only' => false, 'preauthorized' => true, 'credits' => 0, 'label' => self::FILE_LABELS[$name],
+            'description' => 'Télécharge le fichier à une adresse https donnée par un outil (pièce jointe, export, lien de téléchargement) '
+                . 'et le range dans le dossier de ce travail, comme un livrable. 50 Mo au plus. Rend l\'id du document créé.',
+            'parameters' => ['type' => 'object', 'properties' => [
+                'url' => ['type' => 'string'], 'filename' => ['type' => 'string', 'maxLength' => 150],
+            ], 'required' => ['url', 'filename'], 'additionalProperties' => false],
+        ];
+    }
+
     /** @param list<string> $types the work's source types @return list<string> */
     private function trackingNames(array $types): array
     {
@@ -282,7 +313,7 @@ final class MissionTools implements MissionToolRegistryInterface
             try { $entity = $this->access->sources([$source], $workspace, $user)[0]; } catch (MissionException) { continue; }
             if (!$entity instanceof DocumentEntity) { continue; }
             try { $text = $this->excerpts->plainText($entity, 20000); } catch (MissionException) { $text = mb_substr((string) $entity->getContent()->value, 0, 20000); }
-            $documents[] = ['title' => (string) $entity->getTitle()->value, 'updated_at' => ($entity->getUpdatedAt() ?? $entity->getCreatedAt())?->format('Y-m-d'), 'text' => $text];
+            $documents[] = ['id' => (string) $entity->getId(), 'title' => (string) $entity->getTitle()->value, 'updated_at' => ($entity->getUpdatedAt() ?? $entity->getCreatedAt())?->format('Y-m-d'), 'text' => $text];
             $sources[MissionStore::fingerprint($source)] = $source;
         }
         $fresh['payload']['sources'] = array_values($sources);
@@ -383,6 +414,7 @@ final class MissionTools implements MissionToolRegistryInterface
             self::PAGE_READ, self::PAGE_WRITE => self::PAGE_LABELS[$name],
             self::TRACKING => self::TRACKING_LABEL,
             self::FOLDER_DOCUMENTS => self::FOLDER_DOCUMENTS_LABEL,
+            self::FILE_LINK, self::FILE_KEEP => self::FILE_LABELS[$name],
             self::FIND, self::READ, self::WRITE, self::CONFIRM => self::DOOR_LABELS[$name],
             default => MissionGestures::LABELS[$name] ?? null,
         };
@@ -623,6 +655,10 @@ final class MissionTools implements MissionToolRegistryInterface
             if ($this->portia === null) { throw new MissionException('tool_not_allowed', 403); }
             return self::doorTool($name);
         }
+        if ($name === self::FILE_LINK || $name === self::FILE_KEEP) {
+            if ($this->fileBridge === null) { throw new MissionException('tool_not_allowed', 403); }
+            return self::fileTool($name);
+        }
         if (in_array($name, MissionGestures::ALL, true)) {
             $types = array_column($mission['payload']['sources'] ?? [], 'type');
             if ($this->gestures === null || !in_array($name, MissionGestures::names($mission, $types), true)) { throw new MissionException('tool_not_allowed', 403); }
@@ -688,6 +724,14 @@ final class MissionTools implements MissionToolRegistryInterface
         [$workspace, $user] = $this->access->identities($mission);
         $tool = $this->definition($mission, $name);
         $this->validate($mission, $name, $arguments);
+        if ($tool['handler'] === 'files') {
+            if ($name === self::FILE_LINK) {
+                return ['output' => json_encode($this->fileBridge->link((string) $arguments['document_id'], $workspace, $user), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 'credits' => 0.0];
+            }
+            $file = $this->fileBridge->fetch((string) $arguments['url'], (string) $arguments['filename']);
+            $kept = $this->artifacts->rendered($mission, 'link:' . hash('sha256', (string) $arguments['url']), $file['name'], $file['bytes']);
+            return ['output' => json_encode(['kept' => $file['name'], 'document_id' => $kept['payload']['document_id'] ?? null], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 'credits' => 0.0];
+        }
         if ($tool['handler'] === 'results') {
             return ['output' => json_encode(['handed_on' => self::handedOn($mission['payload']['gives'], $arguments)], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 'credits' => 0.0];
         }
@@ -760,7 +804,7 @@ final class MissionTools implements MissionToolRegistryInterface
             if (!$readOnly && (($plan?->tools['composio_write'] ?? false) !== true || !$this->toolkits->allowsWriting($toolkit))) { throw new MissionException('composio_write_forbidden', 403); }
             if (!$readOnly && ($tool['read_only'] ?? false) === true) { throw new MissionException('tool_policy_changed'); }
             $adapter = new ComposioTool($this->catalog, $this->calculator, $this->usage, $name, $action['slug'], $toolkit,
-                $action['description'], $action['parameters'], $connection->getConnectedAccountId(), $readOnly);
+                $action['description'], $action['parameters'], $connection->getConnectedAccountId(), $readOnly, $this->fileBridge);
             $response = $adapter->callInContext(new ToolExecutionContext($workspace, $connection->getUser(), $mission['id']), $arguments);
             return ['output' => $response->content, 'credits' => (float) $tool['credits']];
         }

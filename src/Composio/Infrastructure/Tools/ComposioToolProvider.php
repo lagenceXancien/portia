@@ -88,6 +88,7 @@ final class ComposioToolProvider implements DynamicToolProviderInterface, ToolIn
         private ComposioUsageRecorder $usage,
         private ?LoggerInterface $logger = null,
         private ?\Ai\Application\Services\WorkspaceCreditRecorder $credits = null,
+        private ?\AgentWork\Application\MissionFiles $files = null,
     ) {
     }
 
@@ -271,6 +272,7 @@ final class ComposioToolProvider implements DynamicToolProviderInterface, ToolIn
                     $action['parameters'],
                     $accountId,
                     $readOnly,
+                    $this->files,
                 );
 
                 $asks = $permission === ComposioConnectionEntity::ASK;

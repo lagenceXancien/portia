@@ -89,7 +89,8 @@ final class PortiaAccess
     {
         return match ($name) {
             MissionTools::TRACKING => ['folders', false],
-            MissionTools::FOLDER_DOCUMENTS => ['documents', false],
+            MissionTools::FOLDER_DOCUMENTS, MissionTools::FILE_LINK => ['documents', false],
+            MissionTools::FILE_KEEP => ['documents', true],
             MissionTools::PAGE_READ => ['pages', false],
             MissionTools::PAGE_WRITE => ['pages', true],
             MissionTools::DELIVERABLE => ['library', true],

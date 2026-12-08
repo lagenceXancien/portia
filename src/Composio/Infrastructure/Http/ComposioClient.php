@@ -133,6 +133,33 @@ final class ComposioClient
         return $this->decode($response);
     }
 
+    /**
+     * The bytes of a file sent to the upload address Composio gave (verrou 7, 08/12). The address is signed: no key
+     * goes with it. An Azure address wants its blob type said.
+     *
+     * @throws ComposioRequestException
+     */
+    public function put(string $url, string $bytes, string $mimetype, bool $azure = false): void
+    {
+        if (!str_starts_with($url, 'https://')) {
+            throw new ComposioRequestException('The Composio upload address is not https.');
+        }
+        $request = $this->requestFactory->createRequest('PUT', $url)
+            ->withHeader('Content-Type', $mimetype)
+            ->withBody($this->streamFactory->createStream($bytes));
+        if ($azure) {
+            $request = $request->withHeader('x-ms-blob-type', 'BlockBlob');
+        }
+        try {
+            $response = $this->client->sendRequest($request);
+        } catch (ClientExceptionInterface $exception) {
+            throw new ComposioRequestException('The file could not be sent to Composio.', previous: $exception);
+        }
+        if ($response->getStatusCode() < 200 || $response->getStatusCode() >= 300) {
+            throw new ComposioRequestException('Composio refused the file (status ' . $response->getStatusCode() . ').');
+        }
+    }
+
     /** @param array<string,mixed> $payload */
     private function encode(array $payload): string
     {
