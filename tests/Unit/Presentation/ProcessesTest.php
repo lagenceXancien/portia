@@ -152,6 +152,35 @@ final class ProcessesTest extends TestCase
         self::assertNotNull($store->claim($run['id']), 'The launch let the run go.');
     }
 
+    /** Recette 08/12: the approval and the minute's pass moved one run together; the Outlook draft was made twice. */
+    public function testARunMovedByAnotherIsNotMovedAgain(): void
+    {
+        $waiting = true;
+        $acted = 0;
+        [$runs, $templates, $folder, $owner, $steps] = $this->engine();
+        $steps->method('outcome')->willReturnCallback(static function (array $node) use (&$waiting): ?string {
+            return match ($node['type']) { 'start' => 'next', 'end' => 'end', 'approval' => 'yes', default => $waiting ? null : 'next' };
+        });
+        $steps->method('start')->willReturnCallback(static function () use (&$acted): array { ++$acted; return []; });
+        $store = (new \ReflectionProperty($runs, 'store'))->getValue($runs);
+        $process = $templates->save((string) $folder->getWorkspace()->getId(), (string) $owner->getId(), self::drawing());
+        $read = $runs->launch($process['id'], $folder, $owner);
+        $before = $acted;
+
+        $waiting = false;
+        $runs->advance($store->get($read['id']));
+        $moved = $acted;
+        self::assertGreaterThan($before, $moved);
+        try {
+            $runs->advance($read);
+            self::fail('A run read before the other mover saved it was moved again.');
+        } catch (\AgentWork\Domain\MissionException $refused) {
+            self::assertSame('concurrent_update_retry', $refused->reason);
+        }
+        self::assertSame($moved, $acted);
+        self::assertNotNull($store->claim($read['id']), 'The run was let go.');
+    }
+
     /** 09/11: a run stopped by hand stops its steps under way and closes their tasks, not the done ones. */
     public function testStoppingARunClosesTheTasksOfItsStepsUnderWay(): void
     {
