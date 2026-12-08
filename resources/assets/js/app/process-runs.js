@@ -245,8 +245,10 @@ export const folderProcesses = (folderId) => ({
   },
 
   title(node) {
-    if (node.type === 'each') return `${blockTitle('each')} : ${node.label}`;
-    return node.label || blockTitle(node.type);
+    // A block named after an answer (« {Besoin} = recommandation ») reads without the braces (recette 08/12).
+    const label = (node.label || '').replace(/\{([^{}]+)\}/g, '$1');
+    if (node.type === 'each') return `${blockTitle('each')} : ${label}`;
+    return label || blockTitle(node.type);
   },
 
   /**
@@ -352,6 +354,8 @@ export const folderProcesses = (folderId) => ({
       if (item.node.type === 'client') {
         return item.node.config?.from ? __('Waiting for the answer of :who', { ':who': item.node.config.from }) : __('Waiting for an answer');
       }
+      // Its Agent asked something (recette 08/12): the question waits in « My tasks », not the Agent.
+      if (item.node.type === 'agent' && step.asking) return p__('process', 'The Agent waits for an answer, in My tasks');
       if (item.node.type === 'agent') return p__('process', 'The Agent is working');
       if (item.node.type === 'wait') return p__('process', 'Waiting');
       // « At the same time » (07/11): its blocks are under way.

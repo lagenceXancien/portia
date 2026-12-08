@@ -78,7 +78,7 @@ final class MissionFiles
                 return $value;
             }
             if (is_string($value[ComposioCatalog::PORTIA_FILE] ?? null)) {
-                $file = $this->document($value[ComposioCatalog::PORTIA_FILE], $workspace, $user);
+                $file = self::shareable($this->document($value[ComposioCatalog::PORTIA_FILE], $workspace, $user));
 
                 return $catalog->upload($toolkit, $slug, $file['name'], $file['mimetype'], $file['bytes']);
             }
@@ -87,6 +87,30 @@ final class MissionFiles
         };
 
         return $walk($arguments);
+    }
+
+    /**
+     * What leaves for an application (recette 08/12): a document written in Portia goes as a PDF, not as the
+     * « devis.md » a client cannot open. A real file goes as it is.
+     *
+     * @param array{name:string,mimetype:string,bytes:string,file_id:?string} $file
+     * @return array{name:string,mimetype:string,bytes:string,file_id:?string}
+     */
+    public static function shareable(array $file): array
+    {
+        if ($file['file_id'] !== null) {
+            return $file;
+        }
+        $name = (string) preg_replace('/\.(md|markdown|txt)$/i', '', $file['name']);
+        $text = ltrim($file['bytes']);
+        // The text's own first heading is the PDF's title, printed once.
+        $title = str_replace(['-', '_'], ' ', $name);
+        if (preg_match('/^#\s+(.+)\R?/u', $text, $head) === 1) {
+            [$title, $text] = [trim($head[1]), substr($text, strlen($head[0]))];
+        }
+
+        return ['name' => $name . '.pdf', 'mimetype' => 'application/pdf',
+            'bytes' => (new \Shared\Infrastructure\Pdf\SimplePdfGenerator())->generate($title, $text), 'file_id' => null];
     }
 
     /** A link anyone holding it may open for an hour, to a document the person may read. */
