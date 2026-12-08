@@ -376,15 +376,16 @@ class ProcessSteps
             $kind = ['process_options' => $node['config']['options']];
         }
         if ($node['type'] === 'designate') {
-            $people = $this->people($node['config']['among'], $folder, $launcher, $roles);
-            if ($people === []) {
+            // The candidates are the choices, not the people who choose (recette 08/12: the task went to them all).
+            $among = $this->people($node['config']['among'], $folder, $launcher, $roles);
+            if ($among === []) {
                 throw new RuntimeException('no_one');
             }
             $kind = ['process_candidates' => array_map(
                 static fn (UserEntity $person): array => [
                     'id' => (string) $person->getId(), 'name' => self::name($person),
                 ],
-                $people,
+                $among,
             )];
         }
         // « Share out » (11/11): the people a task may be handed to, « among » or anyone who works on the folder.
