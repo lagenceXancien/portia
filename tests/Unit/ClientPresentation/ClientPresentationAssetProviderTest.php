@@ -179,6 +179,25 @@ final class ClientPresentationAssetProviderTest extends TestCase
         self::assertSame([], $this->provider(libraryItems: [$filed], access: $access)->assetsForFolder($folder), 'no viewer, nothing read');
     }
 
+    /** 08/12: a process files the brief in a subfolder of the project; the presentation reads it there too. */
+    public function testCreationsFiledInASubfolderShowToo(): void
+    {
+        [$owner, $workspace] = Fixtures::userAndWorkspace();
+        $project = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, 'Atelier', $owner);
+        $brief = new WorkFolderEntity($workspace, WorkFolderType::PROJECT, '1. Brief', $owner);
+        $brief->setParent($project);
+        $folders = new \Tests\Support\InMemoryWorkFolderRepository();
+        $folders->add($project)->add($brief);
+        $filed = Fixtures::document($workspace, $owner, 'Brief');
+        $filed->setWorkFolder($brief);
+        $access = $this->createStub(LibraryItemAccessControl::class);
+        $access->method('isGranted')->willReturn(true);
+
+        $assets = $this->provider(libraryItems: [$filed], access: $access, folders: $folders)->assetsForFolder($project, $owner);
+
+        self::assertContains('library:' . $filed->getId(), array_column($assets, 'id'));
+    }
+
     private function provider(
         ?WorkFolderTaskEntity $task = null,
         ?WorkFolderItemEntity $item = null,
@@ -187,6 +206,7 @@ final class ClientPresentationAssetProviderTest extends TestCase
         ?VisualStudioProjectRepositoryInterface $visualStudioProjects = null,
         array $libraryItems = [],
         ?LibraryItemAccessControl $access = null,
+        ?\WorkFolder\Domain\Repositories\WorkFolderRepositoryInterface $folders = null,
     ): ClientPresentationAssetProvider {
         $library = new InMemoryLibraryItemRepository();
         foreach ([...$libraryItems, ...($libraryItem !== null ? [$libraryItem] : [])] as $one) {
@@ -223,6 +243,7 @@ final class ClientPresentationAssetProviderTest extends TestCase
             ),
             $dataUnits,
             $visualStudioProjects,
+            folders: $folders,
             access: $access,
         );
     }
