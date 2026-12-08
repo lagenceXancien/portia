@@ -10,6 +10,7 @@ use Easy\Http\Message\StatusCode;
 use Easy\Router\Attributes\Middleware;
 use Easy\Router\Attributes\Route;
 use Presentation\Middlewares\ExceptionMiddleware;
+use Presentation\Middlewares\LocaleMiddleware;
 use Presentation\Response\JsonResponse;
 use Presentation\Services\ProcessRuns;
 use Presentation\Validation\ValidationException;
@@ -26,6 +27,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  *     {"answers": {"Nom du prospect": "Hôtel Lagune", "E-mail": "contact@lagune.test"}}
  */
 #[Middleware(ExceptionMiddleware::class)]
+// Recette 08/12: a missing answer was said in English; the caller's Accept-Language now counts.
+#[Middleware(LocaleMiddleware::class)]
 #[Route(path: '/api/processes/[uuid:processId]/call', method: RequestMethod::POST)]
 final class ProcessCallRequestHandler implements RequestHandlerInterface
 {
